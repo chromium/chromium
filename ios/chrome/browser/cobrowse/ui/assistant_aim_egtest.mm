@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/tabs_egtest_util.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -35,6 +36,7 @@
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
 #import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
+#import "ios/web/public/test/element_selector.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/http_request.h"
 #import "net/test/embedded_test_server/http_response.h"
@@ -168,7 +170,9 @@ std::unique_ptr<net::test_server::HttpResponse> HandleSearchRequest(
     return response;
   }
   response->set_content(
-      "<html><body>"
+      "<html><head>"
+      "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+      "</head><body>"
       "<h1>Fake AIM Page</h1>"
       "<p>This is a simulated AIM search results page.</p>"
       "<script>"
@@ -270,6 +274,17 @@ id<GREYMatcher> MainWebStateScrollView() {
 // Returns the matcher for the Assistant AIM close button.
 id<GREYMatcher> CloseButton() {
   return grey_accessibilityID(kAssistantAIMCloseButtonAccessibilityIdentifier);
+}
+
+// Taps the `my_link` `target="_blank"` link. Intentionally avoids
+// `[ChromeEarlGrey tapWebStateElementWithID:]`, which executes JS `.click()`
+// and waits for a JS callback from the opener `WKWebView` that can time out
+// once opening the new tab backgrounds it.
+void TapAimLink() {
+  ElementSelector* selector = [ElementSelector selectorWithElementID:"my_link"];
+  [ChromeEarlGrey waitForWebStateContainingElement:selector];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
+      performAction:chrome_test_util::TapWebElementUnverified(selector)];
 }
 
 // Verifies that the Shared Tabs sheet displays the expected tabs (by title)
@@ -857,7 +872,7 @@ void RemoveSharedTab(NSString* title) {
   // 3. Tap a link on the simulated AIM page that opens in a new tab.
   // This correctly simulates the user tapping a link in the Assistant AIM
   // sheet, because in both cases the new tab's opener is an AIM URL.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
 
   // Wait for the new tab to open.
   [ChromeEarlGrey waitForMainTabCount:2];
@@ -1069,7 +1084,7 @@ void RemoveSharedTab(NSString* title) {
 
   // 3. Open cobrowse by tapping on a link in fake aim page B.
   // Context becomes aim page B.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   [ChromeEarlGrey waitForMainTabCount:3];
 
   // Wait for cobrowse to appear on the new non-AIM tab.
@@ -1202,7 +1217,7 @@ void RemoveSharedTab(NSString* title) {
 
   // 2. Open cobrowse by tapping on a link in the fake aim page.
   // This opens a new non-AIM tab (pony.html), which will display the sheet.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   [ChromeEarlGrey waitForMainTabCount:2];
 
   // Wait for cobrowse to appear and verify the specific query context.
@@ -1210,13 +1225,9 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
                                                           @"persisted_query")];
 
-  // 3. Ensure session is saved before clean shutdown so it can be restored.
-  [ChromeEarlGrey saveSessionImmediately];
-
-  // 4. Relaunch the app.
-  AppLaunchConfiguration config = [self appConfigurationForTestCase];
-  config.relaunch_policy = ForceRelaunchByKilling;
-  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
+  // 3. Relaunch the app via clean shutdown so the saved session is restored
+  // rather than triggering post-crash safe mode on repeated runs.
+  [self coldStartApp];
 
   // If the tab grid is showing, tap the active tab to display it.
   NSError* error = nil;
@@ -1669,7 +1680,7 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForPageToFinishLoading];
 
   // Tap a link on the simulated AIM page that opens in a new tab.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
 
   // Wait for the new tab to open.
   [ChromeEarlGrey waitForMainTabCount:2];
@@ -2130,7 +2141,7 @@ void RemoveSharedTab(NSString* title) {
   // Open the assistant by tapping a link on the simulated AIM page. The sheet
   // starts minimized and loads the simulated AIM page containing a link to
   // `/pony.html`.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   [ChromeEarlGrey waitForMainTabCount:2];
   WaitForDetent(AssistantContainerDetent::kMinimized);
   TapGrabberAndWaitForDetent([self defaultExpandedDetent]);
@@ -2331,7 +2342,7 @@ void RemoveSharedTab(NSString* title) {
   // the Co-browse sheet. Inside the sheet, an embedded subframe immediately
   // calls `window.open('/cobrowse_blocked_popup', '_blank')` without any user
   // tap.
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   GREYAssertTrue(base::test::ios::WaitUntilConditionOrTimeout(
                      base::test::ios::kWaitForActionTimeout,
                      ^{
@@ -2387,7 +2398,7 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForPageToFinishLoading];
   [ChromeEarlGrey waitForWebStateContainingText:"Fake AIM Page"];
 
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   [ChromeEarlGrey waitForMainTabCount:2];
   GREYAssertNil(
       [ChromeEarlGrey
