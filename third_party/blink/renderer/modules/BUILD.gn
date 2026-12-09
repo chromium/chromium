@@ -493,6 +493,7 @@ source_set("unit_tests") {
     "filesystem/file_writer_test.cc",
     "handwriting/handwriting_type_converters_unittest.cc",
     "imagecapture/image_capture_test.cc",
+    "isolated_world_storage_test.cc",
     "locks/lock_manager_test.cc",
     "manifest/image_resource_type_converters_test.cc",
     "manifest/manifest_manager_unittest.cc",

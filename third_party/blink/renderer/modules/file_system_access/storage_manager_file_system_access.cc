@@ -17,7 +17,9 @@
 #include "third_party/blink/renderer/modules/file_system_access/file_system_access_error.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_access_manager.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_directory_handle.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
@@ -75,6 +77,12 @@ StorageManagerFileSystemAccess::CheckStorageAccessIsAllowed(
     ExceptionState& exception_state,
     base::OnceCallback<void(ScriptPromiseResolver<FileSystemDirectoryHandle>*)>
         on_allowed) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(
+        "Storage directory access is disabled in this isolated world.");
+    return EmptyPromise();
+  }
+
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<FileSystemDirectoryHandle>>(
           script_state, exception_state.GetContext());

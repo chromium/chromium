@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/modules/cache_storage/cache_storage_trace_utils.h"
 #include "third_party/blink/renderer/modules/cache_storage/cache_utils.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_global_scope.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -303,6 +304,19 @@ void CacheStorage::IsCacheStorageAllowed(ExecutionContext* context,
                                          ScriptPromiseResolverBase* resolver,
                                          base::OnceCallback<void()> callback) {
   DCHECK(context->IsWindow() || context->IsWorkerGlobalScope());
+
+  // Do not cache the per-world denial in `allowed_`: the same `CacheStorage`
+  // instance can be reached via `window.caches`, `StorageBucket.caches`, or
+  // `StorageAccessHandle.caches` in the main world and isolated worlds.
+  if (resolver->GetScriptState()->World().IsRestrictedIsolatedWorld()) {
+    if (!resolver->GetScriptState()->ContextIsValid()) {
+      return;
+    }
+    resolver->RejectWithSecurityError(
+        "Cache storage is disabled in this isolated world.",
+        "Cache storage is disabled in this isolated world.");
+    return;
+  }
 
   auto wrapped_callback = blink::BindOnce(
       &CacheStorage::OnCacheStorageAllowed, WrapWeakPersistent(this),

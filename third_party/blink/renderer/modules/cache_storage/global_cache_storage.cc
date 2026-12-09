@@ -9,6 +9,8 @@
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/cache_storage/cache_storage.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 
 namespace blink {
@@ -28,8 +30,15 @@ GlobalCacheStorage& GlobalCacheStorage::From(ExecutionContext& context) {
   return *supplement;
 }
 
-CacheStorage* GlobalCacheStorage::Caches(ExecutionContext* context,
+CacheStorage* GlobalCacheStorage::Caches(ScriptState* script_state,
+                                         ExecutionContext* context,
                                          ExceptionState& exception_state) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(
+        "Cache storage is disabled in this isolated world.");
+    return nullptr;
+  }
+
   if (!GlobalCacheStorage::CanCreateCacheStorage(context, exception_state)) {
     return nullptr;
   }
@@ -73,9 +82,11 @@ bool GlobalCacheStorage::CanCreateCacheStorage(
   return false;
 }
 
-CacheStorage* GlobalCacheStorage::caches(ExecutionContext& context,
+CacheStorage* GlobalCacheStorage::caches(ScriptState* script_state,
+                                         ExecutionContext& context,
                                          ExceptionState& exception_state) {
-  return GlobalCacheStorage::From(context).Caches(&context, exception_state);
+  return GlobalCacheStorage::From(context).Caches(script_state, &context,
+                                                  exception_state);
 }
 
 void GlobalCacheStorage::Trace(Visitor* visitor) const {

@@ -582,10 +582,14 @@ InspectorCacheStorageAgent::GetCacheStorageRemote(
             script_state, storage_bucket_name.value());
     if (storage_bucket) {
       DummyExceptionStateForTesting exception_state;
-      return storage_bucket->caches(exception_state)
-          ->GetRemoteForDevtools(blink::BindOnce(
-              std::move(on_failure_callback),
-              ProtocolResponse::ServerError("Couldn't retreive caches")));
+      CacheStorage* cache_storage = storage_bucket->caches(exception_state);
+      if (!cache_storage) {
+        return base::unexpected(
+            ProtocolResponse::ServerError("Couldn't retrieve caches"));
+      }
+      return cache_storage->GetRemoteForDevtools(blink::BindOnce(
+          std::move(on_failure_callback),
+          ProtocolResponse::ServerError("Couldn't retrieve caches")));
     }
     return base::unexpected(
         ProtocolResponse::ServerError("Couldn't retrieve bucket"));

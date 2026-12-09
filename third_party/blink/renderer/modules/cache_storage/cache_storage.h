@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_typedefs.h"
 #include "third_party/blink/renderer/core/fetch/global_fetch.h"
 #include "third_party/blink/renderer/modules/cache_storage/cache.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -25,9 +26,10 @@ class CacheStorageBlobClientList;
 class MultiCacheQueryOptions;
 class ScriptState;
 
-class CacheStorage final : public ScriptWrappable,
-                           public ActiveScriptWrappable<CacheStorage>,
-                           public ExecutionContextClient {
+class MODULES_EXPORT CacheStorage final
+    : public ScriptWrappable,
+      public ActiveScriptWrappable<CacheStorage>,
+      public ExecutionContextClient {
   DEFINE_WRAPPERTYPEINFO();
 
  public:

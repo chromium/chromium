@@ -39,6 +39,8 @@
 #include "third_party/blink/renderer/modules/filesystem/file_system_callbacks.h"
 #include "third_party/blink/renderer/modules/filesystem/file_system_dispatcher.h"
 #include "third_party/blink/renderer/modules/filesystem/local_file_system.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -46,6 +48,7 @@
 namespace blink {
 
 void DOMWindowFileSystem::webkitRequestFileSystem(
+    ScriptState* script_state,
     LocalDOMWindow& window,
     int type,
     int64_t size,
@@ -61,7 +64,8 @@ void DOMWindowFileSystem::webkitRequestFileSystem(
           window.GetSecurityOrigin()->Protocol()))
     UseCounter::Count(window, WebFeature::kRequestFileSystemNonWebbyOrigin);
 
-  if (!window.GetSecurityOrigin()->CanAccessFileSystem()) {
+  if (script_state->World().IsRestrictedIsolatedWorld() ||
+      !window.GetSecurityOrigin()->CanAccessFileSystem()) {
     DOMFileSystem::ReportError(&window, std::move(error_callback_wrapper),
                                base::File::FILE_ERROR_SECURITY);
     return;
@@ -109,6 +113,7 @@ void DOMWindowFileSystem::webkitRequestFileSystem(
 }
 
 void DOMWindowFileSystem::webkitResolveLocalFileSystemURL(
+    ScriptState* script_state,
     LocalDOMWindow& window,
     const String& url,
     V8EntryCallback* success_callback,
@@ -118,6 +123,12 @@ void DOMWindowFileSystem::webkitResolveLocalFileSystemURL(
 
   auto error_callback_wrapper =
       AsyncCallbackHelper::ErrorCallback(error_callback);
+
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    DOMFileSystem::ReportError(&window, std::move(error_callback_wrapper),
+                               base::File::FILE_ERROR_SECURITY);
+    return;
+  }
 
   const SecurityOrigin* security_origin = window.GetSecurityOrigin();
   KURL completed_url = window.CompleteURL(url);

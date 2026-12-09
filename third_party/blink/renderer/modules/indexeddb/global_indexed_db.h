@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_INDEXEDDB_GLOBAL_INDEXED_DB_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_INDEXEDDB_GLOBAL_INDEXED_DB_H_
 
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 
@@ -13,8 +14,9 @@ namespace blink {
 class ExecutionContext;
 class IDBFactory;
 
-class GlobalIndexedDB final : public GarbageCollected<GlobalIndexedDB>,
-                              public Supplement<ExecutionContext> {
+class MODULES_EXPORT GlobalIndexedDB final
+    : public GarbageCollected<GlobalIndexedDB>,
+      public Supplement<ExecutionContext> {
  public:
   static const char kSupplementName[];
   static GlobalIndexedDB& From(ExecutionContext&);

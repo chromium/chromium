@@ -6,5 +6,5 @@
 [
     ImplementedAs=GlobalCacheStorage
 ] partial interface mixin WindowOrWorkerGlobalScope {
-    [SecureContext, MeasureAs=GlobalCacheStorage, RaisesException] readonly attribute CacheStorage caches;
+    [CallWith=ScriptState, SecureContext, MeasureAs=GlobalCacheStorage, RaisesException] readonly attribute CacheStorage caches;
 };

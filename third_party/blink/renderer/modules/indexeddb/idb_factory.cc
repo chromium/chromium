@@ -58,7 +58,9 @@
 #include "third_party/blink/renderer/modules/indexeddb/idb_factory_client.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_key.h"
 #include "third_party/blink/renderer/modules/indexeddb/shared_idb_database_connection.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -73,6 +75,9 @@ namespace blink {
 static const char kPermissionDeniedErrorMessage[] =
     "The user denied permission to access the database.";
 
+static const char kStorageDisabledInWorldMessage[] =
+    "IndexedDB is disabled in this isolated world.";
+
 IDBFactory::IDBFactory(ExecutionContext* context)
     : ExecutionContextLifecycleObserver(context), remote_(context) {}
 IDBFactory::~IDBFactory() = default;
@@ -85,6 +90,24 @@ static bool IsContextValid(ExecutionContext* context) {
     return window->GetFrame();
   }
   DCHECK(context->IsWorkerGlobalScope());
+  return true;
+}
+
+// Returns false after throwing a SecurityError if script running in
+// `script_state` may not use IndexedDB in `context`.
+static bool CheckIndexedDBAccess(ScriptState* script_state,
+                                 ExecutionContext* context,
+                                 ExceptionState& exception_state) {
+  CHECK(context->IsContextThread());
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInWorldMessage);
+    return false;
+  }
+  if (!context->GetSecurityOrigin()->CanAccessDatabase()) {
+    exception_state.ThrowSecurityError(
+        "access to the Indexed Database API is denied in this context.");
+    return false;
+  }
   return true;
 }
 
@@ -120,6 +143,23 @@ ExecutionContext* IDBFactory::GetValidContext(ScriptState* script_state) {
   return nullptr;
 }
 
+ExecutionContext* IDBFactory::GetContextForOpenOrDelete(
+    ScriptState* script_state,
+    ExceptionState& exception_state) {
+  ExecutionContext* context = GetValidContext(script_state);
+  if (!context) {
+    // TODO(crbug.com/1473972): throw exception?
+    return nullptr;
+  }
+  if (!CheckIndexedDBAccess(script_state, context, exception_state)) {
+    return nullptr;
+  }
+  if (context->GetSecurityOrigin()->IsLocal()) {
+    UseCounter::Count(context, WebFeature::kFileAccessedDatabase);
+  }
+  return context;
+}
+
 HeapMojoRemote<mojom::blink::IDBFactory>& IDBFactory::GetRemote() {
   // The remote will get disconnected when the associated bucket is deleted. In
   // this case we need to re-bind.
@@ -148,10 +188,10 @@ ScriptPromise<IDLSequence<IDBDatabaseInfo>> IDBFactory::GetDatabaseInfo(
     ScriptState* script_state,
     ExceptionState& exception_state) {
   ExecutionContext* context = GetValidContext(script_state);
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLSequence<IDBDatabaseInfo>>>(
-          script_state, exception_state.GetContext());
   if (!context) {
+    auto* resolver = MakeGarbageCollected<
+        ScriptPromiseResolver<IDLSequence<IDBDatabaseInfo>>>(
+        script_state, exception_state.GetContext());
     resolver->Reject();
     return resolver->Promise();
   }
@@ -159,15 +199,13 @@ ScriptPromise<IDLSequence<IDBDatabaseInfo>> IDBFactory::GetDatabaseInfo(
   // The BlinkIDL definition for GetDatabaseInfo() already has a [Measure]
   // attribute, so the kIndexedDBRead use counter must be explicitly updated.
   UseCounter::Count(context, WebFeature::kIndexedDBRead);
-  CHECK(context->IsContextThread());
-
-  if (!context->GetSecurityOrigin()->CanAccessDatabase()) {
-    exception_state.ThrowSecurityError(
-        "Access to the IndexedDB API is denied in this context.");
-    resolver->Reject();
-    return resolver->Promise();
+  if (!CheckIndexedDBAccess(script_state, context, exception_state)) {
+    return EmptyPromise();
   }
 
+  auto* resolver =
+      MakeGarbageCollected<ScriptPromiseResolver<IDLSequence<IDBDatabaseInfo>>>(
+          script_state, exception_state.GetContext());
   AllowIndexedDB(BindOnce(&IDBFactory::GetDatabaseInfoImpl,
                           WrapPersistent(weak_factory_.GetWeakCell()),
                           WrapPersistent(resolver)));
@@ -276,20 +314,10 @@ IDBOpenDBRequest* IDBFactory::OpenInternal(ScriptState* script_state,
   IDBRequest::AsyncTraceState metrics(IDBRequest::TypeForMetrics::kFactoryOpen);
   DCHECK(version >= 1 || version == IDBDatabaseMetadata::kNoVersion);
 
-  ExecutionContext* context = GetValidContext(script_state);
+  ExecutionContext* context =
+      GetContextForOpenOrDelete(script_state, exception_state);
   if (!context) {
-    // TODO(crbug.com/1473972): throw exception?
     return nullptr;
-  }
-  DCHECK(context->IsContextThread());
-  if (!context->GetSecurityOrigin()->CanAccessDatabase()) {
-    exception_state.ThrowSecurityError(
-        "access to the Indexed Database API is denied in this context.");
-    return nullptr;
-  }
-
-  if (context->GetSecurityOrigin()->IsLocal()) {
-    UseCounter::Count(context, WebFeature::kFileAccessedDatabase);
   }
 
   int64_t transaction_id = IDBDatabase::NextTransactionId();
@@ -454,19 +482,10 @@ IDBOpenDBRequest* IDBFactory::DeleteDatabaseInternal(
   IDBRequest::AsyncTraceState metrics(
       IDBRequest::TypeForMetrics::kFactoryDeleteDatabase);
 
-  ExecutionContext* context = GetValidContext(script_state);
+  ExecutionContext* context =
+      GetContextForOpenOrDelete(script_state, exception_state);
   if (!context) {
-    // TODO(crbug.com/1473972): throw exception?
     return nullptr;
-  }
-  DCHECK(context->IsContextThread());
-  if (!context->GetSecurityOrigin()->CanAccessDatabase()) {
-    exception_state.ThrowSecurityError(
-        "access to the Indexed Database API is denied in this context.");
-    return nullptr;
-  }
-  if (context->GetSecurityOrigin()->IsLocal()) {
-    UseCounter::Count(context, WebFeature::kFileAccessedDatabase);
   }
 
   auto* request = MakeGarbageCollected<IDBOpenDBRequest>(

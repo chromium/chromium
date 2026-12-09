@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/core/dom/quota_exceeded_error.h"
 #include "third_party/blink/renderer/core/execution_context/navigator_base.h"
 #include "third_party/blink/renderer/modules/buckets/storage_bucket.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
@@ -24,6 +25,18 @@
 namespace blink {
 
 namespace {
+
+constexpr char kStorageBucketsDisabledInWorldMessage[] =
+    "Storage buckets are disabled in this isolated world.";
+
+bool CheckStorageBucketsAccess(ScriptState* script_state,
+                               ExceptionState& exception_state) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageBucketsDisabledInWorldMessage);
+    return false;
+  }
+  return true;
+}
 
 bool IsValidName(const String& name) {
   if (!name.ContainsNoAsciiUpper()) {
@@ -105,6 +118,10 @@ ScriptPromise<StorageBucket> StorageBucketManager::open(
     const String& name,
     const StorageBucketOptions* options,
     ExceptionState& exception_state) {
+  if (!CheckStorageBucketsAccess(script_state, exception_state)) {
+    return EmptyPromise();
+  }
+
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<StorageBucket>>(
       script_state, exception_state.GetContext());
   auto promise = resolver->Promise();
@@ -148,6 +165,10 @@ ScriptPromise<StorageBucket> StorageBucketManager::open(
 ScriptPromise<IDLSequence<IDLString>> StorageBucketManager::keys(
     ScriptState* script_state,
     ExceptionState& exception_state) {
+  if (!CheckStorageBucketsAccess(script_state, exception_state)) {
+    return EmptyPromise();
+  }
+
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<IDLSequence<IDLString>>>(
           script_state, exception_state.GetContext());
@@ -175,6 +196,10 @@ ScriptPromise<IDLUndefined> StorageBucketManager::Delete(
     ScriptState* script_state,
     const String& name,
     ExceptionState& exception_state) {
+  if (!CheckStorageBucketsAccess(script_state, exception_state)) {
+    return EmptyPromise();
+  }
+
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
       script_state, exception_state.GetContext());
   auto promise = resolver->Promise();
