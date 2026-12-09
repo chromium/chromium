@@ -4,6 +4,8 @@
 
 #include "base/sequence_token.h"
 
+#include <cstdint>
+
 #include "base/atomic_sequence_num.h"
 #include "base/check.h"
 
@@ -12,9 +14,9 @@ namespace internal {
 
 namespace {
 
-base::AtomicSequenceNumber g_sequence_token_generator;
+base::AtomicSequenceNumberT<int64_t> g_sequence_token_generator;
 
-base::AtomicSequenceNumber g_task_token_generator;
+base::AtomicSequenceNumberT<int64_t> g_task_token_generator;
 
 constinit thread_local SequenceToken current_sequence_token;
 constinit thread_local TaskToken current_task_token;
