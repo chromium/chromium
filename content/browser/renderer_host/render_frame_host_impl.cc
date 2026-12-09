@@ -13669,11 +13669,6 @@ void RenderFrameHostImpl::CommitNavigation(
       NavigationTransitionUtils::ShouldSkipScreenshot(*navigation_request);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-  if (commit_params->load_with_storage_access !=
-      net::StorageAccessApiStatus::kNone) {
-    SetStorageAccessApiStatus(commit_params->load_with_storage_access);
-  }
-
   RenderFrameHostImpl* previous_rfh =
       navigation_request->frame_tree_node()->current_frame_host();
   if (is_same_document) {
@@ -17734,6 +17729,29 @@ void RenderFrameHostImpl::DidCommitNewDocument(
   media_device_id_salt_base_ = CreateRandomMediaDeviceIDSalt();
 
   UpdateIsolatableSandboxedIframeTracking(navigation_request);
+
+  // Apply `load_with_storage_access` after `document_associated_data_` has been
+  // replaced (for reused RenderFrameHosts) and `ResetPermissionsPolicy()` /
+  // `TakeNewDocumentPropertiesFromNavigation()` have updated the new document's
+  // permissions policy, policy container, and storage key. Error pages never
+  // load with storage access.
+  //
+  // TODO(https://crbug.com/40126948): Once Permissions-Policy headers are
+  // parsed in the browser process, `CommitNavigation()` should take permissions
+  // policy into account for subresource `URLLoaderFactory` bundle and
+  // `RestrictedCookieManager` (`cookie_manager_info`) access.
+  if (navigation_request->IsWaitingToCommit() &&
+      !navigation_request->DidEncounterError()) {
+    net::StorageAccessApiStatus status =
+        navigation_request->commit_params().load_with_storage_access;
+    if (status != net::StorageAccessApiStatus::kNone &&
+        base::FeatureList::IsEnabled(
+            network::features::kEnforceStorageAccessApiRestrictions) &&
+        IsStorageAccessRestricted()) {
+      status = net::StorageAccessApiStatus::kNone;
+    }
+    SetStorageAccessApiStatus(status);
+  }
 
   if (IsInPrimaryMainFrame() && !navigation_request->IsRestore() &&
       !navigation_request->IsReload()) {

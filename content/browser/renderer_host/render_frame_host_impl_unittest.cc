@@ -37,6 +37,7 @@
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/back_forward_cache_util.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/fake_local_frame.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_navigation_throttle.h"
@@ -57,7 +58,9 @@
 #include "net/cookies/cookie_access_result.h"
 #include "net/cookies/cookie_change_dispatcher.h"
 #include "net/cookies/cookie_constants.h"
+#include "net/cookies/cookie_setting_override.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/storage_access_api/status.h"
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/cors/origin_access_list.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -2908,6 +2911,59 @@ TEST_F(RenderFrameHostImplTest,
                 .GetTupleOrPrecursorTupleIfOpaque());
   EXPECT_THAT(srcdoc_frame->last_commit_scheme_specific_factories(),
               testing::ElementsAre(url::kDataScheme));
+}
+
+// Regression test: if a self-initiated same-document history navigation is
+// restarted cross-document and then fails to commit an error page, the error
+// document must not inherit `kStorageAccessGrantEligible` from the stale
+// `commit_params().load_with_storage_access`.
+TEST_F(RenderFrameHostImplTest,
+       ErrorPageAfterCrossDocumentRestartDoesNotInheritStorageAccess) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("https://a.test/#1"));
+  main_test_rfh()->SetStorageAccessApiStatus(
+      net::StorageAccessApiStatus::kAccessViaAPI);
+  ASSERT_TRUE(main_test_rfh()->GetCookieSettingOverrides().Has(
+      net::CookieSettingOverride::kStorageAccessGrantEligible));
+
+  NavigationSimulator::CreateRendererInitiated(GURL("https://a.test/#2"),
+                                               main_rfh())
+      ->CommitSameDocument();
+  ASSERT_TRUE(main_test_rfh()->GetCookieSettingOverrides().Has(
+      net::CookieSettingOverride::kStorageAccessGrantEligible));
+
+  // Start a self-initiated same-document history navigation back to #1.
+  DidStartNavigationObserver observer(contents());
+  static_cast<NavigationControllerImpl&>(contents()->GetController())
+      .GoToOffsetFromRenderer(
+          -1, main_test_rfh(),
+          /*soft_navigation_heuristics_task_id=*/std::nullopt,
+          /*actual_navigation_start=*/base::TimeTicks::Now());
+  ASSERT_NE(observer.navigation_handle(), nullptr);
+  NavigationRequest* request =
+      NavigationRequest::From(observer.navigation_handle());
+  ASSERT_TRUE(request->IsSameDocument());
+
+  // Restart the navigation cross-document, as happens if the renderer reports a
+  // document sequence number mismatch.
+  const base::UnguessableToken token =
+      request->commit_params().navigation_token;
+  main_test_rfh()->SimulateOnSameDocumentCommitProcessed(
+      token, /*should_replace_current_entry=*/false,
+      blink::mojom::CommitResult::RestartCrossDocument);
+
+  // Fail the restarted cross-document navigation and commit an error page.
+  auto restarted_simulator =
+      NavigationSimulator::CreateFromPending(contents()->GetController());
+  ASSERT_NE(restarted_simulator, nullptr);
+  restarted_simulator->Fail(net::ERR_FAILED);
+  restarted_simulator->CommitErrorPage();
+
+  auto* error_rfh = static_cast<RenderFrameHostImpl*>(
+      restarted_simulator->GetFinalRenderFrameHost());
+  ASSERT_TRUE(error_rfh->IsErrorDocument());
+  EXPECT_FALSE(error_rfh->GetCookieSettingOverrides().Has(
+      net::CookieSettingOverride::kStorageAccessGrantEligible));
 }
 
 }  // namespace content

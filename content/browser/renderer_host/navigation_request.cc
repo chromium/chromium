@@ -3696,6 +3696,7 @@ void NavigationRequest::ResetForCrossDocumentRestart() {
   CHECK(!network_restrictions_storage_partition_);
   network_restrictions_id_ = network::GetNoOpNetworkRestrictionsId();
   commit_params_->soft_navigation_heuristics_task_id = std::nullopt;
+  commit_params_->load_with_storage_access = net::StorageAccessApiStatus::kNone;
 
   CheckSoftNavigationHeuristicsInvariants();
 }
@@ -6260,6 +6261,9 @@ void NavigationRequest::OnRequestFailedInternal(
   // Reset the owner origin, since an error page must not have one.
   commit_params_->generated_document_owner_origin = std::nullopt;
 
+  // An error page never loads with storage access.
+  commit_params_->load_with_storage_access = net::StorageAccessApiStatus::kNone;
+
   net_error_ = static_cast<net::Error>(status.error_code);
   extended_error_code_ = status.extended_error_code;
   resolve_error_info_ = status.resolve_error_info;
@@ -7933,9 +7937,12 @@ void NavigationRequest::CommitNavigation() {
         computed_fenced_frame_properties->RedactFor(entity);
   }
 
-  commit_params_->load_with_storage_access = ShouldLoadWithStorageAccess(
-      begin_params(), common_params(), frame_tree_node()->current_frame_host(),
-      did_encounter_cross_origin_redirect(), GetURL(), response());
+  if (!IsSameDocument()) {
+    commit_params_->load_with_storage_access = ShouldLoadWithStorageAccess(
+        begin_params(), common_params(),
+        frame_tree_node()->current_frame_host(),
+        did_encounter_cross_origin_redirect(), GetURL(), response());
+  }
   commit_params_->can_use_device_bound_session_js_api =
       ComputeCanUseDeviceBoundSessionJsApi(
           GetRenderFrameHost()->GetProcess()->GetProcessLock(),
