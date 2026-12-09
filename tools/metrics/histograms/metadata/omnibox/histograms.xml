@@ -447,6 +447,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <variant name="DeepBrowse" summary="Deep Browse tool"/>
   <variant name="DeepSearch" summary="Deep Search tool"/>
   <variant name="DisableSuggest" summary="Disable Suggest tool"/>
+  <variant name="Flagship" summary="Flagship tool"/>
   <variant name="GeminiPro" summary="Gemini Pro tool"/>
   <variant name="ImageGen" summary="Image Generation tool"/>
   <variant name="ImageGenSelfie" summary="Image Generation Selfie tool"/>

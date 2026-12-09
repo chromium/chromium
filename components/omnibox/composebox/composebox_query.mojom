@@ -140,6 +140,8 @@ enum ToolMode {
   kAgentTask = 11,
   // Enables Search More mode.
   kSearchMore = 12,
+  // Enables Flagship mode.
+  kFlagship = 13,
 };
 // LINT.ThenChange(//third_party/omnibox_proto/tool_mode.proto:ToolMode)
 

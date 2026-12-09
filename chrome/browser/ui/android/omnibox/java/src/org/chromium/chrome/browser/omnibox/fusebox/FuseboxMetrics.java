@@ -148,7 +148,7 @@ public class FuseboxMetrics {
     static final String MODEL_BUTTON_SHOWN_HISTOGRAM = "Omnibox.MobileFusebox.ModelButtonShown";
 
     // LINT.IfChange(ToolMode)
-    @VisibleForTesting /* package */ static final int TOOL_MODE_HISTOGRAM_BOUND = 13;
+    @VisibleForTesting /* package */ static final int TOOL_MODE_HISTOGRAM_BOUND = 14;
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxToolMode)
     // LINT.IfChange(ModelMode)
     @VisibleForTesting /* package */ static final int MODEL_MODE_HISTOGRAM_BOUND = 18;

@@ -42,6 +42,8 @@ std::string GetToolModeString(ToolKey mode) {
       return "AgentTask";
     case omnibox::TOOL_MODE_SEARCH_MORE:
       return "SearchMore";
+    case omnibox::TOOL_MODE_FLAGSHIP:
+      return "Flagship";
     default:
       return "Unspecified";
   }
