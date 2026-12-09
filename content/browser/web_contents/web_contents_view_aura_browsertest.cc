@@ -27,9 +27,12 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/run_until.h"
 #include "base/test/test_timeouts.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/input/render_widget_host_input_event_router.h"
+#include "components/input/render_widget_targeter.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/overscroll_controller.h"
@@ -49,6 +52,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/popup_test_utils.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
@@ -545,6 +549,33 @@ class WebContentsViewAuraTest : public ContentBrowserTest {
     std::move(async_drop_closure_).Run();
   }
 
+  RenderWidgetHostImpl* PerformDropAtPoint(const gfx::PointF& point) {
+    WebContentsViewAura* view = GetWebContentsViewAura();
+    view->SetDragDestDelegateForTesting(&drag_dest_delegate_);
+    drop_target_widget_ = nullptr;
+    drag_dest_delegate_.Reset();
+    auto data = std::make_unique<ui::OSExchangeData>();
+    view->RegisterDropCallbackForTesting(base::BindOnce(
+        &WebContentsViewAuraTest::OnDropComplete, base::Unretained(this)));
+    base::RunLoop run_loop;
+    async_drop_closure_ = run_loop.QuitClosure();
+
+    ui::DropTargetEvent event(*data, point, point,
+                              ui::DragDropTypes::DRAG_COPY);
+    view->OnDragEntered(event);
+    EXPECT_TRUE(drag_dest_delegate_.GetDragInitializeCalled());
+    auto drop_cb = view->GetDropCallback(event);
+    if (!drop_cb) {
+      async_drop_closure_.Reset();
+      return nullptr;
+    }
+    ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
+    std::move(drop_cb).Run(std::move(data), output_drag_op,
+                           /*drag_image_layer_owner=*/nullptr);
+    run_loop.Run();
+    return drop_target_widget_;
+  }
+
   void EndDrag() {
     ASSERT_FALSE(async_drop_closure_);
     ASSERT_TRUE(async_end_drag_closure_);
@@ -1031,6 +1062,102 @@ IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest, DragDropOnOopif) {
                                              ->current_frame_host()
                                              ->GetRenderWidgetHost()));
   }
+}
+
+// Regression test for crbug.com/586382052: neither unsolicited autoscroll IPCs
+// from a cross-site OOPIF nor a legitimate active OOPIF autoscroll may redirect
+// an OS drag-and-drop aimed at an overlapping embedder element to the OOPIF.
+IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest,
+                       DragDropOnOverlappingElementDuringOopifAutoscroll) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL(
+      "a.com", "/overlapping_cross_site_iframe.html");
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+
+  WebContentsImpl* contents = GetWebContentsImpl();
+  RenderFrameHostImpl* root_rfh = contents->GetPrimaryMainFrame();
+  RenderFrameHostImpl* child_rfh =
+      static_cast<RenderFrameHostImpl*>(ChildFrameAt(root_rfh, 0));
+  ASSERT_TRUE(child_rfh);
+  ASSERT_TRUE(child_rfh->IsCrossProcessSubframe());
+  WaitForHitTestData(child_rfh);
+
+  RenderWidgetHostImpl* root_rwh = root_rfh->GetRenderWidgetHost();
+  RenderWidgetHostImpl* child_rwh = child_rfh->GetRenderWidgetHost();
+  ASSERT_NE(root_rwh, child_rwh);
+  blink::mojom::FrameWidgetHost* root_frame_widget_host = root_rwh;
+  blink::mojom::FrameWidgetHost* child_frame_widget_host = child_rwh;
+  input::RenderWidgetTargeter* targeter =
+      contents->GetInputEventRouter()->GetRenderWidgetTargeterForTests();
+
+  const float overlap_left =
+      EvalJs(contents,
+             "document.getElementById('target').getBoundingClientRect().left")
+          .ExtractInt();
+  const float overlap_top =
+      EvalJs(contents,
+             "document.getElementById('target').getBoundingClientRect().top")
+          .ExtractInt();
+  const gfx::PointF overlap_point(overlap_left + 5, overlap_top + 5);
+
+  const float uncovered_x =
+      EvalJs(contents,
+             "document.getElementById('iframe').getBoundingClientRect().right "
+             "- 20")
+          .ExtractInt();
+  const float uncovered_y =
+      EvalJs(contents,
+             "document.getElementById('iframe').getBoundingClientRect().bottom "
+             "- 20")
+          .ExtractInt();
+  const gfx::PointF uncovered_child_point(uncovered_x, uncovered_y);
+
+  // Confirm hit-test data for the child frame is active on its uncovered area.
+  ASSERT_EQ(child_rwh, PerformDropAtPoint(uncovered_child_point));
+
+  // 1. Unsolicited AutoscrollEnd + AutoscrollStart from the cross-site child
+  // widget without a middle click must not arm the autoscroll latch or
+  // redirect a drop on the overlapping root element.
+  child_frame_widget_host->AutoscrollEnd();
+  child_frame_widget_host->AutoscrollStart(gfx::PointF(1, 1));
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_EQ(root_rwh, PerformDropAtPoint(overlap_point));
+
+  // 2. Even while middle-click autoscroll is legitimately active on the child
+  // frame, dropping on the overlapping root element must still query the root
+  // renderer (`kHitTestAsk`) and deliver the drop to `root_rwh`, while
+  // dropping on the uncovered region of the child frame still resolves to
+  // `child_rwh`.
+  blink::WebMouseEvent middle_down =
+      blink::SyntheticWebMouseEventBuilder::Build(
+          blink::WebInputEvent::Type::kMouseDown, uncovered_child_point.x(),
+          uncovered_child_point.y(), blink::WebInputEvent::kNoModifiers);
+  middle_down.button = blink::WebMouseEvent::Button::kMiddle;
+  middle_down.SetTimeStamp(ui::EventTimeForNow());
+  contents->GetInputEventRouter()->RouteMouseEvent(
+      root_rwh->GetView(), &middle_down, ui::LatencyInfo());
+  blink::WebMouseEvent middle_up = blink::SyntheticWebMouseEventBuilder::Build(
+      blink::WebInputEvent::Type::kMouseUp, uncovered_child_point.x(),
+      uncovered_child_point.y(), blink::WebInputEvent::kNoModifiers);
+  middle_up.button = blink::WebMouseEvent::Button::kMiddle;
+  middle_up.SetTimeStamp(ui::EventTimeForNow());
+  contents->GetInputEventRouter()->RouteMouseEvent(
+      root_rwh->GetView(), &middle_up, ui::LatencyInfo());
+  child_frame_widget_host->AutoscrollStart(gfx::PointF(10, 10));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return targeter->is_auto_scroll_in_progress(); }));
+
+  EXPECT_EQ(root_rwh, PerformDropAtPoint(overlap_point));
+  EXPECT_EQ(child_rwh, PerformDropAtPoint(uncovered_child_point));
+
+  // 3. Non-owning root widget cannot clear the child's active autoscroll latch,
+  // while the owning child widget can.
+  root_frame_widget_host->AutoscrollEnd();
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  child_frame_widget_host->AutoscrollEnd();
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  drop_target_widget_ = nullptr;
 }
 
 // When the user drops data onto a web page that does not handle drops and the

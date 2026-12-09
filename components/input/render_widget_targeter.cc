@@ -271,15 +271,18 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
   }
 
   if (request.IsWebInputEventRequest()) {
+    const auto event_type = request.GetEvent()->GetType();
     const bool is_mouse_down =
-        request.GetEvent()->GetType() == blink::WebInputEvent::Type::kMouseDown;
+        event_type == blink::WebInputEvent::Type::kMouseDown;
+    const bool is_touch_start =
+        event_type == blink::WebInputEvent::Type::kTouchStart;
     result = is_autoscroll_in_progress_
                  ? middle_click_result_
                  : delegate_->FindTargetSynchronously(request_target,
                                                       *request.GetEvent());
-    // |result.target_location| is utilized to update the position in widget for
+    // `result.target_location` is utilized to update the position in widget for
     // an event. If we are in autoscroll mode, we used cached data. So we need
-    // to update the target location of the |result|.
+    // to update the target location of `result`.
     if (is_autoscroll_in_progress_) {
       gfx::PointF transformed_point;
       bool success =
@@ -316,9 +319,9 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
         is_autoscroll_in_progress_ = false;
         middle_click_result_ = RenderWidgetTargetResult();
       }
-    } else if (is_mouse_down) {
+    } else if (is_mouse_down || is_touch_start) {
       // A middle click lets its target start autoscroll, but only until the
-      // next mouse press.
+      // next pointer press.
       middle_click_result_ = RenderWidgetTargetResult();
       if (IsMouseMiddleClick(*request.GetEvent()) &&
           !result.should_query_view &&
@@ -336,7 +339,7 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
   // Clear `result.view` before dispatching so the stack-local `raw_ptr` cannot
   // dangle if synchronous event dispatch destroys `target`.
   result.view = nullptr;
-  if (!is_autoscroll_in_progress_ && should_query_view) {
+  if (should_query_view) {
     // A request that ends autoscroll uses the cached `middle_click_result_`,
     // which never needs a query.
     DCHECK(!ended_autoscroll_view);
@@ -400,7 +403,9 @@ RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
     }
     if (!middle_click_result_.view) {
       if (middle_click_targeting_pending_) {
-        if (!IsRegisteredTargetView(view)) {
+        if (!IsRegisteredTargetView(view) ||
+            (flush_queue_on_dropped_request_ && pending_autoscroll_view_ &&
+             pending_autoscroll_view_ != view)) {
           return AutoscrollStatus::kFailed;
         }
         pending_autoscroll_view_ = view;
@@ -418,9 +423,9 @@ RenderWidgetTargeter::SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
       //
       // This is only allowed for a registered root view. Speculative and
       // prerendered main-frame views share the router and are not registered
-      // targets; child frames (attached or detached) have GetRootView() != view
-      // and can only autoscroll after the browser targeted a middle click to
-      // them, because their scrolls can bubble to an embedder.
+      // targets; child frames (attached or detached) have `GetRootView() !=
+      // view` and can only autoscroll after the browser targeted a middle click
+      // to them, because their scrolls can bubble to an embedder.
       if (!IsRegisteredTargetView(view) || view->GetRootView() != view) {
         return AutoscrollStatus::kFailed;
       }

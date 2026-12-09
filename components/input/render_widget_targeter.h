@@ -111,9 +111,11 @@ class RenderWidgetTargeter final {
                              const blink::WebInputEvent& event,
                              const ui::LatencyInfo& latency);
 
-  // Finds the appropriate target inside |root_view| for |point|, and passes the
+  // Finds the appropriate target inside `root_view` for `point`, and passes the
   // target along with the transformed coordinates of the point with respect to
-  // the target's coordinates.
+  // the target's coordinates. Candidates requiring renderer hit-test
+  // verification (`kHitTestAsk`) are always verified asynchronously, even while
+  // middle-click autoscroll is in progress.
   void FindTargetAndCallback(RenderWidgetHostViewInput* root_view,
                              const gfx::PointF& point,
                              RenderWidgetHostAtPointCallback callback);
@@ -132,6 +134,13 @@ class RenderWidgetTargeter final {
     return request_in_flight_.has_value();
   }
 
+  // Updates middle-click autoscroll state for `view`. `view` may be null
+  // (returns `AutoscrollStatus::kFailed` when starting, or is ignored when
+  // ending). When starting while async middle-click targeting is pending,
+  // returns `AutoscrollStatus::kDeferred` and retains `view` in
+  // `pending_autoscroll_view_` until async hit-testing completes, autoscroll
+  // ends for `view`, or `ViewWillBeDestroyed()` is called; a different view
+  // cannot overwrite an already-pending slot.
   AutoscrollStatus SetIsAutoScrollInProgress(RenderWidgetHostViewInput* view,
                                              bool is_autoscroll_in_progress);
 

@@ -4322,6 +4322,172 @@ TEST_F(RenderWidgetHostInputEventRouterTest,
   EXPECT_EQ(child1.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
 }
 
+// Regression test for crbug.com/586382052: asynchronous point/callback
+// hit-testing (used by OS drag-and-drop) must still query the embedding
+// renderer on `kHitTestAsk` regions while middle-click autoscroll is active,
+// while routed WebInputEvents stay latched to the autoscroll target.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       PointTargetingQueriesRendererDuringAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  constexpr gfx::Vector2dF kChildOffset(20, 30);
+  view_root_->SetOffset(kChildOffset);
+
+  // 1. Route a middle-click MouseDown to `child` and start autoscroll.
+  blink::WebMouseEvent middle_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down.button = blink::WebPointerProperties::Button::kMiddle;
+  middle_down.SetPositionInWidget(50, 60);
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down, ui::LatencyInfo());
+
+  ASSERT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kProcessed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  // 2. When an element in the embedding frame overlaps `child` (`kHitTestAsk`),
+  // point-based targeting must still query the renderer and resolve to
+  // `view_root_` when the root claims the point.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  constexpr gfx::PointF kOverlapPoint(70, 80);
+  bool queried_root_client = false;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        queried_root_client = true;
+        std::move(callback).Run(view_root_->GetFrameSinkId(), kOverlapPoint);
+      });
+
+  base::WeakPtr<input::RenderWidgetHostViewInput> resolved_target;
+  std::optional<gfx::PointF> resolved_point;
+  base::RunLoop loop1;
+  rwhier()->GetRenderWidgetHostAtPointAsynchronously(
+      view_root_.get(), kOverlapPoint,
+      base::BindLambdaForTesting(
+          [&](base::WeakPtr<input::RenderWidgetHostViewInput> view,
+              std::optional<gfx::PointF> point) {
+            resolved_target = view;
+            resolved_point = point;
+            loop1.Quit();
+          }));
+  loop1.Run();
+  EXPECT_TRUE(queried_root_client);
+  EXPECT_EQ(view_root_.get(), resolved_target.get());
+  EXPECT_EQ(kOverlapPoint, resolved_point);
+
+  // 3. Routed WebInputEvents remain latched to `child` during autoscroll.
+  blink::WebMouseEvent mouse_move(
+      blink::WebInputEvent::Type::kMouseMove,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_move.SetPositionInWidget(kOverlapPoint.x(), kOverlapPoint.y());
+  rwhier()->RouteMouseEvent(view_root_.get(), &mouse_move, ui::LatencyInfo());
+  EXPECT_EQ(child.view.get(), rwhier()->GetLastMouseMoveTargetForTest());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  // 4. Non-regression: when the embedding renderer confirms the point hits
+  // `child`, point-based targeting resolves to `child` with transformed local
+  // coordinates.
+  constexpr gfx::PointF kChildLocalPoint = kOverlapPoint - kChildOffset;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        std::move(callback).Run(child.view->GetFrameSinkId(), kChildLocalPoint);
+      });
+
+  resolved_target = nullptr;
+  resolved_point.reset();
+  base::RunLoop loop2;
+  rwhier()->GetRenderWidgetHostAtPointAsynchronously(
+      view_root_.get(), kOverlapPoint,
+      base::BindLambdaForTesting(
+          [&](base::WeakPtr<input::RenderWidgetHostViewInput> view,
+              std::optional<gfx::PointF> point) {
+            resolved_target = view;
+            resolved_point = point;
+            loop2.Quit();
+          }));
+  loop2.Run();
+  EXPECT_EQ(child.view.get(), resolved_target.get());
+  EXPECT_EQ(kChildLocalPoint, resolved_point);
+
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kProcessed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), false));
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Regression test for crbug.com/586382052: verifies stale middle-click target
+// invalidation on TouchStart and pending slot protection during async
+// middle-click hit testing.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollTouchInvalidationAndPendingSlotOwnership) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  ChildViewState other_child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  blink::WebMouseEvent middle_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down.button = blink::WebPointerProperties::Button::kMiddle;
+  middle_down.SetPositionInWidget(50, 50);
+
+  // 1. An unconsumed middle click on `child` is cleared by a subsequent
+  // TouchStart so `child` cannot arm autoscroll later.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down, ui::LatencyInfo());
+  blink::WebTouchEvent touch_start(
+      blink::WebInputEvent::Type::kTouchStart,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  touch_start.touches_length = 1;
+  touch_start.touches[0].state = blink::WebTouchPoint::State::kStatePressed;
+  touch_start.unique_touch_event_id = 1;
+  view_root_->SetHittestResult(view_root_.get(), /*query_renderer=*/false);
+  rwhier()->RouteTouchEvent(view_root_.get(), &touch_start, ui::LatencyInfo());
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+
+  // 2. While async middle-click targeting is in flight, another view cannot
+  // overwrite or clear the pending autoscroll slot.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  MockInputTargetClient::FrameSinkIdAtCallback held_callback;
+  base::RunLoop query_loop;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        held_callback = std::move(callback);
+        query_loop.Quit();
+      });
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down, ui::LatencyInfo());
+  query_loop.Run();
+  ASSERT_TRUE(held_callback);
+
+  auto* child_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+  child_frame_widget_host->AutoscrollStart(gfx::PointF(50, 50));
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(other_child.view.get(), true));
+  rwhier()->SetAutoScrollInProgress(other_child.view.get(), false);
+
+  std::move(held_callback)
+      .Run(child.view->GetFrameSinkId(), gfx::PointF(50, 50));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  child_frame_widget_host->AutoscrollEnd();
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(other_child.view.get());
+}
+
 #if defined(USE_AURA)
 // Mock the DelegatedInkPointRenderer to grab the delegated ink points as they
 // are shipped off to viz from the browser process.
