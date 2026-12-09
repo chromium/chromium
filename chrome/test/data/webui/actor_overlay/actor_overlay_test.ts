@@ -679,7 +679,8 @@ suite('MagicCursor', function() {
   });
 
   test('CursorChipHasNoTransition', async function() {
-    // A transitionend from the chip would end a cursor move early.
+    // onMoveCursorTo_() ignores bubbled transitionend events, and the chip has
+    // no transition either, so a chip change can never end a cursor move early.
     testRemote.setCursorChip('Searching');
     await microtasksFinished();
     const cursorChip =
@@ -865,9 +866,9 @@ suite('MagicCursor', function() {
     assertCursorChipSide('left');
     assertCursorChipVerticalSide('above');
 
-    // ActorUiStateManager clears the chip text when the task leaves kActing and
-    // sends the next step's text on the next act, so a new #cursorChip node is
-    // created next to the parked cursor.
+    // ActorUiStateManager can clear the chip text between acts, for example on
+    // a pause, so the next text creates a new #cursorChip node next to the
+    // parked cursor.
     testRemote.setCursorChip('');
     await microtasksFinished();
     testRemote.setCursorChip(LONG_CHIP_TEXT);
@@ -1013,26 +1014,288 @@ suite('MagicCursor', function() {
     assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
   });
 
+  function isFadeIn(animation: Animation): animation is CSSAnimation {
+    return animation instanceof CSSAnimation &&
+        animation.animationName === 'fade-in';
+  }
+
+  function getFadeIn(element: Element): CSSAnimation|undefined {
+    return element.getAnimations().find(isFadeIn);
+  }
+
+  // Finishes running fade-in animations without affecting glide transitions.
+  function finishFadeIns() {
+    page.shadowRoot.getAnimations().filter(isFadeIn).forEach(
+        animation => animation.finish());
+  }
+
+  function assertFadesIn(element: Element, durationMs: number) {
+    const fadeIn = getFadeIn(element);
+    assertTrue(!!fadeIn);
+    assertEquals(durationMs, fadeIn.effect?.getTiming().duration);
+    // Seek to the start in case the fade-in has already advanced.
+    fadeIn.pause();
+    fadeIn.currentTime = 0;
+    assertEquals(
+        0, (element.computedStyleMap().get('opacity') as CSSUnitValue).value);
+    fadeIn.finish();
+    assertEquals(
+        1, (element.computedStyleMap().get('opacity') as CSSUnitValue).value);
+  }
+
   test('DockedChipHidesAfterFirstMove', async function() {
     testRemote.setCursorChip('Navigating');
     await microtasksFinished();
     assertTrue(!!page.shadowRoot.querySelector('#dockedChip'));
 
-    // Check before transitionend fires, because #dockedChip hides and
-    // #cursorChip shows the text when the glide starts.
-    const movePromise = testRemote.moveCursorTo({x: 100, y: 100});
+    // Before transitionend fires, #dockedChip is hidden and #cursorChip has
+    // the text but stays hidden until the glide ends.
+    const movePromise = testRemote.moveCursorTo({x: 100, y: 500});
     await microtasksFinished();
     assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
     assertEquals('Navigating', cursorChip.textContent);
-    assertTrue(cursorChip.checkVisibility(
-        {opacityProperty: true, visibilityProperty: true}));
+    assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
 
     page.$.magicCursor.dispatchEvent(new Event('transitionend'));
     await movePromise;
     assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+    finishFadeIns();
+    assertTrue(cursorChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+  });
+
+  test('MagicCursorFadesInOnFirstMove', async function() {
+    // Use a long glide (675ms max) so transitionend does not fire before the
+    // checks below.
+    let moveResolved = false;
+    const movePromise = testRemote.moveCursorTo({x: 100, y: 500}).then(() => {
+      moveResolved = true;
+    });
+    await microtasksFinished();
+    assertFadesIn(page.$.magicCursor, 200);
+    // The move still waits for the transitionend of the glide.
+    await microtasksFinished();
+    assertFalse(moveResolved);
+
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+
+    // Later moves do not fade the cursor in again.
+    const secondMovePromise = testRemote.moveCursorTo({x: 200, y: 200});
+    await microtasksFinished();
+    assertFalse(!!getFadeIn(page.$.magicCursor));
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await secondMovePromise;
+  });
+
+  test('CursorChipFadesInAfterFirstGlide', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    const movePromise = testRemote.moveCursorTo({x: 100, y: 500});
+    await microtasksFinished();
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertFalse(!!getFadeIn(cursorChip));
+
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+    assertFadesIn(cursorChip, 200);
+  });
+
+  test('CursorChipStaysVisibleOnLaterMoves', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    await moveCursorAndWait(100, 100);
+    finishFadeIns();
+
+    const movePromise = testRemote.moveCursorTo({x: 300, y: 300});
+    await microtasksFinished();
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertTrue(cursorChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+    assertFalse(!!getFadeIn(cursorChip));
+
+    // Clearing and re-setting chip text does not replay the fade-in.
+    testRemote.setCursorChip('');
+    await microtasksFinished();
+    testRemote.setCursorChip('Searching');
+    await microtasksFinished();
+    const nextChip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!nextChip);
+    assertTrue(nextChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+    assertFalse(!!getFadeIn(nextChip));
+  });
+
+  test('CursorChipFadesInWhenSetWithNoGlideFirstMove', async function() {
+    // ApplyOverlayState() sends SetCursorChip and MoveCursorTo on the same
+    // Mojo pipe, so both handlers run before Lit renders #cursorChip.
+    setReducedMotion(true);
+    testRemote.setCursorChip('Navigating');
+    await testRemote.moveCursorTo({x: 100, y: 100});
+    await microtasksFinished();
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertFadesIn(cursorChip, 200);
+  });
+
+  test(
+      'CursorChipShowsWhenReducedMotionInterruptsFirstGlide', async function() {
+        testRemote.setCursorChip('Navigating');
+        await microtasksFinished();
+        const firstMovePromise = testRemote.moveCursorTo({x: 100, y: 500});
+        await microtasksFinished();
+        const firstSignal = page.getMoveAbortSignal();
+        assertTrue(!!firstSignal);
+        assertFalse(firstSignal.aborted);
+        const cursorChip =
+            page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+        assertTrue(!!cursorChip);
+        assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
+
+        // Enabling reduced motion skips transitionend, so the second move must
+        // abort the first glide listener and reveal #cursorChip itself.
+        setReducedMotion(true);
+        await testRemote.moveCursorTo({x: 200, y: 200});
+        assertTrue(firstSignal.aborted);
+        assertEquals(null, page.getMoveAbortSignal());
+        await firstMovePromise;
+        await microtasksFinished();
+        assertFadesIn(cursorChip, 200);
+        finishFadeIns();
+        assertTrue(cursorChip.checkVisibility(
+            {opacityProperty: true, visibilityProperty: true}));
+      });
+
+  test(
+      'CursorImageTransitionEndDoesNotRevealCursorChipEarly', async function() {
+        testRemote.setCursorChip('Navigating');
+        await microtasksFinished();
+        let moveResolved = false;
+        const movePromise =
+            testRemote.moveCursorTo({x: 100, y: 500}).then(() => {
+              moveResolved = true;
+            });
+        await microtasksFinished();
+        const cursorChip =
+            page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+        assertTrue(!!cursorChip);
+
+        // Window resize transitions #cursorImage's opacity, bubbling
+        // transitionend to #magicCursor.
+        page.$.cursorImage.dispatchEvent(
+            new Event('transitionend', {bubbles: true}));
+        await microtasksFinished();
+        assertFalse(moveResolved);
+        assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
+        assertFalse(!!getFadeIn(cursorChip));
+
+        page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+        await movePromise;
+        assertTrue(moveResolved);
+        assertFadesIn(cursorChip, 200);
+      });
+
+  test(
+      'DuplicateMoveDuringFirstGlideDoesNotRevealCursorChipEarly',
+      async function() {
+        testRemote.setCursorChip('Navigating');
+        await microtasksFinished();
+        const movePromise = testRemote.moveCursorTo({x: 100, y: 500});
+        await microtasksFinished();
+        const firstSignal = page.getMoveAbortSignal();
+        assertTrue(!!firstSignal);
+        assertFalse(firstSignal.aborted);
+        const cursorChip =
+            page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+        assertTrue(!!cursorChip);
+
+        // ApplyOverlayState() can re-send the same target during the first
+        // glide; returning early must leave the active glide listener intact.
+        await testRemote.moveCursorTo({x: 100, y: 500});
+        await microtasksFinished();
+        assertFalse(firstSignal.aborted);
+        assertEquals(firstSignal, page.getMoveAbortSignal());
+        assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
+        assertFalse(!!getFadeIn(cursorChip));
+
+        page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+        await movePromise;
+        assertFalse(firstSignal.aborted);
+        assertEquals(null, page.getMoveAbortSignal());
+        assertFadesIn(cursorChip, 200);
+      });
+
+  test(
+      'MoveCursorTo_AbortsPreviousGlideListenerWhenInterrupted',
+      async function() {
+        testRemote.setCursorChip('Navigating');
+        await microtasksFinished();
+        const firstMovePromise = testRemote.moveCursorTo({x: 100, y: 500});
+        await microtasksFinished();
+        const firstSignal = page.getMoveAbortSignal();
+        assertTrue(!!firstSignal);
+        assertFalse(firstSignal.aborted);
+        const cursorChip =
+            page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+        assertTrue(!!cursorChip);
+
+        // Interrupt the in-flight glide with a move to a new target.
+        const secondMovePromise = testRemote.moveCursorTo({x: 300, y: 200});
+        await microtasksFinished();
+        assertTrue(firstSignal.aborted);
+        await firstMovePromise;
+        const secondSignal = page.getMoveAbortSignal();
+        assertTrue(!!secondSignal);
+        assertTrue(secondSignal !== firstSignal);
+        assertFalse(secondSignal.aborted);
+        assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
+        assertFalse(!!getFadeIn(cursorChip));
+
+        page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+        await secondMovePromise;
+        assertFalse(secondSignal.aborted);
+        assertEquals(null, page.getMoveAbortSignal());
+        assertFadesIn(cursorChip, 200);
+      });
+
+  test('MoveCursorTo_AbortsGlideListenerOnDisconnect', async function() {
+    const movePromise = testRemote.moveCursorTo({x: 100, y: 500});
+    await microtasksFinished();
+    const signal = page.getMoveAbortSignal();
+    assertTrue(!!signal);
+    assertFalse(signal.aborted);
+
+    page.remove();
+    assertTrue(signal.aborted);
+    assertEquals(null, page.getMoveAbortSignal());
+    // The aborted glide ignores a transitionend that arrives after disconnect.
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    assertTrue(page.$.magicCursor.classList.contains('entering'));
+    await movePromise;
+  });
+
+  test('CursorChipDoesNotFadeInWhenSetAfterEmptyFirstMove', async function() {
+    await moveCursorAndWait(100, 100);
+    finishFadeIns();
+
+    testRemote.setCursorChip('Searching');
+    await microtasksFinished();
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertTrue(cursorChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+    assertFalse(!!getFadeIn(cursorChip));
   });
 
   test('LoadingState_TriggersAfterMoveAndDelay', async function() {
@@ -1137,12 +1400,17 @@ suite('MagicCursor', function() {
     await microtasksFinished();
     assertTrue(!!page.shadowRoot.querySelector('#dockedChip'));
 
-    await moveCursorAndWait(100, 100);
+    // Reduced motion skips the glide, so #cursorChip reveals without
+    // transitionend.
+    await testRemote.moveCursorTo({x: 100, y: 100});
+    await microtasksFinished();
     assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
     assertEquals('Navigating', cursorChip.textContent);
+    assertFadesIn(cursorChip, 200);
+    finishFadeIns();
     assertTrue(cursorChip.checkVisibility(
         {opacityProperty: true, visibilityProperty: true}));
   });

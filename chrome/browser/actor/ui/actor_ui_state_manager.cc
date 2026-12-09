@@ -658,6 +658,11 @@ void ActorUiStateManager::UpdateCursorChip(const SyncUiEvent& event) {
             if (e.state != kActing && e.state != kWaitingOnUser) {
               step_progress_.erase(e.task_id);
             }
+            // Keep the chip visible while reflecting; later state changes or
+            // task stop update or clear it.
+            if (e.state == kReflecting) {
+              return;
+            }
             auto it = step_progress_.find(e.task_id);
             const bool show = e.state == kActing && it != step_progress_.end();
             SetCursorChipForTask(e.task_id, show ? it->second.text : "");

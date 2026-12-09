@@ -730,7 +730,8 @@ TEST_F(ActorUiStateManagerCursorChipTest,
   EXPECT_EQ(chip_text(), "Adding to cart");
 }
 
-TEST_F(ActorUiStateManagerCursorChipTest, Reflecting_ClearsChipAndDropsText) {
+TEST_F(ActorUiStateManagerCursorChipTest,
+       Reflecting_KeepsChipUntilNextActReplacesOrClears) {
   TaskId task_id = actor_keyed_service()->CreateTaskForTesting();
   AddTabToTask(task_id);
   actor_ui_state_manager()->OnUiEvent(
@@ -738,7 +739,51 @@ TEST_F(ActorUiStateManagerCursorChipTest, Reflecting_ClearsChipAndDropsText) {
   SetTaskState(task_id, ActorTask::State::kActing);
   ASSERT_EQ(chip_text(), "Typing query");
 
+  // Reflecting keeps the previous step's text even across long delays.
   SetTaskState(task_id, ActorTask::State::kReflecting);
+  task_environment().FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(chip_text(), "Typing query");
+
+  // The next act replaces the chip text when it starts acting.
+  actor_ui_state_manager()->OnUiEvent(
+      TaskStepProgressUpdated(task_id, "Opening menu"));
+  SetTaskState(task_id, ActorTask::State::kActing);
+  EXPECT_EQ(chip_text(), "Opening menu");
+
+  // Reflecting keeps the new text, and a later act without a label clears it.
+  SetTaskState(task_id, ActorTask::State::kReflecting);
+  EXPECT_EQ(chip_text(), "Opening menu");
+  SetTaskState(task_id, ActorTask::State::kActing);
+  EXPECT_EQ(chip_text(), "");
+}
+
+TEST_F(ActorUiStateManagerCursorChipTest, PauseDuringReflecting_ClearsChip) {
+  TaskId task_id = actor_keyed_service()->CreateTaskForTesting();
+  AddTabToTask(task_id);
+  actor_ui_state_manager()->OnUiEvent(
+      TaskStepProgressUpdated(task_id, "Selecting item"));
+  SetTaskState(task_id, ActorTask::State::kActing);
+  SetTaskState(task_id, ActorTask::State::kReflecting);
+  ASSERT_EQ(chip_text(), "Selecting item");
+
+  PauseActorTask(task_id, /*from_actor=*/false);
+  EXPECT_EQ(chip_text(), "");
+
+  ResumeActorTask(task_id);
+  EXPECT_EQ(chip_text(), "");
+}
+
+TEST_F(ActorUiStateManagerCursorChipTest,
+       WaitingOnUserDuringReflecting_ClearsChip) {
+  TaskId task_id = actor_keyed_service()->CreateTaskForTesting();
+  AddTabToTask(task_id);
+  actor_ui_state_manager()->OnUiEvent(
+      TaskStepProgressUpdated(task_id, "Selecting item"));
+  SetTaskState(task_id, ActorTask::State::kActing);
+  SetTaskState(task_id, ActorTask::State::kReflecting);
+  ASSERT_EQ(chip_text(), "Selecting item");
+
+  SetTaskState(task_id, ActorTask::State::kWaitingOnUser);
   EXPECT_EQ(chip_text(), "");
 
   SetTaskState(task_id, ActorTask::State::kActing);
@@ -808,7 +853,7 @@ TEST_F(ActorUiStateManagerCursorChipTest,
 }
 
 // Known limit: a tab change alone does not move the chip. It moves on the
-// next step text (see above) or state change.
+// next step text (see above) or on a state change other than kReflecting.
 TEST_F(ActorUiStateManagerCursorChipTest,
        TabChangeWhileActing_ChipMovesOnNextStateChange) {
   TaskId task_id = CreateTaskWithUiEvents();
@@ -844,6 +889,20 @@ TEST_F(ActorUiStateManagerCursorChipTest, StopTask_ClearsChipOnEveryTab) {
   EXPECT_EQ(other_chip_text(), "");
 }
 
+TEST_F(ActorUiStateManagerCursorChipTest,
+       StopDuringReflecting_ClearsChipAtOnce) {
+  TaskId task_id = CreateTaskWithUiEvents();
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  AddTabToTask(task_id);
+  task->SetStepProgress("Checking out");
+  task->SetState(ActorTask::State::kActing);
+  task->SetState(ActorTask::State::kReflecting);
+  ASSERT_EQ(chip_text(), "Checking out");
+
+  actor_keyed_service()->StopTask(task_id, kStoppedByUser);
+  EXPECT_EQ(chip_text(), "");
+}
+
 // The UI sees an interrupt with user control as kPausedByActor, so the chip
 // follows the pause rule. Compare WaitingOnUser_HidesChipAndReShowsOnActing.
 TEST_F(ActorUiStateManagerCursorChipTest,
@@ -874,7 +933,8 @@ TEST_F(ActorUiStateManagerCursorChipTest,
   SetTaskState(task_id, ActorTask::State::kActing);
   ASSERT_EQ(chip_text(), "Act 1 step");
   SetTaskState(task_id, ActorTask::State::kReflecting);
-  ASSERT_EQ(chip_text(), "");
+  // The chip keeps the act 1 text while the task reflects.
+  ASSERT_EQ(chip_text(), "Act 1 step");
 
   // Act 2 sends step text, but its request fails before kActing.
   actor_ui_state_manager()->OnUiEvent(

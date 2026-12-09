@@ -131,7 +131,8 @@
   top: auto;
 }
 
-:host(.is-resizing) #cursorChip {
+:host(.is-resizing) #cursorChip,
+#magicCursor.entering #cursorChip {
   visibility: hidden;
 }
 
@@ -144,8 +145,13 @@
   }
 }
 
+#magicCursor.initialized,
+#cursorChip.fade-in,
 #dockedChip {
   animation: fade-in 200ms ease;
+}
+
+#dockedChip {
   inset-block-start: 16px;
   inset-inline-end: 16px;
   max-width: min(calc(100% - 32px), 200px);

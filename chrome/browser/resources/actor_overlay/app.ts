@@ -55,6 +55,11 @@ export class ActorOverlayAppElement extends CrLitElement {
   private resizeTimerId_: number|null = null;
   // AbortController for cleaning up an in-progress click animation listener.
   private clickAnimationAbortController_: AbortController|null = null;
+  // AbortController for cleaning up an in-progress move transition listener.
+  // Non-null while a cursor glide transform transition is in progress.
+  private moveAbortController_: AbortController|null = null;
+  // Set when the first move ends before Lit finishes rendering #cursorChip.
+  private pendingChipFadeIn_: boolean = false;
 
   // Position State for Magic Cursor (Logical Pixels)
   private currentX_: number = 0;
@@ -123,6 +128,7 @@ export class ActorOverlayAppElement extends CrLitElement {
       clearTimeout(this.resizeTimerId_);
       this.resizeTimerId_ = null;
     }
+    this.cancelMoveAnimation_();
     this.cancelClickAnimation_();
   }
 
@@ -158,14 +164,20 @@ export class ActorOverlayAppElement extends CrLitElement {
   }
 
   private async onSetCursorChip_(text: string) {
+    if (!text) {
+      this.pendingChipFadeIn_ = false;
+    }
     this.cursorChipText_ = text;
     await this.updateComplete;
+    if (this.pendingChipFadeIn_) {
+      this.pendingChipFadeIn_ = false;
+      this.shadowRoot.querySelector('#cursorChip')?.classList.add('fade-in');
+    }
     this.updateCursorChipPosition_(this.currentX_, this.currentY_);
   }
 
-  // When the magic cursor is enabled, #magicCursor and the #cursorChip inside
-  // it stay invisible until the first onMoveCursorTo_() call. Until then,
-  // #dockedChip shows the chip text.
+  // Shows #dockedChip until the first onMoveCursorTo_() call, while
+  // #magicCursor is still invisible.
   protected shouldShowDockedChip_(): boolean {
     return this.shouldShowCursor_ && !this.isCursorInitialized_ &&
         !!this.cursorChipText_;
@@ -196,6 +208,20 @@ export class ActorOverlayAppElement extends CrLitElement {
         'above-cursor', bottomOverflow > 0 && topOverflow < bottomOverflow);
   }
 
+  // Reveals #cursorChip with a one-shot fade-in when the first move ends.
+  private showCursorChip_() {
+    if (!this.$.magicCursor.classList.contains('entering')) {
+      return;
+    }
+    this.$.magicCursor.classList.remove('entering');
+    const chip = this.shadowRoot.querySelector('#cursorChip');
+    if (chip) {
+      chip.classList.add('fade-in');
+    } else if (this.cursorChipText_) {
+      this.pendingChipFadeIn_ = true;
+    }
+  }
+
   private onSetTheme_(theme: Theme) {
     this.style.setProperty(
         '--actor-border-color', skColorToRgba(theme.borderColor));
@@ -210,6 +236,13 @@ export class ActorOverlayAppElement extends CrLitElement {
     this.style.setProperty(
         '--actor-magic-cursor-filter',
         `drop-shadow(0px 3px 5px ${skColorToRgba(theme.magicCursorColor)})`);
+  }
+
+  private cancelMoveAnimation_() {
+    if (this.moveAbortController_) {
+      this.moveAbortController_.abort();
+      this.moveAbortController_ = null;
+    }
   }
 
   private cancelClickAnimation_() {
@@ -276,6 +309,8 @@ export class ActorOverlayAppElement extends CrLitElement {
     // Initialize cursor position and state if first movement.
     if (!this.isCursorInitialized_) {
       this.$.magicCursor.style.opacity = '1';
+      // Fade in #magicCursor and hide #cursorChip until this first move ends.
+      this.$.magicCursor.classList.add('initialized', 'entering');
       this.isCursorInitialized_ = true;
       // Check if the user prefers reduced motion to determine start position.
       if (prefersReducedMotion) {
@@ -300,9 +335,13 @@ export class ActorOverlayAppElement extends CrLitElement {
         Math.round(targetY) === Math.round(this.currentY_)) {
       this.currentX_ = targetX;
       this.currentY_ = targetY;
+      if (!this.moveAbortController_) {
+        this.showCursorChip_();
+      }
       return Promise.resolve();
     }
 
+    this.cancelMoveAnimation_();
     this.cancelClickAnimation_();
 
     // If reduced motion is enabled, skip the movement animation and update
@@ -312,6 +351,7 @@ export class ActorOverlayAppElement extends CrLitElement {
       this.setCursorTransform(targetX, targetY);
       this.currentX_ = targetX;
       this.currentY_ = targetY;
+      this.showCursorChip_();
       return Promise.resolve();
     }
 
@@ -323,13 +363,31 @@ export class ActorOverlayAppElement extends CrLitElement {
     durationMs = Math.max(
         this.minDurationMs_, Math.min(this.maxDurationMs_, durationMs));
 
+    const controller = new AbortController();
+    this.moveAbortController_ = controller;
     const transitionFinished = new Promise<void>(resolve => {
       // TODO(crbug.com/454339982): If the transitionend event is never
       // triggered, we should resolve the callback with a false signal.
-      this.$.magicCursor.addEventListener('transitionend', () => {
+      // Resolve if this glide is interrupted or the element disconnects so the
+      // Mojo callback does not hang.
+      controller.signal.addEventListener('abort', () => resolve(), {
+        once: true,
+      });
+      // Ignore bubbled transitionend events from children (such as
+      // #cursorImage fading during a window resize).
+      const onTransitionEnd = (e: Event) => {
+        if (e.target !== this.$.magicCursor) {
+          return;
+        }
+        this.$.magicCursor.removeEventListener(
+            'transitionend', onTransitionEnd);
+        this.moveAbortController_ = null;
+        this.showCursorChip_();
         this.startLoadingTimer_();
         resolve();
-      }, {once: true});
+      };
+      this.$.magicCursor.addEventListener(
+          'transitionend', onTransitionEnd, {signal: controller.signal});
     });
 
     // Update transition duration based on the distance and apply the new cursor
@@ -370,6 +428,10 @@ export class ActorOverlayAppElement extends CrLitElement {
 
   getClickAnimationAbortSignal(): AbortSignal|null {
     return this.clickAnimationAbortController_?.signal ?? null;
+  }
+
+  getMoveAbortSignal(): AbortSignal|null {
+    return this.moveAbortController_?.signal ?? null;
   }
 }
 

@@ -185,7 +185,7 @@ class ActorUiStateManager : public ActorUiStateManagerInterface,
   // Shows `text` on the task's last actuated tab and clears the chip on the
   // task's other tabs.
   // Known limit: a tab change alone does not move the chip. It moves on the
-  // next step text or state change.
+  // next step text or on a state change other than kReflecting.
   void SetCursorChipForTask(TaskId task_id, const std::string& text);
 #endif
 
