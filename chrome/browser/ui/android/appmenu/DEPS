@@ -13,6 +13,7 @@ include_rules = [
   "+components/browser_ui/styles/android",
   "+components/browser_ui/widget/android",
   "+components/browser_ui/util/android",
+  "+components/tab_groups",
   "+content/public/test/android/javatests/src/org/chromium/content_public/browser",
   "+ui/android",
   "+url/android",

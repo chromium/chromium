@@ -2905,7 +2905,7 @@ public class TabGridDialogMediatorUnitTest {
         return new ClosedTab(
                 id,
                 title,
-                groupId,
+                TabGroupId.fromOptionalToken(groupId),
                 /* indexInGroup= */ TabList.INVALID_TAB_INDEX,
                 /* modelIndex= */ TabList.INVALID_TAB_INDEX,
                 /* pinned= */ false,
@@ -2937,7 +2937,7 @@ public class TabGridDialogMediatorUnitTest {
                         /* savedTabGroupSyncId= */ null);
         return UndoClosureSnapshot.forTabModel(
                 closedTabs,
-                Map.of(groupId, groupData),
+                Map.of(TabGroupId.fromRawToken(groupId), groupData),
                 /* isTabGroupSyncEnabled= */ false,
                 /* isAllTabs= */ false,
                 /* entryId= */ 1,

@@ -44,12 +44,12 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler.AppMenuItemType;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -632,8 +632,8 @@ public class AppMenuItemViewBinderTest {
 
     @Test
     public void testConvertView_TabGroup_RecyclingAndSeparationFromStandard() {
-        Token token1 = new Token(1L, 2L);
-        Token token2 = new Token(3L, 4L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
 
         // 1. STANDARD item (has AppMenuItemProperties.ALL_KEYS, lacks TAB_GROUP_ID).
         PropertyModel standardModel =
@@ -648,7 +648,7 @@ public class AppMenuItemViewBinderTest {
                 new PropertyModel.Builder(AppMenuTabGroupItemProperties.ALL_KEYS)
                         .with(AppMenuItemProperties.MENU_ITEM_ID, MENU_ID2)
                         .with(AppMenuItemProperties.TITLE, TITLE_2)
-                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, token1)
+                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, groupId1)
                         .build();
         mMenuList.add(new MVCListAdapter.ListItem(AppMenuItemType.TAB_GROUP, tabGroupModel1));
 
@@ -657,7 +657,7 @@ public class AppMenuItemViewBinderTest {
                 new PropertyModel.Builder(AppMenuTabGroupItemProperties.ALL_KEYS)
                         .with(AppMenuItemProperties.MENU_ITEM_ID, MENU_ID3)
                         .with(AppMenuItemProperties.TITLE, TITLE_3)
-                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, token2)
+                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, groupId2)
                         .build();
         mMenuList.add(new MVCListAdapter.ListItem(AppMenuItemType.TAB_GROUP, tabGroupModel2));
 
@@ -675,7 +675,7 @@ public class AppMenuItemViewBinderTest {
                 new PropertyModel.Builder(AppMenuTabGroupItemProperties.ALL_KEYS)
                         .with(AppMenuItemProperties.MENU_ITEM_ID, MENU_ID5)
                         .with(AppMenuItemProperties.TITLE, TITLE_5)
-                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, token1)
+                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, groupId1)
                         .build();
         mMenuList.add(
                 new MVCListAdapter.ListItem(
@@ -686,7 +686,7 @@ public class AppMenuItemViewBinderTest {
                 new PropertyModel.Builder(AppMenuTabGroupItemProperties.ALL_KEYS)
                         .with(AppMenuItemProperties.MENU_ITEM_ID, MENU_ID6)
                         .with(AppMenuItemProperties.TITLE, TITLE_6)
-                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, token2)
+                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, groupId2)
                         .build();
         mMenuList.add(
                 new MVCListAdapter.ListItem(

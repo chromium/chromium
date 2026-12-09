@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar;
 
 import android.content.Context;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -102,7 +101,7 @@ public class TabUndoBarController extends UndoBarController {
                         if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         if (disableUndo(false)) return;
                         onTabsResolvedExternally(List.of(tab.getId()), /* undone= */ true);
-                        Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+                        TabGroupId groupId = tab.getTabGroupId();
                         if (groupId != null) {
                             onTabGroupRestored(groupId);
                         }

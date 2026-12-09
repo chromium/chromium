@@ -19,7 +19,6 @@ import androidx.core.content.ContextCompat;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.Holder;
-import org.chromium.base.Token;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -267,7 +266,7 @@ public class InstantMessageDelegateImpl implements InstantMessageDelegate {
             return null;
         }
 
-        @Nullable Token tabGroupId = MessageUtils.extractTabGroupId(message);
+        @Nullable TabGroupId tabGroupId = MessageUtils.extractTabGroupId(message);
         if (tabGroupId == null) {
             // Message doesn't link to a window, show it arbitrarily.
             return mAttachList.get(0);
@@ -275,7 +274,7 @@ public class InstantMessageDelegateImpl implements InstantMessageDelegate {
 
         for (AttachedWindowInfo info : mAttachList) {
             TabModel tabModel = info.tabModel;
-            if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))) continue;
+            if (!tabModel.containsTabGroup(tabGroupId)) continue;
 
             return info;
         }
@@ -342,7 +341,7 @@ public class InstantMessageDelegateImpl implements InstantMessageDelegate {
     private Runnable prepareOpenTabActionForRemovedTab(InstantMessage message, TabModel tabModel) {
         // Okay to use extractTabGroupId here, as these actions require the tab to be in the current
         // model already.
-        @Nullable Token tabGroupId = MessageUtils.extractTabGroupId(message);
+        @Nullable TabGroupId tabGroupId = MessageUtils.extractTabGroupId(message);
         String url = MessageUtils.extractTabUrl(message);
         return () -> doOpenTab(tabGroupId, url, tabModel);
     }
@@ -350,12 +349,13 @@ public class InstantMessageDelegateImpl implements InstantMessageDelegate {
     private Runnable prepareOpenTabActionForUpdatedTab(InstantMessage message, TabModel tabModel) {
         // Okay to use extractTabGroupId here, as these actions require the tab to be in the current
         // model already.
-        @Nullable Token tabGroupId = MessageUtils.extractTabGroupId(message);
+        @Nullable TabGroupId tabGroupId = MessageUtils.extractTabGroupId(message);
         String url = MessageUtils.extractPrevTabUrl(message);
         return () -> doOpenTab(tabGroupId, url, tabModel);
     }
 
-    private void doOpenTab(@Nullable Token tabGroupId, @Nullable String url, TabModel tabModel) {
+    private void doOpenTab(
+            @Nullable TabGroupId tabGroupId, @Nullable String url, TabModel tabModel) {
         Profile currentProfile = tabModel.getProfile();
         UrlConstantResolver urlConstantResolver =
                 UrlConstantResolverFactory.getForProfile(currentProfile);
@@ -371,10 +371,7 @@ public class InstantMessageDelegateImpl implements InstantMessageDelegate {
             loadUrlParams.setInitiatorOrigin(Origin.createOpaqueOrigin());
         }
         TabGroupUtils.openUrlInGroup(
-                tabModel,
-                loadUrlParams,
-                TabGroupId.fromOptionalToken(tabGroupId),
-                TabLaunchType.FROM_TAB_GROUP_UI);
+                tabModel, loadUrlParams, tabGroupId, TabLaunchType.FROM_TAB_GROUP_UI);
     }
 
     private void showTabChange(

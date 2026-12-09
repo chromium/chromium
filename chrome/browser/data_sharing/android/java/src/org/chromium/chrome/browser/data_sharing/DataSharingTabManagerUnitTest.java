@@ -34,7 +34,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -87,9 +86,8 @@ import java.util.List;
 /** Unit test for {@link DataSharingTabManager} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DataSharingTabManagerUnitTest {
-    private static final Token GROUP_ID = Token.createRandom();
-    private static final LocalTabGroupId LOCAL_ID =
-            new LocalTabGroupId(TabGroupId.fromRawToken(GROUP_ID));
+    private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
+    private static final LocalTabGroupId LOCAL_ID = new LocalTabGroupId(GROUP_ID);
     private static final Integer TAB_ID = 456;
     private static final GURL TEST_URL = JUnitTestGURLs.URL_1;
 
@@ -305,7 +303,7 @@ public class DataSharingTabManagerUnitTest {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(mSavedTabGroup);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(GROUP_ID))).thenReturn(true);
+        when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(true);
 
         mDataSharingTabManager.displayTabGroupAnywhere(
                 COLLABORATION_ID1, /* isFromInviteFlow= */ true);

@@ -4740,7 +4740,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             Bundle groupBundle =
                     menuItemData.getBundle(AppMenuPropertiesDelegateImpl.TAB_GROUP_ID_BUNDLE_KEY);
-            Token groupId = Token.maybeCreateFromBundle(groupBundle);
+            TabGroupId groupId =
+                    TabGroupId.fromOptionalToken(Token.maybeCreateFromBundle(groupBundle));
             String syncGroupId =
                     menuItemData.getString(AppMenuPropertiesDelegateImpl.SYNC_GROUP_ID_BUNDLE_KEY);
             if (groupId == null && syncGroupId == null) {
@@ -4752,7 +4753,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             ? mTabModelSelector.getCurrentModel().getOrderedMultiSelectedTabs()
                             : List.of(currentTab);
             return createTabGroupMenuActionHandler()
-                    .handleAddToExistingGroupAction(targetTabs, groupId, syncGroupId);
+                    .handleAddToExistingGroupAction(
+                            targetTabs, TabGroupId.toOptionalToken(groupId), syncGroupId);
         } else if (id == R.id.tab_group_open_group_menu_id
                 || id == R.id.tab_group_open_in_new_window_menu_id
                 || id == R.id.tab_group_delete_group_menu_id) {
@@ -4766,7 +4768,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             Bundle groupBundle =
                     menuItemData.getBundle(AppMenuPropertiesDelegateImpl.TAB_GROUP_ID_BUNDLE_KEY);
-            Token groupId = Token.maybeCreateFromBundle(groupBundle);
+            TabGroupId groupId =
+                    TabGroupId.fromOptionalToken(Token.maybeCreateFromBundle(groupBundle));
             String syncGroupId =
                     menuItemData.getString(AppMenuPropertiesDelegateImpl.SYNC_GROUP_ID_BUNDLE_KEY);
 
@@ -4775,9 +4778,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 return handler.handleOpenGroupAction(syncGroupId);
             } else if (id == R.id.tab_group_open_in_new_window_menu_id) {
                 return handler.handleOpenGroupInNewWindowAction(
-                        groupId, syncGroupId, mMultiInstanceManager);
+                        TabGroupId.toOptionalToken(groupId), syncGroupId, mMultiInstanceManager);
             } else {
-                return handler.handleDeleteGroupAction(groupId, syncGroupId);
+                return handler.handleDeleteGroupAction(
+                        TabGroupId.toOptionalToken(groupId), syncGroupId);
             }
         } else if (id == R.id.create_new_tab_group_menu_id) {
             RecordUserAction.record("MobileMenuCreateTabGroup");
@@ -5229,12 +5233,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
 
         tabModel.createSingleTabGroup(tabForGroup);
-        var groupId = TabGroupId.toOptionalToken(tabForGroup.getTabGroupId());
+        TabGroupId groupId = tabForGroup.getTabGroupId();
         if (groupId != null) {
             var modalDialogManager = assertNonNull(getModalDialogManager());
             TabGroupCreationDialogManager manager =
                     new TabGroupCreationDialogManager(this, modalDialogManager, null);
-            manager.showDialog(groupId, tabModel);
+            manager.showDialog(groupId.getToken(), tabModel);
         }
         return true;
     }

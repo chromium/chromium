@@ -29,7 +29,6 @@ import com.google.common.primitives.UnsignedLongs;
 import org.chromium.base.CallbackController;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -97,6 +96,7 @@ import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.commerce.core.SubscriptionType;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.components.webapps.WebappsUtils;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -699,7 +699,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
     }
 
     private static @Nullable Bundle getTabGroupBundleForMenuItem(PropertyModel model) {
-        Token tabGroupId =
+        TabGroupId tabGroupId =
                 model.containsKey(AppMenuTabGroupItemProperties.TAB_GROUP_ID)
                         ? model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID)
                         : null;
@@ -712,7 +712,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
         }
         Bundle bundle = new Bundle();
         if (tabGroupId != null) {
-            bundle.putBundle(TAB_GROUP_ID_BUNDLE_KEY, tabGroupId.toBundle());
+            bundle.putBundle(TAB_GROUP_ID_BUNDLE_KEY, tabGroupId.getToken().toBundle());
         }
         if (syncGroupId != null) {
             bundle.putString(SYNC_GROUP_ID_BUNDLE_KEY, syncGroupId);
@@ -1229,7 +1229,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
         }
     }
 
-    public @StringRes int getAddToGroupMenuItemString(@Nullable Token currentTabGroupId) {
+    public @StringRes int getAddToGroupMenuItemString(@Nullable TabGroupId currentTabGroupId) {
         TabModel tabModel = mTabModelSelector.getCurrentModel();
         Profile profile = tabModel.getProfile();
         TabGroupSyncService syncService =
@@ -1237,8 +1237,9 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
                         ? TabGroupSyncServiceFactory.getForProfile(profile)
                         : null;
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
+        var currentTabGroupToken = TabGroupId.toOptionalToken(currentTabGroupId);
         return TabGroupUiUtils.getAddToGroupMenuItemString(
-                currentTabGroupId, windowChecker.hasOtherGroups(currentTabGroupId));
+                currentTabGroupToken, windowChecker.hasOtherGroups(currentTabGroupToken));
     }
 
     /** Returns whether to show the open in app menu item. */

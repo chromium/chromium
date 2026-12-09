@@ -4,10 +4,10 @@
 
 package org.chromium.components.collaboration.messaging;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.data_sharing.GroupMember;
+import org.chromium.components.tab_groups.TabGroupId;
 
 /** Provides functions to safely read fields out of messages, performing null checks. */
 @NullMarked
@@ -26,7 +26,7 @@ public class MessageUtils {
     }
 
     /** Returns the id of the group, or null. */
-    public static @Nullable Token extractTabGroupId(@Nullable PersistentMessage message) {
+    public static @Nullable TabGroupId extractTabGroupId(@Nullable PersistentMessage message) {
         return message == null ? null : extractTabGroupId(message.attribution);
     }
 
@@ -39,7 +39,7 @@ public class MessageUtils {
     }
 
     /** Returns the id of the group, or null. */
-    public static @Nullable Token extractTabGroupId(@Nullable InstantMessage message) {
+    public static @Nullable TabGroupId extractTabGroupId(@Nullable InstantMessage message) {
         return message == null ? null : extractTabGroupId(getFirstAttribution(message));
     }
 
@@ -64,12 +64,13 @@ public class MessageUtils {
                 : attribution.tabGroupMetadata.lastKnownTitle;
     }
 
-    private static @Nullable Token extractTabGroupId(@Nullable MessageAttribution attribution) {
+    private static @Nullable TabGroupId extractTabGroupId(
+            @Nullable MessageAttribution attribution) {
         return attribution == null
                         || attribution.tabGroupMetadata == null
                         || attribution.tabGroupMetadata.localTabGroupId == null
                 ? null
-                : attribution.tabGroupMetadata.localTabGroupId.tabGroupId.getToken();
+                : attribution.tabGroupMetadata.localTabGroupId.tabGroupId;
     }
 
     /** Returns the collaboration id or null. */

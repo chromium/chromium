@@ -19,7 +19,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.BuildConfig;
@@ -30,6 +29,7 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosureKind;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,7 +40,7 @@ import java.util.Map;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
 public class UndoClosureSnapshotUnitTest {
-    private static final Token GROUP_1 = new Token(1, 1);
+    private static final TabGroupId GROUP_1 = TabGroupId.generateNew();
 
     @Test
     public void testConstruction() {
@@ -138,7 +138,7 @@ public class UndoClosureSnapshotUnitTest {
                         /* pinned= */ false,
                         /* wasSelected= */ false));
 
-        Map<Token, GroupData> groups = new HashMap<>();
+        Map<TabGroupId, GroupData> groups = new HashMap<>();
         groups.put(
                 GROUP_1,
                 new GroupData(

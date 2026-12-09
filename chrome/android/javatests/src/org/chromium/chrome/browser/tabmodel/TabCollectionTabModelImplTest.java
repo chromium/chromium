@@ -4480,8 +4480,8 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     // Invalid group id returns false.
-                    TabGroupId invalidToken = TabGroupId.generateNew();
-                    assertFalse(mCollectionModel.containsTabGroup(invalidToken));
+                    TabGroupId invalidId = TabGroupId.generateNew();
+                    assertFalse(mCollectionModel.containsTabGroup(invalidId));
 
                     // Valid group id returns true.
                     assertTrue(mCollectionModel.containsTabGroup(tabGroupId));

@@ -627,7 +627,7 @@ public class HistoricalTabModelObserverUnitTest {
         assertFalse(snapshot.tabs.get(0).wasSelected);
         assertEquals(1, snapshot.tabs.get(1).indexInGroup);
         assertTrue(snapshot.tabs.get(1).wasSelected);
-        assertNotNull(snapshot.groups.get(tabGroupId.getToken()));
+        assertNotNull(snapshot.groups.get(tabGroupId));
     }
 
     @Test
@@ -722,7 +722,7 @@ public class HistoricalTabModelObserverUnitTest {
         UndoClosureSnapshot snapshot = mSnapshotCaptor.getValue();
         assertEquals(HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID, snapshot.entryId);
         assertTrue(snapshot.hasReopenableHiddenGroups());
-        UndoClosureSnapshot.GroupData groupData = snapshot.groups.get(tabGroupId.getToken());
+        UndoClosureSnapshot.GroupData groupData = snapshot.groups.get(tabGroupId);
         assertNotNull(groupData);
         assertTrue(groupData.isHiding);
         assertFalse(groupData.survivesInModel);

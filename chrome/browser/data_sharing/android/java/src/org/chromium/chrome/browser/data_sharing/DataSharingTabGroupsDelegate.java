@@ -9,10 +9,10 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tabwindow.WindowId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 /** An interface to handle actions related to tab groups. */
@@ -24,7 +24,7 @@ public interface DataSharingTabGroupsDelegate {
      *
      * @param tabGroupId The id of the group to open.
      */
-    void openTabGroup(@Nullable Token tabGroupId);
+    void openTabGroup(@Nullable TabGroupId tabGroupId);
 
     /**
      * Open url in the Chrome Custom Tab.
@@ -58,7 +58,7 @@ public interface DataSharingTabGroupsDelegate {
      * @param tabGroupId The group id to look for.
      */
     @WindowId
-    int findWindowIdForTabGroup(@Nullable Token tabGroupId);
+    int findWindowIdForTabGroup(TabGroupId tabGroupId);
 
     /**
      * Launch an intent in the specified window. The current state of the window is unknown.

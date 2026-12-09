@@ -59,7 +59,6 @@ import org.robolectric.shadows.ShadowPackageManager;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TriState;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -3727,9 +3726,9 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Test
     public void testAddToGroup() {
         setUpMocksForPageMenu();
-        Token token1 = new Token(1L, 1L);
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId));
+        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
         when(mTab.getUrl()).thenReturn(GURL.emptyGURL());
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
         assertTrue(isMenuVisible(modelList, R.id.tab_groups_parent_menu_id));
@@ -4443,15 +4442,11 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         TabModel anotherTabModel = Mockito.mock(TabModel.class);
         when(anotherTabModel.isIncognito()).thenReturn(false);
         when(anotherTabModel.getTabGroupCount()).thenReturn(1);
-        Token groupId = Token.createRandom();
-        when(anotherTabModel.getAllTabGroupIds())
-                .thenReturn(Set.of(TabGroupId.fromRawToken(groupId)));
-        when(anotherTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(true);
-        when(anotherTabModel.getTabGroupTitle(TabGroupId.fromRawToken(groupId)))
-                .thenReturn("Group");
-        when(anotherTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of());
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(anotherTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId));
+        when(anotherTabModel.containsTabGroup(groupId)).thenReturn(true);
+        when(anotherTabModel.getTabGroupTitle(groupId)).thenReturn("Group");
+        when(anotherTabModel.getTabsInGroup(groupId)).thenReturn(List.of());
 
         when(mProfileTabWindowLookup.getAllTabModels())
                 .thenReturn(Arrays.asList(tabModel, anotherTabModel));

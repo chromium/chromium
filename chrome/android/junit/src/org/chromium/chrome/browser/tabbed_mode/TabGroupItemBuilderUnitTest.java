@@ -36,7 +36,6 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.stubbing.Answer;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.SupplierUtils;
@@ -87,6 +86,8 @@ import java.util.function.Supplier;
 @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
 @DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class TabGroupItemBuilderUnitTest {
+    private static final TabGroupId GROUP_ID_1 = TabGroupId.generateNew();
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     private Context mContext;
@@ -155,24 +156,23 @@ public class TabGroupItemBuilderUnitTest {
     }
 
     private Tab setUpMockTabGroup(TabModel tabModel, boolean isIncognito, boolean hasGroupId) {
-        TabGroupId groupId1 = TabGroupId.fromRawToken(new Token(1L, 1L));
         when(tabModel.getCount()).thenReturn(2);
         when(tabModel.getTabGroupCount()).thenReturn(1);
-        when(tabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
-        when(tabModel.getTabGroupTitle(groupId1)).thenReturn("Group 1");
-        when(tabModel.getTabGroupColorWithFallback(groupId1)).thenReturn(TabGroupColorId.BLUE);
+        when(tabModel.getAllTabGroupIds()).thenReturn(Set.of(GROUP_ID_1));
+        when(tabModel.getTabGroupTitle(GROUP_ID_1)).thenReturn("Group 1");
+        when(tabModel.getTabGroupColorWithFallback(GROUP_ID_1)).thenReturn(TabGroupColorId.BLUE);
 
         Tab tab = Mockito.mock(Tab.class);
         when(tab.getId()).thenReturn(101);
         when(tab.getTitle()).thenReturn("Tab 1");
         when(tab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(tab.getTabGroupId()).thenReturn(hasGroupId ? groupId1 : null);
+        when(tab.getTabGroupId()).thenReturn(hasGroupId ? GROUP_ID_1 : null);
         when(tab.isOffTheRecord()).thenReturn(isIncognito);
         when(tab.isInitialized()).thenReturn(true);
         when(tab.isDestroyed()).thenReturn(false);
         when(tab.getUserDataHost()).thenReturn(new UserDataHost());
 
-        when(tabModel.getTabsInGroup(groupId1)).thenReturn(Arrays.asList(tab));
+        when(tabModel.getTabsInGroup(GROUP_ID_1)).thenReturn(Arrays.asList(tab));
 
         return tab;
     }
@@ -180,12 +180,11 @@ public class TabGroupItemBuilderUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_GROUP_ACTIONS_SUBMENUS)
     public void testTabGroupsSubmenu_WithGroups() {
-        Token token1 = new Token(1L, 1L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         when(mTabModel.getTabGroupCount()).thenReturn(1);
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(token1))).thenReturn("Group 1");
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(token1)))
-                .thenReturn(TabGroupColorId.BLUE);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
+        when(mTabModel.getTabGroupTitle(groupId1)).thenReturn("Group 1");
+        when(mTabModel.getTabGroupColorWithFallback(groupId1)).thenReturn(TabGroupColorId.BLUE);
 
         Tab tab1 = Mockito.mock(Tab.class);
         when(tab1.getId()).thenReturn(101);
@@ -197,8 +196,7 @@ public class TabGroupItemBuilderUnitTest {
         when(tab2.getTitle()).thenReturn("Tab 2");
         when(tab2.getUrl()).thenReturn(JUnitTestGURLs.URL_2);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(Arrays.asList(tab1, tab2));
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(Arrays.asList(tab1, tab2));
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -366,9 +364,9 @@ public class TabGroupItemBuilderUnitTest {
 
     @Test
     public void testBuildTabGroupsParentItem_NullCurrentTab_WithGroups() {
-        Token token1 = new Token(1L, 1L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         when(mTabModel.getTabGroupCount()).thenReturn(1);
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
 
         assertTrue(mTabGroupItemBuilder.shouldShowTabGroupsParentItem(/* currentTab= */ null));
 
@@ -388,22 +386,20 @@ public class TabGroupItemBuilderUnitTest {
 
     @Test
     public void testBuildAddToGroupItem_Strings() {
-        Token token1 = new Token(1L, 1L);
-        Token token2 = new Token(2L, 2L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
 
-        // Case 1: Tab is in token1, model has token1 and token2 (other group exists).
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token1));
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(
-                        Set.of(TabGroupId.fromRawToken(token1), TabGroupId.fromRawToken(token2)));
+        // Case 1: Tab is in groupId1, model has groupId1 and groupId2 (other group exists).
+        when(mTab.getTabGroupId()).thenReturn(groupId1);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1, groupId2));
         ListItem item1 = mTabGroupItemBuilder.buildAddToGroupItem(mTab, /* showIcon= */ false);
         assertEquals(
                 mContext.getString(R.string.menu_move_tab_to_group),
                 item1.model.get(AppMenuItemProperties.TITLE));
 
-        // Case 2: Tab is not in group, model has token1 (other group exists).
+        // Case 2: Tab is not in group, model has groupId1 (other group exists).
         when(mTab.getTabGroupId()).thenReturn(null);
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
         ListItem item2 = mTabGroupItemBuilder.buildAddToGroupItem(mTab, /* showIcon= */ false);
         assertEquals(
                 mContext.getString(R.string.menu_add_tab_to_group),
@@ -412,18 +408,16 @@ public class TabGroupItemBuilderUnitTest {
 
     @Test
     public void testShouldShowAddToGroup() {
-        Token token1 = new Token(1L, 1L);
-        Token token2 = new Token(2L, 2L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
 
-        // Tab in token1, model only has token1 -> false (no other group).
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token1));
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
+        // Tab in groupId1, model only has groupId1 -> false (no other group).
+        when(mTab.getTabGroupId()).thenReturn(groupId1);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
         assertFalse(mTabGroupItemBuilder.shouldShowAddToGroup(mTab));
 
-        // Tab in token1, model has token1 and token2 -> true.
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(
-                        Set.of(TabGroupId.fromRawToken(token1), TabGroupId.fromRawToken(token2)));
+        // Tab in groupId1, model has groupId1 and groupId2 -> true.
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1, groupId2));
         assertTrue(mTabGroupItemBuilder.shouldShowAddToGroup(mTab));
 
         // Tab not in group, model has no groups -> false.
@@ -431,23 +425,21 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of());
         assertFalse(mTabGroupItemBuilder.shouldShowAddToGroup(mTab));
 
-        // Tab not in group, model has token1 -> true.
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
+        // Tab not in group, model has groupId1 -> true.
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
         assertTrue(mTabGroupItemBuilder.shouldShowAddToGroup(mTab));
     }
 
     @Test
     public void testBuildSubmenuForAddToGroup() {
         TabGroupId groupId1 = TabGroupId.generateNew();
-        Token token2 = new Token(2L, 2L);
+        TabGroupId groupId2 = TabGroupId.generateNew();
 
         when(mTab.getTabGroupId()).thenReturn(groupId1);
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(Set.of(groupId1, TabGroupId.fromRawToken(token2)));
-        doReturn(true).when(mTabModel).containsTabGroup(TabGroupId.fromOptionalToken(token2));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(token2))).thenReturn("Group 2");
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(token2)))
-                .thenReturn(TabGroupColorId.BLUE);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1, groupId2));
+        doReturn(true).when(mTabModel).containsTabGroup(groupId2);
+        when(mTabModel.getTabGroupTitle(groupId2)).thenReturn("Group 2");
+        when(mTabModel.getTabGroupColorWithFallback(groupId2)).thenReturn(TabGroupColorId.BLUE);
 
         ListItem addToGroupItem =
                 mTabGroupItemBuilder.buildAddToGroupItem(mTab, /* showIcon= */ true);
@@ -462,7 +454,7 @@ public class TabGroupItemBuilderUnitTest {
                 R.id.add_to_existing_group_menu_item_id,
                 groupItem.model.get(AppMenuItemProperties.MENU_ITEM_ID));
         assertEquals("Group 2", groupItem.model.get(AppMenuItemProperties.TITLE));
-        assertEquals(token2, groupItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+        assertEquals(groupId2, groupItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertNotNull(groupItem.model.get(AppMenuItemProperties.ICON));
     }
 
@@ -486,18 +478,18 @@ public class TabGroupItemBuilderUnitTest {
 
     @Test
     public void testBuildSubmenuForAddToGroup_withGroupWindowChecker() {
-        Token token1 = Token.createRandom();
-        Token token2 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
+        TabGroupId groupId2 = TabGroupId.generateNew();
 
         SavedTabGroup group1 = new SavedTabGroup();
-        group1.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        group1.localId = new LocalTabGroupId(groupId1);
         group1.title = "Group 1";
         group1.updateTimeMs = 100L;
         group1.color = TabGroupColorId.BLUE;
         group1.savedTabs.add(new SavedTabGroupTab());
 
         SavedTabGroup group2 = new SavedTabGroup();
-        group2.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token2));
+        group2.localId = new LocalTabGroupId(groupId2);
         group2.title = "Group 2";
         group2.updateTimeMs = 200L;
         group2.color = TabGroupColorId.RED;
@@ -508,9 +500,9 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabGroupSyncService.getGroup("id2")).thenReturn(group2);
 
         Tab tab1 = Mockito.mock(Tab.class);
-        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token1));
+        when(tab1.getTabGroupId()).thenReturn(groupId1);
         Tab tab2 = Mockito.mock(Tab.class);
-        when(tab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token2));
+        when(tab2.getTabGroupId()).thenReturn(groupId2);
 
         TabList tabList = Mockito.mock(TabList.class);
         List<Tab> tabs = List.of(tab1, tab2);
@@ -534,10 +526,12 @@ public class TabGroupItemBuilderUnitTest {
                 addToGroupItem.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get();
         assertEquals(2, submenuItems.size());
         assertEquals(
-                token2, submenuItems.get(0).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+                groupId2,
+                submenuItems.get(0).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertEquals("Group 2", submenuItems.get(0).model.get(AppMenuItemProperties.TITLE));
         assertEquals(
-                token1, submenuItems.get(1).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+                groupId1,
+                submenuItems.get(1).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertEquals("Group 1", submenuItems.get(1).model.get(AppMenuItemProperties.TITLE));
     }
 
@@ -764,23 +758,19 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
         when(mIncognitoTabModel.isIncognito()).thenReturn(true);
 
-        Token token1 = new Token(1L, 1L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         when(mIncognitoTabModel.getTabGroupCount()).thenReturn(1);
-        when(mIncognitoTabModel.getAllTabGroupIds())
-                .thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
-        when(mIncognitoTabModel.containsTabGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(true);
-        when(mIncognitoTabModel.getTabGroupTitle(TabGroupId.fromRawToken(token1)))
-                .thenReturn("Incognito Group");
-        when(mIncognitoTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(token1)))
+        when(mIncognitoTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
+        when(mIncognitoTabModel.containsTabGroup(groupId1)).thenReturn(true);
+        when(mIncognitoTabModel.getTabGroupTitle(groupId1)).thenReturn("Incognito Group");
+        when(mIncognitoTabModel.getTabGroupColorWithFallback(groupId1))
                 .thenReturn(TabGroupColorId.GREY);
 
         Tab tab1 = Mockito.mock(Tab.class);
         when(tab1.getId()).thenReturn(101);
         when(tab1.getTitle()).thenReturn("Incognito Tab");
         when(tab1.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mIncognitoTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(List.of(tab1));
+        when(mIncognitoTabModel.getTabsInGroup(groupId1)).thenReturn(List.of(tab1));
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
         when(mTab.isIncognito()).thenReturn(true);
@@ -1005,11 +995,11 @@ public class TabGroupItemBuilderUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testBuildAddToGroupItem_remoteGroup_disabled() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
 
         SavedTabGroup localGroup = new SavedTabGroup();
         localGroup.syncId = "local_id";
-        localGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        localGroup.localId = new LocalTabGroupId(groupId1);
         localGroup.title = "Local Group";
         localGroup.color = TabGroupColorId.BLUE;
         localGroup.updateTimeMs = 100L;
@@ -1029,7 +1019,7 @@ public class TabGroupItemBuilderUnitTest {
         when(mTabGroupSyncService.getGroup("remote_id")).thenReturn(remoteGroup);
 
         Tab tab1 = Mockito.mock(Tab.class);
-        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token1));
+        when(tab1.getTabGroupId()).thenReturn(groupId1);
 
         TabList tabList = Mockito.mock(TabList.class);
         List<Tab> tabs = List.of(tab1);
@@ -1063,7 +1053,7 @@ public class TabGroupItemBuilderUnitTest {
                 R.id.add_to_existing_group_menu_item_id,
                 groupItem.model.get(AppMenuItemProperties.MENU_ITEM_ID));
         assertEquals("Local Group", groupItem.model.get(AppMenuItemProperties.TITLE));
-        assertEquals(token1, groupItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+        assertEquals(groupId1, groupItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertNull(groupItem.model.get(AppMenuTabGroupItemProperties.SYNC_GROUP_ID));
     }
 
@@ -1224,27 +1214,25 @@ public class TabGroupItemBuilderUnitTest {
     @DisableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations")
     public void testBuildAddToGroupItem_remoteOperationsDisabled_excludesHiddenAndDetachedGroups() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
         SavedTabGroup hiddenGroup = new SavedTabGroup();
         hiddenGroup.syncId = "hidden_id";
-        hiddenGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        hiddenGroup.localId = new LocalTabGroupId(groupId1);
         hiddenGroup.title = "Hidden Group";
         hiddenGroup.color = TabGroupColorId.BLUE;
         hiddenGroup.savedTabs = List.of(new SavedTabGroupTab());
 
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"hidden_id"});
         when(mTabGroupSyncService.getGroup("hidden_id")).thenReturn(hiddenGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(List.of());
         when(mComprehensiveTabList.iterator())
                 .thenAnswer(invocation -> Collections.emptyIterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveTabList);
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
                 .thenReturn(2);
-        when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(false);
+        when(mModelWindow2.containsTabGroup(groupId1)).thenReturn(false);
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1269,27 +1257,25 @@ public class TabGroupItemBuilderUnitTest {
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations")
     public void
             testBuildTabGroupsParentItem_remoteOperationsDisabled_excludesHiddenAndDetachedGroups() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
         SavedTabGroup hiddenGroup = new SavedTabGroup();
         hiddenGroup.syncId = "hidden_id";
-        hiddenGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        hiddenGroup.localId = new LocalTabGroupId(groupId1);
         hiddenGroup.title = "Hidden Group";
         hiddenGroup.color = TabGroupColorId.BLUE;
         hiddenGroup.savedTabs = List.of(new SavedTabGroupTab());
 
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"hidden_id"});
         when(mTabGroupSyncService.getGroup("hidden_id")).thenReturn(hiddenGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(List.of());
         when(mComprehensiveTabList.iterator())
                 .thenAnswer(invocation -> Collections.emptyIterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveTabList);
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
                 .thenReturn(2);
-        when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(false);
+        when(mModelWindow2.containsTabGroup(groupId1)).thenReturn(false);
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1321,27 +1307,26 @@ public class TabGroupItemBuilderUnitTest {
     @DisableFeatures(
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations")
     public void testBuildAddToGroupItem_remoteOperationsDisabled_includesHeadlessWindowGroup() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
         SavedTabGroup headlessGroup = new SavedTabGroup();
         headlessGroup.syncId = "headless_id";
-        headlessGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        headlessGroup.localId = new LocalTabGroupId(groupId1);
         headlessGroup.title = "Headless Group";
         headlessGroup.color = TabGroupColorId.BLUE;
         headlessGroup.savedTabs = List.of(new SavedTabGroupTab());
 
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"headless_id"});
         when(mTabGroupSyncService.getGroup("headless_id")).thenReturn(headlessGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(List.of());
         when(mComprehensiveTabList.iterator())
                 .thenAnswer(invocation -> Collections.emptyIterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveTabList);
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
                 .thenReturn(2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
-        when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
+        when(mModelWindow2.containsTabGroup(groupId1)).thenReturn(true);
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1366,27 +1351,26 @@ public class TabGroupItemBuilderUnitTest {
             ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations")
     public void
             testBuildTabGroupsParentItem_remoteOperationsDisabled_includesHeadlessWindowGroup() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
         SavedTabGroup headlessGroup = new SavedTabGroup();
         headlessGroup.syncId = "headless_id";
-        headlessGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(token1));
+        headlessGroup.localId = new LocalTabGroupId(groupId1);
         headlessGroup.title = "Headless Group";
         headlessGroup.color = TabGroupColorId.BLUE;
         headlessGroup.savedTabs = List.of(new SavedTabGroupTab());
 
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"headless_id"});
         when(mTabGroupSyncService.getGroup("headless_id")).thenReturn(headlessGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(List.of());
         when(mComprehensiveTabList.iterator())
                 .thenAnswer(invocation -> Collections.emptyIterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveTabList);
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
                 .thenReturn(2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
-        when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
+        when(mModelWindow2.containsTabGroup(groupId1)).thenReturn(true);
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1489,7 +1473,7 @@ public class TabGroupItemBuilderUnitTest {
                 "Current Group",
                 addToGroupSubmenuItems.get(0).model.get(AppMenuItemProperties.TITLE));
         assertEquals(
-                groupCurrent.getToken(),
+                groupCurrent,
                 addToGroupSubmenuItems
                         .get(0)
                         .model
@@ -1502,11 +1486,11 @@ public class TabGroupItemBuilderUnitTest {
     })
     public void
             testBuildSubmenuForSpecificGroup_headlessGroup_remoteOperationsDisabled_returnsEmpty() {
-        Token token1 = Token.createRandom();
+        TabGroupId groupId1 = TabGroupId.generateNew();
         SavedTabGroup headlessGroup =
                 createLocalSavedTabGroup(
                         "headless_id",
-                        token1,
+                        groupId1,
                         "Headless Group",
                         TabGroupColorId.BLUE,
                         100L,
@@ -1514,19 +1498,17 @@ public class TabGroupItemBuilderUnitTest {
 
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"headless_id"});
         when(mTabGroupSyncService.getGroup("headless_id")).thenReturn(headlessGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(groupId1)).thenReturn(List.of());
         when(mComprehensiveTabList.iterator())
                 .thenAnswer(invocation -> Collections.emptyIterator());
         when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveTabList);
 
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
-                        eq(TabGroupId.fromRawToken(token1)), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(groupId1), anyBoolean()))
                 .thenReturn(2);
         when(mModelWindow2.getTabModelType()).thenReturn(TabModelType.HEADLESS);
-        when(mModelWindow2.containsTabGroup(TabGroupId.fromOptionalToken(token1))).thenReturn(true);
-        when(mModelWindow2.getTabsInGroup(TabGroupId.fromOptionalToken(token1)))
-                .thenReturn(List.of());
+        when(mModelWindow2.containsTabGroup(groupId1)).thenReturn(true);
+        when(mModelWindow2.getTabsInGroup(groupId1)).thenReturn(List.of());
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1687,14 +1669,13 @@ public class TabGroupItemBuilderUnitTest {
     })
     public void testBuildSubmenuForSpecificGroup_withActions() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        Token token = new Token(1L, 1L);
         setUpMockTabGroup(mTabModel, /* isIncognito= */ false, /* hasGroupId= */ true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         SavedTabGroup group =
                 createLocalSavedTabGroup(
                         "sync_1",
-                        token,
+                        GROUP_ID_1,
                         "Group 1",
                         TabGroupColorId.BLUE,
                         100L,
@@ -1715,7 +1696,7 @@ public class TabGroupItemBuilderUnitTest {
         assertNotNull(openItem);
         assertEquals(AppMenuHandler.AppMenuItemType.TAB_GROUP_NO_ICON, openItem.type);
         assertFalse(openItem.model.get(AppMenuItemProperties.ENABLED));
-        assertEquals(token, openItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+        assertEquals(GROUP_ID_1, openItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertEquals("sync_1", openItem.model.get(AppMenuTabGroupItemProperties.SYNC_GROUP_ID));
 
         ListItem openInNewWindowItem =
@@ -1724,7 +1705,8 @@ public class TabGroupItemBuilderUnitTest {
         assertEquals(AppMenuHandler.AppMenuItemType.TAB_GROUP_NO_ICON, openInNewWindowItem.type);
         assertTrue(openInNewWindowItem.model.get(AppMenuItemProperties.ENABLED));
         assertEquals(
-                token, openInNewWindowItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+                GROUP_ID_1,
+                openInNewWindowItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertEquals(
                 "sync_1",
                 openInNewWindowItem.model.get(AppMenuTabGroupItemProperties.SYNC_GROUP_ID));
@@ -1733,7 +1715,7 @@ public class TabGroupItemBuilderUnitTest {
         assertNotNull(deleteItem);
         assertEquals(AppMenuHandler.AppMenuItemType.TAB_GROUP_NO_ICON, deleteItem.type);
         assertTrue(deleteItem.model.get(AppMenuItemProperties.ENABLED));
-        assertEquals(token, deleteItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
+        assertEquals(GROUP_ID_1, deleteItem.model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
         assertEquals("sync_1", deleteItem.model.get(AppMenuTabGroupItemProperties.SYNC_GROUP_ID));
 
         assertNotNull(findItemById(items, R.id.divider_line_id));
@@ -1749,14 +1731,13 @@ public class TabGroupItemBuilderUnitTest {
     public void
             testBuildSubmenuForSpecificGroup_openInNewWindowOmittedWhenMultiInstanceNotSupported() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
-        Token token = new Token(1L, 1L);
         setUpMockTabGroup(mTabModel, /* isIncognito= */ false, /* hasGroupId= */ true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         SavedTabGroup group =
                 createLocalSavedTabGroup(
                         "sync_1",
-                        token,
+                        GROUP_ID_1,
                         "Group 1",
                         TabGroupColorId.BLUE,
                         100L,
@@ -1783,7 +1764,6 @@ public class TabGroupItemBuilderUnitTest {
     })
     public void testBuildSubmenuForSpecificGroup_openInNewWindowDisabledWhenGroupContainsAllTabs() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        Token token = new Token(1L, 1L);
         setUpMockTabGroup(mTabModel, /* isIncognito= */ false, /* hasGroupId= */ true);
         when(mTabModel.getCount()).thenReturn(1);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
@@ -1791,7 +1771,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup group =
                 createLocalSavedTabGroup(
                         "sync_1",
-                        token,
+                        GROUP_ID_1,
                         "Group 1",
                         TabGroupColorId.BLUE,
                         100L,
@@ -1821,14 +1801,13 @@ public class TabGroupItemBuilderUnitTest {
     })
     public void testBuildSubmenuForSpecificGroup_collaborationGroup_deleteOmitted() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        Token token = new Token(1L, 1L);
         setUpMockTabGroup(mTabModel, /* isIncognito= */ false, /* hasGroupId= */ true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         SavedTabGroup group =
                 createLocalSavedTabGroup(
                         "sync_1",
-                        token,
+                        GROUP_ID_1,
                         "Group 1",
                         TabGroupColorId.BLUE,
                         100L,
@@ -1910,7 +1889,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup anotherGroup =
                 createLocalSavedTabGroup(
                         "sync_another",
-                        groupWindow2.getToken(),
+                        groupWindow2,
                         "Another Group",
                         TabGroupColorId.RED,
                         200L,
@@ -2018,16 +1997,12 @@ public class TabGroupItemBuilderUnitTest {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
 
         // 1. Verify buildTabGroupListItem uses TAB_GROUP (distinct from STANDARD).
-        Token token1 = new Token(1L, 1L);
-        Token token2 = new Token(2L, 2L);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(token1));
-        when(mTabModel.getAllTabGroupIds())
-                .thenReturn(
-                        Set.of(TabGroupId.fromRawToken(token1), TabGroupId.fromRawToken(token2)));
-        doReturn(true).when(mTabModel).containsTabGroup(TabGroupId.fromOptionalToken(token2));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(token2))).thenReturn("Group 2");
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(token2)))
-                .thenReturn(TabGroupColorId.BLUE);
+        TabGroupId groupId2 = TabGroupId.generateNew();
+        when(mTab.getTabGroupId()).thenReturn(GROUP_ID_1);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(GROUP_ID_1, groupId2));
+        doReturn(true).when(mTabModel).containsTabGroup(groupId2);
+        when(mTabModel.getTabGroupTitle(groupId2)).thenReturn("Group 2");
+        when(mTabModel.getTabGroupColorWithFallback(groupId2)).thenReturn(TabGroupColorId.BLUE);
 
         ListItem addToGroupItem =
                 mTabGroupItemBuilder.buildAddToGroupItem(mTab, /* showIcon= */ false);
@@ -2047,7 +2022,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup group =
                 createLocalSavedTabGroup(
                         "sync_1",
-                        token1,
+                        GROUP_ID_1,
                         "Group 1",
                         TabGroupColorId.BLUE,
                         100L,
@@ -2235,7 +2210,7 @@ public class TabGroupItemBuilderUnitTest {
         List<ListItem> submenuItems = getGroupSubmenuItems(addToGroupItem);
         assertEquals(1, submenuItems.size());
         assertEquals(
-                groupId1.getToken(),
+                groupId1,
                 submenuItems.get(0).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
     }
 
@@ -2257,7 +2232,7 @@ public class TabGroupItemBuilderUnitTest {
         List<ListItem> submenuItems = getGroupSubmenuItems(addToGroupItem);
         assertEquals(1, submenuItems.size());
         assertEquals(
-                groupId2.getToken(),
+                groupId2,
                 submenuItems.get(0).model.get(AppMenuTabGroupItemProperties.TAB_GROUP_ID));
     }
 
@@ -2287,9 +2262,9 @@ public class TabGroupItemBuilderUnitTest {
         ChromeFeatureList.SUBMENUS_IN_APP_MENU_LFF
     })
     public void testBuildAddToGroupItem_multiSelectedTabs_submenusDisabled_withOtherGroups() {
-        Token token1 = new Token(1L, 1L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         Tab tab1 = setUpMultiSelectedTabs(null, null);
-        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(TabGroupId.fromRawToken(token1)));
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of(groupId1));
         when(mTabModel.getTabGroupCount()).thenReturn(1);
 
         ListItem existingGroupItem =
@@ -2331,14 +2306,14 @@ public class TabGroupItemBuilderUnitTest {
 
     private SavedTabGroup createLocalSavedTabGroup(
             String syncId,
-            Token localToken,
+            TabGroupId localGroupId,
             String title,
             @TabGroupColorId int color,
             long updateTimeMs,
             List<SavedTabGroupTab> savedTabs) {
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = syncId;
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(localToken));
+        group.localId = new LocalTabGroupId(localGroupId);
         group.title = title;
         group.color = color;
         group.updateTimeMs = updateTimeMs;
@@ -2410,7 +2385,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup currentGroup =
                 createLocalSavedTabGroup(
                         "sync_current",
-                        groupCurrent.getToken(),
+                        groupCurrent,
                         "Current Group",
                         TabGroupColorId.BLUE,
                         400L,
@@ -2435,7 +2410,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup anotherGroup =
                 createLocalSavedTabGroup(
                         "sync_another",
-                        groupAnother.getToken(),
+                        groupAnother,
                         "Another Group",
                         TabGroupColorId.RED,
                         300L,
@@ -2477,7 +2452,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup closingGroup =
                 createLocalSavedTabGroup(
                         "sync_closing",
-                        groupClosing.getToken(),
+                        groupClosing,
                         "Closing Group",
                         TabGroupColorId.YELLOW,
                         100L,
@@ -2518,7 +2493,7 @@ public class TabGroupItemBuilderUnitTest {
         SavedTabGroup anotherGroup =
                 createLocalSavedTabGroup(
                         "sync_another",
-                        groupWindow2.getToken(),
+                        groupWindow2,
                         "Another Group",
                         TabGroupColorId.RED,
                         200L,

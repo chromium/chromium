@@ -72,6 +72,7 @@ import org.chromium.components.commerce.core.CommerceFeatureUtils;
 import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
 import org.chromium.components.webapps.AppBannerManager;
 import org.chromium.components.webapps.AppBannerManagerJni;
@@ -438,7 +439,7 @@ public class AppMenuPropertiesDelegateUnitTest {
 
     @Test
     public void testGetBundleForMenuItem_tabGroupLocalAndSyncId() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         PropertyModel model =
                 new PropertyModel.Builder(AppMenuTabGroupItemProperties.ALL_KEYS)
                         .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, groupId)
@@ -449,8 +450,10 @@ public class AppMenuPropertiesDelegateUnitTest {
         assertNotNull(bundle);
         assertEquals(
                 groupId,
-                Token.maybeCreateFromBundle(
-                        bundle.getBundle(AppMenuPropertiesDelegateImpl.TAB_GROUP_ID_BUNDLE_KEY)));
+                TabGroupId.fromOptionalToken(
+                        Token.maybeCreateFromBundle(
+                                bundle.getBundle(
+                                        AppMenuPropertiesDelegateImpl.TAB_GROUP_ID_BUNDLE_KEY))));
         assertEquals(
                 "sync_group_456",
                 bundle.getString(AppMenuPropertiesDelegateImpl.SYNC_GROUP_ID_BUNDLE_KEY));

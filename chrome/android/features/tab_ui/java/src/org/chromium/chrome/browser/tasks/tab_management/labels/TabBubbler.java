@@ -82,6 +82,7 @@ public class TabBubbler extends TabObjectNotificationUpdater {
                 && message.type == PersistentNotificationType.DIRTY_TAB
                 && MessageUtils.extractTabId(message) != Tab.INVALID_TAB_ID
                 && Objects.equals(
-                        MessageUtils.extractTabGroupId(message), mTabGroupIdSupplier.get());
+                        TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)),
+                        mTabGroupIdSupplier.get());
     }
 }

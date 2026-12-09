@@ -84,7 +84,7 @@ public class UndoClosureSnapshotFactoryUnitTest {
                         /* undoCallback= */ null);
 
         assertEquals(ClosureKind.TAB_MODEL, snapshot.kind);
-        GroupData groupData = snapshot.groups.get(GROUP_1.getToken());
+        GroupData groupData = snapshot.groups.get(GROUP_1);
         assertNotNull(groupData);
         assertFalse(groupData.survivesInModel);
         assertEquals(3, groupData.color);
@@ -195,10 +195,10 @@ public class UndoClosureSnapshotFactoryUnitTest {
                         /* undoCallback= */ null);
 
         assertEquals(2, snapshot.groups.size());
-        GroupData group1 = snapshot.groups.get(GROUP_1.getToken());
+        GroupData group1 = snapshot.groups.get(GROUP_1);
         assertNotNull(group1);
         assertTrue(group1.survivesInModel);
-        GroupData group2 = snapshot.groups.get(GROUP_2.getToken());
+        GroupData group2 = snapshot.groups.get(GROUP_2);
         assertNotNull(group2);
         assertTrue(group2.survivesInModel);
     }
@@ -241,9 +241,9 @@ public class UndoClosureSnapshotFactoryUnitTest {
                         /* undoCallback= */ null);
 
         assertEquals(2, snapshot.groups.size());
-        GroupData group1 = snapshot.groups.get(GROUP_1.getToken());
+        GroupData group1 = snapshot.groups.get(GROUP_1);
         assertNotNull(group1);
-        GroupData group2 = snapshot.groups.get(GROUP_2.getToken());
+        GroupData group2 = snapshot.groups.get(GROUP_2);
         assertNotNull(group2);
 
         assertTrue(group1.isHiding);
@@ -322,7 +322,7 @@ public class UndoClosureSnapshotFactoryUnitTest {
         ClosedTab closed1 = snapshot.tabs.get(0);
         assertEquals(10, closed1.id);
         assertEquals("Tab 1", closed1.title);
-        assertEquals(GROUP_1.getToken(), closed1.groupId);
+        assertEquals(GROUP_1, closed1.groupId);
         assertEquals(2, closed1.indexInGroup);
         assertEquals(4, closed1.modelIndex);
         assertTrue(closed1.pinned);
@@ -337,7 +337,7 @@ public class UndoClosureSnapshotFactoryUnitTest {
         assertFalse(closed2.pinned);
         assertFalse(closed2.wasSelected);
 
-        GroupData group1 = snapshot.groups.get(GROUP_1.getToken());
+        GroupData group1 = snapshot.groups.get(GROUP_1);
         assertNotNull(group1);
         assertEquals("Group 1", group1.title);
         assertEquals(5, group1.color);

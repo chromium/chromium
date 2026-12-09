@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tabmodel.undo;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -14,6 +13,7 @@ import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabRestoreEntryId;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabList;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -56,7 +56,7 @@ public final class UndoClosureSnapshot {
         public final String title;
 
         /** The identifier of the tab group this tab belonged to, if any. */
-        public final @Nullable Token groupId;
+        public final @Nullable TabGroupId groupId;
 
         /**
          * The index of the tab within its tab group prior to closure, or {@link
@@ -95,7 +95,7 @@ public final class UndoClosureSnapshot {
         public ClosedTab(
                 @TabId int id,
                 String title,
-                @Nullable Token groupId,
+                @Nullable TabGroupId groupId,
                 int indexInGroup,
                 int modelIndex,
                 boolean pinned,
@@ -175,7 +175,7 @@ public final class UndoClosureSnapshot {
     public final List<ClosedTab> tabs;
 
     /** A mapping from group identifiers to their state for the groups involved in this snapshot. */
-    public final Map<Token, GroupData> groups;
+    public final Map<TabGroupId, GroupData> groups;
 
     /** Whether tab group sync is enabled for the profile. */
     public final boolean isTabGroupSyncEnabled;
@@ -241,7 +241,7 @@ public final class UndoClosureSnapshot {
     private UndoClosureSnapshot(
             @ClosureKind int kind,
             List<ClosedTab> tabs,
-            Map<Token, GroupData> groups,
+            Map<TabGroupId, GroupData> groups,
             boolean isTabGroupSyncEnabled,
             boolean isAllTabs,
             List<String> savedTabGroupSyncIds,
@@ -280,7 +280,7 @@ public final class UndoClosureSnapshot {
      */
     public static UndoClosureSnapshot forTabModel(
             List<ClosedTab> tabs,
-            Map<Token, GroupData> groups,
+            Map<TabGroupId, GroupData> groups,
             boolean isTabGroupSyncEnabled,
             boolean isAllTabs,
             @TabRestoreEntryId int entryId,

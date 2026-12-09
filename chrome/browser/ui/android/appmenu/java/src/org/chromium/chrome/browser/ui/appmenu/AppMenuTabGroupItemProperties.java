@@ -4,9 +4,9 @@
 
 package org.chromium.chrome.browser.ui.appmenu;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
 
@@ -15,7 +15,7 @@ import java.util.Arrays;
 /** {@link PropertyKey} list for app menu tab group items. */
 @NullMarked
 public class AppMenuTabGroupItemProperties {
-    public static final WritableObjectPropertyKey<Token> TAB_GROUP_ID =
+    public static final WritableObjectPropertyKey<@Nullable TabGroupId> TAB_GROUP_ID =
             new WritableObjectPropertyKey<>("TAB_GROUP_ID");
 
     public static final WritableObjectPropertyKey<@Nullable String> SYNC_GROUP_ID =

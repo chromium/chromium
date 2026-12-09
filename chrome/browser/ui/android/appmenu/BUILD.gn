@@ -28,9 +28,9 @@ android_library("java") {
   deps = [
     ":java_resources",
     "//base:supplier_java",
-    "//base:token_java",
     "//components/bookmarks/common/android:bookmarks_java",
     "//components/browser_ui/util/android:java",
+    "//components/tab_groups:tab_groups_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//ui/android:ui_java",
     "//url:gurl_java",

@@ -471,8 +471,7 @@ public class DataSharingTabManager {
      * @param group The copy of the sync group. May not be part of the current tab model.
      */
     void displayTabGroupUi(SavedTabGroup group) {
-        mDataSharingTabGroupsDelegate.openTabGroup(
-                assumeNonNull(group.localId).tabGroupId.getToken());
+        mDataSharingTabGroupsDelegate.openTabGroup(assumeNonNull(group.localId).tabGroupId);
     }
 
     /**
@@ -508,7 +507,7 @@ public class DataSharingTabManager {
             @WindowId
             int windowId =
                     mDataSharingTabGroupsDelegate.findWindowIdForTabGroup(
-                            syncGroup.localId.tabGroupId.getToken());
+                            syncGroup.localId.tabGroupId);
             DataSharingUIDelegate uiDelegate = getUiDelegate();
             if (windowId == INVALID_WINDOW_ID || uiDelegate == null) return false;
 

@@ -37,7 +37,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.CallbackUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -63,6 +62,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarManageable;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,7 +75,7 @@ import java.util.Map;
 public class TabUndoBarControllerUnitTest {
     private static final @TabId int TAB_ID = 10;
     private static final @TabId int OTHER_TAB_ID = 20;
-    private static final Token GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 

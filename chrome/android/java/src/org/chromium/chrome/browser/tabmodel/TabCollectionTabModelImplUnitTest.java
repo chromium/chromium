@@ -46,7 +46,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -117,7 +116,7 @@ public class TabCollectionTabModelImplUnitTest {
     private static final long TAB_MODEL_JNI_BRIDGE_PTR = 875943L;
     private static final long TAB_COLLECTION_TAB_MODEL_IMPL_PTR = 378492L;
     private static final @TabRestoreEntryId int ENTRY_ID = 42;
-    private static final Token HIDDEN_GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId HIDDEN_GROUP_ID = TabGroupId.generateNew();
     private static final TabGroupId REOPENED_GROUP_ID = TabGroupId.generateNew();
     private static final String HIDDEN_GROUP_SYNC_ID = "sync-hidden-1";
 
@@ -426,7 +425,7 @@ public class TabCollectionTabModelImplUnitTest {
     public void testAddTab_MigratesRootIdVisualDataAndResetsRootId() {
         @TabId int rootId = 456;
         @TabId int tabId = 789;
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(123L, 456L));
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         String groupTitle = "Restored Group";
         int groupColor = 1;
         Context context = ContextUtils.getApplicationContext();
@@ -560,9 +559,7 @@ public class TabCollectionTabModelImplUnitTest {
     public void testGetTabsInGroup_NativeNotInitialized() {
         mTabModel.destroy();
         mExpectNoJniCalls = true;
-        assertEquals(
-                Collections.emptyList(),
-                mTabModel.getTabsInGroup(TabGroupId.fromRawToken(new Token(1L, 2L))));
+        assertEquals(Collections.emptyList(), mTabModel.getTabsInGroup(TabGroupId.generateNew()));
     }
 
     @Test
@@ -1968,7 +1965,7 @@ public class TabCollectionTabModelImplUnitTest {
     @Test
     public void testRestoreClosedTabsForUndo_restoresTabGroupBeforeSelection() {
         mTabModel.setActive(/* active= */ true);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         ClosedTab closedTab =
                 new ClosedTab(
                         /* id= */ 5,
@@ -1983,9 +1980,7 @@ public class TabCollectionTabModelImplUnitTest {
         stubRestoreForUndo(snapshot, restoredTab);
         doAnswer(
                         invocation -> {
-                            assertEquals(
-                                    groupId,
-                                    TabGroupId.toOptionalToken(restoredTab.getTabGroupId()));
+                            assertEquals(groupId, restoredTab.getTabGroupId());
                             return null;
                         })
                 .when(mTabModelObserver)
@@ -1997,11 +1992,10 @@ public class TabCollectionTabModelImplUnitTest {
                         snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
 
         assertArrayEquals(new int[] {105}, restoredIds);
-        assertEquals(groupId, TabGroupId.toOptionalToken(restoredTab.getTabGroupId()));
+        assertEquals(groupId, restoredTab.getTabGroupId());
         assertEquals(restoredTab, mTabModel.getCurrentTabSupplier().get());
         verify(mTabCollectionTabModelImplJni)
-                .createTabGroup(
-                        any(), eq(TabGroupId.fromRawToken(groupId)), any(), anyInt(), anyBoolean());
+                .createTabGroup(any(), eq(groupId), any(), anyInt(), anyBoolean());
         verify(mTabModelObserver)
                 .didSelectTab(
                         restoredTab, TabSelectionType.FROM_UNDO, /* lastId= */ Tab.INVALID_TAB_ID);
@@ -2384,7 +2378,7 @@ public class TabCollectionTabModelImplUnitTest {
     public void testRestoreClosedTabsForUndo_remapsBeforeGroupAndSelectionAndRemovesUnrestored() {
         mTabModel.setActive(/* active= */ true);
         addSelectedTab(/* tabId= */ 1);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         ClosedTab restoredClosedTab =
                 new ClosedTab(
                         /* id= */ 5,
@@ -2509,7 +2503,7 @@ public class TabCollectionTabModelImplUnitTest {
 
     private static ClosedTab createClosedTab(
             @TabId int id,
-            @Nullable Token groupId,
+            @Nullable TabGroupId groupId,
             int indexInGroup,
             int modelIndex,
             boolean wasSelected) {

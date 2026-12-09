@@ -249,7 +249,9 @@ import java.util.function.Supplier;
                                 AppMenuItemProperties.ICON,
                                 getTabGroupDrawable(mContext, isIncognito, tabGroup.color))
                         .with(AppMenuItemProperties.ICON_NO_TINT, true)
-                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, tabGroup.localId);
+                        .with(
+                                AppMenuTabGroupItemProperties.TAB_GROUP_ID,
+                                TabGroupId.fromOptionalToken(tabGroup.localId));
         if (TabGroupUiUtils.isRemoteGroupOperationsEnabled() && tabGroup.syncId != null) {
             builder.with(AppMenuTabGroupItemProperties.SYNC_GROUP_ID, tabGroup.syncId);
         }
@@ -465,7 +467,9 @@ import java.util.function.Supplier;
                         .with(AppMenuItemProperties.TITLE, mContext.getString(titleRes))
                         .with(AppMenuItemProperties.ENABLED, isEnabled);
         if (tabGroup.localId != null) {
-            builder.with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, tabGroup.localId);
+            builder.with(
+                    AppMenuTabGroupItemProperties.TAB_GROUP_ID,
+                    TabGroupId.fromRawToken(tabGroup.localId));
         }
         if (tabGroup.syncId != null) {
             builder.with(AppMenuTabGroupItemProperties.SYNC_GROUP_ID, tabGroup.syncId);
@@ -514,7 +518,7 @@ import java.util.function.Supplier;
                                     AppMenuItemUtils.createIconSupplierForTab(
                                             mContext,
                                             tab.getUrl(),
-                                            TabGroupId.toOptionalToken(tab.getTabGroupId()),
+                                            tab.getTabGroupId(),
                                             tab.isOffTheRecord(),
                                             TabFavicon.getBitmap(tab),
                                             /* fallbackToHost= */ false,

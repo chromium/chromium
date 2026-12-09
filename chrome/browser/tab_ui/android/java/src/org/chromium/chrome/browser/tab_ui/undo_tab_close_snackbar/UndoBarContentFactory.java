@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.R;
@@ -18,6 +17,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosureKind;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -27,20 +27,20 @@ import java.util.Set;
 final class UndoBarContentFactory {
     /** How the tabs of a {@link ClosureKind#TAB_MODEL} snapshot break down into groups and tabs. */
     private static final class TabModelBreakdown {
-        public final Set<Token> fullyClosingTabGroupIds = new HashSet<>();
+        public final Set<TabGroupId> fullyClosingTabGroupIds = new HashSet<>();
         public final int ungroupedOrPartialGroupTabs;
         public final boolean isDeletingTabGroups;
 
         TabModelBreakdown(
                 UndoClosureSnapshot snapshot,
                 Set<@TabId Integer> remainingTabIds,
-                Set<Token> restoredGroupIds) {
+                Set<TabGroupId> restoredGroupIds) {
             boolean isDeleting = snapshot.isTabGroupSyncEnabled;
             int ungroupedOrPartialTabs = 0;
 
             for (ClosedTab tab : snapshot.tabs) {
                 if (!remainingTabIds.contains(tab.id)) continue;
-                Token tabGroupId = tab.groupId;
+                TabGroupId tabGroupId = tab.groupId;
                 if (tabGroupId == null) {
                     ungroupedOrPartialTabs++;
                 } else {
@@ -84,15 +84,15 @@ final class UndoBarContentFactory {
      * @param snapshot The snapshot of the closed tabs and groups.
      * @param remainingTabIds The {@link TabId}s of tabs in the snapshot that are still closed and
      *     not yet restored or committed.
-     * @param restoredGroupIds The {@link Token} group ids of groups in the snapshot that have been
-     *     restored while this bar was queued.
+     * @param restoredGroupIds The {@link TabGroupId} group ids of groups in the snapshot that have
+     *     been restored while this bar was queued.
      * @return The snapshot, template text, content text and UMA type for the undo snackbar.
      */
     static UndoBarContent create(
             Context context,
             UndoClosureSnapshot snapshot,
             Set<@TabId Integer> remainingTabIds,
-            Set<Token> restoredGroupIds) {
+            Set<TabGroupId> restoredGroupIds) {
         switch (snapshot.kind) {
             case ClosureKind.TAB_MODEL:
                 return getTabModelContent(context, snapshot, remainingTabIds, restoredGroupIds);
@@ -116,12 +116,12 @@ final class UndoBarContentFactory {
             Context context,
             UndoClosureSnapshot snapshot,
             Set<@TabId Integer> remainingTabIds,
-            Set<Token> restoredGroupIds) {
+            Set<TabGroupId> restoredGroupIds) {
         TabModelBreakdown breakdown =
                 new TabModelBreakdown(snapshot, remainingTabIds, restoredGroupIds);
         int totalTabsCount = remainingTabIds.size();
         int umaType = computeUmaType(snapshot, breakdown.isDeletingTabGroups, totalTabsCount);
-        Set<Token> fullyClosingTabGroupIds = breakdown.fullyClosingTabGroupIds;
+        Set<TabGroupId> fullyClosingTabGroupIds = breakdown.fullyClosingTabGroupIds;
         int ungroupedOrPartialGroupTabs = breakdown.ungroupedOrPartialGroupTabs;
         boolean isDeletingTabGroups = breakdown.isDeletingTabGroups;
 
@@ -145,7 +145,7 @@ final class UndoBarContentFactory {
             }
         } else if (tabGroupsCount == 1) {
             if (ungroupedOrPartialGroupTabs == 0) {
-                Token tabGroupId = fullyClosingTabGroupIds.iterator().next();
+                TabGroupId tabGroupId = fullyClosingTabGroupIds.iterator().next();
                 GroupData groupData = snapshot.groups.get(tabGroupId);
                 String tabGroupTitle =
                         groupData != null && groupData.title != null ? groupData.title : "";

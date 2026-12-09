@@ -28,7 +28,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -448,7 +447,7 @@ public class CollaborationControllerDelegateImplUnitTest {
     public void testShowShareDialog() {
         createDelegate(FlowType.SHARE_OR_MANAGE);
         long resultCallback = 1;
-        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.generateNew());
         String collaborationId = "collaborationId";
         String sessionId = "sessionId";
         String accessToken = "accessToken";
@@ -531,7 +530,7 @@ public class CollaborationControllerDelegateImplUnitTest {
     public void testLeaveSharedTabGroup() {
         createDelegate(FlowType.LEAVE_OR_DELETE);
         long resultCallback = 1;
-        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.generateNew());
         String title = "title";
 
         SavedTabGroup savedGroup = new SavedTabGroup();
@@ -557,7 +556,7 @@ public class CollaborationControllerDelegateImplUnitTest {
     public void testDeleteSharedTabGroup() {
         createDelegate(FlowType.LEAVE_OR_DELETE);
         long resultCallback = 1;
-        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        LocalTabGroupId localId = new LocalTabGroupId(TabGroupId.generateNew());
         String title = "title";
 
         SavedTabGroup savedGroup = new SavedTabGroup();

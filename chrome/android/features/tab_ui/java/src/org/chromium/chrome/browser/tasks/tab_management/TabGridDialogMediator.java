@@ -1367,7 +1367,8 @@ public class TabGridDialogMediator
                 || snapshot.tabs.isEmpty()) {
             return false;
         }
-        if (mCurrentTabGroupId == null || !snapshot.groups.containsKey(mCurrentTabGroupId)) {
+        if (mCurrentTabGroupId == null
+                || !snapshot.groups.containsKey(TabGroupId.fromRawToken(mCurrentTabGroupId))) {
             return false;
         }
 
@@ -1618,7 +1619,10 @@ public class TabGridDialogMediator
         int tabsClosed = 0;
         for (PersistentMessage message : tombstonedMessages) {
             if (message.collaborationEvent != CollaborationEvent.TAB_REMOVED) continue;
-            if (!mCurrentTabGroupId.equals(MessageUtils.extractTabGroupId(message))) continue;
+            if (!mCurrentTabGroupId.equals(
+                    TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)))) {
+                continue;
+            }
             tabsClosed++;
         }
 

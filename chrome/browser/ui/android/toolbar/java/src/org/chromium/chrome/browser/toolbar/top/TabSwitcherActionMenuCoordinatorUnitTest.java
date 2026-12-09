@@ -29,7 +29,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -280,8 +279,8 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testBuildMenuItems_HasOtherTabGroupsTrue_TabInGroup_MovesTabToGroup() {
-        Token groupId = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTab.getTabGroupId()).thenReturn(groupId);
         when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mIncognitoTabModel.getCount()).thenReturn(0);
@@ -302,8 +301,8 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testBuildMenuItems_SingleGroup_TabInGroup_HasOtherTabGroupsFalse_AddsToNewGroup() {
-        Token groupId = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTab.getTabGroupId()).thenReturn(groupId);
         when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mIncognitoTabModel.getCount()).thenReturn(0);

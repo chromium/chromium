@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tabmodel;
 
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -45,15 +44,16 @@ import java.util.Set;
  * regroups them using the {@link UndoClosureSnapshot} captured at close time:
  *
  * <ul>
- *   <li>If the group still exists in the model under its original {@link Token} (Case A), or was
- *       reopened in the model under a new local {@link Token} in {@link TabGroupSyncService} (Case
- *       B), each restored tab is merged back into it at its {@link ClosedTab#indexInGroup} (while
- *       tabs of a group currently open in another window are left ungrouped in {@code tabModel}).
+ *   <li>If the group still exists in the model under its original {@link TabGroupId} (Case A), or
+ *       was reopened in the model under a new local {@link TabGroupId} in {@link
+ *       TabGroupSyncService} (Case B), each restored tab is merged back into it at its {@link
+ *       ClosedTab#indexInGroup} (while tabs of a group currently open in another window are left
+ *       ungrouped in {@code tabModel}).
  *   <li>If the group is currently hidden in {@link TabGroupSyncService} (Case C), it is reopened,
  *       its collapsed state is restored, and the restored tabs are merged into the reopened group
  *       (falling back to recreation if reopening does not place the group in {@code tabModel}).
  *   <li>Otherwise (Case D: unsynced or deleted synced group), the group is recreated with its
- *       original {@link Token} and visual metadata.
+ *       original {@link TabGroupId} and visual metadata.
  * </ul>
  */
 @NullMarked
@@ -91,11 +91,11 @@ final class UndoGroupRestorer {
         }
 
         // Multiple entries in snapshot.tabs belong to the same closed group; track processed
-        // group Tokens so each whole hiding group is reopened at most once.
-        Set<Token> processedGroups = new HashSet<>();
+        // group IDs so each whole hiding group is reopened at most once.
+        Set<TabGroupId> processedGroups = new HashSet<>();
         for (int i = 0; i < tabCount; i++) {
             ClosedTab closedTab = snapshot.tabs.get(i);
-            Token groupId = closedTab.groupId;
+            TabGroupId groupId = closedTab.groupId;
             if (groupId == null || !processedGroups.add(groupId)) continue;
 
             GroupData groupData = snapshot.groups.get(groupId);
@@ -109,15 +109,15 @@ final class UndoGroupRestorer {
             SavedTabGroup savedGroup = syncService.getGroup(syncId);
             if (savedGroup == null || savedGroup.localId != null) continue;
 
-            // Reopening via TabGroupSyncService creates new tabs under a fresh local Token at the
-            // end of tabModel.
+            // Reopening via TabGroupSyncService creates new tabs under a fresh local TabGroupId at
+            // the end of tabModel.
             uiActionHandler.openTabGroup(syncId, OpeningSource.OPENED_FROM_REVISIT_UI);
-            Token newGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
+            TabGroupId newGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
             if (newGroupId == null) continue;
 
             // Pair each newly created tab in the reopened group with its corresponding ClosedTab
             // slot in snapshot.tabs (both are ordered by in-group position).
-            List<Tab> groupTabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(newGroupId));
+            List<Tab> groupTabs = tabModel.getTabsInGroup(newGroupId);
             int tabIndexInGroup = 0;
             for (int j = i; j < tabCount && tabIndexInGroup < groupTabs.size(); j++) {
                 ClosedTab candidate = snapshot.tabs.get(j);
@@ -130,8 +130,7 @@ final class UndoGroupRestorer {
             // insertion indices for any remaining tabs.
             int targetIndex = findTargetGroupModelIndex(groupId, restoredIds, snapshot);
             moveGroupToIndex(tabModel, newGroupId, targetIndex);
-            tabModel.setTabGroupCollapsed(
-                    TabGroupId.fromRawToken(newGroupId), groupData.collapsed, /* animate= */ false);
+            tabModel.setTabGroupCollapsed(newGroupId, groupData.collapsed, /* animate= */ false);
         }
         return restoredIds;
     }
@@ -156,10 +155,10 @@ final class UndoGroupRestorer {
             UndoClosureSnapshot snapshot) {
         assert restoredIds.length == snapshot.tabs.size();
 
-        Map<Token, List<RestoredTab>> restoredTabsByGroup = new LinkedHashMap<>();
+        Map<TabGroupId, List<RestoredTab>> restoredTabsByGroup = new LinkedHashMap<>();
         for (int i = 0; i < restoredIds.length; i++) {
             ClosedTab closedTab = snapshot.tabs.get(i);
-            Token groupId = closedTab.groupId;
+            TabGroupId groupId = closedTab.groupId;
             if (groupId == null) continue;
             // Grouped tabs cannot be pinned; skip malformed entries rather than unpinning them.
             if (closedTab.pinned) continue;
@@ -174,8 +173,8 @@ final class UndoGroupRestorer {
                     .add(new RestoredTab(tab, closedTab));
         }
 
-        for (Map.Entry<Token, List<RestoredTab>> entry : restoredTabsByGroup.entrySet()) {
-            Token groupId = entry.getKey();
+        for (Map.Entry<TabGroupId, List<RestoredTab>> entry : restoredTabsByGroup.entrySet()) {
+            TabGroupId groupId = entry.getKey();
             List<RestoredTab> restoredTabs = entry.getValue();
 
             GroupData groupData = snapshot.groups.get(groupId);
@@ -197,12 +196,9 @@ final class UndoGroupRestorer {
                                                     : t.mClosedTab.indexInGroup)
                             .thenComparingInt(t -> tabModel.indexOf(t.mTab)));
 
-            if (tabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))) {
+            if (tabModel.containsTabGroup(groupId)) {
                 mergeIntoLiveGroup(
-                        tabModel,
-                        groupId,
-                        restoredTabs,
-                        tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId)));
+                        tabModel, groupId, restoredTabs, tabModel.getTabGroupCollapsed(groupId));
                 continue;
             }
 
@@ -224,7 +220,7 @@ final class UndoGroupRestorer {
                 if (tabModel.containsTabGroup(localGroupId)) {
                     mergeIntoLiveGroup(
                             tabModel,
-                            localGroupId.getToken(),
+                            localGroupId,
                             restoredTabs,
                             tabModel.getTabGroupCollapsed(localGroupId));
                 }
@@ -233,7 +229,7 @@ final class UndoGroupRestorer {
 
             if (uiActionHandler != null) {
                 uiActionHandler.openTabGroup(syncId, OpeningSource.OPENED_FROM_REVISIT_UI);
-                Token reopenedGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
+                TabGroupId reopenedGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
                 if (reopenedGroupId != null) {
                     mergeIntoLiveGroup(
                             tabModel, reopenedGroupId, restoredTabs, groupData.collapsed);
@@ -248,24 +244,24 @@ final class UndoGroupRestorer {
     private static void positionReopenedHiddenGroup(
             TabModel tabModel,
             @Nullable TabGroupSyncService syncService,
-            Token groupId,
+            TabGroupId groupId,
             GroupData groupData,
             int[] restoredIds,
             UndoClosureSnapshot snapshot) {
         String syncId = groupData.savedTabGroupSyncId;
         if (syncService == null || !groupData.isReopenableHiddenGroup() || syncId == null) return;
 
-        Token newGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
+        TabGroupId newGroupId = findLocalGroupIdInModel(tabModel, syncService, syncId);
         if (newGroupId == null) return;
 
         int targetIndex = findTargetGroupModelIndex(groupId, restoredIds, snapshot);
         moveGroupToIndex(tabModel, newGroupId, targetIndex);
     }
 
-    private static void moveGroupToIndex(TabModel tabModel, Token groupId, int targetIndex) {
+    private static void moveGroupToIndex(TabModel tabModel, TabGroupId groupId, int targetIndex) {
         if (targetIndex == TabList.INVALID_TAB_INDEX) return;
 
-        List<Tab> groupTabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        List<Tab> groupTabs = tabModel.getTabsInGroup(groupId);
         if (groupTabs.isEmpty()) return;
 
         int currentIndex = tabModel.indexOf(groupTabs.get(0));
@@ -273,7 +269,7 @@ final class UndoGroupRestorer {
 
         int destinationIndex =
                 targetIndex > currentIndex ? targetIndex + groupTabs.size() - 1 : targetIndex;
-        tabModel.moveGroupToIndex(TabGroupId.fromRawToken(groupId), destinationIndex);
+        tabModel.moveGroupToIndex(groupId, destinationIndex);
     }
 
     /**
@@ -282,7 +278,7 @@ final class UndoGroupRestorer {
      * snapshot entries with a smaller non-negative {@code modelIndex}.
      */
     private static int findTargetGroupModelIndex(
-            Token groupId, int[] restoredIds, UndoClosureSnapshot snapshot) {
+            TabGroupId groupId, int[] restoredIds, UndoClosureSnapshot snapshot) {
         int firstModelIndex = TabList.INVALID_TAB_INDEX;
         int tabCount = snapshot.tabs.size();
         for (int i = 0; i < tabCount; i++) {
@@ -310,7 +306,7 @@ final class UndoGroupRestorer {
         return Math.max(0, firstModelIndex - unrestoredBeforeCount);
     }
 
-    private static @Nullable Token findLocalGroupIdInModel(
+    private static @Nullable TabGroupId findLocalGroupIdInModel(
             TabModel tabModel, TabGroupSyncService syncService, String syncId) {
         SavedTabGroup savedGroup = syncService.getGroup(syncId);
         if (savedGroup == null) return null;
@@ -319,31 +315,30 @@ final class UndoGroupRestorer {
         if (localId == null) return null;
 
         TabGroupId localGroupId = localId.tabGroupId;
-        return tabModel.containsTabGroup(localGroupId) ? localGroupId.getToken() : null;
+        return tabModel.containsTabGroup(localGroupId) ? localGroupId : null;
     }
 
     private static void mergeIntoLiveGroup(
             TabModel tabModel,
-            Token groupId,
+            TabGroupId groupId,
             List<RestoredTab> restoredTabs,
             boolean shouldCollapse) {
         for (RestoredTab restoredTab : restoredTabs) {
             int indexInGroup = restoredTab.mClosedTab.indexInGroup;
             tabModel.mergeListOfTabsToExistingGroup(
                     Collections.singletonList(restoredTab.mTab),
-                    TabGroupId.fromRawToken(groupId),
+                    groupId,
                     indexInGroup == TabList.INVALID_TAB_INDEX ? null : indexInGroup,
                     TabGroupMergeNotificationType.DONT_NOTIFY);
         }
-        if (tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId)) != shouldCollapse) {
-            tabModel.setTabGroupCollapsed(
-                    TabGroupId.fromRawToken(groupId), shouldCollapse, /* animate= */ false);
+        if (tabModel.getTabGroupCollapsed(groupId) != shouldCollapse) {
+            tabModel.setTabGroupCollapsed(groupId, shouldCollapse, /* animate= */ false);
         }
     }
 
     private static void recreateGroup(
             TabModel tabModel,
-            Token groupId,
+            TabGroupId groupId,
             List<RestoredTab> restoredTabs,
             @Nullable GroupData groupData) {
         List<Tab> tabs = new ArrayList<>(restoredTabs.size());
@@ -351,24 +346,21 @@ final class UndoGroupRestorer {
             tabs.add(restoredTab.mTab);
         }
         // Recreating the group fires the normal group-created observers, so a group that was synced
-        // and deleted at close comes back as a new saved tab group with the same local Token. No
-        // merge notification or undo snackbar is shown.
-        tabModel.createTabGroupForTabGroupSync(tabs, TabGroupId.fromRawToken(groupId));
+        // and deleted at close comes back as a new saved tab group with the same local TabGroupId.
+        // No merge notification or undo snackbar is shown.
+        tabModel.createTabGroupForTabGroupSync(tabs, groupId);
 
         if (groupData == null) return;
 
         String title = groupData.title;
         if (!TextUtils.isEmpty(title)) {
-            tabModel.setTabGroupTitle(TabGroupId.fromRawToken(groupId), title);
+            tabModel.setTabGroupTitle(groupId, title);
         }
         if (groupData.color != TabGroupColorUtils.INVALID_COLOR_ID) {
-            tabModel.setTabGroupColor(TabGroupId.fromRawToken(groupId), groupData.color);
+            tabModel.setTabGroupColor(groupId, groupData.color);
         }
         if (groupData.collapsed) {
-            tabModel.setTabGroupCollapsed(
-                    TabGroupId.fromRawToken(groupId),
-                    /* isCollapsed= */ true,
-                    /* animate= */ false);
+            tabModel.setTabGroupCollapsed(groupId, /* isCollapsed= */ true, /* animate= */ false);
         }
     }
 

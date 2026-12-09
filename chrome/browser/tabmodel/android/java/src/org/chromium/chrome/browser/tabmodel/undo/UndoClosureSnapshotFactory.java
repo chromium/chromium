@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.tabmodel.undo;
 import static org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.forArchived;
 import static org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.forTabModel;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -64,7 +63,7 @@ public final class UndoClosureSnapshotFactory {
             @TabRestoreEntryId int entryId,
             @Nullable UndoClosureCallback undoCallback) {
         List<ClosedTab> closedTabs = new ArrayList<>(tabs.size());
-        Map<Token, GroupData> groups = new HashMap<>();
+        Map<TabGroupId, GroupData> groups = new HashMap<>();
 
         LazyOneshotSupplier<Set<TabGroupId>> lazyGroupIds =
                 tabModel.getLazyAllTabGroupIds(tabs, /* includePendingClosures= */ true);
@@ -86,7 +85,7 @@ public final class UndoClosureSnapshotFactory {
                     new ClosedTab(
                             id,
                             title,
-                            TabGroupId.toOptionalToken(groupId),
+                            groupId,
                             indexInGroup,
                             modelIndex,
                             tab.getIsPinned(),
@@ -110,7 +109,7 @@ public final class UndoClosureSnapshotFactory {
                 String savedTabGroupSyncId = savedGroup != null ? savedGroup.syncId : null;
 
                 groups.put(
-                        groupId.getToken(),
+                        groupId,
                         new GroupData(
                                 groupTitle,
                                 groupColor,

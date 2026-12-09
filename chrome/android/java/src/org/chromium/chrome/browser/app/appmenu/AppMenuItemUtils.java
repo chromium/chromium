@@ -14,7 +14,6 @@ import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.LazyOneshotSupplierImpl;
 import org.chromium.build.annotations.NullMarked;
@@ -27,6 +26,7 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuItemWithSubmenuProperties;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -533,7 +533,7 @@ public class AppMenuItemUtils {
     public static LazyOneshotSupplier<Drawable> createIconSupplierForTab(
             Context context,
             GURL faviconUrl,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             boolean isOffTheRecord,
             @Nullable Bitmap cachedFavicon,
             boolean fallbackToHost,

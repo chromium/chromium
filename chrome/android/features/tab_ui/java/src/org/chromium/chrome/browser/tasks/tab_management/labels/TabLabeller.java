@@ -64,7 +64,8 @@ public class TabLabeller extends TabObjectLabeller<Integer> {
     protected boolean shouldApply(PersistentMessage message) {
         return mTabGroupIdSupplier.get() != null
                 && Objects.equals(
-                        mTabGroupIdSupplier.get(), MessageUtils.extractTabGroupId(message))
+                        mTabGroupIdSupplier.get(),
+                        TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)))
                 && message.type == PersistentNotificationType.DIRTY_TAB
                 && getKey(message) != Tab.INVALID_TAB_ID
                 && getTextRes(message) != Resources.ID_NULL;

@@ -38,12 +38,12 @@ public class TabGroupLabeller extends TabObjectLabeller<Token> {
     @Override
     protected boolean shouldApply(PersistentMessage message) {
         TabModel tabModel = mTabModelSupplier.get();
-        Token tabGroupId = MessageUtils.extractTabGroupId(message);
+        TabGroupId tabGroupId = MessageUtils.extractTabGroupId(message);
         return tabModel != null
                 && !tabModel.isOffTheRecord()
                 && message.type == PersistentNotificationType.DIRTY_TAB_GROUP
                 && tabGroupId != null
-                && tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId));
+                && tabModel.containsTabGroup(tabGroupId);
     }
 
     @Override
@@ -58,7 +58,7 @@ public class TabGroupLabeller extends TabObjectLabeller<Token> {
 
     @Override
     protected Token getKey(PersistentMessage message) {
-        return assumeNonNull(MessageUtils.extractTabGroupId(message));
+        return assumeNonNull(TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)));
     }
 
     @Override

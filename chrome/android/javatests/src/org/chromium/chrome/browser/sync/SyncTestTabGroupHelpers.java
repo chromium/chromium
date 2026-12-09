@@ -27,7 +27,9 @@ final class SyncTestTabGroupHelpers {
         TabModel tabModel = TabModelUtils.getTabModelByTab(tab);
         tabModel.createSingleTabGroup(tab);
 
-        return TabGroupId.toOptionalToken(tab.getTabGroupId());
+        TabGroupId tabGroupId = tab.getTabGroupId();
+        assert tabGroupId != null;
+        return tabGroupId.getToken();
     }
 
     /** Returns the local tab group ID if the `tab` is in a group. */

@@ -19,7 +19,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.TabId;
@@ -32,6 +31,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -44,8 +44,8 @@ import java.util.Set;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
 public class UndoBarContentFactoryTest {
-    private static final Token GROUP_1 = new Token(1, 1);
-    private static final Token GROUP_2 = new Token(2, 2);
+    private static final TabGroupId GROUP_1 = TabGroupId.generateNew();
+    private static final TabGroupId GROUP_2 = TabGroupId.generateNew();
 
     private Context mContext;
 
@@ -589,7 +589,8 @@ public class UndoBarContentFactoryTest {
         assertEquals(Snackbar.UMA_TAB_CLOSE_UNDO, content.umaType);
     }
 
-    private static ClosedTab createClosedTab(@TabId int id, String title, @Nullable Token groupId) {
+    private static ClosedTab createClosedTab(
+            @TabId int id, String title, @Nullable TabGroupId groupId) {
         return new ClosedTab(
                 id,
                 title,
@@ -610,14 +611,14 @@ public class UndoBarContentFactoryTest {
 
     private static UndoClosureSnapshot createTestSnapshot(
             List<ClosedTab> tabs,
-            Map<Token, String> groupTitles,
-            Set<Token> hidingGroupIds,
-            Set<Token> survivingGroupIds,
+            Map<TabGroupId, String> groupTitles,
+            Set<TabGroupId> hidingGroupIds,
+            Set<TabGroupId> survivingGroupIds,
             boolean isTabGroupSyncEnabled,
             boolean isAllTabs) {
-        Map<Token, GroupData> groups = new HashMap<>();
-        for (Map.Entry<Token, String> entry : groupTitles.entrySet()) {
-            Token gid = entry.getKey();
+        Map<TabGroupId, GroupData> groups = new HashMap<>();
+        for (Map.Entry<TabGroupId, String> entry : groupTitles.entrySet()) {
+            TabGroupId gid = entry.getKey();
             groups.put(
                     gid,
                     new GroupData(

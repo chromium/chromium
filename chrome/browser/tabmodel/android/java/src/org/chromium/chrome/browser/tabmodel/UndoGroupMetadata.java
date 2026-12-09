@@ -4,8 +4,8 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.tab_groups.TabGroupId;
 
 /**
  * Metadata to undo a tab group operation performed by {@link TabModel}. This interface exposes some
@@ -14,7 +14,7 @@ import org.chromium.build.annotations.NullMarked;
 @NullMarked
 public interface UndoGroupMetadata {
     /** Returns the tab group ID of the group that was created. */
-    Token getTabGroupId();
+    TabGroupId getTabGroupId();
 
     /** Returns whether the operation was performed in incognito mode. */
     boolean isIncognito();

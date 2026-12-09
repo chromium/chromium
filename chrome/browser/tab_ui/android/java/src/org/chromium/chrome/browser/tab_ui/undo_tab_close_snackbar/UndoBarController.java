@@ -8,7 +8,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -22,6 +21,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarManageable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.util.TokenHolder;
 
 import java.util.ArrayList;
@@ -56,7 +56,7 @@ public abstract class UndoBarController
         final Set<@TabId Integer> mRemainingTabIds;
 
         /** The groups of the snapshot that were restored outside of the bar. */
-        final Set<Token> mRestoredGroupIds = new HashSet<>();
+        final Set<TabGroupId> mRestoredGroupIds = new HashSet<>();
 
         /** Whether any of the bar's tabs was undone outside of the bar. */
         boolean mAnyUndoneExternally;
@@ -209,7 +209,7 @@ public abstract class UndoBarController
      *
      * @param gid The identifier of the restored group.
      */
-    protected void onTabGroupRestored(Token gid) {
+    protected void onTabGroupRestored(TabGroupId gid) {
         for (UndoBarEntry entry : mEventQueue) {
             entry.mRestoredGroupIds.add(gid);
         }

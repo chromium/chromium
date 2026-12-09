@@ -11,7 +11,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupRestoreMatcher.GroupMatch;
@@ -75,7 +74,7 @@ public class TabGroupRestoreMatcherUnitTest {
     @Test
     public void testAlreadyOpenGroupIsFlagged() {
         SavedTabGroup group = group("g1", "t1");
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1, 2)));
+        group.localId = new LocalTabGroupId(TabGroupId.generateNew());
         assertTrue(match(List.of(tab("t1")), group).get(0).alreadyOpen);
     }
 

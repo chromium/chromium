@@ -32,7 +32,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
@@ -50,6 +49,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Collections;
 import java.util.List;
@@ -70,8 +70,8 @@ public class UndoClosureRestorerUnitTest {
     private static final String VERTICAL_TABS_UNDO_GROUP_USER_ACTION =
             "Android.VerticalTabs.UndoCloseTabGroup";
 
-    private static final Token GROUP_ID_1 = new Token(1L, 1L);
-    private static final Token GROUP_ID_2 = new Token(2L, 2L);
+    private static final TabGroupId GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId GROUP_ID_2 = TabGroupId.generateNew();
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -264,7 +264,7 @@ public class UndoClosureRestorerUnitTest {
     @Test
     public void testRestoreSuccess_SingleTabFromSurvivingGroup_RecordsSingleTabUserAction() {
         List<ClosedTab> singleGroupedTab = List.of(createClosedTab(10, "Tab 1", GROUP_ID_1));
-        Map<Token, GroupData> survivingGroup =
+        Map<TabGroupId, GroupData> survivingGroup =
                 Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ true));
         assertUndoAction(
                 createSnapshot(
@@ -299,7 +299,7 @@ public class UndoClosureRestorerUnitTest {
                 List.of(
                         createClosedTab(10, "Tab 1", GROUP_ID_1),
                         createClosedTab(20, "Tab 2", GROUP_ID_1));
-        Map<Token, GroupData> wholeGroup =
+        Map<TabGroupId, GroupData> wholeGroup =
                 Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
 
         for (List<ClosedTab> tabs : List.of(singleTabGroup, multiTabGroup)) {
@@ -332,7 +332,7 @@ public class UndoClosureRestorerUnitTest {
 
     @Test
     public void testRestoreSuccess_SingleWholeGroup_BottomTabGroupStripRecordsOnlySingleTab() {
-        Map<Token, GroupData> wholeGroup =
+        Map<TabGroupId, GroupData> wholeGroup =
                 Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
         assertUndoAction(
                 createSnapshot(
@@ -358,7 +358,7 @@ public class UndoClosureRestorerUnitTest {
     public void testRestoreSuccess_IsAllTabs_DoesNotRecordNonTabletUserActions() {
         List<ClosedTab> singleTab = List.of(createClosedTab(10, "Tab 1"));
         List<ClosedTab> singleTabGroup = List.of(createClosedTab(10, "Tab 1", GROUP_ID_1));
-        Map<Token, GroupData> wholeGroup =
+        Map<TabGroupId, GroupData> wholeGroup =
                 Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
 
         @TabClosingSource
@@ -391,14 +391,14 @@ public class UndoClosureRestorerUnitTest {
     public void testRestoreSuccess_MixedClosureOrMultipleGroups_DoesNotRecordUserAction() {
         List<ClosedTab> mixedTabs =
                 List.of(createClosedTab(10, "Tab 1", GROUP_ID_1), createClosedTab(20, "Tab 2"));
-        Map<Token, GroupData> singleWholeGroup =
+        Map<TabGroupId, GroupData> singleWholeGroup =
                 Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
 
         List<ClosedTab> multiGroupTabs =
                 List.of(
                         createClosedTab(10, "Tab 1", GROUP_ID_1),
                         createClosedTab(20, "Tab 2", GROUP_ID_2));
-        Map<Token, GroupData> twoWholeGroups =
+        Map<TabGroupId, GroupData> twoWholeGroups =
                 Map.of(
                         GROUP_ID_1,
                         createGroupData(/* survivesInModel= */ false),
@@ -468,7 +468,8 @@ public class UndoClosureRestorerUnitTest {
         return createClosedTab(id, title, /* groupId= */ null);
     }
 
-    private static ClosedTab createClosedTab(@TabId int id, String title, @Nullable Token groupId) {
+    private static ClosedTab createClosedTab(
+            @TabId int id, String title, @Nullable TabGroupId groupId) {
         return new ClosedTab(
                 id,
                 title,
@@ -499,7 +500,7 @@ public class UndoClosureRestorerUnitTest {
 
     private static UndoClosureSnapshot createSnapshot(
             List<ClosedTab> tabs,
-            Map<Token, GroupData> groups,
+            Map<TabGroupId, GroupData> groups,
             boolean isAllTabs,
             @TabClosingSource int closingSource,
             @Nullable UndoClosureCallback undoCallback) {

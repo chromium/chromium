@@ -14,7 +14,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -84,7 +83,7 @@ public class TabSwitcherActionMenuCoordinator {
          * @param currentTabGroupId The current tab group ID, or null.
          * @return Whether another tab group exists.
          */
-        boolean hasOtherTabGroups(TabModel tabModel, @Nullable Token currentTabGroupId);
+        boolean hasOtherTabGroups(TabModel tabModel, @Nullable TabGroupId currentTabGroupId);
     }
 
     /**
@@ -248,8 +247,7 @@ public class TabSwitcherActionMenuCoordinator {
         if (!tabModel.isTabStateInitialized()) return;
 
         Tab currentTab = selector.getCurrentTabSupplier().get();
-        Token currentTabGroupId =
-                currentTab != null ? TabGroupId.toOptionalToken(currentTab.getTabGroupId()) : null;
+        TabGroupId currentTabGroupId = currentTab != null ? currentTab.getTabGroupId() : null;
         if (mTabGroupExistenceChecker.hasOtherTabGroups(tabModel, currentTabGroupId)) {
             itemList.add(buildListItemByMenuItemType(MenuItemType.ADD_TAB_TO_GROUP));
         } else {

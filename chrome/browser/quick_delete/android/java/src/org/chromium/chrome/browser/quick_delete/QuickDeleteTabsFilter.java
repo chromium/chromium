@@ -133,8 +133,8 @@ class QuickDeleteTabsFilter {
             placeholderTabGroupIds.add(localId.tabGroupId);
         }
         for (Tab tab : tabs) {
-            if (tab.getTabGroupId() == null
-                    || !placeholderTabGroupIds.contains(tab.getTabGroupId())) {
+            TabGroupId tabGroupId = tab.getTabGroupId();
+            if (tabGroupId == null || !placeholderTabGroupIds.contains(tabGroupId)) {
                 placeholderExcludedTabList.add(tab);
             }
         }

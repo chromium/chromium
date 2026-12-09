@@ -36,7 +36,6 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TimeUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
@@ -2557,9 +2556,9 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     private DataSharingTabGroupsDelegate createDataSharingTabGroupsDelegate() {
         return new DataSharingTabGroupsDelegate() {
             @Override
-            public void openTabGroup(@Nullable Token tabGroupId) {
+            public void openTabGroup(@Nullable TabGroupId tabGroupId) {
                 TabModel tabModel = mTabModelSelectorSupplier.asNonNull().get().getModel(false);
-                if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))) {
+                if (!tabModel.containsTabGroup(tabGroupId)) {
                     // This method is only supposed to be called when the tab group is in the local
                     // model. However it's possible that something has recently changed. In which
                     // case just be defensive and give up.
@@ -2567,9 +2566,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                 }
 
                 if (TabSwitcherUtils.isGridTabSwitcherDisabled()) {
-                    Tab tab =
-                            TabGroupUtils.getSelectedOrFirstTabInGroup(
-                                    tabModel, TabGroupId.fromOptionalToken(tabGroupId));
+                    Tab tab = TabGroupUtils.getSelectedOrFirstTabInGroup(tabModel, tabGroupId);
                     if (tab != null) {
                         tabModel.setIndex(tabModel.indexOf(tab), TabSelectionType.FROM_USER);
                     }
@@ -2587,7 +2584,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         () -> {
                             var tabSwitcher = mTabSwitcherSupplier.get();
                             assert tabSwitcher != null;
-                            tabSwitcher.requestOpenTabGroupDialog(assumeNonNull(tabGroupId));
+                            tabSwitcher.requestOpenTabGroupDialog(
+                                    assumeNonNull(tabGroupId).getToken());
                         });
             }
 
@@ -2643,10 +2641,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             }
 
             @Override
-            public @WindowId int findWindowIdForTabGroup(@Nullable Token tabGroupId) {
-                assert tabGroupId != null;
-                return TabWindowManagerSingleton.getInstance()
-                        .findWindowIdForTabGroup(TabGroupId.fromRawToken(tabGroupId));
+            public @WindowId int findWindowIdForTabGroup(TabGroupId tabGroupId) {
+                return TabWindowManagerSingleton.getInstance().findWindowIdForTabGroup(tabGroupId);
             }
 
             @Override
