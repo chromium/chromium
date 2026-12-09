@@ -2075,6 +2075,8 @@ class FakeHintSession : public HintSession {
   }
   void NotifyWorkloadReset() override {}
   void NotifyWorkloadIncrease() override {}
+  void SetPassiveVideoInterval(
+      std::optional<base::TimeDelta> video_interval) override {}
 
   const base::flat_set<base::PlatformThreadId>& current_threads() const {
     return current_threads_;

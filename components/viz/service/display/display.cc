@@ -455,6 +455,9 @@ void Display::Resize(const gfx::Size& size) {
   current_surface_size_ = clamped_size_px;
 
   damage_tracker_->DisplayResized();
+  if (scheduler_) {
+    scheduler_->SetPassiveVideoInterval(std::nullopt);
+  }
 }
 
 void Display::SetOutputSurfaceClipRect(const gfx::Rect& clip_rect) {
@@ -991,8 +994,9 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
       }
     }
 
+    const bool is_scroll = IsScroll(frame.latency_info);
     const bool exclude_renderer_main_for_scrolls =
-        IsScroll(frame.latency_info) &&
+        is_scroll &&
         base::FeatureList::IsEnabled(features::kEnableADPFScrollNoRendererMain);
     const bool keep_renderer_main_for_main_thread_scrolls =
         exclude_renderer_main_for_scrolls &&
@@ -1053,10 +1057,31 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
     // Added after the scroll exclusion on purpose: a navigation may commit
     // while the previous page is still being scrolled, and the committing
     // Renderer's main thread is on the page load critical path.
+    bool has_pending_renderer_main = false;
     if (pending_renderer_main_threads_callback_) {
       const base::flat_set<base::PlatformThreadId> pending_threads =
           pending_renderer_main_threads_callback_.Run();
+      has_pending_renderer_main = !pending_threads.empty();
       thread_ids.insert(pending_threads.begin(), pending_threads.end());
+    }
+
+    if (scheduler_ && base::FeatureList::IsEnabled(
+                          features::kAdpfRelaxFrameDeadlineOnFullscreenVideo)) {
+      // `page_fullscreen_mode` is set whenever any child SurfaceDrawQuad in the
+      // root render pass matches `output_rect` within 8 px, so this covers both
+      // HTML5 fullscreen video and inline video with hidden browser controls.
+      // `ExtractPassiveVideoInterval` ensures only a single passive video is
+      // updating with no input.
+      // TODO(crbug.com/591897957): Consider dropping the `page_fullscreen_mode`
+      // gate in a follow-up to also cover inline video while browser controls
+      // are shown.
+      const bool is_passive_fullscreen =
+          frame.page_fullscreen_mode && !has_interactive_surface &&
+          !has_pending_renderer_main && !is_scroll;
+      scheduler_->SetPassiveVideoInterval(
+          is_passive_fullscreen
+              ? frame_interval_decider_->passive_video_interval()
+              : std::nullopt);
     }
 
     presentation_group_timing.OnDraw(

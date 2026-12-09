@@ -39,4 +39,7 @@ void DisplaySchedulerBase::SetDamageTracker(
   damage_tracker_->SetDelegate(this);
 }
 
+void DisplaySchedulerBase::SetPassiveVideoInterval(
+    std::optional<base::TimeDelta> video_interval) {}
+
 }  // namespace viz

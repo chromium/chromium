@@ -11,12 +11,15 @@
 #include <utility>
 #include <variant>
 
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/typed_macros.h"
 #include "base/tracing/protos/chrome_track_event.pbzero.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/quads/frame_interval_inputs.h"
 #include "components/viz/service/surfaces/surface.h"
 #include "components/viz/service/surfaces/surface_manager.h"
@@ -63,6 +66,54 @@ ToProtoMatcherType(FrameIntervalMatcherType type) {
   return static_cast<
       perfetto::protos::pbzero::FrameIntervalDecider::FrameIntervalMatcherType>(
       static_cast<int>(type) + 1);
+}
+
+// Only a single video is expected to be playing during fullscreen playback.
+constexpr uint64_t kMaxPassiveVideoCount = 1;
+
+// Extracts the positive, finite video content frame interval when the frame
+// contains only updates from at most `kMaxPassiveVideoCount` videos and no
+// input.
+std::optional<base::TimeDelta> ExtractPassiveVideoInterval(
+    const FrameIntervalMatcher::Inputs& matcher_inputs) {
+  std::optional<base::TimeDelta> video_interval;
+  // 64-bit so that a client-supplied `duplicate_count` cannot overflow it.
+  uint64_t video_count = 0;
+  for (const auto& [frame_sink_id, inputs] : matcher_inputs.inputs_map) {
+    // Ignore frame sinks that have not submitted a frame within
+    // `ignore_frame_sink_timeout`; they are assumed static.
+    if ((matcher_inputs.aggregated_frame_time - inputs.frame_time) >
+        matcher_inputs.settings->ignore_frame_sink_timeout) {
+      continue;
+    }
+    // Reject frames with recent input (`has_input` persists with a delay and
+    // covers flings; `has_user_input` flags direct user input on this frame) or
+    // non-fixed-interval updates such as DOM/UI animations
+    // (`!has_only_content_frame_interval_updates`).
+    if (inputs.has_input || inputs.has_user_input ||
+        !inputs.has_only_content_frame_interval_updates) {
+      return std::nullopt;
+    }
+    for (const ContentFrameIntervalInfo& info : inputs.content_interval_info) {
+      // Negative intervals (including Min()) are already rejected during Mojo
+      // deserialization and CHECKed on serialization (see
+      // frame_interval_inputs_mojom_traits). Only zero (unknown video frame
+      // rate) and Max() (permitted by the Mojo traits) can arrive here.
+      DCHECK(!info.frame_interval.is_negative());
+      if (info.type != ContentFrameIntervalType::kVideo ||
+          info.frame_interval.is_zero() || info.frame_interval.is_max()) {
+        return std::nullopt;
+      }
+      video_count += uint64_t{1} + info.duplicate_count;
+      if (video_count > kMaxPassiveVideoCount) {
+        return std::nullopt;
+      }
+      static_assert(kMaxPassiveVideoCount == 1,
+                    "Take std::min across videos if increasing above 1.");
+      video_interval = info.frame_interval;
+    }
+  }
+  return video_interval;
 }
 
 }  // namespace
@@ -175,6 +226,17 @@ void FrameIntervalDecider::Decide(
       matcher_type = matcher->type();
       break;
     }
+  }
+
+  // Extract the raw video content interval here to reuse `matcher_inputs`
+  // before `Decide()` falls back to the default display interval or applies
+  // refresh-rate hysteresis. Unlike the outer decided interval (which snaps to
+  // the panel's supported refresh rates), this preserves the pre-snapped video
+  // cadence (e.g. 24 fps on a 60 Hz panel) so ADPF can relax its target work
+  // duration during passive video playback.
+  if (base::FeatureList::IsEnabled(
+          features::kAdpfRelaxFrameDeadlineOnFullscreenVideo)) {
+    passive_video_interval_ = ExtractPassiveVideoInterval(matcher_inputs);
   }
 
   if (base::ShouldRecordSubsampledMetric(0.001)) {

@@ -314,6 +314,13 @@ BASE_FEATURE(kEnableADPFAsyncSetThreads, base::FEATURE_DISABLED_BY_DEFAULT);
 // produces its first frame.
 BASE_FEATURE(kEnableADPFPendingRendererMain, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, Viz relaxes the ADPF target work duration to match low-cadence
+// (< 50 fps) passive video playback when the page is in fullscreen mode
+// (including HTML5 fullscreen as well as inline video when browser controls
+// are hidden).
+BASE_FEATURE(kAdpfRelaxFrameDeadlineOnFullscreenVideo,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, we immediately send acks to clients when a viz surface
 // activates. This effectively removes back-pressure. This can result in wasted
 // work and contention, but should regularize the timing of client rendering.

@@ -144,7 +144,11 @@ void DisplayScheduler::SetVisible(bool visible) {
   }
 
   visible_ = visible;
-  if (!visible_) {
+  if (visible_) {
+    // Reset any stale passive-video relaxation so the first frame back in the
+    // foreground uses the normal interactive target duration.
+    SetPassiveVideoInterval(std::nullopt);
+  } else {
     last_undrawn_begin_frame_args_ = std::nullopt;
     swap_for_previous_frame_task_.Cancel();
     if (damage_tracker_) {
@@ -278,6 +282,13 @@ void DisplayScheduler::OnAdpfWakeUp() {
     }
   }
   excluded_renderer_main_thread_ids_.clear();
+}
+
+void DisplayScheduler::SetPassiveVideoInterval(
+    std::optional<base::TimeDelta> video_interval) {
+  if (hint_session_) {
+    hint_session_->SetPassiveVideoInterval(video_interval);
+  }
 }
 
 void DisplayScheduler::ReportFrameTime(

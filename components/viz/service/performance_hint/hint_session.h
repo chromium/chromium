@@ -6,17 +6,14 @@
 #define COMPONENTS_VIZ_SERVICE_PERFORMANCE_HINT_HINT_SESSION_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "components/viz/service/viz_service_export.h"
-
-namespace base {
-class TimeDelta;
-class TimeTicks;
-}  // namespace base
 
 namespace viz {
 
@@ -49,6 +46,11 @@ class VIZ_SERVICE_EXPORT HintSession {
 
   virtual void NotifyWorkloadReset() = 0;
   virtual void NotifyWorkloadIncrease() = 0;
+
+  // Reports the current frame's passive video cadence (or std::nullopt when
+  // interactive, non-video, or resetting).
+  virtual void SetPassiveVideoInterval(
+      std::optional<base::TimeDelta> video_interval) = 0;
 };
 
 class VIZ_SERVICE_EXPORT HintSessionFactory {

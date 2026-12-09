@@ -68,6 +68,15 @@ class VIZ_SERVICE_EXPORT FrameIntervalDecider {
 
   const Settings& settings() const { return settings_; }
 
+  // Returns the positive video frame interval if the most recently aggregated
+  // frame contained only updates from a single video and no input was present.
+  // Used to relax the ADPF target work duration during passive video playback.
+  // Unlike the decided ResultInterval, this is the pre-snapped content
+  // interval before display refresh-rate quantization.
+  std::optional<base::TimeDelta> passive_video_interval() const {
+    return passive_video_interval_;
+  }
+
   void UpdateSettings(
       Settings settings,
       std::vector<std::unique_ptr<FrameIntervalMatcher>> matchers);
@@ -96,6 +105,7 @@ class VIZ_SERVICE_EXPORT FrameIntervalDecider {
 
   base::TimeTicks current_result_frame_time_;
   std::optional<Result> current_result_;
+  std::optional<base::TimeDelta> passive_video_interval_;
   uint64_t frame_id_ = 0u;
 };
 

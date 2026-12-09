@@ -29,6 +29,7 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_checker.h"
 #include "base/trace_event/trace_event.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/switches.h"
 #include "components/viz/service/performance_hint/boost_manager.h"
 #include "gpu/config/gpu_finch_features.h"
@@ -91,7 +92,6 @@ bool ShouldUseWorkloadReset() {
 bool ShouldUseWorkloadIncrease() {
   return android_get_device_api_level() > __ANDROID_API_V__;
 }
-
 
 struct AdpfMethods {
   static const AdpfMethods& Get() {
@@ -156,10 +156,14 @@ class AdpfHintSession : public HintSession {
       const base::flat_set<base::PlatformThreadId>& thread_ids) override;
   void NotifyWorkloadReset() override;
   void NotifyWorkloadIncrease() override;
+  void SetPassiveVideoInterval(
+      std::optional<base::TimeDelta> video_interval) override;
 
   void WakeUp();
 
  private:
+  void ApplyTargetDuration(base::TimeDelta target_duration);
+  void OnBoost();
   void CloseSessionImpl(base::WaitableEvent* session_closed);
   void SetThreadsImpl(std::vector<int> thread_ids);
 
@@ -214,6 +218,7 @@ AdpfHintSession::AdpfHintSession(APerformanceHintSession* session,
       factory_(factory),
       target_duration_(target_duration) {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  boost_manager_.SetBaseTargetDuration(target_duration);
   factory_->hint_sessions_.insert(this);
   if (IsAsyncSetThreadsEnabled()) {
     // USER_BLOCKING because updating the set of threads in the ADPF session
@@ -247,13 +252,32 @@ AdpfHintSession::~AdpfHintSession() {
 
 void AdpfHintSession::UpdateTargetDuration(base::TimeDelta target_duration) {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
-  if (target_duration_ == target_duration)
+  ApplyTargetDuration(boost_manager_.SetBaseTargetDuration(target_duration));
+}
+
+void AdpfHintSession::ApplyTargetDuration(base::TimeDelta target_duration) {
+  DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  if (target_duration_ == target_duration) {
     return;
+  }
   target_duration_ = target_duration;
   TRACE_EVENT_INSTANT("android.adpf", "UpdateTargetDuration",
                       "target_duration_ms", target_duration.InMillisecondsF());
   AdpfMethods::Get().APerformanceHint_updateTargetWorkDurationFn(
       hint_session_, target_duration.InNanoseconds());
+}
+
+void AdpfHintSession::SetPassiveVideoInterval(
+    std::optional<base::TimeDelta> video_interval) {
+  DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  boost_manager_.UpdatePassiveVideo(video_interval);
+  ApplyTargetDuration(boost_manager_.GetTargetDuration());
+}
+
+void AdpfHintSession::OnBoost() {
+  DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  boost_manager_.OnBoost();
+  ApplyTargetDuration(boost_manager_.GetTargetDuration());
 }
 
 void AdpfHintSession::ReportCpuCompletionTime(base::TimeDelta actual_duration,
@@ -309,6 +333,7 @@ void AdpfHintSession::NotifyWorkloadReset() {
 
 void AdpfHintSession::NotifyWorkloadIncrease() {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  OnBoost();
   if (ShouldUseWorkloadIncrease()) {
     int retval = AdpfMethods::Get().APerformanceHint_notifyWorkloadIncreaseFn(
         hint_session_, /*cpu=*/true, /*gpu=*/false,
@@ -320,6 +345,7 @@ void AdpfHintSession::NotifyWorkloadIncrease() {
 
 void AdpfHintSession::WakeUp() {
   DCHECK_CALLED_ON_VALID_THREAD(factory_->thread_checker_);
+  OnBoost();
   if (ShouldUseWorkloadReset()) {
     NotifyWorkloadReset();
   } else {

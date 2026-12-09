@@ -73,6 +73,8 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
       std::optional<PossibleDeadline> selected_deadline) override;
   void NotifyMinSupportedVsyncInterval(
       base::TimeDelta min_vsync_interval) override;
+  void SetPassiveVideoInterval(
+      std::optional<base::TimeDelta> video_interval) override;
 
   // DisplayDamageTracker::Delegate implementation.
   void OnDisplayDamaged(SurfaceId surface_id, BeginFrameId frame_id) override;

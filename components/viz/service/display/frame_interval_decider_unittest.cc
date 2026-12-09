@@ -13,6 +13,8 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "components/viz/common/surfaces/surface_info.h"
@@ -152,6 +154,36 @@ class FrameIntervalDeciderTest : public testing::Test,
     }
   }
 
+  void UpdateDeciderSettings(
+      std::vector<std::unique_ptr<FrameIntervalMatcher>> matchers) {
+    settings_.result_callback = base::BindRepeating(
+        &FrameIntervalDeciderTest::SetFrameInterval, base::Unretained(this));
+    decider_->UpdateSettings(settings_, std::move(matchers));
+  }
+
+  void InitializeFixed60HzDecider() {
+    FixedIntervalSettings fixed_settings;
+    fixed_settings.default_interval = base::TimeDelta();
+    fixed_settings.supported_intervals = {base::Hertz(60)};
+    settings_.interval_settings = fixed_settings;
+
+    std::vector<std::unique_ptr<FrameIntervalMatcher>> matchers;
+    matchers.push_back(std::make_unique<InputBoostMatcher>());
+    matchers.push_back(std::make_unique<MixedFixedIntervalMatcher>());
+    UpdateDeciderSettings(std::move(matchers));
+  }
+
+  static FrameIntervalInputs MakeContentInputs(base::TimeTicks frame_time,
+                                               ContentFrameIntervalType type,
+                                               base::TimeDelta interval,
+                                               uint32_t duplicate_count = 0u) {
+    FrameIntervalInputs inputs;
+    inputs.frame_time = frame_time;
+    inputs.has_only_content_frame_interval_updates = true;
+    inputs.content_interval_info.push_back({type, interval, duplicate_count});
+    return inputs;
+  }
+
   void InitializeDecider() {
     frame_.metadata.frame_interval_inputs.frame_time = kNow;
 
@@ -168,9 +200,7 @@ class FrameIntervalDeciderTest : public testing::Test,
       matchers_.push_back(matcher->GetWeakPtr());
       matchers.push_back(std::move(matcher));
     }
-    settings_.result_callback = base::BindRepeating(
-        &FrameIntervalDeciderTest::SetFrameInterval, base::Unretained(this));
-    decider_->UpdateSettings(settings_, std::move(matchers));
+    UpdateDeciderSettings(std::move(matchers));
   }
 
   void SetFrameInterval(Result result, FrameIntervalMatcherType matcher_type) {
@@ -425,6 +455,105 @@ TEST_F(FrameIntervalDeciderTest, IncreaseIntervalDelayVariantSwitch) {
   DrawSurfaces({surface}, now);
   ExpectResult(TakeLastResult(), base::Milliseconds(32));
   EXPECT_EQ(FrameIntervalMatcherType::kInputBoost, TakeLastMatcherType());
+}
+
+// `passive_video_interval()` reports the raw, pre-snapped frame interval of a
+// single passive video so ADPF can relax its target work duration. Unlike the
+// decided display interval (which snaps to panel refresh rates), this keeps the
+// original content cadence even for non-divisible rates like 24 fps on a 60 Hz
+// panel where matchers return kNone.
+TEST_F(FrameIntervalDeciderTest, PassiveVideoIntervalExposesRawCadence) {
+  base::test::ScopedFeatureList enabled(
+      features::kAdpfRelaxFrameDeadlineOnFullscreenVideo);
+  InitializeFixed60HzDecider();
+
+  FrameIntervalInputs video_inputs = MakeContentInputs(
+      kNow, ContentFrameIntervalType::kVideo, base::Hertz(30));
+  Surface* video = CreateSurface(FrameSinkId(1, 1), video_inputs);
+  DrawSurfaces({video}, kNow);
+  EXPECT_EQ(TakeLastMatcherType(),
+            FrameIntervalMatcherType::kMixedFixedInterval);
+  EXPECT_EQ(decider_->passive_video_interval(), base::Hertz(30));
+
+  base::TimeTicks now = kNow + base::Milliseconds(33);
+  video_inputs.frame_time = now;
+  video_inputs.content_interval_info[0].frame_interval = base::Hertz(24);
+  UpdateFrame(video, video_inputs);
+  DrawSurfaces({video}, now);
+  EXPECT_EQ(TakeLastMatcherType(), FrameIntervalMatcherType::kNone);
+  EXPECT_EQ(decider_->passive_video_interval(), base::Hertz(24));
+}
+
+// Verifies `passive_video_interval()` stays empty when the feature flag is off.
+TEST_F(FrameIntervalDeciderTest, PassiveVideoIntervalDisabledByDefault) {
+  InitializeFixed60HzDecider();
+
+  Surface* video =
+      CreateSurface(FrameSinkId(1, 1),
+                    MakeContentInputs(kNow, ContentFrameIntervalType::kVideo,
+                                      base::Hertz(30)));
+  DrawSurfaces({video}, kNow);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
+}
+
+// ADPF must only relax its target during uninterrupted playback of a single
+// video; relaxing during input, animations, or multi-video playback can cause
+// jank. Verify that input, unknown (zero) intervals, concurrent non-video or
+// multi-video updates (including `duplicate_count` > 0) clear
+// `passive_video_interval()`, and that a stale second video stops blocking once
+// it exceeds `ignore_frame_sink_timeout`.
+TEST_F(FrameIntervalDeciderTest, PassiveVideoIntervalRejectsNonSinglePassive) {
+  base::test::ScopedFeatureList enabled(
+      features::kAdpfRelaxFrameDeadlineOnFullscreenVideo);
+  InitializeFixed60HzDecider();
+
+  base::TimeTicks now = kNow;
+  FrameIntervalInputs video_inputs =
+      MakeContentInputs(now, ContentFrameIntervalType::kVideo, base::Hertz(30));
+  Surface* video = CreateSurface(FrameSinkId(1, 1), video_inputs);
+
+  // User input and unknown (zero) intervals are rejected.
+  video_inputs.has_user_input = true;
+  UpdateFrame(video, video_inputs);
+  DrawSurfaces({video}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
+
+  now += base::Milliseconds(33);
+  UpdateFrame(video, MakeContentInputs(now, ContentFrameIntervalType::kVideo,
+                                       base::TimeDelta()));
+  DrawSurfaces({video}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
+
+  // Concurrent animating image (e.g. a GIF) or a second active video
+  // disqualifies single-video passive playback until the second surface goes
+  // stale.
+  now += base::Milliseconds(33);
+  UpdateFrame(video, MakeContentInputs(now, ContentFrameIntervalType::kVideo,
+                                       base::Hertz(30)));
+  Surface* other = CreateSurface(
+      FrameSinkId(2, 1),
+      MakeContentInputs(now, ContentFrameIntervalType::kAnimatingImage,
+                        base::Hertz(60)));
+  DrawSurfaces({video, other}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
+
+  UpdateFrame(other, MakeContentInputs(now, ContentFrameIntervalType::kVideo,
+                                       base::Hertz(60)));
+  DrawSurfaces({video, other}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
+
+  now += settings_.ignore_frame_sink_timeout + base::Milliseconds(1);
+  UpdateFrame(video, MakeContentInputs(now, ContentFrameIntervalType::kVideo,
+                                       base::Hertz(30)));
+  DrawSurfaces({video, other}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), base::Hertz(30));
+
+  // Multiple videos reported in one entry (`duplicate_count` > 0) are rejected.
+  UpdateFrame(video,
+              MakeContentInputs(now, ContentFrameIntervalType::kVideo,
+                                base::Hertz(30), /*duplicate_count=*/1u));
+  DrawSurfaces({video}, now);
+  EXPECT_EQ(decider_->passive_video_interval(), std::nullopt);
 }
 
 constexpr char kActualIntervalPrefix[] =

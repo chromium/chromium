@@ -82,6 +82,10 @@ class VIZ_SERVICE_EXPORT DisplaySchedulerBase
       std::optional<PossibleDeadline> selected_deadline) = 0;
   virtual void NotifyMinSupportedVsyncInterval(
       base::TimeDelta min_vsync_interval) {}
+  // Reports the current frame's passive video cadence to ADPF, or std::nullopt
+  // when interactive, non-video, or resetting (e.g. resize).
+  virtual void SetPassiveVideoInterval(
+      std::optional<base::TimeDelta> video_interval);
 
  protected:
   raw_ptr<DisplaySchedulerClient> client_ = nullptr;
