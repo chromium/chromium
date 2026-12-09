@@ -1004,6 +1004,43 @@ TEST_F(AgentServiceTest, NotifyFlyoutAction) {
           std::make_tuple(id, FlyoutAction::Type::kOpenShortcut, "s")));
 }
 
+TEST_F(AgentServiceTest, AutoApprovePermissions) {
+  class AutoApproveObserver : public AgentService::Observer {
+   public:
+    void OnAgentsChanged() override {}
+    void OnAutoApprovePermissionsChanged(bool auto_approve) override {
+      values.push_back(auto_approve);
+    }
+    std::vector<bool> values;
+  };
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  EXPECT_FALSE(service->auto_approve_permissions());
+
+  AutoApproveObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // Setting to the current value does not notify.
+  service->SetAutoApprovePermissions(false);
+  EXPECT_FALSE(service->auto_approve_permissions());
+  EXPECT_TRUE(observer.values.empty());
+
+  service->SetAutoApprovePermissions(true);
+  EXPECT_TRUE(service->auto_approve_permissions());
+  EXPECT_THAT(observer.values, testing::ElementsAre(true));
+
+  // Redundant true does not notify again.
+  service->SetAutoApprovePermissions(true);
+  EXPECT_THAT(observer.values, testing::ElementsAre(true));
+
+  service->SetAutoApprovePermissions(false);
+  EXPECT_FALSE(service->auto_approve_permissions());
+  EXPECT_THAT(observer.values, testing::ElementsAre(true, false));
+}
+
 TEST_F(AgentServiceTest, LoadsExtensionIcon) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);

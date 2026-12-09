@@ -64,6 +64,9 @@ AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
     ConversationUpdate&&) = default;
 AgentService::ConversationUpdate::~ConversationUpdate() = default;
 
+void AgentService::Observer::OnAutoApprovePermissionsChanged(
+    bool auto_approve) {}
+
 AgentService::AgentService(content::BrowserContext* context)
     : context_(context) {
   extensions::ExtensionRegistry* registry =
@@ -236,6 +239,14 @@ bool AgentService::NotifyFlyoutAction(
   }
   observers_.Notify(&Observer::OnFlyoutAction, extension_id, action);
   return true;
+}
+
+void AgentService::SetAutoApprovePermissions(bool auto_approve) {
+  if (auto_approve_permissions_ == auto_approve) {
+    return;
+  }
+  auto_approve_permissions_ = auto_approve;
+  observers_.Notify(&Observer::OnAutoApprovePermissionsChanged, auto_approve);
 }
 
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
