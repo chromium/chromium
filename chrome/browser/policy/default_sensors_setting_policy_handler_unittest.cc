@@ -4,22 +4,23 @@
 
 #include "chrome/browser/policy/default_sensors_setting_policy_handler.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
 
+#include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/test/base/chrome_test_utils.h"
-#include "chrome/test/base/platform_browser_test.h"
+#include "base/values.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/policy/core/browser/browser_policy_connector.h"
-#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/browser/configuration_policy_pref_store.h"
+#include "components/policy/core/browser/configuration_policy_pref_store_test.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
-#include "components/prefs/pref_service.h"
-#include "content/public/test/browser_test.h"
+#include "components/prefs/pref_value_map.h"
 #include "services/device/public/cpp/device_features.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
 
@@ -29,57 +30,42 @@ struct DefaultSensorsSettingTestCase {
   std::optional<ContentSetting> expected_pref;
 };
 
-// Verifies `DefaultSensorsSettingPolicyHandler` translates the policy correctly
-// based on the feature flag, without crashing during early browser startup
-// (before `FeatureList` is initialized).
-// See https://crbug.com/525409687.
 class DefaultSensorsSettingPolicyHandlerTest
-    : public PlatformBrowserTest,
+    : public ConfigurationPolicyPrefStoreTest,
       public testing::WithParamInterface<DefaultSensorsSettingTestCase> {
  public:
   DefaultSensorsSettingPolicyHandlerTest() {
-    if (GetParam().feature_enabled) {
-      scoped_feature_list_.InitAndEnableFeature(
-          features::kSensorsAllowAskBlockPermissionModel);
-    } else {
-      scoped_feature_list_.InitAndDisableFeature(
-          features::kSensorsAllowAskBlockPermissionModel);
-    }
+    scoped_feature_list_.InitWithFeatureState(
+        features::kSensorsAllowAskBlockPermissionModel,
+        GetParam().feature_enabled);
   }
 
  protected:
-  void SetUpInProcessBrowserTestFixture() override {
-    provider_.SetDefaultReturns(
-        /*is_initialization_complete_return=*/true,
-        /*is_first_policy_load_complete_return=*/true);
-
-    BrowserPolicyConnector::SetPolicyProviderForTesting(&provider_);
-
-    PolicyMap values;
-    if (GetParam().input_policy.has_value()) {
-      values.Set(key::kDefaultSensorsSetting, POLICY_LEVEL_MANDATORY,
-                 POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
-                 base::Value(GetParam().input_policy.value()), nullptr);
-    }
-    provider_.UpdateChromePolicy(values);
+  void SetUp() override {
+    handler_list_.AddHandler(
+        std::make_unique<DefaultSensorsSettingPolicyHandler>());
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  testing::NiceMock<MockConfigurationPolicyProvider> provider_;
 };
 
-IN_PROC_BROWSER_TEST_P(DefaultSensorsSettingPolicyHandlerTest,
-                       TranslatePolicy) {
-  PrefService* prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
+TEST_P(DefaultSensorsSettingPolicyHandlerTest, TranslatePolicy) {
+  PolicyMap values;
+  if (GetParam().input_policy.has_value()) {
+    values.Set(key::kDefaultSensorsSetting, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+               base::Value(GetParam().input_policy.value()), nullptr);
+  }
+  UpdateProviderPolicy(values);
+
+  const base::Value* value = nullptr;
   if (GetParam().expected_pref.has_value()) {
-    EXPECT_TRUE(
-        prefs->IsManagedPreference(prefs::kManagedDefaultSensorsSetting));
-    EXPECT_EQ(GetParam().expected_pref.value(),
-              prefs->GetInteger(prefs::kManagedDefaultSensorsSetting));
+    ASSERT_TRUE(store_->GetValue(prefs::kManagedDefaultSensorsSetting, &value));
+    EXPECT_EQ(GetParam().expected_pref.value(), value->GetInt());
   } else {
     EXPECT_FALSE(
-        prefs->IsManagedPreference(prefs::kManagedDefaultSensorsSetting));
+        store_->GetValue(prefs::kManagedDefaultSensorsSetting, &value));
   }
 }
 
@@ -113,5 +99,27 @@ INSTANTIATE_TEST_SUITE_P(
                                       std::nullopt},
         DefaultSensorsSettingTestCase{/*feature_enabled=*/false, std::nullopt,
                                       std::nullopt}));
+
+// The handler can run during early browser startup, before the FeatureList
+// singleton exists; Ask (3) must then fall back to Allow (1) instead of
+// crashing. See https://crbug.com/525409687.
+TEST(DefaultSensorsSettingPolicyHandlerNoFeatureListTest, AskFallsBackToAllow) {
+  std::unique_ptr<base::FeatureList> feature_list =
+      base::FeatureList::ClearInstanceForTesting();
+
+  DefaultSensorsSettingPolicyHandler handler;
+  PolicyMap values;
+  values.Set(key::kDefaultSensorsSetting, POLICY_LEVEL_MANDATORY,
+             POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+             base::Value(CONTENT_SETTING_ASK), nullptr);
+  PrefValueMap prefs;
+  handler.ApplyPolicySettings(values, &prefs);
+
+  base::FeatureList::RestoreInstanceForTesting(std::move(feature_list));
+
+  int value = 0;
+  ASSERT_TRUE(prefs.GetInteger(prefs::kManagedDefaultSensorsSetting, &value));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW, value);
+}
 
 }  // namespace policy

@@ -520,7 +520,6 @@ source_set("browser_tests") {
     "cloud/cloud_policy_manager_browsertest.cc",
     "cloud/device_management_service_browsertest.cc",
     "test/accessibility_policy_browsertest.cc",
-    "test/default_sensors_setting_policy_handler_browsertest.cc",
   ]
 
   data_deps = [ "//components/policy:policy_templates" ]
@@ -565,7 +564,6 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//google_apis",
     "//net",
-    "//services/device/public/cpp:device_features",
     "//services/network:test_support",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
@@ -908,6 +906,7 @@ source_set("unit_tests") {
     "cloud/cloud_policy_invalidator_unittest.cc",
     "cloud/fm_registration_token_uploader_unittest.cc",
     "cloud/user_cloud_policy_invalidator_unittest.cc",
+    "default_sensors_setting_policy_handler_unittest.cc",
     "homepage_location_policy_handler_unittest.cc",
     "isolate_origins_policy_handler_unittest.cc",
     "javascript_policy_handler_unittest.cc",
@@ -963,6 +962,7 @@ source_set("unit_tests") {
     "//components/site_isolation",
     "//components/skills/public",
     "//extensions/buildflags",
+    "//services/device/public/cpp:device_features",
     "//testing/gmock",
     "//testing/gtest",
   ]
