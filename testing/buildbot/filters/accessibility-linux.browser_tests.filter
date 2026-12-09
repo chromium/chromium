@@ -89,9 +89,6 @@
 # Flaky on Linux: crbug.com/483855009
 -ExtensionWebRequestApiTest.ExtensionRequestRedirectToServer
 
-# Flaky on most bots: crbug.com/483085067
--FlagsUiBrowserTest.App
-
 # Flaky on most bots: crbug.com/483506399
 -GlicInstanceCoordinatorBrowserTest.DeactivationWhenSwitchingToUnboundTab
 
