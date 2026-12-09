@@ -388,14 +388,14 @@ chromium-metrics-reviews@google.com.
   <owner>kaklilu@google.com</owner>
   <owner>bling-ai-foundations@google.com</owner>
   <summary>
-    Records that a web prompt, dialog, or permission request from a page was
-    suppressed without prompting the user, because an actor task was acting on
-    the tab at the time.
+    Records that a dialog or prompt from a page was suppressed by automatically
+    denying or canceling the request without prompting the user, because an
+    actor task was acting on the tab at the time. Nothing is ever automatically
+    allowed or granted during actuation.
 
-    Recorded once per suppressed dialog or permission request. For media
-    permissions, WebKit delivers camera and microphone as a single decision
-    request, so a page asking for both records one sample under the combined
-    bucket.
+    Recorded once per suppressed dialog. For media permissions, WebKit delivers
+    camera and microphone as a single decision request, so a page asking for
+    both records one sample under the combined bucket.
 
     Permission requests denied earlier by parental controls are attributed there
     and are deliberately absent from this histogram.

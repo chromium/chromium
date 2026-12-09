@@ -475,18 +475,6 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     return;
   }
 
-  if (ShouldSuppressDialogDuringActuation(
-          source, ActorSuppressedDialogType::kPermissions)) {
-    RecordPermissionRequestResolution(
-        permissions, IOSPermissionRequestResolution::kDeniedDuringActuation);
-    if (std::optional<IOSDialogDuringActuation> dialog =
-            DialogForPermissions(permissions)) {
-      RecordDialogSuppressedDuringActuation(*dialog);
-    }
-    handler(web::PermissionDecisionDeny);
-    return;
-  }
-
   // Deny requests that don't come from the committed document, e.g. from a
   // popup whose first navigation hasn't committed yet.
   if (!url::Origin::Create(source->GetLastCommittedURL())
@@ -513,6 +501,17 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     std::optional<web::PermissionDecision> decision =
         DetermineDomainLevelDecision(settings_map.get(), url, permissions);
     if (decision) {
+      if (*decision == web::PermissionDecisionGrant &&
+          ShouldSuppressDialogDuringActuation(
+              source, ActorSuppressedDialogType::kPermissions)) {
+        // Deny previously-granted permissions while actuating without counting
+        // them as dialog suppressions, since no prompt would have been shown.
+        RecordPermissionRequestResolution(
+            permissions,
+            IOSPermissionRequestResolution::kDeniedDuringActuation);
+        handler(web::PermissionDecisionDeny);
+        return;
+      }
       RecordPermissionRequestResolution(
           permissions,
           *decision == web::PermissionDecisionGrant
@@ -526,6 +525,17 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
   PermissionsTabHelper* permissions_tab_helper =
       PermissionsTabHelper::FromWebState(source);
   if (permissions_tab_helper) {
+    if (ShouldSuppressDialogDuringActuation(
+            source, ActorSuppressedDialogType::kPermissions)) {
+      RecordPermissionRequestResolution(
+          permissions, IOSPermissionRequestResolution::kDeniedDuringActuation);
+      if (std::optional<IOSDialogDuringActuation> dialog =
+              DialogForPermissions(permissions)) {
+        RecordDialogSuppressedDuringActuation(*dialog);
+      }
+      handler(web::PermissionDecisionDeny);
+      return;
+    }
     RecordPermissionRequestResolution(
         permissions, IOSPermissionRequestResolution::kPromptShown);
     permissions_tab_helper
@@ -541,14 +551,6 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
     web::WebState* source,
     const GURL& origin,
     web::WebStatePermissionDecisionHandler handler) {
-  if (ShouldSuppressDialogDuringActuation(
-          source, ActorSuppressedDialogType::kPermissions)) {
-    RecordDialogSuppressedDuringActuation(
-        IOSDialogDuringActuation::kGeolocationPermission);
-    handler(web::PermissionDecisionDeny);
-    return;
-  }
-
   CLAuthorizationStatus status =
       [GeolocationManager sharedInstance].authorizationStatus;
 
@@ -558,6 +560,13 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
   }
 
   if (status != kCLAuthorizationStatusDenied) {
+    if (ShouldSuppressDialogDuringActuation(
+            source, ActorSuppressedDialogType::kPermissions)) {
+      RecordDialogSuppressedDuringActuation(
+          IOSDialogDuringActuation::kGeolocationPermission);
+      handler(web::PermissionDecisionDeny);
+      return;
+    }
     handler(web::PermissionDecisionShowDefaultPrompt);
     return;
   }
@@ -569,6 +578,13 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
       handler(web::PermissionDecisionDeny);
       return;
     }
+    if (ShouldSuppressDialogDuringActuation(
+            source, ActorSuppressedDialogType::kPermissions)) {
+      RecordDialogSuppressedDuringActuation(
+          IOSDialogDuringActuation::kGeolocationPermission);
+      handler(web::PermissionDecisionDeny);
+      return;
+    }
     g_geolocation_system_prompt_shown_this_session = true;
   } else {
     PrefService* local_state = GetApplicationContext()->GetLocalState();
@@ -576,6 +592,13 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
         local_state->GetTime(prefs::kIosGeolocationSystemPromptLastShownTime);
 
     if (!shown.is_null()) {
+      handler(web::PermissionDecisionDeny);
+      return;
+    }
+    if (ShouldSuppressDialogDuringActuation(
+            source, ActorSuppressedDialogType::kPermissions)) {
+      RecordDialogSuppressedDuringActuation(
+          IOSDialogDuringActuation::kGeolocationPermission);
       handler(web::PermissionDecisionDeny);
       return;
     }

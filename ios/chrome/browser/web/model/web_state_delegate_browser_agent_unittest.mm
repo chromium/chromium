@@ -1319,6 +1319,60 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   histogram_tester.ExpectTotalCount(kActorDialogSuppressedHistogram, 0);
 }
 
+// Tests that when `kDomainLevelSitePermissions` has an explicit ALLOW rule,
+// `HandlePermissionsDecisionRequest()` still denies during actuation without
+// recording dialog suppression metrics.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequest_DomainLevelAllowStillDeniesNoMetrics) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kDomainLevelSitePermissions);
+  base::HistogramTester histogram_tester;
+
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  AttachActorTabHelper(web_state, actor::ActorControlState::kActorControlled);
+
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      ios::HostContentSettingsMapFactory::GetForProfile(profile_.get());
+  settings_map->SetContentSettingDefaultScope(
+      GURL(kURL1), GURL(kURL1), ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW);
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionCameraHistogram,
+      IOSPermissionRequestResolution::kDeniedDuringActuation, 1);
+  histogram_tester.ExpectTotalCount(kActorDialogSuppressedHistogram, 0);
+}
+
+// Tests that when `kDomainLevelSitePermissions` denies a backgrounded tab,
+// `HandlePermissionsDecisionRequest()` does not record actor dialog metrics.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequest_BackgroundedTabRecordsNoDialogMetrics) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kDomainLevelSitePermissions);
+  base::HistogramTester histogram_tester;
+
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  web_state->WasHidden();
+  AttachActorTabHelper(web_state, actor::ActorControlState::kActorControlled);
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionCameraHistogram,
+      IOSPermissionRequestResolution::kDeniedInBackground, 1);
+  histogram_tester.ExpectTotalCount(kActorDialogSuppressedHistogram, 0);
+}
+
 // Tests that WebStateDelegateBrowserAgent does not overwrite or clear the
 // delegate of a Reader Mode content WebState when dependencies are installed
 // and uninstalled via TabsDependencyInstallerManager.
