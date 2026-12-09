@@ -105,8 +105,9 @@ std::string ReadNotificationImage(const base::FilePath& file_path) {
   if (!ret)
     return std::string();
 
-  CHECK_LE(data.size(), static_cast<size_t>(kMaxImagePreviewSize),
-           base::NotFatalUntil::M161);
+  // TODO(crbug.com/590713044): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_LE(data.size(), static_cast<size_t>(kMaxImagePreviewSize));
 
   return data;
 }
