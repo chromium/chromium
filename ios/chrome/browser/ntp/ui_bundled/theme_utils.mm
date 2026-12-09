@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/ntp/ui_bundled/theme_utils.h"
 
-#import "base/notreached.h"
 #import "components/sync/protocol/theme_types.pb.h"
 #import "ui/color/color_provider_key.h"
 
@@ -23,7 +22,9 @@ ui::ColorProviderKey::SchemeVariant ProtoEnumToSchemeVariant(
     case sync_pb::
         UserColorTheme_BrowserColorVariant_BROWSER_COLOR_VARIANT_UNSPECIFIED:
     default:
-      NOTREACHED();
+      // Fall back to `kTonalSpot` for synced values without an iOS equivalent
+      // or unknown values instead of crashing.
+      return ui::ColorProviderKey::SchemeVariant::kTonalSpot;
   }
 }
 

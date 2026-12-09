@@ -8,8 +8,9 @@
 #import "components/sync/protocol/theme_types.pb.h"
 #import "ui/color/color_provider_key.h"
 
-// Converts a BrowserColorVariant proto enum value to the corresponding
-// ColorProviderKey::SchemeVariant.
+// Converts a `BrowserColorVariant` proto enum value to the corresponding
+// `ColorProviderKey::SchemeVariant`. Unsupported, unspecified, or unknown
+// values fall back to `kTonalSpot`.
 ui::ColorProviderKey::SchemeVariant ProtoEnumToSchemeVariant(
     sync_pb::UserColorTheme::BrowserColorVariant proto_variant);
 

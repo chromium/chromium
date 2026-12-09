@@ -442,6 +442,7 @@ source_set("unit_tests") {
     "new_tab_page_redesign_view_controller_unittest.mm",
     "new_tab_page_trait_unittest.mm",
     "new_tab_page_utils_unittest.mm",
+    "theme_utils_unittest.mm",
   ]
   deps = [
     ":component_factory",
@@ -470,6 +471,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager",
     "//components/subscription_eligibility",
     "//components/sync:test_support",
+    "//components/sync/protocol",
     "//components/sync_preferences:test_support",
     "//components/variations:test_support",
     "//ios/chrome/app",
@@ -559,6 +561,7 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",
+    "//ui/color:color_provider_key",
     "//ui/strings",
   ]
 }
