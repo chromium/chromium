@@ -243,17 +243,30 @@ source_set("android") {
 source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [ "android_speech_source_browsertest.cc" ]
+  sources = [
+    "android_speech_source_browsertest.cc",
+    "session_view_android_browsertest.cc",
+  ]
   data = [ "//media/test/data/speech_16b_stereo_48kHz.raw" ]
   deps = [
     ":android",
+    ":jni_headers",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/ttc/core",
+    "//chrome/browser/ttc/core:browser_test_support",
+    "//chrome/browser/ttc/core:impl",
+    "//chrome/browser/ttc/core:test_support",
     "//chrome/test:test_support",
+    "//components/actor/core:features",
+    "//content/public/browser",
     "//content/test:test_support",
     "//media",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/android",
+    "//ui/gfx:test_support",
+    "//ui/gfx/geometry",
   ]
 }
 

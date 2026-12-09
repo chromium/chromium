@@ -10,21 +10,30 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.util.Pair;
 import android.view.View;
 import android.view.ViewOverlay;
 
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.interpolators.Interpolators;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Briefly shows a ring where the user is taken to be pointing, so that they can see what the
@@ -38,6 +47,10 @@ final class TtcPointerMark {
     // chrome/browser/ui/views/ttc/pointer_mark.cc. The ring's size is in dimens.xml.
     @VisibleForTesting static final long HOLD_DURATION_MS = 400;
     @VisibleForTesting static final long FADE_DURATION_MS = 400;
+
+    // The rings shown since a test asked for them to be tracked, each with the view that it is
+    // in. Null unless a test asked: the rings in a view's overlay cannot be listed otherwise.
+    private static @Nullable List<Pair<View, Drawable>> sRingsForTesting;
 
     private TtcPointerMark() {}
 
@@ -76,6 +89,7 @@ final class TtcPointerMark {
                 centerXPx - radius, centerYPx - radius, centerXPx + radius, centerYPx + radius);
         ViewOverlay overlay = container.getOverlay();
         overlay.add(ring);
+        if (sRingsForTesting != null) sRingsForTesting.add(new Pair<>(container, ring));
 
         ValueAnimator fade = ValueAnimator.ofInt(255, 0);
         fade.setDuration(FADE_DURATION_MS);
@@ -92,5 +106,29 @@ final class TtcPointerMark {
         // the system's animations are off, and the ring would never be seen.
         ThreadUtils.postOnUiThreadDelayed(fade::start, HOLD_DURATION_MS);
         return ring;
+    }
+
+    /** Starts to keep track of the rings shown, for {@link #getRingCentersForTesting}. */
+    @CalledByNativeForTesting
+    private static void trackRingsForTesting() {
+        sRingsForTesting = new ArrayList<>();
+    }
+
+    /**
+     * Returns the centers of the rings shown in {@code container} since {@link
+     * #trackRingsForTesting}: the x and the y of each in turn, in the container's pixels.
+     */
+    @CalledByNativeForTesting
+    private static @JniType("std::vector<int32_t>") int[] getRingCentersForTesting(View container) {
+        if (sRingsForTesting == null) return new int[0];
+        int[] centers = new int[2 * sRingsForTesting.size()];
+        int count = 0;
+        for (Pair<View, Drawable> ring : sRingsForTesting) {
+            if (ring.first != container) continue;
+            Rect bounds = ring.second.getBounds();
+            centers[count++] = bounds.centerX();
+            centers[count++] = bounds.centerY();
+        }
+        return Arrays.copyOf(centers, count);
     }
 }

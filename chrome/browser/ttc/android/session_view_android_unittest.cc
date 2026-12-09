@@ -9,9 +9,6 @@
 
 namespace ttc {
 
-// TODO(crbug.com/594871120): Add a browser test that runs
-// SessionViewAndroid::OnPointerLocationsReported(), with `show_mark` on and
-// off.
 TEST(SessionViewAndroidTest, PointerMarkCenterInContainer) {
   // DIPs are scaled to pixels.
   EXPECT_EQ(
