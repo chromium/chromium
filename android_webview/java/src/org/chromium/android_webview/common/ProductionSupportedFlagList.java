@@ -1217,6 +1217,10 @@ public final class ProductionSupportedFlagList {
                         + " navigations."),
         Flag.baseFeature(BlinkFeatures.STREAMLINE_RENDERER_INIT),
         Flag.baseFeature(
+                "SynchronousPipeReadyFetchLookahead",
+                "Synchronously reports pipe-ready bytes in DelegatingBytesConsumer for drained"
+                        + " streaming responses."),
+        Flag.baseFeature(
                 GpuFeatures.SYNC_POINT_GRAPH_VALIDATION,
                 "If enabled, replaces synchronous GPU sync point validation with graph based"
                         + " validation"),
