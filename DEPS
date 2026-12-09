@@ -518,7 +518,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ukey2
   # and whatever else without interference from each other.
-  'ukey2_revision': '10fc737aa901e873a3367e7e26b88eb01cd55d69',
+  'ukey2_revision': '428e5c534a0fbd45fcfa1914f402b7cfd5c872f5',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.

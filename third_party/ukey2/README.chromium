@@ -2,9 +2,9 @@ Name: UKey2
 Short Name: Ukey2
 URL: https://github.com/google/ukey2
 Version: N/A
-Revision: 10fc737aa901e873a3367e7e26b88eb01cd55d69
-Date: 2026-01-20
-Update Mechanism: Manual
+Revision: 428e5c534a0fbd45fcfa1914f402b7cfd5c872f5
+Date: 2026-12-08
+Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
 Security Critical: yes
