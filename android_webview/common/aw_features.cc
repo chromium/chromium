@@ -38,6 +38,14 @@ BASE_FEATURE(kWebViewObserveAccessibilityState,
 // Kill switch for Profile.addQuicHints.
 BASE_FEATURE(kWebViewAddQuicHints, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables kAvoidUnnecessaryBeforeUnloadCheckSync on Android WebView, allowing
+// navigations without beforeunload handlers to continue synchronously. Note
+// that this will only take effect iff both this feature flag and the
+// kAvoidUnnecessaryBeforeUnloadCheckSync flag are enabled
+// (https://crbug.com/512745436).
+BASE_FEATURE(kWebViewAvoidUnnecessaryBeforeUnloadCheckSync,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Preloads expensive classes that will be used by WebView on a background
 // thread.
 BASE_FEATURE(kWebViewAwClassPreloader, base::FEATURE_ENABLED_BY_DEFAULT);

@@ -1432,6 +1432,11 @@ public final class ProductionSupportedFlagList {
                 ContentFeatures.WEBVIEW_ASYNC_DRAW_ONLY,
                 "Disable synchronous draw. Experiment to reduce ANRs."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_AVOID_UNNECESSARY_BEFORE_UNLOAD_CHECK_SYNC,
+                "If enabled, allows AvoidUnnecessaryBeforeUnloadCheckSync to synchronously"
+                        + " continue navigations in WebView when no beforeunload handlers are"
+                        + " registered."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_AW_CLASS_PRELOADER,
                 "When enabled, WebView will preload a certain list of classes for performance."),
         Flag.baseFeature(

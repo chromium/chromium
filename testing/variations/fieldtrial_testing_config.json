@@ -3738,12 +3738,9 @@
             ],
             "experiments": [
                 {
-                    "name": "DumpWithoutCrashing",
-                    "params": {
-                        "AvoidUnnecessaryBeforeUnloadCheckSyncMode": "DumpWithoutCrashing"
-                    },
+                    "name": "Enabled",
                     "enable_features": [
-                        "AvoidUnnecessaryBeforeUnloadCheckSync"
+                        "WebViewAvoidUnnecessaryBeforeUnloadCheckSync"
                     ]
                 }
             ]

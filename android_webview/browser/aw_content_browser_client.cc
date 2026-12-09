@@ -995,8 +995,10 @@ bool AwContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync() {
   // WebView allows the embedder to override navigation in such a way that
   // might trigger reentrancy if this returned true. See comments in
   // `ContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync()` for
-  // more details.
-  return false;
+  // more details. Gated behind a feature flag for experimentation
+  // (https://crbug.com/512745436).
+  return base::FeatureList::IsEnabled(
+      features::kWebViewAvoidUnnecessaryBeforeUnloadCheckSync);
 }
 
 content::ContentBrowserClient::ShouldAllowSameSiteRenderFrameHostChangeResult

@@ -20,6 +20,7 @@ BASE_DECLARE_FEATURE(kPostChromiumStartupInWebViewConstructor);
 BASE_DECLARE_FEATURE(kPrerender2WarmUpCompositorForWebView);
 BASE_DECLARE_FEATURE(kStartupNonBlockingWebViewConstructor);
 BASE_DECLARE_FEATURE(kWebViewAddQuicHints);
+BASE_DECLARE_FEATURE(kWebViewAvoidUnnecessaryBeforeUnloadCheckSync);
 BASE_DECLARE_FEATURE(kWebViewAwClassPreloader);
 BASE_DECLARE_FEATURE(kWebViewBackForwardCache);
 BASE_DECLARE_FEATURE(kWebViewBackgroundClassPreloading);
