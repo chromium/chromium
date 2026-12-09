@@ -2907,6 +2907,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="5841007907672481419">Mənbə: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Bu dil dəstəklənmir.
     <ph name="BEGIN_LINK" />Ətraflı məlumat<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Təşkilat şəbəkə trafikinə nəzarət edir</translation>
 <translation id="5848445080378515710">Sifarişinizi nəzərdən keçirdikdən sonra hesabınıza daxil olmalı və ya <ph name="BNPL_ISSUER_NAME" /> ilə yeni hesab yaratmalısınız. Bu hesab avtomatik olaraq Google Pulqabıda əlaqələndiriləcək.</translation>
 <translation id="5848916806551637625">Pix hesabı <ph name="ACCOUNT_EMAIL" /> ilə əlaqələndiriləcək. Pix kod aşkarlamasını söndürmək üçün <ph name="BEGIN_LINK1" />Chrome ayarlarına<ph name="END_LINK1" /> keçin.</translation>
 <translation id="5851548754964597211">Panel siyahısı</translation>
@@ -3335,6 +3336,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="654687379535971584"><ph name="ORIGIN" />-<ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Soldan qoşa deşik açın</translation>
 <translation id="6550245281449521513">Maus kilidinə icazə verilmir</translation>
+<translation id="6550289909915742225">Təklif və mükafatlar</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, yeni</translation>
 <translation id="6552244083450538912">Fəaliyyətiniz aşağıdakılara görünə bilər: daxil olduğunuz veb-saytlar, işəgötürəniniz və ya məktəbiniz, internet xidməti provayderiniz</translation>
 <translation id="6552566579578780089">Ödənişlər</translation>
@@ -4624,6 +4626,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">daxil edilmiş kontent</translation>
 <translation id="8757526089434340176">Google Pay təklifi əlçatandır</translation>
+<translation id="8757610766390556726">Təklif və mükafatları daxil edin</translation>
 <translation id="8758529215314160755">Adınızı <ph name="BEGIN_LINK" />Google hesabınızda<ph name="END_LINK" /> (<ph name="ACCOUNT" />) redaktə edə bilərsiniz</translation>
 <translation id="8759274551635299824">Bu kartın vaxtı bitib</translation>
 <translation id="87601671197631245">Bu sayt vaxtı keçmiş təhlükəsizlik konfiqurasiyasından istifadə edir və bu da sayta göndərilən məlumatınızın (məsələn, parollar, mesajlar və ya kredit kartları) paylaşılmasına səbəb ola bilər.</translation>

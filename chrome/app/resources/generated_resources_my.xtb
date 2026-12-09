@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">“<ph name="SELECTION" />” အကြောင်း မေးရန်</translation>
 <translation id="1095879482467973146">ဝဘ်ပေါ်ရှိ Google Password Manager</translation>
 <translation id="1097016918605049747">ဤစာမျက်နှာကို ဘာသာပြန်၍မရပါ</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{မျှဝေရန်}=1{မျှဝေရန် (၁)}other{မျှဝေရန် (#)}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" /> မှ မိတ္တူကူးထားသည့် ပုံ</translation>
 <translation id="1100040363679327583">လုပ်ဆောင်စရာကို စစ်ဆေးပါ။ Gemini ကို မေးပါ</translation>
 <translation id="1100504063505580045">လက်ရှိ သင်္ကေတ</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">အပလီကေးရှင်း စတင်ရန်</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" /> အတွက် စမ်းသပ်မှုအခြေအနေကို ရွေးရန်</translation>
 <translation id="1241968867980182121">ထိပ်ပိုင်းမြင်ကွင်းကို ပိတ်ရန်</translation>
+<translation id="1242021766834951264">Gemini နှင့် တဘ်များ မျှဝေပါ</translation>
 <translation id="1242044645101871359">ထပ်၍လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" />က သင်၏ ဆက်တင်များကို ပြန်ညှိလိုသည်။</translation>
 <translation id="1243314992276662751">အာပ်လုဒ် လုပ်ရန်</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">ပရင်တာကို စနစ်ထည့်သွင်းစဉ် အမှားအယွင်းရှိနေသည်</translation>
 <translation id="1398853756734560583">ချဲ့</translation>
 <translation id="1402426911829176748">သင့်စက်သို့ ချိတ်ဆက်နေသည်</translation>
+<translation id="1404030265605479999">Gemini သည် ရွေးထားသောတဘ်များကိုသာ မြင်ရသည်</translation>
 <translation id="1405779994569073824">ရပ်တန့်သွားသည်။</translation>
 <translation id="1407135791313364759">အားလုံး ဖွင့်ရန်</translation>
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> အတွက် ‘တည်းဖြတ်ရန်’ ဒိုင်ယာလော့ဖွင့်ရန် နှိပ်ပါ</translation>
@@ -1600,6 +1603,7 @@
 <translation id="2744221223678373668">မျှဝေထား</translation>
 <translation id="2744919074068076548">မြင်ကွင်းခွဲ ဖွင့်ရန်</translation>
 <translation id="2745080116229976798">Microsoft အရည်သွေးမှီ အမိန့်လိုက်နာမှု</translation>
+<translation id="2747970947836470432"><ph name="ORIGIN" /> နှင့် တဘ်များ မျှဝေပါ</translation>
 <translation id="2749881179542288782">သဒ္ဒါကို စာလုံးပေါင်းနှင့်အတူ စစ်ကြည့်ရန်</translation>
 <translation id="2750602041558385535">အတည်ပြုမထားသော ဒေါင်းလုဒ်ကို ပိတ်ထားသည်</translation>
 <translation id="2751320815618312249">+နောက်ထပ် <ph name="NUM" /> ခု</translation>
@@ -2039,6 +2043,7 @@
 <translation id="3209703592917353472">သင်ဝင်ကြည့်ဝဘ်ဆိုက်သည် သင်မျှော်မှန်းထာသည့်အတိုင်း လုပ်ဆောင်နိုင်ရန်အတွက် — ဥပမာ ဝဘ်ဆိုက်တစ်ခုတွင် လက်မှတ်ထိုးဝင်ထားစေရန် (သို့) သင့်ဈေးခြင်းတောင်းထဲရှိ ပစ္စည်းများကို မှတ်ထားရန် သင်လုပ်ဆောင်နေသည့် အချက်အလက်ကို သိမ်းနိုင်သည်။ အများအားဖြင့် ဝဘ်ဆိုက်များသည် ဤအချက်အလက်ကို သင့်စက်တွင် ယာယီသိမ်းသည်။</translation>
 <translation id="3210736980143419785">ဒေါင်းလုဒ်လုပ်ခြင်း အပြီးသတ်၍မရပါ</translation>
 <translation id="321084946921799184">အဝါနှင့် အဖြူ</translation>
+<translation id="3212691651066766046">အစမ်းကြည့်ရန် တဘ်ပေါ် မောက်စ်တင်ပါ (သို့) တဘ်ရွေးပါ</translation>
 <translation id="321367297115597343">ဤဖိုင်တွဲတွင် လိပ်စာထည့်ရန်</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> စကားသံ ဒေါင်းလုဒ်လုပ်နေသည်…</translation>
 <translation id="3217843140356091325">ဖြတ်လမ်းလင့်ခ် ပြုလုပ်လိုပါသလား။</translation>
@@ -2915,6 +2920,7 @@
 <translation id="4120817667028078560">လမ်းကြောင်း အလွန်ရှည်သည်</translation>
 <translation id="4124823734405044952">သင့်လုံခြုံရေးကီးကို ပြင်ဆင်သတ်မှတ်လိုက်ပါသည်</translation>
 <translation id="4124935795427217608">သိင်္ဂဿမြင်း</translation>
+<translation id="4125194502694636697">ဝဘ်ဆိုက်သည် ရွေးထားသောတဘ်များကိုသာ မြင်ရသည်</translation>
 <translation id="412730574613779332">စပန်းဒက်စ်</translation>
 <translation id="4130199216115862831">စက်ပစ္စည်း မှတ်စုစာရင်း</translation>
 <translation id="4130948219446157616">အောက်ခြေမြင်ကွင်းကို ပိတ်ရန်</translation>
@@ -4607,6 +4613,7 @@
 <translation id="6027945736510816438"><ph name="WEBSITE" /> ကို ဆိုလိုသလား။</translation>
 <translation id="6028117231645531007">လက်ဗွေထည့်ရန်</translation>
 <translation id="6032715498678347852">ဤဝဘ်ဆိုက်သို့ ဝင်ကြည့်ခွင့်ပြုရန် နောက်ဆက်တွဲကို နှိပ်ပါ။</translation>
+<translation id="6034356080386006056">အခြားဝင်းဒိုးများ</translation>
 <translation id="6037727536002947990">ဇိုင်ယန် အမျိုးသားဥယျာဉ်</translation>
 <translation id="6038929619733116134">စိတ်အနှောင့်အယှက်ဖြစ်စေသော (သို့) အထင်အမြင်မှားစေသော ကြော်ငြာများ ပြလျှင် ဝဘ်ဆိုက်ကို ပိတ်သည်</translation>
 <translation id="6040143037577758943">ပိတ်ရန်</translation>
@@ -4674,6 +4681,7 @@
 <translation id="611080676871930948">စာဖတ်မုဒ်အကြောင်း အကြံပြုချက်ပို့ရန်</translation>
 <translation id="611445235536308485">ခေါင်းစဉ်မဲ့ လုပ်ဆောင်စရာ</translation>
 <translation id="6119008366402292080">ပရင်တာ မရှိပါ</translation>
+<translation id="6120683816534325867">တဘ်များကို နောက်သို့လှိမ့်ရန်</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> အတွက် အသုံးပြုသူအမည် <ph name="USERNAME" /> နှင့် စကားဝှက်ကို ကြည့်ပါ</translation>
 <translation id="6122093587541546701">အီးမေးလ် (ရွေးချယ်နိုင်):</translation>
 <translation id="6122095009389448667">ကလစ်ဘုတ်အား ကြည့်ရှုခွင့်ကို ဤဝဘ်ဆိုက်အတွက် ဆက်လက်ပိတ်ထားရန်</translation>
@@ -5058,6 +5066,7 @@
 <translation id="6543442716664192638">ပရိုဖိုင် ပြုလုပ်မလား</translation>
 <translation id="654871471440386944">Caret ဖြင့်ရှာဖွေခြင်းကို ဖွင့်မလား။</translation>
 <translation id="6549689063733911810">မကြာခင်</translation>
+<translation id="6550289909915742225">အထူးဈေးနှုန်းနှင့် ဆုလာဘ်များ</translation>
 <translation id="6550675742724504774">ရွေးစရာများ</translation>
 <translation id="6550790536557204077"><ph name="MANAGER" /> က သင့် <ph name="BEGIN_LINK" />ပရိုဖိုင်ကို စီမံခန့်ခွဲသည်<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">အန္တရာယ်ရှိသော ဝဘ်ဆိုက်၊ ဒေါင်းလုဒ်နှင့် နောက်ဆက်တွဲများ၏ ရန်မှ ကာကွယ်မပေးပါ။ Google ၏ အခြားထုတ်ကုန်များရှိ သင်၏ ‘လုံခြုံစွာ ကြည့်ရှုခြင်း’ ဆက်တင်များအပေါ် သက်ရောက်မှုမရှိပါ။</translation>
@@ -5669,6 +5678,7 @@
 <translation id="718427252411067142">သင့်စကားဝှက်ကို အခြားသူများ သုံးနေခြင်းမှ ရပ်ရန် အက်ပ်ဖွင့်ပြီး စကားဝှက်ပြောင်းပါ</translation>
 <translation id="718512729823942418">မိုက်ခရိုဖုန်း မရနိုင်ပါ</translation>
 <translation id="7186303001964993981">ဤဖိုင်တွဲတွင် စနစ်ဖိုင်များ ပါဝင်သဖြင့် <ph name="ORIGIN" /> က ၎င်းကို ဖွင့်၍မရပါ</translation>
+<translation id="7186467208993616698">တဘ်များကို ရှေ့သို့လှိမ့်ရန်</translation>
 <translation id="7186568385131859684">Google ဝန်ဆောင်မှုများတွင် သင်၏ အခြားသောဒေတာများဖြင့် ကြည့်ရှုမှုမှတ်တမ်းအား အသုံးပြုပုံကို ထိန်းချုပ်ပါ</translation>
 <translation id="7186903260115204164">‘ပုံဆွဲကိရိယာ’ အသစ်ဖြင့် လက်ရေးပုံများ၊ လက်မှတ်နှင့် အထူးအသားပေးများ ထည့်နိုင်သည်</translation>
 <translation id="7186935534137027449">အက်ပ်ကွန်မန်း</translation>
@@ -5680,6 +5690,7 @@
 <translation id="7191063546666816478">ပံ့ပိုးထားသောလင့်ခ်အချို့ကို <ph name="APP_NAME" />၊ <ph name="APP_NAME_2" />၊ <ph name="APP_NAME_3" /> နှင့် အခြားအက်ပ် <ph name="NUMBER_OF_OTHER_APPS" /> ခုတွင် ဖွင့်နိုင်ပါဦးမည်။</translation>
 <translation id="7191631508323321927">စင်္ကြံ</translation>
 <translation id="7191632649590906354">မိသားစုဝင်များက Google Password Manager သုံးသောအခါ သင့်အသုံးပြုသူအမည်နှင့် စကားဝှက်တို့ကို ယခုသုံးနိုင်သည်။ လက်မှတ်ထိုးဝင်ရန် သူတို့အား <ph name="WEBSITE" /> သို့ သွားခိုင်းပါ။</translation>
+<translation id="7193316103691252734">ကိုက်ညီသောတဘ် မရှိပါ</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> အတွက် မည်သည့်စကားဝှက်မျှ သိမ်းမထားပါ</translation>
 <translation id="7193887851827841439">'မီဒီယာ ထိန်းချုပ်ကိရိယာ' မှတစ်ဆင့် ဗီဒီယိုဖရိမ်ပုံကို သိမ်းရန်</translation>
 <translation id="7194343495483122559">တဘ်များ ပိုပြရန်</translation>
@@ -6064,6 +6075,7 @@
 <translation id="7612989789287281429">လက်မှတ်ထိုးဝင်နေသည်…</translation>
 <translation id="76131528886466333">Microsoft Edge နောက်ဆက်တွဲအတွက် Google Search ကို ထည့်သွင်းပါ</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" /> ကို အာရုံပြုထားသည်</translation>
+<translation id="7615983329033515783">ဖွင့်ထားသောတဘ် မရှိပါ</translation>
 <translation id="7616964248951412133">ဝဘ်ဆိုက်များသည် ဂိမ်းများ (သို့) အဝေးထိန်း ဒက်စ်တော့အက်ပ်များအတွက်ကဲ့သို့ သင့်မောက်စ်၏ ဖြည့်သွင်းချက်ကို မှတ်တမ်းတင်ပြီး သုံးရန် ဤဝန်ဆောင်မှုကို အသုံးပြုသည်</translation>
 <translation id="7617648809369507487">ပိုမိုငြင်သာသော မက်ဆေ့ဂျ်ပို့ခြင်း အသုံးပြုရန်</translation>
 <translation id="7620049858153799769">Gemini ပိုကောင်းစေရန် မျှဝေထားသော တဘ်များအကြောင်း စကားဝိုင်းများကို ပြန်စစ်သည့် ပုဂ္ဂိုလ်များက မြင်နိုင်သည်</translation>

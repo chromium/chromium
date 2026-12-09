@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419">От <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Този език още не се поддържа.
     <ph name="BEGIN_LINK" />Научете повече<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Организацията ви наблюдава трафика в мрежата</translation>
 <translation id="5848445080378515710">След като прегледате поръчката си, трябва да влезете в профила си в(ъв) <ph name="BNPL_ISSUER_NAME" /> или да си създадете такъв. Този профил автоматично ще бъде свързан в Google Wallet.</translation>
 <translation id="5848916806551637625">Профилът в Pix ще бъде свързан с(ъс) <ph name="ACCOUNT_EMAIL" />. За да изключите разпознаването на кода за Pix, отворете <ph name="BEGIN_LINK1" />настройките на Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Списък с раздели</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Двойно перфориране отляво</translation>
 <translation id="6550245281449521513">Заключването на мишката е забранено</translation>
+<translation id="6550289909915742225">Оферти и награди</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ново</translation>
 <translation id="6552244083450538912">Активността ви може да е видима за: уебсайтовете, които посещавате, работодателя или учебното ви заведение и доставчика ви на интернет услуги</translation>
 <translation id="6552566579578780089">Плащания</translation>
@@ -4629,6 +4631,7 @@
 <translation id="8755125092386286553">A4 x 9</translation>
 <translation id="875657606603537618">вградено съдържание</translation>
 <translation id="8757526089434340176">Има налична оферта от Google Pay</translation>
+<translation id="8757610766390556726">Попълване на оферти и награди</translation>
 <translation id="8758529215314160755">Можете да редактирате името си <ph name="BEGIN_LINK" />в профила си в Google<ph name="END_LINK" /> <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Тази карта е изтекла</translation>
 <translation id="87601671197631245">Този сайт използва остаряла конфигурация за сигурност, която може да разкрие информацията ви (например пароли, съобщения или кредитни карти) при изпращането ѝ до него.</translation>

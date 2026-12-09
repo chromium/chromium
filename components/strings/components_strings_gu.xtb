@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> તરફથી</translation>
 <translation id="5843987376989109187">હજુ પણ આ ભાષાને સપોર્ટ કરવામાં આવતો નથી.
     <ph name="BEGIN_LINK" />વધુ જાણો<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">તમારી સંસ્થા નેટવર્ક ટ્રાફિકનું નિરીક્ષણ કરે છે</translation>
 <translation id="5848445080378515710">તમે તમારા ઑર્ડરનો રિવ્યૂ કરી લો, પછી તમારે <ph name="BNPL_ISSUER_NAME" />માં સાઇન ઇન કરવું કે તેમાં નવું એકાઉન્ટ બનાવવું આવશ્યક છે. આ એકાઉન્ટ ઑટોમૅટિક રીતે Google Wallet સાથે લિંક થઈ જશે.</translation>
 <translation id="5848916806551637625">Pix એકાઉન્ટ <ph name="ACCOUNT_EMAIL" /> સાથે લિંક કરવામાં આવશે. Pix કોડની ભાળ મેળવવાની સુવિધા બંધ કરવા માટે, <ph name="BEGIN_LINK1" />Chromeના સેટિંગ<ph name="END_LINK1" />માં જાઓ.</translation>
 <translation id="5851548754964597211">ટેબ સૂચિ</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ડાબી બાજુએ બે ચતુષ્કોણ કાણાં પાડો</translation>
 <translation id="6550245281449521513">માઉસ લૉક કરવાની મંજૂરી નથી</translation>
+<translation id="6550289909915742225">ડીલ અને રિવૉર્ડ</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, નવો</translation>
 <translation id="6552244083450538912">તમારી ઍક્ટિવિટી આમને દેખાઈ શકે છે: તમે મુલાકાત લો છો તે વેબસાઇટ, તમારા નોકરીદાતા અથવા સ્કૂલ, ઇન્ટરનેટ સેવા આપનાર તમારી કંપની</translation>
 <translation id="6552566579578780089">ચુકવણીઓ</translation>
@@ -4629,6 +4631,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">શામેલ કરેલું કન્ટેન્ટ</translation>
 <translation id="8757526089434340176">Google Pay ઑફર ઉપલબ્ધ છે</translation>
+<translation id="8757610766390556726">ડીલ અને રિવૉર્ડ ભરો</translation>
 <translation id="8758529215314160755">તમે તમારા <ph name="BEGIN_LINK" />Google એકાઉન્ટ<ph name="END_LINK" /> <ph name="ACCOUNT" />માં જઈને તમારા નામમાં ફેરફાર કરી શકો છો</translation>
 <translation id="8759274551635299824">આ કાર્ડની સમયસીમા સમાપ્ત થઈ ગઈ છે</translation>
 <translation id="87601671197631245">આ સાઇટ હજી પણ જૂના સુરક્ષા કન્ફિગ્યુરેશનનો ઉપયોગ કરે છે, જેને લીધે તમારી માહિતી (ઉદાહરણ તરીકે, પાસવર્ડ, મેસેજ અથવા ક્રેડિટ કાર્ડ) જ્યારે આ સાઇટને મોકલવામાં આવે, ત્યારે તે જોખમમાં આવી શકે છે.</translation>

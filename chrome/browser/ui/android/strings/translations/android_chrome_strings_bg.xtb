@@ -176,6 +176,7 @@
 <translation id="164269334534774161">Преглеждате офлайн копие на тази страница, създадено на <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">История</translation>
 <translation id="1645262572857218659">Влизане чрез <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome се нуждае от разрешение за използване на камерата ви, за да можете да правите снимки и да ги споделяте с Gemini. Можете да управлявате това и от <ph name="BEGIN_LINK" />настройките<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Предпочитанията ви за облика са премахнати</translation>
 <translation id="1671236975893690980">Предстои изтегляне…</translation>
 <translation id="1672586136351118594">Да не се показва отново</translation>
@@ -1131,6 +1132,7 @@
 <translation id="5342314432463739672">Искания за разрешение</translation>
 <translation id="534580735623577507">Няма сайтове от <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Режимът за подобрена защита е включен</translation>
+<translation id="536615642738399091">Gemini иска да използва камерата ви</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" /> – фиксиран раздел в режим „инкогнито“, който споделя</translation>
 <translation id="5375374982898812658">Незабавно ще загубите достъп до групата раздели „<ph name="GROUP_NAME" />“ и тя ще бъде изтрита от всичките ви устройства</translation>
 <translation id="537865165090710757">Запазване и споделяне</translation>

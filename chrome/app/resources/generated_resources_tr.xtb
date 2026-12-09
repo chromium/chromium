@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Temaya ilişkin '<ph name="IMAGE_PATH" />' yolu yüklenemedi.</translation>
 <translation id="1447895950459090752">Sekme önizleme bilgi kutucuğu</translation>
 <translation id="1450484535522155181">Misafir Profilini Aç</translation>
+<translation id="1450831951450934841">Gemini Enterprise otomatik gezinme hakkında daha fazla bilgi</translation>
 <translation id="1451375123200651445">Web Sayfası, Tek Dosya</translation>
 <translation id="1452651021404174820">Cihaz seçin</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />Hata ayıklama günlüklerini<ph name="END_LINK" /> gönder (önerilir)</translation>
@@ -1140,6 +1141,7 @@
 <translation id="2241634353105152135">Sadece bir defa</translation>
 <translation id="2242687258748107519">Dosya Bilgileri</translation>
 <translation id="2243452222143104807">Sekme etkin değil</translation>
+<translation id="2243830411213202683">Gemini Enterprise'ın bir görev sırasında kullandığı sayfa içeriği ve URL'ler Google ile paylaşılır ve güvenlik açısından incelenebilir.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" />-<ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Şifreleri otomatik olarak değiştir</translation>
 <translation id="2246549592927364792">Google'dan resim açıklamaları alınsın mı?</translation>
@@ -3345,6 +3347,7 @@
 <translation id="4610022258080608778">Seçimi düzenleme kısayolu</translation>
 <translation id="4610493438923139095">Güvenilir değil</translation>
 <translation id="4610637590575890427"><ph name="SITE" /> sitesine mi gitmek istediniz?</translation>
+<translation id="4611391350618233018">Gemini Enterprise, sekmelerinizde çalışmak ve verdiğiniz görevleri tamamlamak için otomatik gezinme özelliğini kullanır. <ph name="LINK_BEGIN" />Daha fazla bilgi<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Dosyaları sürükleyip buraya bırakın</translation>
 <translation id="461613135510474570">Cümle</translation>
 <translation id="4617001782309103936">Çok kısa</translation>
@@ -3711,6 +3714,7 @@
 <translation id="4994754230098574403">Ayarlanıyor</translation>
 <translation id="4995676741161760215">Açık, uzantı etkin</translation>
 <translation id="4997086284911172121">İnternet bağlantısı yok.</translation>
+<translation id="4999850761179946438">Gemini'a bu görsel hakkında soru sorun</translation>
 <translation id="5001526427543320409">Üçüncü taraf çerezleri</translation>
 <translation id="5003993274120026347">Sonraki cümle</translation>
 <translation id="5005498671520578047">Şifreyi kopyalayın</translation>
@@ -5624,6 +5628,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7130680050151101667">Bu kartı gösterme</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ve <ph name="WEBSITE_3" /> sitelerindeki verilerinize erişme</translation>
 <translation id="713122686776214250">&amp;Sayfa ekle...</translation>
+<translation id="7133176876277573225">Gemini Enterprise; sitelerde gezinme, form doldurma veya verdiğiniz diğer görevleri yerine getirme konusunda size yardımcı olabilir.</translation>
 <translation id="7134227297966612037">Bu Sayfa Hakkında Soru Sorun</translation>
 <translation id="7134951043985383439">Tehlikeli dosya indirildi</translation>
 <translation id="7135729336746831607">Bluetooth açılsın mı?</translation>
@@ -5798,6 +5803,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7312040805247765153">Uygulama yüklenemiyor</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 etkinliğin tarihi belirlenemedi ve etkinlik gösterilmiyor}other{# etkinliğin tarihi belirlenemedi ve bu etkinlikler gösterilmiyor}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise, adımlarını gösterir ve hassas adımlardan önce onay almaya çalışır. Gemini'ı istediğiniz zaman durdurabilir veya işleme kendiniz devam edebilirsiniz.</translation>
 <translation id="7314989823816739632">Romantik</translation>
 <translation id="7317342082064136423">Hesabınızı doğrulayın</translation>
 <translation id="731827437403763009">Yapay zeka yenilikleri</translation>
@@ -6060,6 +6066,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7605594153474022051">Senkronizasyon çalışmıyor</translation>
 <translation id="7606802863538485839">Efektleri oynat</translation>
 <translation id="7607002721634913082">Duraklatıldı</translation>
+<translation id="7611951270190687683">Gemini Enterprise'ı dikkatli bir şekilde kullanın. Hata yapabilir ve beklenmedik sonuçlara yol açabilir.</translation>
 <translation id="7612050744024016345">Tüm Uzantılar</translation>
 <translation id="7612497353238585898">Etkin site</translation>
 <translation id="7612989789287281429">Oturum açılıyor…</translation>

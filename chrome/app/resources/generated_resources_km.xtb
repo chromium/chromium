@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">សួរអំពី “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">កម្មវិធីគ្រប់គ្រងពាក្យសម្ងាត់​នៅលើ​បណ្ដាញ</translation>
 <translation id="1097016918605049747">មិនអាច​បកប្រែ​ទំព័រ​នេះ​បានទេ</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{ចែករំលែក}=1{ចែករំលែក (1)}other{ចែករំលែក (#)}}</translation>
 <translation id="1099962274138857708">រូបភាពដែលបានចម្លងពី <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">ពិនិត្យមើល​កិច្ចការ។ សួរ Gemini</translation>
 <translation id="1100504063505580045">រូបតំណាង​បច្ចុប្បន្ន</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">បើក​ដំណើរការ​កម្មវិធី</translation>
 <translation id="1241066500170667906">ជ្រើសរើសស្ថានភាពពិសោធន៍សម្រាប់ <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">បិទ​ទិដ្ឋភាព​ខាងលើ</translation>
+<translation id="1242021766834951264">ចែករំលែក​ផ្ទាំង​ជាមួយ Gemini</translation>
 <translation id="1242044645101871359">ចូលគណនីម្តងទៀត</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> ចង់កំណត់ការកំណត់របស់អ្នកឡើងវិញ</translation>
 <translation id="1243314992276662751">ទាញឡើង</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">មាន​បញ្ហា​ក្នុងការ​រៀបចំ​ម៉ាស៊ីន​បោះពុម្ព</translation>
 <translation id="1398853756734560583">ពង្រីក</translation>
 <translation id="1402426911829176748">កំពុងភ្ជាប់ទៅឧបករណ៍របស់អ្នក</translation>
+<translation id="1404030265605479999">Gemini មើលឃើញ​តែផ្ទាំង​ដែលបាន​ជ្រើសរើស​ប៉ុណ្ណោះ</translation>
 <translation id="1405779994569073824">បានគាំង។</translation>
 <translation id="1407135791313364759">បើកទាំងអស់</translation>
 <translation id="1407970155431887387">ចុចដើម្បីបើកប្រអប់ "កែ" សម្រាប់ <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -404,6 +407,7 @@
 <translation id="144518587530125858">មិនអាចដំណើរការ '<ph name="IMAGE_PATH" />' សម្រាប់ធីមទេ។</translation>
 <translation id="1447895950459090752">កាតមើលសាកល្បងពេលដាក់ព្រួញលើផ្ទាំង</translation>
 <translation id="1450484535522155181">បើក​កម្រងព័ត៌មាន​ភ្ញៀវ</translation>
+<translation id="1450831951450934841">ស្វែងយល់បន្ថែមអំពីការរុករកស្វ័យប្រវត្តិរបស់ Gemini Enterprise</translation>
 <translation id="1451375123200651445">គេហទំព័រ ឯកសារទោល</translation>
 <translation id="1452651021404174820">ជ្រើសរើសឧបករណ៍</translation>
 <translation id="1453561711872398978">ផ្ញើ<ph name="BEGIN_LINK" />
@@ -1147,6 +1151,7 @@
 <translation id="2241634353105152135">ម្តងប៉ុណ្ណោះ</translation>
 <translation id="2242687258748107519">ព័ត៌មានឯកសារ</translation>
 <translation id="2243452222143104807">ផ្ទាំង​អសកម្ម</translation>
+<translation id="2243830411213202683">ខ្លឹមសារ​ទំព័រ និង URL ដែល Gemini Enterprise ប្រើក្នុង​អំឡុងពេល​បំពេញ​កិច្ចការ នឹងត្រូវបាន​ចែករំលែក​ជាមួយ Google និងអាចត្រូវបានត្រួតពិនិត្យដើម្បីរក្សាសុវត្ថិភាព។</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">ប្ដូរពាក្យសម្ងាត់ដោយស្វ័យប្រវត្តិ</translation>
 <translation id="2246549592927364792">ទាញយក​ការពណ៌នា​រូបភាពពី Google?</translation>
@@ -1603,6 +1608,7 @@
 <translation id="2744221223678373668">បានចែករំលែក</translation>
 <translation id="2744919074068076548">បើក​ទិដ្ឋភាពបំបែក</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
+<translation id="2747970947836470432">ចែករំលែក​ផ្ទាំង​ជាមួយ <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">ពិនិត្យវេយ្យាករណ៍ជាមួយការប្រកប</translation>
 <translation id="2750602041558385535">បានទប់ស្កាត់​ការទាញយក​ដែលមិនបាន​ផ្ទៀងផ្ទាត់</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> ទៀត</translation>
@@ -2039,6 +2045,7 @@
 <translation id="3209703592917353472">គេហទំព័រ​ដែល​អ្នក​ចូលមើល​អាច​រក្សាទុក​ព័ត៌មាន​អំពី​អ្វី​ដែល​អ្នក​កំពុង​ធ្វើ ដើម្បី​ឱ្យ​គេហទំព័រនេះ​ដំណើរការ​ដូច​ដែល​បាន​រំពឹង​ទុក — ឧទាហរណ៍ ដើម្បី​​ឱ្យ​អ្នក​បន្តចូល​គេហទំព័រ ឬ​ដើម្បី​រក្សាទុក​ទំនិញ​នៅ​ក្នុង​កន្ត្រកទិញ​ទំនិញ​របស់​អ្នក។ ជារឿយៗ គេហទំព័រ​រក្សាទុក​ព័ត៌មាននេះ​ជា​បណ្ដោះអាសន្ន​នៅលើ​ឧបករណ៍​របស់​អ្នក។</translation>
 <translation id="3210736980143419785">មិនអាចបញ្ចប់​ការទាញយក​បានទេ</translation>
 <translation id="321084946921799184">លឿង និងស</translation>
+<translation id="3212691651066766046">ដាក់ព្រួញលើ ឬជ្រើសរើសផ្ទាំង ដើម្បីមើលសាកល្បង</translation>
 <translation id="321367297115597343">បញ្ចូលចំណាំទៅថតនេះ</translation>
 <translation id="3213681682237645841">កំពុងទាញយកសំឡេងជាភាសា<ph name="LANGUAGE" />...</translation>
 <translation id="3217843140356091325">បង្កើត​ផ្លូវកាត់​ដែរទេ?</translation>
@@ -2916,6 +2923,7 @@
 <translation id="4120817667028078560">ផ្លូវវែងពេក</translation>
 <translation id="4124823734405044952">សោសុវត្ថិភាព​របស់អ្នកត្រូវបាន​កំណត់ឡើងវិញហើយ</translation>
 <translation id="4124935795427217608">សេះមាន​ស្នែង</translation>
+<translation id="4125194502694636697">គេហទំព័រ​មើលឃើញ​តែផ្ទាំង​ដែលបាន​ជ្រើសរើស​ប៉ុណ្ណោះ</translation>
 <translation id="412730574613779332">សរសៃអំបោះស្ពេនឌិក</translation>
 <translation id="4130199216115862831">កំណត់ហេតុឧបករណ៍</translation>
 <translation id="4130948219446157616">បិទ​ទិដ្ឋភាព​ខាងក្រោម</translation>
@@ -3352,6 +3360,7 @@
 <translation id="4610022258080608778">កែផ្លូវកាត់សម្រាប់ការជ្រើសរើស</translation>
 <translation id="4610493438923139095">មិនជឿទុកចិត្ត</translation>
 <translation id="4610637590575890427">តើអ្នកពិតជាចង់ទៅ <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise ប្រើ​ការរុករកស្វ័យប្រវត្តិ ដើម្បី​ដំណើរការ​នៅក្នុង​ផ្ទាំង​របស់អ្នក និង​បំពេញ​កិច្ចការ​ដែលអ្នក​ប្រគល់ឱ្យ។ <ph name="LINK_BEGIN" />ស្វែងយល់បន្ថែម<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">អូស​ហើយ​ទម្លាក់​ឯកសារ​នៅទីនេះ</translation>
 <translation id="461613135510474570">ឃ្លា</translation>
 <translation id="4617001782309103936">ខ្លី​ពេក</translation>
@@ -3717,6 +3726,7 @@
 <translation id="4994754230098574403">កំពុង​រៀបចំ</translation>
 <translation id="4995676741161760215">បើក បានបើក​កម្មវិធីបន្ថែម</translation>
 <translation id="4997086284911172121">មិនមាន​ការតភ្ជាប់​អ៊ីនធឺណិត​ទេ។</translation>
+<translation id="4999850761179946438">សួរ Gemini អំពី​រូបភាពនេះ</translation>
 <translation id="5001526427543320409">ខូគី​ភាគីទីបី</translation>
 <translation id="5003993274120026347">ប្រយោគ​បន្ទាប់</translation>
 <translation id="5005498671520578047">ថតចម្លងពាក្យសម្ងាត់</translation>
@@ -4606,6 +4616,7 @@
 <translation id="6027945736510816438">តើ​អ្នក​ចង់​មានន័យ​ថា <ph name="WEBSITE" /> មែនទេ?</translation>
 <translation id="6028117231645531007">បញ្ចូល​ស្នាមម្រាមដៃ</translation>
 <translation id="6032715498678347852">ដើម្បី​ផ្ដល់សិទ្ធិឱ្យ​កម្មវិធី​បន្ថែមចូលប្រើ​គេហទំព័រនេះ សូម​ចុចវា។</translation>
+<translation id="6034356080386006056">វិនដូ​ផ្សេងទៀត</translation>
 <translation id="6037727536002947990">ឧទ្យានជាតិ Zion</translation>
 <translation id="6038929619733116134">ទប់ស្កាត់​ ប្រសិនបើ​គេហទំព័របង្ហាញ​ការផ្សាយពាណិជ្ជកម្ម​ដែលនាំឱ្យយល់ច្រឡំ ឬរំខាន</translation>
 <translation id="6040143037577758943">បិទ</translation>
@@ -4673,6 +4684,7 @@
 <translation id="611080676871930948">ផ្ញើ​មតិកែលម្អ​អំពី​មុខងារអាន</translation>
 <translation id="611445235536308485">កិច្ចការ​គ្មាន​ចំណងជើង</translation>
 <translation id="6119008366402292080">មិនមាន​ម៉ាស៊ីនបោះពុម្ពទេ</translation>
+<translation id="6120683816534325867">រំកិល​ផ្ទាំង​ថយក្រោយ</translation>
 <translation id="6121773125605585883">មើលពាក្យសម្ងាត់ជាមួយឈ្មោះអ្នកប្រើប្រាស់ <ph name="USERNAME" /> សម្រាប់ <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">អ៊ីម៉ែល (ស្រេចចិត្ត)៖</translation>
 <translation id="6122095009389448667">បន្ត​ទប់ស្កាត់​ទំព័រ​នេះ​មិនឱ្យ​មើលអង្គ​ចងចាំ</translation>
@@ -5058,6 +5070,7 @@
 <translation id="6543442716664192638">បង្កើត​កម្រង​ព័ត៌មានឬ?</translation>
 <translation id="654871471440386944">បើក​មុខងារ caret browsing ឬ?</translation>
 <translation id="6549689063733911810">កន្លងទៅថ្មីៗ</translation>
+<translation id="6550289909915742225">ការផ្ដល់ជូនពិសេស និងរង្វាន់</translation>
 <translation id="6550675742724504774">ជម្រើស</translation>
 <translation id="6550790536557204077"><ph name="BEGIN_LINK" />កម្រងព័ត៌មាន​របស់អ្នក​ស្ថិតក្រោម​ការគ្រប់គ្រង<ph name="END_LINK" />របស់ <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">មិនការពារអ្នក​ពីការទាញយក កម្មវិធី​បន្ថែម និងគេហទំព័រគ្រោះថ្នាក់ទេ។ ការកំណត់ការរុករកដោយសុវត្ថិភាពរបស់អ្នកនៅក្នុងផលិតផល Google ផ្សេងទៀតនឹងមិនរងផលប៉ះពាល់ទេ។</translation>
@@ -5626,6 +5639,7 @@
 <translation id="7130680050151101667">កុំបង្ហាញ​កាតនេះ</translation>
 <translation id="7131040479572660648">អានទិន្នន័យរបស់អ្នកនៅលើ <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, និង <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">បន្ថែមទំព័រ...</translation>
+<translation id="7133176876277573225">Gemini Enterprise អាច​ជួយអ្នក​ក្នុងការ​រុករក​គេហទំព័រ បំពេញ​ទម្រង់បែបបទ ឬធ្វើ​កិច្ចការ​ផ្សេងទៀត​ដែលអ្នក​ប្រគល់ឱ្យ។</translation>
 <translation id="7134227297966612037">សួរអំពីទំព័រនេះ</translation>
 <translation id="7134951043985383439">បានទាញយកឯកសារដែលមានគ្រោះថ្នាក់</translation>
 <translation id="7135729336746831607">បើកប៊្លូធូស?</translation>
@@ -5670,6 +5684,7 @@
 <translation id="718427252411067142">ដើម្បីបញ្ឈប់អ្នកដទៃពីការប្រើប្រាស់ពាក្យសម្ងាត់របស់អ្នក សូមបើកកម្មវិធី ដើម្បីផ្លាស់ប្ដូរពាក្យសម្ងាត់របស់អ្នក</translation>
 <translation id="718512729823942418">គ្មាន​មីក្រូហ្វូន​ដែលអាច​ប្រើបានទេ</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> មិនអាច​បើកថតនេះ​បានទេ ដោយសារ​ថតនេះ​មានឯកសារ​ប្រព័ន្ធ</translation>
+<translation id="7186467208993616698">រំកិលផ្ទាំងទៅមុខ</translation>
 <translation id="7186568385131859684">គ្រប់គ្រងរបៀបដែលប្រវត្តិ​រុករក​តាមអ៊ីនធឺណិតត្រូវបានប្រើជាមួយទិន្នន័យផ្សេងទៀតរបស់អ្នកនៅលើសេវាកម្ម Google</translation>
 <translation id="7186903260115204164">បញ្ចូលការរំលេច ហត្ថលេខា និង​គំនូរ​ដែលគូរ​ដោយប្រើ​តែដៃតាមរយៈឧបករណ៍​គូរថ្មី</translation>
 <translation id="7186935534137027449">ឃ្លាបញ្ជា​កម្មវិធី</translation>
@@ -5681,6 +5696,7 @@
 <translation id="7191063546666816478">តំណដែលអាចប្រើបាន​មួយចំនួននឹងនៅ​តែបើកនៅក្នុង <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> និងកម្មវិធី <ph name="NUMBER_OF_OTHER_APPS" /> ទៀតដដែល។</translation>
 <translation id="7191631508323321927">ផ្លូវដើរ</translation>
 <translation id="7191632649590906354">ឥឡូវនេះ សមាជិក​គ្រួសារ​របស់អ្នក​អាចប្រើ​ឈ្មោះអ្នក​ប្រើប្រាស់ និង​ពាក្យសម្ងាត់​របស់អ្នកបាន នៅពេលដែល​ពួកគេប្រើ​កម្មវិធីគ្រប់គ្រង​ពាក្យសម្ងាត់។ សូមប្រាប់​ឱ្យពួកគេ​ចូលទៅកាន់ <ph name="WEBSITE" /> ដើម្បី​ចូលគណនី។</translation>
+<translation id="7193316103691252734">គ្មាន​ផ្ទាំង​ដែលត្រូវគ្នាទេ</translation>
 <translation id="7193374945610105795">មិន​មាន​ពាក្យ​សម្ងាត់​ដែល​បាន​រក្សា​ទុក​សម្រាប់ <ph name="ORIGIN" /> ទេ</translation>
 <translation id="7193887851827841439">រក្សាទុករូបភាពហ្វ្រេមវីដេអូពីផ្ទាំង​គ្រប់គ្រង​មេឌៀ</translation>
 <translation id="7194343495483122559">ពង្រីកផ្ទាំង</translation>
@@ -5798,6 +5814,7 @@
 <translation id="7312040805247765153">មិនអាច​ដំឡើង​កម្មវិធី​បានទេ</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{មិនបង្ហាញ និង​មិនអាច​កំណត់​កាលបរិច្ឆេទ​ព្រឹត្តិការណ៍ 1 បានទេ}other{មិនបង្ហាញ និង​មិនអាច​កំណត់​កាលបរិច្ឆេទ​ព្រឹត្តិការណ៍ # បានទេ}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise បង្ហាញ​ជំហាន​របស់ខ្លួន និង​ព្យាយាម​បញ្ជាក់ មុនពេល​អនុវត្ត​ជំហានរសើប។ អ្នកអាច​បញ្ឈប់ ឬទទួល​គ្រប់គ្រងបន្ត​នៅពេល​ណាក៏បាន។</translation>
 <translation id="7314989823816739632">រ៉ូមែនទិក</translation>
 <translation id="7317342082064136423">ផ្ទៀងផ្ទាត់​គណនី​របស់អ្នក</translation>
 <translation id="731827437403763009">ការច្នៃ​ប្រឌិត AI</translation>
@@ -6060,11 +6077,13 @@
 <translation id="7605594153474022051">សមកាលកម្មមិនដំណើរការទេ</translation>
 <translation id="7606802863538485839">ចាក់​បែបផែន</translation>
 <translation id="7607002721634913082">បានផ្អាក</translation>
+<translation id="7611951270190687683">ប្រើ Gemini Enterprise ដោយប្រុងប្រយ័ត្ន។ វាអាចមានកំហុស និងបង្កើតលទ្ធផលដែលមិនបានរំពឹងទុក។</translation>
 <translation id="7612050744024016345">កម្មវិធីបន្ថែម​ទាំងអស់</translation>
 <translation id="7612497353238585898">គេហទំព័រសកម្ម</translation>
 <translation id="7612989789287281429">កំពុងនាំអ្នកចូលគណនី…</translation>
 <translation id="76131528886466333">ដំឡើង​កម្មវិធីបន្ថែម​ម៉ាស៊ីនស្វែងរកនៅលើ Google សម្រាប់ Microsoft Edge</translation>
 <translation id="7613308212159091597">បានផ្ដោតលើ <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">មិនមាន​ផ្ទាំង​ដែលបើកទេ</translation>
 <translation id="7616964248951412133">គេហទំព័រប្រើមុខងារនេះ ដើម្បីចាប់យក និងប្រើការបញ្ចូលពីម៉ៅស៍របស់អ្នក ដូចជាសម្រាប់ហ្គេម ឬកម្មវិធី remote desktop ជាដើម</translation>
 <translation id="7617648809369507487">ប្រើការ​ផ្ញើ​សារស្ងាត់</translation>
 <translation id="7620049858153799769">អ្នកត្រួតពិនិត្យ​ជាមនុស្ស​អាច​មើលឃើញ​ការសន្ទនា​អំពីផ្ទាំង​ដែលបាន​ចែករំលែក ដើម្បី​កែលម្អ Gemini។</translation>

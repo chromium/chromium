@@ -2907,6 +2907,7 @@
 <translation id="5841007907672481419">வழங்குவது: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">இந்த மொழி இன்னும் ஆதரிக்கப்படவில்லை.
     <ph name="BEGIN_LINK" />மேலும் அறிக<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">உங்கள் நிறுவனம் நெட்வொர்க் டிராஃபிக்கைக் கண்காணிக்கிறது</translation>
 <translation id="5848445080378515710">உங்கள் ஆர்டரைச் சரிபார்த்த பிறகு, நீங்கள் <ph name="BNPL_ISSUER_NAME" /> கணக்கின் மூலம் உள்நுழைய வேண்டும் அல்லது கணக்கை உருவாக்க வேண்டும். இந்தக் கணக்கு Google Walletடில் தானாகவே இணைக்கப்படும்.</translation>
 <translation id="5848916806551637625">Pix கணக்கு <ph name="ACCOUNT_EMAIL" /> உடன் இணைக்கப்படும். Pix குறியீடு கண்டறிதலை ஆஃப் செய்ய <ph name="BEGIN_LINK1" />Chrome அமைப்புகளுக்குச்<ph name="END_LINK1" /> செல்லுங்கள்.</translation>
 <translation id="5851548754964597211">தாவல் பட்டியல்</translation>
@@ -3334,6 +3335,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">டூயல் பஞ்ச் லெஃப்ட்</translation>
 <translation id="6550245281449521513">மவுஸை லாக் செய்ய முடியாது</translation>
+<translation id="6550289909915742225">டீல்களும் ரிவார்டுகளும்</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, புதிது</translation>
 <translation id="6552244083450538912">உங்கள் செயல்பாடுகளை இவற்றால் பார்க்க முடியலாம்: நீங்கள் பார்வையிடும் இணையதளங்கள், உங்கள் நிறுவனம்/பள்ளி, உங்கள் இணையச் சேவை வழங்குநர்</translation>
 <translation id="6552566579578780089">பேமெண்ட்டுகள்</translation>
@@ -4624,6 +4626,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">உட்பொதிக்கப்பட்ட உள்ளடக்கம்</translation>
 <translation id="8757526089434340176">Google Pay சலுகை உள்ளது</translation>
+<translation id="8757610766390556726">டீல்களையும் ரிவார்டுகளையும் நிரப்பு</translation>
 <translation id="8758529215314160755">உங்கள் <ph name="ACCOUNT" /> <ph name="BEGIN_LINK" />Google கணக்கில்<ph name="END_LINK" /> பெயரை மாற்றலாம்</translation>
 <translation id="8759274551635299824">கார்டு காலாவதியாகிவிட்டது</translation>
 <translation id="87601671197631245">இந்தத் தளம் காலாவதியான பாதுகாப்பு உள்ளமைவைப் பயன்படுத்துகிறது, இந்தத் தளத்திற்கு உங்கள் தகவல்களை (உதாரணமாக, கடவுச்சொற்கள், மெசேஜ்கள் அல்லது கிரெடிட் கார்டு தகவல்கள் போன்றவை) அனுப்பும்போது அவற்றை இது வெளிப்படுத்தக்கூடும்.</translation>

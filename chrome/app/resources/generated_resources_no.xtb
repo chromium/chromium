@@ -554,6 +554,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1601560923496285236">Bruk</translation>
 <translation id="1603116295689434284">Systeminformasjon for Chrome</translation>
 <translation id="1603914832182249871">(Inkognito)</translation>
+<translation id="1604656450599422676">Unyttig lyd</translation>
 <translation id="1605744057217831567">Se alle nettstedsdata og -tillatelser</translation>
 <translation id="1606379448341930963">For å fortsette der du slapp, logg på den samme kontoen på begge enhetene</translation>
 <translation id="1606566847233779212">Vil du fjerne de spesifikke nettstedene du la til?</translation>
@@ -5397,6 +5398,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="6874986444867497677">Installasjonen kunne ikke fullføres. Prøv på nytt, eller lukk dette vinduet.</translation>
 <translation id="6876155724392614295">Sykkel</translation>
 <translation id="6876469544038980967">Ikke nyttig</translation>
+<translation id="6877400790008150835">Nyttig lyd</translation>
 <translation id="6878422606530379992">Sensorer er tillatt</translation>
 <translation id="6878862640969460273">Liggende</translation>
 <translation id="6880587130513028875">Bilder er blokkert på siden.</translation>

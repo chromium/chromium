@@ -2909,6 +2909,7 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="5841007907672481419">Von <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Diese Sprache wird noch nicht unterstützt.
     <ph name="BEGIN_LINK" />Weitere Informationen<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Deine Organisation überwacht den Netzwerkverkehr</translation>
 <translation id="5848445080378515710">Nachdem du deine Bestellung geprüft hast, musst du dich mit <ph name="BNPL_ISSUER_NAME" /> in deinem Konto anmelden oder ein neues Konto erstellen. Dieses Konto wird automatisch in Google Wallet verknüpft.</translation>
 <translation id="5848916806551637625">Das Pix-Konto wird mit <ph name="ACCOUNT_EMAIL" /> verknüpft. Wenn du die Erkennung von Pix-Codes deaktivieren möchtest, rufe die <ph name="BEGIN_LINK1" />Chrome-Einstellungen<ph name="END_LINK1" /> auf.</translation>
 <translation id="5851548754964597211">Tab-Liste</translation>
@@ -3337,6 +3338,7 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="654687379535971584"><ph name="ORIGIN" />–<ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Doppelte Lochung links</translation>
 <translation id="6550245281449521513">Maussperre nicht zulässig</translation>
+<translation id="6550289909915742225">Angebote und Prämien</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, neu</translation>
 <translation id="6552244083450538912">Deine Aktivitäten sind möglicherweise für die von dir besuchten Websites, deinen Arbeitgeber oder deine Bildungseinrichtung sowie deinen Internetanbieter sichtbar</translation>
 <translation id="6552566579578780089">Zahlungen</translation>
@@ -4628,6 +4630,7 @@ Weitere Details:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">eingebettete Inhalte</translation>
 <translation id="8757526089434340176">Google Pay-Angebot verfügbar</translation>
+<translation id="8757610766390556726">Angebote und Prämien ausfüllen</translation>
 <translation id="8758529215314160755">Du kannst deinen Namen in deinem <ph name="BEGIN_LINK" />Google-Konto<ph name="END_LINK" /> „<ph name="ACCOUNT" />“ bearbeiten</translation>
 <translation id="8759274551635299824">Diese Karte ist abgelaufen</translation>
 <translation id="87601671197631245">Diese Website nutzt eine veraltete Sicherheitskonfiguration. Hierdurch können Informationen wie etwa Passwörter, Nachrichten oder Kreditkartendaten, die an diese Website gesendet werden, in die Hände Unbefugter gelangen.</translation>

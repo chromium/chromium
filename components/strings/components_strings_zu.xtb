@@ -2908,6 +2908,7 @@ Ukuze ufihle okungakhethwa kukho kokukhokha kamuva, iya <ph name="BEGIN_LINK" />
 <translation id="5841007907672481419">Kusukela ku-<ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ulimi alukakasekelwa okwamanje.
     <ph name="BEGIN_LINK" />Funda kabanzi<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Inhlangano yakho iqapha ithrafikhi yenethiwekhi</translation>
 <translation id="5848445080378515710">Ngemva kokubuyekeza i-oda lakho, kufanele ungene ngemvume noma uvule i-akhawunti ye-<ph name="BNPL_ISSUER_NAME" />. Le akhawunti izolinkwa ngokuzenzekelayo kuGoogle Wallet.</translation>
 <translation id="5848916806551637625">I-akhawunti yePix izolinkwa ku-<ph name="ACCOUNT_EMAIL" />. Ukuze uvale ukutholwa kwekhodi yePix, iya kokuthi <ph name="BEGIN_LINK1" />Amasethingi eChrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Uhlu lwethebhu</translation>
@@ -3336,6 +3337,7 @@ Ukuze ufihle okungakhethwa kukho kokukhokha kamuva, iya <ph name="BEGIN_LINK" />
 <translation id="654687379535971584"><ph name="ORIGIN" />, <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Ukushay okubili kwesokunxele</translation>
 <translation id="6550245281449521513">Ukukhiya imouse akuvunyelwe</translation>
+<translation id="6550289909915742225">Imititilizo nemiklomelo</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, okusha</translation>
 <translation id="6552244083450538912">Umsebenzi wakho ungase ubonakale: kumawebhusayithi owavakashelayo, umqashi wakho noma isikole, umhlinzeki wakho wesevisi ye-inthanethi</translation>
 <translation id="6552566579578780089">Izinkokhelo</translation>
@@ -4625,6 +4627,7 @@ Imininingwane engeziwe:
 <translation id="8755125092386286553">I-A4x9</translation>
 <translation id="875657606603537618">okuqukethwe okushumekiwe</translation>
 <translation id="8757526089434340176">Okunikezwayo kwe-Google Pay kuyatholakala</translation>
+<translation id="8757610766390556726">Gcwalisa imititilizo nemiklomelo</translation>
 <translation id="8758529215314160755">Ungahlela igama lakho <ph name="BEGIN_LINK" />kuGoogle Account<ph name="END_LINK" /> <ph name="ACCOUNT" /> yakho</translation>
 <translation id="8759274551635299824">Leli khadi liphelelwe isikhathi</translation>
 <translation id="87601671197631245">Le sayithi isebenzisa ukulungiselelwa kokuvikeleka okuphelelwe isikhathi, okugaveza ulwazi lwakho (ngokwesibonelo, amaphasiwedi, imilayezo, noma amakhadi wesikweletu) uma kuthunyelwe kuleli sayithi.</translation>

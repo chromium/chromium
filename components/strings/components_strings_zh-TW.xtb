@@ -2909,6 +2909,7 @@
 <translation id="5841007907672481419">來自 <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">目前尚不支援這個語言。
     <ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">貴機構會監控網路流量</translation>
 <translation id="5848445080378515710">確認訂單後，你必須登入「<ph name="BNPL_ISSUER_NAME" />」或建立帳戶。這個帳戶會自動連結至 Google 錢包。</translation>
 <translation id="5848916806551637625">Pix 帳戶將連結到 <ph name="ACCOUNT_EMAIL" />。如要關閉 Pix 碼偵測功能，請前往 <ph name="BEGIN_LINK1" />Chrome 設定<ph name="END_LINK1" />。</translation>
 <translation id="5851548754964597211">分頁清單</translation>
@@ -3337,6 +3338,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">雙孔 (左側)</translation>
 <translation id="6550245281449521513">不允許鎖定滑鼠</translation>
+<translation id="6550289909915742225">特惠和獎勵</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />最新</translation>
 <translation id="6552244083450538912">以下對象可能仍會看到你的活動：你造訪的網站、你的雇主或學校以及網際網路服務供應商</translation>
 <translation id="6552566579578780089">付款方式</translation>
@@ -4627,6 +4629,7 @@
 <translation id="8755125092386286553">A4 x 9</translation>
 <translation id="875657606603537618">嵌入的內容</translation>
 <translation id="8757526089434340176">提供 Google Pay 優惠</translation>
+<translation id="8757610766390556726">填入特惠和獎勵</translation>
 <translation id="8758529215314160755">你可以前往 <ph name="BEGIN_LINK" />Google 帳戶<ph name="END_LINK" /> (<ph name="ACCOUNT" />) 編輯姓名</translation>
 <translation id="8759274551635299824">這張信用卡已過期</translation>
 <translation id="87601671197631245">這個網站的安全性設定過舊，因此你傳送給這個網站的的資訊 (例如密碼、訊息或信用卡資訊) 可能會外洩。</translation>

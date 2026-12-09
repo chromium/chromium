@@ -2915,6 +2915,7 @@
 <translation id="5841007907672481419">ពី <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">មិនទាន់​អាចប្រើ​ភាសានេះ​បាននៅ​ឡើយទេ។
     <ph name="BEGIN_LINK" />ស្វែងយល់បន្ថែម<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">ស្ថាប័ន​របស់អ្នក​ឃ្លាំមើល​ចរាចរណ៍​បណ្ដាញ</translation>
 <translation id="5848445080378515710">បន្ទាប់ពីអ្នក​ពិនិត្យមើល​ការបញ្ជាទិញ​របស់អ្នក​រួច អ្នកត្រូវតែ​ចូល ឬ​បង្កើត​គណនីជាមួយ <ph name="BNPL_ISSUER_NAME" />។ គណនីនេះ​នឹងត្រូវបាន​ភ្ជាប់​នៅក្នុង Google Wallet ដោយ​ស្វ័យប្រវត្តិ។</translation>
 <translation id="5848916806551637625">គណនី Pix នឹងត្រូវបានភ្ជាប់ជាមួយ <ph name="ACCOUNT_EMAIL" />។ ដើម្បីបិទ​ការចាប់ដឹង​កូដ Pix សូមចូល​ទៅកាន់ <ph name="BEGIN_LINK1" />"ការ​កំណត់ Chrome"<ph name="END_LINK1" />។</translation>
 <translation id="5851548754964597211">បញ្ជីផ្ទាំង</translation>
@@ -3343,6 +3344,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ចោះ​ពីររន្ធ​ខាងឆ្វេង</translation>
 <translation id="6550245281449521513">មិនអនុញ្ញាតឱ្យចាក់សោម៉ៅស៍ទេ</translation>
+<translation id="6550289909915742225">ការផ្ដល់ជូនពិសេស និងរង្វាន់</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ថ្មី</translation>
 <translation id="6552244083450538912">សកម្មភាពរបស់អ្នកអាចឱ្យគេមើលឃើញ៖ គេហទំព័រដែលអ្នកចូលមើល និយោជកឬសាលារៀនរបស់អ្នក ក្រុមហ៊ុន​ផ្ដល់​សេវាកម្ម​អ៊ីនធឺណិតរបស់អ្នក</translation>
 <translation id="6552566579578780089">ការបង់​ប្រាក់</translation>
@@ -4634,6 +4636,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ខ្លឹមសារ​ដែលបានបង្កប់</translation>
 <translation id="8757526089434340176">មាន​ការផ្ដល់ជូន Google Pay</translation>
+<translation id="8757610766390556726">បំពេញ​ព័ត៌មានអំពី​ការផ្ដល់ជូនពិសេស និង​រង្វាន់</translation>
 <translation id="8758529215314160755">អ្នកអាច​កែឈ្មោះ​របស់អ្នកនៅក្នុង​<ph name="BEGIN_LINK" />គណនី Google<ph name="END_LINK" /> របស់អ្នក ពោលគឺ <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">បណ្ណនេះផុតកំណត់ហើយ</translation>
 <translation id="87601671197631245">គេហទំព័រ​នេះ​ប្រើ​ការកំណត់​រចនាសម្ព័ន្ធ​សុវត្ថិភាព​​ហួសសម័យ ដែលអាចធ្វើឱ្យ​បែកធ្លាយ​ព័ត៌មាន​របស់អ្នក (ឧទាហរណ៍ ពាក្យសម្ងាត់ សារ ឬ​បណ្ណ​ឥណទាន) នៅពេល​ផ្ញើ​ទៅ​គេហទំព័រ​នេះ។</translation>

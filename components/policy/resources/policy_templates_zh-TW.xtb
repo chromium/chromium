@@ -96,6 +96,18 @@
       設定這項政策後，使用者即無法變更或覆寫。</translation>
 <translation id="1053981429146436598">與私人網路要求設定相關的一組政策，請參閱 https://wicg.github.io/private-network-access/。</translation>
 <translation id="1055159224864957792">本機密碼</translation>
+<translation id="1055940369648449713">遠端桌面用戶端應用程式來源清單，這些來源可執行來自遠端主機瀏覽工作階段的 WebAuthn API 要求。
+
+這項政策中設定的來源都能向依賴方 ID (RP ID) 提出 WebAuthn 要求。一般來說，系統並不允許來源提出這類要求。
+
+這項政策只允許有效的 HTTPS 來源，而且不支援萬用字元。
+系統會忽略無效的項目。
+
+如果未設定這項政策或設為空白清單，則不允許任何來源提出這類要求。
+
+在 <ph name="MS_WIN_NAME" />、<ph name="MAC_OS_NAME" />、<ph name="LINUX_OS_NAME" /> 和 <ph name="ANDROID_NAME" /> 上，如果這項政策是透過非關聯的代管帳戶設定，系統會忽略該政策。在 <ph name="PRODUCT_OS_NAME" /> 中，這項政策只會套用至關聯的使用者和資訊站工作階段。
+
+      在 <ph name="MS_WIN_NAME" /> 上，執行個體必須加入 <ph name="MS_AD_NAME" /> 網域或 <ph name="MS_AAD_NAME" />，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才適用這項政策。在 <ph name="MAC_OS_NAME" /> 上，執行個體必須由行動裝置管理 (MDM) 軟體控管、透過 MCX 加入網域，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才適用這項政策。</translation>
 <translation id="1059069692400941670">不允許在第一次執行時匯入預設搜尋引擎</translation>
 <translation id="1060020040574767394">設定自訂浮水印設定</translation>
 <translation id="1062011392452772310">為裝置啟用遠端認證機制</translation>
@@ -336,6 +348,11 @@
       如果未設定 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POLICY_NAME" />，就無法使用圖片搜尋功能。
 
       如果圖片搜尋功能採用 get 方法，網址就必須使用以下預留位置的有效組合指定圖片參數：<ph name="IMAGE_IMAGE_URL" />、<ph name="IMAGE_ORIGINAL_HEIGHT" />、<ph name="IMAGE_ORIGINAL_WIDTH" />、<ph name="IMAGE_PROCESSED_IMAGE_DIMENSIONS" />、<ph name="IMAGE_SEARCH_SOURCE" />、<ph name="IMAGE_THUMBNAIL" />、<ph name="IMAGE_THUMBNAIL_BASE64" />。</translation>
+<translation id="1233881218673732153">如果將這項政策設為 True 或不設定，具有適當權限的使用者、應用程式和擴充功能將可進入全螢幕模式 (僅顯示網頁內容)。
+
+      如果將這項政策設為 False，使用者、應用程式和擴充功能將無法進入全螢幕模式。
+
+      在 Android 裝置上，這項政策會控管網頁內容全螢幕模式 (例如 Fullscreen API 和全螢幕影片播放)，但不會影響已安裝網頁應用程式 (使用全螢幕顯示模式的 WebAPK/PWA) 或受信任網路活動 (TWA) 的沉浸模式。</translation>
 <translation id="1238071290662886238">控管所有瀏覽器視窗關閉時，是否自動在背景重新啟動</translation>
 <translation id="1238150413700645698">受保護內容</translation>
 <translation id="1238868319430505522">設定 <ph name="GOOGLE_DRIVE_NAME" />和 <ph name="GOOGLE_WORKSPACE_NAME" /> 的<ph name="CLOUD_UPLOAD_NAME" />資料流</translation>
@@ -3476,6 +3493,13 @@ PAC 樣式的字串：
 如果設為 1，即便該使用者未關聯，系統仍會在使用者範圍套用 <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> 和 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 政策。</translation>
 <translation id="3152135410085709340">允許這些網站在 PDF 檢視器中存取本機的 file:// 網址</translation>
 <translation id="3152425128389603870">允許使用整合桌面並預設為啟用。</translation>
+<translation id="3153127294947769660">你可以透過這項政策，指定向裝置管理服務查詢使用者政策資訊的時間範圍 (以毫秒為單位)。有效值範圍介於 1,800,000 (30 分鐘) 到 86,400,000 (1 天) 之間。超出這個範圍的值會調整為相應的邊界值；但在 Android 和 iOS 裝置上，超出這個範圍的值會調整為 604,800,000 (1 週)。
+
+      如果不設定這項政策，系統會使用預設值 3 小時，Android 和 iOS 裝置則為 1 天。
+
+      注意：政策通知會在政策變更時強制執行重新整理，因此無需頻繁重新整理。如果平台支援這類通知，重新整理延遲時間會是 24 小時 (系統會忽略預設值以及這項政策的值)。
+
+      這項政策可針對機器和使用者設定。如果是針對使用者設定，此政策會控制該使用者個人資料的政策重新整理頻率，不會影響瀏覽器層級的機器政策重新整理 (由機器層級的值，或 ChromeOS 裝置政策的 <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> 控制)。如果同時在機器與使用者層級設定這項政策，系統會優先套用機器層級的值，除非 <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> 政策已變更政策優先順序。</translation>
 <translation id="3159066598097162633">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
 
 <ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
@@ -11945,6 +11969,23 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8637566476051166626">明確允許的網路通訊埠</translation>
 <translation id="8643838501942693770">允許第三方 Cookie，但使用者可以變更這項設定</translation>
 <translation id="864611373241249369"><ph name="LACROS_NAME" /> 停用後，系統會嘗試遷移所有資料。</translation>
+<translation id="864871124205426504">控管在低信任環境中，是否允許透過政策安裝 (強制安裝或建議安裝) 且會覆寫預設搜尋引擎或新分頁設定的擴充功能。
+
+這項政策僅適用於低信任環境 (例如在裝置本機設定政策，而非透過網域或雲端管理)。高信任環境不受影響：
+
+如果 <ph name="MS_WIN_NAME" /> 上的執行個體加入 <ph name="MS_AD_NAME" /> 網域或 <ph name="MS_AAD_NAME" />，或者註冊 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />，這項政策就不適用。
+
+如果 <ph name="MAC_OS_NAME" /> 上的執行個體透過行動裝置管理 (MDM) 軟體管理、透過 MCX 加入網域，或已註冊 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />，這項政策就不適用。
+
+在這類高信任執行個體中，透過政策安裝且會覆寫預設搜尋引擎或新分頁設定的擴充功能，仍會保持啟用狀態。
+
+如果設為啟用，<ph name="PRODUCT_NAME" /> 會允許在低信任環境中透過政策安裝擴充功能，並保持啟用狀態；這類擴充功能會覆寫預設搜尋引擎或新分頁設定。
+
+如果設為停用或未設定，<ph name="PRODUCT_NAME" /> 會禁止在低信任環境中透過政策安裝擴充功能，防止其覆寫預設搜尋引擎或新分頁設定，並移除已安裝的這類擴充功能。
+
+如果受影響的擴充功能經更新後不再覆寫這些設定，<ph name="PRODUCT_NAME" /> 會在 7 天內自動完成安裝。
+
+這項政策已於 M161 移除。自該版本起，在低信任環境中，系統將會封鎖並移除透過政策安裝，且會覆寫預設搜尋引擎或新分頁設定的擴充功能。</translation>
 <translation id="8648844602494595665">這項政策可控管網址列中鎖頭圖示的處理方式。
        Chrome M93 以上版本新增了代表安全連線的網址列圖示。
        如果啟用這項政策，Chrome 會使用現有的鎖頭圖示代表安全連線。

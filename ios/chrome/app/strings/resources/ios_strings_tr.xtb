@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 sekme grubu kapatıldı ve kaydedildi}other{{count} sekme grubu kapatıldı ve kaydedildi}}</translation>
 <translation id="4180726336228139707">Yalnızca bu cihazda</translation>
 <translation id="4181841719683918333">Diller</translation>
+<translation id="4182186201916145900">Bu sekmeyi kapatırsanız göreviniz sonlandırılır. Diğer siteleri ziyaret ederken bu görevi sürdürmek için yeni bir sekme açın.</translation>
 <translation id="4183350924949589798">Daha fazla güvenlik mi istiyorsunuz?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} zayıf şifre}other{{count} zayıf şifre}}</translation>
 <translation id="4196758674971560031">Oluşturduğunuz sekme grupları, sekme grubu bölümüne kaydedilir ve cihazlarınız genelinde güncellenir.</translation>
@@ -2062,6 +2063,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="741204030948306876">Evet, istiyorum</translation>
 <translation id="7419565702166471774">Her zaman güvenli bağlantılar kullan</translation>
 <translation id="7423098979219808738">Önce sor</translation>
+<translation id="7424722281312397605">Bu görevi sonlandır</translation>
 <translation id="7425053386765766120">Ödeme yöntemi ekle…</translation>
 <translation id="7425346204213733349">Yer işaretleri, geçmiş, şifreler ve diğer ayarlarınızda yaptığınız değişiklikler artık Google Hesabınız ile senkronize edilmeyecek. Ancak, mevcut verileriniz Google Hesabınızda saklanmaya devam edecek.</translation>
 <translation id="742664698522525515">Grup silinsin mi?</translation>
@@ -2703,6 +2705,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="973788791897303708">Bu sekme grubu dolu</translation>
 <translation id="981498610235328462">Kuruluşunuz yalnızca belirli hesaplarla oturum açmanıza izin vermektedir. İzin verilmeyen hesaplar gösterilmez.</translation>
 <translation id="984275831282074731">Ödeme yöntemleri</translation>
+<translation id="98469283110283864">Sekme kapatılıp görev sonlandırılsın mı?</translation>
 <translation id="985379595344853742">Tüm Gizli sekmeleri kapat</translation>
 <translation id="988141524645182168">Diğer Cihazlar</translation>
 <translation id="994184244350700431"><ph name="USER_EMAIL" /> hesabına ait Google Cüzdan'da</translation>

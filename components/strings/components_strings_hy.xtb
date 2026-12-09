@@ -2910,6 +2910,7 @@
 <translation id="5841007907672481419">Աղբյուրը՝ <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Այս լեզուն դեռ չի աջակցվում։
     <ph name="BEGIN_LINK" />Իմանալ ավելին<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Ձեր կազմակերպությունը վերահսկում է ցանցի թրաֆիկը</translation>
 <translation id="5848445080378515710">Ձեր պատվերը ստուգելուց հետո դուք պետք է մուտք գործեք <ph name="BNPL_ISSUER_NAME" /> հաշիվ կամ ստեղծեք նորը։ Այս հաշիվն ավտոմատ կկապվի Google Wallet-ում։</translation>
 <translation id="5848916806551637625">Pix հաշիվը կկապվի <ph name="ACCOUNT_EMAIL" /> հաշվի հետ։ Pix կոդի հայտնաբերումն անջատելու համար անցեք <ph name="BEGIN_LINK1" />Chrome-ի կարգավորումներ<ph name="END_LINK1" />։</translation>
 <translation id="5851548754964597211">Ներդիրների ցանկ</translation>
@@ -3338,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Երկու անցք ձախ կողմում</translation>
 <translation id="6550245281449521513">Մկնիկի կողպումը չի թույլատրվում</translation>
+<translation id="6550289909915742225">Հատուկ առաջարկներ և բոնուսներ</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, նորույթ</translation>
 <translation id="6552244083450538912">Ձեր գործողությունները կարող են տեսանելի լինել այցելած կայքերին, գործատուին կամ ուսումնական հաստատությանը և ինտերնետ պրովայդերին</translation>
 <translation id="6552566579578780089">Վճարումներ</translation>
@@ -4627,6 +4629,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">զետեղված բովանդակություն</translation>
 <translation id="8757526089434340176">Հասանելի է Google Pay-ի առաջարկ</translation>
+<translation id="8757610766390556726">Լրացնել հատուկ առաջարկներն ու բոնուսները</translation>
 <translation id="8758529215314160755">Դուք կարող եք փոփոխել ձեր անունը <ph name="ACCOUNT" /> <ph name="BEGIN_LINK" />Google հաշվում<ph name="END_LINK" /></translation>
 <translation id="8759274551635299824">Քարտի ժամկետը սպառվել է</translation>
 <translation id="87601671197631245">Այս կայքն օգտագործում է անվտանգության հնացած կազմաձևում, ինչի հետևանքով ձեր տեղեկությունները (օր.` գաղտնաբառերը, հաղորդագրությունները կամ վարկային քարտի տվյալները) այս կայքում լրացնելիս կարող են բացահայտվել։</translation>

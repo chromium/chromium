@@ -1431,6 +1431,7 @@ De exemplu, unele site-uri pot răspunde la această solicitare afișând anunț
 <translation id="6481963882741794338">Conectează Chrome și alte servicii Google pentru personalizare și alte scopuri</translation>
 <translation id="6482749332252372425">Descărcarea fișierului <ph name="FILE_NAME" /> nu a reușit din cauza spațiului de stocare insuficient.</translation>
 <translation id="6486420406192123355">Acest fișier PDF provine de la un site care folosește o conexiune nesecurizată</translation>
+<translation id="6492860247065516547">Folosește camera pentru a fotografia și a trimite fotografii la Gemini. Când fotografiezi cu Gemini, fotografiile sunt stocate în Istoricul Gemini (dacă este activat). Datele tale nu sunt folosite pentru a îmbunătăți modelele de AI generativ.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Fișierul a fost descărcat}few{# descărcări finalizate}other{# de descărcări finalizate}}</translation>
 <translation id="6502991525169604759">Fără modificări</translation>
 <translation id="6508722015517270189">repornește Chrome;</translation>

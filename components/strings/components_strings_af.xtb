@@ -2911,6 +2911,7 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="5841007907672481419">Vanaf <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Hierdie taal word nog nie gesteun nie.
     <ph name="BEGIN_LINK" />Meer inligting<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Jou organisasie monitor netwerkverkeer</translation>
 <translation id="5848445080378515710">Jy moet aanmeld by <ph name="BNPL_ISSUER_NAME" /> of ’n rekening by hulle skep nadat jy jou bestelling nagegaan het. Hierdie rekening sal outomaties in Google Wallet gekoppel word.</translation>
 <translation id="5848916806551637625">Pix-rekening sal aan <ph name="ACCOUNT_EMAIL" /> gekoppel word. Gaan na <ph name="BEGIN_LINK1" />Chrome-instellings<ph name="END_LINK1" /> om Pix-kodebespeuring af te skakel.</translation>
 <translation id="5851548754964597211">Oortjielys</translation>
@@ -3339,6 +3340,7 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dubbelpons links</translation>
 <translation id="6550245281449521513">Muissluiting word nie toegelaat nie</translation>
+<translation id="6550289909915742225">Winskope en belonings</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, nuut</translation>
 <translation id="6552244083450538912">Jou aktiwiteit kan dalk sigbaar wees vir: webwerwe wat jy besoek, jou werkgewer of skool, jou internetdiensverskaffer</translation>
 <translation id="6552566579578780089">Betalings</translation>
@@ -4628,6 +4630,7 @@ Bykomende besonderhede:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ingebedde inhoud</translation>
 <translation id="8757526089434340176">Google Pay-aanbieding beskikbaar</translation>
+<translation id="8757610766390556726">Vul winskope en belonings in</translation>
 <translation id="8758529215314160755">Jy kan jou naam wysig in jou <ph name="BEGIN_LINK" />Google-rekening <ph name="END_LINK" /> <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Hierdie kaart het verval</translation>
 <translation id="87601671197631245">Hierdie werf gebruik 'n verouderde sekuriteitopstelling, wat jou inligting (byvoorbeeld, wagwoorde, boodskappe of kredietkaarte) kan blootstel wanneer dit na hierdie werf toe gestuur word.</translation>

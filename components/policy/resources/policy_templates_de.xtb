@@ -96,6 +96,22 @@ Ist die Richtlinie deaktiviert, ist keine Autokorrektur bei Nutzung der physisch
       Ist diese Richtlinie einmal in Kraft, kann der Nutzer sie weder ändern noch überschreiben.</translation>
 <translation id="1053981429146436598">Eine Gruppe von Richtlinien zu den Einstellungen für Anfragen an private Netzwerke.  Siehe https://wicg.github.io/private-network-access/.</translation>
 <translation id="1055159224864957792">Lokales Passwort</translation>
+<translation id="1055940369648449713">Eine Liste von Ursprüngen von Remote-Desktop-Client-Apps, die WebAuthn API-Anfragen ausführen können, die aus einer Browsersitzung auf einem Remote-Host stammen.
+
+Jeder in dieser Richtlinie konfigurierte Ursprung kann WebAuthn-Anfragen für Relying-Party-IDs (RP-IDs) stellen, die normalerweise nicht zulässig wären.
+
+Nur gültige HTTPS-Ursprünge sind zulässig. Platzhalter werden nicht unterstützt.
+Ungültige Einträge werden ignoriert.
+
+Wenn diese Richtlinie nicht festgelegt oder auf eine leere Liste gesetzt ist, darf kein Ursprung diese Anfragen stellen.
+
+Unter <ph name="MS_WIN_NAME" />, <ph name="MAC_OS_NAME" />, <ph name="LINUX_OS_NAME" /> und <ph name="ANDROID_NAME" /> wird diese Richtlinie ignoriert, wenn sie mit einem verwalteten Konto festgelegt wurde, das nicht zugehörig ist.
+
+Unter <ph name="PRODUCT_OS_NAME" /> gilt diese Richtlinie nur für verknüpfte Nutzer und in Kiosksitzungen.
+
+Unter <ph name="MS_WIN_NAME" /> steht diese Richtlinie nur bei Instanzen zur Verfügung, die Teil einer <ph name="MS_AD_NAME" />-Domain oder von <ph name="MS_AAD_NAME" /> sind oder die in <ph name="CHROME_ENTERPRISE_CORE_NAME" /> angemeldet sind.
+
+Unter <ph name="MAC_OS_NAME" /> steht diese Richtlinie nur bei Instanzen zur Verfügung, die über die Mobilgeräteverwaltung verwaltet werden, die über MCX Teil einer Domain sind oder die in <ph name="CHROME_ENTERPRISE_CORE_NAME" /> angemeldet sind.</translation>
 <translation id="1059069692400941670">Import der Standardsuchmaschine bei der ersten Ausführung deaktivieren</translation>
 <translation id="1060020040574767394">Benutzerdefinierte Einstellungen des Wasserzeichens konfigurieren</translation>
 <translation id="1062011392452772310">Remote-Bescheinigung (Remote Attestation) für das Gerät aktivieren</translation>
@@ -341,6 +357,11 @@ Die Muster für diese Richtlinie dürfen allerdings keine „/path“- oder „@
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" />.</translation>
+<translation id="1233881218673732153">Wenn die Richtlinie auf "True" gesetzt oder nicht konfiguriert ist, steht Nutzern, Apps und Erweiterungen mit entsprechenden Berechtigungen der Vollbildmodus (in dem nur Webinhalte angezeigt werden) zur Verfügung.
+
+      Ist sie auf "False" gesetzt, können Nutzer, Apps und Erweiterungen nicht in den Vollbildmodus wechseln.
+
+      Unter Android steuert diese Richtlinie den Vollbildmodus für Webinhalte (wie die Fullscreen API und die Videowiedergabe im Vollbild) und wirkt sich nicht auf den immersiven Modus für installierte Web-Apps (WebAPKs/PWAs im Vollbild-Anzeigemodus) oder Trusted Web Activities (TWAs) aus.</translation>
 <translation id="1238071290662886238">Steuert den automatischen Neustart im Hintergrund, wenn alle Browserfenster geschlossen sind</translation>
 <translation id="1238150413700645698">Geschützte Inhalte</translation>
 <translation id="1238868319430505522">Konfiguration des <ph name="CLOUD_UPLOAD_NAME" />-Ablaufs für <ph name="GOOGLE_DRIVE_NAME" /> und <ph name="GOOGLE_WORKSPACE_NAME" /></translation>
@@ -3555,6 +3576,13 @@ Ist diese Richtlinie deaktiviert oder nicht konfiguriert, wird das unverankerte 
 Wenn diese Richtlinie auf „1“ festgelegt ist, werden die Richtlinien „<ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" />“ und „<ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" />“ auf Nutzerebene angewendet, auch wenn der Nutzer nicht mit einer Organisation verknüpft ist.</translation>
 <translation id="3152135410085709340">Lokalen Dateizugriff auf „file://“-URLs auf diesen Websites im PDF-Viewer zulassen</translation>
 <translation id="3152425128389603870">Unified Desktop verfügbar machen und standardmäßig aktivieren</translation>
+<translation id="3153127294947769660">Über diese Richtlinie wird der Zeitraum in Millisekunden festgelegt, in dem Nutzerrichtlinieninformationen vom Geräteverwaltungsdienst abgefragt werden. Gültige Werte für diese Richtlinie liegen im Bereich zwischen 1.800.000 (30 Minuten) und 86.400.000 (1 Tag). Werte außerhalb dieses Bereichs werden an die jeweilige Grenze angeglichen, mit Ausnahme von Android und iOS, wo Werte über diesem Bereich an 604.800.000 (1 Woche) angeglichen werden.
+
+      Ist diese Richtlinie nicht konfiguriert, wird der Standardwert von 3 Stunden verwendet, unter Android und iOS 1 Tag.
+
+      Hinweis: Richtlinienbenachrichtigungen erzwingen eine Aktualisierung, wenn sich die Richtlinie ändert. Häufige Aktualisierungen sind also nicht nötig. Wenn die Plattform Richtlinienbenachrichtigungen unterstützt, wird daher für die Verzögerung der Aktualisierung 24 Stunden festgelegt und alle Standardwerte der Richtlinie werden ignoriert.
+
+      Diese Richtlinie kann auf Computerebene und auf Nutzerebene festgelegt werden. Wenn sie auf Nutzerebene festgelegt ist, steuert sie die Aktualisierungsrate für die Richtlinien dieses Nutzerprofils. Sie wirkt sich nicht auf die browserweiten Geräterichtlinien aus – diese werden über den Wert auf Computerebene gesteuert (oder über <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> für ChromeOS-Geräterichtlinien). Wenn diese Richtlinie sowohl auf Computer- als auch auf Nutzerebene festgelegt ist, gilt der Wert auf Computerebene, es sei denn, die Rangfolge der Richtlinien wurde durch die Richtlinie „<ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" />“ geändert.</translation>
 <translation id="3159066598097162633">Mit dieser Richtlinie wird das verwaltete Clientzertifikat konfiguriert, das bereitgestellt wird, wenn „<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />“ aktiviert ist.
 
 Das Feld „<ph name="COMMON_NAME_SOURCE_FIELD" />“ gibt die Quelle des Common Name (CN) des Eigentümers an:
@@ -12220,6 +12248,23 @@ Wenn die Richtlinie konfiguriert ist, wird durch sie die Anzahl der Stunden zwis
 <translation id="8637566476051166626">Ausdrücklich erlaubte Netzwerkports</translation>
 <translation id="8643838501942693770">Drittanbieter-Cookies zulassen, aber Nutzern ermöglichen, diese Einstellung zu ändern</translation>
 <translation id="864611373241249369">Wenn <ph name="LACROS_NAME" /> deaktiviert wurde, versuchen wir, alle Daten zu migrieren.</translation>
+<translation id="864871124205426504">Mit dieser Richtlinie wird festgelegt, ob per Richtlinie installierte Erweiterungen (mit erzwungener Installation oder als Empfehlung), die die Einstellungen für die standardmäßige Suchmaschine oder Seite „Neuer Tab“ überschreiben, in wenig vertrauenswürdigen Umgebungen zulässig sind.
+
+Diese Richtlinie gilt nur für wenig vertrauenswürdige Umgebungen (z. B. Geräte, auf denen Richtlinien lokal ohne Domain- oder Cloudverwaltung konfiguriert sind). Umgebungen mit hoher Vertrauenswürdigkeit sind nicht betroffen:
+
+Unter <ph name="MS_WIN_NAME" /> steht diese Richtlinie nur bei Instanzen zur Verfügung, die Teil einer <ph name="MS_AD_NAME" />-Domain oder von <ph name="MS_AAD_NAME" /> sind oder die in <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" /> angemeldet sind.
+
+Unter <ph name="MAC_OS_NAME" /> steht diese Richtlinie nicht bei Instanzen zur Verfügung, die über die Mobilgeräteverwaltung verwaltet werden, die über MCX Teil einer Domain sind oder die in <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" /> angemeldet sind.
+
+Per Richtlinie installierte Erweiterungen, die die Einstellungen für die standardmäßige Suchmaschine oder Seite „Neuer Tab“ überschreiben, bleiben in diesen Umgebungen mit hoher Vertrauenswürdigkeit aktiviert.
+
+Wenn diese Richtlinie aktiviert ist, können in <ph name="PRODUCT_NAME" /> per Richtlinie installierte Erweiterungen, die die Einstellungen für die standardmäßige Suchmaschine oder Seite „Neuer Tab“ überschreiben, in wenig vertrauenswürdigen Umgebungen installiert und aktiviert bleiben.
+
+Wenn die Richtlinie deaktiviert oder nicht konfiguriert ist, verhindert <ph name="PRODUCT_NAME" />, dass per Richtlinie installierte Erweiterungen, die die Einstellungen für die standardmäßige Suchmaschine oder Seite „Neuer Tab“ überschreiben, in wenig vertrauenswürdigen Umgebungen installiert werden. Wenn sie bereits installiert sind, werden sie entfernt.
+
+Wenn eine betroffene Erweiterung dahingehend aktualisiert wird, dass diese Einstellungen nicht mehr überschrieben werden, wird sie von <ph name="PRODUCT_NAME" /> innerhalb von 7 Tagen automatisch installiert.
+
+Diese Richtlinie wurde in M161 entfernt. Ab dieser Version werden über Richtlinien installierte Erweiterungen, die die Einstellungen für die Standardsuchmaschine oder die Seite „Neuer Tab“ überschreiben, in wenig vertrauenswürdigen Umgebungen blockiert und entfernt.</translation>
 <translation id="8648844602494595665">Mit dieser Richtlinie legst du fest, wie das Schloss-Symbol in der Omnibox gehandhabt wird.
        Ab Chrome M93 gibt es ein neues Omnibox-Symbol für verschlüsselte Verbindungen.
        Wenn die Richtlinie aktiviert ist, verwendet Chrome das bestehende Schloss-Symbol für verschlüsselte Verbindungen.

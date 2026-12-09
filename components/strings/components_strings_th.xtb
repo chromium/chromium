@@ -2910,6 +2910,7 @@
 <translation id="5841007907672481419">จาก <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">ยังไม่รองรับภาษานี้
     <ph name="BEGIN_LINK" />ดูข้อมูลเพิ่มเติม<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">องค์กรของคุณตรวจสอบการจราจรของข้อมูลในเครือข่าย</translation>
 <translation id="5848445080378515710">หลังจากที่ตรวจสอบคำสั่งซื้อแล้ว คุณต้องลงชื่อเข้าใช้หรือสร้างบัญชีกับ <ph name="BNPL_ISSUER_NAME" /> ระบบจะลิงก์บัญชีนี้ใน Google Wallet โดยอัตโนมัติ</translation>
 <translation id="5848916806551637625">ระบบจะลิงก์บัญชี Pix กับ <ph name="ACCOUNT_EMAIL" /> หากต้องการปิดการตรวจหาโค้ด Pix ให้ไปที่<ph name="BEGIN_LINK1" />การตั้งค่า Chrome<ph name="END_LINK1" /></translation>
 <translation id="5851548754964597211">รายการแท็บ</translation>
@@ -3338,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">เจาะรูด้านซ้าย 2 รู</translation>
 <translation id="6550245281449521513">ไม่อนุญาตให้ล็อกเมาส์</translation>
+<translation id="6550289909915742225">ดีลและรางวัล</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" /> ใหม่</translation>
 <translation id="6552244083450538912">บุคคลหรือองค์กรต่อไปนี้อาจมองเห็นกิจกรรมของคุณ: เว็บไซต์ที่คุณเข้าชม นายจ้างหรือโรงเรียน ผู้ให้บริการอินเทอร์เน็ต</translation>
 <translation id="6552566579578780089">การชำระเงิน</translation>
@@ -4629,6 +4631,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">เนื้อหาที่ฝัง</translation>
 <translation id="8757526089434340176">มีข้อเสนอจาก Google Pay</translation>
+<translation id="8757610766390556726">กรอกข้อมูลดีลและรางวัล</translation>
 <translation id="8758529215314160755">คุณแก้ไขชื่อได้ใน<ph name="BEGIN_LINK" />บัญชี Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">บัตรนี้หมดอายุแล้ว</translation>
 <translation id="87601671197631245">เว็บไซต์นี้ใช้การกำหนดค่าความปลอดภัยที่ล้าสมัย ซึ่งอาจเปิดเผยข้อมูลของคุณ (เช่น รหัสผ่าน ข้อความ หรือบัตรเครดิต) เมื่อมีการส่งไปยังเว็บไซต์นี้</translation>

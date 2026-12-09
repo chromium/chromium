@@ -2911,6 +2911,7 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="5841007907672481419">Izvor: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ovaj jezik još nije podržan.
     <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Organizacija nadgleda mrežni saobraćaj</translation>
 <translation id="5848445080378515710">Kada pregledate porudžbinu, morate da se prijavite na <ph name="BNPL_ISSUER_NAME" /> nalog ili da ga otvorite. Taj nalog će se automatski povezati u Google novčaniku.</translation>
 <translation id="5848916806551637625">Pix nalog će se povezati sa nalogom <ph name="ACCOUNT_EMAIL" />. Da biste isključili otkrivanje Pix koda, idite u <ph name="BEGIN_LINK1" />Podešavanja Chrome-a<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista kartica</translation>
@@ -3338,6 +3339,7 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="654687379535971584"><ph name="ORIGIN" />–<ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dvostruko bušenje na levoj strani</translation>
 <translation id="6550245281449521513">Zaključavanje miša nije dozvoljeno</translation>
+<translation id="6550289909915742225">Ponude i nagrade</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, novo</translation>
 <translation id="6552244083450538912">Vaše aktivnosti mogu da vide: veb-sajtovi koje posećujete, poslodavac ili škola, internet provajder</translation>
 <translation id="6552566579578780089">Plaćanja</translation>
@@ -4629,6 +4631,7 @@ Dodatni detalji:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ugrađen sadržaj</translation>
 <translation id="8757526089434340176">Dostupna je Google Pay ponuda</translation>
+<translation id="8757610766390556726">Popuni ponude i nagrade</translation>
 <translation id="8758529215314160755">Možete da izmenite ime na <ph name="BEGIN_LINK" />Google nalogu<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Ova kartica je istekla</translation>
 <translation id="87601671197631245">Ovaj sajt koristi zastarelu bezbednosnu konfiguraciju koja može da otkrije vaše informacije (na primer, lozinke, poruke ili kreditne kartice) kada se šalju tom sajtu.</translation>

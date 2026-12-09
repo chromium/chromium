@@ -2912,6 +2912,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="5841007907672481419">Lähde: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Kieltä ei vielä tueta.
     <ph name="BEGIN_LINK" />Lue lisää<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Organisaatio seuraa verkkoliikennettä</translation>
 <translation id="5848445080378515710">Kun olet tarkistanut tilauksen, sinun on kirjauduttava palvelun <ph name="BNPL_ISSUER_NAME" /> tilille tai luotava sellainen. Tili linkitetään automaattisesti Google Walletiin.</translation>
 <translation id="5848916806551637625">Pix-tili linkitetään tähän: <ph name="ACCOUNT_EMAIL" />. Voit laittaa Pix-koodin tunnistuksen pois päältä <ph name="BEGIN_LINK1" />Chrome-asetuksista<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Välilehtiluettelo</translation>
@@ -3340,6 +3341,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Kaksi reikää vasemmalla</translation>
 <translation id="6550245281449521513">Hiiren lukitusta ei sallita</translation>
+<translation id="6550289909915742225">Tarjoukset ja palkinnot</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, uusi</translation>
 <translation id="6552244083450538912">Toimintasi voi näkyä verkkosivustoille, joilla käyt, työnantajallesi tai oppilaitoksellesi ja internetpalveluntarjoajallesi</translation>
 <translation id="6552566579578780089">Maksut</translation>
@@ -4631,6 +4633,7 @@ Lisätietoja:
 <translation id="8755125092386286553">A4 x 9</translation>
 <translation id="875657606603537618">upotettu sisältö</translation>
 <translation id="8757526089434340176">Google Pay ‑tarjous saatavilla</translation>
+<translation id="8757610766390556726">Täytä tarjoukset ja palkinnot</translation>
 <translation id="8758529215314160755">Voit muokata nimeäsi <ph name="BEGIN_LINK" />Google-tilillä<ph name="END_LINK" />: <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Tämä kortti on vanhentunut.</translation>
 <translation id="87601671197631245">Tämä sivusto käyttää vanhentunutta tietoturvamääritystä, joka voi paljastaa tietosi (esim. salasanat, viestit tai credit-kortit), kun ne lähetetään sivustolle.</translation>

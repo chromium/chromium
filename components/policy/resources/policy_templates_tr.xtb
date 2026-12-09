@@ -4605,6 +4605,11 @@ Protected Audience API desteğinin sonlandırılmasıyla birlikte bu politikanı
 <translation id="3762520180381586267">Politika, Etkin değerine ayarlanırsa <ph name="PRODUCT_OS_NAME" />, kullanıcı cihazı kapattığında yeniden başlatma tetikler. <ph name="PRODUCT_OS_NAME" />, kullanıcı arayüzündeki tüm kapatma düğmelerini yeniden başlatma düğmeleriyle değiştirir. Kullanıcılar cihazları güç düğmesini kullanarak kapatırsa, cihazlar politika açık olsa bile otomatik olarak yeniden başlamaz.
 
       Politika, Devre Dışı değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_OS_NAME" /> kullanıcıların cihazları kapatmasına izin verir.</translation>
+<translation id="3762607777646064718">Politika True (Doğru) değerine ayarlandığında kurumsal politika tarafından yüklenen uzantıların Kurumsal Donanım Platformu API'sini kullanmasına izin verilir.
+
+      Politika False (Yanlış) değerine ayarlandığında veya ayarlanmadan bırakıldığında uzantıların bu API'yı kullanmasına izin verilmez.
+
+      Not: Bu politika, bileşen uzantıları için de geçerlidir.</translation>
 <translation id="376375951585423504">Kalıcı kotayı devre dışı bırak.</translation>
 <translation id="3765260570442823273">Boştayken çıkış yapma uyarı mesajının süresi</translation>
 <translation id="3766695867369523703">Üçüncü taraf depolama bölümlendirmesine varsayılan olarak izin ver</translation>
@@ -11203,6 +11208,11 @@ Internet Explorer'ın <ph name="IEEM_SITELIST_POLICY" /> politikası hakkında d
       Not: <ph name="FLASH_PLUGIN_NAME" /> eklentisini çalıştırabilen web sitelerini kontrol etmek için şu politikalara bakın: <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> ve <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Bellek Tasarrufu modunun tasarruf düzeyini değiştir</translation>
 <translation id="7802903687499576891">WebSocket'lar için Geri-İleri Önbelleğe İzin Ver (önbelleğe girerken bağlantılarını kes).</translation>
+<translation id="7803746915083973120">Bu politika, <ph name="URL_BLOCKLIST_POLICY_NAME" /> filtre biçimini kullanarak belirttiği kalıplardan en az bir tanesiyle eşleşen herhangi bir URL'nin, tarayıcı tarafından hiçbir zaman silinmemesini sağlar.
+      Bu durum, bellek baskısı ve yüksek verimlilik modunun silinme işleminde de geçerlidir.
+      Silinmiş sayfa kaldırılır ve kaynakları tamamen geri alınır. İlişkili olduğu sekme, sekme şeridinde kalır ancak bu sekme görünür olduğunda tamamen yeniden yükleme işlemi tetiklenir.
+      Android'de, cihazın belleği azaldığında işletim sistemi eşleşen bir sayfanın işlemini sonlandırabilir. Bu politika, tarayıcının eşleşen sayfaları silmesini engeller ve arka plan işlemlerinin önceliğini yükseltir. Bu politikada yapılan değişiklikler, tarayıcı tarafından başlatılan silme işlemine hemen uygulanır. Halihazırda açık olan sekmeler için arka plan işlemi önceliği ise sekme gösterilinceye, sekmede gezinilinceye, sekme yeniden yükleninceye veya tarayıcı yeniden başlatılıncaya kadar bekler.
+      </translation>
 <translation id="7804859754080118507">Kayıtlı cihazlarda ağ bağlantısı ve sinyal gücü etkinliklerini raporla.
 
       Bu politika yanlış değerine ayarlanırsa veya ayarlanmadan bırakılırsa bilgi raporlanmaz.

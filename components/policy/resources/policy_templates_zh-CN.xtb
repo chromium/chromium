@@ -96,6 +96,22 @@
       如果设置了此政策，用户将无法更改或覆盖它。</translation>
 <translation id="1053981429146436598">一组与专用网络请求设置相关的政策。请参阅 https://wicg.github.io/private-network-access/。</translation>
 <translation id="1055159224864957792">本地密码</translation>
+<translation id="1055940369648449713">这是一个远程桌面客户端应用的源列表，这些应用可执行来自远程主机浏览会话的 WebAuthn API 请求。
+
+在此政策中配置的任何源，都可以针对其通常无权声明的依赖方 ID (RP ID) 发起 WebAuthn 请求。
+
+仅允许使用有效的 HTTPS 源。不支持通配符。
+系统会忽略所有无效条目。
+
+如果此政策未设置，或设为一个空列表，则不允许任何源发出这些请求。
+
+在 <ph name="MS_WIN_NAME" />、<ph name="MAC_OS_NAME" />、<ph name="LINUX_OS_NAME" /> 和 <ph name="ANDROID_NAME" /> 上，如果此政策是使用非关联的受管理账号设置的，则系统会忽略此政策。
+
+在 <ph name="PRODUCT_OS_NAME" /> 上，此政策仅适用于已关联的用户和自助服务终端会话。
+
+在 <ph name="MS_WIN_NAME" /> 上，此政策仅适用于已加入 <ph name="MS_AD_NAME" /> 网域的实例、已加入 <ph name="MS_AAD_NAME" /> 的实例，或已注册 <ph name="CHROME_ENTERPRISE_CORE_NAME" />的实例。
+
+在 <ph name="MAC_OS_NAME" /> 上，此政策仅适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例，或已注册 <ph name="CHROME_ENTERPRISE_CORE_NAME" />的实例。</translation>
 <translation id="1059069692400941670">禁止在首次运行时导入默认搜索引擎</translation>
 <translation id="1060020040574767394">配置自定义水印设置</translation>
 <translation id="1062011392452772310">为设备启用远程认证</translation>
@@ -340,6 +356,11 @@
       <ph name="IMAGE_SEARCH_SOURCE" />、
       <ph name="IMAGE_THUMBNAIL" />、
       <ph name="IMAGE_THUMBNAIL_BASE64" />。</translation>
+<translation id="1233881218673732153">如果此政策设为 True 或未设置，具有适当权限的用户、应用和扩展程序可进入全屏模式（在该模式下系统只显示 Web 内容）。
+
+      如果此政策设为 False，用户、应用和扩展程序均无法进入全屏模式。
+
+      在 Android 上，此政策会控制 Web 内容的全屏模式（例如 Fullscreen API 和全屏视频播放），不会影响已安装 Web 应用（使用全屏显示模式的 WebAPK/PWA）或 Trusted Web Activity (TWA) 的沉浸模式。</translation>
 <translation id="1238071290662886238">控制在所有浏览器窗口关闭时是否自动在后台重新启动</translation>
 <translation id="1238150413700645698">受保护的内容</translation>
 <translation id="1238868319430505522">为 <ph name="GOOGLE_DRIVE_NAME" />和 <ph name="GOOGLE_WORKSPACE_NAME" /> 配置<ph name="CLOUD_UPLOAD_NAME" />流程</translation>
@@ -3542,6 +3563,13 @@ PAC 样式的字符串：
 <translation id="3151501327418961907">如果此政策设为 0 或未设置，将仅在受管理的浏览器上关联用户的用户范围内应用 <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> 和 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 政策。如果此政策设为 1，将在用户范围内应用 <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> 和 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 政策，即使相应用户不是关联用户也是如此。</translation>
 <translation id="3152135410085709340">允许这些网站使用 PDF 查看器对 file:// 网址进行本地文件访问</translation>
 <translation id="3152425128389603870">使“统一桌面”功能可供用户使用，并使其在默认情况下处于启用状态</translation>
+<translation id="3153127294947769660">通过设置此政策，您可以指定向设备管理服务查询用户政策信息的周期（以毫秒为单位）。有效值范围为 1,800,000（30 分钟）至 86,400,000（1 天）。超出此范围的值会被调整为相应的边界值；但在 Android 和 iOS 设备上，高于此范围的值会被调整为 604,800,000（1 周）。
+
+      如果您未设置此政策，系统会使用默认值 3 小时（在 Android 和 iOS 上为 1 天）。
+
+      注意：当此政策有变更时，政策通知会强制进行刷新，因此无需频繁刷新。如果平台支持此类通知，刷新延迟时间将为 24 小时（忽略默认值和此政策的值）。
+
+      您可针对设备和用户设置此政策。如果是针对用户进行设置，则此政策会控制该用户个人资料的政策刷新频率，而不会影响在整个浏览器中针对设备政策进行的刷新，后者由设备级别的值（对于 ChromeOS 设备政策，则由 <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" />）控制。如果同时在设备级别和用户级别设置此政策，除非 <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> 政策更改了政策优先级顺序，否则系统会应用设备级别的值。</translation>
 <translation id="3159066598097162633">此政策用于配置启用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> 以后预配的托管客户端证书。
 
 <ph name="COMMON_NAME_SOURCE_FIELD" /> 字段用于指定证书的主题通用名称 (CN) 的来源：
@@ -11225,6 +11253,25 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8028814157747157754">启用默认搜索服务提供商并允许用户修改搜索服务提供商列表</translation>
 <translation id="8029201909194194377">远程访问连接可达到的会话时长上限</translation>
 <translation id="8030228699677851043">使 SharedWorker blob 网址行为符合规范</translation>
+<translation id="8031430905328161822">此政策用于控制是否允许通过 <ph name="PRODUCT_NAME" /> 侧边栏或标签页使用 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />的智能标签页分享功能。
+
+请注意，此政策不影响在网页上使用 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />，仅控制用户在使用 <ph name="PRODUCT_NAME" /> 时可如何与其分享信息。
+
+0 = 用户可以与 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />分享网页或文件内容。
+
+1 = 用户无法与 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />分享网页或文件内容。用于分享上下文的入口点和侧边栏将被停用或隐藏。
+
+如果 <ph name="GOOGLE_SEARCH_PRODUCT_NAME" />未设为用户的默认搜索引擎，系统会忽略此政策，因为该功能已停用。
+
+此政策独立于 <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> 政策。<ph name="AI_MODE_SETTINGS_POLICY_NAME" /> 政策仅控制多功能框或 NTP 搜索框中的入口点，而此政策旨在控制通过侧边栏或标签页进行上下文分享。
+
+此政策也不会控制 <ph name="GOOGLE_GEMINI_PRODUCT_NAME" /> 集成功能，该功能可通过 <ph name="GEMINI_SETTINGS_POLICY_NAME" /> 政策停用。
+
+请注意，如果 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 处于停用状态，系统将忽略此政策。
+
+如果未设置此政策，该功能会默认启用（取决于 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />）。
+
+如需详细了解生成式 AI 功能的数据处理机制，请访问 https://support.google.com/chrome/a?p=generative_ai_settings。</translation>
 <translation id="8031651557770840616">不允许使用生成式 AI 壁纸</translation>
 <translation id="8035570672225663428">启用“自动调节充电”模式以暂缓充电进程，进而延长电池寿命</translation>
 <translation id="8038007682032315784">禁止在所有网页上使用 <ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" /></translation>
@@ -12134,6 +12181,23 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8637566476051166626">明确允许使用的网络端口</translation>
 <translation id="8643838501942693770">允许使用第三方 Cookie，但用户可以更改相关设置</translation>
 <translation id="864611373241249369"><ph name="LACROS_NAME" /> 停用后，系统会尝试迁移所有数据。</translation>
+<translation id="864871124205426504">控制在低信任环境中，是否允许启用由政策强制安装或推荐安装且会覆盖默认搜索引擎或“新标签页”页面设置的扩展程序。
+
+此政策仅适用于低信任环境（例如在本地配置政策，且未经过网域或云端管理的设备）。高信任环境不受影响：
+
+在 <ph name="MS_WIN_NAME" /> 上，此政策不适用于已加入 <ph name="MS_AD_NAME" /> 网域的实例、已加入 <ph name="MS_AAD_NAME" /> 的实例或已注册 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />的实例。
+
+在 <ph name="MAC_OS_NAME" /> 上，此政策不适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例或已注册 <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />的实例。
+
+在这些高信任实例中，由政策安装且会覆盖默认搜索引擎或“新标签页”页面设置的扩展程序将保持启用状态。
+
+如果已启用，<ph name="PRODUCT_NAME" /> 会允许在低信任环境中安装由政策安装且会覆盖默认搜索引擎或“新标签页”页面设置的扩展程序，并保持启用状态。
+
+如果已停用或未配置，<ph name="PRODUCT_NAME" /> 会阻止在低信任环境中安装由政策安装且会覆盖默认搜索引擎或“新标签页”页面设置的扩展程序。如果已安装，系统会将其移除。
+
+如果受影响的扩展程序经过更新后不再覆盖这些设置，<ph name="PRODUCT_NAME" /> 将在 7 天内自动完成安装。
+
+此政策已从 M161 中移除。从该版本开始，在低信任环境中，由政策安装且会覆盖默认搜索引擎或“新标签页”页面设置的扩展程序将遭到屏蔽和移除。</translation>
 <translation id="8648844602494595665">此政策旨在控制多功能框中的锁形图标处理方式。
        自 Chrome M93 起，多功能框中会有一个新的“安全连接”图标。
        如果此政策已启用，Chrome 会使用现有的锁形图标表示安全连接。

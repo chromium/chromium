@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">就“<ph name="SELECTION" />”提问</translation>
 <translation id="1095879482467973146">网页版 Google 密码管理工具</translation>
 <translation id="1097016918605049747">无法翻译此网页</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{分享}=1{分享 (1)}other{分享 (#)}}</translation>
 <translation id="1099962274138857708">从“<ph name="DEVICE_NAME" />”复制的图片</translation>
 <translation id="1100040363679327583">请查看任务。问问 Gemini</translation>
 <translation id="1100504063505580045">当前图标</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">启动应用</translation>
 <translation id="1241066500170667906">为实验“<ph name="EXPERIMENT_NAME" />”选择实验状态</translation>
 <translation id="1241968867980182121">关闭顶部视图</translation>
+<translation id="1242021766834951264">与 Gemini 分享标签页</translation>
 <translation id="1242044645101871359">重新登录</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" />要重置您的设置。</translation>
 <translation id="1243314992276662751">上传</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">设置打印机时出错</translation>
 <translation id="1398853756734560583">最大化</translation>
 <translation id="1402426911829176748">正在连接到您的设备</translation>
+<translation id="1404030265605479999">Gemini 只能看到所选标签页</translation>
 <translation id="1405779994569073824">已崩溃。</translation>
 <translation id="1407135791313364759">全部打开</translation>
 <translation id="1407970155431887387">点击即可打开<ph name="SEARCH_ENGINE_NAME" />的“修改”对话框</translation>
@@ -550,6 +553,7 @@
 <translation id="1601560923496285236">应用</translation>
 <translation id="1603116295689434284">Chrome 系统信息</translation>
 <translation id="1603914832182249871">（无痕模式）</translation>
+<translation id="1604656450599422676">音频没有帮助</translation>
 <translation id="1605744057217831567">查看所有网站数据和权限</translation>
 <translation id="1606379448341930963">如要从上次停下的地方继续，请在两台设备上登录同一账号</translation>
 <translation id="1606566847233779212">移除您添加的特定网站？</translation>
@@ -1589,6 +1593,7 @@
 <translation id="2744221223678373668">已共享</translation>
 <translation id="2744919074068076548">打开拆分视图</translation>
 <translation id="2745080116229976798">Microsoft 合格的部署</translation>
+<translation id="2747970947836470432">与 <ph name="ORIGIN" /> 分享标签页</translation>
 <translation id="2749881179542288782">检查拼写和语法</translation>
 <translation id="2750602041558385535">已拦截未经验证的下载内容</translation>
 <translation id="2751320815618312249">以及另外 <ph name="NUM" /> 个</translation>
@@ -2025,6 +2030,7 @@
 <translation id="3209703592917353472">您访问的网站可以保存与您正在进行的浏览活动有关的信息，以便网站能按预期运行 - 例如，以便保持您在网站上的登录状态或者保存您的购物车内的商品。网站通常会将这类信息暂时保存在您的设备上。</translation>
 <translation id="3210736980143419785">无法完成下载</translation>
 <translation id="321084946921799184">黄色和白色</translation>
+<translation id="3212691651066766046">将光标悬停在标签页上或选择标签页即可预览</translation>
 <translation id="321367297115597343">为此文件夹添加书签</translation>
 <translation id="3213681682237645841">正在下载<ph name="LANGUAGE" />语音包…</translation>
 <translation id="3217843140356091325">创建快捷方式？</translation>
@@ -2901,6 +2907,7 @@
 <translation id="4120817667028078560">路径过长</translation>
 <translation id="4124823734405044952">您的安全密钥已重置完毕</translation>
 <translation id="4124935795427217608">独角兽</translation>
+<translation id="4125194502694636697">网站只能看到所选标签页</translation>
 <translation id="412730574613779332">勇士</translation>
 <translation id="4130199216115862831">设备日志</translation>
 <translation id="4130948219446157616">关闭底部视图</translation>
@@ -4587,6 +4594,7 @@
 <translation id="6027945736510816438">您是想访问 <ph name="WEBSITE" /> 吧？</translation>
 <translation id="6028117231645531007">添加指纹</translation>
 <translation id="6032715498678347852">若要授权某个扩展程序访问此网站，请点击该扩展程序。</translation>
+<translation id="6034356080386006056">其他窗口</translation>
 <translation id="6037727536002947990">锡安国家公园</translation>
 <translation id="6038929619733116134">屏蔽会展示侵扰性或误导性广告的网站</translation>
 <translation id="6040143037577758943">关闭</translation>
@@ -4654,6 +4662,7 @@
 <translation id="611080676871930948">发送阅读模式的相关反馈</translation>
 <translation id="611445235536308485">未命名的任务</translation>
 <translation id="6119008366402292080">没有可用的打印机</translation>
+<translation id="6120683816534325867">向后滚动标签页</translation>
 <translation id="6121773125605585883">查看用户名“<ph name="USERNAME" />”在 <ph name="WEBSITE" /> 上的密码</translation>
 <translation id="6122093587541546701">电子邮件（可选）：</translation>
 <translation id="6122095009389448667">继续禁止此网站查看剪贴板</translation>
@@ -5039,6 +5048,7 @@
 <translation id="6543442716664192638">要创建个人资料吗？</translation>
 <translation id="654871471440386944">要开启光标浏览模式吗？</translation>
 <translation id="6549689063733911810">最近用过</translation>
+<translation id="6550289909915742225">特惠和奖励</translation>
 <translation id="6550675742724504774">选项</translation>
 <translation id="6550790536557204077">您的<ph name="BEGIN_LINK" />个人资料<ph name="END_LINK" />由 <ph name="MANAGER" /> 管理</translation>
 <translation id="6550891580932862748">不会防范危险的网站、下载内容和扩展程序。您在其他 Google 产品中的安全浏览设置不受影响。</translation>
@@ -5374,6 +5384,7 @@
 <translation id="6874986444867497677">无法完成安装。请重试或关闭此窗口。</translation>
 <translation id="6876155724392614295">自行车</translation>
 <translation id="6876469544038980967">没用</translation>
+<translation id="6877400790008150835">音频有帮助</translation>
 <translation id="6878422606530379992">已获准使用传感器</translation>
 <translation id="6878862640969460273">横向</translation>
 <translation id="6880587130513028875">已拦截此网页上的图片。</translation>
@@ -5651,6 +5662,7 @@
 <translation id="718427252411067142">为防止他人使用您的密码，请打开该应用更改密码</translation>
 <translation id="718512729823942418">无可用麦克风</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> 无法打开此文件夹，因为其中含有系统文件</translation>
+<translation id="7186467208993616698">向前滚动标签页</translation>
 <translation id="7186568385131859684">控制 Google 服务如何搭配使用浏览记录与其他数据</translation>
 <translation id="7186903260115204164">使用新的“绘图”工具添加手绘图、签名和突出显示内容</translation>
 <translation id="7186935534137027449">应用命令</translation>
@@ -5662,6 +5674,7 @@
 <translation id="7191063546666816478">部分受支持的链接仍会在“<ph name="APP_NAME" />”、“<ph name="APP_NAME_2" />”、“<ph name="APP_NAME_3" />”和另外 <ph name="NUMBER_OF_OTHER_APPS" /> 款应用中打开。</translation>
 <translation id="7191631508323321927">走廊</translation>
 <translation id="7191632649590906354">现在，如果您的家庭成员使用 Google 密码管理工具，那么他们将可以使用您的用户名和密码。您可以请对方前往 <ph name="WEBSITE" /> 进行登录。</translation>
+<translation id="7193316103691252734">没有匹配的标签页</translation>
 <translation id="7193374945610105795">未保存任何用于登录 <ph name="ORIGIN" /> 的密码</translation>
 <translation id="7193887851827841439">通过媒体控件保存视频帧的图片</translation>
 <translation id="7194343495483122559">展开标签页</translation>
@@ -6046,6 +6059,7 @@
 <translation id="7612989789287281429">正在登录…</translation>
 <translation id="76131528886466333">安装 Microsoft Edge 版 Google 搜索扩展程序</translation>
 <translation id="7613308212159091597">已聚焦于<ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">没有打开的标签页</translation>
 <translation id="7616964248951412133">网站会使用此功能来捕获和使用鼠标输入，例如在游戏或远程桌面应用中</translation>
 <translation id="7617648809369507487">使用干扰性更低的提示方式</translation>
 <translation id="7620049858153799769">为改进 Gemini，人工审核员可能会查看有关所分享标签页的对话。</translation>

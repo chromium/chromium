@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">詢問「<ph name="SELECTION" />」相關問題</translation>
 <translation id="1095879482467973146">Google 密碼管理工具網頁版</translation>
 <translation id="1097016918605049747">無法翻譯這個網頁</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{分享}=1{分享 (1)}other{分享 (#)}}</translation>
 <translation id="1099962274138857708">從「<ph name="DEVICE_NAME" />」複製的圖片</translation>
 <translation id="1100040363679327583">請查看任務。問問 Gemini</translation>
 <translation id="1100504063505580045">目前圖示</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">啟動應用程式</translation>
 <translation id="1241066500170667906">選取「<ph name="EXPERIMENT_NAME" />」的實驗狀態</translation>
 <translation id="1241968867980182121">關閉上方畫面</translation>
+<translation id="1242021766834951264">與 Gemini 分享分頁</translation>
 <translation id="1242044645101871359">重新登入</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> 要求重設您的設定。</translation>
 <translation id="1243314992276662751">上傳</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">設定印表機時發生錯誤</translation>
 <translation id="1398853756734560583">放到最大</translation>
 <translation id="1402426911829176748">正在連線至裝置</translation>
+<translation id="1404030265605479999">Gemini 僅能存取所選分頁</translation>
 <translation id="1405779994569073824">已停止運作。</translation>
 <translation id="1407135791313364759">全部開啟</translation>
 <translation id="1407970155431887387">點選即可開啟「<ph name="SEARCH_ENGINE_NAME" />」的編輯對話方塊</translation>
@@ -1589,6 +1592,7 @@
 <translation id="2744221223678373668">共用</translation>
 <translation id="2744919074068076548">開啟分割畫面</translation>
 <translation id="2745080116229976798">Microsoft 合格分類</translation>
+<translation id="2747970947836470432">與「<ph name="ORIGIN" />」分享分頁</translation>
 <translation id="2749881179542288782">檢查拼字及文法</translation>
 <translation id="2750602041558385535">已封鎖未經驗證的下載內容</translation>
 <translation id="2751320815618312249">和另外 <ph name="NUM" /> 個</translation>
@@ -2025,6 +2029,7 @@
 <translation id="3209703592917353472">你造訪的網站可儲存使用者的活動資訊，協助正常運作，例如在網站上保持登入狀態或儲存購物車內的項目。網站通常會暫時在裝置上儲存這項資訊。</translation>
 <translation id="3210736980143419785">無法完成下載作業</translation>
 <translation id="321084946921799184">黃色與白色</translation>
+<translation id="3212691651066766046">將滑鼠游標懸停在分頁上或選取分頁，即可預覽</translation>
 <translation id="321367297115597343">將書籤加入這個資料夾</translation>
 <translation id="3213681682237645841">正在下載<ph name="LANGUAGE" />語音...</translation>
 <translation id="3217843140356091325">要建立捷徑嗎？</translation>
@@ -2901,6 +2906,7 @@
 <translation id="4120817667028078560">路徑名稱過長</translation>
 <translation id="4124823734405044952">你的安全金鑰已重設</translation>
 <translation id="4124935795427217608">獨角獸</translation>
+<translation id="4125194502694636697">網站僅能存取所選分頁</translation>
 <translation id="412730574613779332">彈力俠</translation>
 <translation id="4130199216115862831">裝置記錄</translation>
 <translation id="4130948219446157616">關閉下方畫面</translation>
@@ -4584,6 +4590,7 @@
 <translation id="6027945736510816438">你是不是要輸入 <ph name="WEBSITE" />？</translation>
 <translation id="6028117231645531007">新增指紋</translation>
 <translation id="6032715498678347852">如要授予擴充功能這個網站的存取權，請按一下該擴充功能。</translation>
+<translation id="6034356080386006056">其他視窗</translation>
 <translation id="6037727536002947990">錫安國家公園</translation>
 <translation id="6038929619733116134">封鎖干擾性或誤導性的網站廣告</translation>
 <translation id="6040143037577758943">關閉</translation>
@@ -4651,6 +4658,7 @@
 <translation id="611080676871930948">提供有關閱讀模式的意見</translation>
 <translation id="611445235536308485">未命名的工作</translation>
 <translation id="6119008366402292080">沒有可用的印表機</translation>
+<translation id="6120683816534325867">向後捲動分頁標籤</translation>
 <translation id="6121773125605585883">檢視使用者名稱「<ph name="USERNAME" />」在「<ph name="WEBSITE" />」的密碼</translation>
 <translation id="6122093587541546701">電子郵件地址 (選填)：</translation>
 <translation id="6122095009389448667">繼續禁止這個網站讀取剪貼簿</translation>
@@ -5036,6 +5044,7 @@
 <translation id="6543442716664192638">要建立設定檔嗎？</translation>
 <translation id="654871471440386944">要開啟鍵盤瀏覽功能嗎？</translation>
 <translation id="6549689063733911810">近期</translation>
+<translation id="6550289909915742225">特惠和獎勵</translation>
 <translation id="6550675742724504774">選項</translation>
 <translation id="6550790536557204077">你的<ph name="BEGIN_LINK" />設定檔是由 <ph name="MANAGER" /> 管理<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">無法防範危險的網站、下載內容和擴充功能。其他 Google 產品的安全瀏覽設定不會受到影響。</translation>
@@ -5648,6 +5657,7 @@
 <translation id="718427252411067142">如果不希望他人使用你的密碼，請開啟應用程式變更密碼</translation>
 <translation id="718512729823942418">沒有可用的麥克風</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> 無法開啟這個資料夾，因為資料夾中包含系統檔案</translation>
+<translation id="7186467208993616698">向前捲動分頁標籤</translation>
 <translation id="7186568385131859684">控管在各項 Google 服務中將瀏覽記錄和其他資料搭配使用的方式</translation>
 <translation id="7186903260115204164">使用全新繪圖工具，新增手繪圖、簽名及劃重點</translation>
 <translation id="7186935534137027449">應用程式指令</translation>
@@ -5659,6 +5669,7 @@
 <translation id="7191063546666816478">某些支援連結仍會在「<ph name="APP_NAME" />」、「<ph name="APP_NAME_2" />」、「<ph name="APP_NAME_3" />」、「<ph name="NUMBER_OF_OTHER_APPS" />」和其他應用程式中開啟。</translation>
 <translation id="7191631508323321927">走廊</translation>
 <translation id="7191632649590906354">現在起，家庭成員可以透過 Google 密碼管理工具使用你的使用者名稱和密碼。你可以請對方前往 <ph name="WEBSITE" /> 登入帳戶。</translation>
+<translation id="7193316103691252734">沒有相符的分頁</translation>
 <translation id="7193374945610105795">系統沒有儲存 <ph name="ORIGIN" /> 的密碼</translation>
 <translation id="7193887851827841439">透過媒體控制項儲存影片影格的圖片</translation>
 <translation id="7194343495483122559">展開分頁</translation>
@@ -6043,6 +6054,7 @@
 <translation id="7612989789287281429">正在登入…</translation>
 <translation id="76131528886466333">安裝 Google Search for Microsoft Edge 擴充功能</translation>
 <translation id="7613308212159091597">已聚焦於「<ph name="GROUP_LABEL" />」</translation>
+<translation id="7615983329033515783">沒有可用的已開啟分頁</translation>
 <translation id="7616964248951412133">網站會使用這項功能擷取及使用滑鼠輸入內容，例如用於遊戲或遠端桌面應用程式</translation>
 <translation id="7617648809369507487">使用低擾式通知</translation>
 <translation id="7620049858153799769">為提升 Gemini 服務品質，人工審查員可能會查看分享的分頁相關對話。</translation>
