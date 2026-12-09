@@ -236,3 +236,21 @@ ActuationWorklogItem* ActuationWorklogItemForTaskEnded() {
                   subtitle:nil
                       icon:SymbolWithPointSize(SymbolStopFill, kIconSize)];
 }
+
+ActuationWorklogItem* ActuationWorklogItemForTaskDone() {
+  return [ActuationWorklogItem
+      labeledItemWithTitle:l10n_util::GetNSString(
+                               IDS_IOS_ACTOR_WORKLOG_TASK_DONE)
+                  subtitle:nil
+                      icon:SymbolWithPointSize(SymbolCheckmark, kIconSize)];
+}
+
+ActuationWorklogItem* ActuationWorklogItemForTaskFailed(NSString* explanation) {
+  CHECK(explanation.length);
+  return [ActuationWorklogItem
+      labeledItemWithTitle:l10n_util::GetNSString(
+                               IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE)
+                  subtitle:explanation
+                      icon:SymbolWithPointSize(SymbolExclamationMark,
+                                               kIconSize)];
+}

@@ -58,7 +58,13 @@ ActuationWorklogState* ActuationWorklogStateForBrowserActuationsBlock(
       previousTitle = nil;
     }
   }
-  [entries addObject:EntryForItem(ActuationWorklogItemForTaskEnded())];
+  // The SDK only records successful completions, as a final task complete
+  // yield, so other tasks show that they ended.
+  BOOL completed = block.actuations.lastObject.yieldAction.reason ==
+                   GeminiYieldReason::kTaskComplete;
+  [entries
+      addObject:EntryForItem(completed ? ActuationWorklogItemForTaskDone()
+                                       : ActuationWorklogItemForTaskEnded())];
 
   // Completed tasks only display their entries, but a state requires a header.
   return [[ActuationWorklogState alloc]

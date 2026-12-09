@@ -53,7 +53,16 @@ ActuationWorklogItem* ActuationWorklogItemForUserResponse(NSString* response);
 // Returns the item showing that the task continues after a user response.
 ActuationWorklogItem* ActuationWorklogItemForTaskContinues();
 
-// Returns the item showing that the task ended.
+// Returns the item showing that the task ended without a known outcome, e.g.
+// when it was stopped.
 ActuationWorklogItem* ActuationWorklogItemForTaskEnded();
+
+// Returns the item showing that the task successfully completed.
+ActuationWorklogItem* ActuationWorklogItemForTaskDone();
+
+// Returns the item showing that the task failed, with the provider's
+// non-empty `explanation` below it. The title, style and icon of task failed
+// items are owned here.
+ActuationWorklogItem* ActuationWorklogItemForTaskFailed(NSString* explanation);
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_UI_ACTUATION_WORKLOG_VIEW_DATA_BUILDERS_H_

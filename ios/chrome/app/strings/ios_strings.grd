@@ -452,8 +452,14 @@
       <message name="IDS_IOS_ACTOR_WORKLOG_TASK_CONTINUES" desc="Title of the worklog step shown when an actor task resumes after the user responded. [iOS only]">
         Task continues
       </message>
-      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_ENDED" desc="Title of the worklog step shown when an actor task ends. [iOS only]">
+      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_DONE" desc="Title of the worklog step shown when an actor task successfully completes. [iOS only]">
+        Task done
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_ENDED" desc="Title of the worklog step shown when an actor task ends without a known outcome, e.g. when it is stopped. [iOS only]">
         Task ended
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE" desc="Title of the worklog step shown when an actor task fails. [iOS only]">
+        Something went wrong
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_USER_RESPONDED_TITLE" desc="Title of the worklog step shown when the user responds to the actor, either by typing a message or by tapping a button. [iOS only]">
         You responded
@@ -3579,6 +3585,9 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       </message>
       <message name="IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE" desc="Title of the worklog step shown above a question Gemini asks the user to continue the current task step. [iOS only]">
         Gemini needs your help with this step
+      </message>
+      <message name="IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE" desc="Subtitle of the worklog step shown when a Gemini browsing task fails, telling the user that Gemini can't complete the task and that they can try again later. [iOS only]">
+        Gemini can’t complete your task at the moment. Try again later.
       </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_BUTTON" desc="Label of the button on the card Gemini shows in the chat before it starts a browsing task on the user's behalf. Tapping it also sends this exact text as the user's message to Gemini, so the translation must match the 'Start task' button of the Gemini web app exactly since the server only recognizes those translations. [iOS only]">
         Start task

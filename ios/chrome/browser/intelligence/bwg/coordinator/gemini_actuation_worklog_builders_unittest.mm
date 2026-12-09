@@ -161,4 +161,19 @@ TEST_F(GeminiActuationWorklogBuildersTest, ShowsRepeatedTitleAfterMessage) {
   EXPECT_NSEQ(@"Book flight", items[3].title);
 }
 
+// Tests that a task whose last actuation yields as complete ends with the task
+// done item.
+TEST_F(GeminiActuationWorklogBuildersTest, CompletedTaskEndsWithTaskDone) {
+  FakeGeminiBrowserActuation* completion = Actuation(nil);
+  completion.yieldAction = [[GeminiYieldAction alloc]
+      initWithReason:GeminiYieldReason::kTaskComplete];
+  NSArray<ActuationWorklogItem*>* items =
+      Items(StateForActuations(@[ Actuation(@"Search flights"), completion ]));
+
+  ASSERT_EQ(3u, items.count);
+  EXPECT_NSEQ(@"Search flights", items[1].title);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_DONE),
+              items[2].title);
+}
+
 }  // namespace

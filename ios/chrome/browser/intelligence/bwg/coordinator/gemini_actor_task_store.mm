@@ -11,6 +11,7 @@
 #import "base/ios/crb_protocol_observers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/not_fatal_until.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/types/expected.h"
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
@@ -170,6 +171,28 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   }
 }
 
+// Returns the item ending the worklog of a task that reached the terminal
+// `state`. Tasks without a success or failure outcome, e.g. stopped ones, show
+// that they ended.
+ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
+  switch (state) {
+    case actor::ActorTaskState::kFinished:
+      return ActuationWorklogItemForTaskDone();
+    case actor::ActorTaskState::kFailed:
+      return ActuationWorklogItemForTaskFailed(l10n_util::GetNSString(
+          IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE));
+    case actor::ActorTaskState::kCancelled:
+      return ActuationWorklogItemForTaskEnded();
+    case actor::ActorTaskState::kInit:
+    case actor::ActorTaskState::kActing:
+    case actor::ActorTaskState::kReflecting:
+    case actor::ActorTaskState::kPausedByActor:
+    case actor::ActorTaskState::kPausedByUser:
+    case actor::ActorTaskState::kWaitingOnUser:
+      NOTREACHED();
+  }
+}
+
 }  // namespace
 
 @implementation GeminiActorTaskStore {
@@ -293,7 +316,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   }
   // Live worklogs end like the ones of completed tasks.
   if (actor::IsTerminalState(newState) && !actor::IsTerminalState(oldState)) {
-    [self appendItem:ActuationWorklogItemForTaskEnded() toolType:std::nullopt];
+    [self appendItem:TaskEndItemForState(newState) toolType:std::nullopt];
   }
   [self showTaskPausedInterventionIfNeeded];
   [self publishState];

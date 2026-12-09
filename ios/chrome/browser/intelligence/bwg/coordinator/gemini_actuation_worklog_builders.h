@@ -17,9 +17,10 @@ ActuationWorklogItem* ActuationWorklogItemForTaskStarted();
 
 // Returns the worklog of the completed agent task `block`, built from the data
 // the Gemini SDK keeps for it: the task started item, then each action followed
-// by the agent's message to the user after it, if any, then the task ended
-// item. Consecutive actions with the same title show a single step, as in the
-// live worklog, unless an agent message separates them.
+// by the agent's message to the user after it, if any, then the task done item
+// if the task completed, or the task ended item otherwise. Consecutive actions
+// with the same title show a single step, as in the live worklog, unless an
+// agent message separates them.
 ActuationWorklogState* ActuationWorklogStateForBrowserActuationsBlock(
     id<GeminiBrowserActuationsBlock> block);
 

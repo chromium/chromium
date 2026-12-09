@@ -418,9 +418,9 @@ TEST_F(GeminiActorTaskStoreTest, StateChangeIsPublished) {
               l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE));
 }
 
-// Tests that the worklog ends with a single task ended item once the task
-// reaches a terminal state.
-TEST_F(GeminiActorTaskStoreTest, TerminalStateAppendsTaskEnded) {
+// Tests that the worklog ends with a single task done item once the task
+// finishes, even if it later changes to another terminal state.
+TEST_F(GeminiActorTaskStoreTest, FinishedStateAppendsTaskDone) {
   AttachAndRegister();
   const NSUInteger item_count = observer_.items.count;
 
@@ -428,6 +428,34 @@ TEST_F(GeminiActorTaskStoreTest, TerminalStateAppendsTaskEnded) {
   [store_ actorTaskWithID:task_id_
            didChangeState:kCancelled
                 fromState:kFinished];
+
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_DONE));
+}
+
+// Tests that the worklog ends with the task failed item once the task fails.
+TEST_F(GeminiActorTaskStoreTest, FailedStateAppendsTaskFailed) {
+  AttachAndRegister();
+  const NSUInteger item_count = observer_.items.count;
+
+  [store_ actorTaskWithID:task_id_ didChangeState:kFailed fromState:kActing];
+
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE));
+  EXPECT_NSEQ(
+      observer_.items.lastObject.subtitle,
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE));
+}
+
+// Tests that the worklog ends with the task ended item once the task is
+// cancelled.
+TEST_F(GeminiActorTaskStoreTest, CancelledStateAppendsTaskEnded) {
+  AttachAndRegister();
+  const NSUInteger item_count = observer_.items.count;
+
+  [store_ actorTaskWithID:task_id_ didChangeState:kCancelled fromState:kActing];
 
   ASSERT_EQ(observer_.items.count, item_count + 1);
   EXPECT_NSEQ(observer_.items.lastObject.title,

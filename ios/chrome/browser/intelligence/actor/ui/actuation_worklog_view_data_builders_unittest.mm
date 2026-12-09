@@ -221,4 +221,25 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskEnded) {
   EXPECT_TRUE(item.icon);
 }
 
+// Tests the content of the task done item.
+TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskDone) {
+  ActuationWorklogItem* item = ActuationWorklogItemForTaskDone();
+
+  EXPECT_NSEQ(item.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_DONE));
+  EXPECT_FALSE(item.subtitle);
+  EXPECT_TRUE(item.icon);
+}
+
+// Tests that the task failed item shows the provider's explanation below its
+// title.
+TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskFailed) {
+  ActuationWorklogItem* item = ActuationWorklogItemForTaskFailed(@"Try later");
+
+  EXPECT_NSEQ(item.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE));
+  EXPECT_NSEQ(item.subtitle, @"Try later");
+  EXPECT_TRUE(item.icon);
+}
+
 }  // namespace
