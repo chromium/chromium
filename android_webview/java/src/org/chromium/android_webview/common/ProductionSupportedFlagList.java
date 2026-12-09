@@ -996,6 +996,9 @@ public final class ProductionSupportedFlagList {
                 ContentFeatures.PREFETCH_REQUEST_STATUS_LISTENER_ASYNC,
                 "Make PrefetchRequestStatusListener notifications async."),
         Flag.baseFeature(
+                "PrefetchSchedulerBurstLimitPerPriority",
+                "Calculates active set size limit for burst per PrefetchSchedulerPriority."),
+        Flag.baseFeature(
                 "PrefetchServiceWorker",
                 "Enables SpeculationRules prefetch to ServiceWorker-controlled URLs."),
         Flag.baseFeature(ContentFeatures.PREFETCH_USE_CONTENT_REFACTOR),
