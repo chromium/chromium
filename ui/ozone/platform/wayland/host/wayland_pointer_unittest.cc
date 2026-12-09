@@ -16,6 +16,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPixmap.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/cursor/platform_cursor.h"
 #include "ui/events/devices/device_data_manager.h"
@@ -612,7 +614,15 @@ TEST_F(WaylandPointerTest, SetBitmapAndScaleOnPointerFocus) {
 
       auto* mock_pointer_surface =
           wl::MockSurface::FromResource(surface_resource);
-      EXPECT_EQ(mock_pointer_surface->buffer_scale(), std::ceil(scale - 0.2f));
+      const int32_t expected_scale = std::ceil(scale - 0.2f);
+      EXPECT_EQ(mock_pointer_surface->buffer_scale(), expected_scale);
+
+      ASSERT_TRUE(mock_pointer_surface->attached_buffer());
+      wl_shm_buffer* shm_buffer =
+          wl_shm_buffer_get(mock_pointer_surface->attached_buffer());
+      ASSERT_TRUE(shm_buffer);
+      EXPECT_EQ(wl_shm_buffer_get_width(shm_buffer) % expected_scale, 0);
+      EXPECT_EQ(wl_shm_buffer_get_height(shm_buffer) % expected_scale, 0);
 
       // The last set_cursor has the new hotspot.  Allow up to 1 DIP of
       // precision loss.
@@ -638,6 +648,76 @@ TEST_F(WaylandPointerTest, SetBitmapAndScaleOnPointerFocus) {
     // Reset the focus for the next iteration.
     SendLeave();
   }
+}
+
+// Regression test for crbug.com/594492442: attached cursor buffers must have
+// pixel dimensions divisible by the surface's buffer scale, padded with
+// transparent pixels on the right and bottom when needed.
+TEST_F(WaylandPointerTest, SetBitmapPadsBufferSizeToBufferScale) {
+  SendEnter();
+  wl_resource* surface_resource = nullptr;
+
+  PostToServerAndWait([&surface_resource](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*server->seat()->pointer(), SetCursor(Ne(nullptr), 2, 3))
+        .WillOnce(SaveArg<0>(&surface_resource));
+  });
+
+  SkBitmap odd_cursor;
+  odd_cursor.allocN32Pixels(35, 35);
+  odd_cursor.eraseColor(SK_ColorRED);
+  connection_->SetCursorBitmap({odd_cursor}, gfx::Point(2, 3), 2);
+
+  PostToServerAndWait([&surface_resource](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+    ASSERT_TRUE(surface_resource);
+    auto* mock_pointer_surface =
+        wl::MockSurface::FromResource(surface_resource);
+    EXPECT_EQ(mock_pointer_surface->buffer_scale(), 2);
+
+    ASSERT_TRUE(mock_pointer_surface->attached_buffer());
+    wl_shm_buffer* shm_buffer =
+        wl_shm_buffer_get(mock_pointer_surface->attached_buffer());
+    ASSERT_TRUE(shm_buffer);
+    const int width = wl_shm_buffer_get_width(shm_buffer);
+    const int height = wl_shm_buffer_get_height(shm_buffer);
+    ASSERT_EQ(width, 36);
+    ASSERT_EQ(height, 36);
+
+    wl_shm_buffer_begin_access(shm_buffer);
+    SkPixmap pixmap(SkImageInfo::Make(width, height, kBGRA_8888_SkColorType,
+                                      kPremul_SkAlphaType),
+                    wl_shm_buffer_get_data(shm_buffer),
+                    wl_shm_buffer_get_stride(shm_buffer));
+    EXPECT_EQ(pixmap.getColor(0, 0), SK_ColorRED);
+    EXPECT_EQ(pixmap.getColor(34, 34), SK_ColorRED);
+    EXPECT_EQ(pixmap.getColor(35, 0), SK_ColorTRANSPARENT);
+    EXPECT_EQ(pixmap.getColor(0, 35), SK_ColorTRANSPARENT);
+    EXPECT_EQ(pixmap.getColor(35, 35), SK_ColorTRANSPARENT);
+    wl_shm_buffer_end_access(shm_buffer);
+
+    EXPECT_CALL(*server->seat()->pointer(), SetCursor(surface_resource, 2, 3));
+  });
+
+  SkBitmap non_multiple_of_three;
+  non_multiple_of_three.allocN32Pixels(17, 19);
+  non_multiple_of_three.eraseColor(SK_ColorBLUE);
+  connection_->SetCursorBitmap({non_multiple_of_three}, gfx::Point(2, 3), 3);
+
+  PostToServerAndWait([surface_resource](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+    auto* mock_pointer_surface =
+        wl::MockSurface::FromResource(surface_resource);
+    EXPECT_EQ(mock_pointer_surface->buffer_scale(), 3);
+
+    ASSERT_TRUE(mock_pointer_surface->attached_buffer());
+    wl_shm_buffer* shm_buffer =
+        wl_shm_buffer_get(mock_pointer_surface->attached_buffer());
+    ASSERT_TRUE(shm_buffer);
+    EXPECT_EQ(wl_shm_buffer_get_width(shm_buffer), 18);
+    EXPECT_EQ(wl_shm_buffer_get_height(shm_buffer), 21);
+  });
+
+  SendLeave();
 }
 
 TEST_F(WaylandPointerTest, FlingVertical) {

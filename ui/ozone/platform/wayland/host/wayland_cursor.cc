@@ -6,6 +6,7 @@
 
 #include <wayland-cursor.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -47,15 +48,25 @@ void WaylandCursor::UpdateBitmap(const std::vector<SkBitmap>& cursor_image,
   if (image.dimensions().isEmpty())
     return HideCursor();
 
-  gfx::Size image_size = gfx::SkISizeToSize(image.dimensions());
-  WaylandShmBuffer buffer(connection_->buffer_factory(), image_size);
+  // The Wayland protocol requires the attached buffer's pixel dimensions to be
+  // an integer multiple of the surface's buffer scale. Pad with transparent
+  // pixels on the right and bottom when needed so the hotspot stays aligned.
+  const int scale = std::max(buffer_scale, 1);
+  auto align_up = [scale](int value) {
+    const int remainder = value % scale;
+    return remainder == 0 ? value : value + (scale - remainder);
+  };
+  const gfx::Size image_size_px = gfx::SkISizeToSize(image.dimensions());
+  const gfx::Size buffer_size_px(align_up(image_size_px.width()),
+                                 align_up(image_size_px.height()));
+  WaylandShmBuffer buffer(connection_->buffer_factory(), buffer_size_px);
 
   if (!buffer.IsValid()) {
     LOG(ERROR) << "Failed to create SHM buffer for Cursor Bitmap.";
     return HideCursor();
   }
 
-  buffer_scale_ = buffer_scale;
+  buffer_scale_ = scale;
   wl_surface_set_buffer_scale(pointer_surface_.get(), buffer_scale_);
 
   static constexpr wl_buffer_listener wl_buffer_listener{
@@ -64,7 +75,7 @@ void WaylandCursor::UpdateBitmap(const std::vector<SkBitmap>& cursor_image,
 
   wl::DrawBitmap(image, &buffer);
 
-  AttachAndCommit(buffer.get(), image_size.width(), image_size.height(),
+  AttachAndCommit(buffer.get(), buffer_size_px.width(), buffer_size_px.height(),
                   hotspot_in_dips.x(), hotspot_in_dips.y());
 
   auto* address = buffer.get();
