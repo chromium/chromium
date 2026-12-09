@@ -59,6 +59,7 @@
 #include "third_party/blink/renderer/platform/graphics/touch_action.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap_observer_list.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 
@@ -100,6 +101,38 @@ enum class FrameInsertType { kInsertInConstructor, kInsertLater };
 // input, layout, or painting probably belongs on LocalFrame.
 class CORE_EXPORT Frame : public GarbageCollected<Frame> {
  public:
+  // Observes the lifetime of a browsing context accessible to script via a
+  // JavaScript global window proxy reference. The frame bound to the JavaScript
+  // global window proxy changes on navigations. On a `LocalFrame` <->
+  // `RemoteFrame` swap, or a `LocalFrame` -> `LocalFrame` swap (e.g.
+  // RenderDocument), the JavaScript global window proxy is attached to a new
+  // `Frame` with a new `FrameToken`. This observer is used to track the
+  // lifecycle of the JavaScript global window proxy across these swaps.
+  //
+  // Note: This doesn't notify on all navigations, only when the navigation
+  // changes the renderer-side `Frame` instance. For example, a cross-document
+  // navigation within a `RemoteFrame` keeps the same `RemoteFrame` instance.
+  //
+  // Note: It is forbidden to run script in these callbacks.
+  class CORE_EXPORT LifecycleObserver : public GarbageCollectedMixin {
+   public:
+    // Called when `old_frame` is replaced by `new_frame` and the JavaScript
+    // global window proxy has been attached to the new frame. The observer is
+    // registered on `new_frame` when this is dispatched. `old_frame` is
+    // `FrameLifecycle::kDetached` and no longer resolvable via
+    // `ResolveFrame()`, but `old_frame.GetFrameToken()` still returns its
+    // token. `new_frame` is `FrameLifecycle::kAttached`.
+    // Note: A swap detaches `old_frame` without calling `FrameDetached()`.
+    // Note: If `new_frame` is a `LocalFrame`, the JavaScript global window
+    // proxies aren't attached to its `DOMWindow` until its new document is
+    // installed.
+    virtual void DidSwapFrame(Frame& old_frame, Frame& new_frame) = 0;
+
+    // Called when `frame` is removed from the frame tree and its browsing
+    // context is discarded. `frame` is `FrameLifecycle::kDetached`.
+    virtual void FrameDetached(Frame& frame) = 0;
+  };
+
   // Returns the Frame instance for the given |frame_token|.
   // Note that this Frame can be either a LocalFrame or Remote instance.
   static Frame* ResolveFrame(const FrameToken& frame_token);
@@ -385,6 +418,14 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   // Returns the frame that opened this frame or null if there is none.
   Frame* Opener() const { return opener_.Get(); }
 
+  // Registers `observer` to follow this frame's browsing context: it moves to
+  // the new `Frame` when this one is swapped, and is dropped when the frame is
+  // removed. See `LifecycleObserver`. Observers are held weakly, and must not
+  // be added twice. These must not be called from `LifecycleObserver`
+  // callbacks.
+  void AddLifecycleObserver(LifecycleObserver* observer);
+  void RemoveLifecycleObserver(LifecycleObserver* observer);
+
   // Returns the parent frame or null if this is the top-most frame.
   Frame* Parent() const;
 
@@ -631,6 +672,8 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   uint64_t form_submit_navigation_task_version_ = 0;
 
   OpenedFrameTracker opened_frame_tracker_;
+
+  HeapObserverList<LifecycleObserver> lifecycle_observers_;
 };
 
 inline FrameClient* Frame::Client() const {

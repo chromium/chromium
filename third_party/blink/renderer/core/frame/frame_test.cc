@@ -8,23 +8,29 @@
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/page/page.mojom-blink.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/frame.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/remote_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
+#include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/media/autoplay_policy.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -522,6 +528,169 @@ TEST_F(FrameDetachTest, Remote) {
   WebViewHelper().Reset();
   EXPECT_EQ(nullptr, Frame::ResolveFrame(frame->GetFrameToken()));
   EXPECT_EQ(nullptr, RemoteFrame::FromFrameToken(frame->GetRemoteFrameToken()));
+}
+
+namespace {
+
+class TestFrameLifecycleObserver final
+    : public GarbageCollected<TestFrameLifecycleObserver>,
+      public Frame::LifecycleObserver {
+ public:
+  void DidSwapFrame(Frame& old_frame, Frame& new_frame) override {
+    EXPECT_TRUE(old_frame.IsDetached());
+    EXPECT_TRUE(new_frame.IsAttached());
+    old_frames_.push_back(&old_frame);
+    new_frames_.push_back(&new_frame);
+  }
+
+  void FrameDetached(Frame& frame) override {
+    EXPECT_TRUE(frame.IsDetached());
+    detached_.push_back(&frame);
+  }
+
+  const HeapVector<Member<Frame>>& old_frames() const { return old_frames_; }
+  const HeapVector<Member<Frame>>& new_frames() const { return new_frames_; }
+  const HeapVector<Member<Frame>>& detached() const { return detached_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(old_frames_);
+    visitor->Trace(new_frames_);
+    visitor->Trace(detached_);
+    Frame::LifecycleObserver::Trace(visitor);
+  }
+
+ private:
+  HeapVector<Member<Frame>> old_frames_;
+  HeapVector<Member<Frame>> new_frames_;
+  HeapVector<Member<Frame>> detached_;
+};
+
+}  // namespace
+
+class FrameLifecycleObserverTest : public ::testing::Test {
+ protected:
+  void SetUp() override { web_view_helper_.Initialize(); }
+
+  // Adds a child frame to the main frame. It's a `LocalFrame`, swapped for a
+  // `RemoteFrame` if `remote`.
+  Frame* SetUpChildFrame(bool remote = false) {
+    LocalFrame* main_frame = web_view_helper_.LocalMainFrame()->GetFrame();
+    main_frame->GetDocument()->body()->SetInnerHTMLWithoutTrustedTypes(
+        "<iframe id='child'></iframe>");
+    main_frame->View()->UpdateAllLifecyclePhasesForTest();
+    return remote ? SwapChildFrameToRemote() : ChildFrame();
+  }
+
+  Frame* ChildFrame() {
+    return WebFrame::ToCoreFrame(
+        *web_view_helper_.LocalMainFrame()->FirstChild());
+  }
+
+  // Swaps the child frame for a new `LocalFrame` and returns it.
+  Frame* SwapChildFrameToLocal() {
+    WebFrame* old_frame = web_view_helper_.LocalMainFrame()->FirstChild();
+    WebLocalFrameImpl* new_frame =
+        web_view_helper_.CreateProvisional(*old_frame);
+    CHECK(frame_test_helpers::SwapLocalFrame(old_frame, new_frame));
+    CHECK_EQ(new_frame->GetFrame(), ChildFrame());
+    return new_frame->GetFrame();
+  }
+
+  // Swaps the child frame for a new `RemoteFrame` and returns it.
+  Frame* SwapChildFrameToRemote() {
+    WebRemoteFrameImpl* new_frame = frame_test_helpers::CreateRemote();
+    frame_test_helpers::SwapRemoteFrame(
+        web_view_helper_.LocalMainFrame()->FirstChild(), new_frame);
+    CHECK_EQ(new_frame->GetFrame(), ChildFrame());
+    return new_frame->GetFrame();
+  }
+
+  void RemoveChildFrame() {
+    web_view_helper_.LocalMainFrame()
+        ->GetFrame()
+        ->GetDocument()
+        ->getElementById(AtomicString("child"))
+        ->remove();
+  }
+
+ private:
+  test::TaskEnvironment task_environment_;
+  frame_test_helpers::WebViewHelper web_view_helper_;
+};
+
+TEST_F(FrameLifecycleObserverTest, LocalToLocalSwap) {
+  Persistent<Frame> old_frame = SetUpChildFrame();
+  auto* observer = MakeGarbageCollected<TestFrameLifecycleObserver>();
+  old_frame->AddLifecycleObserver(observer);
+
+  Persistent<Frame> new_frame = SwapChildFrameToLocal();
+  EXPECT_THAT(observer->old_frames(), testing::ElementsAre(old_frame.Get()));
+  EXPECT_THAT(observer->new_frames(), testing::ElementsAre(new_frame.Get()));
+  EXPECT_THAT(observer->detached(), testing::IsEmpty());
+
+  RemoveChildFrame();
+  EXPECT_THAT(observer->detached(), testing::ElementsAre(new_frame.Get()));
+}
+
+TEST_F(FrameLifecycleObserverTest, LocalToRemoteSwap) {
+  Persistent<Frame> old_frame = SetUpChildFrame();
+  auto* observer = MakeGarbageCollected<TestFrameLifecycleObserver>();
+  old_frame->AddLifecycleObserver(observer);
+
+  Persistent<Frame> new_frame = SwapChildFrameToRemote();
+  EXPECT_THAT(observer->old_frames(), testing::ElementsAre(old_frame.Get()));
+  EXPECT_THAT(observer->new_frames(), testing::ElementsAre(new_frame.Get()));
+  EXPECT_THAT(observer->detached(), testing::IsEmpty());
+
+  RemoveChildFrame();
+  EXPECT_THAT(observer->detached(), testing::ElementsAre(new_frame.Get()));
+}
+
+TEST_F(FrameLifecycleObserverTest, RemoteToLocalSwap) {
+  Persistent<Frame> old_frame = SetUpChildFrame(/*remote=*/true);
+  auto* observer = MakeGarbageCollected<TestFrameLifecycleObserver>();
+  old_frame->AddLifecycleObserver(observer);
+
+  Persistent<Frame> new_frame = SwapChildFrameToLocal();
+  EXPECT_THAT(observer->old_frames(), testing::ElementsAre(old_frame.Get()));
+  EXPECT_THAT(observer->new_frames(), testing::ElementsAre(new_frame.Get()));
+  EXPECT_THAT(observer->detached(), testing::IsEmpty());
+}
+
+TEST_F(FrameLifecycleObserverTest, RemoveWithoutSwap) {
+  Persistent<Frame> frame = SetUpChildFrame();
+  auto* observer = MakeGarbageCollected<TestFrameLifecycleObserver>();
+  frame->AddLifecycleObserver(observer);
+
+  RemoveChildFrame();
+  EXPECT_THAT(observer->old_frames(), testing::IsEmpty());
+  EXPECT_THAT(observer->detached(), testing::ElementsAre(frame.Get()));
+}
+
+TEST_F(FrameLifecycleObserverTest, RemovedObserverIsNotNotified) {
+  Frame* frame = SetUpChildFrame();
+  auto* observer = MakeGarbageCollected<TestFrameLifecycleObserver>();
+  frame->AddLifecycleObserver(observer);
+  frame->RemoveLifecycleObserver(observer);
+
+  SwapChildFrameToRemote();
+  RemoveChildFrame();
+  EXPECT_THAT(observer->old_frames(), testing::IsEmpty());
+  EXPECT_THAT(observer->detached(), testing::IsEmpty());
+}
+
+TEST_F(FrameLifecycleObserverTest, ObserverIsHeldWeakly) {
+  Frame* frame = SetUpChildFrame();
+  WeakPersistent<TestFrameLifecycleObserver> observer =
+      MakeGarbageCollected<TestFrameLifecycleObserver>();
+  frame->AddLifecycleObserver(observer);
+
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(observer);
+
+  // The collected observer isn't notified.
+  SwapChildFrameToRemote();
+  RemoveChildFrame();
 }
 
 }  // namespace blink

@@ -109,6 +109,7 @@ void Frame::Trace(Visitor* visitor) const {
   visitor->Trace(navigation_rate_limiter_);
   visitor->Trace(window_agent_factory_);
   visitor->Trace(opened_frame_tracker_);
+  visitor->Trace(lifecycle_observers_);
 }
 
 bool Frame::Detach(FrameDetachType type) {
@@ -178,6 +179,11 @@ bool Frame::Detach(FrameDetachType type) {
   // TODO(dcheng): Once https://crbug.com/820782 is fixed, Frame::Client() will
   // also assert that it is only accessed when the frame is not detached.
   lifecycle_.AdvanceTo(FrameLifecycle::kDetached);
+  if (type == FrameDetachType::kRemove) {
+    lifecycle_observers_.ForEachObserver(
+        [&](LifecycleObserver* observer) { observer->FrameDetached(*this); });
+    lifecycle_observers_.Clear();
+  }
   // TODO(dcheng): This currently needs to happen after calling
   // FrameClient::Detached() to make it easier for FrameClient::Detached()
   // implementations to detect provisional frames and avoid removing them from
@@ -1034,6 +1040,19 @@ bool Frame::SwapImpl(
 
   new_frame->GetWindowProxyManager()->SetGlobalProxies(global_proxies);
 
+  // Notify after window proxy references have been updated.
+  lifecycle_observers_.ForEachObserver([&](LifecycleObserver* observer) {
+    new_frame->lifecycle_observers_.AddObserver(observer);
+  });
+  lifecycle_observers_.Clear();
+  {
+    ScriptForbiddenScope forbid_scripts;
+    new_frame->lifecycle_observers_.ForEachObserver(
+        [&](LifecycleObserver* observer) {
+          observer->DidSwapFrame(*this, *new_frame);
+        });
+  }
+
   if (auto* frame_owner_element = DynamicTo<HTMLFrameOwnerElement>(owner)) {
     if (auto* new_local_frame = DynamicTo<LocalFrame>(new_frame)) {
       probe::FrameOwnerContentUpdated(new_local_frame, frame_owner_element);
@@ -1045,6 +1064,15 @@ bool Frame::SwapImpl(
   }
 
   return true;
+}
+
+void Frame::AddLifecycleObserver(LifecycleObserver* observer) {
+  CHECK(!IsDetached());
+  lifecycle_observers_.AddObserver(observer);
+}
+
+void Frame::RemoveLifecycleObserver(LifecycleObserver* observer) {
+  lifecycle_observers_.RemoveObserver(observer);
 }
 
 // static
