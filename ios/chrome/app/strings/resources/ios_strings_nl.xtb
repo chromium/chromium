@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{Eén tabbladgroep gesloten en opgeslagen}other{{count} tabbladgroepen gesloten en opgeslagen}}</translation>
 <translation id="4180726336228139707">Alleen op dit apparaat</translation>
 <translation id="4181841719683918333">Talen</translation>
+<translation id="4182186201916145900">Als je dit tabblad sluit, wordt je taak beëindigd. Open een nieuw tabblad om deze taak te behouden terwijl je andere sites bezoekt.</translation>
 <translation id="4183350924949589798">Sterkere beveiliging?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} zwak wachtwoord}other{{count} zwakke wachtwoorden}}</translation>
 <translation id="4196758674971560031">De tabbladgroepen die je hebt gemaakt, worden opgeslagen in het gedeelte met tabbladgroepen en aangepast op al je apparaten.</translation>
@@ -2062,6 +2063,7 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="741204030948306876">Ja, aanzetten</translation>
 <translation id="7419565702166471774">Altijd beveiligde verbindingen gebruiken</translation>
 <translation id="7423098979219808738">Eerst vragen</translation>
+<translation id="7424722281312397605">Deze taak beëindigen</translation>
 <translation id="7425053386765766120">Betaalmethode toevoegen…</translation>
 <translation id="7425346204213733349">Wijzigingen in je bookmarks, geschiedenis, wachtwoorden en andere instellingen worden niet meer gesynchroniseerd met je Google-account. Je bestaande gegevens blijven echter opgeslagen in je Google-account.</translation>
 <translation id="742664698522525515">Groep behouden?</translation>
@@ -2703,6 +2705,7 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="973788791897303708">Deze tabbladgroep is vol</translation>
 <translation id="981498610235328462">Je organisatie vereist dat je alleen met bepaalde accounts inlogt. Niet-toegestane accounts zijn verborgen.</translation>
 <translation id="984275831282074731">Betaalmethoden</translation>
+<translation id="98469283110283864">Tabblad sluiten en taak beëindigen?</translation>
 <translation id="985379595344853742">Alle incognitotabbladen sluiten</translation>
 <translation id="988141524645182168">Andere apparaten</translation>
 <translation id="994184244350700431">In Google Wallet voor <ph name="USER_EMAIL" />.</translation>

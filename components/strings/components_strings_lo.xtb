@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419">ຈາກ <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">ພາສານີ້ຍັງບໍ່ໄດ້ຮັບການຮອງຮັບເທື່ອ.
     <ph name="BEGIN_LINK" />ສຶກສາເພີ່ມເຕີມ<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">ອົງກອນຂອງທ່ານຕິດຕາມທຣາບຟິກເຄືອຂ່າຍ</translation>
 <translation id="5848445080378515710">ຫຼັງຈາກທີ່ທ່ານກວດສອບຄຳສັ່ງຊື້ຂອງຕົນເອງແລ້ວ, ທ່ານຕ້ອງເຂົ້າສູ່ລະບົບ ຫຼື ສ້າງບັນຊີກັບ <ph name="BNPL_ISSUER_NAME" />. ລະບົບຈະລິ້ງບັນຊີນີ້ໃນ Google Wallet ໂດຍອັດຕະໂນມັດ.</translation>
 <translation id="5848916806551637625">ລະບົບຈະລິ້ງບັນຊີ Pix ກັບ <ph name="ACCOUNT_EMAIL" />. ເພື່ອປິດໃຊ້ການກວດຫາລະຫັດ Pix, ໃຫ້ເຂົ້າໄປ <ph name="BEGIN_LINK1" />ການຕັ້ງຄ່າ Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">ລາຍການແຖບ</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ເຈາະຮູເບື້ອງຊ້າຍສອງຮູ</translation>
 <translation id="6550245281449521513">ບໍ່ອະນຸຍາດໃຫ້ລັອກເມົ້າ</translation>
+<translation id="6550289909915742225">ຂໍ້ສະເໜີ ແລະ ຮາງວັນ</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ໃໝ່</translation>
 <translation id="6552244083450538912">ບຸກຄົນ ຫຼື ອົງກອນຕໍ່ໄປນີ້ອາດເບິ່ງເຫັນການເຄື່ອນໄຫວຂອງທ່ານ: ເວັບໄຊທີ່ທ່ານເຂົ້າເບິ່ງ, ນາຍຈ້າງ ຫຼື ໂຮງຮຽນຂອງທ່ານ, ຜູ້ໃຫ້ບໍລິການອິນເຕີເນັດຂອງທ່ານ</translation>
 <translation id="6552566579578780089">ການຈ່າຍເງິນ</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ເນື້ອຫາທີ່ຝັງໄວ້</translation>
 <translation id="8757526089434340176">ມີຂໍ້ສະເໜີ Google Pay</translation>
+<translation id="8757610766390556726">ຕື່ມຂໍ້ມູນຂໍ້ສະເໜີ ແລະ ຮາງວັນ</translation>
 <translation id="8758529215314160755">ທ່ານສາມາດແກ້ໄຂຊື່ຂອງທ່ານໄດ້ <ph name="BEGIN_LINK" />ບັນຊີ Google<ph name="END_LINK" /> <ph name="ACCOUNT" /> ຂອງທ່ານ</translation>
 <translation id="8759274551635299824">ບັດນີ້ໝົດອາຍຸແລ້ວ</translation>
 <translation id="87601671197631245">ເວັບໄຊນີ້ໃຊ້ການຕັ້ງຄ່າຄວາມປອດໄພທີ່ເກົ່າແລ້ວ, ເຊິ່ງອາດຈະເຮັດໃຫ້ຂໍ້ມູນຂອງທ່ານມີຄວາມສ່ຽງ (ຕົວຢ່າງ: ລະຫັດຜ່ານ, ຂໍ້ຄວາມ ຫຼື ບັດເຄຣດິດ) ເມື່ອມັນຖືກສົ່ງໃຫ້ເວັບໄຊນີ້.</translation>

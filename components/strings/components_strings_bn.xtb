@@ -2912,6 +2912,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> থেকে</translation>
 <translation id="5843987376989109187">এই ভাষায় এখনও ব্যবহারের সুবিধা নেই।
     <ph name="BEGIN_LINK" />আরও জানুন<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">আপনার সংস্থা নেটওয়ার্ক ট্রাফিক মনিটর করে</translation>
 <translation id="5848445080378515710">অর্ডার পর্যালোচনা করার পরে, আপনাকে সাইন-ইন করতে হবে অথবা একটি <ph name="BNPL_ISSUER_NAME" /> অ্যাকাউন্ট তৈরি করতে হবে। এই অ্যাকাউন্টটি Google Wallet-এ অটোমেটিক লিঙ্ক হয়ে যাবে।</translation>
 <translation id="5848916806551637625">Pix অ্যাকাউন্ট <ph name="ACCOUNT_EMAIL" />-এর সাথে লিঙ্ক করা হবে। Pix কোড শনাক্তকরণ বন্ধ করতে, <ph name="BEGIN_LINK1" />Chrome সেটিংসে<ph name="END_LINK1" /> যান।</translation>
 <translation id="5851548754964597211">ট্যাব তালিকা</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">বাঁদিকে ডুয়াল পাঞ্চ</translation>
 <translation id="6550245281449521513">মাউস লক ব্যবহার করা অনুমতি নেই</translation>
+<translation id="6550289909915742225">ডিল ও পুরস্কার</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, নতুন</translation>
 <translation id="6552244083450538912">আপনার অ্যাক্টিভিটি হয়ত এদের কাছে দৃশ্যমান: আপনার ভিজিট করা ওয়েবসাইট, আপনার নিয়োগকর্তা বা স্কুল, আপনার ইন্টারনেট পরিষেবা প্রদানকারী</translation>
 <translation id="6552566579578780089">পেমেন্ট</translation>
@@ -4629,6 +4631,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">এম্বেড করা কন্টেন্ট</translation>
 <translation id="8757526089434340176">Google Pay অফার উপলভ্য</translation>
+<translation id="8757610766390556726">ডিল ও পুরস্কার পূরণ করুন</translation>
 <translation id="8758529215314160755"><ph name="BEGIN_LINK" />আপনার Google অ্যাকাউন্ট <ph name="END_LINK" /> <ph name="ACCOUNT" />থেকে নিজের নাম এডিট করতে পারবেন।</translation>
 <translation id="8759274551635299824">এই কার্ডটির মেয়াদ শেষ হয়েছে</translation>
 <translation id="87601671197631245">এই সাইটটি পুরনো সিকিউরিটি কনফিগারেশন ব্যবহার করে তাই আপনার তথ্য (যেমন, পাসওয়ার্ড, মেসেজ বা ক্রেডিট কার্ডের নম্বর) এই সাইটে পাঠানোর সময় এইসব তথ্যের নিরাপত্তা বিঘ্নিত হতে পারে।</translation>

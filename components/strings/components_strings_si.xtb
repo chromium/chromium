@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> සිට</translation>
 <translation id="5843987376989109187">මෙම භාෂාව තවමත් සහාය නොදක්වයි.
     <ph name="BEGIN_LINK" />තව දැන ගන්න<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">ඔබේ සංවිධානය ජාල තදබදය නිරීක්ෂණය කරයි</translation>
 <translation id="5848445080378515710">ඔබේ ඇණවුම සමාලෝචනය කිරීමෙන් පසු, ඔබ <ph name="BNPL_ISSUER_NAME" /> සමග පුරනය විය යුතු හෝ ගිණුමක් නිර්මාණය කළ යුතු යි. මෙම ගිණුම Google Wallet හි ස්වයංක්‍රීයව සම්බන්ධ වනු ඇත.</translation>
 <translation id="5848916806551637625">Pix ගිණුම <ph name="ACCOUNT_EMAIL" /> වෙත සම්බන්ධ කරනු ලැබේ. Pix කේත හඳුනාගැනීම ක්‍රියාවිරහිත කිරීමට, <ph name="BEGIN_LINK1" />Chrome සැකසුම්<ph name="END_LINK1" /> වෙත යන්න.</translation>
 <translation id="5851548754964597211">ටැබ ලැයිස්තුව</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">වමට ද්වි අනින්න</translation>
 <translation id="6550245281449521513">මූසික අගුලට ඉඩ නැත</translation>
+<translation id="6550289909915742225">ගනුදෙනු සහ ත්‍යාග</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, අලුත්</translation>
 <translation id="6552244083450538912">ඔබේ ක්‍රියාකාරකම් දෘශ්‍යමාන විය හැක්කේ: ඔබ පිවිසෙන වෙබ් අඩවි, ඔබේ සේවායෝජකයා හෝ පාසල, ඔබේ අන්තර්ජාල සේවා සපයන්නා</translation>
 <translation id="6552566579578780089">ගෙවීම්</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">කාවද්දන ලද අන්තර්ගතය</translation>
 <translation id="8757526089434340176">Google Pay දීමනාව ලබා ගත හැකිය</translation>
+<translation id="8757610766390556726">ගනුදෙනු සහ ත්‍යාග පුරවන්න</translation>
 <translation id="8758529215314160755">ඔබට ඔබේ <ph name="BEGIN_LINK" />Google ගිණුමෙන් <ph name="END_LINK" /><ph name="ACCOUNT" /> ඔබේ නම සංස්කරණය කළ හැක</translation>
 <translation id="8759274551635299824">මෙම කාඩ්පත කල් ඉකුත් වී ඇත</translation>
 <translation id="87601671197631245">මෙම වෙබ් අඩවිය යල් පැන ගිය ආරක්‍ෂක වින්‍යාසයක් භාවිත කරයි, එමඟින් ඔබේ තොරතුරු (උදාහරණයක් වශයෙන් මුරපද, පණිවුඩ, හෝ ණය කාඩ්පත්) මෙම වෙබ් අඩවියට යවන විට හෙළි කළ හැක.</translation>

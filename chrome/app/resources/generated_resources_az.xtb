@@ -404,6 +404,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="144518587530125858">Tema üçün '<ph name="IMAGE_PATH" />' yüklənə bilmədi.</translation>
 <translation id="1447895950459090752">Tab üzərində popap önizləmə kartı</translation>
 <translation id="1450484535522155181">Qonaq profilini açın</translation>
+<translation id="1450831951450934841">Gemini Enterprise avtonaviqasiyası haqqında ətraflı məlumat əldə edin</translation>
 <translation id="1451375123200651445">Veb səhifə, Tək Fayl</translation>
 <translation id="1452651021404174820">Cihaz seçin</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />Sazlama jurnalları<ph name="END_LINK" /> göndərin (tövsiyə edilir)</translation>
@@ -1136,6 +1137,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2241634353105152135">Sadəcə bir dəfə</translation>
 <translation id="2242687258748107519">Fayl məlumatı</translation>
 <translation id="2243452222143104807">Qeyri-aktiv tab</translation>
+<translation id="2243830411213202683">Gemini Enterprise-ın tapşırıq zamanı istifadə etdiyi səhifə kontenti və URL-lər Google ilə paylaşılacaq, habelə təhlükəsizlik üçün nəzərdən keçirilə bilər.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Parolları avtomatik dəyişin</translation>
 <translation id="2246549592927364792">Google'dan şəkil təsvirləri əldə etmək istəyirsiniz?</translation>
@@ -3341,6 +3343,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4610022258080608778">Seçim qısayolunu redaktə edin</translation>
 <translation id="4610493438923139095">Etibarsız</translation>
 <translation id="4610637590575890427"><ph name="SITE" /> saytına keçməyi nəzərdə tuturdunuz?</translation>
+<translation id="4611391350618233018">Gemini Enterprise tablarınızda işləmək və ona verdiyiniz tapşırıqları yerinə yetirmək üçün avtonaviqasiyadan istifadə edir. <ph name="LINK_BEGIN" />Ətraflı məlumat<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Faylları bura sürüşdürüb buraxın</translation>
 <translation id="461613135510474570">Cümlə</translation>
 <translation id="4617001782309103936">Çox qısa</translation>
@@ -3707,6 +3710,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4994754230098574403">Ayarlanır</translation>
 <translation id="4995676741161760215">Aktiv, artırma aktivləşdirildi</translation>
 <translation id="4997086284911172121">İnternet bağlantısı yoxdur.</translation>
+<translation id="4999850761179946438">Gemini-dan bu şəkil haqqında soruşun</translation>
 <translation id="5001526427543320409">Üçüncü tərəf kukiləri</translation>
 <translation id="5003993274120026347">Növbəti cümlə</translation>
 <translation id="5005498671520578047">Parolu kopyalayın</translation>
@@ -5615,6 +5619,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7130680050151101667">Bu kartı göstərməyin</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, və <ph name="WEBSITE_3" /> üzərində olan datanızı oxuyun</translation>
 <translation id="713122686776214250">Səhifə əlavə edin...</translation>
+<translation id="7133176876277573225">Gemini Enterprise saytlarda axtarış etməyə, formaları doldurmağa və ya ona verdiyiniz digər tapşırıqları yerinə yetirməyə kömək edə bilər.</translation>
 <translation id="7134227297966612037">Bu səhifə haqqında soruşun</translation>
 <translation id="7134951043985383439">Təhlükəli fayl endirildi</translation>
 <translation id="7135729336746831607">Bluetooth aktiv edilsin?</translation>
@@ -5787,6 +5792,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7312040805247765153">Tətbiqi quraşdırmaq mümkün deyil</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 tədbirin tarixi təyin edilmədi və göstərilmir}other{# tədbirin tarixi təyin edilmədi və göstərilmir}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise mərhələləri göstərir və həssas olanları yerinə yetirməzdən əvvəl təsdiqləməyə çalışır. İstənilən vaxt dayandıra və ya özünüz davam etdirə bilərsiniz.</translation>
 <translation id="7314989823816739632">Romantik</translation>
 <translation id="7317342082064136423">Hesabınızı doğrulayın</translation>
 <translation id="731827437403763009">Sİ innovasiyaları</translation>
@@ -6049,6 +6055,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7605594153474022051">Sinxronizasiya işləmir</translation>
 <translation id="7606802863538485839">Effektləri işə salın</translation>
 <translation id="7607002721634913082">Durduruldu</translation>
+<translation id="7611951270190687683">Gemini Enterprise-dan diqqətlə istifadə edin. Səhvlərə yol verə və gözlənilməz nəticələr təqdim edə bilər.</translation>
 <translation id="7612050744024016345">Bütün artırmalar</translation>
 <translation id="7612497353238585898">Aktiv sayt</translation>
 <translation id="7612989789287281429">Daxil olursunuz…</translation>

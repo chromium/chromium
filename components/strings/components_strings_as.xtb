@@ -2907,6 +2907,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />ৰ পৰা</translation>
 <translation id="5843987376989109187">এই ভাষাটো এই পৰ্যন্ত সমৰ্থিত হোৱা নাই।
     <ph name="BEGIN_LINK" />অধিক জানক<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">আপোনাৰ প্ৰতিষ্ঠানে নেটৱৰ্ক ট্ৰেফিক নিৰীক্ষণ কৰে</translation>
 <translation id="5848445080378515710">আপোনাৰ অৰ্ডাৰটো পৰ্যালোচনা কৰাৰ পাছত আপুনি <ph name="BNPL_ISSUER_NAME" />ত ছাইন ইন কৰিবই লাগিব বা সেইটোৰ সৈতে এটা একাউণ্ট সৃষ্টি কৰিব লাগিব। এই একাউণ্টটো স্বয়ংক্ৰিয়ভাৱে Google Walletত লিংক কৰা হ’ব।</translation>
 <translation id="5848916806551637625">Pix একাউণ্টটো <ph name="ACCOUNT_EMAIL" />ৰ সৈতে লিংক কৰা হ’ব। Pixৰ ক’ড চিনাক্তকৰণ অফ কৰিবলৈ, <ph name="BEGIN_LINK1" />Chromeৰ ছেটিঙ<ph name="END_LINK1" />লৈ যাওক।</translation>
 <translation id="5851548754964597211">টেবৰ তালিকা</translation>
@@ -3334,6 +3335,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">বাওঁফালে দুবাৰ পাঞ্চ কৰক</translation>
 <translation id="6550245281449521513">মাউছ লক কৰাৰ অনুমতি নাই</translation>
+<translation id="6550289909915742225">ডীল আৰু পুৰস্কাৰ</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, নতুন</translation>
 <translation id="6552244083450538912">আপোনাৰ কাৰ্যকলাপসমূহ এইসমূহৰ বাবে দৃশ্যমান হ’ব পাৰে: আপুনি চোৱা ৱেবছাইটসমূহ, আপোনাৰ নিয়োগকর্তা বা বিদ্যালয়, আপোনাৰ ইণ্টাৰনেট সেৱা প্ৰদানকাৰী</translation>
 <translation id="6552566579578780089">পৰিশোধ</translation>
@@ -4623,6 +4625,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">এম্বেড কৰা সমল</translation>
 <translation id="8757526089434340176">Google Payৰ অফাৰ উপলব্ধ</translation>
+<translation id="8757610766390556726">ডীল আৰু পুৰস্কাৰ পূৰ কৰক</translation>
 <translation id="8758529215314160755">আপুনি আপোনাৰ <ph name="BEGIN_LINK" />Google একাউণ্ট<ph name="END_LINK" /> <ph name="ACCOUNT" />ত আপোনাৰ নামটো সম্পাদনা কৰিব পাৰে</translation>
 <translation id="8759274551635299824">কার্ডখনৰ ম্যাদ উকলিল</translation>
 <translation id="87601671197631245">এই ছাইটটোৱে সুৰক্ষা সম্পৰ্কীয় এটা পুৰণি কনফিগাৰেশ্বন ব্যৱহাৰ কৰে, যিটোৱে আপোনাৰ তথ্য (উদাহৰণস্বৰূপে, পাছৱৰ্ড, বার্তা অথবা ক্ৰেডিট কাৰ্ডসমূহ) এই ছাইটটোলৈ পঠিওৱা হ’লে সেয়া ফাদিল কৰিব পাৰে।</translation>

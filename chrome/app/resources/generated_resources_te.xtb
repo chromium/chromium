@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">“<ph name="SELECTION" />” గురించి అడగండి</translation>
 <translation id="1095879482467973146">వెబ్‌లో Google Password Manager</translation>
 <translation id="1097016918605049747">ఈ పేజీని అనువదించడం సాధ్యపడలేదు</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{షేర్ చేయండి}=1{ (1) షేర్ చేయండి}other{(#) షేర్ చేయండి}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" /> నుండి కాపీ చేసిన ఇమేజ్</translation>
 <translation id="1100040363679327583">టాస్క్‌ను రివ్యూ చేయండి. Geminiని అడగండి</translation>
 <translation id="1100504063505580045">ప్రస్తుత చిహ్నం</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">అప్లికేషన్‌ను లాంచ్ చేయండి</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" />కు ప్రయోగ స్థితిని ఎంచుకోండి</translation>
 <translation id="1241968867980182121">టాప్ వీక్షణను మూసివేయండి</translation>
+<translation id="1242021766834951264">Geminiతో ట్యాబ్‌లను షేర్ చేయండి</translation>
 <translation id="1242044645101871359">మళ్ళీ సైన్ ఇన్ చేయండి</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> మీ సెట్టింగ్‌లను రీసెట్ చేయాలనుకుంటోంది.</translation>
 <translation id="1243314992276662751">అప్‌లోడ్ చేయి</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">ప్రింటర్‌ను సెటప్ చేస్తున్నప్పుడు ఎర్రర్ ఏర్పడింది</translation>
 <translation id="1398853756734560583">గరిష్ఠీకరించు</translation>
 <translation id="1402426911829176748">మీ పరికరానికి కనెక్ట్ చేస్తోంది</translation>
+<translation id="1404030265605479999">Gemini ఎంచుకున్న ట్యాబ్‌లను మాత్రమే చూస్తుంది</translation>
 <translation id="1405779994569073824">క్రాష్ అయింది.</translation>
 <translation id="1407135791313364759">అన్నీ తెరువు</translation>
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> కోసం ఎడిట్ డైలాగ్‌ను తెరవడానికి క్లిక్ చేయండి</translation>
@@ -551,6 +554,7 @@
 <translation id="1601560923496285236">వర్తించు</translation>
 <translation id="1603116295689434284">Chrome సిస్టమ్ సమాచారం</translation>
 <translation id="1603914832182249871">(అజ్ఞాతంగా)</translation>
+<translation id="1604656450599422676">ఆడియో ఉపయోగకరంగా లేదు</translation>
 <translation id="1605744057217831567">మొత్తం సైట్ డేటా, అనుమతులను చూడండి</translation>
 <translation id="1606379448341930963">మీరు ఎక్కడ ఆపారో అక్కడి నుండే కొనసాగించడానికి, రెండు డివైజ్‌ల్లోనూ ఒకే ఖాతాకు సైన్ ఇన్ చేయండి</translation>
 <translation id="1606566847233779212">మీరు జోడించిన నిర్దిష్ట సైట్‌లను తీసివేయాలా?</translation>
@@ -1600,6 +1604,7 @@
 <translation id="2744221223678373668">భాగస్వామ్యం చేయబడింది</translation>
 <translation id="2744919074068076548">స్ప్లిట్ వ్యూను తెరవండి</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
+<translation id="2747970947836470432"><ph name="ORIGIN" />‌తో ట్యాబ్‌లను షేర్ చేయండి</translation>
 <translation id="2749881179542288782">స్పెల్ చెక్‌తో పాటు వ్యాకరణాన్ని కూడా చెక్ చేయండి</translation>
 <translation id="2750602041558385535">వెరిఫై కాని డౌన్‌లోడ్ బ్లాక్ చేయబడింది</translation>
 <translation id="2751320815618312249">+ మరో <ph name="NUM" /></translation>
@@ -2038,6 +2043,7 @@
 <translation id="3209703592917353472">మీరు ఏం చేస్తున్నారు అనే దానికి సంబంధించిన సమాచారాన్ని మీరు సందర్శించిన సైట్ సేవ్ చేయగలదు, తద్వారా అది మీరు ఊహించిన విధంగా పని చేయగలదు — ఉదాహరణకు, సైట్‌లో మిమ్మల్ని సైన్ ఇన్ చేసి ఉంచడానికి లేదా మీ షాపింగ్ కార్ట్‌లో ఐటెమ్‌లను సేవ్ చేయడానికి. తరచుగా సైట్‌లు ఈ సమాచారాన్ని మీ పరికరంలో తాత్కాలికంగా సేవ్ చేస్తాయి.</translation>
 <translation id="3210736980143419785">డౌన్‌లోడ్‌ను పూర్తి చేయడం సాధ్యం కాలేదు</translation>
 <translation id="321084946921799184">పసుపు పచ్చ మరియు తెలుపు</translation>
+<translation id="3212691651066766046">ప్రివ్యూ చేయడానికి ట్యాబ్‌పై మౌస్ కర్సర్ ఉంచండి లేదా ఎంచుకోండి</translation>
 <translation id="321367297115597343">ఈ ఫోల్డర్‌కు బుక్‌మార్క్‌ను జోడించండి</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> వాయిస్‌లను డౌన్‌లోడ్ చేస్తోంది...</translation>
 <translation id="3217843140356091325">షార్ట్‌కట్‌ను సృష్టించాలా?</translation>
@@ -2915,6 +2921,7 @@
 <translation id="4120817667028078560">పాథ్‌ చాలా పొడవుగా ఉంది</translation>
 <translation id="4124823734405044952">మీ సెక్యూరిటీ కీ రీసెట్ చేయబడింది</translation>
 <translation id="4124935795427217608">యునికార్న్</translation>
+<translation id="4125194502694636697">సైట్ ఎంచుకున్న ట్యాబ్‌లను మాత్రమే చూస్తుంది</translation>
 <translation id="412730574613779332">స్పాండెక్స్</translation>
 <translation id="4130199216115862831">పరికరం లాగ్</translation>
 <translation id="4130948219446157616">కింది వీక్షణను మూసివేయండి</translation>
@@ -4605,6 +4612,7 @@
 <translation id="6027945736510816438">మీరు <ph name="WEBSITE" /> గురించి అడిగారా?</translation>
 <translation id="6028117231645531007">వేలిముద్రను జోడించండి</translation>
 <translation id="6032715498678347852">ఈ సైట్‌కు ఎక్స్‌టెన్షన్ యాక్సెస్ ఇవ్వడానికి, దాన్ని క్లిక్ చేయండి.</translation>
+<translation id="6034356080386006056">ఇతర విండోలు</translation>
 <translation id="6037727536002947990">జియాన్ నేషనల్ పార్క్</translation>
 <translation id="6038929619733116134">సైట్ అనుచితమైన లేదా తప్పుదారి పట్టించే ప్రకటనలను చూపినట్లయితే బ్లాక్ చేయండి</translation>
 <translation id="6040143037577758943">మూసివేయండి</translation>
@@ -4672,6 +4680,7 @@
 <translation id="611080676871930948">రీడింగ్ మోడ్ గురించి ఫీడ్‌బ్యాక్‌ను పంపండి</translation>
 <translation id="611445235536308485">పేరులేని టాస్క్</translation>
 <translation id="6119008366402292080">ప్రింటర్ ఏదీ అందుబాటులో లేదు</translation>
+<translation id="6120683816534325867">ట్యాబ్‌లను వెనుకకు స్క్రోల్ చేయండి</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> కోసం <ph name="USERNAME" /> యూజర్‌నేమ్‌తో పాస్‌వర్డ్‌ను చూడండి</translation>
 <translation id="6122093587541546701">ఈమెయిల్‌ (ఐచ్ఛికం):</translation>
 <translation id="6122095009389448667">క్లిప్‌బోర్డ్‌ను చూడనీయకుండా ఈ సైట్‌ను బ్లాక్ చేయడం కొనసాగించండి</translation>
@@ -5057,6 +5066,7 @@
 <translation id="6543442716664192638">ప్రొఫైల్‌ను క్రియేట్ చేయాలా?</translation>
 <translation id="654871471440386944">క్యారెట్ బ్రౌజింగ్‌ను ఆన్ చేయాలా?</translation>
 <translation id="6549689063733911810">ఇటీవల</translation>
+<translation id="6550289909915742225">డీల్స్, రివార్డ్‌లు</translation>
 <translation id="6550675742724504774">ఎంపికలు</translation>
 <translation id="6550790536557204077">మీ <ph name="BEGIN_LINK" />ప్రొఫైల్ మేనేజ్‌మెంట్<ph name="END_LINK" /> <ph name="MANAGER" /> ద్వారా జరుగుతోంది</translation>
 <translation id="6550891580932862748">ప్రమాదకరమైన వెబ్‌సైట్‌లు, డౌన్‌లోడ్‌లు లేదా ఎక్స్‌టెన్షన్‌ల నుండి మిమ్మల్ని రక్షించదు. ఇతర Google ప్రోడక్ట్‌లలో మీ సురక్షిత బ్రౌజింగ్ సెట్టింగ్‌లు ప్రభావితం కావు.</translation>
@@ -5392,6 +5402,7 @@
 <translation id="6874986444867497677">ఇన్‌స్టాలేషన్‌ను పూర్తి చేయడం సాధ్యపడలేదు. దయచేసి మళ్లీ ట్రై చేయండి లేదా ఈ విండోను మూసివేయండి.</translation>
 <translation id="6876155724392614295">బైక్</translation>
 <translation id="6876469544038980967">సహాయకరంగా లేదు</translation>
+<translation id="6877400790008150835">ఆడియో ఉపయోగకరంగా ఉంది</translation>
 <translation id="6878422606530379992">సెన్సార్‌లు అనుమతించబడ్డాయి</translation>
 <translation id="6878862640969460273">ల్యాండ్‌స్కేప్</translation>
 <translation id="6880587130513028875">ఈ పేజీపై చిత్రాలు నిరోధించబడ్డాయి.</translation>
@@ -5669,6 +5680,7 @@
 <translation id="718427252411067142">ఇతరులు మీ పాస్‌వర్డ్‌ను ఉపయోగించకుండా ఆపడానికి, యాప్‌ను తెరిచి, మీ పాస్‌వర్డ్‌ను మార్చండి</translation>
 <translation id="718512729823942418">మైక్రోఫోన్ ఏదీ అందుబాటులో లేదు</translation>
 <translation id="7186303001964993981">సిస్టమ్ ఫైళ్లు ఉన్నందువలన <ph name="ORIGIN" />కు ఈ ఫోల్డర్‌ను తెరవడం సాధ్యపడలేదు</translation>
+<translation id="7186467208993616698">ట్యాబ్‌లను ముందుకు స్క్రోల్ చేయండి</translation>
 <translation id="7186568385131859684">Google సర్వీస్‌లలో మీ ఇతర డేటాతో పాటు మీ బ్రౌజింగ్ హిస్టరీ ఎలా ఉపయోగించబడుతుందో కంట్రోల్ చేయండి</translation>
 <translation id="7186903260115204164">కొత్త డ్రా టూల్‌తో ఫ్రీహ్యాండ్ డ్రాయింగ్‌లు, సిగ్నేచర్‌లు, హైలైట్‌లను జోడించండి</translation>
 <translation id="7186935534137027449">యాప్ కమాండ్</translation>
@@ -5680,6 +5692,7 @@
 <translation id="7191063546666816478">కొన్ని సపోర్ట్ లింక్‌లు ఇప్పటికీ <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" />, మరో <ph name="NUMBER_OF_OTHER_APPS" /> యాప్‌లలో తెరవబడతాయి.</translation>
 <translation id="7191631508323321927">హాల్‌వే</translation>
 <translation id="7191632649590906354">మీ ఫ్యామిలీ మెంబర్‌లు ఇప్పుడు Google Password Managerను ఉపయోగించినప్పుడు మీ యూజర్‌నేమ్‌ను, పాస్‌వర్డ్‌ను ఉపయోగించవచ్చు. సైన్ ఇన్ చేయడానికి <ph name="WEBSITE" />‌కి వెళ్లమని చెప్పండి.</translation>
+<translation id="7193316103691252734">మ్యాచ్ అయ్యే ట్యాబ్‌లు ఏవీ లేవు</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> కోసం పాస్‌వర్డ్‌లు సేవ్ చేయబడలేదు</translation>
 <translation id="7193887851827841439">మీడియా కంట్రోల్స్ ద్వారా వీడియో ఫ్రేమ్‌ను ఇమేజ్‌గా సేవ్ చేయండి</translation>
 <translation id="7194343495483122559">ట్యాబ్‌లను విస్తరించండి</translation>
@@ -6064,6 +6077,7 @@
 <translation id="7612989789287281429">మిమ్మల్ని సైన్ ఇన్ చేస్తోంది…</translation>
 <translation id="76131528886466333">Microsoft Edgeకు సంబంధించిన Google Search ఎక్స్‌టెన్షన్‌ను ఇన్‌స్టాల్ చేయండి</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" />పై ఫోకస్ చేయబడింది</translation>
+<translation id="7615983329033515783">తెరిచిన ట్యాబ్‌లు ఏవీ అందుబాటులో లేవు</translation>
 <translation id="7616964248951412133">గేమ్‌లు లేదా రిమోట్ డెస్క్‌టాప్ యాప్‌ల వంటి మీ మౌస్ ఇన్‌పుట్‌ను క్యాప్చర్ చేయడానికి, ఉపయోగించడానికి సైట్‌లు ఈ ఫీచర్‌ను ఉపయోగిస్తాయి</translation>
 <translation id="7617648809369507487">నిశ్శబ్ద మెసేజింగ్‌ను ఉపయోగించండి</translation>
 <translation id="7620049858153799769">Geminiని మెరుగుపరచడానికి షేర్ చేసిన ట్యాబ్‌ల గురించిన సంభాషణలను రివ్యూవర్‌లు చూడవచ్చు.</translation>

@@ -98,6 +98,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1094158807129647987">Spørg om "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google Adgangs­kode­admin­istrator på nettet</translation>
 <translation id="1097016918605049747">Denne side kunne ikke oversættes</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Del}=1{Del (1)}one{Del (#)}other{Del (#)}}</translation>
 <translation id="1099962274138857708">Billede kopieret fra <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Gennemgå opgave. Spørg Gemini</translation>
 <translation id="1100504063505580045">Aktuelt ikon</translation>
@@ -249,6 +250,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1239841552505950173">Åbn appen</translation>
 <translation id="1241066500170667906">Vælg eksperimenttilstand for <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Luk øverste visning</translation>
+<translation id="1242021766834951264">Del faner med Gemini</translation>
 <translation id="1242044645101871359">Log ind igen</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> vil gerne nulstille dine indstillinger.</translation>
 <translation id="1243314992276662751">Upload</translation>
@@ -371,6 +373,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1396139853388185343">Der opstod en fejl under konfigurationen af printeren</translation>
 <translation id="1398853756734560583">Maksimér</translation>
 <translation id="1402426911829176748">Opretter forbindelse til din enhed</translation>
+<translation id="1404030265605479999">Gemini kan kun se de valgte faner</translation>
 <translation id="1405779994569073824">Gået ned.</translation>
 <translation id="1407135791313364759">Åbn alle</translation>
 <translation id="1407970155431887387">Klik for at åbne dialogboksen Rediger for <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1604,6 +1607,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2744221223678373668">Delte</translation>
 <translation id="2744919074068076548">Åbn opdelt visning</translation>
 <translation id="2745080116229976798">Microsoft-kvalificeret delegering</translation>
+<translation id="2747970947836470432">Del faner med <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Kontrollér grammatik med stavning</translation>
 <translation id="2750602041558385535">En uverificeret download er blokeret</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> mere</translation>
@@ -2042,6 +2046,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3209703592917353472">Et website, du besøger, kan gemme oplysninger om, hvad du foretager dig, så det kan fungere optimalt – f.eks. så du kan forblive logget ind på et website eller gemme varer i din indkøbskurv. Websites gemmer ofte disse oplysninger midlertidigt på din enhed.</translation>
 <translation id="3210736980143419785">Downloaden kunne ikke fuldføres</translation>
 <translation id="321084946921799184">Gul og hvid</translation>
+<translation id="3212691651066766046">Hold markøren over eller vælg en fane for at se en forhåndsvisning</translation>
 <translation id="321367297115597343">Føj et bogmærke til denne mappe</translation>
 <translation id="3213681682237645841">Downloader stemmer på <ph name="LANGUAGE" />…</translation>
 <translation id="3217843140356091325">Vil du oprette en genvej?</translation>
@@ -2919,6 +2924,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4120817667028078560">Stien er for lang</translation>
 <translation id="4124823734405044952">Din sikkerhedsnøgle er blevet nulstillet</translation>
 <translation id="4124935795427217608">Enhjørning</translation>
+<translation id="4125194502694636697">Websitet kan kun se de valgte faner</translation>
 <translation id="412730574613779332">Superhelt</translation>
 <translation id="4130199216115862831">Logfil for enheden</translation>
 <translation id="4130948219446157616">Luk nederste visning</translation>
@@ -4610,6 +4616,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6027945736510816438">Mente du <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Tilføj fingeraftryk</translation>
 <translation id="6032715498678347852">Du kan give en udvidelse adgang til dette website ved at klikke på udvidelsen.</translation>
+<translation id="6034356080386006056">Andre vinduer</translation>
 <translation id="6037727536002947990">Zion National Park</translation>
 <translation id="6038929619733116134">Bloker, hvis websitet viser påtrængende eller vildledende annoncer</translation>
 <translation id="6040143037577758943">Luk</translation>
@@ -4677,6 +4684,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="611080676871930948">Send feedback om læsetilstand</translation>
 <translation id="611445235536308485">Ikke-navngiven opgave</translation>
 <translation id="6119008366402292080">Der er ingen tilgængelig printer</translation>
+<translation id="6120683816534325867">Rul tilbage i fanerne</translation>
 <translation id="6121773125605585883">Se adgangskoden for brugernavnet <ph name="USERNAME" /> til <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">Mail (valgfri):</translation>
 <translation id="6122095009389448667">Fortsæt med at blokere dette website fra at se udklipsholderen</translation>
@@ -5062,6 +5070,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6543442716664192638">Vil du oprette en profil?</translation>
 <translation id="654871471440386944">Vil du aktivere tastenavigation?</translation>
 <translation id="6549689063733911810">Seneste</translation>
+<translation id="6550289909915742225">Tilbud og bonusser</translation>
 <translation id="6550675742724504774">Valgmuligheder</translation>
 <translation id="6550790536557204077">DIn <ph name="BEGIN_LINK" />profil administreres <ph name="END_LINK" /> af <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Beskytter dig ikke mod skadelige websites, downloads og udvidelser. Dine indstillinger for Beskyttet browsing i andre Google-produkter påvirkes ikke.</translation>
@@ -5677,6 +5686,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="718427252411067142">Du kan forhindre andre i at bruge din adgangskode ved at åbne appen og ændre din adgangskode</translation>
 <translation id="718512729823942418">Der er ikke en tilgængelig mikrofon</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> kan ikke åbne denne mappe, da den indeholder systemfiler</translation>
+<translation id="7186467208993616698">Rul frem i fanerne</translation>
 <translation id="7186568385131859684">Administrer, hvordan browserhistorik bruges sammen med dine øvrige data i Google-tjenester</translation>
 <translation id="7186903260115204164">Tilføj frihåndstegninger, underskrifter og fremhævelser med det nye tegneværktøj</translation>
 <translation id="7186935534137027449">Appkommando</translation>
@@ -5688,6 +5698,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7191063546666816478">Nogle understøttede links åbnes fortsat i <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> og <ph name="NUMBER_OF_OTHER_APPS" /> andre apps.</translation>
 <translation id="7191631508323321927">Gang</translation>
 <translation id="7191632649590906354">Dine familiemedlemmer kan nu bruge dit brugernavn og din adgangskode, når de bruger Google Adgangs­kode­admin­istrator. Bed dem om at gå til <ph name="WEBSITE" /> for at logge ind.</translation>
+<translation id="7193316103691252734">Der er ingen matchende faner</translation>
 <translation id="7193374945610105795">Der er ikke gemt nogen adgangskoder til <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Gem et billede af videorammen via mediestyring</translation>
 <translation id="7194343495483122559">Udvid faner</translation>
@@ -6072,6 +6083,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7612989789287281429">Logger dig ind…</translation>
 <translation id="76131528886466333">Installer udvidelsen Google Søgning til Microsoft Edge</translation>
 <translation id="7613308212159091597">Fokuseret på <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Ingen åbne faner</translation>
 <translation id="7616964248951412133">Websites anvender denne funktion til at registrere og bruge dit museinput, f.eks. til spil eller apps til fjernskriveborde</translation>
 <translation id="7617648809369507487">Få lydløse meddelelser</translation>
 <translation id="7620049858153799769">Samtaler om delte faner kan blive set af menneskelige kontrollanter for at forbedre Gemini.</translation>

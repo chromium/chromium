@@ -98,6 +98,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1094158807129647987">Zapytaj o „<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Menedżer haseł Google w internecie</translation>
 <translation id="1097016918605049747">Nie udało się przetłumaczyć strony</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Udostępnij}=1{Udostępnij (1)}few{Udostępnij (#)}many{Udostępnij (#)}other{Udostępnij (#)}}</translation>
 <translation id="1099962274138857708">Obraz skopiowany z urządzenia <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Sprawdź zadanie. Zapytaj Gemini</translation>
 <translation id="1100504063505580045">Aktualna ikona</translation>
@@ -249,6 +250,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1239841552505950173">Uruchom aplikację</translation>
 <translation id="1241066500170667906">Wybierz stan eksperymentu <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Zamknij widok u góry</translation>
+<translation id="1242021766834951264">Udostępnij karty usłudze Gemini</translation>
 <translation id="1242044645101871359">Zaloguj się ponownie</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> chce zresetować Twoje ustawienia.</translation>
 <translation id="1243314992276662751">Prześlij</translation>
@@ -371,6 +373,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1396139853388185343">Błąd podczas konfigurowania drukarki</translation>
 <translation id="1398853756734560583">Maksymalizuj</translation>
 <translation id="1402426911829176748">Łączę z Twoim urządzeniem</translation>
+<translation id="1404030265605479999">Gemini widzi tylko wybrane karty</translation>
 <translation id="1405779994569073824">Awaria</translation>
 <translation id="1407135791313364759">Otwórz wszystkie</translation>
 <translation id="1407970155431887387">Kliknij, aby otworzyć okno edycji dla: <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1585,6 +1588,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2744221223678373668">Udostępniane</translation>
 <translation id="2744919074068076548">Otwórz widok dzielony</translation>
 <translation id="2745080116229976798">Subordynacja kwalifikowana firmy Microsoft</translation>
+<translation id="2747970947836470432">Udostępnij karty usłudze <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Sprawdzaj gramatykę razem z pisownią</translation>
 <translation id="2750602041558385535">Pobieranie niezweryfikowanych plików zablokowane</translation>
 <translation id="2751320815618312249">i jeszcze <ph name="NUM" /></translation>
@@ -2021,6 +2025,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="3209703592917353472">Aby strona, na którą wchodzisz, działała zgodnie z oczekiwaniami – na przykład nie wylogowywała Cię lub pokazywała produkty w koszyku na zakupy – może ona zapisywać informacje o tym, co robisz. Strony często zapisują te informacje tymczasowo na Twoim urządzeniu.</translation>
 <translation id="3210736980143419785">Nie udało się dokończyć pobierania</translation>
 <translation id="321084946921799184">Żółto-biały</translation>
+<translation id="3212691651066766046">Najedź kursorem na kartę lub kliknij ją, aby wyświetlić podgląd</translation>
 <translation id="321367297115597343">Dodaj zakładkę do tego folderu</translation>
 <translation id="3213681682237645841">Pobieram głosy w języku: <ph name="LANGUAGE" />…</translation>
 <translation id="3217843140356091325">Utworzyć skrót?</translation>
@@ -2894,6 +2899,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="4120817667028078560">Zbyt długa ścieżka</translation>
 <translation id="4124823734405044952">Klucz bezpieczeństwa został zresetowany</translation>
 <translation id="4124935795427217608">Jednorożec</translation>
+<translation id="4125194502694636697">Witryna widzi tylko wybrane karty</translation>
 <translation id="412730574613779332">Spandex</translation>
 <translation id="4130199216115862831">Dziennik urządzenia</translation>
 <translation id="4130948219446157616">Zamknij widok u dołu</translation>
@@ -4583,6 +4589,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="6027945736510816438">Czy chodziło Ci o <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Dodaj odcisk palca</translation>
 <translation id="6032715498678347852">Aby przyznać rozszerzeniu dostęp do tej strony, kliknij je.</translation>
+<translation id="6034356080386006056">Inne okna</translation>
 <translation id="6037727536002947990">Park Narodowy Zion</translation>
 <translation id="6038929619733116134">Blokuj, jeśli na stronie wyświetlają się uciążliwe lub wprowadzające w błąd reklamy</translation>
 <translation id="6040143037577758943">Zamknij</translation>
@@ -4650,6 +4657,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="611080676871930948">Prześlij opinię o trybie czytania</translation>
 <translation id="611445235536308485">Zadanie bez tytułu</translation>
 <translation id="6119008366402292080">Brak dostępnych drukarek</translation>
+<translation id="6120683816534325867">Przewiń karty do tyłu</translation>
 <translation id="6121773125605585883">Wyświetl hasło powiązane z nazwą użytkownika <ph name="USERNAME" /> do strony <ph name="WEBSITE" />.</translation>
 <translation id="6122093587541546701">Adres e-mail (opcjonalnie):</translation>
 <translation id="6122095009389448667">Nadal blokuj tej stronie dostęp do schowka</translation>
@@ -4779,7 +4787,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="6243774244933267674">Serwer niedostępny</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Okno przeglądania prywatnego nie otworzy się ponownie.}few{# okna przeglądania prywatnego nie otworzą się ponownie.}many{# okien przeglądania prywatnego nie otworzy się ponownie.}other{# okna przeglądania prywatnego nie otworzy się ponownie.}}</translation>
 <translation id="6247557882553405851">Menedżer haseł Google</translation>
-<translation id="6248988683584659830">Ustawienia wyszukiwania</translation>
+<translation id="6248988683584659830">Wyszukaj w ustawieniach</translation>
 <translation id="6250186368828697007">Gdy udostępniasz ekran, szczegóły są ukryte</translation>
 <translation id="6250887692313997958">Wybierz kartę, którą chcesz dodać do widoku dzielonego</translation>
 <translation id="6251870443722440887">Uchwyty GDI</translation>
@@ -5035,6 +5043,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="6543442716664192638">Utworzyć profil?</translation>
 <translation id="654871471440386944">Włączyć przeglądanie przy użyciu kursora?</translation>
 <translation id="6549689063733911810">Ostatnie</translation>
+<translation id="6550289909915742225">Okazje i nagrody</translation>
 <translation id="6550675742724504774">Opcje</translation>
 <translation id="6550790536557204077">Twoim <ph name="BEGIN_LINK" />profilem zarządza<ph name="END_LINK" /> <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Nie chroni przed niebezpiecznymi stronami, pobieranymi plikami ani rozszerzeniami. Nie wpływa na ustawienia Bezpiecznego przeglądania dostępne w innych usługach Google.</translation>
@@ -5650,6 +5659,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="718427252411067142">Aby uniemożliwić innym użycie Twojego hasła, otwórz aplikację i zmień hasło</translation>
 <translation id="718512729823942418">Brak dostępnych mikrofonów</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> nie może otwierać tego folderu, bo zawiera on pliki systemowe</translation>
+<translation id="7186467208993616698">Przewiń karty do przodu</translation>
 <translation id="7186568385131859684">Określ sposób wykorzystywania historii przeglądania w połączeniu z innymi danymi w usługach Google</translation>
 <translation id="7186903260115204164">Dodawaj odręczne rysunki, podpisy i wyróżnienia za pomocą nowego narzędzia do rysowania</translation>
 <translation id="7186935534137027449">Polecenie aplikacji</translation>
@@ -5661,6 +5671,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7191063546666816478">Niektóre obsługiwane linki nadal będą się otwierać w aplikacjach <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> i <ph name="NUMBER_OF_OTHER_APPS" /> innych.</translation>
 <translation id="7191631508323321927">Korytarz</translation>
 <translation id="7191632649590906354">Podczas korzystania z Menedżera haseł Google członkowie grupy rodzinnej mogą teraz używać Twojej nazwy użytkownika i hasła. Poproś ich o zalogowanie się na stronie <ph name="WEBSITE" />.</translation>
+<translation id="7193316103691252734">Brak pasujących kart</translation>
 <translation id="7193374945610105795">Nie zapisano żadnych haseł do <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Zapisz obraz klatki filmu z poziomu opcji sterowania multimediami</translation>
 <translation id="7194343495483122559">Rozwiń karty</translation>
@@ -6045,6 +6056,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7612989789287281429">Loguję Cię…</translation>
 <translation id="76131528886466333">Zainstaluj rozszerzenie wyszukiwarki Google do Microsoft Edge</translation>
 <translation id="7613308212159091597">Wybrano grupę <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Brak dostępnych otwartych kart</translation>
 <translation id="7616964248951412133">Strony używają tej funkcji do przechwytywania i wykorzystywania sygnałów myszy na przykład w grach lub aplikacjach pulpitu zdalnego</translation>
 <translation id="7617648809369507487">Pokazuj wiadomości dyskretnie</translation>
 <translation id="7620049858153799769">Rozmowy o udostępnionych kartach mogą być widoczne dla weryfikatorów pracujących nad ulepszaniem Gemini.</translation>

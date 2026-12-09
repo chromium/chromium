@@ -176,6 +176,7 @@
 <translation id="164269334534774161">നിങ്ങൾ ഈ പേജിന്റെ <ph name="CREATION_TIME" /> മുതലുള്ള ഓഫ്‌ലൈൻ പകർപ്പാണ് കാണുന്നത്</translation>
 <translation id="1644574205037202324">ചരിത്രം</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക</translation>
+<translation id="1649481188309591322">നിങ്ങൾക്ക് ഫോട്ടോകൾ എടുക്കാനും അവ Gemini-യുമായി പങ്കിടാനും കഴിയുന്നതിന് നിങ്ങളുടെ ക്യാമറ ഉപയോഗിക്കാൻ Chrome-ന് അനുമതി ആവശ്യമാണ്. നിങ്ങൾക്ക് <ph name="BEGIN_LINK" />ക്രമീകരണത്തിലും<ph name="END_LINK" /> ഇത് മാനേജ് ചെയ്യാം.</translation>
 <translation id="1650979352027263879">നിങ്ങളുടെ ദൃശ്യപരതാ മുൻഗണനകൾ നീക്കം ചെയ്തു</translation>
 <translation id="1671236975893690980">ഡൗൺലോഡ് തീർച്ചപ്പെടുത്തിയിട്ടില്ല...</translation>
 <translation id="1672586136351118594">വീണ്ടും കാണിക്കരുത്</translation>
@@ -1131,6 +1132,7 @@
 <translation id="5342314432463739672">അനുമതി അഭ്യർത്ഥനകൾ</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> കാലയളവിൽ സൈറ്റുകളൊന്നുമില്ല</translation>
 <translation id="5355191726083956201">മെച്ചപ്പെടുത്തിയ പരിരക്ഷ ഓണാക്കിയിരിക്കുന്നു</translation>
+<translation id="536615642738399091">Gemini-ക്ക് നിങ്ങളുടെ ക്യാമറ ഉപയോഗിക്കേണ്ടതുണ്ട്</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, പിൻ ചെയ്ത, ഉള്ളടക്കം പങ്കിടുന്ന അദൃശ്യ ടാബ്</translation>
 <translation id="5375374982898812658">നിങ്ങൾക്ക് ഉടൻ തന്നെ “<ph name="GROUP_NAME" />” ടാബ് ഗ്രൂപ്പിലേക്ക് ആക്‌സസ് നഷ്ടപ്പെടും, അത് നിങ്ങളുടെ എല്ലാ ഉപകരണങ്ങളിൽ നിന്നും ഇല്ലാതാക്കുകയും ചെയ്യും</translation>
 <translation id="537865165090710757">സംരക്ഷിക്കുക, പങ്കിടുക</translation>

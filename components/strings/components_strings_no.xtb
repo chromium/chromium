@@ -2911,6 +2911,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="5841007907672481419">Fra <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Dette språket støttes ikke ennå.
     <ph name="BEGIN_LINK" />Finn ut mer<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Organisasjonen din overvåker nettverkstrafikk</translation>
 <translation id="5848445080378515710">Når du har gjennomgått bestillingen, må du logge på eller opprette en konto hos <ph name="BNPL_ISSUER_NAME" />. Denne kontoen knyttes automatisk sammen med Google Wallet.</translation>
 <translation id="5848916806551637625">Pix-kontoen blir knyttet til <ph name="ACCOUNT_EMAIL" />. For å slå av gjenkjenning av Pix-koder, gå til <ph name="BEGIN_LINK1" />Chrome-innstillingene<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Faneliste</translation>
@@ -3339,6 +3340,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">To hull venstre</translation>
 <translation id="6550245281449521513">Muselås er ikke tillatt</translation>
+<translation id="6550289909915742225">Tilbud og belønninger</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, nyhet</translation>
 <translation id="6552244083450538912">Aktiviteten din kan være synlig for nettsteder du besøker, arbeidsgiveren din eller skolen din samt internettleverandøren din</translation>
 <translation id="6552566579578780089">Betalinger</translation>
@@ -4628,6 +4630,7 @@ Mer informasjon:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">innebygd innhold</translation>
 <translation id="8757526089434340176">Google Pay-tilbud er tilgjengelig</translation>
+<translation id="8757610766390556726">Fyll ut tilbud og belønninger</translation>
 <translation id="8758529215314160755">Du kan endre navnet ditt i <ph name="BEGIN_LINK" />Google-kontoen din<ph name="END_LINK" />, <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Dette kortet er utløpt</translation>
 <translation id="87601671197631245">Dette nettstedet bruker en utdatert sikkerhetskonfigurasjon, som betyr at informasjonen din (for eksempel passord, meldinger eller kredittkort) kan bli avslørt når den sendes til dette nettstedet.</translation>

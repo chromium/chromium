@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 ta varaq guruhi yopildi va saqlandi}other{{count} ta varaqlar guruhi yopildi va saqlandi}}</translation>
 <translation id="4180726336228139707">Faqat shu qurilmada</translation>
 <translation id="4181841719683918333">Tillar</translation>
+<translation id="4182186201916145900">Bu varaqni yopsangiz, vazifangiz tugatiladi. Boshqa saytlarga kirishda vazifani saqlab qolish uchun yangi varaq oching.</translation>
 <translation id="4183350924949589798">Himoya kuchaytirilsinmi?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} ta kuchsiz parol aniqlandi}other{{count} ta kuchsiz parol aniqlandi}}</translation>
 <translation id="4196758674971560031">Siz yaratgan varaqlar guruhi tegishli boʻlimda saqlanadi va barcha qurilmalaringizda yangilanadi.</translation>
@@ -2062,6 +2063,7 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="741204030948306876">Ha, roziman</translation>
 <translation id="7419565702166471774">Doim xavfsiz ulanish ishlatilsin</translation>
 <translation id="7423098979219808738">Avval so‘ralsin</translation>
+<translation id="7424722281312397605">Bu vazifani yakunlash</translation>
 <translation id="7425053386765766120">Toʻlov usulini qoʻshish…</translation>
 <translation id="7425346204213733349">Endi xatcho‘plar, brauzer tarixi va boshqa sozlamalaringiz Google hisobingizga sinxronlanmaydi. Shunday bo‘lsa-da, mavjud ma’lumotlaringiz Google hisobingizda saqlanib qoladi.</translation>
 <translation id="742664698522525515">Guruh qolsinmi?</translation>
@@ -2703,6 +2705,7 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="973788791897303708">Bu varaqlar guruhi toʻlgan</translation>
 <translation id="981498610235328462">Tashkilotingiz faqat ayrim hisoblardan kirishga ruxsat beradi. Ruxsat etilmagan hisoblar yashirilgan.</translation>
 <translation id="984275831282074731">To‘lov usullari</translation>
+<translation id="98469283110283864">Varaq yopilib, vazifa tugatilsinmi?</translation>
 <translation id="985379595344853742">Barcha inkognito varaqlarni yopish</translation>
 <translation id="988141524645182168">Boshqa qurilmalar</translation>
 <translation id="994184244350700431"><ph name="USER_EMAIL" /> uchun Google Wallet ilovasida.</translation>

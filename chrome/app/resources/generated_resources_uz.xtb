@@ -407,6 +407,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="144518587530125858">Mavzu uchun “<ph name="IMAGE_PATH" />” yuklab bo‘lmadi.</translation>
 <translation id="1447895950459090752">Varaq ustidagi bildirgi</translation>
 <translation id="1450484535522155181">Mehmon profilini ochish</translation>
+<translation id="1450831951450934841">Gemini Enterprise avtomatik kezish funksiyasi haqida batafsil</translation>
 <translation id="1451375123200651445">Veb-sahifa, bitta fayl</translation>
 <translation id="1452651021404174820">Qurilmani tanlang</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1142,6 +1143,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2241634353105152135">Bir marta</translation>
 <translation id="2242687258748107519">Fayl ma’lumoti</translation>
 <translation id="2243452222143104807">Nofaol varaq</translation>
+<translation id="2243830411213202683">Gemini Enterprise vazifa bajarishda foydalanadigan sahifa kontenti va URL manzillar Googlega ulashiladi va xavfsizlik maqsadida tekshirilishi mumkin.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Parollarni avtomatik almashtirish</translation>
 <translation id="2246549592927364792">Rasmlar tavsifi Google orqali olinsinmi?</translation>
@@ -3350,6 +3352,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4610022258080608778">Tanlov tugmasini tahrirlash</translation>
 <translation id="4610493438923139095">Ishonchsiz</translation>
 <translation id="4610637590575890427">Balki <ph name="SITE" /> saytiga o‘tmoqchi bo‘lgandirsiz?</translation>
+<translation id="4611391350618233018">Gemini Enterprise varaqlardan qidirish va siz bergan vazifalarni bajarish uchun avtomatik kezish funksiyasidan foydalanadi. <ph name="LINK_BEGIN" />Batafsil<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Fayllarni bu yerga tortib tashlang</translation>
 <translation id="461613135510474570">Gap</translation>
 <translation id="4617001782309103936">Juda qisqa</translation>
@@ -3715,6 +3718,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4994754230098574403">Sozlanmoqda</translation>
 <translation id="4995676741161760215">Yoniq, kengaytma yoqilgan</translation>
 <translation id="4997086284911172121">Internet aloqasi yo‘q.</translation>
+<translation id="4999850761179946438">Ask Gemini orqali bu rasm haqida soʻrash</translation>
 <translation id="5001526427543320409">Tashqi cookie fayllar</translation>
 <translation id="5003993274120026347">Keyingi gap</translation>
 <translation id="5005498671520578047">Parolni nusxalash</translation>
@@ -5627,6 +5631,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7130680050151101667">Bu bildirgi boshqa chiqmasin</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> va <ph name="WEBSITE_3" /> saytlaridagi ma’lumotlarni ko‘rish</translation>
 <translation id="713122686776214250">Sahifa &amp;qo‘shish...</translation>
+<translation id="7133176876277573225">Gemini Enterprise saytlarni kezish, shakllarni toʻldirish yoki siz bergan boshqa vazifalarni bajarishda yordam beradi.</translation>
 <translation id="7134227297966612037">Bu sahifa haqida savol berish</translation>
 <translation id="7134951043985383439">Xavfli fayl yuklab olindi</translation>
 <translation id="7135729336746831607">Bluetooth yoqilsinmi?</translation>
@@ -5801,6 +5806,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7312040805247765153">Ilova oʻrnatilmadi</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ta hodisa sanasi belgilanmagani uchun chiqarilmadi}other{# ta hodisa sanasi belgilanmagani uchun chiqarilmadi}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise kezish bosqichlarini koʻrsatib, qaltis amallarni bajarishdan avval tasdiqlashga urinadi. Jarayonni istalganda toʻxtatish yoki boshidan boshlash mumkin.</translation>
 <translation id="7314989823816739632">Romantik</translation>
 <translation id="7317342082064136423">Hisobni tasdiqlang</translation>
 <translation id="731827437403763009">Sunʼiy intellekt</translation>
@@ -6063,6 +6069,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7605594153474022051">Sinxronizatsiya ishlamayapti</translation>
 <translation id="7606802863538485839">Effektlarni ijro etish</translation>
 <translation id="7607002721634913082">Vaqtincha to‘xtatildi</translation>
+<translation id="7611951270190687683">Gemini Enterprise xizmatidan oqilona foydalaning. U xato qilishi va kutilmagan natijalarni berishi mumkin.</translation>
 <translation id="7612050744024016345">Barcha kengaytmalar</translation>
 <translation id="7612497353238585898">Faol sayt</translation>
 <translation id="7612989789287281429">Hisobingizga kirmoqdasiz…</translation>

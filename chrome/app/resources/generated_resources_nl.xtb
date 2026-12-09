@@ -407,6 +407,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="144518587530125858">Kan '<ph name="IMAGE_PATH" />' niet laden voor thema.</translation>
 <translation id="1447895950459090752">Voorbeelden voor pop-upkaarten voor tabbladen</translation>
 <translation id="1450484535522155181">Gastprofiel openen</translation>
+<translation id="1450831951450934841">Meer informatie over automatisch browsen met Gemini Enterprise</translation>
 <translation id="1451375123200651445">Webpagina, één bestand</translation>
 <translation id="1452651021404174820">Kies een apparaat</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />Logboeken voor foutopsporing<ph name="END_LINK" /> sturen (aanbevolen)</translation>
@@ -1140,6 +1141,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="2241634353105152135">Slechts één keer</translation>
 <translation id="2242687258748107519">Bestandsinformatie</translation>
 <translation id="2243452222143104807">Inactief tabblad</translation>
+<translation id="2243830411213202683">De paginacontent en URL's die Gemini Enterprise tijdens een taak gebruikt, worden gedeeld met Google en kunnen worden beoordeeld op veiligheid.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Wachtwoorden automatisch wijzigen</translation>
 <translation id="2246549592927364792">Afbeeldingsbeschrijvingen ophalen van Google?</translation>
@@ -3344,6 +3346,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4610022258080608778">Sneltoets voor selectie bewerken</translation>
 <translation id="4610493438923139095">Niet vertrouwd</translation>
 <translation id="4610637590575890427">Wilde je naar <ph name="SITE" /> gaan?</translation>
+<translation id="4611391350618233018">Gemini Enterprise gebruikt automatisch browsen om in je tabbladen te werken en taken uit te voeren die je Gemini geeft. <ph name="LINK_BEGIN" />Meer informatie<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Sleep bestanden hierheen</translation>
 <translation id="461613135510474570">Zin</translation>
 <translation id="4617001782309103936">Te kort</translation>
@@ -3709,6 +3712,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4994754230098574403">Instellen</translation>
 <translation id="4995676741161760215">Aan, extensie staat aan</translation>
 <translation id="4997086284911172121">Geen internetverbinding.</translation>
+<translation id="4999850761179946438">Vraag het Gemini over deze afbeelding</translation>
 <translation id="5001526427543320409">Cookies van derden</translation>
 <translation id="5003993274120026347">Volgende zin</translation>
 <translation id="5005498671520578047">Wachtwoord kopiëren</translation>
@@ -5618,6 +5622,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7130680050151101667">Deze kaart niet tonen</translation>
 <translation id="7131040479572660648">Je gegevens voor <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> en <ph name="WEBSITE_3" /> lezen</translation>
 <translation id="713122686776214250">Pa&amp;gina toevoegen...</translation>
+<translation id="7133176876277573225">Gemini Enterprise kan je helpen om op sites te navigeren, formulieren in te vullen of andere taken uit te voeren die je het geeft.</translation>
 <translation id="7134227297966612037">Vragen stellen over deze pagina</translation>
 <translation id="7134951043985383439">Gevaarlijk bestand gedownload</translation>
 <translation id="7135729336746831607">Bluetooth aanzetten?</translation>
@@ -5792,6 +5797,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7312040805247765153">Kan app niet installeren</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 gebeurtenis kan niet worden gedateerd en wordt niet getoond}other{# gebeurtenissen kunnen niet worden gedateerd en worden niet getoond}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise toont de genomen stappen en probeert de belangrijkste stappen te bevestigen voordat ze worden uitgevoerd. Je kunt op elk moment stoppen of zelf de controle overnemen.</translation>
 <translation id="7314989823816739632">Romantisch</translation>
 <translation id="7317342082064136423">Je account laten verifiëren</translation>
 <translation id="731827437403763009">AI-innovaties</translation>
@@ -6054,6 +6060,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7605594153474022051">Synchronisatie werkt niet</translation>
 <translation id="7606802863538485839">Effecten afspelen</translation>
 <translation id="7607002721634913082">Onderbroken</translation>
+<translation id="7611951270190687683">Gebruik Gemini Enterprise zorgvuldig. Het kan fouten maken en onverwachte resultaten opleveren.</translation>
 <translation id="7612050744024016345">Alle extensies</translation>
 <translation id="7612497353238585898">Actieve site</translation>
 <translation id="7612989789287281429">Inloggen…</translation>

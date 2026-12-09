@@ -98,6 +98,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1094158807129647987">Esita küsimus teksti „<ph name="SELECTION" />“ kohta</translation>
 <translation id="1095879482467973146">Google'i paroolihaldur veebis</translation>
 <translation id="1097016918605049747">Seda lehte ei õnnestunud tõlkida</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Jaga}=1{Jaga (1)}other{Jaga (#)}}</translation>
 <translation id="1099962274138857708">Pilt kopeeriti seadmest <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Vaadake ülesanne üle. Küsige Geminilt</translation>
 <translation id="1100504063505580045">Praegune ikoon</translation>
@@ -249,6 +250,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1239841552505950173">Käivita rakendus</translation>
 <translation id="1241066500170667906">Valige katse <ph name="EXPERIMENT_NAME" /> olek</translation>
 <translation id="1241968867980182121">Sule ülemine vaade</translation>
+<translation id="1242021766834951264">Vahelehtede jagamine Geminiga</translation>
 <translation id="1242044645101871359">Logige uuesti sisse</translation>
 <translation id="1242633766021457174">Tööriist <ph name="THIRD_PARTY_TOOL_NAME" /> soovib teie seaded lähtestada.</translation>
 <translation id="1243314992276662751">Laadi üles</translation>
@@ -371,6 +373,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1396139853388185343">Viga printeri seadistamisel</translation>
 <translation id="1398853756734560583">Maksimeeri</translation>
 <translation id="1402426911829176748">Teie seadmega ühendamine</translation>
+<translation id="1404030265605479999">Gemini näeb ainult valitud vahelehti.</translation>
 <translation id="1405779994569073824">Jooksis kokku.</translation>
 <translation id="1407135791313364759">Ava kõik</translation>
 <translation id="1407970155431887387">Otsingumootori <ph name="SEARCH_ENGINE_NAME" /> muutmise dialoogi avamine</translation>
@@ -1593,6 +1596,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2744221223678373668">Jagatud</translation>
 <translation id="2744919074068076548">Ava poolitatud vaade</translation>
 <translation id="2745080116229976798">Microsofti piiratud subordinatsioon</translation>
+<translation id="2747970947836470432">Vahelehtede jagamine saidiga <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Kontrolli grammatikat õigekirjakontrolliga</translation>
 <translation id="2750602041558385535">Kontrollimata allalaadimine on blokeeritud</translation>
 <translation id="2751320815618312249">+ veel <ph name="NUM" /></translation>
@@ -2031,6 +2035,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3209703592917353472">Külastatav sait saab salvestada teavet teie tegevuste kohta, et sait toimiks ootuspäraselt – näiteks selleks, et hoida teid saidile sisselogituna või salvestada teie ostukorvis olevad üksused. Saidid salvestavad selle teabe teie seadmesse sageli ajutiselt.</translation>
 <translation id="3210736980143419785">Ei saanud allalaadimist lõpetada</translation>
 <translation id="321084946921799184">Kollane ja valge</translation>
+<translation id="3212691651066766046">Eelvaate kuvamiseks hõljutage kursorit vahelehel või valige see.</translation>
 <translation id="321367297115597343">Järjehoidja lisamine sellesse kausta</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> keele häälte allalaadimine …</translation>
 <translation id="3217843140356091325">Kas soovite luua otsetee?</translation>
@@ -2908,6 +2913,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4120817667028078560">Tee on liiga pikk</translation>
 <translation id="4124823734405044952">Teie turvavõti lähtestati</translation>
 <translation id="4124935795427217608">Ükssarvik</translation>
+<translation id="4125194502694636697">Sait näeb ainult valitud vahelehti.</translation>
 <translation id="412730574613779332">Spandex</translation>
 <translation id="4130199216115862831">Seadme logi</translation>
 <translation id="4130948219446157616">Sule alumine vaade</translation>
@@ -4599,6 +4605,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="6027945736510816438">Kas mõtlesite saiti <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Lisa sõrmejälg</translation>
 <translation id="6032715498678347852">Selleks et anda laiendusele juurdepääs sellele saidile, klõpsake laiendusel.</translation>
+<translation id="6034356080386006056">Muud aknad</translation>
 <translation id="6037727536002947990">Zioni rahvuspark</translation>
 <translation id="6038929619733116134">Blokeeri, kui sait kuvab sekkuvaid või eksitavaid reklaame</translation>
 <translation id="6040143037577758943">Sulge</translation>
@@ -4666,6 +4673,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="611080676871930948">Saatke tagasisidet lugemisrežiimi kohta</translation>
 <translation id="611445235536308485">Pealkirjata ülesanne</translation>
 <translation id="6119008366402292080">Ühtegi printerit pole saadaval</translation>
+<translation id="6120683816534325867">Vahelehtede tagasikerimine</translation>
 <translation id="6121773125605585883">Saidi <ph name="WEBSITE" /> puhul parooli vaatamine koos kasutajanimega <ph name="USERNAME" /></translation>
 <translation id="6122093587541546701">E-post (valikuline):</translation>
 <translation id="6122095009389448667">Blokeeri jätkuvalt selle saidi jaoks lõikelaua nägemine</translation>
@@ -5051,6 +5059,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="6543442716664192638">Kas luua profiil?</translation>
 <translation id="654871471440386944">Kas soovite sisestusmärgiga sirvimise sisse lülitada?</translation>
 <translation id="6549689063733911810">Hiljutised</translation>
+<translation id="6550289909915742225">Eripakkumised ja preemiad</translation>
 <translation id="6550675742724504774">Valikud</translation>
 <translation id="6550790536557204077">Teie <ph name="BEGIN_LINK" />profiili haldab<ph name="END_LINK" /> <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Ei kaitse teid ohtlike veebisaitide, allalaadimiste ega laienduste eest. See ei mõjuta teie Google'i ohutu sirvimise seadeid teistes Google'i teenustes.</translation>
@@ -5663,6 +5672,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="718427252411067142">Kui soovite, et teised ei saaks teie parooli kasutada, avage parooli muutmiseks rakendus</translation>
 <translation id="718512729823942418">Ühtki mikrofoni pole saadaval</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> ei saa seda kausta avada, kuna see sisaldab süsteemifaile</translation>
+<translation id="7186467208993616698">Vahelehtede edasikerimine</translation>
 <translation id="7186568385131859684">Hallake, kuidas kasutatakse sirvimisajalugu teie muude andmetega Google'i teenustes</translation>
 <translation id="7186903260115204164">Lisage uue joonistamistööriista abil vabakäejoonistusi, allkirju ja esiletõste.</translation>
 <translation id="7186935534137027449">Rakenduse käsk</translation>
@@ -5674,6 +5684,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7191063546666816478">Mõned toetatud lingid avanevad endiselt rakendustes <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ja veel <ph name="NUMBER_OF_OTHER_APPS" /> rakenduses.</translation>
 <translation id="7191631508323321927">Koridor</translation>
 <translation id="7191632649590906354">Teie pereliikmed saavad nüüd kasutada teie kasutajanime ja parooli, kui nad kasutavad Google'i paroolihaldurit. Paluge neil sisselogimiseks minna veebisaidile <ph name="WEBSITE" />.</translation>
+<translation id="7193316103691252734">Sobivaid vahelehti pole</translation>
 <translation id="7193374945610105795">Allika <ph name="ORIGIN" /> jaoks ei ole salvestatud ühtki parooli</translation>
 <translation id="7193887851827841439">Salvestage videokaadri pilt meedia juhtnuppude kaudu</translation>
 <translation id="7194343495483122559">Vahelehtede laiendamine</translation>
@@ -6058,6 +6069,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7612989789287281429">Sisselogimine …</translation>
 <translation id="76131528886466333">Microsoft Edge'i laienduse Google'i otsing installimine</translation>
 <translation id="7613308212159091597">Esile on tõstetud <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Avatud vahelehti pole saadaval</translation>
 <translation id="7616964248951412133">Saidid kasutavad seda funktsiooni teie hiire sisendi jäädvustamiseks ja kasutamiseks, näiteks mängude või Remote Desktopi rakenduste jaoks</translation>
 <translation id="7617648809369507487">Kasuta vaiksemat sõnumsidet</translation>
 <translation id="7620049858153799769">Ülevaatajad võivad jagatud vahelehtede vestlusi Gemini täiustamise eesmärgil näha.</translation>

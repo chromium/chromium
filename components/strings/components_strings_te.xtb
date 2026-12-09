@@ -2906,6 +2906,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> నుండి</translation>
 <translation id="5843987376989109187">ఈ భాషకు ఇంకా సపోర్ట్ లేదు.
     <ph name="BEGIN_LINK" />మరింత తెలుసుకోండి<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">మీ సంస్థ నెట్‌వర్క్ ట్రాఫిక్‌ను మానిటర్ చేస్తుంది</translation>
 <translation id="5848445080378515710">మీ ఆర్డర్‌ను రివ్యూ చేసిన తర్వాత, మీరు తప్పనిసరిగా సైన్ ఇన్ చేయాలి లేదా <ph name="BNPL_ISSUER_NAME" /> ఖాతాను క్రియేట్ చేయాలి. ఈ ఖాతా ఆటోమేటిక్‌గా Google Walletలో లింక్ అవుతుంది.</translation>
 <translation id="5848916806551637625">Pix ఖాతా <ph name="ACCOUNT_EMAIL" />‌కు లింక్ అవుతుంది. Pix కోడ్ డిటెక్షన్‌ను (గుర్తింపును) నిలిపివేయడానికి, <ph name="BEGIN_LINK1" />Chrome సెట్టింగ్స్‌<ph name="END_LINK1" />కు వెళ్లండి.</translation>
 <translation id="5851548754964597211">ట్యాబ్ లిస్ట్‌</translation>
@@ -3334,6 +3335,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ఎడమవైపు రెండు రంధ్రాలు</translation>
 <translation id="6550245281449521513">మౌస్ లాక్ అనుమతించబడదు</translation>
+<translation id="6550289909915742225">డీల్స్, రివార్డ్‌లు</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, కొత్తది</translation>
 <translation id="6552244083450538912">మీ యాక్టివిటీ వీరికి కనిపించే అవకాశం ఉంది: మీరు సందర్శించే వెబ్‌సైట్‌లు, మీ ఎంప్లాయర్ లేదా స్కూల్, మీ ఇంటర్నెట్ సర్వీస్ ప్రొవైడర్</translation>
 <translation id="6552566579578780089">పేమెంట్‌లు</translation>
@@ -4624,6 +4626,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">పొందుపరచబడిన కంటెంట్</translation>
 <translation id="8757526089434340176">Google Pay ఆఫర్ అందుబాటులో ఉంది</translation>
+<translation id="8757610766390556726">డీల్స్, రివార్డ్‌లను ఫిల్ చేయండి</translation>
 <translation id="8758529215314160755">మీరు <ph name="BEGIN_LINK" />మీ Google ఖాతా<ph name="END_LINK" /> <ph name="ACCOUNT" />‌లో మీ పేరును ఎడిట్ చేయవచ్చు</translation>
 <translation id="8759274551635299824">ఈ కార్డ్ గడువు ముగిసింది</translation>
 <translation id="87601671197631245">ఈ సైట్ ఉపయోగిస్తున్న భద్రతా కాన్ఫిగరేషన్ గడువు ముగిసింది, దీని వలన మీరు మీ సమాచారాన్ని (ఉదాహరణకు, పాస్‌వర్డ్‌లు, మెసేజ్‌లు లేదా క్రెడిట్ కార్డ్‌లు) ఈ సైట్‌కు పంపించినప్పుడు అది బహిర్గతం అవ్వవచ్చు.</translation>
