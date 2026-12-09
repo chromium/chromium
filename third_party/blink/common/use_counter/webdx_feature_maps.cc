@@ -476,6 +476,7 @@ std::optional<WebDXFeature> MapWebFeatureToWebDXFeature(WebFeature feature) {
       {WebFeature::kGeolocationAccuracyModeApproximate,
        WebDXFeature::kDRAFT_GeolocationAccuracyModeApproximate},
       {WebFeature::kAudioVideoTracks, WebDXFeature::kAudioVideoTracks},
+      {WebFeature::kCSSLightDarkImage, WebDXFeature::kLightDarkImage},
       // Add new features above this line.
   });
 

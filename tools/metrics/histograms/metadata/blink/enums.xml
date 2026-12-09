@@ -9466,6 +9466,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="457" label="DRAFT_InputCheckboxDefaultIndeterminate"/>
   <int value="458" label="AudioVideoTracks"/>
   <int value="459" label="AbortsignalTimeout"/>
+  <int value="460" label="LightDarkImage"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->
