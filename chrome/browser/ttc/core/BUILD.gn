@@ -6,6 +6,7 @@ import("//build/buildflag_header.gni")
 import("//build/config/ozone.gni")
 import("//chrome/browser/ttc/core/buildflags.gni")
 import("//chrome/services/speech/buildflags/buildflags.gni")
+import("//media/media_options.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 
 buildflag_header("buildflags") {
@@ -364,10 +365,15 @@ source_set("impl") {
         "//components/user_manager",
       ]
     } else {
-      sources += [
-        "hotl/hotl_sound_player_linux.cc",
-        "output_volume_monitor_null.cc",
-      ]
+      sources += [ "hotl/hotl_sound_player_linux.cc" ]
+      if (is_linux && use_pulseaudio) {
+        sources += [
+          "output_volume_monitor_linux.cc",
+          "output_volume_monitor_linux.h",
+        ]
+      } else {
+        sources += [ "output_volume_monitor_null.cc" ]
+      }
     }
   }
 }
@@ -522,6 +528,9 @@ source_set("unit_tests") {
     }
     if (is_win) {
       sources += [ "output_volume_monitor_win_unittest.cc" ]
+    }
+    if (is_linux && use_pulseaudio) {
+      sources += [ "output_volume_monitor_linux_unittest.cc" ]
     }
     if (is_chromeos) {
       sources += [ "output_volume_monitor_chromeos_unittest.cc" ]
