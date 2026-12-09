@@ -188,7 +188,9 @@ void SessionDataDeleter::DeleteSessionOnlyData(bool skip_session_cookies,
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   // As this function is creating KeepAlives, it should not be
   // called during shutdown.
-  CHECK(!browser_shutdown::IsTryingToQuit(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/592837278): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!browser_shutdown::IsTryingToQuit());
 
   SessionStartupPref startup_pref =
       StartupBrowserCreator::GetSessionStartupPref(
