@@ -610,6 +610,10 @@ tab_groups::TabGroupId TabGroupHeaderView::group() const {
   return delegate_->GetTabGroup().id();
 }
 
+bool TabGroupHeaderView::IsGroupFocused() const {
+  return delegate_->IsGroupFocused();
+}
+
 void TabGroupHeaderView::OnDataChanged(
     const tabs::TabGroupData& tab_group_data) {
   tab_group_visual_data_ = tab_group_data.visual_data;

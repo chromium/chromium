@@ -655,6 +655,11 @@ bool TabGroupHeader::ShouldShowAttentionIndicator() const {
                               ->GetHasAttention();
 }
 
+bool TabGroupHeader::IsGroupFocused() const {
+  return group().has_value() &&
+         tab_slot_controller_->GetFocusedGroup() == group();
+}
+
 TabStyle::SeparatorOpacities TabGroupHeader::GetSeparatorOpacitiesForTesting()
     const {
   return GetSeparatorOpacities();

@@ -117,6 +117,8 @@ class TabGroupHeader : public TabSlotView,
   // Returns whether the attention indicator should be shown.
   bool ShouldShowAttentionIndicator() const;
 
+  bool IsGroupFocused() const;
+
   // Returns the separator opacities for testing.
   TabStyle::SeparatorOpacities GetSeparatorOpacitiesForTesting() const;
 

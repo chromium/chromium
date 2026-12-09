@@ -168,11 +168,15 @@ TEST_F(TabGroupFocusIphControllerTest,
           FeaturePromoFeatureUsedAction::kClosePromoIfPresent))
       .Times(1);
   EXPECT_CALL(*user_education(),
+              AbortFeaturePromo(testing::Ref(
+                  feature_engagement::kIPHTabGroupsNonGroupFocusingFeature)))
+      .Times(1);
+  EXPECT_CALL(*user_education(),
               NotifyFeaturePromoFeatureUsed(
                   testing::Ref(
                       feature_engagement::kIPHTabGroupsNonGroupFocusingFeature),
-                  FeaturePromoFeatureUsedAction::kClosePromoIfPresent))
-      .Times(1);
+                  testing::_))
+      .Times(0);
 
   tab_strip_model()->ExitFocusMode();
 }

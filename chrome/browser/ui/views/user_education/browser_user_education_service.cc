@@ -69,10 +69,12 @@
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/global_media_controls/media_dialog_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
+#include "chrome/browser/ui/views/tabs/tab_group_header.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
 #include "chrome/browser/ui/views/translate/translate_bubble_view.h"
 #include "chrome/browser/ui/views/user_education/autofill_help_bubble_factory.h"
@@ -336,6 +338,31 @@ user_education::HelpBubbleArrow GetTabGroupBubbleArrow(
   return browser_view && IsInVerticalTabsMode(browser_view)
              ? user_education::HelpBubbleArrow::kLeftTop
              : user_education::HelpBubbleArrow::kTopCenter;
+}
+
+// Anchors to the focused tab group's header once laid out, so focus-mode promos
+// neither attach to an outgoing group's header nor to a zero-width ephemeral
+// header that is hidden on the first animation frame.
+ui::TrackedElement* GetFocusedTabGroupHeaderAnchor(
+    const ui::ElementTracker::ElementList& elements) {
+  for (ui::TrackedElement* const element : elements) {
+    const auto* const tracked_view = element->AsA<views::TrackedElementViews>();
+    const views::View* const view =
+        tracked_view ? tracked_view->view() : nullptr;
+    if (!view || view->bounds().IsEmpty()) {
+      continue;
+    }
+    if (const auto* const header = views::AsViewClass<TabGroupHeader>(view);
+        header && header->IsGroupFocused()) {
+      return element;
+    }
+    if (const auto* const header_view =
+            views::AsViewClass<TabGroupHeaderView>(view);
+        header_view && header_view->IsGroupFocused()) {
+      return element;
+    }
+  }
+  return nullptr;
 }
 
 // Returns the handle of the tab represented by `element`, or a null handle.
@@ -2271,6 +2298,8 @@ void MaybeRegisterChromeFeaturePromos(
           kTabGroupHeaderElementId, IDS_TAB_GROUPS_NON_GROUP_FOCUSING_IPH_BODY,
           IDS_TAB_GROUPS_NON_GROUP_FOCUSING_IPH_BODY_SCREENREADER,
           FeaturePromoSpecification::AcceleratorInfo())
+          .SetAnchorElementFilter(
+              base::BindRepeating(&GetFocusedTabGroupHeaderAnchor))
           .SetBubbleArrowCallback(base::BindRepeating(&GetTabGroupBubbleArrow))
           .SetMetadata(
               159, "kunaldaftari@google.com",

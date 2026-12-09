@@ -95,6 +95,11 @@ void TabGroupFocusIphController::OnTabGroupFocusChanged(
     return;
   }
 
+  if (old_focused_group_id.has_value()) {
+    user_ed->AbortFeaturePromo(
+        feature_engagement::kIPHTabGroupsNonGroupFocusingFeature);
+  }
+
   if (new_focused_group_id.has_value()) {
     auto* const tab_strip_model = browser_window_interface_->GetTabStripModel();
     if (tab_strip_model->IsEphemeralTabGroup(*new_focused_group_id)) {
@@ -112,9 +117,6 @@ void TabGroupFocusIphController::OnTabGroupFocusChanged(
   } else if (old_focused_group_id.has_value()) {
     user_ed->NotifyFeaturePromoFeatureUsed(
         feature_engagement::kIPHTabGroupsUnfocusingFeature,
-        FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-    user_ed->NotifyFeaturePromoFeatureUsed(
-        feature_engagement::kIPHTabGroupsNonGroupFocusingFeature,
         FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
   }
 }

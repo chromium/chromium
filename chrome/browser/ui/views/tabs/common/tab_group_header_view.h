@@ -134,6 +134,7 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   void SetFocusAnimationState(const TabGroupFocusAnimationState& state);
 
   tab_groups::TabGroupId group() const;
+  bool IsGroupFocused() const;
 
   bool is_collapsed_for_testing() const {
     return tab_group_visual_data_.is_collapsed();
