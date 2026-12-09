@@ -663,6 +663,13 @@ GenerateBlockPaths(bool should_normalize_file_path) {
                                 BlockType::kBlockAllChildren),
       BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".zlogin"),
                                 BlockType::kBlockAllChildren),
+      // Block ~/bin on all platforms: the default ~/.profile on Debian and
+      // Ubuntu and Git Bash on Windows prepend it to PATH, and developers
+      // commonly add it to PATH on macOS as well, so a site with write access
+      // could plant executables that shadow system commands. See
+      // crbug.com/586898853.
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL("bin"),
+                                BlockType::kBlockAllChildren),
       // Vim startup directories and files in the home directory, including the
       // ones read by Git for Windows' bundled Vim and native Windows Vim, see
       // crbug.com/578510310.
