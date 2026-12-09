@@ -344,7 +344,8 @@ source_set("impl") {
     } else if (is_win) {
       sources += [
         "hotl/hotl_sound_player_win.cc",
-        "output_volume_monitor_null.cc",
+        "output_volume_monitor_win.cc",
+        "output_volume_monitor_win.h",
       ]
     } else if (is_chromeos) {
       sources += [
@@ -518,6 +519,9 @@ source_set("unit_tests") {
     }
     if (is_mac) {
       sources += [ "output_volume_monitor_mac_unittest.mm" ]
+    }
+    if (is_win) {
+      sources += [ "output_volume_monitor_win_unittest.cc" ]
     }
     if (is_chromeos) {
       sources += [ "output_volume_monitor_chromeos_unittest.cc" ]
