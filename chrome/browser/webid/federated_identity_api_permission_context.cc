@@ -63,6 +63,9 @@ FederatedIdentityApiPermissionContext::GetApiPermissionStatus(
 
 void FederatedIdentityApiPermissionContext::RecordDismissAndEmbargo(
     const url::Origin& relying_party_embedder) {
+  if (relying_party_embedder.opaque()) {
+    return;
+  }
   const GURL rp_embedder_url = relying_party_embedder.GetURL();
   // If content setting is allowed for `rp_embedder_url`, reset it.
   // See crbug.com/40230194 for why the resetting is not conditional on the
@@ -82,6 +85,9 @@ void FederatedIdentityApiPermissionContext::RecordDismissAndEmbargo(
 
 void FederatedIdentityApiPermissionContext::RemoveEmbargoAndResetCounts(
     const url::Origin& relying_party_embedder) {
+  if (relying_party_embedder.opaque()) {
+    return;
+  }
   permission_autoblocker_->RemoveEmbargoAndResetCounts(
       relying_party_embedder.GetURL(),
       ContentSettingsType::FEDERATED_IDENTITY_API);

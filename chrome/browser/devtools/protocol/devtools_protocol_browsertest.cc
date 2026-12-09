@@ -104,6 +104,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
@@ -4094,5 +4095,17 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_PageHandleFileChooser,
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, FedCmResetCooldownOnOpaqueOrigin) {
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GURL(url::kAboutBlankURL)));
+  ASSERT_TRUE(
+      web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+
+  Attach();
+  ASSERT_TRUE(SendCommandSync("FedCm.enable"));
+  ASSERT_TRUE(SendCommandSync("FedCm.resetCooldown"));
+  EXPECT_FALSE(error());
+}
 
 }  // namespace

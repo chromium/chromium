@@ -86,3 +86,13 @@ TEST_F(FederatedIdentityApiPermissionContextTest,
   EXPECT_EQ(FederatedIdentityPermissionStatus::GRANTED,
             context_->GetApiPermissionStatus(url::Origin::Create(kRpUrl)));
 }
+
+// Test that RecordDismissAndEmbargo() and RemoveEmbargoAndResetCounts() are
+// no-ops and do not hit content-settings DCHECKs for opaque origins.
+TEST_F(FederatedIdentityApiPermissionContextTest, OpaqueOriginIsNoOp) {
+  url::Origin opaque_origin;
+  ASSERT_TRUE(opaque_origin.opaque());
+
+  context_->RecordDismissAndEmbargo(opaque_origin);
+  context_->RemoveEmbargoAndResetCounts(opaque_origin);
+}

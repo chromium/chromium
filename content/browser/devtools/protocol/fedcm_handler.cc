@@ -14,6 +14,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/webid/federated_identity_api_permission_context_delegate.h"
 #include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "url/origin.h"
 
 namespace content {
 namespace {
@@ -335,7 +336,10 @@ DispatchResponse FedCmHandler::ResetCooldown() {
   if (!context) {
     return DispatchResponse::ServerError("no frame host");
   }
-  context->RemoveEmbargoAndResetCounts(GetEmbeddingOrigin());
+  url::Origin origin = GetEmbeddingOrigin();
+  if (!origin.opaque()) {
+    context->RemoveEmbargoAndResetCounts(origin);
+  }
   return DispatchResponse::Success();
 }
 
