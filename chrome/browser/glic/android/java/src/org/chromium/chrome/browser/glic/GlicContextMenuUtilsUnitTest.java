@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.glic;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +29,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicContextMenuUtils.LinkMenuPosition;
 import org.chromium.chrome.browser.profiles.Profile;
 
 /** Unit tests for {@link GlicContextMenuUtils}. */
@@ -160,6 +162,25 @@ public class GlicContextMenuUtilsUnitTest {
     @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":show_gemini_on_tab_strip/false")
     public void testShouldShowGeminiOnTabStrip_paramDisabled() {
         assertFalse(GlicContextMenuUtils.shouldShowGeminiOnTabStrip(mProfileMock));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":link_menu_position/after_copy")
+    public void testGetAskGeminiLinkMenuPosition_afterCopy() {
+        assertEquals(
+                LinkMenuPosition.AFTER_COPY, GlicContextMenuUtils.getAskGeminiLinkMenuPosition());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":link_menu_position/bottom")
+    public void testGetAskGeminiLinkMenuPosition_bottom() {
+        assertEquals(LinkMenuPosition.BOTTOM, GlicContextMenuUtils.getAskGeminiLinkMenuPosition());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":link_menu_position/unknown")
+    public void testGetAskGeminiLinkMenuPosition_unknownFallsBackToDefault() {
+        assertEquals(LinkMenuPosition.DEFAULT, GlicContextMenuUtils.getAskGeminiLinkMenuPosition());
     }
 
     @Test
