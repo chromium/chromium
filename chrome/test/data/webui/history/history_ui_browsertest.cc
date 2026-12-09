@@ -299,8 +299,8 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest, EmptyStateIllustrationAndroid) {
   RunTestCase("EmptyStateIllustrationAndroid");
 }
 #else
-IN_PROC_BROWSER_TEST_F(HistoryListTest, EmptyStateNonAndroid) {
-  RunTestCase("EmptyStateNonAndroid");
+IN_PROC_BROWSER_TEST_F(HistoryListTest, EmptyStateIllustrationDesktop) {
+  RunTestCase("EmptyStateIllustrationDesktop");
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -375,5 +375,11 @@ IN_PROC_BROWSER_TEST_F(HistoryPageRefreshDisabledTest, Tabs) {
 
 IN_PROC_BROWSER_TEST_F(HistoryPageRefreshDisabledTest, Item) {
   RunTest("history/history_item_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryPageRefreshDisabledTest, EmptyState) {
+  RunTest("history/history_list_test.js",
+          "runMochaTest('HistoryListTest', "
+          "'EmptyStateHistoryPageRefreshDisabled');");
 }
 #endif  // !BUILDFLAG(IS_ANDROID)

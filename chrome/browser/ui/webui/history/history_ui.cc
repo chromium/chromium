@@ -154,6 +154,11 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
                      is_critical_actions_chat_linkouts_enabled);
   source->AddBoolean("isHistoryPageRefreshEnabled",
                      features::IsHistoryPageRefreshEnabled());
+#if !BUILDFLAG(IS_ANDROID)
+  if (features::IsHistoryPageRefreshEnabled()) {
+    source->AddLocalizedString("noResults", IDS_HISTORY_EMPTY_HISTORY);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
                                             ? "webui-refresh-2026"

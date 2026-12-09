@@ -74,6 +74,9 @@
   <message name="IDS_HISTORY_NO_RESULTS" desc="Text shown when no history entries are found.">
     Your browsing history appears here
   </message>
+  <message name="IDS_HISTORY_EMPTY_HISTORY" desc="Text shown below an illustration on the Chrome history page on Desktop when the user has no history entries.">
+    Your history will appear here
+  </message>
   <message name="IDS_HISTORY_NO_SEARCH_RESULTS" desc="Text shown when no history search results have been found">
     No search results found
   </message>

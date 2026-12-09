@@ -4,12 +4,17 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
-// The Android empty state illustration. The path geometry comes verbatim from
-// the UX Figma export, with the viewBox cropped to the artwork and static
-// colors mapped to --color-sys-illo-* tokens.
+// The empty state illustration of the history page. The paths are the UX
+// Figma exports, with the colors replaced by --color-sys-illo-* tokens.
+//
+// Android: the viewBox is cropped to the artwork.
+// Desktop: the clock face is a hole in the page shape. Figma fills it with
+// the artboard color; here it is merged into the page path with
+// fill-rule="evenodd" so that the actual page background shows through.
 // clang-format off
 export function getHtml() {
   return html`<!--_html_template_start_-->
+<if expr="is_android">
 <svg id="noResultsIllustration" viewBox="48 48 104 104" fill="none"
     aria-hidden="true">
   <path
@@ -110,6 +115,55 @@ export function getHtml() {
       stroke-width="0.5">
   </path>
 </svg>
+</if>
+<if expr="not is_android">
+<svg id="noResultsIllustration" viewBox="0 0 130 130" fill="none"
+    aria-hidden="true">
+  <path fill-rule="evenodd"
+      d="M66.8833 17C73.8502 17 77.3344 17.0002 79.9937 18.1416C83.8438
+      19.7943 86.7731 23.0788 87.9976 27.1152C88.8432 29.903 88.4776 33.3976
+      87.7456 40.3867C87.6856 40.9578 88.1333 41.4551 88.7076
+      41.4551H94.1606C101.128 41.4551 104.612 41.4553 107.271 42.5967C111.121
+      44.2493 114.05 47.534 115.275 51.5703C116.121 54.3582 115.755 57.8532
+      115.023 64.8428L112.067 93.0605C111.462 98.84 111.159 101.73 110.047
+      104.01C108.439 107.309 105.633 109.858 102.211 111.125C99.8469 112
+      96.9663 112 91.2056 112H62.1167C55.15 112 51.6665 112 49.0073
+      110.858C45.157 109.206 42.2269 105.921 41.0024 101.885C40.1569 99.097
+      40.5224 95.6023 41.2544 88.6133C41.3144 88.0422 40.8666 87.5449 40.2925
+      87.5449H34.8394C27.8727 87.5449 24.3892 87.5446 21.73 86.4033C17.8797
+      84.7507 14.9496 81.4662 13.7251 77.4297C12.8794 74.6418 13.246 71.1468
+      13.978 64.1572L16.9331 35.9395C17.5384 30.1601 17.8414 27.2704 18.9526
+      24.9902C20.5609 21.6906 23.367 19.1418 26.7886 17.875C29.1531 16.9996
+      32.0338 17 37.7944 17H66.8833Z
+      M94 65A29 29 0 1 0 36 65A29 29 0 1 0 94 65Z"
+      fill="var(--color-sys-illo-primary-min,
+          var(--cr-fallback-color-primary-container))">
+  </path>
+  <path
+      d="M36 68.625C37.7908 82.9304 50.0413 94 64.8874 94C80.9658 94 94
+      81.0163 94 65C94 48.9837 80.9658 36 64.8874 36C52.6696 36 42.2097
+      43.4971 37.8909 54.125"
+      stroke="var(--color-sys-illo-primary-mid,
+          var(--cr-fallback-color-primary))"
+      stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  </path>
+  <path d="M38 54C42.3193 43.4454 52.7806 36 65 36"
+      stroke="var(--color-sys-illo-primary-high,
+          var(--cr-fallback-color-primary))"
+      stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  </path>
+  <path d="M36 41V55H50"
+      stroke="var(--color-sys-illo-primary-high,
+          var(--cr-fallback-color-primary))"
+      stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  </path>
+  <path d="M65 50V65L74 74"
+      stroke="var(--color-sys-illo-primary-high,
+          var(--cr-fallback-color-primary))"
+      stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  </path>
+</svg>
+</if>
 <!--_html_template_end_-->`;
 }
 // clang-format on

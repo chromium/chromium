@@ -18,6 +18,23 @@
   padding-block: 80px;
 }
 
+<if expr="not is_android">
+#noResults:has(#noResultsIllustration) {
+  color: var(--cr-secondary-text-color);
+  flex-direction: column;
+  font-size: 14px;
+  font-weight: 400;
+  gap: 14px;
+  line-height: 20px;
+}
+
+#noResultsIllustration {
+  flex: none;
+  height: 130px;
+  width: 130px;
+}
+</if>
+
 .history-cards {
   margin-block-start: var(--first-card-padding-top);
 }

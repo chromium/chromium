@@ -1559,10 +1559,47 @@ suite('HistoryListTest', function() {
   // </if>
 
   // <if expr="not is_android">
-  test('EmptyStateNonAndroid', async () => {
+  test('EmptyStateIllustrationDesktop', async () => {
+    assertTrue(loadTimeData.getBoolean('isHistoryPageRefreshEnabled'));
+    loadTimeData.overrideValues({
+      isBrowsingHistoryFilterByActorEnabled: false,
+      isBrowsingHistoryFilterByDeviceEnabled: false,
+      isBrowsingHistoryFilterByTimePeriodEnabled: false,
+      isBrowsingHistoryFilterByDomainEnabled: false,
+    });
+    await finishSetup([]);
+    assertFalse(element.$.noResults.hidden);
+    const svg = element.$.noResults.querySelector('svg');
+    assertTrue(!!svg);
+    assertEquals('true', svg.getAttribute('aria-hidden'));
+    assertEquals(
+        loadTimeData.getString('noResults'),
+        element.$.noResults.textContent.trim());
+
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', Promise.resolve({
+      results: {info: createHistoryInfo('foo'), value: []},
+    }));
+    app.fire('change-query', {search: 'foo'});
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    assertEquals('foo', element.searchedTerm);
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noSearchResults'),
+        element.$.noResults.textContent.trim());
+    // On Desktop, search without results shows no illustration.
+    assertEquals(null, element.$.noResults.querySelector('svg'));
+  });
+
+  test('EmptyStateHistoryPageRefreshDisabled', async () => {
+    assertFalse(loadTimeData.getBoolean('isHistoryPageRefreshEnabled'));
     await finishSetup([]);
     assertFalse(element.$.noResults.hidden);
     assertEquals(null, element.$.noResults.querySelector('svg'));
+    assertEquals(
+        loadTimeData.getString('noResults'),
+        element.$.noResults.textContent.trim());
   });
   // </if>
 
