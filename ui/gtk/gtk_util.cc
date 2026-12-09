@@ -1013,6 +1013,10 @@ GLogWriterOutput GtkLogWriter(GLogLevelFlags log_level,
     }
   }
 
+  if (IsIgnoredGdkMessage(log_domain, message)) {
+    return G_LOG_WRITER_HANDLED;
+  }
+
   return g_log_writer_default(log_level, fields, n_fields, user_data);
 }
 
@@ -1056,6 +1060,16 @@ bool IsGdkFatalErrorMessage(std::string_view log_domain,
     }
   }
   return false;
+}
+
+bool IsIgnoredGdkMessage(std::string_view log_domain,
+                         std::string_view message) {
+  // GTK3 IM modules (e.g. XIM) put key events for the IM client window back on
+  // GDK's event queue. Chrome's client windows are foreign GdkWindows, which
+  // GDK's user time tracking does not support, so GDK warns on every such key
+  // event. The warning is harmless and only spams the log.
+  return log_domain == "Gdk" &&
+         message.starts_with("gdk_window_set_user_time called on non-toplevel");
 }
 
 }  // namespace gtk

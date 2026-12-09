@@ -264,6 +264,11 @@ COMPONENT_EXPORT(GTK)
 bool IsGdkFatalErrorMessage(std::string_view log_domain,
                             std::string_view message);
 
+// Returns true if `log_domain` and `message` correspond to a known harmless
+// GDK warning that should not be logged.
+COMPONENT_EXPORT(GTK)
+bool IsIgnoredGdkMessage(std::string_view log_domain, std::string_view message);
+
 }  // namespace gtk
 
 #endif  // UI_GTK_GTK_UTIL_H_

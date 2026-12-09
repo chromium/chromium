@@ -85,6 +85,17 @@ TEST(GtkUtilTest, IsGdkFatalErrorMessage) {
       IsGdkFatalErrorMessage("", "Lost connection to Wayland compositor."));
 }
 
+TEST(GtkUtilTest, IsIgnoredGdkMessage) {
+  // https://crbug.com/41441859: logged for every key event that GTK3's XIM
+  // module puts back on GDK's queue for Chrome's foreign client window.
+  EXPECT_TRUE(IsIgnoredGdkMessage(
+      "Gdk", "gdk_window_set_user_time called on non-toplevel\n"));
+
+  EXPECT_FALSE(IsIgnoredGdkMessage("Gdk", "Window 0x1234 is not mapped"));
+  EXPECT_FALSE(IsIgnoredGdkMessage(
+      "Gtk", "gdk_window_set_user_time called on non-toplevel\n"));
+}
+
 TEST(GtkUtilTest, GtkLogWriterFatalDisconnectIntercepted) {
   InstallGtkLogWriter();
 
