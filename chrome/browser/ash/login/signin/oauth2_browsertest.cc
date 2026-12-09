@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/login_screen_test_api.h"
@@ -14,13 +15,17 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/ash/login/existing_user_controller.h"
+#include "chrome/browser/ash/login/signin/merge_session_throttling_utils.h"
 #include "chrome/browser/ash/login/signin/oauth2_login_manager.h"
 #include "chrome/browser/ash/login/signin/oauth2_login_manager_factory.h"
 #include "chrome/browser/ash/login/signin_specifics.h"
@@ -50,6 +55,7 @@
 #include "chromeos/ash/components/login/auth/public/user_context.h"
 #include "components/account_id/account_id.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
+#include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
@@ -60,18 +66,26 @@
 #include "components/user_manager/user_manager.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/service_worker_test_helpers.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "net/base/net_errors.h"
 #include "net/cookies/canonical_cookie.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/network/public/cpp/network_connection_tracker.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace ash {
@@ -426,6 +440,12 @@ class OAuth2Test : public OobeBaseTest {
     OAuth2LoginManager* login_manager =
         OAuth2LoginManagerFactory::GetInstance()->GetForProfile(GetProfile());
     login_manager->SetSessionRestoreState(state);
+  }
+
+  void SetSessionRestoreStartForTesting(const base::Time& time) {
+    OAuth2LoginManager* login_manager =
+        OAuth2LoginManagerFactory::GetInstance()->GetForProfile(GetProfile());
+    login_manager->SetSessionRestoreStartForTesting(time);
   }
 
   void WaitForMergeSessionCompletion(
@@ -1187,5 +1207,236 @@ IN_PROC_BROWSER_TEST_P(MergeSessionTimeoutTest, XHRMergeTimeout) {
 INSTANTIATE_TEST_SUITE_P(All, MergeSessionTest, testing::Bool());
 
 INSTANTIATE_TEST_SUITE_P(All, MergeSessionTimeoutTest, testing::Bool());
+
+namespace {
+
+class NetworkOfflineWaiter
+    : public network::NetworkConnectionTracker::NetworkConnectionObserver {
+ public:
+  explicit NetworkOfflineWaiter(network::NetworkConnectionTracker* tracker) {
+    observation_.Observe(tracker);
+  }
+  ~NetworkOfflineWaiter() override = default;
+
+  void WaitUntilOffline() {
+    if (observation_.GetSource()->IsOffline()) {
+      return;
+    }
+    ASSERT_TRUE(offline_future_.Wait());
+  }
+
+  void OnConnectionChanged(
+      net::NetworkChangeNotifier::ConnectionType type) override {
+    if (type == net::NetworkChangeNotifier::CONNECTION_NONE &&
+        !offline_future_.IsReady()) {
+      offline_future_.SetValue();
+    }
+  }
+
+ private:
+  base::ScopedObservation<
+      network::NetworkConnectionTracker,
+      network::NetworkConnectionTracker::NetworkConnectionObserver>
+      observation_{this};
+  base::test::TestFuture<void> offline_future_;
+};
+
+}  // namespace
+
+// Verifies that AshMergeSessionLoaderThrottle does not defer offline Service
+// Worker `fetch(event.request)` calls (such as under
+// `race-network-and-fetch-handler`) while OAuth2LoginManager session restore is
+// in progress (crbug.com/548916010).
+class OfflineServiceWorkerMergeSessionTest : public OAuth2Test {
+ public:
+  OfflineServiceWorkerMergeSessionTest() {
+    // Enable by name so the renderer-only feature stays in chrome/renderer/
+    // rather than adding ash/constants DEPS or //chrome includes here.
+    scoped_feature_list_.InitFromCommandLine(
+        "AshMergeSessionThrottleSkipOffline", /*disable_features=*/"");
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    OAuth2Test::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(ash::switches::kShortMergeSessionTimeoutForTest);
+  }
+
+  void SetUpOnMainThread() override {
+    OAuth2Test::SetUpOnMainThread();
+
+    net::EmbeddedTestServer::ServerCertificateConfig cert_config;
+    cert_config.dns_names = {"www.google.com"};
+    https_server_.SetSSLConfig(cert_config);
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &OfflineServiceWorkerMergeSessionTest::HandleRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(https_server_.Start());
+  }
+
+ protected:
+  std::unique_ptr<HttpResponse> HandleRequest(const HttpRequest& request) {
+    auto response = std::make_unique<BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+
+    if (request.relative_url == "/register.html") {
+      response->set_content_type("text/html");
+      response->set_content(R"HTML(
+        <!doctype html>
+        <script>
+          async function registerSw() {
+            const reg = await navigator.serviceWorker.register(
+                '/sw.js', {scope: '/'});
+            await navigator.serviceWorker.ready;
+            if (!reg.active) {
+              throw new Error('SW not active');
+            }
+            return 'READY';
+          }
+        </script>
+      )HTML");
+      return response;
+    }
+
+    if (request.relative_url == "/sw.js") {
+      response->set_content_type("application/javascript");
+      response->AddCustomHeader("Service-Worker-Allowed", "/");
+      response->set_content(R"JS(
+        self.addEventListener('install', (e) => {
+          e.addRoutes([
+            {
+              condition: { urlPattern: { pathname: '/race_doc' } },
+              source: 'race-network-and-fetch-handler',
+            },
+          ]);
+          self.skipWaiting();
+        });
+
+        self.addEventListener('activate', (e) => {
+          e.waitUntil(self.clients.claim());
+        });
+
+        self.addEventListener('fetch', (e) => {
+          if (new URL(e.request.url).pathname !== '/race_doc') {
+            return;
+          }
+          e.respondWith(
+            fetch(e.request).then(
+              () => new Response(`ONLINE|${navigator.onLine}`,
+                                 { headers: { 'Content-Type': 'text/html' } }),
+              () => new Response(`OFFLINE_FALLBACK|${navigator.onLine}`,
+                                 { headers: { 'Content-Type': 'text/html' } })
+            )
+          );
+        });
+      )JS");
+      return response;
+    }
+
+    if (request.relative_url == "/race_doc") {
+      response->set_content_type("text/html");
+      response->set_content("SERVER_ONLINE");
+      return response;
+    }
+
+    return nullptr;
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+IN_PROC_BROWSER_TEST_F(OfflineServiceWorkerMergeSessionTest,
+                       OfflineRaceNetworkRequestNotDelayedByMergeSession) {
+  StartNewUserSession(/*wait_for_merge=*/true,
+                      /*is_under_advanced_protection=*/false);
+
+  BrowserWindowInterface* browser = FindOrCreateVisibleBrowser(GetProfile());
+  content::WebContents* tab =
+      browser->GetTabStripModel()->GetActiveWebContents();
+
+  const GURL register_url =
+      https_server_.GetURL("www.google.com", "/register.html");
+  const GURL scope_url = https_server_.GetURL("www.google.com", "/");
+  const GURL race_doc_url = https_server_.GetURL("www.google.com", "/race_doc");
+
+  // Install and activate the Service Worker while online, then navigate off the
+  // origin and tear down its renderer so the offline navigation launches a
+  // fresh worker process through RendererUpdater::InitializeRenderer().
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser, register_url));
+  ASSERT_EQ("READY", content::EvalJs(tab, "registerSw()"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser, GURL("chrome://version")));
+  {
+    base::test::TestFuture<void> stop_sw;
+    content::StopServiceWorkerForScope(
+        GetProfile()->GetDefaultStoragePartition()->GetServiceWorkerContext(),
+        scope_url, stop_sw.GetCallback());
+    ASSERT_TRUE(stop_sw.Wait());
+  }
+  {
+    content::RenderProcessHost* active_tab_process =
+        tab->GetPrimaryMainFrame()->GetProcess();
+    std::vector<std::unique_ptr<content::RenderProcessHostWatcher>> watchers;
+    for (auto it = content::RenderProcessHost::AllHostsIterator();
+         !it.IsAtEnd(); it.Advance()) {
+      content::RenderProcessHost* host = it.GetCurrentValue();
+      if (host->GetBrowserContext() == GetProfile() &&
+          host != active_tab_process && host->IsInitializedAndNotDead()) {
+        watchers.push_back(std::make_unique<content::RenderProcessHostWatcher>(
+            host, content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT));
+        host->Shutdown(0);
+      }
+    }
+    for (auto& watcher : watchers) {
+      watcher->Wait();
+    }
+  }
+
+  // Transition Shill to offline and re-enter SESSION_RESTORE_IN_PROGRESS so
+  // RendererUpdater attaches a ChromeOSListener to new renderers while
+  // browser-side ShouldDelayUrl() skips the URL as offline.
+  {
+    NetworkOfflineWaiter offline_waiter(content::GetNetworkConnectionTracker());
+    network_portal_detector_.SimulateNoNetwork();
+    offline_waiter.WaitUntilOffline();
+  }
+  ASSERT_TRUE(content::GetNetworkConnectionTracker()->IsOffline());
+
+  SetSessionRestoreStartForTesting(base::Time::Now());
+  SetSessionRestoreState(OAuth2LoginManager::SESSION_RESTORE_IN_PROGRESS);
+  ASSERT_FALSE(merge_session_throttling_utils::ShouldDelayUrl(race_doc_url));
+  ASSERT_TRUE(merge_session_throttling_utils::ShouldDelayRequestForProfile(
+      GetProfile()));
+
+  // Fail network requests for `/race_doc` with ERR_INTERNET_DISCONNECTED since
+  // loopback remains reachable even when Shill reports no networks.
+  content::URLLoaderInterceptor offline_interceptor(base::BindRepeating(
+      [](const GURL& race_url,
+         content::URLLoaderInterceptor::RequestParams* params) -> bool {
+        if (params->url_request.url == race_url) {
+          params->client->OnComplete(network::URLLoaderCompletionStatus(
+              net::ERR_INTERNET_DISCONNECTED));
+          return true;
+        }
+        return false;
+      },
+      race_doc_url));
+
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser, race_doc_url));
+  EXPECT_EQ("OFFLINE_FALLBACK|false",
+            content::EvalJs(tab, "document.body.innerText"));
+
+  content::FetchHistogramsFromChildProcesses();
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  EXPECT_TRUE(
+      histogram_tester
+          .GetAllSamples("Net.URLLoaderThrottleDeferTime.WillStartRequest")
+          .empty());
+
+  // Avoid DCHECK in ~OAuth2LoginManager() due to active observer on shutdown.
+  SetSessionRestoreState(OAuth2LoginManager::SESSION_RESTORE_FAILED);
+}
 
 }  // namespace ash

@@ -5,35 +5,46 @@
 #include "chrome/renderer/ash_merge_session_loader_throttle.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "chrome/renderer/chrome_render_thread_observer.h"
 #include "services/network/public/cpp/resource_request.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "url/gurl.h"
 
-using ::testing::NiceMock;
-using ::testing::Return;
+namespace {
 
-class MockChromeOSListener
+class TestChromeOSListener
     : public ChromeRenderThreadObserver::ChromeOSListener {
  public:
-  MockChromeOSListener(const MockChromeOSListener&) = delete;
-  MockChromeOSListener& operator=(const MockChromeOSListener&) = delete;
+  TestChromeOSListener() = default;
 
-  MOCK_METHOD(bool, IsMergeSessionRunning, (), (const, override));
-  MOCK_METHOD(void,
-              RunWhenMergeSessionFinished,
-              (DelayedCallbackGroup::Callback callback),
-              (override));
-
- protected:
-  MockChromeOSListener() = default;
-  ~MockChromeOSListener() override = default;
+ private:
+  ~TestChromeOSListener() override = default;
 };
+
+class TestThrottleDelegate : public blink::URLLoaderThrottle::Delegate {
+ public:
+  void CancelWithError(int error_code,
+                       std::string_view custom_reason) override {}
+  void Resume() override { resumed_future_.SetValue(); }
+
+  bool WaitForResume() { return resumed_future_.Wait(); }
+  bool resumed() const { return resumed_future_.IsReady(); }
+
+ private:
+  base::test::TestFuture<void> resumed_future_;
+};
+
+}  // namespace
 
 class AshMergeSessionLoaderThrottleTest : public ::testing::Test {
  public:
@@ -46,13 +57,9 @@ class AshMergeSessionLoaderThrottleTest : public ::testing::Test {
 
  protected:
   void SetUp() override {
-    listener_ = base::MakeRefCounted<NiceMock<MockChromeOSListener>>();
+    listener_ = base::MakeRefCounted<TestChromeOSListener>();
     throttler_ = std::make_unique<AshMergeSessionLoaderThrottle>(listener_);
-  }
-
-  void SimulateCookieMintingInProgress() {
-    ON_CALL(*listener_.get(), IsMergeSessionRunning())
-        .WillByDefault(Return(true));
+    throttler_->set_delegate(&delegate_);
   }
 
   network::ResourceRequest CreateGoogleXHRRequest() {
@@ -72,14 +79,14 @@ class AshMergeSessionLoaderThrottleTest : public ::testing::Test {
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;
-  scoped_refptr<MockChromeOSListener> listener_;
+  TestThrottleDelegate delegate_;
+  scoped_refptr<TestChromeOSListener> listener_;
   std::unique_ptr<AshMergeSessionLoaderThrottle> throttler_;
 };
 
 // Requests to a Google subdomain should be throttled until cookie minting is
 // complete.
 TEST_F(AshMergeSessionLoaderThrottleTest, RequestsToGoogleShouldBeThrottled) {
-  SimulateCookieMintingInProgress();
   network::ResourceRequest url_request = CreateGoogleXHRRequest();
   bool will_be_throttled = false;
   throttler_->WillStartRequest(&url_request, &will_be_throttled);
@@ -90,7 +97,6 @@ TEST_F(AshMergeSessionLoaderThrottleTest, RequestsToGoogleShouldBeThrottled) {
 // minting is in progress.
 TEST_F(AshMergeSessionLoaderThrottleTest,
        RequestsToNonGoogleResourcesShouldNotBeThrottled) {
-  SimulateCookieMintingInProgress();
   network::ResourceRequest url_request = CreateNonGoogleXHRRequest();
 
   // `will_be_throttled` is `false` here and should remain `false` after
@@ -100,4 +106,65 @@ TEST_F(AshMergeSessionLoaderThrottleTest,
   bool will_be_throttled = false;
   throttler_->WillStartRequest(&url_request, &will_be_throttled);
   EXPECT_FALSE(will_be_throttled);
+}
+
+// Offline requests to Google should not be throttled even when cookie minting
+// is in progress, and throttling should resume if connectivity returns.
+TEST_F(AshMergeSessionLoaderThrottleTest,
+       OfflineRequestsToGoogleShouldNotBeThrottled) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kAshMergeSessionThrottleSkipOffline};
+
+  listener_->SetOnline(false);
+
+  network::ResourceRequest url_request = CreateGoogleXHRRequest();
+  bool will_be_throttled = false;
+  throttler_->WillStartRequest(&url_request, &will_be_throttled);
+  EXPECT_FALSE(will_be_throttled);
+
+  listener_->SetOnline(true);
+  throttler_->WillStartRequest(&url_request, &will_be_throttled);
+  EXPECT_TRUE(will_be_throttled);
+}
+
+// Transitioning offline while a Google request is already deferred should
+// resume it immediately rather than waiting for the 20s timeout.
+TEST_F(AshMergeSessionLoaderThrottleTest,
+       OfflineTransitionResumesAlreadyDeferredRequest) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kAshMergeSessionThrottleSkipOffline};
+
+  network::ResourceRequest url_request = CreateGoogleXHRRequest();
+  bool will_be_throttled = false;
+  throttler_->WillStartRequest(&url_request, &will_be_throttled);
+  EXPECT_TRUE(will_be_throttled);
+  EXPECT_FALSE(delegate_.resumed());
+
+  listener_->SetOnline(false);
+  EXPECT_TRUE(delegate_.WaitForResume());
+}
+
+// Disabling the feature keeps offline Google XHR requests throttled and
+// prevents offline transitions from resuming already-deferred requests early.
+TEST_F(AshMergeSessionLoaderThrottleTest,
+       OfflineRequestsStillThrottledWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kAshMergeSessionThrottleSkipOffline);
+
+  listener_->SetOnline(false);
+
+  network::ResourceRequest url_request = CreateGoogleXHRRequest();
+  bool will_be_throttled = false;
+  throttler_->WillStartRequest(&url_request, &will_be_throttled);
+  EXPECT_TRUE(will_be_throttled);
+
+  listener_->SetOnline(false);
+
+  // Flush any tasks that SetOnline(false) would have posted if enabled.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(delegate_.resumed());
 }

@@ -52,7 +52,8 @@ class ChromeRenderThreadObserver : public content::RenderThreadObserver,
    public:
     static scoped_refptr<ChromeOSListener> Create(
         mojo::PendingReceiver<chrome::mojom::ChromeOSListener>
-            chromeos_listener_receiver);
+            chromeos_listener_receiver,
+        bool is_online = true);
 
     ChromeOSListener(const ChromeOSListener&) = delete;
     ChromeOSListener& operator=(const ChromeOSListener&) = delete;
@@ -61,17 +62,25 @@ class ChromeRenderThreadObserver : public content::RenderThreadObserver,
     // Virtual for testing.
     virtual bool IsMergeSessionRunning() const;
 
-    // Run |callback| on the calling sequence when the merge session has
-    // finished (or timed out).
+    // Updates online state from RenderThreadImpl::OnNetworkConnectionChanged.
+    // Safe to call from any thread. Ignored when transitioning offline with
+    // `kAshMergeSessionThrottleSkipOffline` disabled; otherwise transitioning
+    // offline immediately resumes any already-deferred callbacks.
+    void SetOnline(bool is_online);
+
+    // If the merge session is running and the renderer is online, queues
+    // |callback| to run on the calling sequence when the merge session finishes
+    // (or times out, or the renderer goes offline) and returns true. Otherwise
+    // returns false without queueing |callback|.
     // Virtual for testing.
-    virtual void RunWhenMergeSessionFinished(
+    virtual bool MaybeRunWhenMergeSessionFinished(
         DelayedCallbackGroup::Callback callback);
 
    protected:
     // chrome::mojom::ChromeOSListener:
     void MergeSessionComplete() override;
 
-    ChromeOSListener();
+    explicit ChromeOSListener(bool is_online = true);
     ~ChromeOSListener() override;
 
    private:
@@ -82,6 +91,7 @@ class ChromeRenderThreadObserver : public content::RenderThreadObserver,
 
     scoped_refptr<DelayedCallbackGroup> session_merged_callbacks_;
     bool merge_session_running_ GUARDED_BY(lock_);
+    bool is_online_ GUARDED_BY(lock_);
     mutable base::Lock lock_;
     mojo::Receiver<chrome::mojom::ChromeOSListener> receiver_{this};
   };
@@ -112,6 +122,8 @@ class ChromeRenderThreadObserver : public content::RenderThreadObserver,
   scoped_refptr<ChromeOSListener> chromeos_listener() const {
     return chromeos_listener_;
   }
+  // Called on the renderer main thread when network online state changes.
+  void SetOnline(bool is_online);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   content_settings::mojom::ContentSettingsManager* content_settings_manager() {
@@ -164,6 +176,13 @@ class ChromeRenderThreadObserver : public content::RenderThreadObserver,
   // Only set if the ChromeOS merge session was running when the renderer
   // was started.
   scoped_refptr<ChromeOSListener> chromeos_listener_;
+  // Latest network online state. Accessed only on the renderer main thread
+  // (by SetOnline() and SetInitialConfiguration()), so no lock is needed;
+  // cross-thread state lives on `ChromeOSListener::is_online_` under
+  // `ChromeOSListener::lock_`. Stored here so SetInitialConfiguration()
+  // observes offline state even if OnNetworkConnectionChanged() arrived
+  // before the listener was created.
+  bool is_online_ = true;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
