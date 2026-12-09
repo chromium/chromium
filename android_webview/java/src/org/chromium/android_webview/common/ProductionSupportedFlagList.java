@@ -443,6 +443,9 @@ public final class ProductionSupportedFlagList {
                 "When enabled, parser won't try to match other attributes if any of the negative"
                         + " patterns matched."),
         Flag.baseFeature(
+                NetFeatures.AVOID_DLOPEN_FOR_NETWORK_BLOCKED_REASON,
+                "Calls android_getnetworkblockedreason via weak linking instead of dlopen/dlsym."),
+        Flag.baseFeature(
                 NetFeatures.AVOID_ENTRY_CREATION_FOR_NO_STORE,
                 "Avoid creating net cache entries for transactions that are most likely no-store."),
         Flag.baseFeature("AvoidScheduleWorkDuringNativeEventProcessing"),

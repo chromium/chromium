@@ -1062,6 +1062,13 @@ NET_EXPORT BASE_DECLARE_FEATURE(kPermitTcpSocketPoolConnectBackupJobs);
 // permission.
 NET_EXPORT BASE_DECLARE_FEATURE(kLocalNetworkPermissionCheck);
 
+#if BUILDFLAG(IS_ANDROID)
+// If enabled, calls `android_getnetworkblockedreason()` via NDK weak-symbol
+// linking gated by `__builtin_available(android 37, *)` instead of
+// `dlopen()`/`dlsym()` to avoid dynamic linker lock contention during startup.
+NET_EXPORT BASE_DECLARE_FEATURE(kAvoidDlopenForNetworkBlockedReason);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // If enabled, QuicCryptoClientConfigOwner will ignore memory pressure events
 // for all network isolation partitions.
 NET_EXPORT BASE_DECLARE_FEATURE(kIgnoreQuicCryptoConfigMemoryPressure);

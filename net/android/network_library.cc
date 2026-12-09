@@ -4,6 +4,7 @@
 
 #include "net/android/network_library.h"
 
+#include <android/multinetwork.h>
 #include <dlfcn.h>
 
 #include <string>
@@ -19,6 +20,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/native_library.h"
+#include "base/scoped_clear_last_error.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
@@ -405,9 +407,41 @@ AndroidGetNetworkBlockedReason GetAndroidGetNetworkBlockedReason() {
       dlsym(dl, "android_getnetworkblockedreason"));
 }
 
+NetworkBlockedReason GetNetworkBlockedReasonWithWeakSymbol(int fd) {
+  if (__builtin_available(android 37, *)) {
+    if (!base::FeatureList::IsEnabled(features::kLocalNetworkPermissionCheck)) {
+      return NetworkBlockedReason::kNone;
+    }
+#if __ANDROID_API__ < 37
+    // Preview/canary OS images (`codename != "REL"`) make
+    // `__builtin_available()` return true even before `libandroid.so` exports
+    // this symbol. Guarded by `__ANDROID_API__ < 37` because on API 37+
+    // (e.g., `riscv64`) the symbol is strongly linked and a null check fails
+    // `-Waddress`.
+    if (&android_getnetworkblockedreason == nullptr) {
+      return NetworkBlockedReason::kNone;
+    }
+#endif
+    if (android_getnetworkblockedreason(fd) ==
+        ANDROID_NETWORK_BLOCKED_REASON_LNP) {
+      return NetworkBlockedReason::kLnp;
+    }
+  }
+  return NetworkBlockedReason::kNone;
+}
+
 }  // namespace
 
 NetworkBlockedReason GetNetworkBlockedReason(int fd) {
+  // Callers (such as `TCPSocketPosix`) inspect `errno` after
+  // `MapConnectError()` returns, so preserve `errno` across
+  // `base::FeatureList::IsEnabled()` (which may invoke trial observers),
+  // `__builtin_available()`, and the NDK / `dlopen()` calls.
+  base::ScopedClearLastError scoped_clear_last_error;
+  if (base::FeatureList::IsEnabled(
+          features::kAvoidDlopenForNetworkBlockedReason)) {
+    return GetNetworkBlockedReasonWithWeakSymbol(fd);
+  }
   static AndroidGetNetworkBlockedReason get_network_blocked_reason =
       GetAndroidGetNetworkBlockedReason();
   if (!base::FeatureList::IsEnabled(features::kLocalNetworkPermissionCheck)) {

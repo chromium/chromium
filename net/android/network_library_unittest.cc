@@ -4,16 +4,23 @@
 
 #include "net/android/network_library.h"
 
+#include <errno.h>
+
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "base/android/android_info.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "net/android/network_change_notifier_factory_android.h"
+#include "net/base/address_family.h"
+#include "net/base/features.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_source.h"
+#include "net/socket/socket_descriptor.h"
 #include "net/socket/tcp_socket.h"
 #include "net/socket/udp_socket.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -184,6 +191,71 @@ TEST(NetworkLibraryTest, GetEchMode_InvalidHostname) {
   // when given hostnames with a leading dot, returning kOpportunistic instead.
   EXPECT_EQ(EchMode::kOpportunistic, GetEchMode(".example.com"));
   EXPECT_EQ(EchMode::kOpportunistic, GetEchMode("."));
+}
+
+TEST(NetworkLibraryTest, GetNetworkBlockedReason_WeakSymbolPath) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kAvoidDlopenForNetworkBlockedReason);
+  base::test::TaskEnvironment task_environment;
+
+  std::unique_ptr<TCPSocket> socket =
+      TCPSocket::Create(nullptr, nullptr, NetLogSource());
+  ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
+
+  errno = EINPROGRESS;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
+  EXPECT_EQ(EINPROGRESS, errno);
+
+  errno = EPERM;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(kInvalidSocket));
+  EXPECT_EQ(EPERM, errno);
+}
+
+TEST(NetworkLibraryTest, GetNetworkBlockedReason_LegacyDlopenPath) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAvoidDlopenForNetworkBlockedReason);
+  base::test::TaskEnvironment task_environment;
+
+  std::unique_ptr<TCPSocket> socket =
+      TCPSocket::Create(nullptr, nullptr, NetLogSource());
+  ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
+
+  errno = EINPROGRESS;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
+  EXPECT_EQ(EINPROGRESS, errno);
+
+  errno = EPERM;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(kInvalidSocket));
+  EXPECT_EQ(EPERM, errno);
+}
+
+TEST(NetworkLibraryTest,
+     GetNetworkBlockedReason_LocalNetworkPermissionCheckDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAvoidDlopenForNetworkBlockedReason},
+      /*disabled_features=*/{features::kLocalNetworkPermissionCheck});
+  base::test::TaskEnvironment task_environment;
+
+  std::unique_ptr<TCPSocket> socket =
+      TCPSocket::Create(nullptr, nullptr, NetLogSource());
+  ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
+
+  errno = EINPROGRESS;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
+  EXPECT_EQ(EINPROGRESS, errno);
+
+  errno = EPERM;
+  EXPECT_EQ(NetworkBlockedReason::kNone,
+            GetNetworkBlockedReason(kInvalidSocket));
+  EXPECT_EQ(EPERM, errno);
 }
 
 }  // namespace net::android
