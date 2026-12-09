@@ -12,7 +12,6 @@
 #include <string>
 
 #include "ash/public/cpp/ash_web_view.h"
-#include "ash/webui/eche_app_ui/accessibility_provider.h"
 #include "ash/webui/eche_app_ui/apps_launch_info_provider.h"
 #include "ash/webui/eche_app_ui/eche_feature_status_provider.h"
 #include "ash/webui/eche_app_ui/eche_notification_click_handler.h"
@@ -54,6 +53,8 @@ class SecureChannelClient;
 
 namespace eche_app {
 
+class AccessibilityProvider;
+class AccessibilityProviderProxy;
 class AppsLaunchInfoProvider;
 class EcheAppNotificationController;
 class EcheConnector;
