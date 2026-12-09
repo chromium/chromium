@@ -49,7 +49,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) P2PSocketTcpBase : public P2PSocket {
 
   // Returns the canonical hostname of `remote_address`, or its non-empty
   // `ip_address` if there is no hostname, with the port of `ip_address`.
-  // Returns `std::nullopt` for non-compliant hostnames or disallowed ports.
+  // Returns `std::nullopt` for non-compliant hostnames, hostnames that are
+  // changed by canonicalization other than by lowercasing, IP literal
+  // hostnames that do not match `ip_address`, or disallowed ports.
   static std::optional<net::HostPortPair> GetAllowedDestination(
       const P2PHostAndIPEndPoint& remote_address);
 

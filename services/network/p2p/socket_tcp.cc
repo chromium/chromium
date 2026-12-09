@@ -16,6 +16,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/numerics/byte_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "components/webrtc/fake_ssl_client_socket.h"
 #include "net/base/io_buffer.h"
@@ -104,12 +105,24 @@ std::optional<net::HostPortPair> P2PSocketTcpBase::GetAllowedDestination(
   if (host_info.IsIPAddress()) {
     const net::IPEndPoint endpoint(net::IPAddress(host_info.AddressSpan()),
                                    port);
+    // Reject IP literals that the renderer could not resolve, or resolved
+    // differently to `ip_address`.
+    if (endpoint.address() != remote_address.ip_address.address()) {
+      return std::nullopt;
+    }
     if (!net::IsPortAllowedForIpEndpoint(endpoint)) {
       return std::nullopt;
     }
     return net::HostPortPair::FromIPEndPoint(endpoint);
   }
 
+  // Reject hostnames that change on going through canonicalization e.g. by
+  // percent-decoding or IDNA mapping (except a case change). These fail to
+  // resolve in the renderer, which then connects by hostname without an LNA
+  // check.
+  if (canonical_host != base::ToLowerASCII(remote_address.hostname)) {
+    return std::nullopt;
+  }
   if (host_info.family != url::CanonHostInfo::NEUTRAL ||
       !net::IsCanonicalizedHostCompliant(canonical_host)) {
     // Hostname could not be canonicalized or was not RFC 1738 compliant.

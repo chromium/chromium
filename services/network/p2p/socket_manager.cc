@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "net/base/address_family.h"
@@ -130,7 +131,7 @@ class P2PSocketManager::DnsRequest {
                DoneCallback done_callback) {
     DCHECK(!done_callback.is_null());
 
-    host_name_ = host_name;
+    host_name_ = base::ToLowerASCII(host_name);
     done_callback_ = std::move(done_callback);
 
     // Return an error if it's an empty string.

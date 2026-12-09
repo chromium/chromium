@@ -622,6 +622,29 @@ TEST_F(P2PSocketManagerTest, DestructorHandlesReentrantDnsFailure) {
   EXPECT_EQ(resolver_ptr->pending_count(), 0u);
 }
 
+// Hostnames are lowercased before resolution, since the host resolver rejects
+// mixed-case hostnames.
+TEST_F(P2PSocketManagerTest, GetHostAddressLowercasesHostname) {
+  auto host_resolver = std::make_unique<net::MockHostResolver>();
+  host_resolver->rules()->AddRule("foo.test.", kTestIpAddress1);
+  // Only matched if the hostname is not lowercased.
+  host_resolver->rules()->AddRule("FOO.Test.", kTestIpAddress2);
+  SetUpSocketManager(std::move(host_resolver));
+
+  base::RunLoop run_loop;
+  net::IPAddressList result;
+  socket_manager_remote_->GetHostAddress(
+      "FOO.Test", /*address_family=*/std::nullopt, /*enable_mdns=*/false,
+      base::BindLambdaForTesting([&](const net::IPAddressList& addresses) {
+        result = addresses;
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+
+  EXPECT_THAT(result,
+              testing::ElementsAre(ParseAddress(kTestIpAddress1, 0).address()));
+}
+
 TEST_F(P2PSocketManagerTest, MaxSimultaneousDnsRequests) {
   auto resolver = std::make_unique<ReentrantFailingHostResolver>();
   ReentrantFailingHostResolver* resolver_ptr = resolver.get();
