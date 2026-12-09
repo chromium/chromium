@@ -23,6 +23,7 @@
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/search_engines/template_url.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -202,6 +203,25 @@ void LensComposeboxHandler::CanShowNextboxAnimation(
 
 void LensComposeboxHandler::RecordNextboxAnimationImpression(bool shown) {
   // No-op for Lens composebox.
+}
+
+void LensComposeboxHandler::SetPopupSelection(
+    searchbox::mojom::OmniboxPopupSelectionPtr selection) {
+  mojo::ReportBadMessage("Popup selection not supported in lens composebox");
+}
+
+void LensComposeboxHandler::OpenPopupSelection(
+    uint32_t result_sequence_id,
+    searchbox::mojom::OmniboxPopupSelectionPtr selection,
+    searchbox::mojom::ActionModifiersPtr modifiers) {
+  mojo::ReportBadMessage("Popup selection not supported in lens composebox");
+}
+
+void LensComposeboxHandler::OpenPopupSelectionWithDisposition(
+    uint32_t result_sequence_id,
+    searchbox::mojom::OmniboxPopupSelectionPtr selection,
+    ui::mojom::WindowOpenDisposition disposition) {
+  mojo::ReportBadMessage("Popup selection not supported in lens composebox");
 }
 
 void LensComposeboxHandler::DeleteAutocompleteMatch(uint8_t line,

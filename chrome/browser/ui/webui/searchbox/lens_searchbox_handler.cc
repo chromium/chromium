@@ -16,6 +16,7 @@
 #include "components/omnibox/browser/vector_icons.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -173,6 +174,25 @@ void LensSearchboxHandler::SetThumbnail(const std::string& thumbnail_url,
 
 void LensSearchboxHandler::OnThumbnailRemoved() {
   client()->OnThumbnailRemoved();
+}
+
+void LensSearchboxHandler::SetPopupSelection(
+    searchbox::mojom::OmniboxPopupSelectionPtr selection) {
+  mojo::ReportBadMessage("Popup selection not supported in lens searchbox");
+}
+
+void LensSearchboxHandler::OpenPopupSelection(
+    uint32_t result_sequence_id,
+    searchbox::mojom::OmniboxPopupSelectionPtr selection,
+    searchbox::mojom::ActionModifiersPtr modifiers) {
+  mojo::ReportBadMessage("Popup selection not supported in lens searchbox");
+}
+
+void LensSearchboxHandler::OpenPopupSelectionWithDisposition(
+    uint32_t result_sequence_id,
+    searchbox::mojom::OmniboxPopupSelectionPtr selection,
+    ui::mojom::WindowOpenDisposition disposition) {
+  mojo::ReportBadMessage("Popup selection not supported in lens searchbox");
 }
 
 void LensSearchboxHandler::OnAutocompleteStopTimerTriggered(

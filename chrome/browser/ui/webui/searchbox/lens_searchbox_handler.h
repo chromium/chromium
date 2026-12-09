@@ -41,6 +41,16 @@ class LensSearchboxHandler : public SearchboxHandler {
                          const std::string& keyword,
                          searchbox::mojom::InputMethod input_method) override;
   void DeleteAutocompleteMatch(uint8_t line, const GURL& url) override {}
+  void SetPopupSelection(
+      searchbox::mojom::OmniboxPopupSelectionPtr selection) override;
+  void OpenPopupSelection(
+      uint32_t result_sequence_id,
+      searchbox::mojom::OmniboxPopupSelectionPtr selection,
+      searchbox::mojom::ActionModifiersPtr modifiers) override;
+  void OpenPopupSelectionWithDisposition(
+      uint32_t result_sequence_id,
+      searchbox::mojom::OmniboxPopupSelectionPtr selection,
+      ui::mojom::WindowOpenDisposition disposition) override;
   void ExecuteAction(uint8_t line,
                      uint8_t action_index,
                      const GURL& url,

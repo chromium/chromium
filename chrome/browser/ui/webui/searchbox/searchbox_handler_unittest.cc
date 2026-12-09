@@ -88,6 +88,8 @@
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/common/extension_features.h"
 #include "lens_searchbox_handler.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "realbox_handler.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1684,6 +1686,80 @@ TEST_F(LensSearchboxHandlerTest, Lens_AutocompleteController_Start) {
 
     EXPECT_EQ(svg_name, search_icon);
   }
+}
+
+TEST_F(LensSearchboxHandlerTest, PopupSelectionReportsBadMessageAndDoesNotDelete) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      omnibox::kWebUISearchboxWithoutModelController);
+
+  auto run_and_verify_rejected =
+      [&](base::OnceCallback<void(searchbox::mojom::PageHandler*, uint32_t)>
+              call) {
+        mojo::Remote<searchbox::mojom::PageHandler> remote;
+        testing::NiceMock<MockSearchboxPage> mock_page;
+        auto handler = std::make_unique<LensSearchboxHandlerPublic>(
+            remote.BindNewPipeAndPassReceiver(), mock_page.BindAndGetRemote(),
+            profile(), /*web_contents=*/nullptr, lens_searchbox_client_.get());
+
+        auto provider = base::MakeRefCounted<FakeAutocompleteProvider>(
+            AutocompleteProvider::Type::kSearch);
+        AutocompleteMatch match(provider.get(), 1000, /*deletable=*/true,
+                                omnibox::AutocompleteMatchType::kSearchHistory);
+        match.destination_url = GURL("https://www.google.com/search?q=sample");
+        match.contents = u"sample";
+        match.fill_into_edit = u"sample";
+        match.actions.push_back(
+            base::MakeRefCounted<TabSwitchAction>(match.destination_url));
+        ASSERT_TRUE(match.SupportsDeletion());
+        provider->matches_.push_back(match);
+
+        auto fake_controller =
+            std::make_unique<FakeAutocompleteController>(&task_environment_);
+        fake_controller->providers_.push_back(provider);
+        fake_controller->internal_result_.AppendMatches({match});
+        fake_controller->published_result_.AppendMatches({match});
+        const uint32_t seq_id = fake_controller->result().sequence_id();
+        handler->autocomplete_controller_observation_.Reset();
+        handler->SetAutocompleteControllerForTesting(std::move(fake_controller));
+
+        mojo::test::BadMessageObserver bad_message_observer;
+        std::move(call).Run(remote.get(), seq_id);
+        EXPECT_FALSE(bad_message_observer.WaitForBadMessage().empty());
+        EXPECT_EQ(provider->matches_.size(), 1u);
+        EXPECT_EQ(
+            handler->omnibox_controller()->edit_model()->GetPopupSelection(),
+            OmniboxPopupSelection(OmniboxPopupSelection::kNoMatch));
+      };
+
+  run_and_verify_rejected(base::BindOnce(
+      [](searchbox::mojom::PageHandler* handler, uint32_t) {
+        handler->SetPopupSelection(searchbox::mojom::OmniboxPopupSelection::New(
+            0,
+            searchbox::mojom::SelectionLineState::
+                kFocusedButtonRemoveSuggestion,
+            0));
+      }));
+  run_and_verify_rejected(base::BindOnce(
+      [](searchbox::mojom::PageHandler* handler, uint32_t seq_id) {
+        handler->OpenPopupSelection(
+            seq_id,
+            searchbox::mojom::OmniboxPopupSelection::New(
+                0,
+                searchbox::mojom::SelectionLineState::
+                    kFocusedButtonRemoveSuggestion,
+                0),
+            searchbox::mojom::ActionModifiers::New());
+      }));
+  run_and_verify_rejected(base::BindOnce(
+      [](searchbox::mojom::PageHandler* handler, uint32_t seq_id) {
+        handler->OpenPopupSelectionWithDisposition(
+            seq_id,
+            searchbox::mojom::OmniboxPopupSelection::New(
+                0, searchbox::mojom::SelectionLineState::kFocusedButtonAction,
+                0),
+            ui::mojom::WindowOpenDisposition::kCurrentTab);
+      }));
 }
 
 // WebuiOmniboxHandler is dedicated to the desktop Omnibox Popup and out of

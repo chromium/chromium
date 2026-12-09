@@ -309,6 +309,8 @@ source_set("unit_tests") {
       "//components/omnibox/common:features",
       "//components/permissions:permission_prompt_observer",
       "//components/variations",
+      "//mojo/public/cpp/bindings",
+      "//mojo/public/cpp/test_support:test_utils",
       "//ui/webui/resources/cr_components/composebox:mojo_bindings",
     ]
 
