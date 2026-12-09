@@ -1397,6 +1397,18 @@ ci.thin_tester(
             "win11-any",
             "arm64",
         ],
+        per_test_modifications = {
+            "updater_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 3,
+                ),
+            ),
+            "updater_tests_system": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 4,
+                ),
+            ),
+        },
     ),
     ssd = None,
     console_view_entry = consoles.console_view_entry(
