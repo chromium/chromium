@@ -4,7 +4,6 @@
 
 import contextlib
 import io
-import json
 import logging
 import optparse
 import textwrap
@@ -209,21 +208,6 @@ class RebaselineCLTest(BaseTestCase, LoggingTestCase):
                 build,
                 WebTestResults.from_json(
                     self.raw_web_test_results, step_name='blink_web_tests'
-                ),
-            )
-            self.tool.results_fetcher.set_retry_sumary_json(
-                build,
-                json.dumps(
-                    {
-                        'failures': [
-                            'one/flaky-fail.html',
-                            'one/missing.html',
-                            'one/slow-fail.html',
-                            'one/text-fail.html',
-                            'two/image-fail.html',
-                        ],
-                        'ignored': [],
-                    }
                 ),
             )
 
@@ -758,19 +742,23 @@ class RebaselineCLTest(BaseTestCase, LoggingTestCase):
             ]
         )
 
-    def test_execute_with_test_that_fails_on_retry(self):
-        # In this example, one test failed both with and without the patch
-        # in the try job, so it is not rebaselined.
+    def _exonerate_tests_everywhere(self, tests):
         for build in self.builds:
-            self.tool.results_fetcher.set_retry_sumary_json(
-                build,
-                json.dumps(
-                    {
-                        'failures': ['one/text-fail.html'],
-                        'ignored': ['two/image-fail.html'],
-                    }
-                ),
+            self.tool.results_fetcher.set_exonerated_tests(
+                build, 'blink_web_tests', tests
             )
+
+    def test_execute_with_exonerated_tests(self):
+        # In this example, the try builds exonerated some tests (e.g., they
+        # also failed without the patch), so they are not rebaselined.
+        self._exonerate_tests_everywhere(
+            [
+                'one/flaky-fail.html',
+                'one/missing.html',
+                'one/slow-fail.html',
+                'two/image-fail.html',
+            ]
+        )
         exit_code = self.command.execute(self.command_options(), [], self.tool)
         self.assertEqual(exit_code, 0)
         self.assertLog(
@@ -785,32 +773,21 @@ class RebaselineCLTest(BaseTestCase, LoggingTestCase):
             ]
         )
 
-    def test_execute_with_no_retry_summary_downloaded(self):
-        # In this example, the retry summary could not be downloaded, so
-        # a warning is printed and all tests are rebaselined.
-        self.tool.results_fetcher.set_retry_sumary_json(
-            Build('MOCK Try Win', 5000, 'Build-1'), None
+    def test_execute_with_explicit_tests_ignores_exonerations(self):
+        # Explicitly requested tests are rebaselined even if exonerated.
+        self._exonerate_tests_everywhere(['one/text-fail.html'])
+        exit_code = self.command.execute(
+            self.command_options(), ['one/text-fail.html'], self.tool
         )
-        exit_code = self.command.execute(self.command_options(), [], self.tool)
         self.assertEqual(exit_code, 0)
         self.assertLog(
             [
                 'INFO: Fetching status for 4 builds from https://crrev.com/c/1234.\n',
                 'INFO: All builds finished.\n',
                 'INFO: Fetching test results for 4 suites.\n',
-                'WARNING: No retry summary available for '
-                '("MOCK Try Win" build 5000, "blink_web_tests").\n',
-                'INFO: Rebaselining 5 tests.\n',
-                "INFO: Copied baselines for 'one/flaky-fail.html' (wav) (1/5)\n",
-                "INFO: Copied baselines for 'one/missing.html' (png) (2/5)\n",
-                "INFO: Copied baselines for 'one/slow-fail.html' (txt) (3/5)\n",
-                "INFO: Copied baselines for 'one/text-fail.html' (txt) (4/5)\n",
-                "INFO: Copied baselines for 'two/image-fail.html' (png) (5/5)\n",
-                "INFO: Downloaded baselines for 'one/flaky-fail.html' (1/5)\n",
-                "INFO: Downloaded baselines for 'one/missing.html' (2/5)\n",
-                "INFO: Downloaded baselines for 'one/slow-fail.html' (3/5)\n",
-                "INFO: Downloaded baselines for 'one/text-fail.html' (4/5)\n",
-                "INFO: Downloaded baselines for 'two/image-fail.html' (5/5)\n",
+                'INFO: Rebaselining 1 test.\n',
+                "INFO: Copied baselines for 'one/text-fail.html' (txt) (1/1)\n",
+                "INFO: Downloaded baselines for 'one/text-fail.html' (1/1)\n",
                 'INFO: Staging 0 baselines with git.\n',
             ]
         )

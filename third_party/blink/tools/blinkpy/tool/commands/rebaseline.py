@@ -379,6 +379,8 @@ class AbstractParallelRebaselineCommand(AbstractRebaseliningCommand):
         self._total_commands = self._completed_commands = 0
         self._rebaseline_failures = {}
         self._clobber_os_version = False
+        # Whether to fetch only failures not exonerated by ResultDB.
+        self._exclude_exonerated = False
 
     def _release_builders(self):
         """Returns a list of builder names for continuous release builders.
@@ -819,7 +821,11 @@ class AbstractParallelRebaselineCommand(AbstractRebaseliningCommand):
 
     @memoized
     def _result_for_test(self, test, build, step_name):
-        results = self._tool.results_fetcher.gather_results(build, step_name)
+        # Pass every argument positionally so that this call shares
+        # `gather_results()`'s memoized results with other callers.
+        results = self._tool.results_fetcher.gather_results(
+            build, step_name, self._exclude_exonerated
+        )
         if not results:
             _log.debug('No results found for build %s', build)
             return None

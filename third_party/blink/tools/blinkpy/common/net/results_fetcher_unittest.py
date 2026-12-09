@@ -44,26 +44,6 @@ class BuilderTest(LoggingTestCase):
         self.set_logging_level(logging.DEBUG)
         self.fetcher = TestResultsFetcher.from_host(MockHost())
 
-    def test_get_full_builder_url(self):
-        self.assertEqual(
-            self.fetcher.get_full_builder_url(
-                'https://storage.googleapis.com', 'foo bar'
-            ),
-            'https://storage.googleapis.com/foo_bar',
-        )
-        self.assertEqual(
-            self.fetcher.get_full_builder_url(
-                'https://storage.googleapis.com', 'foo.bar'
-            ),
-            'https://storage.googleapis.com/foo_bar',
-        )
-        self.assertEqual(
-            self.fetcher.get_full_builder_url(
-                'https://storage.googleapis.com', 'foo(bar)'
-            ),
-            'https://storage.googleapis.com/foo_bar_',
-        )
-
     def test_gather_results(self):
         self.fetcher.web.append_prpc_response(
             {

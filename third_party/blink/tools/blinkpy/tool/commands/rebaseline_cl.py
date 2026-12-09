@@ -9,7 +9,6 @@ import itertools
 import json
 import logging
 import optparse
-import re
 from concurrent.futures import Executor
 from typing import Collection, List, MutableMapping, Optional
 
@@ -174,6 +173,10 @@ class RebaselineCL(AbstractParallelRebaselineCommand):
             return 1
 
         self._builders = options.builders
+        # When tests aren't explicitly requested, skip failures that ResultDB
+        # exonerated. A try build exonerates tests that also fail without the
+        # patch or are known to be flaky, so the CL didn't cause them.
+        self._exclude_exonerated = not (args or options.test_name_file)
 
         build_resolver = BuildResolver(
             self._tool.web,
@@ -319,7 +322,9 @@ class RebaselineCL(AbstractParallelRebaselineCommand):
         )
         map_fn = self._io_pool.map if self._io_pool else map
         for results in map_fn(
-            lambda build_step: results_fetcher.gather_results(*build_step),
+            lambda build_step: results_fetcher.gather_results(
+                *build_step, self._exclude_exonerated
+            ),
             build_steps_to_fetch,
         ):
             results_by_suite[results.step_name()][results.build] = results
@@ -448,49 +453,11 @@ class RebaselineCL(AbstractParallelRebaselineCommand):
             A sorted list of tests to rebaseline for this build.
         """
         unexpected_results = web_test_results.didnt_run_as_expected_results()
-        tests = sorted(
+        return sorted(
             r.test_name()
             for r in unexpected_results
             if r.is_missing_baseline() or r.has_mismatch()
         )
-        if not tests:
-            # no need to fetch retry summary in this case
-            return []
-
-        test_suite = re.sub('\s*\(.*\)$', '', web_test_results.step_name())
-        new_failures = self._fetch_tests_with_new_failures(
-            web_test_results.build, test_suite
-        )
-        if new_failures is None:
-            _log.warning(
-                'No retry summary available for (%s, "%s").',
-                web_test_results.build,
-                test_suite,
-            )
-        else:
-            tests = [t for t in tests if t in new_failures]
-        return tests
-
-    def _fetch_tests_with_new_failures(self, build, test_suite):
-        """For a given test suite in the try job, lists tests that only failed
-        with the patch.
-
-        If a test failed only with the patch but not without, then that
-        indicates that the failure is actually related to the patch and
-        is not failing at HEAD.
-
-        If the list of new failures could not be obtained, this returns None.
-        """
-        results_fetcher = self._tool.results_fetcher
-        content = results_fetcher.fetch_retry_summary_json(build, test_suite)
-        if content is None:
-            return None
-        try:
-            retry_summary = json.loads(content)
-            return set(retry_summary['failures'])
-        except (ValueError, KeyError):
-            _log.warning('Unexpected retry summary content:\n%s', content)
-            return None
 
     def fill_in_missing_results(
         self,

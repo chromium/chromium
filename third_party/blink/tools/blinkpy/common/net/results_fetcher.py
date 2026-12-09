@@ -40,17 +40,11 @@ from blinkpy.web_tests.builder_list import BuilderList  # noqa: F401
 
 _log = logging.getLogger(__name__)
 
-RESULTS_SUMMARY_URL_BASE = (
-    'https://storage.googleapis.com/chromium-layout-test-archives'
-)
-
 
 class TestResultsFetcher:
     """This class represents an interface to test results for particular builds.
 
-    This includes fetching web test results from Google Storage;
-    for more information about the web test result format, see:
-        https://www.chromium.org/developers/the-json-test-results-format
+    Web test results and artifacts are fetched from ResultDB.
     """
 
     # Matches either:
@@ -145,38 +139,6 @@ class TestResultsFetcher:
                 continue
             artifacts_by_run[test_run_match[0]].append(artifact)
         return artifacts_by_run
-
-    def get_full_builder_url(self, url_base: str, builder_name: str) -> str:
-        """Returns the URL for the given builder's directory in Google Storage.
-
-        Each builder has a directory in the GS bucket, and the directory
-        name is the builder name transformed to be more URL-friendly by
-        replacing all spaces, periods and parentheses with underscores.
-        """
-        return '%s/%s' % (url_base, re.sub('[ .()]', '_', builder_name))
-
-    @memoized
-    def fetch_retry_summary_json(self, build, test_suite):
-        """Fetches and returns the text of the archived *test_results_summary.json file.
-
-        This file is expected to contain the results of retrying web tests
-        with and without a patch in a try job. It includes lists of tests
-        that failed only with the patch ("failures"), and tests that failed
-        both with and without ("ignored").
-        """
-        url_base = self.get_full_builder_url(
-            RESULTS_SUMMARY_URL_BASE, build.builder_name
-        )
-        url_base = '%s/%s' % (url_base, build.build_number)
-        # NOTE(crbug.com/1082907): We used to fetch retry_with_patch_summary.json from
-        # test-results.appspot.com. The file has been renamed and can no longer be
-        # accessed via test-results, so we download it from GCS directly.
-        # There is still a bug in uploading this json file for other platforms than linux.
-        # see https://crbug.com/1157202
-        file_name = test_suite + '_' + 'test_results_summary.json'
-        return self.web.get_binary(
-            '%s/%s' % (url_base, file_name), return_none_on_404=True
-        )
 
     def fetch_wpt_report_urls(self, *build_ids):
         """Get a list of URLs pointing to a given build's wptreport artifacts.

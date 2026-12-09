@@ -26,7 +26,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 
 from blinkpy.common.net.rpc import Build
 from blinkpy.common.net.web_test_results import WebTestResults
@@ -41,7 +41,7 @@ class MockTestResultsFetcher(TestResultsFetcher):
     def __init__(self, web, luci_auth):
         super().__init__(web, luci_auth)
         self._canned_results = {}
-        self._canned_retry_summary_json = {}
+        self._exonerated_tests_by_step = defaultdict(set)
         self.fetched_builds = []
 
     def set_results(self, build, results, step_name=None):
@@ -61,10 +61,22 @@ class MockTestResultsFetcher(TestResultsFetcher):
         step = BuilderStep(build=build, step_name=step_name)
         self.fetched_builds.append(step)
         empty_results = WebTestResults([], build=build, step_name=step_name)
-        return self._canned_results.get(step, empty_results)
+        results = self._canned_results.get(step, empty_results)
+        exonerated_tests = self._exonerated_tests_by_step[step]
+        if not exclude_exonerated or not exonerated_tests:
+            return results
+        return WebTestResults(
+            [
+                result
+                for result in results
+                if result.test_name() not in exonerated_tests
+            ],
+            chromium_revision=results._chromium_revision,
+            step_name=results.step_name(),
+            incomplete_reason=results.incomplete_reason,
+            build=results.build,
+        )
 
-    def set_retry_sumary_json(self, build, content):
-        self._canned_retry_summary_json[build] = content
-
-    def fetch_retry_summary_json(self, build, test_suite):
-        return self._canned_retry_summary_json.get(build)
+    def set_exonerated_tests(self, build, step_name, tests):
+        step = BuilderStep(build=build, step_name=step_name)
+        self._exonerated_tests_by_step[step].update(tests)
