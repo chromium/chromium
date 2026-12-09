@@ -198,6 +198,10 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
   }
 
   protected onPointerdown_(e: PointerEvent) {
+    // We don't want to take focus; in particular that can unselect the
+    // location bar, breaking the Cut/Copy/Paste menu items.
+    e.preventDefault();
+
     // To match Views' MenuButtonController behavior:
     // Mouse events trigger the menu immediately on press.
     // Touch/Gesture events are ignored on press and instead trigger on tap
@@ -206,6 +210,14 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
       return;
     }
     this.handleMenuClick_(e);
+  }
+
+  // We don't want middle-click here to paste into omnibox when we rejected
+  // taking focus from it. (X11/Wayland).
+  protected onPointerup_(e: PointerEvent) {
+    if (e.button === 1) {
+      e.preventDefault();
+    }
   }
 
   protected onClick_(e: PointerEvent) {

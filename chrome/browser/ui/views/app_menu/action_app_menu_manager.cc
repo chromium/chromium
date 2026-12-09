@@ -1040,7 +1040,8 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                     .AddDivider()
                     .AddAction(actions::kActionCut,
                                {.element_id = AppMenuModel::kCutMenuItem})
-                    .AddAction(actions::kActionCopy)
+                    .AddAction(actions::kActionCopy,
+                               {.element_id = AppMenuModel::kCopyMenuItem})
                     .AddAction(actions::kActionPaste,
                                {.element_id = AppMenuModel::kPasteMenuItem});
               },
@@ -1149,7 +1150,8 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                     .AddDivider()
                     .AddAction(actions::kActionCut,
                                {.element_id = AppMenuModel::kCutMenuItem})
-                    .AddAction(actions::kActionCopy)
+                    .AddAction(actions::kActionCopy,
+                               {.element_id = AppMenuModel::kCopyMenuItem})
                     .AddAction(actions::kActionPaste,
                                {.element_id = AppMenuModel::kPasteMenuItem})
                     .AddDivider()
