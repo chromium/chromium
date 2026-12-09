@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
 
+#import <string>
+
 #import "base/base_paths.h"
 #import "base/files/file_path.h"
 #import "base/functional/callback.h"
@@ -12,6 +14,8 @@
 #import "base/notreached.h"
 #import "base/observer_list.h"
 #import "base/path_service.h"
+#import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/download/model/download_tab_helper_test_util.h"
 #import "ios/chrome/browser/download/model/download_test_util.h"
@@ -21,6 +25,7 @@
 #import "ios/web/public/download/download_task_observer.h"
 #import "ios/web/public/test/fakes/fake_download_task.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "net/base/net_errors.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -242,6 +247,162 @@ TEST_F(VcardTabHelperTest, InFlightDownloadCancelledOnNavigationFinish) {
   DispatchCommittedCrossDocumentNavigationFinished(&web_state_);
   EXPECT_TRUE(cancellation_observer.cancelled());
   EXPECT_FALSE(weak_task);
+
+  EXPECT_OCMOCK_VERIFY(mock_handler);
+}
+
+// Tests that vCard downloads exceeding the size limit are rejected and recorded
+// pre-start, mid-flight, and at response read, while the exact size limit is
+// accepted without recording the rejection histogram.
+TEST_F(VcardTabHelperTest, RejectsDownloadsExceedingSizeLimit) {
+  OCMockObject<VcardTabHelperDelegate>* mock_handler = InstallStrictDelegate();
+  base::HistogramTester histogram_tester;
+
+  // Rejected before starting when Content-Length exceeds the limit, without
+  // cancelling an already-active download.
+  web::FakeDownloadTask* mid_flight = StartInFlightVcardDownload();
+  base::WeakPtr<web::DownloadTask> weak_mid_flight = mid_flight->GetWeakPtr();
+  DownloadCancellationObserver cancellation_observer(mid_flight);
+  ASSERT_TRUE(weak_mid_flight);
+  auto pre_start =
+      std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kVcardMimeType);
+  pre_start->SetTotalBytes(3 * 1024 * 1024);
+  base::WeakPtr<web::DownloadTask> weak_pre_start = pre_start->GetWeakPtr();
+  tab_helper()->Download(std::move(pre_start));
+  EXPECT_FALSE(weak_pre_start);
+  EXPECT_FALSE(cancellation_observer.cancelled());
+  ASSERT_TRUE(weak_mid_flight);
+  histogram_tester.ExpectBucketCount(
+      kIOSVcardDownloadExceededSizeLimitHistogram, 3, 1);
+
+  // Aborted mid-flight when received bytes exceed the limit.
+  mid_flight->SetResponseData(LoadSampleVcardData());
+  mid_flight->SetReceivedBytes(4 * 1024 * 1024);
+  EXPECT_TRUE(cancellation_observer.cancelled());
+  EXPECT_FALSE(weak_mid_flight);
+  histogram_tester.ExpectBucketCount(
+      kIOSVcardDownloadExceededSizeLimitHistogram, 4, 1);
+
+  // Dropped at response read if response data exceeds the limit without updated
+  // byte counts.
+  web::FakeDownloadTask* large_data_task = StartInFlightVcardDownload();
+  NSData* large_data =
+      [NSMutableData dataWithLength:kMaxVcardDownloadBytes + 1];
+  large_data_task->SetResponseData(large_data);
+  large_data_task->SetDone(true);
+  histogram_tester.ExpectBucketCount(
+      kIOSVcardDownloadExceededSizeLimitHistogram, 2, 1);
+
+  // Exact limit is accepted pre-start, in progress updates, and on response
+  // read without recording the rejection histogram.
+  NSMutableData* exact_limit_data = [LoadSampleVcardData() mutableCopy];
+  ASSERT_LE(exact_limit_data.length,
+            static_cast<NSUInteger>(kMaxVcardDownloadBytes));
+  std::string padding(kMaxVcardDownloadBytes - exact_limit_data.length, '\n');
+  [exact_limit_data appendBytes:padding.data() length:padding.size()];
+  auto exact_limit_task =
+      std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kVcardMimeType);
+  exact_limit_task->SetTotalBytes(kMaxVcardDownloadBytes);
+  web::FakeDownloadTask* exact_limit = exact_limit_task.get();
+  base::WeakPtr<web::DownloadTask> weak_exact_limit = exact_limit->GetWeakPtr();
+  tab_helper()->Download(std::move(exact_limit_task));
+  ASSERT_TRUE(weak_exact_limit);
+  OCMExpect([mock_handler openVcardFromData:exact_limit_data]);
+  exact_limit->SetReceivedBytes(kMaxVcardDownloadBytes);
+  ASSERT_TRUE(weak_exact_limit);
+  exact_limit->SetResponseData(exact_limit_data);
+  exact_limit->SetDone(true);
+
+  histogram_tester.ExpectTotalCount(kIOSVcardDownloadExceededSizeLimitHistogram,
+                                    3);
+  EXPECT_OCMOCK_VERIFY(mock_handler);
+}
+
+// Tests that `kIOSVcardDownloadSizeLimit` supports overriding `max_bytes` via
+// Finch and disabling enforcement when turned off.
+TEST_F(VcardTabHelperTest, SizeLimitFeatureParamAndKillSwitch) {
+  OCMockObject<VcardTabHelperDelegate>* mock_handler = InstallStrictDelegate();
+  base::HistogramTester histogram_tester;
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(kIOSVcardDownloadSizeLimit,
+                                                    {{"max_bytes", "1024"}});
+
+    auto over_param =
+        std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kVcardMimeType);
+    over_param->SetTotalBytes(1025);
+    base::WeakPtr<web::DownloadTask> weak_over_param = over_param->GetWeakPtr();
+    tab_helper()->Download(std::move(over_param));
+    EXPECT_FALSE(weak_over_param);
+    histogram_tester.ExpectUniqueSample(
+        kIOSVcardDownloadExceededSizeLimitHistogram, 0, 1);
+
+    NSData* sample_data = LoadSampleVcardData();
+    ASSERT_LE(sample_data.length, 1024U);
+    web::FakeDownloadTask* under_param = StartInFlightVcardDownload();
+    OCMExpect([mock_handler openVcardFromData:sample_data]);
+    under_param->SetResponseData(sample_data);
+    under_param->SetDone(true);
+    EXPECT_OCMOCK_VERIFY(mock_handler);
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kIOSVcardDownloadSizeLimit);
+
+    NSMutableData* large_data = [LoadSampleVcardData() mutableCopy];
+    std::string padding(kMaxVcardDownloadBytes + 1 - large_data.length, '\n');
+    [large_data appendBytes:padding.data() length:padding.size()];
+    auto task =
+        std::make_unique<web::FakeDownloadTask>(GURL(kUrl), kVcardMimeType);
+    task->SetTotalBytes(kMaxVcardDownloadBytes + 1);
+    web::FakeDownloadTask* task_ptr = task.get();
+    base::WeakPtr<web::DownloadTask> weak_task = task_ptr->GetWeakPtr();
+    tab_helper()->Download(std::move(task));
+    ASSERT_TRUE(weak_task);
+    OCMExpect([mock_handler openVcardFromData:large_data]);
+    task_ptr->SetReceivedBytes(kMaxVcardDownloadBytes + 1);
+    ASSERT_TRUE(weak_task);
+    task_ptr->SetResponseData(large_data);
+    task_ptr->SetDone(true);
+    EXPECT_OCMOCK_VERIFY(mock_handler);
+  }
+
+  histogram_tester.ExpectTotalCount(kIOSVcardDownloadExceededSizeLimitHistogram,
+                                    1);
+}
+
+// Tests that failed, cancelled, error-bearing, or empty tasks never dispatch to
+// the delegate.
+TEST_F(VcardTabHelperTest, DropsFailedDownloads) {
+  OCMockObject<VcardTabHelperDelegate>* mock_handler = InstallStrictDelegate();
+
+  for (web::DownloadTask::State state :
+       {web::DownloadTask::State::kFailed,
+        web::DownloadTask::State::kFailedNotResumable,
+        web::DownloadTask::State::kCancelled}) {
+    web::FakeDownloadTask* task = StartInFlightVcardDownload();
+    base::WeakPtr<web::DownloadTask> weak_task = task->GetWeakPtr();
+    ASSERT_TRUE(weak_task);
+    task->SetResponseData(LoadSampleVcardData());
+    task->SetState(state);
+    EXPECT_FALSE(weak_task);
+  }
+
+  // `State::kComplete` with non-OK net error is also rejected.
+  web::FakeDownloadTask* errored = StartInFlightVcardDownload();
+  base::WeakPtr<web::DownloadTask> weak_errored = errored->GetWeakPtr();
+  ASSERT_TRUE(weak_errored);
+  errored->SetResponseData(LoadSampleVcardData());
+  errored->SetErrorCode(net::ERR_FAILED);
+  errored->SetDone(true);
+  EXPECT_FALSE(weak_errored);
+
+  // Empty response data is dropped instead of forwarded.
+  web::FakeDownloadTask* empty = StartInFlightVcardDownload();
+  empty->SetResponseData([NSData data]);
+  empty->SetDone(true);
 
   EXPECT_OCMOCK_VERIFY(mock_handler);
 }

@@ -9,8 +9,10 @@
 
 #import <memory>
 
+#import "base/feature_list.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/metrics/field_trial_params.h"
 #import "base/scoped_observation.h"
 #import "ios/web/public/download/download_task_observer.h"
 #import "ios/web/public/web_state_observer.h"
@@ -23,6 +25,22 @@ class DownloadTask;
 class NavigationContext;
 class WebState;
 }  // namespace web
+
+// Enables enforcing a maximum size limit on vCard downloads.
+BASE_DECLARE_FEATURE(kIOSVcardDownloadSizeLimit);
+
+// Default maximum allowed size in bytes for a downloaded vCard file (2 MiB).
+inline constexpr int kMaxVcardDownloadBytes = 2 * 1024 * 1024;
+
+// Feature parameter overriding the maximum allowed vCard download size in bytes
+// when `kIOSVcardDownloadSizeLimit` is enabled. Non-positive values fall back
+// to `kMaxVcardDownloadBytes`.
+extern const base::FeatureParam<int> kIOSVcardDownloadSizeLimitBytes;
+
+// Histogram recording the size (in MiB) of vCard downloads rejected for
+// exceeding the configured size limit.
+inline constexpr char kIOSVcardDownloadExceededSizeLimitHistogram[] =
+    "IOS.Download.Vcard.ExceededSizeLimit";
 
 // TabHelper which manages Vcard.
 class VcardTabHelper : public web::DownloadTaskObserver,
@@ -42,9 +60,11 @@ class VcardTabHelper : public web::DownloadTaskObserver,
   }
 
   // Asynchronously downloads the Vcard file using the given `task` when the
-  // WebState is visible; downloads triggered while hidden are dropped, and any
-  // prior pending download or response read is cancelled. Asks delegate to open
-  // the Vcard when the download is complete.
+  // WebState is visible. Downloads triggered while hidden or with declared size
+  // exceeding the active size limit are dropped without affecting any active
+  // download; otherwise any prior pending download or response read is
+  // cancelled before starting `task`. Asks delegate to open the Vcard when the
+  // download is complete.
   virtual void Download(std::unique_ptr<web::DownloadTask> task);
 
  protected:

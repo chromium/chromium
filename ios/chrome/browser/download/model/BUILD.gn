@@ -113,6 +113,7 @@ source_set("model") {
     "//ios/web/common",
     "//ios/web/public",
     "//ios/web/public/download",
+    "//net",
     "//sql",
     "//ui/base",
   ]

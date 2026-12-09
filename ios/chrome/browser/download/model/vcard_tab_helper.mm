@@ -4,15 +4,62 @@
 
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
 
+#import <algorithm>
+#import <cstdint>
+#import <optional>
 #import <utility>
 
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/files/file_path.h"
+#import "base/metrics/histogram_functions.h"
+#import "base/notreached.h"
+#import "base/numerics/safe_conversions.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper_delegate.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/web/public/download/download_task.h"
 #import "ios/web/public/navigation/navigation_context.h"
+#import "net/base/net_errors.h"
+
+BASE_FEATURE(kIOSVcardDownloadSizeLimit, base::FEATURE_ENABLED_BY_DEFAULT);
+
+constexpr base::FeatureParam<int> kIOSVcardDownloadSizeLimitBytes{
+    &kIOSVcardDownloadSizeLimit, "max_bytes", kMaxVcardDownloadBytes};
+
+namespace {
+
+// Returns the active vCard download size limit in bytes, or `std::nullopt` when
+// `kIOSVcardDownloadSizeLimit` is disabled. Non-positive parameter values fall
+// back to `kMaxVcardDownloadBytes`.
+std::optional<int> GetVcardDownloadSizeLimitBytes() {
+  if (!base::FeatureList::IsEnabled(kIOSVcardDownloadSizeLimit)) {
+    return std::nullopt;
+  }
+  const int param_bytes = kIOSVcardDownloadSizeLimitBytes.Get();
+  return param_bytes > 0 ? param_bytes : kMaxVcardDownloadBytes;
+}
+
+// Returns whether `bytes` exceeds the active vCard download size limit.
+bool ExceedsSizeLimit(int64_t bytes) {
+  const std::optional<int> limit = GetVcardDownloadSizeLimitBytes();
+  return limit.has_value() && bytes > *limit;
+}
+
+// Returns whether `task`'s declared total size or received byte count exceeds
+// the active vCard download size limit.
+bool DownloadExceedsSizeLimit(const web::DownloadTask* task) {
+  return ExceedsSizeLimit(task->GetTotalBytes()) ||
+         ExceedsSizeLimit(task->GetReceivedBytes());
+}
+
+// Records the size (in MiB) of a vCard download rejected for exceeding the
+// active size limit.
+void RecordDownloadSizeLimitExceeded(int64_t bytes) {
+  base::UmaHistogramMemoryMB(kIOSVcardDownloadExceededSizeLimitHistogram,
+                             base::saturated_cast<int>(bytes / (1024 * 1024)));
+}
+
+}  // namespace
 
 #pragma mark - Initialization
 
@@ -31,9 +78,14 @@ VcardTabHelper::~VcardTabHelper() {
 void VcardTabHelper::Download(std::unique_ptr<web::DownloadTask> task) {
   DCHECK(task->GetMimeType() == kVcardMimeType ||
          task->GetMimeType() == kXVcardMimeType);
-  // Drop hidden-tab downloads to prevent background tabs from presenting
-  // Contacts UI over another origin when later shown.
+  // Drop downloads when the tab is hidden or when declared size exceeds the
+  // active size limit.
   if (!web_state_->IsVisible()) {
+    return;
+  }
+  if (DownloadExceedsSizeLimit(task.get())) {
+    RecordDownloadSizeLimitExceeded(
+        std::max(task->GetTotalBytes(), task->GetReceivedBytes()));
     return;
   }
   CancelPendingDownloads();
@@ -77,7 +129,32 @@ void VcardTabHelper::DidFinishNavigation(
 
 void VcardTabHelper::OnDownloadUpdated(web::DownloadTask* updated_task) {
   CHECK_EQ(task_.get(), updated_task);
-  if (!updated_task->IsDone()) {
+
+  // Abort downloads exceeding the size limit as progress updates arrive and
+  // before `GetResponseData()` reads the file into memory.
+  if (DownloadExceedsSizeLimit(updated_task)) {
+    RecordDownloadSizeLimitExceeded(std::max(updated_task->GetTotalBytes(),
+                                             updated_task->GetReceivedBytes()));
+    CancelPendingDownloads();
+    return;
+  }
+
+  switch (updated_task->GetState()) {
+    case web::DownloadTask::State::kInProgress:
+      return;
+    case web::DownloadTask::State::kCancelled:
+    case web::DownloadTask::State::kFailed:
+    case web::DownloadTask::State::kFailedNotResumable:
+      CancelPendingDownloads();
+      return;
+    case web::DownloadTask::State::kComplete:
+      break;
+    case web::DownloadTask::State::kNotStarted:
+      NOTREACHED();
+  }
+
+  if (updated_task->GetErrorCode() != net::OK) {
+    CancelPendingDownloads();
     return;
   }
 
@@ -106,7 +183,17 @@ void VcardTabHelper::CancelPendingDownloads() {
 void VcardTabHelper::OnDownloadDataRead(std::unique_ptr<web::DownloadTask> task,
                                         NSData* data) {
   CHECK(task);
-  if (web_state_->IsVisible()) {
-    [delegate_ openVcardFromData:data];
+  if (!web_state_->IsVisible() || !data) {
+    return;
   }
+  const NSUInteger data_length = data.length;
+  if (data_length == 0) {
+    return;
+  }
+  const int64_t data_bytes = base::saturated_cast<int64_t>(data_length);
+  if (ExceedsSizeLimit(data_bytes)) {
+    RecordDownloadSizeLimitExceeded(data_bytes);
+    return;
+  }
+  [delegate_ openVcardFromData:data];
 }

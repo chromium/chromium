@@ -2507,6 +2507,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Download.Vcard.ExceededSizeLimit" units="MB"
+    expires_after="2027-09-01">
+  <owner>qpubert@google.com</owner>
+  <owner>fernandex@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <summary>
+    Records the size in MiB of a vCard download rejected by VcardTabHelper for
+    exceeding the configured size limit. Recorded once when the limit is
+    triggered pre-start, during download progress/completion updates, or on
+    response read.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Download.WebView.Duration" units="ms"
     expires_after="2027-09-01">
   <owner>qpubert@google.com</owner>
