@@ -224,6 +224,9 @@ static_library("chrome_test_launcher") {
   if (is_posix && !is_mac) {
     deps += [ "//chrome/app:chrome_crash_reporter_client" ]
   }
+  if (is_linux || is_chromeos) {
+    deps += [ "//build:branding_buildflags" ]
+  }
 
   if (!is_chromeos) {
     deps += [ "//chrome/browser/first_run:test_support" ]
