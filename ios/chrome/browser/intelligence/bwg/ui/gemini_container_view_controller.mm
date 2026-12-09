@@ -21,7 +21,7 @@ constexpr CGFloat kContainerPadding = 14.0;
 
 // Standard insets applied around the worklog and the intervention inside the
 // container.
-constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
+constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
     NSDirectionalEdgeInsets{intelligence::actor::kSpacingLarge, 0,
                             intelligence::actor::kSpacingLarge, 0};
 }  // namespace
@@ -308,11 +308,9 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
 // Returns the container height needed to fit `actuationHeight`, accounting for
 // the insets applied above the worklog and below the intervention in
 // `addActuationSubviews`.
-// TODO(crbug.com/581337610): Move `kWorklogContainerInsets` into
-// `ActuationWorklogViewController` so it reports padded heights directly.
 - (CGFloat)containerHeightForActuationHeight:(CGFloat)actuationHeight {
-  return actuationHeight + kWorklogContainerInsets.top +
-         kWorklogContainerInsets.bottom;
+  return actuationHeight + kActuationContainerInsets.top +
+         kActuationContainerInsets.bottom;
 }
 
 // Reports the container height fitting the compact worklog and the
@@ -331,10 +329,10 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
 }
 
 // Returns the width of the intervention, which spans `self.view` within
-// `kWorklogContainerInsets`.
+// `kActuationContainerInsets`.
 - (CGFloat)interventionWidth {
-  return CGRectGetWidth(self.view.bounds) - kWorklogContainerInsets.leading -
-         kWorklogContainerInsets.trailing;
+  return CGRectGetWidth(self.view.bounds) - kActuationContainerInsets.leading -
+         kActuationContainerInsets.trailing;
 }
 
 // Fits `_interventionHeightConstraint` to the intervention at its width.
@@ -377,7 +375,7 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   [self.view addSubview:worklogView];
   AddSameConstraintsToSidesWithInsets(
       worklogView, self.view, LayoutSides::kTop | LayoutSides::kHorizontal,
-      kWorklogContainerInsets);
+      kActuationContainerInsets);
   _worklogHeightConstraint =
       [worklogView.heightAnchor constraintEqualToConstant:0];
   _worklogHeightConstraint.active = YES;
@@ -389,7 +387,7 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   [self.view addSubview:interventionView];
   AddSameConstraintsToSidesWithInsets(interventionView, self.view,
                                       LayoutSides::kHorizontal,
-                                      kWorklogContainerInsets);
+                                      kActuationContainerInsets);
   _interventionHeightConstraint =
       [interventionView.heightAnchor constraintEqualToConstant:0];
   // Optional, so that the intervention slides below the worklog and is clipped
@@ -397,7 +395,7 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   // `interventionKeyboardConstraint` so the keyboard pushes it up.
   NSLayoutConstraint* interventionBottomConstraint = [self.view.bottomAnchor
       constraintEqualToAnchor:interventionView.bottomAnchor
-                     constant:kWorklogContainerInsets.bottom];
+                     constant:kActuationContainerInsets.bottom];
   interventionBottomConstraint.priority = UILayoutPriorityRequired - 2;
   // Lifts the intervention above the keyboard, without overlapping the worklog.
   // Ignoring the bottom safe area makes this a no-op without a keyboard.
@@ -405,7 +403,8 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   NSLayoutConstraint* interventionKeyboardConstraint =
       [self.view.keyboardLayoutGuide.topAnchor
           constraintGreaterThanOrEqualToAnchor:interventionView.bottomAnchor
-                                      constant:kWorklogContainerInsets.bottom];
+                                      constant:kActuationContainerInsets
+                                                   .bottom];
   interventionKeyboardConstraint.priority = UILayoutPriorityRequired - 1;
   [NSLayoutConstraint activateConstraints:@[
     _interventionHeightConstraint,
