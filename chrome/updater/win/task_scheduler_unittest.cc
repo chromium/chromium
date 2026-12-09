@@ -81,10 +81,11 @@ class TaskSchedulerTests : public ::testing::Test {
   }
 
   void TearDown() override {
-    EXPECT_TRUE(task_scheduler_->DeleteTask(kTaskName1))
-        << GetRegKeyTaskCacheTasksContents();
-    EXPECT_TRUE(task_scheduler_->DeleteTask(kTaskName2))
-        << GetRegKeyTaskCacheTasksContents();
+    for (const wchar_t* task_name :
+         {kTaskName1, kTaskName2, kUpdaterTaskName1, kUpdaterTaskName2}) {
+      EXPECT_TRUE(task_scheduler_->DeleteTask(task_name))
+          << task_name << ": " << GetRegKeyTaskCacheTasksContents();
+    }
     EXPECT_FALSE(test::IsProcessRunning(kTestProcessExecutableName))
         << test::PrintProcesses(kTestProcessExecutableName);
     EXPECT_TRUE(test::KillProcesses(kTestProcessExecutableName, 0));
