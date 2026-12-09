@@ -3929,11 +3929,15 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET)
-    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE)
     public void testIsTopEdgeToEdgeEnabled_RequiresEdgeToEdgeEverywhere() {
+        ShadowBuild.setManufacturer("fake_oem");
+        EdgeToEdgeFieldTrialImpl.setEverywhereOverridesForTesting(
+                "fake_oem", String.valueOf(VERSION_CODES.VANILLA_ICE_CREAM));
+        assertFalse(EdgeToEdgeUtils.isEdgeToEdgeEverywhereEnabled());
+
         ChromeFeatureList.sEdgeToEdgeTopInsetEnableTopEdgeToEdge.setForTesting(true);
         assertFalse(
-                "isTopEdgeToEdgeEnabled() should be false when EDGE_TO_EDGE_EVERYWHERE is"
+                "isTopEdgeToEdgeEnabled() should be false when edge-to-edge everywhere is"
                         + " disabled.",
                 EdgeToEdgeUtils.isTopEdgeToEdgeEnabled());
     }
