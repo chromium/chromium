@@ -5,6 +5,7 @@
 #include "components/payments/content/payment_request.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -20,7 +21,10 @@
 #include "components/payments/content/payment_request_display_manager.h"
 #include "components/payments/core/error_strings.h"
 #include "components/payments/core/features.h"
+#include "components/payments/core/payment_prefs.h"
 #include "components/payments/core/payment_request_metrics.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -47,6 +51,7 @@ class PaymentRequestTestBase : public content::RenderViewHostTestHarness {
     content::RenderViewHostTestHarness::SetUp();
     personal_data_manager_.test_address_data_manager()
         .SetAutofillProfileEnabled(false);
+    pref_service_.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
     NavigateAndCommit(page_url_);
   }
 
@@ -65,6 +70,8 @@ class PaymentRequestTestBase : public content::RenderViewHostTestHarness {
         .WillByDefault(testing::ReturnRef(page_url_));
     ON_CALL(*delegate, GetPersonalDataManager())
         .WillByDefault(testing::Return(&personal_data_manager_));
+    ON_CALL(*delegate, GetPrefService())
+        .WillByDefault(testing::Return(&pref_service_));
     ON_CALL(*delegate, IsBrowserWindowActive())
         .WillByDefault(testing::Return(true));
     return delegate;
@@ -83,6 +90,7 @@ class PaymentRequestTestBase : public content::RenderViewHostTestHarness {
 
   const GURL page_url_{"https://a.com"};
   autofill::TestPersonalDataManager personal_data_manager_;
+  TestingPrefServiceSimple pref_service_;
   PaymentRequestDisplayManager display_manager_;
 };
 
@@ -432,9 +440,16 @@ TEST_P(PaymentRequestValidationTest,
 class MockPaymentRequestClient
     : public mojom::PaymentRequestClientInterceptorForTesting {
  public:
+  MockPaymentRequestClient() {
+    ON_CALL(*this, AllowConnectToSource)
+        .WillByDefault(base::test::RunOnceCallbackRepeatedly<3>(true));
+  }
+  ~MockPaymentRequestClient() override = default;
+
   mojom::PaymentRequestClient* GetForwardingInterface() override {
     NOTREACHED();
   }
+
   MOCK_METHOD(void,
               OnPaymentResponse,
               (mojom::PaymentResponsePtr response),
@@ -451,6 +466,8 @@ class MockPaymentRequestClient
                bool did_follow_redirect,
                AllowConnectToSourceCallback callback),
               (override));
+  MOCK_METHOD(void, OnComplete, (), (override));
+  MOCK_METHOD(void, OnAbort, (bool aborted_successfully), (override));
 };
 
 // Tests that OnPaymentResponseAvailable handles synchronous teardown of the
@@ -496,6 +513,306 @@ TEST_P(PaymentRequestValidationTest,
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PaymentRequestValidationTest, testing::Bool());
+
+class PaymentRequestLifecycleTest : public PaymentRequestTestBase {
+ protected:
+  PaymentRequest* CreatePaymentRequest() {
+    return base::MakeSelfDeleting<PaymentRequest>(
+        CreateMockDelegate(), payment_request_.BindNewPipeAndPassReceiver());
+  }
+
+  void Init() {
+    mojo::PendingRemote<mojom::PaymentRequestClient> client_remote;
+    client_receivers_.push_back(client_remote.InitWithNewPipeAndPassReceiver());
+    InitWithClient(std::move(client_remote));
+  }
+
+  void InitWithClient(
+      mojo::PendingRemote<mojom::PaymentRequestClient> client_remote) {
+    std::vector<mojom::PaymentMethodDataPtr> method_data;
+    auto method = mojom::PaymentMethodData::New();
+    method->supported_method = "https://example.test/pay";
+    method->stringified_data = "{}";
+    method_data.push_back(std::move(method));
+
+    payment_request_->Init(std::move(client_remote), std::move(method_data),
+                           CreateDummyDetails(), mojom::PaymentOptions::New());
+  }
+
+  void Show() {
+    payment_request_->Show(/*wait_for_updated_details=*/false,
+                           /*had_user_activation=*/true);
+  }
+
+  bool FlushAndIsConnected() {
+    payment_request_.FlushForTesting();
+    return payment_request_.is_connected();
+  }
+
+  mojo::Remote<mojom::PaymentRequest> payment_request_;
+  std::vector<mojo::PendingReceiver<mojom::PaymentRequestClient>>
+      client_receivers_;
+};
+
+// Positive control for the tests below, which rely on show() alone keeping the
+// connection open while the payment apps are still being looked up.
+TEST_F(PaymentRequestLifecycleTest, InitThenShowStaysConnected) {
+  PaymentRequest* request = CreatePaymentRequest();
+  Init();
+  ASSERT_TRUE(FlushAndIsConnected());
+  EXPECT_FALSE(request->skipped_payment_request_ui());
+
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+  EXPECT_FALSE(request->skipped_payment_request_ui());
+}
+
+TEST_F(PaymentRequestLifecycleTest, InitTwiceDisconnects) {
+  CreatePaymentRequest();
+  Init();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  Init();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest, ShowWithoutInitDisconnects) {
+  CreatePaymentRequest();
+  Show();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest, ShowTwiceDisconnects) {
+  CreatePaymentRequest();
+  Init();
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  Show();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest, InitAfterShowDisconnects) {
+  CreatePaymentRequest();
+  Init();
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  Init();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest, OnUserCancelledDefaultsToUserCancel) {
+  PaymentRequest* request = CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError(mojom::PaymentErrorReason::USER_CANCEL,
+                              errors::kUserCancelled))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  request->OnUserCancelled();
+  client_receiver.FlushForTesting();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest, OnUserCancelledForwardsAppErrorMessage) {
+  PaymentRequest* request = CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError(mojom::PaymentErrorReason::PAYMENT_APP_ERROR,
+                              "App declined"))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  request->OnPaymentResponseError(
+      mojom::PaymentEventResponseType::PAYMENT_EVENT_INTERNAL_ERROR,
+      "App declined");
+  request->OnUserCancelled();
+  client_receiver.FlushForTesting();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest,
+       OnUserCancelledAfterCompleteFailForwardsAppError) {
+  PaymentRequest* request = CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError(mojom::PaymentErrorReason::PAYMENT_APP_ERROR,
+                              "App declined"))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  request->OnPaymentResponseError(
+      mojom::PaymentEventResponseType::PAYMENT_EVENT_INTERNAL_ERROR,
+      "App declined");
+  payment_request_->Complete(mojom::PaymentComplete::FAIL);
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  request->OnUserCancelled();
+  client_receiver.FlushForTesting();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_F(PaymentRequestLifecycleTest,
+       OnUserCancelledFallsBackToUserCancelledMessageOnEmptyAppError) {
+  PaymentRequest* request = CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError(mojom::PaymentErrorReason::PAYMENT_APP_ERROR,
+                              errors::kUserCancelled))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  request->OnPaymentResponseError(
+      mojom::PaymentEventResponseType::PAYMENT_EVENT_INTERNAL_ERROR, "");
+  request->OnUserCancelled();
+  client_receiver.FlushForTesting();
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+struct MojoCallCase {
+  const char* name;
+  void (*invoke)(mojom::PaymentRequest*);
+};
+
+class PaymentRequestEarlyCallTest
+    : public PaymentRequestLifecycleTest,
+      public testing::WithParamInterface<MojoCallCase> {};
+
+TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallTo) {
+  testing::StrictMock<MockPaymentRequestClient> client;
+  EXPECT_CALL(client, AllowConnectToSource).Times(testing::AnyNumber());
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  CreatePaymentRequest();
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  GetParam().invoke(payment_request_.get());
+  EXPECT_FALSE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+}
+
+// Verifies that running the identical .invoke payload after Show() does not
+// disconnect the pipe, ensuring none of the test inputs (such as Retry's
+// PaymentValidationErrors) trigger a secondary argument-validation rejection.
+TEST_P(PaymentRequestEarlyCallTest, AcceptedAfterShow) {
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError).Times(0);
+  CreatePaymentRequest();
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  GetParam().invoke(payment_request_.get());
+  EXPECT_TRUE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PaymentRequestEarlyCallTest,
+    testing::Values(
+        MojoCallCase{.name = "UpdateWith",
+                     .invoke =
+                         [](mojom::PaymentRequest* request) {
+                           auto details = mojom::PaymentDetails::New();
+                           details->total = mojom::PaymentItem::New();
+                           details->total->label = "Total";
+                           details->total->amount =
+                               mojom::PaymentCurrencyAmount::New();
+                           details->total->amount->currency = "USD";
+                           details->total->amount->value = "2.00";
+                           request->UpdateWith(std::move(details));
+                         }},
+        MojoCallCase{.name = "Retry",
+                     .invoke =
+                         [](mojom::PaymentRequest* request) {
+                           request->Retry(mojom::PaymentValidationErrors::New(
+                               /*error=*/"", mojom::PayerErrors::New(),
+                               mojom::AddressErrors::New()));
+                         }},
+        MojoCallCase{.name = "OnPaymentDetailsNotUpdated",
+                     .invoke =
+                         [](mojom::PaymentRequest* request) {
+                           request->OnPaymentDetailsNotUpdated();
+                         }},
+        MojoCallCase{
+            .name = "Abort",
+            .invoke = [](mojom::PaymentRequest* request) { request->Abort(); }},
+        MojoCallCase{.name = "Complete",
+                     .invoke =
+                         [](mojom::PaymentRequest* request) {
+                           request->Complete(mojom::PaymentComplete::FAIL);
+                         }}),
+    [](const testing::TestParamInfo<MojoCallCase>& info) {
+      return info.param.name;
+    });
+
+// Queries (CanMakePayment, HasEnrolledInstrument) require Init() but are valid
+// both before and after Show().
+class PaymentRequestQueryCallTest
+    : public PaymentRequestLifecycleTest,
+      public testing::WithParamInterface<MojoCallCase> {};
+
+TEST_P(PaymentRequestQueryCallTest, DisconnectsBeforeInit) {
+  CreatePaymentRequest();
+  GetParam().invoke(payment_request_.get());
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
+TEST_P(PaymentRequestQueryCallTest, AcceptedAfterInit) {
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError).Times(0);
+  CreatePaymentRequest();
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  GetParam().invoke(payment_request_.get());
+  EXPECT_TRUE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+}
+
+TEST_P(PaymentRequestQueryCallTest, AcceptedAfterShow) {
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError).Times(0);
+  CreatePaymentRequest();
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  GetParam().invoke(payment_request_.get());
+  EXPECT_TRUE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PaymentRequestQueryCallTest,
+    testing::Values(MojoCallCase{.name = "CanMakePayment",
+                                 .invoke =
+                                     [](mojom::PaymentRequest* request) {
+                                       request->CanMakePayment();
+                                     }},
+                    MojoCallCase{.name = "HasEnrolledInstrument",
+                                 .invoke =
+                                     [](mojom::PaymentRequest* request) {
+                                       request->HasEnrolledInstrument();
+                                     }}),
+    [](const testing::TestParamInfo<MojoCallCase>& info) {
+      return info.param.name;
+    });
 
 class PaymentRequestDiscardTest : public PaymentRequestTestBase {
  protected:

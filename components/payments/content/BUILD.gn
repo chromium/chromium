@@ -294,6 +294,7 @@ source_set("payment_content_unit_tests") {
     "//components/payments/core:error_strings",
     "//components/payments/core:method_strings",
     "//components/payments/core:test_support",
+    "//components/prefs:test_support",
     "//components/strings:components_strings_grit",
     "//components/ukm:test_support",
     "//components/webauthn/core/browser",
