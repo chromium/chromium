@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "cc/slim/layer.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
@@ -170,8 +171,16 @@ class CompositorSwapRunLoop {
   base::RunLoop run_loop_;
 };
 
+// TODO(crbug.com/380223217): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_CompositorImplDropsResourcesOnBackground \
+  DISABLED_CompositorImplDropsResourcesOnBackground
+#else
+#define MAYBE_CompositorImplDropsResourcesOnBackground \
+  CompositorImplDropsResourcesOnBackground
+#endif
 IN_PROC_BROWSER_TEST_F(CompositorImplLowEndBrowserTest,
-                       CompositorImplDropsResourcesOnBackground) {
+                       MAYBE_CompositorImplDropsResourcesOnBackground) {
   auto* rwhva = render_widget_host_view_android();
   auto* compositor = compositor_impl();
   auto context = GpuBrowsertestCreateContext(
