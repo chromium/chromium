@@ -8,10 +8,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
+#include "base/time/time.h"
 #include "ui/gfx/range/range.h"
 
 namespace text_selection {
@@ -25,25 +27,71 @@ enum class SelectionCategory {
   kStreetAddress,
 };
 
+// Typed payload for a detected foreign time-with-timezone expression.
+struct ForeignTimezoneData {
+  // Resolved UTC instant anchored on today's local calendar date at detection
+  // time.
+  base::Time utc_time;
+  // Signed calendar-day delta between `utc_time` in the device's local
+  // timezone and today's local calendar date at detection time (e.g., -1 for
+  // previous local day, 0 for same day, +1 for next day, ±2 across the
+  // International Date Line).
+  int local_day_offset = 0;
+
+  friend bool operator==(const ForeignTimezoneData&,
+                         const ForeignTimezoneData&) = default;
+};
+
+// Typed payload for a detected measurement unit conversion.
+struct MeasurementUnitData {
+  // Formatted converted value ready for UI display and clipboard copy (e.g.,
+  // u"356°F").
+  std::u16string converted_display_text;
+
+  friend bool operator==(const MeasurementUnitData&,
+                         const MeasurementUnitData&) = default;
+};
+
+// Typed payload for a detected physical street address.
+struct StreetAddressData {
+  // Normalized address query string suitable for map lookup.
+  std::string normalized_address;
+
+  friend bool operator==(const StreetAddressData&,
+                         const StreetAddressData&) = default;
+};
+
+// Variant holding the typed payload for a detected selection entity. Callers
+// may rely on `SelectionPayload` remaining a `std::variant` for `std::visit`,
+// `std::get_if`, and `std::holds_alternative`, with each alternative mapping
+// 1-to-1 to `SelectionCategory` via `CategoryForPayload()`. Additional
+// alternatives may be added as new categories are introduced, so callers
+// handling only a subset should inspect `category()` or use `std::get_if`.
+using SelectionPayload =
+    std::variant<ForeignTimezoneData, MeasurementUnitData, StreetAddressData>;
+
+// Returns the `SelectionCategory` corresponding to the active alternative in
+// `payload`.
+SelectionCategory CategoryForPayload(const SelectionPayload& payload);
+
 struct ClassifiedSelection {
-  ClassifiedSelection(SelectionCategory category,
-                      std::u16string matched_text,
-                      std::string normalized_value);
+  ClassifiedSelection(std::u16string matched_text, SelectionPayload payload);
   ClassifiedSelection(const ClassifiedSelection&);
   ClassifiedSelection& operator=(const ClassifiedSelection&);
   ClassifiedSelection(ClassifiedSelection&&) noexcept;
   ClassifiedSelection& operator=(ClassifiedSelection&&) noexcept;
   ~ClassifiedSelection();
 
-  bool operator==(const ClassifiedSelection&) const = default;
+  friend bool operator==(const ClassifiedSelection&,
+                         const ClassifiedSelection&) = default;
 
-  SelectionCategory category;
+  SelectionCategory category() const { return CategoryForPayload(payload); }
+
   // Extracted entity text matched on the webpage (e.g., u"3:00 PM CET" or
   // u"180°C").
   std::u16string matched_text;
-  // Canonical machine-usable payload (e.g., UTC ISO-8601 "20261118T140000Z"
-  // or converted measurement string).
-  std::string normalized_value;
+  // Typed machine-usable entity payload.
+  SelectionPayload payload;
 };
 
 // Candidate returned by an individual detector before selection-span filtering.
@@ -52,20 +100,19 @@ struct ClassifiedSelection {
 // `ClassifiedSelection::matched_text` from `surrounding_text` for the winning
 // span so `utf16_range` remains the single source of truth.
 struct DetectedSpan {
-  DetectedSpan(gfx::Range utf16_range,
-               SelectionCategory category,
-               std::string normalized_value);
+  DetectedSpan(gfx::Range utf16_range, SelectionPayload payload);
   DetectedSpan(const DetectedSpan&);
   DetectedSpan& operator=(const DetectedSpan&);
   DetectedSpan(DetectedSpan&&) noexcept;
   DetectedSpan& operator=(DetectedSpan&&) noexcept;
   ~DetectedSpan();
 
-  bool operator==(const DetectedSpan&) const = default;
+  friend bool operator==(const DetectedSpan&, const DetectedSpan&) = default;
+
+  SelectionCategory category() const { return CategoryForPayload(payload); }
 
   gfx::Range utf16_range;
-  SelectionCategory category;
-  std::string normalized_value;
+  SelectionPayload payload;
 };
 
 // Pluggable on-device entity detector coordinated by

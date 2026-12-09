@@ -13,6 +13,8 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
+#include <variant>
 
 #include "base/containers/span.h"
 #include "base/strings/string_util.h"
@@ -139,6 +141,31 @@ size_t CountExtraSuffixChars(std::u16string_view surrounding_text,
   return count;
 }
 
+// Deterministic tie-breaker used only when two candidates share identical
+// overlap, category, clipped code units, extra chars, and start offset.
+bool IsPayloadLess(const SelectionPayload& lhs, const SelectionPayload& rhs) {
+  if (lhs.index() != rhs.index()) {
+    return lhs.index() < rhs.index();
+  }
+  return std::visit(
+      [&rhs](const auto& a) {
+        using T = std::decay_t<decltype(a)>;
+        const T& b = std::get<T>(rhs);
+        if constexpr (std::is_same_v<T, ForeignTimezoneData>) {
+          return std::tie(a.utc_time, a.local_day_offset) <
+                 std::tie(b.utc_time, b.local_day_offset);
+        } else if constexpr (std::is_same_v<T, MeasurementUnitData>) {
+          return a.converted_display_text < b.converted_display_text;
+        } else if constexpr (std::is_same_v<T, StreetAddressData>) {
+          return a.normalized_address < b.normalized_address;
+        } else {
+          static_assert(!std::is_same_v<T, T>,
+                        "Unhandled SelectionPayload alternative");
+        }
+      },
+      lhs);
+}
+
 }  // namespace
 
 std::optional<ClassifiedSelection> SelectBestSpan(
@@ -199,16 +226,23 @@ std::optional<ClassifiedSelection> SelectBestSpan(
     // Equal `overlap`, `clipped_units`, and `utf16_range.start()` imply equal
     // `utf16_range.end()` and identical `matched_text` slices, so they are
     // omitted from the tie-break tuple.
-    auto rank = [](const DetectedSpan& span, size_t clipped, size_t extra) {
-      return std::tuple(span.category, clipped, extra, span.utf16_range.start(),
-                        std::string_view(span.normalized_value));
+    auto base_rank = [](const DetectedSpan& span, size_t clipped,
+                        size_t extra) {
+      return std::tuple(span.category(), clipped, extra,
+                        span.utf16_range.start());
     };
 
-    const bool is_better = !best.has_value() || overlap > best->overlap ||
-                           (overlap == best->overlap &&
-                            rank(candidate, clipped_units, extra_chars) <
-                                rank(candidates[best->index],
-                                     best->clipped_units, best->extra_chars));
+    bool is_better = !best.has_value() || overlap > best->overlap;
+    if (!is_better && overlap == best->overlap) {
+      const auto candidate_rank =
+          base_rank(candidate, clipped_units, extra_chars);
+      const auto best_rank = base_rank(candidates[best->index],
+                                       best->clipped_units, best->extra_chars);
+      is_better =
+          candidate_rank < best_rank ||
+          (candidate_rank == best_rank &&
+           IsPayloadLess(candidate.payload, candidates[best->index].payload));
+    }
     if (is_better) {
       best = BestMatch{i, overlap, clipped_units, extra_chars};
     }
@@ -220,10 +254,9 @@ std::optional<ClassifiedSelection> SelectBestSpan(
 
   const DetectedSpan& winner = candidates[best->index];
   return ClassifiedSelection(
-      winner.category,
       std::u16string(surrounding_text.substr(winner.utf16_range.start(),
                                              winner.utf16_range.length())),
-      winner.normalized_value);
+      winner.payload);
 }
 
 }  // namespace text_selection

@@ -45,7 +45,7 @@ inline bool IsValidNonEmptyRange(gfx::Range range, size_t text_length) {
 // 3. Fewer clipped UTF-16 code units
 //    (`candidate.utf16_range.length() - overlap`).
 // 4. Fewer extra non-filler UTF-16 code units.
-// 5. Lexicographically smaller `(start, normalized_value)`.
+// 5. Lexicographically smaller `(start, payload)`.
 //
 // `ClassifiedSelection::matched_text` is sliced from `surrounding_text` at the
 // winning candidate's `utf16_range`.

@@ -139,7 +139,7 @@ void CompositeSelectionClassifier::OnAllDetectorsComplete(
   candidates.reserve(total_spans);
   for (std::vector<DetectedSpan>& spans : detector_results) {
     for (DetectedSpan& span : spans) {
-      if (eligible_categories.contains(span.category)) {
+      if (eligible_categories.contains(span.category())) {
         candidates.push_back(std::move(span));
       }
     }

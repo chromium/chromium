@@ -21,6 +21,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/text_selection/features.h"
 #include "chrome/browser/text_selection/selection_classifier.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -107,7 +108,7 @@ TEST(CompositeSelectionClassifierTest,
   std::vector<FakeDetectorRecord> address_records;
 
   const DetectedSpan unit_span(gfx::Range(11, 16),
-                               SelectionCategory::kMeasurementUnit, "356°F");
+                               MeasurementUnitData{u"356°F"});
 
   std::vector<std::unique_ptr<SelectionDetector>> detectors;
   detectors.push_back(std::make_unique<SyncFakeDetector>(
@@ -138,19 +139,19 @@ TEST(CompositeSelectionClassifierTest,
   EXPECT_THAT(multi_records[0].eligible_categories,
               ElementsAre(SelectionCategory::kMeasurementUnit));
   EXPECT_EQ(multi_records[0].region_code, "DE");
-  EXPECT_THAT(result,
-              Optional(ClassifiedSelection(SelectionCategory::kMeasurementUnit,
-                                           u"180°C", "356°F")));
+  EXPECT_THAT(result, Optional(ClassifiedSelection(
+                          u"180°C", MeasurementUnitData{u"356°F"})));
 }
 
 TEST(CompositeSelectionClassifierTest,
      DropsSpansWithIneligibleCategoriesReturnedByDetector) {
   // Detector emits a higher-priority kForeignTimezone span alongside a
   // kMeasurementUnit span even though only kMeasurementUnit is eligible.
-  const DetectedSpan ineligible_tz_span(
-      gfx::Range(0, 5), SelectionCategory::kForeignTimezone, "tz");
-  const DetectedSpan eligible_unit_span(
-      gfx::Range(0, 5), SelectionCategory::kMeasurementUnit, "356°F");
+  const base::Time kTestUtc = base::Time::FromSecondsSinceUnixEpoch(1768485600);
+  const DetectedSpan ineligible_tz_span(gfx::Range(0, 5),
+                                        ForeignTimezoneData{kTestUtc});
+  const DetectedSpan eligible_unit_span(gfx::Range(0, 5),
+                                        MeasurementUnitData{u"356°F"});
 
   std::vector<std::unique_ptr<SelectionDetector>> detectors;
   detectors.push_back(std::make_unique<SyncFakeDetector>(
@@ -167,9 +168,8 @@ TEST(CompositeSelectionClassifierTest,
           [&](std::optional<ClassifiedSelection> selection) {
             result = std::move(selection);
           }));
-  EXPECT_THAT(result,
-              Optional(ClassifiedSelection(SelectionCategory::kMeasurementUnit,
-                                           u"180°C", "356°F")));
+  EXPECT_THAT(result, Optional(ClassifiedSelection(
+                          u"180°C", MeasurementUnitData{u"356°F"})));
 
   // When a detector returns only an ineligible category, result is nullopt.
   std::vector<std::unique_ptr<SelectionDetector>> only_ineligible_detectors;
@@ -196,11 +196,12 @@ TEST(CompositeSelectionClassifierTest,
 TEST(CompositeSelectionClassifierTest,
      MergesSyncAndAsyncDetectorsAndOwnsSurroundingTextAcrossAsyncHop) {
   std::vector<SelectionDetector::DetectCallback> async_callbacks;
+  const base::Time kTestUtc = base::Time::FromSecondsSinceUnixEpoch(1768485600);
 
   const DetectedSpan sync_addr_span(gfx::Range(11, 16),
-                                    SelectionCategory::kStreetAddress, "addr");
+                                    StreetAddressData{"addr"});
   const DetectedSpan async_tz_span(gfx::Range(11, 16),
-                                   SelectionCategory::kForeignTimezone, "tz");
+                                   ForeignTimezoneData{kTestUtc});
 
   std::vector<std::unique_ptr<SelectionDetector>> detectors;
   detectors.push_back(std::make_unique<SyncFakeDetector>(
@@ -239,9 +240,8 @@ TEST(CompositeSelectionClassifierTest,
   EXPECT_TRUE(callback_invoked);
   // kForeignTimezone beats kStreetAddress on equal overlap, and matched_text
   // is sliced from the classifier's owned copy of surrounding_text.
-  EXPECT_THAT(result,
-              Optional(ClassifiedSelection(SelectionCategory::kForeignTimezone,
-                                           u"3pmET", "tz")));
+  EXPECT_THAT(result, Optional(ClassifiedSelection(
+                          u"3pmET", ForeignTimezoneData{kTestUtc})));
 }
 
 TEST(CompositeSelectionClassifierTest,
@@ -260,8 +260,7 @@ TEST(CompositeSelectionClassifierTest,
     }
   };
 
-  const DetectedSpan unit_span(gfx::Range(0, 5),
-                               SelectionCategory::kMeasurementUnit, "356°F");
+  const DetectedSpan unit_span(gfx::Range(0, 5), MeasurementUnitData{u"356°F"});
 
   // Synchronous drop inside Detect().
   {
@@ -287,9 +286,8 @@ TEST(CompositeSelectionClassifierTest,
             }));
 
     EXPECT_TRUE(callback_invoked);
-    EXPECT_THAT(result,
-                Optional(ClassifiedSelection(
-                    SelectionCategory::kMeasurementUnit, u"180°C", "356°F")));
+    EXPECT_THAT(result, Optional(ClassifiedSelection(
+                            u"180°C", MeasurementUnitData{u"356°F"})));
   }
 
   // Asynchronous drop after ClassifySelection() returns: destroying the
@@ -324,15 +322,15 @@ TEST(CompositeSelectionClassifierTest,
 
     async_callbacks.clear();
     EXPECT_TRUE(callback_invoked);
-    EXPECT_THAT(result,
-                Optional(ClassifiedSelection(
-                    SelectionCategory::kMeasurementUnit, u"180°C", "356°F")));
+    EXPECT_THAT(result, Optional(ClassifiedSelection(
+                            u"180°C", MeasurementUnitData{u"356°F"})));
   }
 }
 
 TEST(CompositeSelectionClassifierTest,
      HandlesConcurrentRequestsWithOutOfOrderAsyncCompletion) {
   std::vector<SelectionDetector::DetectCallback> async_callbacks;
+  const base::Time kTestUtc = base::Time::FromSecondsSinceUnixEpoch(1768485600);
 
   std::vector<std::unique_ptr<SelectionDetector>> detectors;
   detectors.push_back(std::make_unique<AsyncFakeDetector>(
@@ -362,19 +360,19 @@ TEST(CompositeSelectionClassifierTest,
   ASSERT_EQ(async_callbacks.size(), 2u);
 
   // Resolve the second request before the first.
-  const ClassifiedSelection expected_second(SelectionCategory::kForeignTimezone,
-                                            u"3pm CET", "20261201T140000Z");
+  const ClassifiedSelection expected_second(
+      u"3pm CET", ForeignTimezoneData{kTestUtc, /*local_day_offset=*/-1});
   std::move(async_callbacks[1])
-      .Run({DetectedSpan(gfx::Range(8, 15), SelectionCategory::kForeignTimezone,
-                         "20261201T140000Z")});
+      .Run({DetectedSpan(
+          gfx::Range(8, 15),
+          ForeignTimezoneData{kTestUtc, /*local_day_offset=*/-1})});
   EXPECT_THAT(second_result, Optional(expected_second));
   EXPECT_EQ(first_result, std::nullopt);
 
-  const ClassifiedSelection expected_first(SelectionCategory::kMeasurementUnit,
-                                           u"180°C", "356°F");
+  const ClassifiedSelection expected_first(u"180°C",
+                                           MeasurementUnitData{u"356°F"});
   std::move(async_callbacks[0])
-      .Run({DetectedSpan(gfx::Range(8, 13), SelectionCategory::kMeasurementUnit,
-                         "356°F")});
+      .Run({DetectedSpan(gfx::Range(8, 13), MeasurementUnitData{u"356°F"})});
   EXPECT_THAT(first_result, Optional(expected_first));
 }
 
@@ -407,8 +405,8 @@ TEST(CompositeSelectionClassifierTest,
     // Completing the orphaned detector callback after destruction must be a
     // safe no-op and must not invoke the caller's callback.
     std::move(async_callbacks[0])
-        .Run({DetectedSpan(gfx::Range(0, 22), SelectionCategory::kStreetAddress,
-                           "1600 Amphitheatre Pkwy")});
+        .Run({DetectedSpan(gfx::Range(0, 22),
+                           StreetAddressData{"1600 Amphitheatre Pkwy"})});
     EXPECT_FALSE(callback_invoked);
   }
 
@@ -460,8 +458,8 @@ TEST(CompositeSelectionClassifierTest,
   std::vector<std::unique_ptr<SelectionDetector>> detectors;
   detectors.push_back(std::make_unique<SyncFakeDetector>(
       base::flat_set<SelectionCategory>{SelectionCategory::kMeasurementUnit},
-      std::vector<DetectedSpan>{DetectedSpan(
-          gfx::Range(0, 5), SelectionCategory::kMeasurementUnit, "356°F")},
+      std::vector<DetectedSpan>{
+          DetectedSpan(gfx::Range(0, 5), MeasurementUnitData{u"356°F"})},
       &records));
 
   CompositeSelectionClassifier classifier(std::move(detectors));
@@ -535,9 +533,8 @@ TEST(CompositeSelectionClassifierTest,
     std::vector<std::unique_ptr<SelectionDetector>> detectors;
     detectors.push_back(std::make_unique<SyncFakeDetector>(
         base::flat_set<SelectionCategory>{SelectionCategory::kMeasurementUnit},
-        std::vector<DetectedSpan>{
-            DetectedSpan(gfx::Range(pos, pos + 5),
-                         SelectionCategory::kMeasurementUnit, "356°F")}));
+        std::vector<DetectedSpan>{DetectedSpan(
+            gfx::Range(pos, pos + 5), MeasurementUnitData{u"356°F"})}));
     CompositeSelectionClassifier classifier(std::move(detectors));
     std::optional<ClassifiedSelection> result;
     classifier.ClassifySelection(
@@ -587,8 +584,7 @@ TEST(CompositeSelectionClassifierTest,
 
 TEST(CompositeSelectionClassifierTest,
      HandlesReEntrantDestructionInsideSynchronousCallback) {
-  const DetectedSpan unit_span(gfx::Range(0, 5),
-                               SelectionCategory::kMeasurementUnit, "356°F");
+  const DetectedSpan unit_span(gfx::Range(0, 5), MeasurementUnitData{u"356°F"});
 
   // Verifies the detector stays alive until after its own Detect() frame
   // returns, even when the caller destroys the classifier synchronously inside
@@ -648,9 +644,8 @@ TEST(CompositeSelectionClassifierTest,
   EXPECT_EQ(classifier, nullptr);
   EXPECT_FALSE(first_destroyed_during_detect);
   EXPECT_FALSE(second_destroyed_during_detect);
-  EXPECT_THAT(result,
-              Optional(ClassifiedSelection(SelectionCategory::kMeasurementUnit,
-                                           u"180°C", "356°F")));
+  EXPECT_THAT(result, Optional(ClassifiedSelection(
+                          u"180°C", MeasurementUnitData{u"356°F"})));
 }
 
 TEST(

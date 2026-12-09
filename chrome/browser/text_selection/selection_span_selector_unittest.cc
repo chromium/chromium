@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/time/time.h"
 #include "chrome/browser/text_selection/selection_classifier.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -28,12 +29,11 @@ constexpr size_t kDefaultMaxExtraChars = 15;
 
 DetectedSpan MakeSpan(std::u16string_view surrounding_text,
                       std::u16string_view substring,
-                      SelectionCategory category,
-                      std::string normalized_value) {
+                      SelectionPayload payload) {
   const size_t pos = surrounding_text.find(substring);
   CHECK_NE(pos, std::u16string_view::npos);
-  return DetectedSpan(gfx::Range(pos, pos + substring.size()), category,
-                      std::move(normalized_value));
+  return DetectedSpan(gfx::Range(pos, pos + substring.size()),
+                      std::move(payload));
 }
 
 TEST(SelectionSpanSelectorTest,
@@ -42,7 +42,7 @@ TEST(SelectionSpanSelectorTest,
   const size_t ent_start = text.find(u"180°C");
   const size_t ent_end = ent_start + 5;
   const std::vector<DetectedSpan> candidates = {
-      MakeSpan(text, u"180°C", SelectionCategory::kMeasurementUnit, "356°F"),
+      MakeSpan(text, u"180°C", MeasurementUnitData{u"356°F"}),
   };
 
   struct TestCase {
@@ -69,9 +69,8 @@ TEST(SelectionSpanSelectorTest,
         SelectBestSpan(text, gfx::Range(tc.sel_start, tc.sel_end), candidates,
                        kDefaultMaxExtraChars);
     if (tc.should_match) {
-      EXPECT_THAT(result,
-                  Optional(ClassifiedSelection(
-                      SelectionCategory::kMeasurementUnit, u"180°C", "356°F")));
+      EXPECT_THAT(result, Optional(ClassifiedSelection(
+                              u"180°C", MeasurementUnitData{u"356°F"})));
     } else {
       EXPECT_EQ(result, std::nullopt);
     }
@@ -145,16 +144,14 @@ TEST(SelectionSpanSelectorTest,
     const size_t sel_start = tc.surrounding.find(tc.selection);
     ASSERT_NE(sel_start, std::u16string::npos);
     const std::vector<DetectedSpan> candidates = {
-        MakeSpan(tc.surrounding, tc.entity, SelectionCategory::kMeasurementUnit,
-                 "356°F"),
+        MakeSpan(tc.surrounding, tc.entity, MeasurementUnitData{u"356°F"}),
     };
     const std::optional<ClassifiedSelection> result = SelectBestSpan(
         tc.surrounding, gfx::Range(sel_start, sel_start + tc.selection.size()),
         candidates, tc.max_extra);
     if (tc.should_match) {
       EXPECT_THAT(result, Optional(ClassifiedSelection(
-                              SelectionCategory::kMeasurementUnit, tc.entity,
-                              "356°F")));
+                              tc.entity, MeasurementUnitData{u"356°F"})));
     } else {
       EXPECT_EQ(result, std::nullopt);
     }
@@ -165,14 +162,14 @@ TEST(SelectionSpanSelectorTest,
      SelectBestSpanTieBreaksDeterministicallyRegardlessOfOrder) {
   const std::u16string text = u"100 Main St!!";
   const gfx::Range sel(0, 11);
+  const base::Time kTestUtc = base::Time::FromSecondsSinceUnixEpoch(1768485600);
 
   // Larger overlap wins regardless of input ordering.
-  const DetectedSpan short_tz(gfx::Range(0, 6),
-                              SelectionCategory::kForeignTimezone, "tz");
-  const DetectedSpan long_addr(gfx::Range(0, 11),
-                               SelectionCategory::kStreetAddress, "addr");
-  const ClassifiedSelection expected_addr(SelectionCategory::kStreetAddress,
-                                          u"100 Main St", "addr");
+  const DetectedSpan short_tz(gfx::Range(0, 6), ForeignTimezoneData{kTestUtc});
+  const DetectedSpan long_addr(gfx::Range(0, 11), StreetAddressData{"addr"});
+  const ClassifiedSelection expected_addr(u"100 Main St",
+                                          StreetAddressData{"addr"});
+  EXPECT_EQ(expected_addr.category(), SelectionCategory::kStreetAddress);
   EXPECT_THAT(
       SelectBestSpan(text, sel, std::vector<DetectedSpan>{short_tz, long_addr},
                      kDefaultMaxExtraChars),
@@ -184,16 +181,16 @@ TEST(SelectionSpanSelectorTest,
 
   // Equal overlap breaks ties by enum priority:
   // kForeignTimezone > kMeasurementUnit > kStreetAddress.
-  const DetectedSpan equal_addr(gfx::Range(0, 11),
-                                SelectionCategory::kStreetAddress, "addr");
+  const DetectedSpan equal_addr(gfx::Range(0, 11), StreetAddressData{"addr"});
   const DetectedSpan equal_unit(gfx::Range(0, 11),
-                                SelectionCategory::kMeasurementUnit, "unit");
-  const DetectedSpan equal_tz(gfx::Range(0, 11),
-                              SelectionCategory::kForeignTimezone, "tz");
-  const ClassifiedSelection expected_unit(SelectionCategory::kMeasurementUnit,
-                                          u"100 Main St", "unit");
-  const ClassifiedSelection expected_tz(SelectionCategory::kForeignTimezone,
-                                        u"100 Main St", "tz");
+                                MeasurementUnitData{u"unit"});
+  const DetectedSpan equal_tz(gfx::Range(0, 11), ForeignTimezoneData{kTestUtc});
+  const ClassifiedSelection expected_unit(u"100 Main St",
+                                          MeasurementUnitData{u"unit"});
+  const ClassifiedSelection expected_tz(u"100 Main St",
+                                        ForeignTimezoneData{kTestUtc});
+  EXPECT_EQ(expected_unit.category(), SelectionCategory::kMeasurementUnit);
+  EXPECT_EQ(expected_tz.category(), SelectionCategory::kForeignTimezone);
 
   EXPECT_THAT(SelectBestSpan(text, sel,
                              std::vector<DetectedSpan>{equal_addr, equal_unit},
@@ -208,11 +205,16 @@ TEST(SelectionSpanSelectorTest,
                   std::vector<DetectedSpan>{equal_tz, equal_unit, equal_addr},
                   kDefaultMaxExtraChars),
               Optional(expected_tz));
+  EXPECT_THAT(SelectBestSpan(
+                  text, sel,
+                  std::vector<DetectedSpan>{equal_addr, equal_unit, equal_tz},
+                  kDefaultMaxExtraChars),
+              Optional(expected_tz));
 
   // Equal overlap and same category prefers fewer clipped code units (exact
   // match [0, 11) beats clipped [0, 13) regardless of candidate order).
   const DetectedSpan clipped_addr(gfx::Range(0, 13),
-                                  SelectionCategory::kStreetAddress, "clipped");
+                                  StreetAddressData{"clipped"});
   EXPECT_THAT(
       SelectBestSpan(text, sel,
                      std::vector<DetectedSpan>{clipped_addr, equal_addr},
@@ -231,12 +233,12 @@ TEST(SelectionSpanSelectorTest,
   {
     const std::u16string multi_text = u"180°C Temp: 200°C";
     const gfx::Range full_sel(0, multi_text.size());
-    const DetectedSpan first_temp = MakeSpan(
-        multi_text, u"180°C", SelectionCategory::kMeasurementUnit, "356°F");
-    const DetectedSpan second_temp = MakeSpan(
-        multi_text, u"200°C", SelectionCategory::kMeasurementUnit, "392°F");
-    const ClassifiedSelection expected_second(
-        SelectionCategory::kMeasurementUnit, u"200°C", "392°F");
+    const DetectedSpan first_temp =
+        MakeSpan(multi_text, u"180°C", MeasurementUnitData{u"356°F"});
+    const DetectedSpan second_temp =
+        MakeSpan(multi_text, u"200°C", MeasurementUnitData{u"392°F"});
+    const ClassifiedSelection expected_second(u"200°C",
+                                              MeasurementUnitData{u"392°F"});
     EXPECT_THAT(
         SelectBestSpan(multi_text, full_sel,
                        std::vector<DetectedSpan>{first_temp, second_temp},
@@ -249,17 +251,17 @@ TEST(SelectionSpanSelectorTest,
         Optional(expected_second));
   }
 
-  // Tie-breaker 5: lexicographically smaller (start, normalized_value)
-  // regardless of candidate order.
+  // Tie-breaker 5: lexicographically smaller (start, payload) regardless of
+  // candidate order.
   {
     const std::u16string pair_text = u"180°C 200°C";
     const gfx::Range pair_sel(0, pair_text.size());
-    const DetectedSpan left = MakeSpan(
-        pair_text, u"180°C", SelectionCategory::kMeasurementUnit, "356°F");
-    const DetectedSpan right = MakeSpan(
-        pair_text, u"200°C", SelectionCategory::kMeasurementUnit, "392°F");
-    const ClassifiedSelection expected_left(SelectionCategory::kMeasurementUnit,
-                                            u"180°C", "356°F");
+    const DetectedSpan left =
+        MakeSpan(pair_text, u"180°C", MeasurementUnitData{u"356°F"});
+    const DetectedSpan right =
+        MakeSpan(pair_text, u"200°C", MeasurementUnitData{u"392°F"});
+    const ClassifiedSelection expected_left(u"180°C",
+                                            MeasurementUnitData{u"356°F"});
     EXPECT_THAT(SelectBestSpan(pair_text, pair_sel,
                                std::vector<DetectedSpan>{right, left},
                                kDefaultMaxExtraChars),
@@ -269,10 +271,8 @@ TEST(SelectionSpanSelectorTest,
                                kDefaultMaxExtraChars),
                 Optional(expected_left));
 
-    const DetectedSpan norm_a(gfx::Range(0, 5),
-                              SelectionCategory::kMeasurementUnit, "356°F");
-    const DetectedSpan norm_b(gfx::Range(0, 5),
-                              SelectionCategory::kMeasurementUnit, "357°F");
+    const DetectedSpan norm_a(gfx::Range(0, 5), MeasurementUnitData{u"356°F"});
+    const DetectedSpan norm_b(gfx::Range(0, 5), MeasurementUnitData{u"357°F"});
     EXPECT_THAT(SelectBestSpan(pair_text, gfx::Range(0, 5),
                                std::vector<DetectedSpan>{norm_b, norm_a},
                                kDefaultMaxExtraChars),
@@ -287,9 +287,9 @@ TEST(SelectionSpanSelectorTest,
 TEST(SelectionSpanSelectorTest, SelectBestSpanRejectsMalformedRanges) {
   const std::u16string text = u"180°C";
   const DetectedSpan valid_candidate =
-      MakeSpan(text, u"180°C", SelectionCategory::kMeasurementUnit, "356°F");
-  const ClassifiedSelection expected_valid(SelectionCategory::kMeasurementUnit,
-                                           u"180°C", "356°F");
+      MakeSpan(text, u"180°C", MeasurementUnitData{u"356°F"});
+  const ClassifiedSelection expected_valid(u"180°C",
+                                           MeasurementUnitData{u"356°F"});
 
   EXPECT_EQ(SelectBestSpan(text, gfx::Range::InvalidRange(),
                            std::vector<DetectedSpan>{valid_candidate},
@@ -309,14 +309,10 @@ TEST(SelectionSpanSelectorTest, SelectBestSpanRejectsMalformedRanges) {
             std::nullopt);
 
   const std::vector<DetectedSpan> candidates = {
-      DetectedSpan(gfx::Range::InvalidRange(), valid_candidate.category,
-                   valid_candidate.normalized_value),
-      DetectedSpan(gfx::Range(1, 1), valid_candidate.category,
-                   valid_candidate.normalized_value),
-      DetectedSpan(gfx::Range(4, 1), valid_candidate.category,
-                   valid_candidate.normalized_value),
-      DetectedSpan(gfx::Range(0, text.size() + 5), valid_candidate.category,
-                   valid_candidate.normalized_value),
+      DetectedSpan(gfx::Range::InvalidRange(), valid_candidate.payload),
+      DetectedSpan(gfx::Range(1, 1), valid_candidate.payload),
+      DetectedSpan(gfx::Range(4, 1), valid_candidate.payload),
+      DetectedSpan(gfx::Range(0, text.size() + 5), valid_candidate.payload),
       valid_candidate,
   };
   EXPECT_THAT(SelectBestSpan(text, gfx::Range(0, text.size()), candidates,
