@@ -3956,9 +3956,8 @@ chromium-metrics-reviews@google.com.
   <owner>thiabaud@google.com</owner>
   <owner>lizeb@google.com</owner>
   <summary>
-    Whether we were able to read /proc/self/maps successfully. If
-    self-compaction is not enabled, this will always record as success. Recorded
-    right before we begin self-compaction.
+    Whether we were able to read /proc/self/maps successfully. Recorded right
+    before we begin self-compaction.
   </summary>
   <token key="Type" variants="CompactionType"/>
 </histogram>
