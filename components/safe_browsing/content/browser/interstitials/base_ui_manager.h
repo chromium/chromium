@@ -86,9 +86,10 @@ class BaseUIManager : public base::RefCountedThreadSafe<BaseUIManager> {
       std::unique_ptr<ClientSafeBrowsingReportRequest> report,
       bool is_tab_closed);
 
-  // Updates the allowlist URL set for |web_contents|. |navigation_id| is used
-  // to ensure the |allowlist_url| for same navigation is only added once.
-  // Called on the UI thread.
+  // Updates the allowlist URL set for `web_contents`. `navigation_id` is used
+  // to ensure a pending entry for the same navigation is added at most once,
+  // and (when `is_pending` is false) to clean up any pending entry recorded for
+  // that navigation on another redirect URL. Called on the UI thread.
   void AddToAllowlistUrlSet(const GURL& allowlist_url,
                             const std::optional<int64_t> navigation_id,
                             content::WebContents* web_contents,
