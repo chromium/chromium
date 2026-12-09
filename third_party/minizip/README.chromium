@@ -15,10 +15,7 @@ Minizip provides API on top of zlib that can enumerate and extract ZIP archive
 files. See minizip.md for chromium build instructions.
 
 Local Modifications:
-The patches are in patches/. Applied in this order to the upstream Revision,
-they give src/. To check, copy the files of src/ from upstream
-contrib/minizip/ at Revision into src/, then run from this directory:
-for p in patches/*.patch; do patch -p1 --no-backup-if-mismatch < $p; done
+The patches are in patches/. copy.bara.sky applies them in this order.
 - 0000-build-minizip.patch: OS macro tweaks for Fuchsia (ioapi.c) and
   Windows (_WIN32_WINNT in iowin32.c).
 - 0004-fix-uwp.patch: fix the build on UWP (crrev.com/750639).
@@ -34,3 +31,9 @@ for p in patches/*.patch; do patch -p1 --no-backup-if-mismatch < $p; done
   Unicode Path Extra Field, APPNOTE.TXT section 4.6.9 (crrev.com/1002476).
 - 0018-support-prefixed-zip64.patch: support zip64 archives with extra bytes
   in front, for example large CRX files.
+
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
+copy.bara.sky lists every file it imports. If the new upstream version adds a
+file Chromium needs, add it there and to the minizip targets in BUILD.gn.

@@ -1,0 +1,15 @@
+upstream {
+  version: "v1.4"
+  artifacts {
+    git {
+      repository: "https://github.com/madler/zlib"
+      commit: "99623ef7097352da7993ba614161fd6a311e046e"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

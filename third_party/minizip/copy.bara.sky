@@ -1,0 +1,34 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = [
+        "contrib/minizip/LICENSE.Info-Zip",
+        "contrib/minizip/MiniZip64_info.txt",
+        "contrib/minizip/crypt.h",
+        "contrib/minizip/ints.h",
+        "contrib/minizip/ioapi.c",
+        "contrib/minizip/ioapi.h",
+        "contrib/minizip/iowin32.c",
+        "contrib/minizip/iowin32.h",
+        "contrib/minizip/miniunz.c",
+        "contrib/minizip/minizip.c",
+        "contrib/minizip/skipset.h",
+        "contrib/minizip/unzip.c",
+        "contrib/minizip/unzip.h",
+        "contrib/minizip/zip.c",
+        "contrib/minizip/zip.h",
+    ],
+    transformations = [
+        # Upstream keeps minizip in contrib/minizip/ of the zlib repository.
+        core.move("src/contrib/minizip", "src"),
+        patch.apply(patches = [
+            "patches/0000-build-minizip.patch",
+            "patches/0004-fix-uwp.patch",
+            "patches/0008-minizip-zip-unzip-tools.patch",
+            "patches/0014-minizip-unzip-with-incorrect-size.patch",
+            "patches/0015-minizip-unzip-enable-decryption.patch",
+            "patches/0016-minizip-parse-unicode-path-extra-field.patch",
+            "patches/0018-support-prefixed-zip64.patch",
+        ]),
+    ],
+)
