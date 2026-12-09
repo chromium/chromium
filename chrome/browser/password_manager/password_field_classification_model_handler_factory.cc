@@ -6,7 +6,9 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/no_destructor.h"
+#include "build/build_config.h"
 #include "chrome/browser/autofill/ml_log_router_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -19,26 +21,8 @@
 #include "chrome/common/chrome_features.h"
 #include "components/autofill/core/browser/ml_model/logging/ml_log_router.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
-#include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/password_manager/core/browser/features/password_features.h"
-#include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
-
-namespace {
-
-bool IsPasswordChangeSubmissionEnabledForProfile(Profile* profile) {
-  if (!profile || !profile->GetPrefs()) {
-    return false;
-  }
-  return static_cast<optimization_guide::prefs::FeatureOptInState>(
-             profile->GetPrefs()->GetInteger(
-                 optimization_guide::prefs::GetSettingEnabledPrefName(
-                     optimization_guide::UserVisibleFeatureKey::
-                         kPasswordChangeSubmission))) ==
-         optimization_guide::prefs::FeatureOptInState::kEnabled;
-}
-
-}  // namespace
 
 // static
 PasswordFieldClassificationModelHandlerFactory*
@@ -103,7 +87,8 @@ PasswordFieldClassificationModelHandlerFactory::GetBrowserContextToUse(
   // limited scope.
   if (base::FeatureList::IsEnabled(features::kLazyKeyedServiceInstantiation) &&
       features::kLazyKeyedServiceInstantiationAutofillAndPassword.Get()) {
-    if (IsPasswordChangeSubmissionEnabledForProfile(profile)) {
+    if (ChromePasswordChangeService::IsPasswordChangeOptedIn(
+            profile->GetPrefs())) {
       ChromePasswordChangeService* password_change_service =
           PasswordChangeServiceFactory::GetForProfile(profile);
       if (password_change_service &&

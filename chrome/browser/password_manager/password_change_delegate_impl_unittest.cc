@@ -186,12 +186,13 @@ class PasswordChangeDelegateImplTest : public base::test::WithFeatureOverride,
   }
 
   void SetPrivacyNoticeAcknowledged(bool acknowledged) {
-    SetOptimizationFeatureEnabled(acknowledged);
     if (IsPrivateInferenceLoginCheckEnabled()) {
       prefs()->SetBoolean(
           password_manager::prefs::
               kPasswordChangeWithPrivateInferenceNoticeAgreement,
           acknowledged);
+    } else {
+      SetOptimizationFeatureEnabled(acknowledged);
     }
   }
 
@@ -312,6 +313,10 @@ class PasswordChangeDelegateImplTest : public base::test::WithFeatureOverride,
     return autofill_client_injector_[web_contents()];
   }
 
+  MockOptimizationGuideKeyedService* mock_optimization_guide_keyed_service() {
+    return mock_optimization_guide_keyed_service_;
+  }
+
  private:
   raw_ptr<MockOptimizationGuideKeyedService>
       mock_optimization_guide_keyed_service_;
@@ -427,19 +432,27 @@ TEST_P(PasswordChangeDelegateImplTest, WaitingForAgreement) {
     EXPECT_CALL(*actuator(), Start());
   }
   delegate()->OnPrivacyNoticeAccepted();
-  SetPrivacyNoticeAcknowledged(true);
   // Both pref and state reflect acceptance.
-  EXPECT_EQ(
-      prefs()->GetInteger(optimization_guide::prefs::GetSettingEnabledPrefName(
-          optimization_guide::UserVisibleFeatureKey::
-              kPasswordChangeSubmission)),
-      static_cast<int>(optimization_guide::prefs::FeatureOptInState::kEnabled));
   if (IsPrivateInferenceLoginCheckEnabled()) {
     EXPECT_TRUE(prefs()->GetBoolean(
         password_manager::prefs::
             kPasswordChangeWithPrivateInferenceNoticeAgreement));
+    EXPECT_EQ(
+        prefs()->GetInteger(
+            optimization_guide::prefs::GetSettingEnabledPrefName(
+                optimization_guide::UserVisibleFeatureKey::
+                    kPasswordChangeSubmission)),
+        static_cast<int>(
+            optimization_guide::prefs::FeatureOptInState::kNotInitialized));
     delegate()->OnActuationStateChanged(
         PasswordChangeActuator::State::kWaitingForChangePasswordForm);
+  } else {
+    EXPECT_EQ(prefs()->GetInteger(
+                  optimization_guide::prefs::GetSettingEnabledPrefName(
+                      optimization_guide::UserVisibleFeatureKey::
+                          kPasswordChangeSubmission)),
+              static_cast<int>(
+                  optimization_guide::prefs::FeatureOptInState::kEnabled));
   }
   EXPECT_EQ(delegate()->GetCurrentState(),
             PasswordChangeUIDelegate::State::kWaitingForChangePasswordForm);
@@ -832,7 +845,8 @@ TEST_P(PasswordChangeDelegateImplTest, PrivateInferenceLoginCheck_Success) {
       prefs()->GetInteger(optimization_guide::prefs::GetSettingEnabledPrefName(
           optimization_guide::UserVisibleFeatureKey::
               kPasswordChangeSubmission)),
-      static_cast<int>(optimization_guide::prefs::FeatureOptInState::kEnabled));
+      static_cast<int>(
+          optimization_guide::prefs::FeatureOptInState::kNotInitialized));
 
   optimization_guide::proto::PasswordChangeQuality quality =
       delegate()
@@ -856,6 +870,42 @@ TEST_P(PasswordChangeDelegateImplTest, PrivateInferenceLoginCheck_Success) {
       ->set_is_logged_in(true);
   delegate()->login_checker()->RespondWithLoginStatus(
       LoginCheckResult::Status::kLoggedIn, std::move(subsequent_logging_data));
+  EXPECT_EQ(delegate()->GetCurrentState(),
+            PasswordChangeUIDelegate::State::kOfferingPasswordChange);
+}
+
+TEST_P(PasswordChangeDelegateImplTest,
+       PrivateInferencePrivacyNoticeIndependentOfOptGuide) {
+  if (!IsPrivateInferenceLoginCheckEnabled()) {
+    GTEST_SKIP() << "Private Inference login check is disabled.";
+  }
+  EXPECT_CALL(
+      *mock_optimization_guide_keyed_service(),
+      ShouldFeatureBeCurrentlyEnabledForUser(
+          optimization_guide::UserVisibleFeatureKey::kPasswordChangeSubmission))
+      .Times(0);
+
+  CreateDelegateAndOffer();
+  EXPECT_EQ(delegate()->GetCurrentState(),
+            PasswordChangeUIDelegate::State::kWaitingForAgreement);
+
+  EXPECT_CALL(*actuator(), Start());
+  delegate()->OnPrivacyNoticeAccepted();
+
+  EXPECT_TRUE(prefs()->GetBoolean(
+      password_manager::prefs::
+          kPasswordChangeWithPrivateInferenceNoticeAgreement));
+  EXPECT_EQ(
+      prefs()->GetInteger(optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::
+              kPasswordChangeSubmission)),
+      static_cast<int>(
+          optimization_guide::prefs::FeatureOptInState::kNotInitialized));
+
+  // Subsequent flow does not consult Optimization Guide to determine notice
+  // acceptance.
+  ResetDelegate();
+  CreateDelegateAndOffer();
   EXPECT_EQ(delegate()->GetCurrentState(),
             PasswordChangeUIDelegate::State::kOfferingPasswordChange);
 }

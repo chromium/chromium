@@ -155,6 +155,10 @@ class ChromePasswordChangeServiceBase {
     prefs()->registry()->RegisterBooleanPref(
         password_manager::prefs::kAutomatedPasswordChangeEnabled,
         /*default_value=*/true);
+    prefs()->registry()->RegisterBooleanPref(
+        password_manager::prefs::
+            kPasswordChangeWithPrivateInferenceNoticeAgreement,
+        /*default_value=*/false);
     auto feature_manager = std::make_unique<
         testing::StrictMock<password_manager::MockPasswordFeatureManager>>();
     feature_manager_ = feature_manager.get();
@@ -555,6 +559,21 @@ TEST_F(ChromePasswordChangeServiceTest,
       PasswordChangeAvailability::kAvailable, 1);
 }
 
+TEST_F(ChromePasswordChangeServiceTest,
+       UserIsNotActiveWhenPrivateInferenceDisabledAndOnlyPiPrefSet) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      password_change::features::kPasswordChangeWithPrivateInferenceLoginCheck);
+  prefs()->SetBoolean(password_manager::prefs::
+                          kPasswordChangeWithPrivateInferenceNoticeAgreement,
+                      true);
+
+  EXPECT_CALL(*feature_manager(), IsGenerationEnabled).Times(0);
+  EXPECT_CALL(settings_service(), IsSettingEnabled).Times(0);
+  EXPECT_FALSE(static_cast<ChromePasswordChangeService*>(change_service())
+                   ->UserIsActivePasswordChangeUser());
+}
+
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class ChromePasswordChangeServiceAvailabilityTest
@@ -617,6 +636,31 @@ TEST_P(ChromePasswordChangeServiceAvailabilityTest,
       optimization_guide::prefs::GetSettingEnabledPrefName(
           optimization_guide::UserVisibleFeatureKey::kPasswordChangeSubmission),
       1);
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
+      .WillOnce(testing::Return(GetParam().is_generation_available));
+  if (GetParam().is_generation_available) {
+    EXPECT_CALL(
+        settings_service(),
+        IsSettingEnabled(
+            password_manager::PasswordManagerSetting::kOfferToSavePasswords))
+        .WillOnce(testing::Return(GetParam().is_saving_allowed));
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(static_cast<ChromePasswordChangeService*>(change_service())
+                ->UserIsActivePasswordChangeUser(),
+            GetParam().expected_outcome());
+}
+
+TEST_P(ChromePasswordChangeServiceAvailabilityTest,
+       UserEnrollmentIntoPasswordChangeServiceWithPrivateInferencePrefOn) {
+#if !BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list(
+      password_change::features::kPasswordChangeWithPrivateInferenceLoginCheck);
+#endif  // !BUILDFLAG(IS_ANDROID)
+  prefs()->SetBoolean(password_manager::prefs::
+                          kPasswordChangeWithPrivateInferenceNoticeAgreement,
+                      true);
 #if !BUILDFLAG(IS_ANDROID)
   EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
       .WillOnce(testing::Return(GetParam().is_generation_available));

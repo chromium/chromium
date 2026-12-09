@@ -295,15 +295,18 @@ class PasswordChangeBrowserTest : public base::test::WithFeatureOverride,
   }
 
   void SetPrivacyNoticeAcceptedPref() {
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        password_manager::prefs::
-            kPasswordChangeWithPrivateInferenceNoticeAgreement,
-        true);
-    ON_CALL(*mock_optimization_guide_keyed_service(),
-            ShouldFeatureBeCurrentlyEnabledForUser(
-                optimization_guide::UserVisibleFeatureKey::
-                    kPasswordChangeSubmission))
-        .WillByDefault(Return(true));
+    if (IsPrivateInferenceLoginCheckEnabled()) {
+      browser()->GetProfile()->GetPrefs()->SetBoolean(
+          password_manager::prefs::
+              kPasswordChangeWithPrivateInferenceNoticeAgreement,
+          true);
+    } else {
+      ON_CALL(*mock_optimization_guide_keyed_service(),
+              ShouldFeatureBeCurrentlyEnabledForUser(
+                  optimization_guide::UserVisibleFeatureKey::
+                      kPasswordChangeSubmission))
+          .WillByDefault(Return(true));
+    }
   }
 
   TestModelQualityLogsUploaderService& logs_uploader() {

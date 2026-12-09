@@ -129,6 +129,10 @@ class ChromePasswordChangeService
   password_manager::PasswordChangeCredentialsProvider*
   GetCredentialsProviderForActorSurface(int32_t actor_surface_id) override;
 
+  // Returns whether the user has accepted the password change privacy notice
+  // according to `pref_service`.
+  static bool IsPasswordChangeOptedIn(const PrefService* pref_service);
+
   // Checks if user has interacted with the feature and only then general
   // availability.
   bool UserIsActivePasswordChangeUser() const;
