@@ -249,7 +249,6 @@ GeminiActuationResponse* MakePerformActionsResponse(
 
   // Record the first failing action index and error message.
   std::optional<size_t> failedActionIndex;
-  bool was_paused = false;
   actor::mojom::ActionResultCode result_code =
       actor::mojom::ActionResultCode::kOk;
   for (size_t i = 0; i < result.action_results.size(); ++i) {
@@ -260,7 +259,6 @@ GeminiActuationResponse* MakePerformActionsResponse(
       // task as still paused.
       if (actionResult.tool_result.code() ==
           actor::mojom::ActionResultCode::kTaskPaused) {
-        was_paused = true;
         break;
       }
       failedActionIndex = i;
@@ -287,7 +285,8 @@ GeminiActuationResponse* MakePerformActionsResponse(
                                        *observationResponse);
   }
 
-  if (was_paused && actionsResult.tabs_size() == 0) {
+  if (result_code == actor::mojom::ActionResultCode::kOk &&
+      actionsResult.tabs_size() == 0) {
     // TODO(crbug.com/510404682): Handle tab closure during task execution
     // gracefully rather than failing the request.
     return MakeTabWentAwayResponse();
@@ -496,7 +495,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // variable directly.
   std::optional<SessionID> _browserId;
 
-  // Map from task IDs to WebState IDs.
+  // Map from task IDs to their target WebState ID for injecting `tab_id` into
+  // incoming action protos.
+  // TODO(crbug.com/559608376): Remove once action protos carry target tab IDs.
   std::map<actor::ActorTaskId, web::WebStateID> _taskToWebStateIDMap;
 
   // Map from Gemini conversation IDs to active task IDs.
@@ -641,8 +642,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
   actor::ActorTaskId taskID =
       [self taskIDForConversationID:request.conversationID];
-  if (!_actorService ||
-      _taskToWebStateIDMap.find(taskID) == _taskToWebStateIDMap.end()) {
+  if (!_actorService || taskID.is_null()) {
     completionBlock([[GeminiActuationResponse alloc]
         initWithResultCode:actor::mojom::ActionResultCode::kTaskWentAway
               errorMessage:"Task does not exist or has been stopped."]);
@@ -844,14 +844,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                request:(GeminiActuationRequest*)request
                        completionBlock:
                            (void (^)(GeminiActuationResponse*))completionBlock {
-  web::WebStateID webStateID = [self webStateIDForTaskID:taskID];
-  if (!webStateID.valid() ||
-      !_actorService->GetWebStateForID(webStateID, taskID)) {
-    // TODO(crbug.com/510404682): Handle tab closure during task execution
-    // gracefully rather than failing the request.
-    completionBlock(MakeTabWentAwayResponse());
-    return;
-  }
+  auto it = _taskToWebStateIDMap.find(taskID);
+  CHECK(it != _taskToWebStateIDMap.end());
+  web::WebStateID webStateID = it->second;
+  CHECK(webStateID.valid());
 
   std::optional<std::vector<optimization_guide::proto::Action>> actions =
       ParseActionsFromRequest(request, webStateID,
@@ -927,15 +923,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                     request:(actor::InterruptRequest)request
             completionBlock:
                 (void (^)(GeminiActuationResponse*))completionBlock {
-  web::WebStateID webStateID = [self webStateIDForTaskID:taskID];
-  if (!webStateID.valid() ||
-      !_actorService->GetWebStateForID(webStateID, taskID)) {
-    // TODO(crbug.com/510404682): Handle tab closure during task execution
-    // gracefully rather than failing the request.
-    completionBlock(MakeTabWentAwayResponse());
-    return;
-  }
-
   __weak GeminiActuationHandler* weakSelf = self;
   _actorService->InterruptTask(
       taskID, std::move(request),
@@ -971,9 +958,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   if (!_actorService) {
     return;
   }
-  // `stopTaskWithID:reason:onStopped:` erases from the map.
-  auto tasks = std::exchange(_taskToWebStateIDMap, {});
-  for (const auto& [taskID, _] : tasks) {
+  // `stopTaskWithID:reason:onStopped:` erases from the maps.
+  auto conversations = std::exchange(_conversationToTaskIDMap, {});
+  for (const auto& [_, taskID] : conversations) {
     [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
   }
 }
@@ -990,14 +977,4 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       serializedActionsResult:nil]);
 }
 
-// TODO(crbug.com/559608376): Query the active WebStateID directly from
-// ActorService rather than storing a static map, to support dynamic tab changes
-// during actuation.
-- (web::WebStateID)webStateIDForTaskID:(actor::ActorTaskId)taskID {
-  auto it = _taskToWebStateIDMap.find(taskID);
-  if (it == _taskToWebStateIDMap.end()) {
-    return web::WebStateID();
-  }
-  return it->second;
-}
 @end

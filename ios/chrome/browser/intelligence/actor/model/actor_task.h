@@ -210,10 +210,6 @@ class ActorTask : public web::WebStateObserver,
       const web::NavigationManager::WebLoadParams& load_params,
       bool in_background);
 
-  // Returns the set of web states actively controlled by this task.
-  const std::vector<base::WeakPtr<web::WebState>>& controlled_web_states()
-      const;
-
   // Returns whether this task allows actuating on incognito WebStates.
   bool allow_incognito_web_states() const;
 

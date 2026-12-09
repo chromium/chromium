@@ -187,6 +187,18 @@ class GeminiActuationHandlerTest : public PlatformTest {
     return future.Get();
   }
 
+  // Registers `observer` with `actor_service_` and removes it on destruction.
+  [[nodiscard]] base::ScopedClosureRunner AddTaskLifecycleObserver(
+      TestActorTaskLifecycleObserver* observer) {
+    actor_service_->AddTaskLifecycleObserver(observer);
+    return base::ScopedClosureRunner(base::BindOnce(
+        [](actor::ActorService* service,
+           TestActorTaskLifecycleObserver* task_observer) {
+          service->RemoveTaskLifecycleObserver(task_observer);
+        },
+        actor_service_, observer));
+  }
+
   // Simulates confirming the Start Task card and creating a task on `handler`.
   actor::ActorTaskId CreateTask(
       GeminiActuationHandler* handler,
@@ -195,18 +207,11 @@ class GeminiActuationHandlerTest : public PlatformTest {
         [[TestActorTaskLifecycleObserver alloc] init];
     base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
         start_future;
-    auto* start_future_ptr = &start_future;
-    observer.onStart = ^(actor::ActorTaskId task_id,
-                         const actor::TaskSourceInfo& source_info) {
-      start_future_ptr->SetValue(task_id, source_info);
-    };
-    actor_service_->AddTaskLifecycleObserver(observer);
-    base::ScopedClosureRunner remove_observer(base::BindOnce(
-        [](actor::ActorService* service,
-           TestActorTaskLifecycleObserver* task_observer) {
-          service->RemoveTaskLifecycleObserver(task_observer);
-        },
-        actor_service_, observer));
+    observer.onStart = base::CallbackToBlock(
+        start_future
+            .GetCallback<actor::ActorTaskId, const actor::TaskSourceInfo&>());
+    base::ScopedClosureRunner remove_observer =
+        AddTaskLifecycleObserver(observer);
 
     SendChatMessage(handler);
     GeminiCreateTaskRequest* request =
@@ -367,6 +372,7 @@ TEST_F(GeminiActuationHandlerTest, CreateTask) {
 // called, even if the user switches tabs before the task is created.
 TEST_F(GeminiActuationHandlerTest,
        CreateTask_AttachesToRememberedTabAfterTabSwitch) {
+  ActorTabHelper::CreateForWebState(fake_web_state_);
   GeminiActuationHandler* handler = CreateHandler();
 
   // Send a chat message while `fake_web_state_` (`kFakeWebStateID`) is active.
@@ -376,45 +382,24 @@ TEST_F(GeminiActuationHandlerTest,
   auto other_web_state = std::make_unique<web::FakeWebState>(
       web::WebStateID::FromSerializedValue(kOtherFakeWebStateID));
   web::FakeWebState* other_web_state_ptr = other_web_state.get();
+  ActorTabHelper::CreateForWebState(other_web_state_ptr);
   browser_->GetWebStateList()->InsertWebState(
       std::move(other_web_state),
       WebStateList::InsertionParams::AtIndex(1).Activate());
   ASSERT_EQ(other_web_state_ptr,
             browser_->GetWebStateList()->GetActiveWebState());
 
-  TestActorTaskLifecycleObserver* observer =
-      [[TestActorTaskLifecycleObserver alloc] init];
-  base::test::TestFuture<actor::ActorTaskId, actor::TaskSourceInfo>
-      start_future;
-  auto* start_future_ptr = &start_future;
-  observer.onStart =
-      ^(actor::ActorTaskId task_id, const actor::TaskSourceInfo& source_info) {
-        start_future_ptr->SetValue(task_id, source_info);
-      };
-  actor_service_->AddTaskLifecycleObserver(observer);
-  base::ScopedClosureRunner remove_observer(base::BindOnce(
-      [](actor::ActorService* service,
-         TestActorTaskLifecycleObserver* task_observer) {
-        service->RemoveTaskLifecycleObserver(task_observer);
-      },
-      actor_service_, observer));
-
   GeminiCreateTaskRequest* create_request =
       [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
                                       conversationID:kTestConversationID];
   ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
-  ASSERT_TRUE(start_future.Wait());
-  actor::ActorTaskId task_id = start_future.Get<0>();
-  ASSERT_FALSE(task_id.is_null());
 
+  EXPECT_EQ(actor::ActorControlState::kActorControlled,
+            ActorTabHelper::FromWebState(fake_web_state_)->GetControlState());
   EXPECT_EQ(
-      fake_web_state_.get(),
-      actor_service_->GetWebStateForID(
-          web::WebStateID::FromSerializedValue(kFakeWebStateID), task_id));
-  EXPECT_EQ(
-      nullptr,
-      actor_service_->GetWebStateForID(
-          web::WebStateID::FromSerializedValue(kOtherFakeWebStateID), task_id));
+      actor::ActorControlState::kInactive,
+      ActorTabHelper::FromWebState(other_web_state_ptr)->GetControlState());
+  [handler disconnect];
 }
 
 // Tests that `dispatchCreateTaskRequest:completionBlock:` fails when no prior
@@ -739,6 +724,82 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
   EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+}
+
+// Tests that `dispatchActuationRequest` with a tab-targeted action returns
+// `kTabWentAway` when the actuated tab has been closed.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_TabWentAway_WithAction) {
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  // Close the controlled tab.
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("https://example.com");
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  ASSERT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  EXPECT_EQ(actions_result.action_result(),
+            static_cast<int32_t>(actor::mojom::ActionResultCode::kTabWentAway));
+  EXPECT_EQ(actions_result.index_of_failed_action(), 0);
+}
+
+// Tests that `dispatchActuationRequest` returns `kTabWentAway` with a
+// serialized `ActionsResult` when a `close_tab` action closes the task's only
+// controlled tab, leaving no tab to observe.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_CloseControlledTab_ReturnsTabWentAway) {
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  // Clear the test's raw pointer before `close_tab` destroys the WebState.
+  fake_web_state_ = nullptr;
+
+  optimization_guide::proto::Action action;
+  action.mutable_close_tab();
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_TRUE(browser_->GetWebStateList()->empty());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  ASSERT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  EXPECT_EQ(actions_result.action_result(),
+            static_cast<int32_t>(actor::mojom::ActionResultCode::kTabWentAway));
+  EXPECT_FALSE(actions_result.has_index_of_failed_action());
 }
 
 // Tests that `dispatchActuationRequest` fails with `kArgumentsInvalid`
@@ -1562,6 +1623,53 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_Idle_FollowUp) {
   ASSERT_NE(nil, future.Get());
   EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
             future.Get().resultCode);
+}
+
+// Tests that an actuation request and confirmation yield arriving after
+// `StopTask()` ran, before the lifecycle stop notification is delivered, both
+// report `kTaskWentAway` rather than `kTabWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       ExternalStop_Idle_FollowUpBeforeStopNotification_ReturnsTaskWentAway) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  actor_service_->StopTask(task_id,
+                           actor::ActorTaskStoppedReason::kStoppedByUser);
+  // Run the posted stop while leaving the posted lifecycle notification queued.
+  actor::RunAlreadyPostedTasks();
+  ASSERT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  ASSERT_FALSE(stop_future.IsReady());
+
+  GeminiActuationRequest* actions_request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> actions_future;
+  [handler dispatchActuationRequest:actions_request
+                    completionBlock:GetCompletionBlock(actions_future)];
+
+  GeminiActuationRequest* confirm_request =
+      CreateConfirmationRequest(kConfirmationMessage);
+  base::test::TestFuture<GeminiActuationResponse*> confirm_future;
+  [handler dispatchActuationRequest:confirm_request
+                    completionBlock:GetCompletionBlock(confirm_future)];
+
+  ASSERT_NE(nil, actions_future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            actions_future.Get().resultCode);
+  ASSERT_NE(nil, confirm_future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            confirm_future.Get().resultCode);
+  EXPECT_EQ(task_id, stop_future.Get());
+  [handler disconnect];
 }
 
 // Tests that starting a new chat stops the task of the previous conversation

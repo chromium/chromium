@@ -546,33 +546,9 @@ TEST_F(ActorServiceMockTimeTest, ShutdownDropsActWithInProgressObservation) {
   browser_list->RemoveBrowser(test_browser.get());
 }
 
-// Tests that GetWebStateForID returns nullptr for a tab that is not controlled
-// by the task.
-TEST_F(ActorServiceTest, GetWebStateForID_NotControlled) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
-
-  test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
-
-  web::WebState* resolved_web_state =
-      service->GetWebStateForID(web_state_id, task_id);
-  // Should be nullptr because the tab is not controlled by the task.
-  EXPECT_EQ(nullptr, resolved_web_state);
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that GetWebStateForID finds a tab that is controlled by the task.
-TEST_F(ActorServiceTest, GetWebStateForID_Controlled) {
+// Tests that `PerformActions` registers its target tab as controlled by the
+// task.
+TEST_F(ActorServiceTest, PerformActionsAddsControlledWebState) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -587,26 +563,19 @@ TEST_F(ActorServiceTest, GetWebStateForID_Controlled) {
   web::WebState* fake_web_state_ptr = fake_web_state.get();
 
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  ASSERT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
 
-  // Make the tab controlled by the task by performing an action targeting it.
-  std::vector<optimization_guide::proto::Action> actions;
-  actions.push_back(MakeSuccessfulActorAction(web_state_id));
-  PerformActions(service, task_id, actions);
+  PerformActions(service, task_id, {MakeSuccessfulActorAction(web_state_id)});
 
-  EXPECT_EQ(fake_web_state_ptr,
-            service->GetWebStateForID(web_state_id, task_id));
-
-  web::WebState* resolved_web_state =
-      service->GetWebStateForID(web_state_id, task_id);
-  EXPECT_NE(nullptr, resolved_web_state);
-  EXPECT_EQ(web_state_id, resolved_web_state->GetUniqueIdentifier());
-  EXPECT_EQ(fake_web_state_ptr, resolved_web_state);
+  EXPECT_TRUE(task->IsControllingWebState(fake_web_state_ptr));
 
   browser_list->RemoveBrowser(test_browser.get());
 }
 
-// Tests that AddControlledWebState correctly adds a WebState so that
-// GetWebStateForID finds it immediately before any actions are performed.
+// Tests that `AddControlledWebState` registers a WebState on the task
+// immediately before any actions are performed.
 TEST_F(ActorServiceTest, AddControlledWebState) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -618,17 +587,17 @@ TEST_F(ActorServiceTest, AddControlledWebState) {
   browser_list->AddBrowser(test_browser.get());
 
   auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
   web::WebState* fake_web_state_ptr = fake_web_state.get();
 
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
 
-  EXPECT_EQ(nullptr, service->GetWebStateForID(web_state_id, task_id));
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  ASSERT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
 
   service->AddControlledWebState(task_id, fake_web_state_ptr);
 
-  EXPECT_EQ(fake_web_state_ptr,
-            service->GetWebStateForID(web_state_id, task_id));
+  EXPECT_TRUE(task->IsControllingWebState(fake_web_state_ptr));
 
   browser_list->RemoveBrowser(test_browser.get());
 }
@@ -648,6 +617,7 @@ TEST_F(ActorServiceTest, PerformActionsWhileActingDoesNotAddWebStates) {
 
   auto fake_web_state = std::make_unique<web::FakeWebState>();
   web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
+  web::WebState* fake_web_state_ptr = fake_web_state.get();
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
 
   // Untargeted, so the first request stays in flight until its tool completes.
@@ -662,13 +632,15 @@ TEST_F(ActorServiceTest, PerformActionsWhileActingDoesNotAddWebStates) {
       task_id, {MakeSuccessfulActorAction(web_state_id)}, "Second",
       /*added_writable_mainframe_origins=*/{}, second_future.GetCallback());
   EXPECT_FALSE(second_future.IsReady());
-  EXPECT_EQ(nullptr, service->GetWebStateForID(web_state_id, task_id));
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
 
   const PerformActionsResult& second_result = second_future.Get();
   ASSERT_EQ(1u, second_result.action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             second_result.action_results[0].tool_result.code());
-  EXPECT_EQ(nullptr, service->GetWebStateForID(web_state_id, task_id));
+  EXPECT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
   EXPECT_TRUE(HasJournalEntryWithDetail(
       *GetJournal(service), "ActorService::PerformActions", "error",
       base::StringPrintf(
@@ -698,6 +670,7 @@ TEST_F(ActorServiceTest, PerformActionsWhileInterruptedDoesNotAddWebStates) {
 
   auto fake_web_state = std::make_unique<web::FakeWebState>();
   web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
+  web::WebState* fake_web_state_ptr = fake_web_state.get();
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
 
   InterruptFuture interrupt_future;
@@ -712,37 +685,12 @@ TEST_F(ActorServiceTest, PerformActionsWhileInterruptedDoesNotAddWebStates) {
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             result.action_results[0].tool_result.code());
-  EXPECT_EQ(nullptr, service->GetWebStateForID(web_state_id, task_id));
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
   EXPECT_FALSE(interrupt_future.IsReady());
 
   browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that GetWebStateForID does not find a tab in an incognito browser if
-// the task does not allow incognito.
-TEST_F(ActorServiceTest, GetWebStateForID_Incognito_NotAllowed) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-
-  ProfileIOS* incognito_profile = profile_->GetOffTheRecordProfile();
-  auto incognito_browser = std::make_unique<TestBrowser>(incognito_profile);
-  browser_list->AddBrowser(incognito_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
-
-  incognito_browser->GetWebStateList()->InsertWebState(
-      std::move(fake_web_state));
-
-  web::WebState* resolved_web_state =
-      service->GetWebStateForID(web_state_id, task_id);
-  EXPECT_EQ(nullptr, resolved_web_state);
-
-  browser_list->RemoveBrowser(incognito_browser.get());
 }
 
 // Tests that CreateTask crashes when trying to allow incognito web states,
@@ -755,22 +703,6 @@ TEST_F(ActorServiceTest, CreateTask_Incognito_Crashes) {
                            null_policy_checker_.GetWeakPtr());
   options.allow_incognito_web_states = true;
   EXPECT_DEATH_IF_SUPPORTED(service->CreateTask(std::move(options)), "");
-}
-
-// Tests that GetWebStateForID returns nullptr when the task is not found.
-TEST_F(ActorServiceTest, GetWebStateForID_TaskNotFound) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  // Use a task ID that doesn't exist.
-  ActorTaskId invalid_task_id = ActorTaskId(999);
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID web_state_id = fake_web_state->GetUniqueIdentifier();
-
-  web::WebState* resolved_web_state =
-      service->GetWebStateForID(web_state_id, invalid_task_id);
-  EXPECT_EQ(nullptr, resolved_web_state);
 }
 
 // Tests that GetActiveTaskState returns the state of the active task, or

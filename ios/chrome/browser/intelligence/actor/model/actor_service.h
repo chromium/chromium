@@ -20,7 +20,6 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
-#import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/origin.h"
 
@@ -198,13 +197,6 @@ class ActorService : public KeyedService {
   // Returns the execution state of the most recently created active task, or
   // `std::nullopt` if there are no active tasks.
   std::optional<ActorTaskState> GetActiveTaskState() const;
-
-  // Returns the WebState associated with the given ActorTask by its ID, or
-  // nullptr if not found or is not in the set of the task's controlled
-  // WebStates.
-  // TODO(crbug.com/510404682): Remove once all callers stop using this.
-  web::WebState* GetWebStateForID(web::WebStateID web_state_id,
-                                  ActorTaskId task_id);
 
   // Adds a WebState to the set of controlled WebStates for the given task.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);

@@ -728,11 +728,6 @@ web::WebState* ActorTask::InsertWebState(
   return web_state;
 }
 
-const std::vector<base::WeakPtr<web::WebState>>&
-ActorTask::controlled_web_states() const {
-  return controlled_web_states_;
-}
-
 bool ActorTask::allow_incognito_web_states() const {
   return allow_incognito_web_states_;
 }

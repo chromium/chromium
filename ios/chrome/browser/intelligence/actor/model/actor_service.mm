@@ -37,6 +37,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/gurl.h"
 #import "url/origin.h"
@@ -313,23 +314,6 @@ std::optional<ActorTaskState> ActorService::GetActiveTaskState() const {
     return std::nullopt;
   }
   return active_tasks_.rbegin()->second->GetState();
-}
-
-web::WebState* ActorService::GetWebStateForID(web::WebStateID web_state_id,
-                                              ActorTaskId task_id) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ActorTask* task = FindActiveTask(task_id);
-  if (!task) {
-    return nullptr;
-  }
-
-  for (const auto& weak_ptr : task->controlled_web_states()) {
-    if (weak_ptr && weak_ptr->GetUniqueIdentifier() == web_state_id) {
-      return weak_ptr.get();
-    }
-  }
-
-  return nullptr;
 }
 
 void ActorService::AddControlledWebState(ActorTaskId task_id,
