@@ -342,6 +342,172 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetConversationsRejectsInvalidInput) {
   }
 }
 
+// Tests that `chrome.agent.updateConversation()` updates and sanitizes the
+// specified fields of an existing conversation while preserving omitted fields
+// and sibling conversations.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, UpdateConversation) {
+  using Status = Agent::Conversation::Status;
+
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {
+      id: 'first',
+      title: 'Original',
+      subtitle: 'Details',
+      status: 'needs_human_input',
+      lastActivityTime: 1000
+    },
+    {
+      id: 'second',
+      title: 'Other',
+      status: 'finished',
+      lastActivityTime: 2000
+    }
+  ])"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  // Update title with whitespace collapsing.
+  EXPECT_EQ("ok",
+            CallAgentFunction(extension->id(), "updateConversation",
+                              R"('first', {title: "  Updated\t\ntitle  "})"));
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(
+      agent->conversations,
+      ElementsAre(EqualsConversation("first", u"Updated title", u"Details",
+                                     Status::kNeedsHumanInput, 1000),
+                  EqualsConversation("second", u"Other", u"", Status::kFinished,
+                                     2000)));
+
+  // Update subtitle, then clear it to empty.
+  EXPECT_EQ("ok",
+            CallAgentFunction(extension->id(), "updateConversation",
+                              R"('first', {subtitle: "  New\n  subtitle  "})"));
+  EXPECT_THAT(
+      agent->conversations,
+      ElementsAre(EqualsConversation("first", u"Updated title", u"New subtitle",
+                                     Status::kNeedsHumanInput, 1000),
+                  EqualsConversation("second", u"Other", u"", Status::kFinished,
+                                     2000)));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "updateConversation",
+                                    "'first', {subtitle: ''}"));
+  EXPECT_THAT(agent->conversations,
+              ElementsAre(EqualsConversation("first", u"Updated title", u"",
+                                             Status::kNeedsHumanInput, 1000),
+                          EqualsConversation("second", u"Other", u"",
+                                             Status::kFinished, 2000)));
+
+  // Update status and lastActivityTime.
+  EXPECT_EQ("ok", CallAgentFunction(
+                      extension->id(), "updateConversation",
+                      "'first', {status: 'ongoing', lastActivityTime: 3000}"));
+  EXPECT_THAT(agent->conversations,
+              ElementsAre(EqualsConversation("first", u"Updated title", u"",
+                                             Status::kOngoing, 3000),
+                          EqualsConversation("second", u"Other", u"",
+                                             Status::kFinished, 2000)));
+
+  // Empty update is a no-op.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "updateConversation",
+                                    "'first', {}"));
+  EXPECT_THAT(agent->conversations,
+              ElementsAre(EqualsConversation("first", u"Updated title", u"",
+                                             Status::kOngoing, 3000),
+                          EqualsConversation("second", u"Other", u"",
+                                             Status::kFinished, 2000)));
+}
+
+// Tests that invalid input or an unknown conversation ID rejects with an error
+// and leaves the stored conversations unchanged.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, UpdateConversationRejectsInvalidInput) {
+  using Status = Agent::Conversation::Status;
+
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {
+      id: 'existing',
+      title: 'Existing',
+      subtitle: 'Sub',
+      status: 'ongoing',
+      lastActivityTime: 1000
+    }
+  ])"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_NE(nullptr, service->GetAgent(extension->id()));
+
+  const struct {
+    const char* name;
+    const char* args_js;
+    const char* expected_error;
+  } kCases[] = {
+      {"empty ID", "'', {title: 'Updated'}", "ID must not be empty."},
+      {"over-limit ID", "'a'.repeat(257), {title: 'Updated'}",
+       "ID is limited to 256 characters."},
+      {"empty title", "'existing', {title: ''}", "Title must not be empty."},
+      {"whitespace-only title", "'existing', {title: '   \\t\\n  '}",
+       "Title must not be empty."},
+      {"over-limit title", "'existing', {title: 'a'.repeat(257)}",
+       "Title is limited to 256 characters."},
+      {"control char in title", R"('existing', {title: "Bad\u0007title"})",
+       "Title must not contain control characters."},
+      {"over-limit subtitle", "'existing', {subtitle: 'a'.repeat(257)}",
+       "Subtitle is limited to 256 characters."},
+      {"control char in subtitle",
+       R"('existing', {subtitle: "Bad\u0007subtitle"})",
+       "Subtitle must not contain control characters."},
+      {"negative lastActivityTime", "'existing', {lastActivityTime: -1}",
+       "lastActivityTime must be between 0 and 8640000000000000 "
+       "milliseconds."},
+      {"lastActivityTime above max",
+       "'existing', {lastActivityTime: 8.64e15 + 1}",
+       "lastActivityTime must be between 0 and 8640000000000000 "
+       "milliseconds."},
+      {"mixed valid and invalid fields",
+       "'existing', {title: 'Changed', lastActivityTime: -1}",
+       "lastActivityTime must be between 0 and 8640000000000000 "
+       "milliseconds."},
+      {"unknown conversation ID", "'missing', {title: 'Updated'}",
+       "Conversation not found: missing."},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    EXPECT_EQ(test_case.expected_error,
+              CallAgentFunction(extension->id(), "updateConversation",
+                                test_case.args_js));
+    const Agent* agent = service->GetAgent(extension->id());
+    ASSERT_NE(nullptr, agent);
+    EXPECT_THAT(agent->conversations,
+                ElementsAre(EqualsConversation("existing", u"Existing", u"Sub",
+                                               Status::kOngoing, 1000)));
+  }
+
+  // Non-finite numbers are rejected by the extension bindings layer.
+  for (const char* non_finite : {"NaN", "Infinity"}) {
+    SCOPED_TRACE(non_finite);
+    base::Value result = CallAgentFunction(
+        extension->id(), "updateConversation",
+        base::StringPrintf("'existing', {lastActivityTime: %s}", non_finite));
+    ASSERT_TRUE(result.is_string());
+    EXPECT_THAT(result.GetString(),
+                testing::HasSubstr("Value must not be NaN or Infinity."));
+    const Agent* agent = service->GetAgent(extension->id());
+    ASSERT_NE(nullptr, agent);
+    EXPECT_THAT(agent->conversations,
+                ElementsAre(EqualsConversation("existing", u"Existing", u"Sub",
+                                               Status::kOngoing, 1000)));
+  }
+}
+
 // Tests that `chrome.agent.setShortcuts()` stores the passed shortcuts and that
 // a subsequent call replaces the previous list.
 IN_PROC_BROWSER_TEST_F(AgentApiTest, SetShortcuts) {
@@ -516,6 +682,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
 
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "setConversations", "[]"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "updateConversation",
+                              "'c1', {title: 'Title'}"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "setShortcuts", "[]"));
 }

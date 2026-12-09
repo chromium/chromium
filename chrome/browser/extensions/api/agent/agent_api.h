@@ -83,6 +83,22 @@ class AgentSetConversationsFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+// Implements `chrome.agent.updateConversation()`.
+class AgentUpdateConversationFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.updateConversation",
+                             AGENT_UPDATECONVERSATION)
+  AgentUpdateConversationFunction();
+  AgentUpdateConversationFunction(const AgentUpdateConversationFunction&) =
+      delete;
+  AgentUpdateConversationFunction& operator=(
+      const AgentUpdateConversationFunction&) = delete;
+
+ private:
+  ~AgentUpdateConversationFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.setShortcuts()`.
 class AgentSetShortcutsFunction : public ExtensionFunction {
  public:

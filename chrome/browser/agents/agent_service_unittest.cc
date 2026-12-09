@@ -20,6 +20,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/agents/agent.h"
@@ -385,6 +386,132 @@ TEST_F(AgentServiceTest, SetConversations) {
   EXPECT_THAT(agent->conversations,
               testing::ElementsAre(
                   testing::Field(&Agent::Conversation::title, u"Second")));
+}
+
+TEST_F(AgentServiceTest, UpdateConversation) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+
+  Agent::Conversation first;
+  first.id = "first";
+  first.title = u"First";
+  first.subtitle = u"Details";
+  first.status = Agent::Conversation::Status::kNeedsHumanInput;
+  first.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(1000);
+  Agent::Conversation second;
+  second.id = "second";
+  second.title = u"Second";
+  ASSERT_TRUE(
+      service->SetConversations(agent_extension->id(), {first, second}));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  AgentService::ConversationUpdate title_update;
+  title_update.title = u"Updated";
+  EXPECT_FALSE(service->UpdateConversation("unknown-extension-id", "first",
+                                           title_update));
+  EXPECT_FALSE(service->UpdateConversation(agent_extension->id(), "missing",
+                                           title_update));
+  EXPECT_EQ(0, observer.change_count());
+
+  // Empty update succeeds without notifying.
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          AgentService::ConversationUpdate()));
+  EXPECT_EQ(0, observer.change_count());
+
+  // Updating fields to their existing values succeeds without notifying.
+  AgentService::ConversationUpdate same_values;
+  same_values.title = first.title;
+  same_values.subtitle = first.subtitle;
+  same_values.status = first.status;
+  same_values.last_activity_time = first.last_activity_time;
+  EXPECT_TRUE(
+      service->UpdateConversation(agent_extension->id(), "first", same_values));
+  EXPECT_EQ(0, observer.change_count());
+
+  // Update title only.
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          title_update));
+  EXPECT_EQ(1, observer.change_count());
+  Agent::Conversation expected_first = first;
+  expected_first.title = u"Updated";
+  const Agent* agent = service->GetAgent(agent_extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  // Update subtitle, then clear it to empty.
+  AgentService::ConversationUpdate subtitle_update;
+  subtitle_update.subtitle = u"New details";
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          subtitle_update));
+  EXPECT_EQ(2, observer.change_count());
+  expected_first.subtitle = u"New details";
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  AgentService::ConversationUpdate clear_subtitle;
+  clear_subtitle.subtitle = u"";
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          clear_subtitle));
+  EXPECT_EQ(3, observer.change_count());
+  expected_first.subtitle = u"";
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  // Clearing an already-empty subtitle does not notify.
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          clear_subtitle));
+  EXPECT_EQ(3, observer.change_count());
+
+  // Update status only.
+  AgentService::ConversationUpdate status_update;
+  status_update.status = Agent::Conversation::Status::kOngoing;
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          status_update));
+  EXPECT_EQ(4, observer.change_count());
+  expected_first.status = Agent::Conversation::Status::kOngoing;
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  // Update last_activity_time only.
+  AgentService::ConversationUpdate time_update;
+  time_update.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(5000);
+  EXPECT_TRUE(
+      service->UpdateConversation(agent_extension->id(), "first", time_update));
+  EXPECT_EQ(5, observer.change_count());
+  expected_first.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(5000);
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  // Update multiple fields together in a single notification.
+  AgentService::ConversationUpdate multi_update;
+  multi_update.title = u"Final";
+  multi_update.subtitle = u"Summary";
+  multi_update.status = Agent::Conversation::Status::kFinished;
+  multi_update.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(9000);
+  EXPECT_TRUE(service->UpdateConversation(agent_extension->id(), "first",
+                                          std::move(multi_update)));
+  EXPECT_EQ(6, observer.change_count());
+  expected_first.title = u"Final";
+  expected_first.subtitle = u"Summary";
+  expected_first.status = Agent::Conversation::Status::kFinished;
+  expected_first.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(9000);
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
 }
 
 TEST_F(AgentServiceTest, SetShortcuts) {

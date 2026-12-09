@@ -5,6 +5,7 @@
 #include "chrome/browser/agents/agent_service.h"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,17 @@ Agent CreateAgent(const extensions::Extension& extension) {
 
 }  // namespace
 
+AgentService::ConversationUpdate::ConversationUpdate() = default;
+AgentService::ConversationUpdate::ConversationUpdate(
+    const ConversationUpdate&) = default;
+AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
+    const ConversationUpdate&) = default;
+AgentService::ConversationUpdate::ConversationUpdate(ConversationUpdate&&) =
+    default;
+AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
+    ConversationUpdate&&) = default;
+AgentService::ConversationUpdate::~ConversationUpdate() = default;
+
 AgentService::AgentService(content::BrowserContext* context)
     : context_(context) {
   extensions::ExtensionRegistry* registry =
@@ -77,6 +89,43 @@ bool AgentService::SetConversations(
   }
   if (agent->conversations != conversations) {
     agent->conversations = std::move(conversations);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::UpdateConversation(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    ConversationUpdate update) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  auto it = std::ranges::find(agent->conversations, conversation_id,
+                              &Agent::Conversation::id);
+  if (it == agent->conversations.end()) {
+    return false;
+  }
+  bool changed = false;
+  if (update.title && it->title != *update.title) {
+    it->title = std::move(*update.title);
+    changed = true;
+  }
+  if (update.subtitle && it->subtitle != *update.subtitle) {
+    it->subtitle = std::move(*update.subtitle);
+    changed = true;
+  }
+  if (update.status && it->status != *update.status) {
+    it->status = *update.status;
+    changed = true;
+  }
+  if (update.last_activity_time &&
+      it->last_activity_time != *update.last_activity_time) {
+    it->last_activity_time = *update.last_activity_time;
+    changed = true;
+  }
+  if (changed) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;

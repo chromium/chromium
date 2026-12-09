@@ -40,6 +40,28 @@ dictionary Conversation {
   required double lastActivityTime;
 };
 
+// Partial update to an existing conversation. Omitted fields are left
+// unchanged.
+dictionary ConversationUpdate {
+  // New display title of the conversation. Must be non-empty and at most 256
+  // characters. Must not contain control characters other than whitespace,
+  // which is collapsed.
+  DOMString title;
+
+  // New secondary text for the conversation. An empty string clears the
+  // subtitle. Must be at most 256 characters. Must not contain control
+  // characters other than whitespace, which is collapsed.
+  DOMString subtitle;
+
+  // New status of the conversation.
+  ConversationStatus status;
+
+  // New time of the most recent activity in the conversation, in milliseconds
+  // since the epoch (e.g. <code>Date.now()</code>). Must be between 0 and
+  // 8.64e15.
+  double lastActivityTime;
+};
+
 // Represents an additional item shown in the agent's menu in browser UI.
 dictionary Shortcut {
   // Identifies the shortcut. Must be non-empty, at most 256 characters, and
@@ -93,6 +115,15 @@ interface Agent {
   // |Returns|: Resolves once the conversations have been updated.
   static Promise<undefined> setConversations(
       sequence<Conversation> conversations);
+
+  // Updates fields of an existing conversation of the calling agent.
+  // |id|: Identifies the conversation to update. Must be non-empty, at most
+  // 256 characters, and match an existing conversation of the agent.
+  // |update|: Fields to update on the conversation. Omitted fields are left
+  // unchanged.
+  // |Returns|: Resolves once the conversation has been updated.
+  static Promise<undefined> updateConversation(DOMString id,
+                                               ConversationUpdate update);
 
   // Replaces the calling agent's list of shortcuts.
   // |shortcuts|: The new list of shortcuts (at most 10 entries).

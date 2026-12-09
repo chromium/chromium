@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -15,6 +16,7 @@
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "chrome/browser/agents/agent.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "extensions/browser/extension_registry.h"
@@ -38,6 +40,22 @@ namespace agents {
 class AgentService : public KeyedService,
                      public extensions::ExtensionRegistryObserver {
  public:
+  // Partial update to an existing conversation. Omitted fields are left
+  // unchanged.
+  struct ConversationUpdate {
+    ConversationUpdate();
+    ConversationUpdate(const ConversationUpdate&);
+    ConversationUpdate& operator=(const ConversationUpdate&);
+    ConversationUpdate(ConversationUpdate&&);
+    ConversationUpdate& operator=(ConversationUpdate&&);
+    ~ConversationUpdate();
+
+    std::optional<std::u16string> title;
+    std::optional<std::u16string> subtitle;
+    std::optional<Agent::Conversation::Status> status;
+    std::optional<base::Time> last_activity_time;
+  };
+
   // An action the user took in an agent's flyout.
   struct FlyoutAction {
     enum class Type {
@@ -84,6 +102,14 @@ class AgentService : public KeyedService,
   // agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
+
+  // Updates fields present in `update` on the conversation identified by
+  // `conversation_id` for the agent backed by `extension_id`, and notifies
+  // observers if at least one field changed. Returns false if there is no such
+  // agent or conversation.
+  bool UpdateConversation(const extensions::ExtensionId& extension_id,
+                          std::string_view conversation_id,
+                          ConversationUpdate update);
 
   // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
   // observers if they changed. Returns false if there is no such agent.

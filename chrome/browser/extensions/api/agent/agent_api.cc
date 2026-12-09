@@ -53,6 +53,7 @@ constexpr char kTooManyConversationsError[] =
 constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
 constexpr char kEmptyIdError[] = "ID must not be empty.";
 constexpr char kDuplicateIdError[] = "Duplicate ID: *.";
+constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
 constexpr char kTextTooLongError[] = "* is limited to * characters.";
 constexpr char kEmptyTitleError[] = "Title must not be empty.";
 constexpr char kControlCharacterError[] =
@@ -123,6 +124,16 @@ agents::Agent::Conversation::Status ToConversationStatus(
   NOTREACHED();
 }
 
+base::expected<base::Time, std::string> ParseLastActivityTime(
+    double last_activity_time) {
+  if (!std::isfinite(last_activity_time) || last_activity_time < 0 ||
+      last_activity_time > kMaxDateMs) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kInvalidLastActivityTimeError, base::NumberToString(kMaxDateMs)));
+  }
+  return base::Time::FromMillisecondsSinceUnixEpoch(last_activity_time);
+}
+
 base::expected<agents::Agent::Conversation, std::string> ParseConversation(
     const api::agent::Conversation& input) {
   ASSIGN_OR_RETURN(std::string id, ParseId(input.id));
@@ -133,20 +144,36 @@ base::expected<agents::Agent::Conversation, std::string> ParseConversation(
     ASSIGN_OR_RETURN(subtitle, SanitizeText(*input.subtitle, "Subtitle"));
   }
 
-  if (!std::isfinite(input.last_activity_time) ||
-      input.last_activity_time < 0 || input.last_activity_time > kMaxDateMs) {
-    return base::unexpected(ErrorUtils::FormatErrorMessage(
-        kInvalidLastActivityTimeError, base::NumberToString(kMaxDateMs)));
-  }
+  ASSIGN_OR_RETURN(base::Time last_activity_time,
+                   ParseLastActivityTime(input.last_activity_time));
 
   agents::Agent::Conversation conversation;
   conversation.id = std::move(id);
   conversation.title = std::move(title);
   conversation.subtitle = std::move(subtitle);
   conversation.status = ToConversationStatus(input.status);
-  conversation.last_activity_time =
-      base::Time::FromMillisecondsSinceUnixEpoch(input.last_activity_time);
+  conversation.last_activity_time = last_activity_time;
   return conversation;
+}
+
+base::expected<agents::AgentService::ConversationUpdate, std::string>
+ParseConversationUpdate(const api::agent::ConversationUpdate& input) {
+  agents::AgentService::ConversationUpdate update;
+  if (input.title) {
+    ASSIGN_OR_RETURN(update.title, SanitizeTitle(*input.title));
+  }
+  if (input.subtitle) {
+    ASSIGN_OR_RETURN(update.subtitle,
+                     SanitizeText(*input.subtitle, "Subtitle"));
+  }
+  if (input.status != api::agent::ConversationStatus::kNone) {
+    update.status = ToConversationStatus(input.status);
+  }
+  if (input.last_activity_time) {
+    ASSIGN_OR_RETURN(update.last_activity_time,
+                     ParseLastActivityTime(*input.last_activity_time));
+  }
+  return update;
 }
 
 base::expected<agents::Agent::Shortcut, std::string> ParseShortcut(
@@ -290,6 +317,43 @@ ExtensionFunction::ResponseAction AgentSetConversationsFunction::Run() {
   // enabled extension with the `agent` key is one.
   if (!service->SetConversations(extension_id(), std::move(conversations))) {
     return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentUpdateConversationFunction::AgentUpdateConversationFunction() = default;
+AgentUpdateConversationFunction::~AgentUpdateConversationFunction() = default;
+
+ExtensionFunction::ResponseAction AgentUpdateConversationFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::UpdateConversation::Params> params =
+      api::agent::UpdateConversation::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  base::expected<std::string, std::string> id = ParseId(params->id);
+  if (!id.has_value()) {
+    return RespondNow(Error(std::move(id.error())));
+  }
+
+  base::expected<agents::AgentService::ConversationUpdate, std::string> update =
+      ParseConversationUpdate(params->update);
+  if (!update.has_value()) {
+    return RespondNow(Error(std::move(update.error())));
+  }
+
+  // AgentService decides which extensions are agents. Don't assume every
+  // enabled extension with the `agent` key is one.
+  if (!service->GetAgent(extension_id())) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  if (!service->UpdateConversation(extension_id(), *id, std::move(*update))) {
+    return RespondNow(Error(kConversationNotFoundError, *id));
   }
   return RespondNow(NoArguments());
 }

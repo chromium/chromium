@@ -2958,6 +2958,7 @@ Called by update_extension_histograms.py.-->
   <int value="2000" label="AGENT_SETSHORTCUTS"/>
   <int value="2001" label="DRIVER_GETNAVIGABLEID"/>
   <int value="2002" label="DRIVER_GETTABID"/>
+  <int value="2003" label="AGENT_UPDATECONVERSATION"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->
