@@ -107,6 +107,12 @@ export class CodeWriter {
     for (const field of i.fields) {
       this.writeField(field);
     }
+    for (const tsField of i.tsFields ?? []) {
+      if (tsField.comments) {
+        this.writeLines(tsField.comments);
+      }
+      this.writeLine(tsField.declaration);
+    }
     this.writeLine('}');
     this.writeLine();
   }

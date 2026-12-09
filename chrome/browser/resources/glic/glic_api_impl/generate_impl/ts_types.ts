@@ -95,10 +95,17 @@ export interface TsEnum {
   comments?: string[];
   values: TsEnumValue[];
 }
+export interface TsOnlyField {
+  // Raw TypeScript member declaration ending in ';', e.g.
+  // `isContextual?: boolean;` or `favicon?(): Promise<Blob|undefined>;`.
+  declaration: string;
+  comments?: string[];
+}
 export interface TsInterface {
   name: string;
   comments?: string[];
   fields: TsField[];
+  tsFields?: TsOnlyField[];
 }
 
 //
@@ -148,5 +155,6 @@ export function withoutIgnored(i: Interface): TsInterface {
     name: i.name,
     comments: i.comments,
     fields: i.fields.filter(f => !f.isIgnored),
+    ...(i.tsFields ? {tsFields: i.tsFields} : {}),
   };
 }

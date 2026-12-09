@@ -34,6 +34,12 @@ to the field name), even if the field is not nullable in Mojom.
 
 #### `@glic_ignore`
 Ignores the field in the generated TS interface.
+
+#### `@glic_ts_field <TypeScriptMember>;`
+Declares a TypeScript-only field or method on a generated struct interface
+(placed after the last Mojom field inside the struct body; preceding `//`
+comments become its doc comment, and long declarations may wrap across
+consecutive `//` lines until `;`).
 """
 
 import os

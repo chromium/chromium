@@ -207,6 +207,10 @@ struct UserProfileInfo {
   // ring.
   // @glic_optional
   bool has_avatar_ring;
+
+  // Returns the avatar icon for the profile, if available. Encoded as a PNG
+  // image.
+  // @glic_ts_field avatarIcon(): Promise<Blob|undefined>;
 };
 
 // @generate glic_api
@@ -659,6 +663,9 @@ struct SkillPreview {
   // per-skill enablement.
   // @glic_optional
   bool enabled = true;
+
+  // Whether the skill is contextually relevant to the current tab.
+  // @glic_ts_field isContextual?: boolean;
 };
 
 // @generate glic_api
@@ -1821,6 +1828,9 @@ struct PanelOpeningData {
   // user was or wasn't in a specific FRE state.
   // @glic_optional
   FreOverride fre_override = kUnspecified;
+
+  // @deprecated Use `conversationInfo` instead.
+  // @glic_ts_field conversationId?: string;
 };
 
 // @generate glic_api
@@ -2489,6 +2499,16 @@ struct TabData {
   bool? is_window_active;
   // Lightweight page features detected on the page.
   array<LightweightPageFeature>? lightweight_page_features;
+
+  // Returns the favicon for the tab, encoded as a PNG image. An image is
+  // returned only if the page is loaded enough for it to be available and the
+  // page specifies a favicon.
+  //
+  // @deprecated Use `getTabFaviconById` instead. This does not work on
+  //     Android.
+  // Favicons may be omitted if the client capability
+  // `IGNORES_TAB_DATA_FAVICONS` is present on this instance.
+  // @glic_ts_field favicon?(): Promise<Blob|undefined>;
 };
 
 // Data about the focused tab state.

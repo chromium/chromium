@@ -18,7 +18,7 @@
 
 import type {MojomEnum, MojomField, MojomModule, MojomStruct, MojomType, MojomUnion} from './mojom_types.js';
 import {parseTsType} from './ts_types.js';
-import type {Enum, Field, Interface, TsEnumValue} from './ts_types.js';
+import type {Enum, Field, Interface, TsEnumValue, TsOnlyField} from './ts_types.js';
 
 export const ENUM_MAPPINGS: Record<string, Record<string, string|null>> = {
   'WebClientMode': {'kUnknown': null},
@@ -137,6 +137,126 @@ export function getMojoImportFile(filename: string): string {
   return base.replace('.mojom', '.mojom-webui.js');
 }
 
+function isIgnoredComment(line: string): boolean {
+  const isLintComment =
+      new RegExp('.*([L]INT.IfChange|[L]INT.ThenChange)').test(line);
+  return isLintComment ||
+      /\/\/\s*\/\/(components|chrome|tools|ui)\/.*/.test(line) ||
+      /\/\/\s*Next version:/.test(line) || line.startsWith('///');
+}
+
+function isCompleteTsFieldDecl(decl: string): boolean {
+  if (!decl.endsWith(';')) {
+    return false;
+  }
+  let depth = 0;
+  let quote: string|null = null;
+  for (let i = 0; i < decl.length; i++) {
+    const ch = decl[i]!;
+    if (quote !== null) {
+      if (ch === '\\') {
+        i++;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') {
+      quote = ch;
+    } else if (ch === '(' || ch === '{' || ch === '[') {
+      depth++;
+    } else if (ch === ')' || ch === '}' || ch === ']') {
+      depth = Math.max(0, depth - 1);
+    }
+  }
+  return quote === null && depth === 0;
+}
+
+function parseTsFields(
+    structName: string, bodyComments: string[]): TsOnlyField[] {
+  const result: TsOnlyField[] = [];
+  let pendingComments: string[] = [];
+  let activeDecl: string|null = null;
+  let activeComments: string[] = [];
+
+  const finishDecl = (decl: string, comments: string[]) => {
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*\??\s*[:(]/.test(decl)) {
+      throw new Error(`Invalid @glic_ts_field declaration in struct '${
+          structName}': '${decl}'`);
+    }
+    result.push({
+      declaration: decl,
+      ...(comments.length > 0 ? {comments} : {}),
+    });
+  };
+
+  for (const raw of bodyComments) {
+    const line = raw.trim();
+    if (activeDecl !== null) {
+      if (!line.startsWith('//') || line.includes('@glic_ts_field')) {
+        throw new Error(`Unterminated @glic_ts_field declaration in struct '${
+            structName}' (missing ';'): '${activeDecl}'`);
+      }
+      const cont = line.replace(/^\/\/\s?/, '').trim();
+      activeDecl = `${activeDecl} ${cont}`.trim();
+      if (isCompleteTsFieldDecl(activeDecl)) {
+        finishDecl(activeDecl, activeComments);
+        activeDecl = null;
+        activeComments = [];
+      }
+      continue;
+    }
+
+    if (!line) {
+      pendingComments = [];
+      continue;
+    }
+
+    if (isIgnoredComment(line)) {
+      continue;
+    }
+
+    if (line.includes('@glic_ts_field')) {
+      const m = line.match(/^\/\/\s*@glic_ts_field\s+(.+)$/);
+      if (!m) {
+        throw new Error(`Invalid @glic_ts_field annotation in struct '${
+            structName}': '${line}'`);
+      }
+      const decl = m[1]!.trim();
+      const comments = pendingComments;
+      pendingComments = [];
+      if (isCompleteTsFieldDecl(decl)) {
+        finishDecl(decl, comments);
+      } else {
+        activeDecl = decl;
+        activeComments = comments;
+      }
+      continue;
+    }
+
+    pendingComments.push(line);
+  }
+
+  if (activeDecl !== null) {
+    throw new Error(`Unterminated @glic_ts_field declaration in struct '${
+        structName}' (missing ';'): '${activeDecl}'`);
+  }
+  return result;
+}
+
+const TS_TYPE_IDENT_RE = /\b[A-Z][A-Za-z0-9_]*\b/g;
+
+function collectTsFieldReferencedTypes(declaration: string, out: Set<string>) {
+  const sep = declaration.search(/[:(]/);
+  if (sep === -1) {
+    return;
+  }
+  const typeText = declaration.slice(sep + 1).replace(/'[^']*'|"[^"]*"/g, '');
+  for (const match of typeText.matchAll(TS_TYPE_IDENT_RE)) {
+    out.add(match[0]);
+  }
+}
+
 interface ParsedComments {
   cleanComments: string[];
   generateApi: boolean;
@@ -181,12 +301,14 @@ function parseComments(rawComments: string[]): ParsedComments {
       continue;
     }
 
+    if (line.includes('@glic_ts_field')) {
+      throw new Error(
+          `@glic_ts_field must be placed after the last Mojom field inside ` +
+          `the struct body: '${line}'`);
+    }
+
     // Ignore lint and version comments
-    const isLintComment =
-        new RegExp('.*([L]INT.IfChange|[L]INT.ThenChange)').test(line);
-    if (isLintComment ||
-        /\/\/\s*\/\/(components|chrome|tools|ui)\/.*/.test(line) ||
-        /\/\/\s*Next version:/.test(line) || line.startsWith('///')) {
+    if (isIgnoredComment(line)) {
       continue;
     }
 
@@ -303,10 +425,15 @@ export class MojomModel {
     this.generatedInterfaces.add(structName);
     const fields = this.convertFields(
         structName, 'struct', structNode.fields, typeMappings);
+    const tsFields = parseTsFields(structName, structNode.bodyComments ?? []);
+    for (const tf of tsFields) {
+      collectTsFieldReferencedTypes(tf.declaration, this.referencedTypes);
+    }
     this.interfaces.push({
       name: structName,
       comments: cleanComments,
       fields,
+      ...(tsFields.length > 0 ? {tsFields} : {}),
       isUnion: false,
       mojomFile: getMojoImportFile(filename),
     });

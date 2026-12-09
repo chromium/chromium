@@ -99,6 +99,15 @@ struct Credential {
   // Empty for other credential types.
   // @glic_ignore
   skia.mojom.BitmapN32? account_picture;
+
+  // The optional icon for the credential, encoded as a PNG image.
+  // For federated credentials, this is the brand icon of the identity
+  // provider.
+  // @glic_ts_field getIcon?(): Promise<Blob>;
+  // For federated credentials, an optional picture for the account, provided
+  // by the identity provider, encoded as a PNG image. Not provided for
+  // password based credentials.
+  // @glic_ts_field getAccountPicture?(): Promise<Blob>;
 };
 
 // @generate glic_api
@@ -117,6 +126,12 @@ struct SelectCredentialDialogRequest {
   // as an optimisation to avoid serializing the same icon multiple times.
   // @glic_ignore
   map<string, skia.mojom.BitmapN32> icons;
+
+  // The WebClient must call this function to respond back to the browser when
+  // the dialog is closed.
+  // @glic_ts_field onDialogClosed(result: {
+  //   response: SelectCredentialDialogResponse
+  // }): void;
 };
 
 [Extensible]
@@ -162,6 +177,9 @@ struct AutofillSuggestion {
   string details;
   // @glic_ignore
   skia.mojom.BitmapN32? icon;
+
+  // The optional icon for the suggestion, encoded as a PNG image.
+  // @glic_ts_field getIcon?(): Promise<Blob>;
 };
 
 // @generate glic_api
@@ -198,6 +216,31 @@ struct SelectAutofillSuggestionsDialogRequest {
   // credit card with another list of suggestions. The web client should show
   // two selectors.
   array<FormFillingRequest> form_filling_requests;
+
+  // The WebClient must call this function to respond back to the browser when
+  // the dialog is closed.
+  // @glic_ts_field onDialogClosed(result: {
+  //   response: SelectAutofillSuggestionsDialogResponse
+  // }): void;
+
+  // Called when a form's suggestions are presented in the UI.
+  // @glic_ts_field onFormPresented?(params: {
+  //   formFillingRequestIndex: number
+  // }): void;
+
+  // Called when a preview is requested (e.g. by hovering over a suggestion).
+  // `response` is undefined when no preview is to be shown (e.g. moving the
+  // mouse away from the suggestion).
+  // @glic_ts_field onFormPreviewChanged?(params: {
+  //   formFillingRequestIndex: number,
+  //   response?: FormFillingResponse,
+  // }): void;
+
+  // Called when the user has confirmed a selection.
+  // @glic_ts_field onFormConfirmed?(params: {
+  //   formFillingRequestIndex: number,
+  //   response: FormFillingResponse,
+  // }): void;
 };
 
 // LINT.IfChange(SelectAutofillSuggestionsDialogErrorReason)
@@ -333,6 +376,10 @@ enum GmailOtpErrorReason {
 struct GmailOtpOptInRequest {
   // ID of the actor's task.
   int32 task_id;
+
+  // The WebClient must call this function to respond back to the browser when
+  // the dialog is closed.
+  // @glic_ts_field onDialogClosed(response: GmailOtpOptInResponse): void;
 };
 
 // @generate glic_api
@@ -359,6 +406,11 @@ struct GmailOtpConfirmationRequest {
   // verified to match the target frame origin.
   // @glic_optional
   string sender_address;
+
+  // The WebClient must call this function to respond back to the browser when
+  // the dialog is closed.
+  // @glic_ts_field onDialogClosed(response: GmailOtpConfirmationResponse):
+  // void;
 };
 
 // @generate glic_api

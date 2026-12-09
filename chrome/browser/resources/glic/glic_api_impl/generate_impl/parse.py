@@ -71,7 +71,9 @@ def _GetCommentsAfter(node) -> list[str]:
     if not getattr(node, 'comments_after', None):
         return []
     comment_lines: list[str] = []
-    for c in node.comments_after:
+    for i, c in enumerate(node.comments_after):
+        if i > 0:
+            comment_lines.append('')
         comment_lines.extend(c.value.splitlines())
     return comment_lines
 
