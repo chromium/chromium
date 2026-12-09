@@ -90,7 +90,7 @@ void GlicActorFunctionalBrowserTestBase::SetUpOnMainThread() {
   RunTestSequence(OpenGlic());
 
   // Mock the request handler for NavigationConfirmationRequest to fail-open.
-  ASSERT_TRUE(content::ExecJs(FindGlicGuestMainFrame(), R"(
+  ASSERT_TRUE(content::ExecJs(FindGlicGuestMainFrame(), R"js(
     (async () => {
       await client.browser
           .selectNavigationConfirmationRequestHandler?.()
@@ -98,7 +98,7 @@ void GlicActorFunctionalBrowserTestBase::SetUpOnMainThread() {
               req => req.onConfirmationDecision(
                   {response: {permissionGranted: true}}));
     })();
-  )"));
+  )js"));
 }
 
 base::CallbackListSubscription
@@ -169,7 +169,7 @@ GlicActorFunctionalBrowserTestBase::PerformActionsAsync(
   // Script to call PerformActions() and send the result via
   // domAutomationController to be received by the AsyncActionWaiter.
   const std::string script = content::JsReplace(
-      R"(
+      R"js(
     (async () => {
       const resultBuffer =
           await window.client.browser.performActions(
@@ -179,7 +179,7 @@ GlicActorFunctionalBrowserTestBase::PerformActionsAsync(
           result: new Uint8Array(resultBuffer).toBase64()
       });
     })();
-  )",
+  )js",
       proto_base64, request_id);
 
   content::ExecuteScriptAsync(FindGlicGuestMainFrame(), script);
@@ -190,11 +190,11 @@ GlicActorFunctionalBrowserTestBase::PerformActionsAsync(
 void GlicActorFunctionalBrowserTestBase::StopActorTask(
     TaskId task_id,
     glic::mojom::ActorTaskStopReason stop_reason) {
-  std::string script = R"(
+  std::string script = R"js(
     (async (taskId, stopReason) => {
       await window.client.browser.stopActorTask(taskId, stopReason);
     })($1, $2)
-  )";
+  )js";
   // Store the result of content::JsReplace in a std::string to make ownership
   // explicit.
   const std::string full_script = content::JsReplace(
@@ -234,10 +234,12 @@ GlicActorFunctionalBrowserTestBase::ResumeActorTask(
       });
 
   std::string script = base::StringPrintf(
-      "(async () => {"
-      "  const result = await window.client.browser.resumeActorTask(%d, %s);"
-      "  return result.actionResult;"
-      "})()",
+      R"js(
+        (async () => {
+          const result = await window.client.browser.resumeActorTask(%d, %s);
+          return result.actionResult;
+        })()
+      )js",
       task_id.value(), context_options_json.c_str());
   ASSIGN_OR_RETURN(int action_result_int, EvalJsInGlicForInt(script));
   return base::ok(
@@ -294,7 +296,7 @@ GlicActorFunctionalBrowserTestBase::CreateActorTab(
     std::optional<bool> open_in_background,
     std::optional<std::string> initiator_tab_id,
     std::optional<std::string> initiator_window_id) {
-  static constexpr std::string_view kCreateActorTabScript = R"(
+  static constexpr std::string_view kCreateActorTabScript = R"js(
     (async (taskId, openInBackground, initiatorTabId, initiatorWindowId) => {
       const options = {};
       if (openInBackground !== null) {
@@ -311,7 +313,7 @@ GlicActorFunctionalBrowserTestBase::CreateActorTab(
       // "NO_TAB_ID" triggers the parsing error on C++ side.
       return tabData ? tabData.tabId : "NO_TAB_ID";
     })($1, $2, $3, $4)
-  )";
+  )js";
   base::expected<std::string, std::string> result =
       EvalJsInGlicForString(content::JsReplace(
           kCreateActorTabScript, task_id.value(),

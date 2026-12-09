@@ -176,7 +176,7 @@ class GlicActorAttemptFormFillingUiTest : public GlicActorUiTest {
       std::string_view query_selector) {
     return CheckResult(
         [this, query_selector = std::string(query_selector)]() {
-          std::string function = content::JsReplace(R"(
+          std::string function = content::JsReplace(R"js(
             (function (){
               const selector = $1;
               const polling_interval_milliseconds = 500;
@@ -192,7 +192,7 @@ class GlicActorAttemptFormFillingUiTest : public GlicActorUiTest {
                   }, polling_interval_milliseconds);
                 });
             })()
-        )",
+        )js",
                                                     query_selector);
           content::EvalJsResult result =
               content::EvalJs(GetGlicContents(), std::move(function));

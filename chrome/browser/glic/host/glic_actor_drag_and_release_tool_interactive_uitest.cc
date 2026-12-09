@@ -87,11 +87,12 @@ IN_PROC_BROWSER_TEST_P(GlicActorDragDSFTest, Events) {
       StartActorTaskInNewTab(task_url, kNewActorTabId),
       CheckJsResult(kNewActorTabId, "() => window.devicePixelRatio",
                     DeviceScaleFactor()),
-      ExecuteJs(kNewActorTabId, R"JS(
-          () => {
-              document.getElementById('dragLogger')
-                  .scrollIntoView({block:'start', inline:'start'});
-          })JS"),
+      ExecuteJs(kNewActorTabId, R"js(
+        () => {
+          document.getElementById('dragLogger')
+              .scrollIntoView({block: 'start', inline: 'start'});
+        }
+      )js"),
       CheckJsResult(kNewActorTabId, "() => event_log.join(',')", ""),
       ExecuteAction(std::move(drag_provider)),
       CheckJsResult(kNewActorTabId, "() => event_log.join(',')",
@@ -140,10 +141,11 @@ IN_PROC_BROWSER_TEST_F(GlicActorUiTest, DragAndReleaseTool_Offscreen) {
                     actor::mojom::ActionResultCode::kCoordinatesOutOfBounds),
 
       // Scroll the range into the viewport.
-      ExecuteJs(kNewActorTabId,
-                "() => { "
-                "document.getElementById('offscreenRange').scrollIntoView(); "
-                "}"),
+      ExecuteJs(kNewActorTabId, R"js(
+        () => {
+          document.getElementById('offscreenRange').scrollIntoView();
+        }
+      )js"),
 
       // Try to drag the range again - it should succeed now.
       GetClientRect(kNewActorTabId, "offscreenRange", range_rect),

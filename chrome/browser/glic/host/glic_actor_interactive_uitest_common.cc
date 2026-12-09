@@ -250,7 +250,7 @@ MultiStep GlicActorUiTest::CreateTask(
   return Steps(
       Do([this, buffer_raw, title = std::string(title)]() {
         WebContents* glic_contents = GetGlicContents();
-        EvalJsResult result = EvalJs(glic_contents, JsReplace(R"JS(
+        EvalJsResult result = EvalJs(glic_contents, JsReplace(R"js(
                 // Stub the navigation confirmation request handler to always
                 // allow navigation.
                 const handler = client.browser
@@ -268,7 +268,7 @@ MultiStep GlicActorUiTest::CreateTask(
                     return -1 * err.reason;
                   }
                 })();
-              )JS",
+              )js",
                                                               title));
         buffer_raw->emplace(result);
       }),
@@ -588,9 +588,11 @@ MultiStep GlicActorUiTest::WaitForActorTaskStateChangeToStopped() {
   return Steps(Do([this]() {
     content::WebContents* glic_contents = GetGlicContents();
     std::string script = content::JsReplace(
-        "window.taskStateObs.waitUntil((state) => { "
-        "  return state == $1; "
-        "});",
+        R"js(
+          window.taskStateObs.waitUntil((state) => {
+            return state == $1;
+          });
+        )js",
         std::to_underlying(mojom::ActorTaskState::kStopped));
     ASSERT_TRUE(content::ExecJs(glic_contents, script));
   }));

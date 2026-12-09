@@ -169,7 +169,7 @@ class GlicActorGeneralUiTest : public GlicActorUiTest {
     return Steps(ExecuteInGlic(base::BindLambdaForTesting(
         [=, this](content::WebContents* glic_contents) {
           std::string script = content::JsReplace(
-              R"JS(
+              R"js(
                     (async () => {
                       const result = await client.browser.createActorTab($1, {
                         openInBackground: $2,
@@ -178,7 +178,7 @@ class GlicActorGeneralUiTest : public GlicActorUiTest {
                       });
                       return Number.parseInt(result.tabId, 10);
                     })()
-                  )JS",
+                  )js",
               task_id_.value(), open_in_background, initiator_tab,
               initiator_window);
           *out_acting_tab_id =
@@ -891,8 +891,8 @@ class GlicActorCallbackOrderGeneralUiTest : public GlicActorGeneralUiTest {
     return Steps(ExecuteInGlic(base::BindLambdaForTesting(
         [&task_id = task_id_](content::WebContents* glic_contents) {
           std::string script = content::JsReplace(
-              R"JS(
-              window.event_log= [];
+              R"js(
+              window.event_log = [];
               window.taskStateObs = client.browser.getActorTaskState($1);
               window.taskStateObs.subscribe((new_state) => {
                 const state_name = (() => {
@@ -907,7 +907,7 @@ class GlicActorCallbackOrderGeneralUiTest : public GlicActorGeneralUiTest {
                 })();
                 window.event_log.push(state_name);
               });
-            )JS",
+            )js",
               task_id.value(),
               std::to_underlying(mojom::ActorTaskState::kUnknown),
               std::to_underlying(mojom::ActorTaskState::kIdle),
@@ -922,11 +922,11 @@ class GlicActorCallbackOrderGeneralUiTest : public GlicActorGeneralUiTest {
     return Steps(ExecuteInGlic(base::BindLambdaForTesting(
         [state](content::WebContents* glic_contents) {
           std::string script = content::JsReplace(
-              R"JS(
+              R"js(
             window.taskStateObs.waitUntil((state) => {
               return state == $1;
             });
-          )JS",
+          )js",
               std::to_underlying(state));
           ASSERT_TRUE(content::ExecJs(glic_contents, script));
         })));
@@ -949,14 +949,14 @@ class GlicActorCallbackOrderGeneralUiTest : public GlicActorGeneralUiTest {
                   ClickAction::SINGLE, task_id_);
               std::string encoded_action = EncodeActionProto(action);
               std::string script = content::JsReplace(
-                  R"JS(
+                  R"js(
                   window.performActionsPromise =
                       client.browser.performActions(
                           Uint8Array.fromBase64($1).buffer);
                   window.performActionsPromise.then(() => {
-                        window.event_log.push('PERFORM_ACTIONS_RETURNED');
-                    });
-                )JS",
+                    window.event_log.push('PERFORM_ACTIONS_RETURNED');
+                  });
+                )js",
                   encoded_action);
               ASSERT_TRUE(
                   content::ExecJs(glic_contents, std::move(script),
