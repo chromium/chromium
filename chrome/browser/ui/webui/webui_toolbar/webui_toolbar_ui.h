@@ -328,7 +328,6 @@ class WebUIToolbarConfig : public DefaultTopChromeWebUIConfig<WebUIToolbarUI> {
   WebUIToolbarConfig();
   // DefaultTopChromeWebUIConfig overrides:
   bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
-  bool ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() override;
   bool ShouldCrashOnJavascriptErrorInDevelopmentBuild() const override;
   bool IsInitialWebUI() const override;
 };

@@ -939,6 +939,17 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // calls to IncrementCapturerCount().
   virtual bool IsBeingVisiblyCaptured() = 0;
 
+  // Tells this WebContents's renderers that they are visible, so the page and
+  // its view keep rendering and producing compositor frames even while
+  // GetVisibility() is OCCLUDED or HIDDEN, for the lifetime of the returned
+  // ScopedClosureRunner. Use it only for short periods, such as waiting for
+  // the first paint of a page whose window opened occluded; callers should
+  // not hold it indefinitely. Unlike IncrementCapturerCount(), this does not
+  // change GetVisibility(), IsBeingCaptured(), or the last active time.
+  // Nested calls are allowed; once all returned runners have run or been
+  // destroyed, the renderers get the current GetVisibility() state again.
+  [[nodiscard]] virtual base::ScopedClosureRunner KeepPageVisible() = 0;
+
 #if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
   // Temporarily forbids this WebContents from using external popup menus for
   // the lifetime of the returned ScopedClosureRunner. Nested calls are allowed.

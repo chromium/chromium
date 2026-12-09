@@ -57,7 +57,6 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
-#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/bindings_policy.h"
 #include "content/public/common/content_constants.h"
 #include "content/public/common/content_features.h"
@@ -2423,62 +2422,114 @@ void HideOrOccludeWithCapturerTest(WebContentsImpl* contents,
   EXPECT_FALSE(view->is_occluded());
 }
 
-}  // namespace
-
-// Tests that when
-// WebUIConfig::ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() is true, the
-// WebContents's visibility will not be OCCLUDED until the first visually
-// non-empty paint.
-class KeepVisibleWebUIConfig : public WebUIConfig {
+class VisibilityRecordingObserver : public WebContentsObserver {
  public:
-  KeepVisibleWebUIConfig() : WebUIConfig("chrome", "keep-visible") {}
-  bool ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() override {
-    return true;
+  explicit VisibilityRecordingObserver(WebContents* web_contents)
+      : WebContentsObserver(web_contents) {}
+
+  void OnVisibilityWillChange(Visibility new_visibility) override {
+    ++will_change_count_;
   }
-  std::unique_ptr<WebUIController> CreateWebUIController(
-      WebUI* web_ui,
-      const GURL& url) override {
-    return std::make_unique<WebUIController>(web_ui);
+  void OnVisibilityChanged(Visibility visibility) override {
+    changed_visibilities_.push_back(visibility);
   }
+
+  int will_change_count() const { return will_change_count_; }
+  const std::vector<Visibility>& changed_visibilities() const {
+    return changed_visibilities_;
+  }
+
+ private:
+  int will_change_count_ = 0;
+  std::vector<Visibility> changed_visibilities_;
 };
 
-TEST_F(WebContentsImplTest, KeepVisibleUntilFirstVisuallyNonEmptyPaint) {
+}  // namespace
+
+TEST_F(WebContentsImplTest, KeepPageVisible) {
   TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
       contents()->GetRenderWidgetHostView());
+  VisibilityRecordingObserver observer(contents());
 
-  // Test WebContents always start visible.
-  EXPECT_TRUE(view->is_showing());
+  // Before first show (`did_first_set_visible_ == false`, default
+  // `initially_hidden == false`), acquiring and releasing the handle does not
+  // emit visibility notifications.
+  {
+    auto pre_show_handle = contents()->KeepPageVisible();
+    EXPECT_EQ(0, observer.will_change_count());
+    EXPECT_TRUE(observer.changed_visibilities().empty());
+  }
+  EXPECT_EQ(0, observer.will_change_count());
+  EXPECT_TRUE(observer.changed_visibilities().empty());
 
-  WebUIConfigMap::GetInstance().AddWebUIConfig(
-      std::make_unique<KeepVisibleWebUIConfig>());
-
-  const GURL kGURL("chrome://keep-visible/");
-  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), kGURL);
-
-  // WebContents must be made visible once before its visibility can be changed.
+  // First show establishes `did_first_set_visible_`.
   contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
-  EXPECT_TRUE(view->is_showing());
+  EXPECT_TRUE(view->IsShowing());
   EXPECT_FALSE(view->is_occluded());
 
-  contents()->UpdateWebContentsVisibility(Visibility::OCCLUDED);
-  // Still showing and NOT occluded, because it hasn't painted yet.
-  EXPECT_TRUE(view->is_showing());
-  EXPECT_FALSE(view->is_occluded());
-  // The visibility of WebContents is OCCLUDED, but the actual one passed
-  // down and returned by GetVisibility is VISIBLE because of our check.
-  EXPECT_EQ(Visibility::VISIBLE, contents()->GetVisibility());
+  // Reset the last active time to a known value because the test clock is
+  // frozen.
+  contents()->last_active_time_ticks_ = base::TimeTicks();
 
-  // Simulate first non-empty paint.
-  main_test_rfh()->GetPage().OnFirstVisuallyNonEmptyPaint();
+  // While held across OCCLUDED, real visibility is preserved and delivered to
+  // observers, capture state stays false, last active time is unchanged, and
+  // the page and view stay visible.
+  auto handle1 = contents()->KeepPageVisible();
+  EXPECT_FALSE(contents()->IsBeingCaptured());
+  EXPECT_FALSE(contents()->IsBeingVisiblyCaptured());
 
-  // Now an occlusion update should actually occlude.
   contents()->UpdateWebContentsVisibility(Visibility::OCCLUDED);
-  EXPECT_TRUE(view->is_showing());
-  EXPECT_TRUE(view->is_occluded());
   EXPECT_EQ(Visibility::OCCLUDED, contents()->GetVisibility());
+  EXPECT_THAT(observer.changed_visibilities(),
+              testing::ElementsAre(Visibility::VISIBLE, Visibility::OCCLUDED));
+  EXPECT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  EXPECT_FALSE(contents()->IsHidden());
+  EXPECT_TRUE(view->IsShowing());
+  EXPECT_FALSE(view->is_occluded());
+  EXPECT_TRUE(contents()->GetLastActiveTimeTicks().is_null());
 
-  // Cleanup WebUIConfigMap.
-  WebUIConfigMap::GetInstance().RemoveConfig(kGURL);
+  // Nested handles are ref-counted; releasing the last one reapplies OCCLUDED.
+  auto handle2 = contents()->KeepPageVisible();
+  handle1.RunAndReset();
+  EXPECT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  EXPECT_TRUE(view->IsShowing());
+
+  handle2.RunAndReset();
+  EXPECT_EQ(Visibility::OCCLUDED, contents()->GetVisibility());
+  EXPECT_EQ(PageVisibilityState::kHidden, contents()->GetPageVisibilityState());
+  EXPECT_TRUE(contents()->IsHidden());
+  EXPECT_TRUE(view->is_occluded());
+  EXPECT_TRUE(view->host()->IsHidden());
+
+  // Acquiring while already HIDDEN immediately reveals the page and view
+  // without changing GetVisibility(); releasing after returning to VISIBLE
+  // keeps the view showing.
+  contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+  EXPECT_FALSE(view->IsShowing());
+
+  auto handle3 = contents()->KeepPageVisible();
+  EXPECT_EQ(Visibility::HIDDEN, contents()->GetVisibility());
+  EXPECT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  EXPECT_FALSE(contents()->IsHidden());
+  EXPECT_TRUE(view->IsShowing());
+
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  handle3.RunAndReset();
+  EXPECT_EQ(Visibility::VISIBLE, contents()->GetVisibility());
+  EXPECT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  EXPECT_TRUE(view->IsShowing());
+}
+
+TEST_F(WebContentsImplTest, KeepPageVisibleOutlivesWebContents) {
+  std::unique_ptr<TestWebContents> web_contents(
+      TestWebContents::Create(browser_context(), nullptr));
+  auto handle = web_contents->KeepPageVisible();
+  web_contents.reset();
+  handle.RunAndReset();
 }
 
 TEST_F(WebContentsImplTest, HideWithCapturer) {

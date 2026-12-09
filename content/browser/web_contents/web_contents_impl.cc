@@ -181,7 +181,6 @@
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webid/federated_embedder_login_request.h"
 #include "content/public/browser/webid/identity_credential_source.h"
-#include "content/public/browser/webui_config.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -2933,6 +2932,17 @@ bool WebContentsImpl::IsBeingVisiblyCaptured() {
   return visible_capturer_count_ > 0;
 }
 
+base::ScopedClosureRunner WebContentsImpl::KeepPageVisible() {
+  OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::KeepPageVisible");
+  DCHECK(!IsBeingDestroyed());
+  ++keep_page_visible_count_;
+  if (visibility_ != Visibility::VISIBLE) {
+    UpdateVisibilityAndNotifyPageAndView(visibility_, /*is_activity=*/false);
+  }
+  return base::ScopedClosureRunner(base::BindOnce(
+      &WebContentsImpl::ReleaseKeepPageVisible, weak_factory_.GetWeakPtr()));
+}
+
 void WebContentsImpl::OnCapturerCountChanged() {
   view_->OnCapturerCountChanged();
   if (surface_embed_connector_) {
@@ -5377,7 +5387,7 @@ PageVisibilityState WebContentsImpl::CalculatePageVisibilityState(
   // and possibly other elements on the page like canvas, to keep the picture in
   // picture window up to date.
   if (visibility == Visibility::VISIBLE || visible_capturer_count_ > 0 ||
-      web_contents_visible_in_vr) {
+      keep_page_visible_count_ > 0 || web_contents_visible_in_vr) {
     return PageVisibilityState::kVisible;
   } else if ((!did_first_set_visible_ && initially_hidden_but_painting_) ||
              hidden_capturer_count_ > 0 || has_picture_in_picture_video_ ||
@@ -13027,18 +13037,6 @@ void WebContentsImpl::UpdateWebContentsVisibility(Visibility visibility) {
                         "WebContentsImpl::UpdateWebContentsVisibility",
                         "visibility", visibility);
 
-  // For opt-in WebUIs, the WebContents's visibility will be kept VISIBLE until
-  // the first visually non-empty paint has occurred.
-  // This is an optimization to prevent the occlusion calculation from blocking
-  // the first visually non-empty paint.
-  WebUI* web_ui = GetWebUI();
-  WebUIConfig* webui_config = web_ui ? web_ui->GetWebUIConfig() : nullptr;
-  if (webui_config &&
-      webui_config->ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() &&
-      !CompletedFirstVisuallyNonEmptyPaint()) {
-    visibility = Visibility::VISIBLE;
-  }
-
   // Occlusion is disabled when
   // |switches::kDisableBackgroundingOccludedWindowsForTesting| is specified on
   // the command line (to avoid flakiness in browser tests).
@@ -13467,6 +13465,17 @@ void WebContentsImpl::DecrementCapturerCount(bool stay_hidden,
   }
 
   UpdateVisibilityAndNotifyPageAndView(GetVisibility(), is_activity);
+}
+
+void WebContentsImpl::ReleaseKeepPageVisible() {
+  OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::ReleaseKeepPageVisible");
+  CHECK_GT(keep_page_visible_count_, 0);
+  --keep_page_visible_count_;
+  if (IsBeingDestroyed() || keep_page_visible_count_ > 0 ||
+      visibility_ == Visibility::VISIBLE) {
+    return;
+  }
+  UpdateVisibilityAndNotifyPageAndView(visibility_, /*is_activity=*/false);
 }
 
 void WebContentsImpl::NotifyPrimaryMainFrameProcessIsAlive() {
