@@ -400,8 +400,9 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
 std::pair<BrowserWindowInterface*, tabs::TabInterface*> OpenWindowWithTab(
     Profile* profile,
     BrowserWindowInterface::Type type) {
-  BrowserWindowInterface* browser_window = CreateBrowserWindow(
-      BrowserWindowCreateParams(type, profile, /*from_user_gesture=*/true));
+  BrowserWindowInterface* browser_window =
+      InProcessBrowserTest::CreateBrowserWindowForTesting(
+          BrowserWindowCreateParams(type, profile, /*from_user_gesture=*/true));
   if (!browser_window) {
     return {nullptr, nullptr};
   }
