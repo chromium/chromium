@@ -467,6 +467,7 @@ public abstract class ChromeFeatureList {
             "BackGestureReflectsDesktopBehavior";
     public static final String BLOCK_INTENTS_WHILE_LOCKED = "BlockIntentsWhileLocked";
     public static final String BOOKMARKS_BAR_CONTEXT_MENU = "BookmarksBarContextMenu";
+    public static final String BOOKMARKS_BAR_CUT_COPY_PASTE = "BookmarksBarCutCopyPaste";
     public static final String BOOKMARKS_BAR_NTP = "BookmarksBarNTP";
     public static final String BOOKMARK_PANE_ANDROID = "BookmarkPaneAndroid";
     public static final String BOOKMARK_WIDGET_V2 = "BookmarkWidgetV2";
@@ -1814,6 +1815,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(AUXILIARY_SEARCH_HISTORY_DONATION, false);
     public static final MutableFlagWithSafeDefault sBookmarksBarContextMenu =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CONTEXT_MENU, false);
+    public static final MutableFlagWithSafeDefault sBookmarksBarCutCopyPaste =
+            newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CUT_COPY_PASTE, true);
     public static final MutableFlagWithSafeDefault sBookmarksBarNTP =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_NTP, false);
     public static final MutableFlagWithSafeDefault sBrowserControlsEarlyResize =

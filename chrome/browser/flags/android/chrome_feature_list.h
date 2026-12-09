@@ -117,6 +117,7 @@ BASE_DECLARE_FEATURE(kBlockIntentsWhileLocked);
 BASE_DECLARE_FEATURE(kBookmarkPaneAndroid);
 BASE_DECLARE_FEATURE(kBookmarkWidgetV2);
 BASE_DECLARE_FEATURE(kBookmarksBarContextMenu);
+BASE_DECLARE_FEATURE(kBookmarksBarCutCopyPaste);
 BASE_DECLARE_FEATURE(kBookmarksBarNTP);
 BASE_DECLARE_FEATURE(kBottomControlsJankImprovement);
 BASE_DECLARE_FEATURE(kBottomSheetAsBrowserControls);
