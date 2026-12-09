@@ -58,6 +58,13 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
 
 }  // namespace
 
+struct GlicWayfindingController::SkipState {
+  bool promotions_disabled = false;
+  bool button_shown = false;
+  bool button_can_cue = false;
+  bool promo_showing = false;
+};
+
 GlicWayfindingController::GlicWayfindingController(PrefService* pref_service,
                                                    bool was_opened_before)
     : pref_service_(pref_service), was_opened_before_(was_opened_before) {
@@ -91,24 +98,10 @@ void GlicWayfindingController::OnUserLeftPanel(
     BrowserWindowInterface& window) {
   // Wayfinding isn't created on Android.
 #if !BUILDFLAG(IS_ANDROID)
-  // The same enterprise policy check User Education makes before any promo.
-  PrefService* local_state = g_browser_process->local_state();
-  const bool promotions_disabled =
-      local_state && !local_state->GetBoolean(::prefs::kPromotionsEnabled);
-  // Whether the button is visible in `window`, the same lookup User Education
-  // uses to anchor a promo to it.
-  BrowserElements* elements = BrowserElements::From(&window);
-  const bool button_shown =
-      elements && elements->GetElement(kGlicButtonElementId) != nullptr;
-  // The WebUI toolbar button can't play the cue.
+  const SkipState skip = GetSkipState(window);
   GlicButtonController* button_controller = GlicButtonController::From(&window);
-  const bool button_can_cue =
-      button_controller && button_controller->CanPlayWayfindingCue();
-  auto* user_education = BrowserUserEducationInterface::From(&window);
-  const bool promo_showing =
-      user_education && user_education->IsAnyFeaturePromoActive();
-  if (!RecordCueResult(reporter, promotions_disabled, button_shown,
-                       button_can_cue, promo_showing)) {
+  if (!RecordCueResult(reporter, skip.promotions_disabled, skip.button_shown,
+                       skip.button_can_cue, skip.promo_showing)) {
     return;
   }
   if (!features::kGlicAskGeminiWayfindingShowUi.Get()) {
@@ -167,6 +160,30 @@ WayfindingCueResult GlicWayfindingController::MaybeCountCue(
   pref_service_->SetInteger(prefs::kGlicWayfindingCueCount, cue_count + 1);
   pref_service_->SetTime(prefs::kGlicWayfindingLastCueTime, now);
   return WayfindingCueResult::kWouldCue;
+}
+
+GlicWayfindingController::SkipState GlicWayfindingController::GetSkipState(
+    BrowserWindowInterface& window) const {
+  SkipState skip;
+#if !BUILDFLAG(IS_ANDROID)
+  // The same enterprise policy check User Education makes before any promo.
+  PrefService* local_state = g_browser_process->local_state();
+  skip.promotions_disabled =
+      local_state && !local_state->GetBoolean(::prefs::kPromotionsEnabled);
+  // Whether the button is visible in `window`, the same lookup User Education
+  // uses to anchor a promo to it.
+  BrowserElements* elements = BrowserElements::From(&window);
+  skip.button_shown =
+      elements && elements->GetElement(kGlicButtonElementId) != nullptr;
+  // The WebUI toolbar button can't play the cue.
+  GlicButtonController* button_controller = GlicButtonController::From(&window);
+  skip.button_can_cue =
+      button_controller && button_controller->CanPlayWayfindingCue();
+  auto* user_education = BrowserUserEducationInterface::From(&window);
+  skip.promo_showing =
+      user_education && user_education->IsAnyFeaturePromoActive();
+#endif  // !BUILDFLAG(IS_ANDROID)
+  return skip;
 }
 
 }  // namespace glic

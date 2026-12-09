@@ -72,6 +72,10 @@ class GlicWayfindingController {
   WayfindingCueResult MaybeCountCue(bool promotions_disabled, bool button_shown,
                                     bool button_can_cue, bool promo_showing);
 
+  // The conditions in `window` that skip a cue the caps would allow.
+  struct SkipState;
+  SkipState GetSkipState(BrowserWindowInterface& window) const;
+
   raw_ptr<PrefService> pref_service_;
   const bool was_opened_before_;
 };
