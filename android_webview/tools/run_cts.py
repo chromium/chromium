@@ -60,7 +60,15 @@ _DEFAULT_CTS_ARCHIVE_DIR = os.path.join(
 _DEFAULT_TRADEFED_AAPT_PATH = ANDROID_SDK_TOOLS
 _DEFAULT_TRADEFED_ADB_PATH = os.path.join(ANDROID_SDK_ROOT, 'platform-tools')
 
-_CTS_WEBKIT_PACKAGES = ["com.android.cts.webkit", "android.webkit.cts"]
+_CTS_PACKAGES = [
+  'com.android.cts.webkit',
+  'android.webkit.cts',
+  'android.autofillservice.cts',
+  'android.view.inputmethod.cts',
+  'com.android.cts.mockime',
+  'android.widget.cts',
+  'android.text.cts',
+]
 
 # Value of these constants should match flags in //build/android/test_runner.py
 _USE_WEBVIEW_PROVIDER_ARG = '--use-webview-provider'
@@ -465,8 +473,8 @@ def DetermineArch(device):
   return arch
 
 
-def UninstallAnyCtsWebkitPackages(device):
-  for package in _CTS_WEBKIT_PACKAGES:
+def UninstallAnyCtsPackages(device):
+  for package in _CTS_PACKAGES:
     device.Uninstall(package)
 
 
@@ -729,12 +737,13 @@ def main():
         + ', '.join(platform_modules)
       )
 
-    # Need to uninstall all previous cts webkit packages so that the
-    # MockContentProvider names won't conflict with a previously installed
-    # one under a different package name.  This is due to CtsWebkitTestCases's
-    # package name change from M to N versions of the tests while keeping the
-    # MockContentProvider's authority string the same.
-    UninstallAnyCtsWebkitPackages(device)
+    # Uninstall all previous CTS packages before running tests:
+    # 1. Avoid MockContentProvider authority conflicts when CtsWebkitTestCases
+    #    changed package names from M to N while keeping the same authority.
+    # 2. Avoid reusing stale instant-app installations left on shared devices by
+    #    older release branches, since devil skips reinstalling APKs whose hash
+    #    matches regardless of instant-app mode.
+    UninstallAnyCtsPackages(device)
 
     with GetTemporaryRunTimeDepsFile(args) as runtime_deps_file:
       if runtime_deps_file:

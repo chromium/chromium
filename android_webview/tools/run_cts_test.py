@@ -339,6 +339,20 @@ class _RunCtsTest(unittest.TestCase):
       run_cts.GetTestRunFilterArg(mock_args, cts_run),
     )
 
+  def testUninstallAnyCtsPackages(self):
+    device = mock.Mock()
+    run_cts.UninstallAnyCtsPackages(device)
+    for package in (
+      'com.android.cts.webkit',
+      'android.webkit.cts',
+      'android.autofillservice.cts',
+      'android.view.inputmethod.cts',
+      'com.android.cts.mockime',
+      'android.widget.cts',
+      'android.text.cts',
+    ):
+      device.Uninstall.assert_any_call(package)
+
 
 if __name__ == '__main__':
   unittest.main()
