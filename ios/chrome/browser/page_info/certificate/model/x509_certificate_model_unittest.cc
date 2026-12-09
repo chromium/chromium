@@ -5,6 +5,7 @@
 #include "ios/chrome/browser/page_info/certificate/model/x509_certificate_model.h"
 
 #include <string_view>
+#include <utility>
 
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
@@ -431,6 +432,20 @@ TEST_F(X509CertificateModelTest, SignatureParametersRawBytes) {
   X509CertificateModel model(bssl::UpRef(builder->GetCertBuffer()));
   ASSERT_TRUE(model.is_valid());
   EXPECT_EQ("04 04 DE AD BE EF", model.GetSignatureParameters());
+}
+
+TEST_F(X509CertificateModelTest, UnsignedSignatureAlgorithm) {
+  // Trust anchor ID 32473.1.
+  constexpr uint8_t kCaId[] = {0x81, 0xfd, 0x59, 0x01};
+  net::MtcLogBuilder mtc_log(kCaId, /*log_number=*/1);
+  bssl::UniquePtr<CRYPTO_BUFFER> cert = mtc_log.CreateMtcCaCertificateBuffer();
+  ASSERT_TRUE(cert);
+
+  X509CertificateModel model(std::move(cert));
+  ASSERT_TRUE(model.is_valid());
+  EXPECT_EQ("Unsigned", model.GetSignatureAlgorithm());
+  EXPECT_EQ("None", model.GetSignatureParameters());
+  EXPECT_EQ("", model.GetSignatureData());
 }
 
 TEST_F(X509CertificateModelTest, ECPublicKey) {

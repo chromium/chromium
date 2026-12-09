@@ -138,6 +138,9 @@ inline constexpr uint8_t kOidAlgMldsa87[] = {OBJ_ENC_ML_DSA_87};
 // Merkle Tree Certificates, draft-ietf-plants-merkle-tree-certs:
 inline constexpr uint8_t kOidAlgMtcProof[] = {OBJ_ENC_alg_mtcProof};
 
+// Unsigned X.509 Certificates, RFC 9925:
+inline constexpr uint8_t kOidAlgUnsigned[] = {OBJ_ENC_alg_unsigned};
+
 // The certificate viewer may be used to view client certificates, so use the
 // relaxed parsing mode. See crbug.com/41347446 and crbug.com/41357486.
 inline constexpr auto kNameStringHandling =

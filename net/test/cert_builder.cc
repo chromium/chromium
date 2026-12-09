@@ -2107,6 +2107,22 @@ bssl::UniquePtr<CRYPTO_BUFFER> MtcLogBuilder::CreateStandaloneCertificateBuffer(
   return nullptr;
 }
 
+bssl::UniquePtr<CRYPTO_BUFFER> MtcLogBuilder::CreateMtcCaCertificateBuffer(
+    const Cosigner* ca_cosigner) const {
+  bssl::SignatureAlgorithm sigalg = bssl::SignatureAlgorithm::kMldsa44;
+  std::vector<uint8_t> spki;
+  if (ca_cosigner) {
+    CHECK(ca_cosigner->id == ca_id_);
+    sigalg = ca_cosigner->signature_algorithm;
+    spki = ca_cosigner->key.ToSubjectPublicKeyInfo();
+  } else {
+    spki =
+        crypto::keypair::PrivateKey::GenerateMldsa44().ToSubjectPublicKeyInfo();
+  }
+  return EncodeChromeRootStoreMtcCaCertificate(ca_id_, sigalg, spki,
+                                               x509_util::GetBufferPool());
+}
+
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
 void MtcLogBuilder::FillMtcMetadataAnchorProto(
     chrome_root_store::MtcAnchorData* mtc_anchor_data) const {

@@ -622,6 +622,13 @@ class MtcLogBuilder {
       LogIndex index,
       std::vector<Cosigner*> cosigners);
 
+  // Creates an unsigned (RFC 9925) MTC CA certificate for this log's CA ID.
+  // If `ca_cosigner` is non-null, its signature algorithm and public key are
+  // encoded in the certificate (and its `id` must match `ca_id()`); otherwise,
+  // a fresh ML-DSA-44 key is generated.
+  bssl::UniquePtr<CRYPTO_BUFFER> CreateMtcCaCertificateBuffer(
+      const Cosigner* ca_cosigner = nullptr) const;
+
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
   // Helper to fill a MtcAnchorData protobuf object with the information from
   // this log.

@@ -6,6 +6,7 @@
 
 #include <array>
 #include <string_view>
+#include <utility>
 
 #include "base/strings/string_view_util.h"
 #include "net/cert/qwac.h"
@@ -763,6 +764,20 @@ TEST(X509CertificateModel, InvalidRelativeOidNameValue) {
   EXPECT_EQ(OptionalStringOrError(Error()), model.GetIssuerName());
   // The title falls back to the RFC 2253 form.
   EXPECT_EQ("1.3.6.1.5.5.7.25.3=#81FD", model.GetTitle());
+}
+
+TEST(X509CertificateModel, UnsignedSignatureAlgorithm) {
+  // Trust anchor ID 32473.1.
+  constexpr uint8_t kCaId[] = {0x81, 0xfd, 0x59, 0x01};
+  net::MtcLogBuilder mtc_log(kCaId, /*log_number=*/1);
+  bssl::UniquePtr<CRYPTO_BUFFER> cert = mtc_log.CreateMtcCaCertificateBuffer();
+  ASSERT_TRUE(cert);
+
+  x509_certificate_model::X509CertificateModel model(std::move(cert));
+  ASSERT_TRUE(model.is_valid());
+  EXPECT_EQ("Unsigned", model.ProcessSecAlgorithmSignature());
+  EXPECT_EQ("Unsigned", model.ProcessSecAlgorithmSignatureWrap());
+  EXPECT_EQ("", model.ProcessRawBitsSignatureWrap());
 }
 
 TEST(X509CertificateModel, QcStatements) {

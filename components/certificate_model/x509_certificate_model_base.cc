@@ -268,6 +268,7 @@ std::optional<int> GetCommonOidStringId(bssl::der::Input oid) {
           {bssl::der::Input(kOidAlgMldsa65), IDS_CERT_OID_ML_DSA_65},
           {bssl::der::Input(kOidAlgMldsa87), IDS_CERT_OID_ML_DSA_87},
           {bssl::der::Input(kOidAlgMtcProof), IDS_CERT_OID_MTC_PROOF},
+          {bssl::der::Input(kOidAlgUnsigned), IDS_CERT_OID_ALG_UNSIGNED},
 
           // Name attribute fields:
           {bssl::der::Input(kTypeTrustAnchorIdOid),
