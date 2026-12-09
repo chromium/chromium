@@ -571,7 +571,14 @@ void PermissionServiceImpl::RevokePermission(
     return;
   }
 
+  // ResetPermissionStatus() synchronously notifies content setting observers,
+  // which may destroy the owning document / PermissionServiceContext and thus
+  // `this`.
+  base::WeakPtr<PermissionServiceImpl> weak_this = weak_factory_.GetWeakPtr();
   ResetPermissionStatus(*permission_type);
+  if (!weak_this) {
+    return;
+  }
 
   std::move(callback).Run(PermissionUtil::ToPermissionStatusWithDetails(
       permission->name, GetPermissionResultForCurrentContext(permission)));
