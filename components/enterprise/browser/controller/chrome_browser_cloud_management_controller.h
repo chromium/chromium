@@ -286,6 +286,12 @@ class ChromeBrowserCloudManagementController
   // feature flag isn't enabled.
   enterprise_connectors::DeviceTrustKeyManager* GetDeviceTrustKeyManager();
 
+  // Overrides the device trust key manager for testing, so that
+  // `GetDeviceTrustKeyManager()` doesn't create one via the delegate.
+  void SetDeviceTrustKeyManagerForTesting(
+      std::unique_ptr<enterprise_connectors::DeviceTrustKeyManager>
+          key_manager);
+
   // Returns the browser-scoped client certificate provisioning service,
   // creating it via the delegate if needed. Profile-scoped callers should use
   // the platform's `GetBrowserCertificateProvisioningServiceForProfile()`

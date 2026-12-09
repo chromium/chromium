@@ -85,10 +85,10 @@ DeviceTrustServiceFactory* DeviceTrustServiceFactory::GetInstance() {
 DeviceTrustService* DeviceTrustServiceFactory::GetForProfile(Profile* profile) {
   // This blocks the factory from associating nullptr with the current context
   // before enrollment.
-  // Checking for a testing profile is needed to block unit tests without a
-  // proper setup from checking the management service as this can lead to
-  // crashes.
-  if (profile->AsTestingProfile() || !IsProfileManaged(profile)) {
+  // Testing profiles skip the management check, which can crash in unit tests
+  // without a proper setup. They still get no service unless the test sets a
+  // testing factory, because `ServiceIsNULLWhileTesting()` returns true.
+  if (!profile->AsTestingProfile() && !IsProfileManaged(profile)) {
     // Return nullptr since the current management configuration isn't
     // supported.
     return nullptr;

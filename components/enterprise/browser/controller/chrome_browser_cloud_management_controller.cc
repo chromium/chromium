@@ -463,6 +463,12 @@ ChromeBrowserCloudManagementController::GetDeviceTrustKeyManager() {
   return device_trust_key_manager_.get();
 }
 
+void ChromeBrowserCloudManagementController::SetDeviceTrustKeyManagerForTesting(
+    std::unique_ptr<enterprise_connectors::DeviceTrustKeyManager> key_manager) {
+  CHECK_IS_TEST();
+  device_trust_key_manager_ = std::move(key_manager);
+}
+
 client_certificates::CertificateProvisioningService*
 ChromeBrowserCloudManagementController::GetCertificateProvisioningService() {
   if (!certificate_provisioning_service_) {

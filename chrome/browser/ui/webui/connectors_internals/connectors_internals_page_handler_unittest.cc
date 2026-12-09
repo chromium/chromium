@@ -12,10 +12,26 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/enterprise/connectors/device_trust/device_trust_connector_service_factory.h"
+#include "chrome/browser/enterprise/connectors/device_trust/device_trust_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/enterprise/connectors/core/connectors_internals_utils.h"
+#include "components/enterprise/device_trust/core/attestation/mock_attestation_service.h"
+#include "components/enterprise/device_trust/core/device_trust_connector_service.h"
+#include "components/enterprise/device_trust/core/device_trust_service.h"
+#include "components/enterprise/device_trust/core/signals/mock_signals_service.h"
+#include "components/enterprise/device_trust/core/signals/signals_service.h"
+#include "components/enterprise/device_trust/prefs.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -26,6 +42,10 @@
 #include "base/android/device_info.h"
 #include "chrome/browser/enterprise/connectors/device_trust/device_trust_features.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "components/enterprise/device_trust/core/mock_device_trust_key_manager.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 #include "chrome/browser/enterprise/net/enterprise_proxy_service_factory.h"
@@ -41,7 +61,6 @@
 #include "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
 #include "components/enterprise/client_certificates/core/features.h"
 #include "components/enterprise/client_certificates/core/mock_certificate_provisioning_service.h"
-#include "components/enterprise/connectors/core/connectors_internals_utils.h"
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 namespace enterprise_connectors {
@@ -49,8 +68,22 @@ namespace enterprise_connectors {
 namespace {
 
 using ::testing::_;
+using ::testing::ElementsAre;
 using ::testing::NiceMock;
 using ::testing::Return;
+
+constexpr char kSignalName[] = "test_signal_key";
+constexpr char kSignalValue[] = "test_signal_value";
+
+// The key state that the page shows when no key is loaded. ChromeOS has no
+// browser-level key manager.
+constexpr connectors_internals::mojom::KeyManagerInitializedValue
+    kKeyStateWithoutKey =
+#if BUILDFLAG(IS_CHROMEOS)
+        connectors_internals::mojom::KeyManagerInitializedValue::UNSUPPORTED;
+#else
+        connectors_internals::mojom::KeyManagerInitializedValue::NO_KEY;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 base::DictValue CreatePvdPolicy(const std::string& pvd_id) {
   base::DictValue policy;
@@ -71,6 +104,26 @@ class ConnectorsInternalsPageHandlerTest : public testing::Test {
     // Android devices.
     base::android::device_info::set_is_desktop_for_testing(false);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    // The real desktop key manager needs a `SystemNetworkContextManager`,
+    // which unit tests don't have.
+    TestingBrowserProcess::GetGlobal()
+        ->browser_policy_connector()
+        ->chrome_browser_cloud_management_controller()
+        ->SetDeviceTrustKeyManagerForTesting(
+            std::make_unique<NiceMock<test::MockDeviceTrustKeyManager>>());
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+    // `TestingProfile` doesn't create a `DeviceTrustConnectorService`, which
+    // the consent metadata and `SetUpDeviceTrustService()` need.
+    DeviceTrustConnectorServiceFactory::GetInstance()->SetTestingFactory(
+        &profile_,
+        base::BindLambdaForTesting([](content::BrowserContext* context)
+                                       -> std::unique_ptr<KeyedService> {
+          return std::make_unique<DeviceTrustConnectorService>(
+              Profile::FromBrowserContext(context)->GetPrefs());
+        }));
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
     EnterpriseProxyServiceFactory::GetInstance()->SetTestingFactory(
@@ -93,6 +146,41 @@ class ConnectorsInternalsPageHandlerTest : public testing::Test {
 #endif  // BUILDFLAG(IS_ANDROID)
 
  protected:
+  // Makes `DeviceTrustServiceFactory` return a real `DeviceTrustService` whose
+  // signals service returns `{kSignalName: kSignalValue}`.
+  void SetUpDeviceTrustService() {
+    DeviceTrustServiceFactory::GetInstance()->SetTestingFactory(
+        &profile_,
+        base::BindLambdaForTesting([](content::BrowserContext* context)
+                                       -> std::unique_ptr<KeyedService> {
+          auto signals_service =
+              std::make_unique<NiceMock<test::MockSignalsService>>();
+          ON_CALL(*signals_service, CollectSignals(_))
+              .WillByDefault(
+                  [](SignalsService::CollectSignalsCallback callback) {
+                    std::move(callback).Run(
+                        base::DictValue().Set(kSignalName, kSignalValue));
+                  });
+          return std::make_unique<DeviceTrustService>(
+              std::make_unique<test::MockAttestationService>(),
+              std::move(signals_service),
+              DeviceTrustConnectorServiceFactory::GetForProfile(
+                  Profile::FromBrowserContext(context)));
+        }));
+  }
+
+  // Sets the BrowserContextAwareAccessSignalsAllowlist policy.
+  void SetBrowserPolicy() {
+    profile_.GetTestingPrefService()->SetManagedPref(
+        kBrowserContextAwareAccessSignalsAllowlistPref,
+        base::ListValue().Append("https://www.example.com"));
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  // Pin the flag so that these tests don't depend on its default value. Tests
+  // can override it with their own `ScopedFeatureList`.
+  base::test::ScopedFeatureList feature_list_{kDeviceTrustConnectorAndroid};
+#endif  // BUILDFLAG(IS_ANDROID)
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
   mojo::Remote<connectors_internals::mojom::PageHandler> page_handler_;
@@ -226,10 +314,14 @@ TEST_F(ConnectorsInternalsPageHandlerTest,
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 #if BUILDFLAG(IS_ANDROID)
+// Sets up a `DeviceTrustService` and a policy, so that only the feature check
+// leads to the unsupported state.
 TEST_F(ConnectorsInternalsPageHandlerTest,
        GetDeviceTrustState_FeatureDisabled) {
   base::test::ScopedFeatureList scoped_features;
   scoped_features.InitAndDisableFeature(kDeviceTrustConnectorAndroid);
+  SetUpDeviceTrustService();
+  SetBrowserPolicy();
 
   base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
       future;
@@ -241,14 +333,41 @@ TEST_F(ConnectorsInternalsPageHandlerTest,
   EXPECT_EQ(
       state->key_info->is_key_manager_initialized,
       connectors_internals::mojom::KeyManagerInitializedValue::UNSUPPORTED);
+  EXPECT_TRUE(state->signals_json.empty());
+  EXPECT_FALSE(state->consent_metadata);
 }
 
-TEST_F(ConnectorsInternalsPageHandlerTest, GetDeviceTrustState_NoService) {
+// Device Trust isn't supported on desktop form factors unless
+// `kDeviceTrustConnectorDesktopFormFactors` is enabled.
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetDeviceTrustState_DesktopFormFactor) {
   base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitAndEnableFeature(kDeviceTrustConnectorAndroid);
+  scoped_features.InitWithFeatures(
+      /*enabled_features=*/{kDeviceTrustConnectorAndroid},
+      /*disabled_features=*/{kDeviceTrustConnectorDesktopFormFactors});
+  base::android::device_info::set_is_desktop_for_testing(true);
+  SetUpDeviceTrustService();
+  SetBrowserPolicy();
 
-  // No DeviceTrustService is created for testing profiles, so the handler is
-  // expected to gracefully return an unsupported state.
+  base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
+      future;
+  page_handler_->GetDeviceTrustState(future.GetCallback());
+  auto state = future.Take();
+
+  EXPECT_FALSE(state->is_enabled);
+  EXPECT_TRUE(state->policy_enabled_levels.empty());
+  EXPECT_EQ(
+      state->key_info->is_key_manager_initialized,
+      connectors_internals::mojom::KeyManagerInitializedValue::UNSUPPORTED);
+  EXPECT_TRUE(state->signals_json.empty());
+  EXPECT_FALSE(state->consent_metadata);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(ConnectorsInternalsPageHandlerTest, GetDeviceTrustState_NoService) {
+  // Without a testing factory, `DeviceTrustServiceFactory` creates no service
+  // for testing profiles, so the handler is expected to gracefully return an
+  // unsupported state.
   base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
       future;
   page_handler_->GetDeviceTrustState(future.GetCallback());
@@ -257,9 +376,78 @@ TEST_F(ConnectorsInternalsPageHandlerTest, GetDeviceTrustState_NoService) {
   EXPECT_FALSE(state->is_enabled);
   EXPECT_TRUE(state->policy_enabled_levels.empty());
 }
-#endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetDeviceTrustState_WithDeviceTrustService) {
+  // `DeviceTrustServiceFactory` doesn't check management for testing profiles,
+  // so this only makes the browser cloud-managed for the consent metadata.
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::ManagementServiceFactory::GetForProfile(&profile_),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+  SetUpDeviceTrustService();
+  SetBrowserPolicy();
+
+  base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
+      future;
+  page_handler_->GetDeviceTrustState(future.GetCallback());
+  auto state = future.Take();
+
+  EXPECT_TRUE(state->is_enabled);
+  EXPECT_THAT(state->policy_enabled_levels, ElementsAre(utils::kBrowserLevel));
+  EXPECT_EQ(state->key_info->is_key_manager_initialized, kKeyStateWithoutKey);
+  EXPECT_THAT(state->signals_json, base::test::IsJson(base::DictValue().Set(
+                                       kSignalName, kSignalValue)));
+  ASSERT_TRUE(state->consent_metadata);
+#if BUILDFLAG(IS_CHROMEOS)
+  // On a managed device, ChromeOS only grants signals to the sign-in profile
+  // and to affiliated profiles.
+  EXPECT_FALSE(state->consent_metadata->can_collect_signals);
+#else
+  EXPECT_TRUE(state->consent_metadata->can_collect_signals);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  EXPECT_FALSE(state->consent_metadata->consent_received);
+}
+
+// The page shows the signals even if no policy enables the connector.
+TEST_F(ConnectorsInternalsPageHandlerTest, GetDeviceTrustState_NoPolicy) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::ManagementServiceFactory::GetForProfile(&profile_),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+  SetUpDeviceTrustService();
+
+  base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
+      future;
+  page_handler_->GetDeviceTrustState(future.GetCallback());
+  auto state = future.Take();
+
+  EXPECT_FALSE(state->is_enabled);
+  EXPECT_TRUE(state->policy_enabled_levels.empty());
+  EXPECT_EQ(state->key_info->is_key_manager_initialized, kKeyStateWithoutKey);
+  EXPECT_THAT(state->signals_json, base::test::IsJson(base::DictValue().Set(
+                                       kSignalName, kSignalValue)));
+}
 
 #if !BUILDFLAG(IS_CHROMEOS)
+// Signals need consent when the browser isn't cloud-managed. ChromeOS has no
+// consent flow for signals.
+TEST_F(ConnectorsInternalsPageHandlerTest,
+       GetDeviceTrustState_ConsentMetadata_MissingConsent) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::ManagementServiceFactory::GetForProfile(&profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  SetUpDeviceTrustService();
+  SetBrowserPolicy();
+
+  base::test::TestFuture<connectors_internals::mojom::DeviceTrustStatePtr>
+      future;
+  page_handler_->GetDeviceTrustState(future.GetCallback());
+  auto state = future.Take();
+
+  ASSERT_TRUE(state->consent_metadata);
+  EXPECT_FALSE(state->consent_metadata->can_collect_signals);
+  EXPECT_FALSE(state->consent_metadata->consent_received);
+}
+
 TEST_F(ConnectorsInternalsPageHandlerTest,
        GetClientCertificateState_RegularProfile) {
   auto browser_service = std::make_unique<
