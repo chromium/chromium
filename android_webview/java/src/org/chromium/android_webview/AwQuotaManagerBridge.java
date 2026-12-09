@@ -18,6 +18,10 @@ import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 /**
  * Bridge between android.webview.WebStorage and native QuotaManager. This object is owned by Java
  * AwBrowserContext and the native side is owned by the native AwBrowserContext.
@@ -25,6 +29,34 @@ import org.chromium.url.GURL;
 @Lifetime.Profile
 @JNINamespace("android_webview")
 public class AwQuotaManagerBridge {
+    /** Snapshot of browsing data stored for a single site (eTLD+1 or host). */
+    public static final class BrowsingDataSite {
+        private final String mSite;
+        private final long mStorageSizeBytes;
+
+        public BrowsingDataSite(@NonNull String site, long storageSizeBytes) {
+            mSite = site;
+            mStorageSizeBytes = storageSizeBytes;
+        }
+
+        /**
+         * Returns the site identifier associated with the stored browsing data, typically the
+         * registrable domain (eTLD+1), or the host when no registrable domain applies.
+         */
+        @NonNull
+        public String getSite() {
+            return mSite;
+        }
+
+        /**
+         * Returns the approximate on-disk size, in bytes, of site data stored for this site at the
+         * time this snapshot was captured.
+         */
+        public long getStorageSizeBytes() {
+            return mStorageSizeBytes;
+        }
+    }
+
     /**
      * This class represent the callback value of android.webview.WebStorage.getOrigins. The values
      * are optimized for JNI convenience and need to be converted.
@@ -116,6 +148,26 @@ public class AwQuotaManagerBridge {
     }
 
     /**
+     * Enumerates all sites that have stored site browsing data (such as cookies, local storage, and
+     * IndexedDB), excluding non-site storage such as the HTTP cache.
+     *
+     * @param callback Callback invoked on the UI thread with the snapshot list of sites.
+     */
+    public void getBrowsingDataSites(@NonNull Callback<List<BrowsingDataSite>> callback) {
+        ThreadUtils.assertOnUiThread();
+        AwQuotaManagerBridgeJni.get()
+                .getBrowsingDataSites(
+                        mNativeAwQuotaManagerBridge,
+                        siteSizes -> {
+                            List<BrowsingDataSite> result = new ArrayList<>(siteSizes.size());
+                            for (Map.Entry<String, Long> entry : siteSizes.entrySet()) {
+                                result.add(new BrowsingDataSite(entry.getKey(), entry.getValue()));
+                            }
+                            callback.onResult(result);
+                        });
+    }
+
+    /**
      * Attempt to extract the domain name from the passed-in URL or domain name.
      *
      * <p>This method will attempt to parse the value as a URL directly, or as a domain name by
@@ -197,6 +249,11 @@ public class AwQuotaManagerBridge {
                 long nativeAwQuotaManagerBridge,
                 @JniType("std::string") String domain,
                 Callback<Boolean> callback);
+
+        void getBrowsingDataSites(
+                long nativeAwQuotaManagerBridge,
+                @JniType("base::OnceCallback<void(std::map<std::string, int64_t>)>")
+                        Callback<Map<String, Long>> callback);
 
         void getOrigins(
                 long nativeAwQuotaManagerBridge,

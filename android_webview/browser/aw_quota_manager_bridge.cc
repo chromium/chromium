@@ -4,6 +4,7 @@
 
 #include "android_webview/browser/aw_quota_manager_bridge.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -21,9 +22,12 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/scoped_observation.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/bind_post_task.h"
+#include "components/browsing_data/content/browsing_data_model.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
@@ -184,6 +188,36 @@ std::string AwQuotaManagerBridge::DeleteBrowsingDataForSite(
       kDataRemovalOriginProtectionTypes, std::move(filter_builder), observer);
 
   return site;
+}
+
+void AwQuotaManagerBridge::GetBrowsingDataSites(
+    base::OnceCallback<void(std::map<std::string, int64_t>)> callback) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+
+  BrowsingDataModel::BuildFromDisk(
+      browser_context_, /*delegate=*/nullptr,
+      base::BindOnce(&AwQuotaManagerBridge::DidGetBrowsingDataSites,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+void AwQuotaManagerBridge::DidGetBrowsingDataSites(
+    base::OnceCallback<void(std::map<std::string, int64_t>)> callback,
+    std::unique_ptr<BrowsingDataModel> model) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+
+  std::map<std::string, int64_t> site_storage_sizes;
+  for (const BrowsingDataModel::BrowsingDataEntryView& entry : *model) {
+    std::string host = BrowsingDataModel::GetHost(entry.data_owner.get());
+    if (host.empty()) {
+      continue;
+    }
+    std::string site = GetRegisterableDomain(host);
+    site_storage_sizes[site] = base::ClampAdd(
+        site_storage_sizes[site],
+        base::saturated_cast<int64_t>(entry.data_details->storage_size));
+  }
+
+  std::move(callback).Run(std::move(site_storage_sizes));
 }
 
 void AwQuotaManagerBridge::DeleteAllDataFramework() {

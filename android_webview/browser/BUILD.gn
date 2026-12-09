@@ -301,6 +301,7 @@ source_set("browser") {
     "//cc",
     "//components/android_autofill/browser:android",
     "//components/autofill/content/browser",
+    "//components/browsing_data/content",
     "//components/cdm/browser",
     "//components/content_capture/android",
     "//components/content_capture/browser",

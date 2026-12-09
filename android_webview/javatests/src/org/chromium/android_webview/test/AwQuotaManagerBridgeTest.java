@@ -44,8 +44,10 @@ import org.chromium.url.GURL;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
 
@@ -141,6 +143,24 @@ public class AwQuotaManagerBridgeTest extends AwParameterizedTest {
                         () -> mAwQuotaManager.deleteBrowsingDataForSite(site, future::set));
         Assert.assertTrue(AwActivityTestRule.waitForFuture(future));
         return deletedSite;
+    }
+
+    private List<AwQuotaManagerBridge.BrowsingDataSite> getBrowsingDataSitesSync() {
+        SettableFuture<List<AwQuotaManagerBridge.BrowsingDataSite>> future =
+                SettableFuture.create();
+        ThreadUtils.runOnUiThread(() -> mAwQuotaManager.getBrowsingDataSites(future::set));
+        return AwActivityTestRule.waitForFuture(future);
+    }
+
+    private static Map<String, Long> toSiteSizeMap(
+            List<AwQuotaManagerBridge.BrowsingDataSite> sites) {
+        Map<String, Long> map = new HashMap<>();
+        for (AwQuotaManagerBridge.BrowsingDataSite site : sites) {
+            Assert.assertFalse(
+                    "Duplicate site returned: " + site.getSite(), map.containsKey(site.getSite()));
+            map.put(site.getSite(), site.getStorageSizeBytes());
+        }
+        return map;
     }
 
     private long getQuotaForOrigin() throws Exception {
@@ -291,6 +311,99 @@ public class AwQuotaManagerBridgeTest extends AwParameterizedTest {
 
     @Test
     @MediumTest
+    public void testGetBrowsingDataSitesEmpty() {
+        List<AwQuotaManagerBridge.BrowsingDataSite> sites = getBrowsingDataSitesSync();
+        Assert.assertTrue(sites.isEmpty());
+    }
+
+    @Test
+    @MediumTest
+    public void testGetBrowsingDataSitesExcludesHttpCache() throws Exception {
+        String requestUrl =
+                mWebServer.setResponse(
+                        "/", "hello world", List.of(new Pair<>("Cache-Control", "max-age=604800")));
+        loadUrlSync(requestUrl);
+
+        List<AwQuotaManagerBridge.BrowsingDataSite> sites = getBrowsingDataSitesSync();
+        Assert.assertTrue(sites.isEmpty());
+    }
+
+    @Test
+    @MediumTest
+    public void testGetBrowsingDataSitesIncludesCookies() throws Exception {
+        String requestUrl =
+                mWebServer.setResponse(
+                        "/",
+                        "hello world",
+                        List.of(
+                                new Pair<>(
+                                        "Set-Cookie", "durable_cookie=durable; max-age=604800;")));
+        String expectedSite = new GURL(requestUrl).getHost();
+
+        loadUrlSync(requestUrl);
+
+        Map<String, Long> siteSizes = toSiteSizeMap(getBrowsingDataSitesSync());
+        Assert.assertTrue(siteSizes.containsKey(expectedSite));
+        Assert.assertTrue(siteSizes.get(expectedSite) >= 0L);
+    }
+
+    @Test
+    @MediumTest
+    public void testGetBrowsingDataSitesIncludesLocalStorage() throws Exception {
+        String html =
+                """
+                <!DOCTYPE html>
+                <script>
+                  localStorage.setItem('key', 'value'.repeat(100));
+                </script>
+                """;
+        String requestUrl =
+                mWebServer.setResponse("/", html, List.of(new Pair<>("Content-Type", "text/html")));
+        String expectedSite = new GURL(requestUrl).getHost();
+
+        loadUrlSync(requestUrl);
+
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> {
+                    Map<String, Long> siteSizes = toSiteSizeMap(getBrowsingDataSitesSync());
+                    return siteSizes.getOrDefault(expectedSite, 0L) > 0L;
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testGetBrowsingDataSitesReflectsSiteDeletion() throws Throwable {
+        try (TestWebServer otherServer = TestWebServer.startAdditional()) {
+            otherServer.setServerHost("127.0.0.1");
+            List<Pair<String, String>> cookieHeaders =
+                    List.of(new Pair<>("Set-Cookie", "durable_cookie=durable; max-age=604800;"));
+            String requestUrl = mWebServer.setResponse("/", "hello world", cookieHeaders);
+            String otherRequestUrl = otherServer.setResponse("/", "hello world", cookieHeaders);
+
+            String firstSite = new GURL(requestUrl).getHost();
+            String secondSite = new GURL(otherRequestUrl).getHost();
+            Assert.assertNotEquals(firstSite, secondSite);
+
+            loadUrlSync(requestUrl);
+            loadUrlSync(otherRequestUrl);
+
+            Map<String, Long> initialSites = toSiteSizeMap(getBrowsingDataSitesSync());
+            Assert.assertEquals(Set.of(firstSite, secondSite), initialSites.keySet());
+
+            // Delete the first site via deleteBrowsingDataForSite and verify it is no longer
+            // enumerated.
+            deleteBrowsingDataForSiteSync(requestUrl);
+            Map<String, Long> afterSingleDelete = toSiteSizeMap(getBrowsingDataSitesSync());
+            Assert.assertEquals(Set.of(secondSite), afterSingleDelete.keySet());
+
+            // Delete all remaining browsing data and verify enumeration is empty.
+            deleteBrowsingDataSync();
+            Assert.assertTrue(getBrowsingDataSitesSync().isEmpty());
+        }
+    }
+
+    @Test
+    @MediumTest
     public void testDeleteBrowsingDataClearsHttpCache() throws Exception {
         String requestUrl =
                 mWebServer.setResponse(
@@ -407,34 +520,34 @@ public class AwQuotaManagerBridgeTest extends AwParameterizedTest {
     public void testDeleteBrowsingDataClearsServiceWorker() throws Exception {
         String mainHtml =
                 """
-            <!DOCTYPE html>
-            <script>
+                <!DOCTYPE html>
+                <script>
 
-            function swReady(sw) {
-              testListener.postMessage("loaded");
-            }
-
-            navigator.serviceWorker.register('/sw.js')
-            .then(sw_reg => {
-                let sw = sw_reg.installing || sw_reg.waiting || sw_reg.active;
-                if (sw.state == 'activated') {
-                    swReady(sw);
-                } else {
-                    sw.addEventListener('statechange', e => {
-                        if (e.target.state == 'activated') swReady(e.target);
-                    });
+                function swReady(sw) {
+                  testListener.postMessage("loaded");
                 }
-            })
-            .catch(err => testListener.postMessage("" + err));
 
-            </script>
-            """;
+                navigator.serviceWorker.register('/sw.js')
+                .then(sw_reg => {
+                    let sw = sw_reg.installing || sw_reg.waiting || sw_reg.active;
+                    if (sw.state == 'activated') {
+                        swReady(sw);
+                    } else {
+                        sw.addEventListener('statechange', e => {
+                            if (e.target.state == 'activated') swReady(e.target);
+                        });
+                    }
+                })
+                .catch(err => testListener.postMessage("" + err));
+
+                </script>
+                """;
         String serviceWorker =
                 """
-            self.addEventListener("install", event => {
-              event.waitUntil(fetch("/done"));
-            });
-            """;
+                self.addEventListener("install", event => {
+                  event.waitUntil(fetch("/done"));
+                });
+                """;
 
         TestWebMessageListener testListener = new TestWebMessageListener();
         ThreadUtils.runOnUiThreadBlocking(
