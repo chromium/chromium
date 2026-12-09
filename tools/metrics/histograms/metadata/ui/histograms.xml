@@ -1777,8 +1777,9 @@ features through Chrome Labs. -->
   <owner>emshack@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>
-    Records whether focus entered the app menu search bar via mouse/touch input
-    or keyboard navigation. Emitted each time the search bar gains focus.
+    Records whether initial focus entered the app menu search bar via
+    mouse/touch input or keyboard navigation. Emitted at most once per menu
+    session, on the first time the search bar gains focus.
   </summary>
 </histogram>
 
@@ -1857,8 +1858,10 @@ features through Chrome Labs. -->
   <owner>emshack@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>
-    Number of query changes evaluated during an app menu session where the user
-    interacted with the search bar. Emitted once when the search session ends.
+    Number of non-prefix query revisions made after a committed query reaches
+    the minimum query length during an app menu session. Emitted once when the
+    app menu closes, only if a committed query met the minimum query length
+    during the session.
   </summary>
 </histogram>
 

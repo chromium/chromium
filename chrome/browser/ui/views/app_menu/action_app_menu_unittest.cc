@@ -4419,6 +4419,31 @@ TEST_F(ActionAppMenuWithSearchTest, NonSearchClicksDoNotLogSearchMetrics) {
   }
 }
 
+TEST_F(ActionAppMenuWithSearchTest,
+       QueryRefinementCountRecordedOnCloseMenuWithoutDoubleLogging) {
+  base::HistogramTester histogram_tester;
+  auto menu = std::make_unique<ActionAppMenu>(&mock_window_interface_,
+                                              base::DoNothing());
+  menu->RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu->IsShowing());
+
+  AppMenuSearchBarView* search_bar = menu->search_bar_for_testing();
+  ASSERT_NE(search_bar, nullptr);
+  search_bar->SetText(u"book");
+  search_bar->SetText(u"hist");
+
+  menu->CloseMenu();
+  ASSERT_FALSE(menu->IsShowing());
+
+  // Record when the menu closes rather than waiting for deferred view teardown.
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      1, 1);
+
+  menu.reset();
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      1, 1);
+}
+
 TEST_F(ActionAppMenuTest, PopupAndComponentLayoutInsets) {
   base::MockCallback<base::RepeatingClosure> on_menu_closed;
 

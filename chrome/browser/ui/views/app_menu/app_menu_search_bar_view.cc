@@ -6,13 +6,18 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/strings/string_util.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/fuzzy_search/fuzzy_finder.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/vector_icons/vector_icons.h"
@@ -44,6 +49,11 @@ namespace {
 constexpr int kVerticalPadding = 6;
 constexpr int kCornerRadius = 8;
 constexpr int kIconPadding = 12;
+
+constexpr char kFocusSourceHistogram[] = "WrenchMenu.Search.FocusSource";
+constexpr char kClearMethodHistogram[] = "WrenchMenu.Search.ClearMethod";
+constexpr char kQueryRefinementCountHistogram[] =
+    "WrenchMenu.Search.QueryRefinementCount";
 
 }  // namespace
 
@@ -97,6 +107,10 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   [[nodiscard]] base::CallbackListSubscription AddQueryChangedCallback(
       base::RepeatingClosure callback);
 
+  // Records end-of-session UMA metrics and resets their state so later
+  // destruction does not double-log.
+  void RecordSessionMetrics();
+
  private:
   enum class FocusHistory {
     kNone,
@@ -105,12 +119,18 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   };
 
   // Empties the query and keeps the search bar focused.
-  void ClearQuery();
+  void ClearQuery(WrenchMenuSearchClearMethod method);
 
   // Runs the query changed callbacks if the text differs from the one they
   // last saw. An edit that leaves the text as it was, such as committing a
   // composition unchanged, is not a change of the query.
-  void NotifyIfQueryChanged();
+  void NotifyIfQueryChanged(
+      std::optional<WrenchMenuSearchClearMethod> clear_method = std::nullopt);
+
+  // Tracks clear and refinement metrics against committed text only, ignoring
+  // uncommitted IME compositions.
+  void UpdateMetricsForCommittedText(
+      std::optional<WrenchMenuSearchClearMethod> clear_method);
 
   // Shows the clear button only while there is a query.
   void UpdateClearButtonVisibility();
@@ -121,9 +141,20 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   // The text the query changed callbacks last ran for.
   std::u16string notified_query_;
   FocusHistory focus_history_ = FocusHistory::kNone;
+  // Last committed text seen by UMA metric tracking.
+  std::u16string committed_query_;
+  // Preserving focus across search-result rebuilds calls RequestFocus() again;
+  // log FocusSource only on the first focus.
+  bool initial_focus_logged_ = false;
   // True while handling a mouse press or gesture so OnFocus() classifies
   // pointer focus without leaking into later keyboard focus.
   bool pending_pointer_focus_ = false;
+  // True after RecordSessionMetrics() ends the session; suppresses late
+  // metric updates before view teardown.
+  bool session_metrics_recorded_ = false;
+  // Initialized once a trimmed committed query meets
+  // FuzzyFinder::HasMinQueryLength(); emitted on menu close or teardown.
+  std::optional<int> query_refinement_count_;
 };
 
 AppMenuSearchBarView::SearchField::SearchField() {
@@ -157,7 +188,8 @@ AppMenuSearchBarView::SearchField::SearchField() {
   search_icon_ = AddChildView(std::move(search_icon));
 
   auto clear_button = views::CreateVectorImageButtonWithNativeTheme(
-      base::BindRepeating(&SearchField::ClearQuery, base::Unretained(this)),
+      base::BindRepeating(&SearchField::ClearQuery, base::Unretained(this),
+                          WrenchMenuSearchClearMethod::kClearButton),
       features::IsRoundedIconsEnabled()
           ? vector_icons::kCloseIcon
           : vector_icons::kCloseChromeRefreshOldIcon,
@@ -177,7 +209,9 @@ AppMenuSearchBarView::SearchField::SearchField() {
                                                 kCornerRadius);
 }
 
-AppMenuSearchBarView::SearchField::~SearchField() = default;
+AppMenuSearchBarView::SearchField::~SearchField() {
+  RecordSessionMetrics();
+}
 
 gfx::Size AppMenuSearchBarView::SearchField::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
@@ -228,6 +262,13 @@ void AppMenuSearchBarView::SearchField::OnFocus() {
   } else if (focus_history_ == FocusHistory::kNone) {
     focus_history_ = FocusHistory::kNonPointer;
   }
+  if (!session_metrics_recorded_ && !initial_focus_logged_) {
+    initial_focus_logged_ = true;
+    base::UmaHistogramEnumeration(
+        kFocusSourceHistogram, pending_pointer_focus_
+                                   ? WrenchMenuSearchFocusSource::kMouseOrTouch
+                                   : WrenchMenuSearchFocusSource::kKeyboard);
+  }
   if (auto* ink_drop = views::InkDrop::Get(this)) {
     ink_drop->SetMode(views::InkDropHost::InkDropMode::OFF);
   }
@@ -268,18 +309,69 @@ AppMenuSearchBarView::SearchField::AddQueryChangedCallback(
   return query_changed_callbacks_.Add(std::move(callback));
 }
 
-void AppMenuSearchBarView::SearchField::ClearQuery() {
-  SetQuery(std::u16string_view());
+void AppMenuSearchBarView::SearchField::RecordSessionMetrics() {
+  if (session_metrics_recorded_) {
+    return;
+  }
+  session_metrics_recorded_ = true;
+  if (query_refinement_count_.has_value()) {
+    base::UmaHistogramCounts100(kQueryRefinementCountHistogram,
+                                *query_refinement_count_);
+    query_refinement_count_.reset();
+  }
+}
+
+void AppMenuSearchBarView::SearchField::ClearQuery(
+    WrenchMenuSearchClearMethod method) {
+  SetText(std::u16string_view());
+  NotifyIfQueryChanged(method);
   RequestFocus();
 }
 
-void AppMenuSearchBarView::SearchField::NotifyIfQueryChanged() {
-  if (GetText() == notified_query_) {
+void AppMenuSearchBarView::SearchField::NotifyIfQueryChanged(
+    std::optional<WrenchMenuSearchClearMethod> clear_method) {
+  UpdateMetricsForCommittedText(clear_method);
+
+  const std::u16string_view current_text = GetText();
+  if (current_text == notified_query_) {
     return;
   }
-  notified_query_ = GetText();
+  notified_query_ = std::u16string(current_text);
   UpdateClearButtonVisibility();
   query_changed_callbacks_.Notify();
+}
+
+void AppMenuSearchBarView::SearchField::UpdateMetricsForCommittedText(
+    std::optional<WrenchMenuSearchClearMethod> clear_method) {
+  if (session_metrics_recorded_ || HasCompositionText()) {
+    return;
+  }
+  const std::u16string_view current_text = GetText();
+  if (current_text == committed_query_) {
+    return;
+  }
+  const std::u16string previous_query = std::move(committed_query_);
+  committed_query_ = std::u16string(current_text);
+
+  if (!previous_query.empty() && committed_query_.empty()) {
+    base::UmaHistogramEnumeration(
+        kClearMethodHistogram,
+        clear_method.value_or(WrenchMenuSearchClearMethod::kBackspaceOrEdit));
+  }
+
+  const std::u16string_view prev_trimmed =
+      base::TrimWhitespace(previous_query, base::TRIM_ALL);
+  const std::u16string_view new_trimmed =
+      base::TrimWhitespace(committed_query_, base::TRIM_ALL);
+  if (FuzzyFinder::HasMinQueryLength(new_trimmed) &&
+      !query_refinement_count_.has_value()) {
+    query_refinement_count_ = 0;
+  }
+  if (FuzzyFinder::HasMinQueryLength(prev_trimmed) && !new_trimmed.empty() &&
+      new_trimmed != prev_trimmed && !new_trimmed.starts_with(prev_trimmed)) {
+    CHECK(query_refinement_count_.has_value());
+    ++(*query_refinement_count_);
+  }
 }
 
 void AppMenuSearchBarView::SearchField::UpdateClearButtonVisibility() {
@@ -293,7 +385,7 @@ bool AppMenuSearchBarView::SearchField::HandleKeyEvent(
       key_event.key_code() == ui::VKEY_ESCAPE && !key_event.IsShiftDown() &&
       !key_event.IsControlDown() && !key_event.IsAltDown() &&
       !key_event.IsCommandDown() && !GetText().empty()) {
-    ClearQuery();
+    ClearQuery(WrenchMenuSearchClearMethod::kEscapeKey);
     return true;
   }
   return false;
@@ -348,6 +440,10 @@ bool AppMenuSearchBarView::was_focused_by_pointer() const {
 base::CallbackListSubscription AppMenuSearchBarView::AddQueryChangedCallback(
     base::RepeatingClosure callback) {
   return search_field_->AddQueryChangedCallback(std::move(callback));
+}
+
+void AppMenuSearchBarView::RecordSessionMetrics() {
+  search_field_->RecordSessionMetrics();
 }
 
 BEGIN_METADATA(AppMenuSearchBarView)

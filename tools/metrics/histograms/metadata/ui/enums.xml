@@ -1429,6 +1429,8 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toolbar/app_menu_model.h:AppMenuAction) -->
 
+<!-- LINT.IfChange(WrenchMenuSearchClearMethod) -->
+
 <enum name="WrenchMenuSearchClearMethod">
   <summary>
     How a non-empty query was cleared to empty in the app menu search bar.
@@ -1438,11 +1440,17 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="BackspaceOrEdit"/>
 </enum>
 
+<!-- LINT.ThenChange(//chrome/browser/ui/views/app_menu/app_menu_search_bar_view.h:WrenchMenuSearchClearMethod) -->
+
+<!-- LINT.IfChange(WrenchMenuSearchFocusSource) -->
+
 <enum name="WrenchMenuSearchFocusSource">
   <summary>How focus entered the app menu search bar.</summary>
   <int value="0" label="MouseOrTouch"/>
   <int value="1" label="Keyboard"/>
 </enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/views/app_menu/app_menu_search_bar_view.h:WrenchMenuSearchFocusSource) -->
 
 <enum name="WrenchMenuSearchResultCategory">
   <summary>Category of a selected result in app menu search.</summary>
