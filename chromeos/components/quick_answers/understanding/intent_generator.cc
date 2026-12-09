@@ -4,12 +4,13 @@
 
 #include "chromeos/components/quick_answers/understanding/intent_generator.h"
 
-#include <map>
+#include <optional>
+#include <string_view>
 
+#include "base/containers/fixed_flat_map.h"
 #include "base/i18n/break_iterator.h"
 #include "base/i18n/case_conversion.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
-#include "base/no_destructor.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
@@ -45,16 +46,16 @@ constexpr char kInvalidCharactersSet[] = "()[]{}<>_&|!";
 
 constexpr char kEnglishLanguage[] = "en";
 
-const std::map<std::string, IntentType>& GetIntentTypeMap() {
-  static base::NoDestructor<std::map<std::string, IntentType>> kIntentTypeMap(
-      {{"unit", IntentType::kUnit}, {"dictionary", IntentType::kDictionary}});
-  return *kIntentTypeMap;
-}
+std::optional<IntentType> ExtractEntity(
+    const std::string& selected_text,
+    const std::vector<TextAnnotationPtr>& annotations,
+    std::string* entity_str) {
+  static constexpr auto kIntentTypeMap =
+      base::MakeFixedFlatMap<std::string_view, IntentType>({
+          {"dictionary", IntentType::kDictionary},
+          {"unit", IntentType::kUnit},
+      });
 
-bool ExtractEntity(const std::string& selected_text,
-                   const std::vector<TextAnnotationPtr>& annotations,
-                   std::string* entity_str,
-                   std::string* type) {
   for (auto& annotation : annotations) {
     // The offset in annotation result is by chars instead of by bytes. Converts
     // to string16 to support extracting substring from string with UTF-16
@@ -65,16 +66,15 @@ bool ExtractEntity(const std::string& selected_text,
                     annotation->end_offset - annotation->start_offset));
 
     // Use the first entity type.
-    auto intent_type_map = GetIntentTypeMap();
     for (const auto& entity : annotation->entities) {
-      if (intent_type_map.find(entity->name) != intent_type_map.end()) {
-        *type = entity->name;
-        return true;
+      if (auto it = kIntentTypeMap.find(entity->name);
+          it != kIntentTypeMap.end()) {
+        return it->second;
       }
     }
   }
 
-  return false;
+  return std::nullopt;
 }
 
 IntentType RewriteIntent(const std::string& selected_text,
@@ -275,45 +275,41 @@ void IntentGenerator::AnnotationCallback(
     const QuickAnswersRequest& request,
     std::vector<TextAnnotationPtr> annotations) {
   std::string entity_str;
-  std::string type;
 
-  if (ExtractEntity(request.selected_text, annotations, &entity_str, &type)) {
-    auto intent_type_map = GetIntentTypeMap();
-    auto it = intent_type_map.find(type);
-    if (it != intent_type_map.end()) {
-      // Skip the entity if the corresponding intent type is ineligible.
-      bool definition_ineligible =
-          !QuickAnswersState::IsIntentEligible(Intent::kDefinition);
-      bool unit_conversion_ineligible =
-          !QuickAnswersState::IsIntentEligible(Intent::kUnitConversion);
-      if ((it->second == IntentType::kDictionary && definition_ineligible) ||
-          (it->second == IntentType::kUnit && unit_conversion_ineligible)) {
-        // Fallback to language detection for generating translation intent.
-        MaybeGenerateTranslationIntent(request);
-        return;
-      }
-      // Skip the entity for definition annonation.
-      if (it->second == IntentType::kDictionary &&
-          ShouldSkipDefinition(request.selected_text)) {
-        // Fallback to language detection for generating translation intent.
-        MaybeGenerateTranslationIntent(request);
-        return;
-      }
-      std::move(complete_callback_)
-          .Run(IntentInfo(
-              entity_str,
-              RewriteIntent(request.selected_text, entity_str, it->second),
-              QuickAnswersState::Get()->application_locale()));
-
-      // Record intent source type and language for dictionary intent.
-      if (it->second == IntentType::kDictionary) {
-        RecordDictionaryIntentSource(DictionaryIntentSource::kTextClassifier);
-        // Record the English language since currently the text classifier only
-        // works with English words.
-        RecordDictionaryIntentLanguage(kEnglishLanguage);
-      }
+  if (std::optional<IntentType> intent_type =
+          ExtractEntity(request.selected_text, annotations, &entity_str)) {
+    // Skip the entity if the corresponding intent type is ineligible.
+    bool definition_ineligible =
+        !QuickAnswersState::IsIntentEligible(Intent::kDefinition);
+    bool unit_conversion_ineligible =
+        !QuickAnswersState::IsIntentEligible(Intent::kUnitConversion);
+    if ((*intent_type == IntentType::kDictionary && definition_ineligible) ||
+        (*intent_type == IntentType::kUnit && unit_conversion_ineligible)) {
+      // Fallback to language detection for generating translation intent.
+      MaybeGenerateTranslationIntent(request);
       return;
     }
+    // Skip the entity for definition annotation.
+    if (*intent_type == IntentType::kDictionary &&
+        ShouldSkipDefinition(request.selected_text)) {
+      // Fallback to language detection for generating translation intent.
+      MaybeGenerateTranslationIntent(request);
+      return;
+    }
+    std::move(complete_callback_)
+        .Run(IntentInfo(
+            entity_str,
+            RewriteIntent(request.selected_text, entity_str, *intent_type),
+            QuickAnswersState::Get()->application_locale()));
+
+    // Record intent source type and language for dictionary intent.
+    if (*intent_type == IntentType::kDictionary) {
+      RecordDictionaryIntentSource(DictionaryIntentSource::kTextClassifier);
+      // Record the English language since currently the text classifier only
+      // works with English words.
+      RecordDictionaryIntentLanguage(kEnglishLanguage);
+    }
+    return;
   }
   // Fallback to language detection for generating translation intent.
   MaybeGenerateTranslationIntent(request);
