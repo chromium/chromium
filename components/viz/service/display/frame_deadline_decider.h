@@ -7,10 +7,15 @@
 
 #include <optional>
 
+#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "components/viz/service/viz_service_export.h"
+
+namespace base {
+class TickClock;
+}  // namespace base
 
 namespace viz {
 
@@ -48,7 +53,9 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
     // Fallback to OS preferred because Chrome preferred is sooner than OS
     // preferred.
     kOsPreferredChromePreferredSooner = 4,
-    kMaxValue = kOsPreferredChromePreferredSooner,
+    // Earliest achievable deadline selected for a low-latency frame.
+    kLowLatency = 5,
+    kMaxValue = kLowLatency,
   };
   // LINT.ThenChange(
   // //base/tracing/protos/chrome_track_event.proto:SelectionReason,
@@ -56,7 +63,20 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
 
   struct QueryResult {
     size_t deadline_index;
+    // Pre-adjustment deadline index before `kSelectFutureFrameDeadline` shifts
+    // `deadline_index` past an already-submitted latch slot. Preserved so
+    // `CommitDeadline()` anchors ongoing custom-deadline sequences on the
+    // policy slot while recording `latch_delta` from `deadline_index`.
+    std::optional<size_t> unadjusted_deadline_index;
     SelectionReason reason;
+    // Absent for normal buffered selections. Present for low-latency
+    // selections: 0 on a direct low-latency draw, or incremented on each
+    // consecutive non-low-latency hysteresis hold draw.
+    std::optional<int> low_latency_hold_draws;
+
+    bool is_low_latency_selection() const {
+      return low_latency_hold_draws.has_value();
+    }
   };
 
   explicit FrameDeadlineDecider(bool use_platform_preferred_deadlines);
@@ -67,24 +87,32 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
   FrameDeadlineDecider(const FrameDeadlineDecider&) = delete;
   FrameDeadlineDecider& operator=(const FrameDeadlineDecider&) = delete;
 
-  // Queries the best deadline index for the given parameters without modifying
-  // any internal state of the decider. This is safe to call multiple times or
-  // from const methods.
+  // Queries the best deadline index without modifying internal state. This is
+  // safe to call multiple times or from const methods. `prefers_low_latency`
+  // is true when a root or low-latency child surface damaged the frame, and
+  // `has_active_low_latency_surface` is true when any visible direct child
+  // surface still prefers low latency.
   QueryResult QueryDeadline(const PossibleDeadlines& possible_deadlines,
                             base::TimeDelta vsync_interval,
                             int max_allowed_buffers,
                             base::TimeTicks frame_time,
                             std::optional<base::TimeTicks> earliest_input_time,
-                            bool is_handling_interaction) const;
+                            bool is_handling_interaction,
+                            bool prefers_low_latency,
+                            bool has_active_low_latency_surface) const;
 
   // Commits a deadline previously evaluated by QueryDeadline after the frame
   // swaps, updating sequence state, UMA, and trace events.
+  // `prefers_low_latency` and `has_active_low_latency_surface` must match the
+  // values passed to `QueryDeadline()` for the same frame.
   void CommitDeadline(const PossibleDeadlines& possible_deadlines,
                       base::TimeDelta vsync_interval,
                       int max_allowed_buffers,
                       base::TimeTicks frame_time,
                       bool is_handling_interaction,
-                      const QueryResult& result);
+                      const QueryResult& result,
+                      bool prefers_low_latency,
+                      bool has_active_low_latency_surface);
 
   // Called when the display becomes invisible.
   void OnDisplayInvisible();
@@ -93,10 +121,39 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
       features::FrameDeadlineDeciderSequenceStrategy strategy) {
     strategy_ = strategy;
   }
+  void SetTickClockForTesting(const base::TickClock* tick_clock);
 
  private:
+  QueryResult QueryDeadlineInternal(
+      const PossibleDeadlines& possible_deadlines,
+      base::TimeDelta vsync_interval,
+      int max_allowed_buffers,
+      base::TimeTicks frame_time,
+      std::optional<base::TimeTicks> earliest_input_time,
+      bool is_handling_interaction,
+      bool prefers_low_latency,
+      bool has_active_low_latency_surface) const;
+  size_t SelectEarliestAchievableDeadline(
+      const PossibleDeadlines& possible_deadlines,
+      base::TimeDelta vsync_interval,
+      base::TimeTicks frame_time) const;
+  size_t ApplySelectFutureFrameDeadline(
+      const PossibleDeadlines& possible_deadlines,
+      size_t selected_index,
+      base::TimeDelta vsync_interval,
+      base::TimeTicks frame_time) const;
+  base::TimeTicks GetLastTargetedLatchTime() const;
+  bool IsLowLatencyCapExceeded(base::TimeTicks frame_time) const;
+  bool ShouldResetLowLatencyCap(base::TimeTicks frame_time,
+                                bool has_active_low_latency_surface) const;
+  std::optional<int> ComputeLowLatencyHoldDraws(
+      base::TimeTicks frame_time,
+      bool is_handling_interaction,
+      bool prefers_low_latency,
+      bool has_active_low_latency_surface) const;
   bool IsPartOfOngoingFrameSequence(base::TimeTicks frame_time,
-                                    bool is_handling_interaction) const;
+                                    bool is_handling_interaction,
+                                    bool is_low_latency_sequence) const;
 
   size_t FindClosestDeadlineByPresentation(
       const PossibleDeadlines& possible_deadlines,
@@ -124,19 +181,30 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
 
   struct FrameSequenceState {
     base::TimeDelta present_delta;
+    base::TimeDelta latch_delta;
     base::TimeDelta os_preferred_offset;
     size_t deadline_index = 0;
     base::TimeTicks last_frame_time;
+    // Absent for normal buffered sequences. Present for low-latency sequences:
+    // 0 on a direct low-latency draw, or incremented on each consecutive
+    // non-low-latency hysteresis hold draw.
+    std::optional<int> low_latency_hold_draws;
     bool is_interaction_active = false;
   };
 
   std::optional<FrameSequenceState> frame_sequence_state_;
+  // Start of the current continuous low-latency request window and whether it
+  // belongs to an active low-latency child surface (false for root-only draws).
+  base::TimeTicks low_latency_cap_start_time_;
+  bool low_latency_cap_has_active_surface_ = false;
   std::optional<base::TimeDelta> min_supported_vsync_interval_;
   const base::TimeDelta max_non_interactive_idle_duration_;
   const base::TimeDelta max_interactive_idle_duration_;
   features::FrameDeadlineDeciderSequenceStrategy strategy_ =
       features::FrameDeadlineDeciderSequenceStrategy::kOsPreferredDeltaLocking;
+  const bool enable_low_latency_ = false;
   const bool use_platform_preferred_deadlines_;
+  raw_ptr<const base::TickClock> tick_clock_;
 };
 
 }  // namespace viz

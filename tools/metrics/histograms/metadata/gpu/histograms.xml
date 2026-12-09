@@ -2904,14 +2904,14 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Viz.FrameDeadlineDecider.SelectionReason2"
-    enum="FrameDeadlineDeciderSelectionReason" expires_after="2027-02-14">
+<histogram name="Viz.FrameDeadlineDecider.SelectionReason3"
+    enum="FrameDeadlineDeciderSelectionReason" expires_after="2027-11-01">
   <owner>kartarsingh@google.com</owner>
   <owner>woa-performance-team@google.com</owner>
   <summary>
     Records the reason why a specific frame deadline was selected by
-    viz::FrameDeadlineDecider. Recorded every time a frame is drawn and swapped
-    (subsampled at 1%).
+    viz::FrameDeadlineDecider, including low-latency deadline selections.
+    Recorded every time a frame is drawn and swapped (subsampled at 1%).
   </summary>
 </histogram>
 

@@ -3075,12 +3075,18 @@ message FrameDeadlineDecider {
     SELECTION_REASON_CHROME_PREFERRED_NEW_SEQUENCE = 3;
     SELECTION_REASON_OS_PREFERRED_NO_DEADLINE_WITHIN_TARGET = 4;
     SELECTION_REASON_OS_PREFERRED_CHROME_PREFERRED_SOONER = 5;
+    SELECTION_REASON_LOW_LATENCY = 6;
   }
   // LINT.ThenChange(//components/viz/service/display/frame_deadline_decider.h:SelectionReason)
 
   optional AndroidChoreographerFrameCallbackData.FrameTimeline
       chrome_preferred_frame_timeline = 1;
   optional SelectionReason selection_reason = 2;
+  // Whether a damaging surface requested low-latency deadlines for this draw.
+  // Emitted when low-latency selection is enabled and either selected or
+  // overridden, so traces can distinguish overridden requests (`true` with a
+  // non-`LOW_LATENCY` reason) from exit-hysteresis hold frames (`false`).
+  optional bool client_requested_low_latency = 3;
 }
 
 message ChromeAccessibilityWinNotifyWinEvent {

@@ -358,6 +358,10 @@ const base::FeatureParam<base::TimeDelta>
     kAndroidCustomFrameDeadlineMaxInteractionIdleDuration{
         &kUseAndroidCustomFrameDeadlines, "max_interaction_idle_duration",
         base::Seconds(3)};
+const base::FeatureParam<bool>
+    kAndroidCustomFrameDeadlineEnableNavigationLowLatency{
+        &kUseAndroidCustomFrameDeadlines, "enable_navigation_low_latency",
+        false};
 #endif
 
 // When enabled, SDR maximum luminance nits of then current display will be used

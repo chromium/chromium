@@ -8,11 +8,19 @@
 #include <stdint.h>
 
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/viz/common/viz_common_export.h"
 
 namespace viz {
 
 // Keep list in alphabetical order.
+
+#if BUILDFLAG(IS_ANDROID)
+// Upper bound on how long a navigation may hold Android low-latency frame
+// deadlines before falling back to normal deadline selection.
+inline constexpr base::TimeDelta
+    kAndroidCustomFrameDeadlineNavigationMaxHoldDuration = base::Seconds(10);
+#endif
 
 // The client_id that the browser process uses for the FrameSinkIds it
 // allocates, e.g. for unbounded surfaces. Renderers use their own client_id,

@@ -659,29 +659,32 @@ TEST_F(DisplaySchedulerTest, SelectFutureFrameDeadline) {
   // Should have picked vsync_id 101 because 100 was in the past.
   EXPECT_EQ(101, client().last_params().choreographer_vsync_id);
   scheduler_->DidReceiveSwapBuffersAck();
-  // last_targeted_latch_time_ = 20 + 50 = 70ms.
+  // Last targeted latch time = 20 + 50 = 70ms.
 
-  // 2. Preferred deadline before last_targeted_latch_time_.
+  // 2. Preferred deadline before last targeted latch time (70ms), and the next
+  // candidate within half-VSync slot tolerance (8.33ms).
   now_src().Advance(base::Milliseconds(10));
   // now = 36ms.
   last_begin_frame_args_ = fake_begin_frame_source_.CreateBeginFrameArgs(
       BEGINFRAME_FROM_HERE, &now_src());
   args = last_begin_frame_args_;
-  // frame_time = 46ms.
-  // Deadline 200 latch time: 46 + 10 = 56ms (< 70ms).
-  // Deadline 201 latch time: 46 + 40 = 86ms (> 70ms).
+  // frame_time = 36ms.
+  // Deadline 200 latch time: 36 + 10 = 46ms (< 70ms).
+  // Deadline 201 latch time: 36 + 40 = 76ms (within 8.33ms tolerance of 70ms).
+  // Deadline 202 latch time: 36 + 50 = 86ms (> 78.33ms).
   args.possible_deadlines = PossibleDeadlines(
       /*os_preferred_index=*/0,
       {PossibleDeadline(200, base::Milliseconds(10), base::Milliseconds(15)),
-       PossibleDeadline(201, base::Milliseconds(40), base::Milliseconds(45))});
+       PossibleDeadline(201, base::Milliseconds(40), base::Milliseconds(45)),
+       PossibleDeadline(202, base::Milliseconds(50), base::Milliseconds(55))});
 
   scheduler_->OnBeginFrameForScheduling(args);
   SurfaceDamaged(root_surface_id);
   scheduler_->BeginFrameDeadlineForTest();
 
-  // Should have picked vsync_id 201 because 200's latch time (56ms)
-  // is less than last_targeted_latch_time_ (70ms).
-  EXPECT_EQ(201, client().last_params().choreographer_vsync_id);
+  // Should have picked vsync_id 202 because 200 (46ms) precedes the last
+  // targeted latch time (70ms) and 201 (76ms) collides within slot tolerance.
+  EXPECT_EQ(202, client().last_params().choreographer_vsync_id);
 }
 
 TEST_F(DisplaySchedulerTest, OutputSurfaceLost) {

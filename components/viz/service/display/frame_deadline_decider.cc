@@ -7,15 +7,77 @@
 #include <algorithm>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/rand_util.h"
+#include "base/time/default_tick_clock.h"
+#include "base/time/tick_clock.h"
 #include "base/trace_event/typed_macros.h"
 #include "base/tracing/protos/chrome_track_event.pbzero.h"
 #include "build/build_config.h"
+#include "components/viz/common/constants.h"
 #include "components/viz/common/features.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace viz {
+namespace {
+
+// Minimum CPU-to-latch headroom required to target a pre-OS-preferred VSync
+// slot. Filters out near-zero slot-0 latch deltas (e.g. 10us) while bounded by
+// `os_preferred_index` and monitored via `ReadyAfterTargetLatch` and scroll
+// jank guardrails when GPU composition runs longer during heavy raster.
+constexpr base::TimeDelta kMinLatchHeadroom = base::Microseconds(1500);
+
+// Holds low-latency mode across up to 2 consecutive non-low-latency draws
+// within the non-interactive idle window so brief updates from other surfaces
+// do not ping-pong.
+constexpr int kMaxLowLatencyHysteresisHoldDraws = 2;
+
+// Display-idle gap that resets an untripped low-latency safety-cap window
+// between consecutive page loads.
+constexpr base::TimeDelta kLowLatencyCapIdleResetDuration = base::Seconds(3);
+
+base::TimeDelta ComputeLatchSlotTolerance(
+    base::TimeDelta vsync_interval,
+    std::optional<base::TimeDelta> min_supported_vsync_interval) {
+  return std::min(vsync_interval,
+                  min_supported_vsync_interval.value_or(vsync_interval)) /
+         2;
+}
+
+bool IsLatchSlotAvailable(base::TimeTicks latch_time,
+                          base::TimeTicks min_latch_time,
+                          base::TimeTicks last_targeted_latch_time,
+                          base::TimeDelta slot_tolerance) {
+  return latch_time >= min_latch_time &&
+         (last_targeted_latch_time.is_null() ||
+          latch_time > last_targeted_latch_time + slot_tolerance);
+}
+
+// Each VSync's `possible_deadlines` map to overlapping SurfaceFlinger latch
+// times; targeting an already-submitted latch time enqueues for a later slot.
+// Scans `[start_index, max_index_inclusive]` for the first slot that satisfies
+// `min_latch_time` and clears `last_targeted_latch_time` by `slot_tolerance`.
+std::optional<size_t> FindFirstAvailableDeadline(
+    const PossibleDeadlines& possible_deadlines,
+    size_t start_index,
+    size_t max_index_inclusive,
+    base::TimeTicks frame_time,
+    base::TimeTicks min_latch_time,
+    base::TimeTicks last_targeted_latch_time,
+    base::TimeDelta slot_tolerance) {
+  for (size_t i = start_index; i <= max_index_inclusive; ++i) {
+    const base::TimeTicks latch_time =
+        frame_time + possible_deadlines.GetDeadlineByIndex(i).latch_delta;
+    if (IsLatchSlotAvailable(latch_time, min_latch_time,
+                             last_targeted_latch_time, slot_tolerance)) {
+      return i;
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
 
 FrameDeadlineDecider::FrameDeadlineDecider(
     bool use_platform_preferred_deadlines)
@@ -36,8 +98,13 @@ FrameDeadlineDecider::FrameDeadlineDecider(
               ),
 #if BUILDFLAG(IS_ANDROID)
       strategy_(features::kAndroidCustomFrameDeadlineSequenceStrategy.Get()),
+      enable_low_latency_(
+          !use_platform_preferred_deadlines &&
+          features::kAndroidCustomFrameDeadlineEnableNavigationLowLatency
+              .Get()),
 #endif
-      use_platform_preferred_deadlines_(use_platform_preferred_deadlines) {
+      use_platform_preferred_deadlines_(use_platform_preferred_deadlines),
+      tick_clock_(base::DefaultTickClock::GetInstance()) {
 }
 
 FrameDeadlineDecider::~FrameDeadlineDecider() = default;
@@ -47,42 +114,158 @@ void FrameDeadlineDecider::NotifyMinSupportedVsyncInterval(
   min_supported_vsync_interval_ = min_vsync_interval;
 }
 
-bool FrameDeadlineDecider::IsPartOfOngoingFrameSequence(
-    base::TimeTicks frame_time,
-    bool is_handling_interaction) const {
-  if (!frame_sequence_state_.has_value()) {
-    return false;
-  }
-  // The first frame in an interaction sequence uses non-interactive idle time
-  // to ensure any preceding idle gap resets the sequence state.
-  const bool is_ongoing_interaction =
-      is_handling_interaction && frame_sequence_state_->is_interaction_active;
-  const base::TimeDelta timeout = is_ongoing_interaction
-                                      ? max_interactive_idle_duration_
-                                      : max_non_interactive_idle_duration_;
-  const base::TimeDelta time_since_last_frame =
-      frame_time - frame_sequence_state_->last_frame_time;
-  return time_since_last_frame <= timeout;
-}
-
 FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadline(
     const PossibleDeadlines& possible_deadlines,
     base::TimeDelta vsync_interval,
     int max_allowed_buffers,
     base::TimeTicks frame_time,
     std::optional<base::TimeTicks> earliest_input_time,
-    bool is_handling_interaction) const {
+    bool is_handling_interaction,
+    bool prefers_low_latency,
+    bool has_active_low_latency_surface) const {
   CHECK(!possible_deadlines.empty());
 
+  QueryResult result = QueryDeadlineInternal(
+      possible_deadlines, vsync_interval, max_allowed_buffers, frame_time,
+      earliest_input_time, is_handling_interaction, prefers_low_latency,
+      has_active_low_latency_surface);
+
+  // Checked dynamically rather than cached because tests enable this feature
+  // after constructing DisplayScheduler.
+  if (!result.is_low_latency_selection() &&
+      base::FeatureList::IsEnabled(features::kSelectFutureFrameDeadline)) {
+    const size_t adjusted_index = ApplySelectFutureFrameDeadline(
+        possible_deadlines, result.deadline_index, vsync_interval, frame_time);
+    if (adjusted_index != result.deadline_index) {
+      result.unadjusted_deadline_index = result.deadline_index;
+      result.deadline_index = adjusted_index;
+    }
+  }
+  return result;
+}
+
+void FrameDeadlineDecider::CommitDeadline(
+    const PossibleDeadlines& possible_deadlines,
+    base::TimeDelta vsync_interval,
+    int max_allowed_buffers,
+    base::TimeTicks frame_time,
+    bool is_handling_interaction,
+    const QueryResult& result,
+    bool prefers_low_latency,
+    bool has_active_low_latency_surface) {
+  CHECK_LT(result.deadline_index, possible_deadlines.size());
+  const size_t sequence_index =
+      result.unadjusted_deadline_index.value_or(result.deadline_index);
+  CHECK_LT(sequence_index, possible_deadlines.size());
+  TRACE_EVENT_BEGIN("toplevel,graphics.pipeline,viz", "SelectedDeadline",
+                    perfetto::TerminatingFlow::ProcessScoped(
+                        GetTraceFlowId(frame_time.since_origin())));
+
+  const auto& selected_deadline =
+      possible_deadlines.GetDeadlineByIndex(result.deadline_index);
+  const auto& sequence_deadline =
+      possible_deadlines.GetDeadlineByIndex(sequence_index);
+  const auto& os_preferred_deadline =
+      possible_deadlines.GetOSPreferredDeadline();
+  if (enable_low_latency_) {
+    if (ShouldResetLowLatencyCap(frame_time, has_active_low_latency_surface)) {
+      low_latency_cap_start_time_ = base::TimeTicks();
+      low_latency_cap_has_active_surface_ = false;
+    }
+    if (prefers_low_latency) {
+      if (low_latency_cap_start_time_.is_null() &&
+          result.is_low_latency_selection()) {
+        low_latency_cap_start_time_ = frame_time;
+        low_latency_cap_has_active_surface_ = has_active_low_latency_surface;
+      }
+    } else if (!result.is_low_latency_selection() &&
+               !has_active_low_latency_surface) {
+      low_latency_cap_start_time_ = base::TimeTicks();
+      low_latency_cap_has_active_surface_ = false;
+    }
+  }
+  frame_sequence_state_ = FrameSequenceState{
+      .present_delta = sequence_deadline.present_delta,
+      .latch_delta = selected_deadline.latch_delta,
+      .os_preferred_offset =
+          sequence_deadline.present_delta - os_preferred_deadline.present_delta,
+      .deadline_index = sequence_index,
+      .last_frame_time = frame_time,
+      .low_latency_hold_draws = result.low_latency_hold_draws,
+      .is_interaction_active = is_handling_interaction,
+  };
+  if (base::ShouldRecordSubsampledMetric(0.01)) {
+    UMA_HISTOGRAM_ENUMERATION("Viz.FrameDeadlineDecider.SelectionReason3",
+                              result.reason);
+    RecordSelectedSustainableDeadlineHistogram(
+        sequence_deadline.present_delta, vsync_interval, max_allowed_buffers);
+  }
+  TRACE_EVENT_END(
+      "toplevel,graphics.pipeline,viz", [&](perfetto::EventContext ctx) {
+        auto* data = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>()
+                         ->set_frame_deadline_decider();
+        // Increment the C++ SelectionReason enum value by 1 to map to the proto
+        // enum, because the proto enum reserves 0 for
+        // SELECTION_REASON_UNSPECIFIED.
+        data->set_selection_reason(
+            static_cast<
+                perfetto::protos::pbzero::FrameDeadlineDecider_SelectionReason>(
+                static_cast<int>(result.reason) + 1));
+        if (result.is_low_latency_selection() ||
+            (enable_low_latency_ && prefers_low_latency)) {
+          data->set_client_requested_low_latency(enable_low_latency_ &&
+                                                 prefers_low_latency);
+        }
+        auto* timeline = data->set_chrome_preferred_frame_timeline();
+        sequence_deadline.SetTraceTimelineData(*timeline);
+      });
+}
+
+void FrameDeadlineDecider::OnDisplayInvisible() {
+  frame_sequence_state_.reset();
+  low_latency_cap_start_time_ = base::TimeTicks();
+  low_latency_cap_has_active_surface_ = false;
+}
+
+void FrameDeadlineDecider::SetTickClockForTesting(
+    const base::TickClock* tick_clock) {
+  tick_clock_ = tick_clock ? tick_clock : base::DefaultTickClock::GetInstance();
+}
+
+FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadlineInternal(
+    const PossibleDeadlines& possible_deadlines,
+    base::TimeDelta vsync_interval,
+    int max_allowed_buffers,
+    base::TimeTicks frame_time,
+    std::optional<base::TimeTicks> earliest_input_time,
+    bool is_handling_interaction,
+    bool prefers_low_latency,
+    bool has_active_low_latency_surface) const {
   if (use_platform_preferred_deadlines_) {
-    return {possible_deadlines.os_preferred_index(),
-            SelectionReason::kPlatformPreferred};
+    return {.deadline_index = possible_deadlines.os_preferred_index(),
+            .reason = SelectionReason::kPlatformPreferred};
   }
 
-  if (IsPartOfOngoingFrameSequence(frame_time, is_handling_interaction)) {
-    return {FindClosestDeadlineByPresentation(
+  const std::optional<int> low_latency_hold_draws = ComputeLowLatencyHoldDraws(
+      frame_time, is_handling_interaction, prefers_low_latency,
+      has_active_low_latency_surface);
+  if (low_latency_hold_draws.has_value()) {
+    // Re-evaluate earliest achievable slot on every low-latency frame so a
+    // colliding entry after a buffered draw drops back to slot 0 as soon as
+    // the queued latch clears.
+    return {
+        .deadline_index = SelectEarliestAchievableDeadline(
+            possible_deadlines, vsync_interval, frame_time),
+        .reason = SelectionReason::kLowLatency,
+        .low_latency_hold_draws = low_latency_hold_draws,
+    };
+  }
+
+  if (IsPartOfOngoingFrameSequence(frame_time, is_handling_interaction,
+                                   /*is_low_latency_sequence=*/false)) {
+    return {.deadline_index = FindClosestDeadlineByPresentation(
                 possible_deadlines, vsync_interval, max_allowed_buffers),
-            SelectionReason::kOngoingSequence};
+            .reason = SelectionReason::kOngoingSequence};
   }
 
   int presentation_offset = 0;
@@ -143,70 +326,171 @@ FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadline(
       std::distance(possible_deadlines.deadlines().begin(), it);
   const PossibleDeadline& chrome_preferred_deadline = *it;
 
+  QueryResult result{.deadline_index = chrome_preferred_index,
+                     .reason = SelectionReason::kChromePreferredNewSequence};
   if (chrome_preferred_deadline.present_delta > target_present_delta) {
-    return {possible_deadlines.os_preferred_index(),
-            SelectionReason::kOsPreferredNoDeadlineWithinTarget};
-  }
-
-  if (chrome_preferred_deadline.present_delta <
-      possible_deadlines.GetOSPreferredDeadline().present_delta) {
+    result.deadline_index = possible_deadlines.os_preferred_index();
+    result.reason = SelectionReason::kOsPreferredNoDeadlineWithinTarget;
+  } else if (chrome_preferred_deadline.present_delta <
+             possible_deadlines.GetOSPreferredDeadline().present_delta) {
     // Fallback to os preferred deadline instead of reducing the preferred
     // deadline. We are not sure if this would actually happen in field.
-    return {possible_deadlines.os_preferred_index(),
-            SelectionReason::kOsPreferredChromePreferredSooner};
+    result.deadline_index = possible_deadlines.os_preferred_index();
+    result.reason = SelectionReason::kOsPreferredChromePreferredSooner;
   }
 
-  return {chrome_preferred_index, SelectionReason::kChromePreferredNewSequence};
+  return result;
 }
 
-void FrameDeadlineDecider::CommitDeadline(
+size_t FrameDeadlineDecider::SelectEarliestAchievableDeadline(
     const PossibleDeadlines& possible_deadlines,
     base::TimeDelta vsync_interval,
-    int max_allowed_buffers,
-    base::TimeTicks frame_time,
-    bool is_handling_interaction,
-    const QueryResult& result) {
-  CHECK_LT(result.deadline_index, possible_deadlines.size());
-  TRACE_EVENT_BEGIN("toplevel,graphics.pipeline,viz", "SelectedDeadline",
-                    perfetto::TerminatingFlow::ProcessScoped(
-                        GetTraceFlowId(frame_time.since_origin())));
+    base::TimeTicks frame_time) const {
+  const size_t max_index = possible_deadlines.os_preferred_index();
+  const base::TimeTicks min_latch_time =
+      tick_clock_->NowTicks() + kMinLatchHeadroom;
+  const base::TimeTicks last_targeted_latch_time = GetLastTargetedLatchTime();
+  const base::TimeDelta slot_tolerance =
+      ComputeLatchSlotTolerance(vsync_interval, min_supported_vsync_interval_);
 
-  const auto& selected_deadline =
-      possible_deadlines.GetDeadlineByIndex(result.deadline_index);
-  const auto& os_preferred_deadline =
-      possible_deadlines.GetOSPreferredDeadline();
-  frame_sequence_state_ = FrameSequenceState{
-      .present_delta = selected_deadline.present_delta,
-      .os_preferred_offset =
-          selected_deadline.present_delta - os_preferred_deadline.present_delta,
-      .deadline_index = result.deadline_index,
-      .last_frame_time = frame_time,
-      .is_interaction_active = is_handling_interaction,
-  };
-  if (base::ShouldRecordSubsampledMetric(0.01)) {
-    UMA_HISTOGRAM_ENUMERATION("Viz.FrameDeadlineDecider.SelectionReason2",
-                              result.reason);
-    RecordSelectedSustainableDeadlineHistogram(
-        selected_deadline.present_delta, vsync_interval, max_allowed_buffers);
+  if (std::optional<size_t> earliest = FindFirstAvailableDeadline(
+          possible_deadlines, /*start_index=*/0, max_index, frame_time,
+          min_latch_time, last_targeted_latch_time, slot_tolerance)) {
+    return *earliest;
   }
-  TRACE_EVENT_END(
-      "toplevel,graphics.pipeline,viz", [&](perfetto::EventContext ctx) {
-        auto* data = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>()
-                         ->set_frame_deadline_decider();
-        // Increment the C++ SelectionReason enum value by 1 to map to the proto
-        // enum, because the proto enum reserves 0 for
-        // SELECTION_REASON_UNSPECIFIED.
-        data->set_selection_reason(
-            static_cast<
-                perfetto::protos::pbzero::FrameDeadlineDecider_SelectionReason>(
-                static_cast<int>(result.reason) + 1));
-        auto* timeline = data->set_chrome_preferred_frame_timeline();
-        selected_deadline.SetTraceTimelineData(*timeline);
-      });
+
+  // If `max_index` only missed `kMinLatchHeadroom` on a late CPU draw, clamp to
+  // `max_index` (or the first monotonic slot clearing
+  // `last_targeted_latch_time` when `max_index` collides) instead of scanning
+  // into multi-VSync slots.
+  return FindFirstAvailableDeadline(possible_deadlines, max_index,
+                                    possible_deadlines.size() - 1, frame_time,
+                                    /*min_latch_time=*/base::TimeTicks::Min(),
+                                    last_targeted_latch_time, slot_tolerance)
+      .value_or(possible_deadlines.size() - 1);
 }
 
-void FrameDeadlineDecider::OnDisplayInvisible() {
-  frame_sequence_state_.reset();
+// Keeps `selected_index` when its latch slot is already available (instead of
+// rescanning from index 0 whenever `last_targeted_latch_time > now`), so a
+// valid buffered deadline is not pulled earlier after a low-latency draw.
+size_t FrameDeadlineDecider::ApplySelectFutureFrameDeadline(
+    const PossibleDeadlines& possible_deadlines,
+    size_t selected_index,
+    base::TimeDelta vsync_interval,
+    base::TimeTicks frame_time) const {
+  const base::TimeTicks min_latch_time =
+      tick_clock_->NowTicks() + kMinLatchHeadroom;
+  const base::TimeTicks last_targeted_latch_time = GetLastTargetedLatchTime();
+  const base::TimeDelta slot_tolerance =
+      ComputeLatchSlotTolerance(vsync_interval, min_supported_vsync_interval_);
+  const base::TimeTicks preferred_latch_time =
+      frame_time +
+      possible_deadlines.GetDeadlineByIndex(selected_index).latch_delta;
+  if (IsLatchSlotAvailable(preferred_latch_time, min_latch_time,
+                           last_targeted_latch_time, slot_tolerance)) {
+    return selected_index;
+  }
+  return FindFirstAvailableDeadline(possible_deadlines, /*start_index=*/0,
+                                    possible_deadlines.size() - 1, frame_time,
+                                    min_latch_time, last_targeted_latch_time,
+                                    slot_tolerance)
+      .value_or(selected_index);
+}
+
+base::TimeTicks FrameDeadlineDecider::GetLastTargetedLatchTime() const {
+  if (!frame_sequence_state_.has_value() ||
+      frame_sequence_state_->last_frame_time.is_null()) {
+    return base::TimeTicks();
+  }
+  return frame_sequence_state_->last_frame_time +
+         frame_sequence_state_->latch_delta;
+}
+
+bool FrameDeadlineDecider::IsLowLatencyCapExceeded(
+    base::TimeTicks frame_time) const {
+#if BUILDFLAG(IS_ANDROID)
+  return !low_latency_cap_start_time_.is_null() && !frame_time.is_null() &&
+         (frame_time - low_latency_cap_start_time_) >=
+             kAndroidCustomFrameDeadlineNavigationMaxHoldDuration;
+#else
+  return false;
+#endif
+}
+
+bool FrameDeadlineDecider::ShouldResetLowLatencyCap(
+    base::TimeTicks frame_time,
+    bool has_active_low_latency_surface) const {
+  if (low_latency_cap_start_time_.is_null() || frame_time.is_null()) {
+    return false;
+  }
+  // Reset when transitioning between root-only and child-surface low-latency
+  // windows so neither starves, extends, or pins the other's 10s cap.
+  if (low_latency_cap_has_active_surface_ != has_active_low_latency_surface) {
+    return true;
+  }
+  if (!frame_sequence_state_.has_value() ||
+      frame_sequence_state_->last_frame_time.is_null()) {
+    return false;
+  }
+  // Keep a tripped cap across idle gaps only while a low-latency child surface
+  // remains active; otherwise a >3s display-idle gap resets it.
+  return (!has_active_low_latency_surface ||
+          !IsLowLatencyCapExceeded(frame_sequence_state_->last_frame_time)) &&
+         (frame_time - frame_sequence_state_->last_frame_time) >
+             kLowLatencyCapIdleResetDuration;
+}
+
+std::optional<int> FrameDeadlineDecider::ComputeLowLatencyHoldDraws(
+    base::TimeTicks frame_time,
+    bool is_handling_interaction,
+    bool prefers_low_latency,
+    bool has_active_low_latency_surface) const {
+  if (!enable_low_latency_ || is_handling_interaction ||
+      (!ShouldResetLowLatencyCap(frame_time, has_active_low_latency_surface) &&
+       IsLowLatencyCapExceeded(frame_time))) {
+    return std::nullopt;
+  }
+  // Keep an active scroll buffered if a lone browser-UI draw lands within the
+  // non-interactive grace period while no child surface holds low latency.
+  if (!has_active_low_latency_surface && frame_sequence_state_.has_value() &&
+      frame_sequence_state_->is_interaction_active &&
+      IsPartOfOngoingFrameSequence(frame_time,
+                                   /*is_handling_interaction=*/false,
+                                   /*is_low_latency_sequence=*/false)) {
+    return std::nullopt;
+  }
+  if (prefers_low_latency) {
+    return 0;
+  }
+  if (IsPartOfOngoingFrameSequence(frame_time,
+                                   /*is_handling_interaction=*/false,
+                                   /*is_low_latency_sequence=*/true) &&
+      *frame_sequence_state_->low_latency_hold_draws <
+          kMaxLowLatencyHysteresisHoldDraws) {
+    return *frame_sequence_state_->low_latency_hold_draws + 1;
+  }
+  return std::nullopt;
+}
+
+bool FrameDeadlineDecider::IsPartOfOngoingFrameSequence(
+    base::TimeTicks frame_time,
+    bool is_handling_interaction,
+    bool is_low_latency_sequence) const {
+  if (!frame_sequence_state_.has_value() ||
+      frame_sequence_state_->low_latency_hold_draws.has_value() !=
+          is_low_latency_sequence) {
+    return false;
+  }
+  // The first frame in an interaction sequence uses non-interactive idle time
+  // to ensure any preceding idle gap resets the sequence state.
+  const bool is_ongoing_interaction =
+      is_handling_interaction && frame_sequence_state_->is_interaction_active;
+  const base::TimeDelta timeout = is_ongoing_interaction
+                                      ? max_interactive_idle_duration_
+                                      : max_non_interactive_idle_duration_;
+  const base::TimeDelta time_since_last_frame =
+      frame_time - frame_sequence_state_->last_frame_time;
+  return time_since_last_frame <= timeout;
 }
 
 size_t FrameDeadlineDecider::FindClosestDeadlineByPresentation(

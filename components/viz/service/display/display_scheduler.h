@@ -195,8 +195,6 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
 
   bool observing_begin_frame_source_;
 
-  base::TimeTicks last_targeted_latch_time_;
-
   const raw_ptr<HintSessionFactory> hint_session_factory_;
   base::flat_set<base::PlatformThreadId> current_thread_ids_;
   std::unique_ptr<HintSession> hint_session_;

@@ -100,7 +100,6 @@ DisplayScheduler::DisplayScheduler(BeginFrameSource* begin_frame_source,
           features::kUseAndroidCustomFrameDeadlines)),
 #endif
       observing_begin_frame_source_(false),
-      last_targeted_latch_time_(),
       hint_session_factory_(hint_session_factory),
       tick_clock_(base::DefaultTickClock::GetInstance()),
       decider_(use_platform_preferred_deadlines_) {
@@ -126,6 +125,7 @@ DisplayScheduler::~DisplayScheduler() {
 void DisplayScheduler::SetTickClockForTesting(  // IN-TEST
     const base::TickClock* tick_clock) {
   tick_clock_ = tick_clock;
+  decider_.SetTickClockForTesting(tick_clock_);  // IN-TEST
 }
 
 base::TimeTicks DisplayScheduler::NowTicks() const {
@@ -342,7 +342,6 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
   params.max_pending_swaps = MaxPendingSwaps(begin_frame_args);
   struct PendingDeadlineCommit {
     FrameDeadlineDecider::QueryResult query;
-    base::TimeTicks targeted_latch_time;
     int max_allowed_buffers = 0;
     bool is_handling_interaction = false;
   };
@@ -357,50 +356,20 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
         damage_tracker_ ? damage_tracker_->HasDamageDueToInteraction() : false;
     const int max_allowed_buffers =
         GetMaxAllowedBuffers(begin_frame_args.interval);
-    const FrameDeadlineDecider::QueryResult query =
-        decider_.QueryDeadline(deadlines, begin_frame_args.interval,
-                               max_allowed_buffers, begin_frame_args.frame_time,
-                               earliest_input_time, is_handling_interaction);
-    const auto* selected_deadline =
-        &deadlines.GetDeadlineByIndex(query.deadline_index);
-    // TODO(crbug.com/500826814): Move this logic into FrameDeadlineDecider.
-    if (base::FeatureList::IsEnabled(features::kSelectFutureFrameDeadline)) {
-      base::TimeTicks now = NowTicks();
-      base::TimeTicks preferred_latch_time =
-          begin_frame_args.frame_time + selected_deadline->latch_delta;
-
-      // The `possible_deadlines.vsync_id` are different for each VSync we
-      // receive. However they map to overlapping latch times.
-      //
-      // VSync 1 vsync_id: 0, 1, 2, 3, 4
-      // VSync 2 vsync_id:    5, 6, 7, 8, 9
-      //
-      // When swapping a buffer, targeting the same `latch_time` does not
-      // replace it. Instead it is enqueued for the next available time.
-      //
-      // So we want to select the next available `latch_time` that we have not
-      // submitted to.
-      if (last_targeted_latch_time_ > preferred_latch_time ||
-          last_targeted_latch_time_ > now || preferred_latch_time < now) {
-        for (const auto& deadline : deadlines.deadlines()) {
-          base::TimeTicks latch_time =
-              begin_frame_args.frame_time + deadline.latch_delta;
-          if (latch_time > last_targeted_latch_time_ && latch_time > now) {
-            selected_deadline = &deadline;
-            break;
-          }
-        }
-      }
-    }
+    const FrameDeadlineDecider::QueryResult query = decider_.QueryDeadline(
+        deadlines, begin_frame_args.interval, max_allowed_buffers,
+        begin_frame_args.frame_time, earliest_input_time,
+        is_handling_interaction, /*prefers_low_latency=*/false,
+        /*has_active_low_latency_surface=*/false);
+    const auto& selected_deadline =
+        deadlines.GetDeadlineByIndex(query.deadline_index);
     pending_deadline_commit = PendingDeadlineCommit{
         .query = query,
-        .targeted_latch_time =
-            begin_frame_args.frame_time + selected_deadline->latch_delta,
         .max_allowed_buffers = max_allowed_buffers,
         .is_handling_interaction = is_handling_interaction,
     };
-    params.choreographer_vsync_id = selected_deadline->vsync_id;
-    params.selected_deadline = *selected_deadline;
+    params.choreographer_vsync_id = selected_deadline.vsync_id;
+    params.selected_deadline = selected_deadline;
     if (!use_platform_preferred_deadlines_) {
       int max_pending_swaps_for_refresh_rate =
           MaxPendingSwapsForRefreshRate(begin_frame_args.interval);
@@ -432,8 +401,9 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
                             pending_deadline_commit->max_allowed_buffers,
                             begin_frame_args.frame_time,
                             pending_deadline_commit->is_handling_interaction,
-                            pending_deadline_commit->query);
-    last_targeted_latch_time_ = pending_deadline_commit->targeted_latch_time;
+                            pending_deadline_commit->query,
+                            /*prefers_low_latency=*/false,
+                            /*has_active_low_latency_surface=*/false);
   }
   last_undrawn_begin_frame_args_ = std::nullopt;
   needs_draw_ = false;
@@ -667,7 +637,9 @@ bool DisplayScheduler::CanDrawForPreviousFrame(
       decider_
           .QueryDeadline(deadlines, begin_frame_args.interval,
                          max_allowed_buffers, begin_frame_args.frame_time,
-                         earliest_input_time, is_handling_interaction)
+                         earliest_input_time, is_handling_interaction,
+                         /*prefers_low_latency=*/false,
+                         /*has_active_low_latency_surface=*/false)
           .deadline_index;
   const auto& selected_deadline = deadlines.GetDeadlineByIndex(deadline_index);
 
