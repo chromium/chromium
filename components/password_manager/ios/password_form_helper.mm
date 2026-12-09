@@ -14,6 +14,7 @@
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/string_number_conversions.h"
@@ -229,28 +230,37 @@ bool HandleGeneratedPasswordFillResult(
 - (void)findPasswordFormsInFrame:(web::WebFrame*)frame
                completionHandler:
                    (void (^)(const std::vector<FormData>&))completionHandler {
-  if (!_webState) {
-    completionHandler({});
+  if (!_webState || !frame) {
+    if (completionHandler) {
+      completionHandler({});
+    }
     return;
   }
 
   std::optional<GURL> pageURL = _webState->GetLastCommittedURLIfTrusted();
   if (!pageURL) {
-    completionHandler({});
+    if (completionHandler) {
+      completionHandler({});
+    }
     return;
   }
 
   __weak PasswordFormHelper* weakSelf = self;
+  base::WeakPtr<web::WebFrame> weakFrame = frame->AsWeakPtr();
   password_manager::PasswordManagerJavaScriptFeature::GetInstance()
-      ->FindPasswordFormsInFrame(
-          frame, base::BindOnce(^(NSString* JSONString) {
-            std::vector<FormData> forms;
-            [weakSelf getPasswordForms:&forms
-                              fromJSON:JSONString
-                               pageURL:*pageURL
-                                 frame:frame];
-            completionHandler(forms);
-          }));
+      ->FindPasswordFormsInFrame(frame, base::BindOnce(^(NSString* JSONString) {
+                                   std::vector<FormData> forms;
+                                   if (weakFrame && JSONString) {
+                                     [weakSelf
+                                         getPasswordForms:&forms
+                                                 fromJSON:JSONString
+                                                  pageURL:*pageURL
+                                                    frame:weakFrame.get()];
+                                   }
+                                   if (completionHandler) {
+                                     completionHandler(forms);
+                                   }
+                                 }));
 }
 
 - (void)fillPasswordForm:(FormRendererId)formIdentifier
@@ -382,26 +392,32 @@ bool HandleGeneratedPasswordFillResult(
     return;
   }
 
+  if (!frame) {
+    completionHandler(NO, FormData());
+    return;
+  }
+
   std::optional<GURL> pageURL = _webState->GetLastCommittedURLIfTrusted();
   if (!pageURL) {
     completionHandler(NO, FormData());
     return;
   }
 
-  url::Origin frame_origin = frame->GetSecurityOrigin();
-
-  const scoped_refptr<autofill::FieldDataManager> fieldDataManager =
-      autofill::FieldDataManagerFactoryIOS::GetRetainable(frame);
-
-  std::string frame_id = frame->GetFrameId();
+  base::WeakPtr<web::WebFrame> weakFrame = frame->AsWeakPtr();
   password_manager::PasswordManagerJavaScriptFeature::GetInstance()
       ->ExtractForm(
           frame, formIdentifier, base::BindOnce(^(NSString* jsonString) {
-            if (std::optional<FormData> formData = JsonStringToFormData(
-                    jsonString, *pageURL, frame_origin, frame->GetUrl(),
-                    *fieldDataManager, frame_id)) {
-              completionHandler(YES, *formData);
-              return;
+            if (weakFrame && jsonString) {
+              autofill::FieldDataManager* fieldDataManager =
+                  autofill::FieldDataManagerFactoryIOS::FromWebFrame(
+                      weakFrame.get());
+              if (std::optional<FormData> formData = JsonStringToFormData(
+                      jsonString, *pageURL, weakFrame->GetSecurityOrigin(),
+                      weakFrame->GetUrl(), *fieldDataManager,
+                      weakFrame->GetFrameId())) {
+                completionHandler(YES, *formData);
+                return;
+              }
             }
             completionHandler(NO, FormData());
           }));
@@ -410,6 +426,10 @@ bool HandleGeneratedPasswordFillResult(
 - (void)updateFieldDataOnUserInput:(autofill::FieldRendererId)field_id
                            inFrame:(web::WebFrame*)frame
                         inputValue:(NSString*)value {
+  if (!frame) {
+    return;
+  }
+
   autofill::FieldDataManager* fieldDataManager =
       autofill::FieldDataManagerFactoryIOS::FromWebFrame(frame);
 
