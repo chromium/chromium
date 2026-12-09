@@ -27,14 +27,13 @@
 
 namespace views {
 class AnimationBuilder;
-class CircleLayerDelegate;
 class ImageButton;
 class Label;
 }  // namespace views
 
 namespace ui {
-class LayerOwner;
-}
+class LayerSolidColor;
+}  // namespace ui
 
 namespace ash {
 
@@ -267,13 +266,9 @@ class ASH_EXPORT HomeButton : public ShelfControlButton,
   // The controller used to determine the button's behavior.
   HomeButtonController controller_;
 
-  // The delegate used by |nudge_ripple_layer_|. Only exists during the
-  // nudge animation.
-  std::unique_ptr<views::CircleLayerDelegate> ripple_layer_delegate_;
-
   // The ripple layer in the launcher nudge animation. Only exists during the
   // nudge animation.
-  ui::LayerOwner nudge_ripple_layer_;
+  std::unique_ptr<ui::LayerSolidColor> nudge_ripple_layer_;
 
   // The label view and for launcher nudge animation.
   raw_ptr<views::Label> nudge_label_ = nullptr;

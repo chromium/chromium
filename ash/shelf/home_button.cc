@@ -45,16 +45,15 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer_solid_color.h"
-#include "ui/compositor/layer_textured.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/ash/keyboard_capability.h"
 #include "ui/events/devices/device_data_manager.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/views/animation/animation_builder.h"
-#include "ui/views/animation/flood_fill_ink_drop_ripple.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -553,7 +552,7 @@ void HomeButton::StartNudgeAnimation() {
   // callbacks may otherwise delete ripple layer mid new animation set up (and
   // delete the newly created ripple layer just before the layer animation is
   // set up by animation builder).
-  nudge_ripple_layer_.ReleaseLayer();
+  nudge_ripple_layer_.reset();
   if (nudge_label_)
     nudge_label_->layer()->GetAnimator()->AbortAllAnimations();
   if (expandable_container_) {
@@ -608,9 +607,10 @@ void HomeButton::RemoveNudgeAnimationObserverForTest(
 void HomeButton::OnThemeChanged() {
   ShelfControlButton::OnThemeChanged();
 
-  if (ripple_layer_delegate_) {
-    ripple_layer_delegate_->set_color(GetColorProvider()->GetColor(
-        cros_tokens::kCrosSysRippleNeutralOnSubtle));
+  if (nudge_ripple_layer_) {
+    nudge_ripple_layer_->SetColor(
+        SkColor4f::FromColor(GetColorProvider()->GetColor(
+            cros_tokens::kCrosSysRippleNeutralOnSubtle)));
   }
   if (expandable_container_) {
     expandable_container_->layer()->AsSolidColor()->SetColor(
@@ -732,28 +732,26 @@ void HomeButton::QuickAppButtonPressed() {
 }
 
 void HomeButton::AnimateNudgeRipple(views::AnimationBuilder& builder) {
-  // Create the ripple layer and its delegate for the nudge animation.
-  nudge_ripple_layer_.Reset(std::make_unique<ui::LayerTextured>());
-  ui::Layer* ripple_layer = nudge_ripple_layer_.layer();
+  // Create the ripple layer for the nudge animation.
+  nudge_ripple_layer_ = std::make_unique<ui::LayerSolidColor>();
+  ui::LayerSolidColor* ripple_layer = nudge_ripple_layer_.get();
   ripple_layer->SetName("HomeButton:NudgeRipple");
 
   float ripple_diameter =
       ShelfControlButton::CalculatePreferredSize({}).width();
   auto* color_provider = GetColorProvider();
   DCHECK(color_provider);
-  ripple_layer_delegate_ = std::make_unique<views::CircleLayerDelegate>(
-      color_provider->GetColor(cros_tokens::kCrosSysRippleNeutralOnSubtle),
-      /*radius=*/ripple_diameter / 2);
+  ripple_layer->SetColor(SkColor4f::FromColor(
+      color_provider->GetColor(cros_tokens::kCrosSysRippleNeutralOnSubtle)));
+  ripple_layer->SetRoundedCornerRadius(
+      gfx::RoundedCornersF(ripple_diameter / 2.f));
+  ripple_layer->SetIsFastRoundedCorner(true);
 
   // The bounds are set with respect to |shelf_container_layer| stated below.
   ripple_layer->SetBounds(
       gfx::Rect(layer()->parent()->bounds().x() + layer()->bounds().x(),
                 layer()->parent()->bounds().y() + layer()->bounds().y(),
                 ripple_diameter, ripple_diameter));
-
-  ripple_layer->set_delegate(ripple_layer_delegate_.get());
-  ripple_layer->SetMasksToBounds(true);
-  ripple_layer->SetFillsBoundsOpaquely(false);
 
   // The position of the ripple layer is independent to the home button and its
   // parent shelf navigation widget. Therefore the ripple layer is added to the
@@ -901,10 +899,8 @@ void HomeButton::OnNudgeAnimationStarted() {
 }
 
 void HomeButton::OnNudgeAnimationEnded() {
-  // Delete the ripple layer and its delegate after the launcher nudge animation
-  // is completed.
-  nudge_ripple_layer_.ReleaseLayer();
-  ripple_layer_delegate_.reset();
+  // Delete the ripple layer after the launcher nudge animation is completed.
+  nudge_ripple_layer_.reset();
 
   if (expandable_container_) {
     expandable_container_->SetVisible(false);
