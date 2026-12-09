@@ -17,7 +17,7 @@ try_.defaults.set(
     execution_timeout = 6 * time.hour,
     experiments = {
         "chromium_tests.resultdb_module": 100,
-        "luci.buildbucket.run_in_turboci": 10,
+        "luci.buildbucket.run_in_turboci": 25,
         "luci.buildbucket.run_in_turboci.grpc_client": 100,
     },
     expiration_timeout = 2 * time.hour,
