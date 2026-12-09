@@ -397,8 +397,6 @@ void ServiceWorkerGlobalScope::DidEvaluateScript() {
   if (number_of_fetch_handlers > 1) {
     UseCounter::Count(this, WebFeature::kMultipleFetchHandlersInServiceWorker);
   }
-  base::UmaHistogramCounts1000("ServiceWorker.NumberOfRegisteredFetchHandlers",
-                               number_of_fetch_handlers);
   event_queue_->Start();
 }
 
