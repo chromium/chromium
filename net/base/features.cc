@@ -1291,4 +1291,6 @@ BASE_FEATURE(kCookieIgnoreMaxAgeWithLeadingPlus,
 
 BASE_FEATURE(kTLSKeyExchangeECCPreferP384, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kOptimizedAndroidIPSorting, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace net::features

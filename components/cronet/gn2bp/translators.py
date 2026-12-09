@@ -1593,6 +1593,27 @@ def _configure_crubit_cpp_support_module(module):
     module.header_libs.add(gn_utils.CRUBIT_SUPPORT_HEADERS_MODULE)
 
 
+def _configure_aosp_address_sorter_module(module):
+    """Turns `module` into Cronet's build of AOSP's dnsproxyd address sorter.
+
+    See `gn_utils.AOSP_ADDRESS_SORTER_TARGET`: the module compiles the
+    `libresolv_address_sorter_srcs` filegroup from packages/modules/DnsResolver
+    with Cronet's own cflags, `cc_defaults`, and vendored libc++, instead of
+    linking Android's prebuilt `libresolv_address_sorter` (which is built
+    against Android's libc++). The compile flags, defines, and libc++ include
+    dirs come directly from the GN target `//net:aosp_address_sorter`.
+    """
+    module.comment = (
+        f"GN: {module.gn_target}\n"
+        "// Android dnsproxyd address sorter client, built from"
+        "\n// packages/modules/DnsResolver's"
+        f" `{gn_utils.AOSP_ADDRESS_SORTER_SRCS_FILEGROUP}` with Cronet's own"
+        "\n// flags and vendored libc++."
+    )
+    module.srcs.add(f":{gn_utils.AOSP_ADDRESS_SORTER_SRCS_FILEGROUP}")
+    module.header_libs.add(gn_utils.AOSP_ADDRESS_SORTER_HEADERS_MODULE)
+
+
 def _create_initial_modules(
     blueprint,
     gn,
@@ -1673,6 +1694,8 @@ def _create_initial_modules(
         )
         if gn_utils.is_crubit_cpp_support_target(gn_target_name):
             _configure_crubit_cpp_support_module(module)
+        elif gn_utils.is_aosp_address_sorter_target(gn_target_name):
+            _configure_aosp_address_sorter_module(module)
         modules = (module,)
     elif target.type == 'shared_library':
         modules = (

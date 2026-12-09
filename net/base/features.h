@@ -1303,6 +1303,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kCookieIgnoreMaxAgeWithLeadingPlus);
 // initial TLS 1.3 ClientHello.
 NET_EXPORT BASE_DECLARE_FEATURE(kTLSKeyExchangeECCPreferP384);
 
+// When enabled, AddressSorterAndroid is used to sort IP addresses via Android's
+// dnsproxyd instead of AddressSorterPosix. Only takes effect in builds where
+// `net::android::IsSortAddressesSupported()` is true (HttpEngine / Cronet in
+// AOSP); other Android builds continue using AddressSorterPosix.
+NET_EXPORT BASE_DECLARE_FEATURE(kOptimizedAndroidIPSorting);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

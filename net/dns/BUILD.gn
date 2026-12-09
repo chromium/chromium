@@ -192,6 +192,13 @@ source_set("dns") {
         "address_sorter_posix.h",
       ]
     }
+
+    if (is_android) {
+      sources += [
+        "address_sorter_android.cc",
+        "address_sorter_android.h",
+      ]
+    }
   }
 
   if (enable_mdns) {
@@ -500,6 +507,9 @@ source_set("tests") {
     ]
     if (is_posix || is_fuchsia) {
       sources += [ "address_sorter_posix_unittest.cc" ]
+    }
+    if (is_android) {
+      sources += [ "address_sorter_android_unittest.cc" ]
     }
   }
 

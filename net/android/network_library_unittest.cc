@@ -11,18 +11,23 @@
 #include <vector>
 
 #include "base/android/android_info.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/types/expected.h"
 #include "net/android/network_change_notifier_factory_android.h"
 #include "net/base/address_family.h"
+#include "net/base/cronet_buildflags.h"
 #include "net/base/features.h"
+#include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_source.h"
 #include "net/socket/socket_descriptor.h"
 #include "net/socket/tcp_socket.h"
 #include "net/socket/udp_socket.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace net::android {
@@ -257,5 +262,47 @@ TEST(NetworkLibraryTest,
             GetNetworkBlockedReason(kInvalidSocket));
   EXPECT_EQ(EPERM, errno);
 }
+
+#if BUILDFLAG(CRONET_FOR_AOSP_BUILD)
+TEST(NetworkLibraryTest, SortAddressesSupported) {
+  EXPECT_TRUE(IsSortAddressesSupported());
+}
+
+TEST(NetworkLibraryTest, SortAddressesEmpty) {
+  const base::HistogramTester histogram_tester;
+  ASSERT_OK_AND_ASSIGN(auto empty_result,
+                       SortAddresses(handles::kInvalidNetworkHandle, {}));
+  EXPECT_TRUE(empty_result.empty());
+  histogram_tester.ExpectTotalCount("Net.Android.SortAddressesDuration", 1);
+}
+
+TEST(NetworkLibraryTest, SortAddressesSingle) {
+  const base::HistogramTester histogram_tester;
+  ASSERT_OK_AND_ASSIGN(IPAddress addr, IPAddress::FromIPLiteral("192.0.2.1"));
+  std::vector<IPAddress> single = {addr};
+  ASSERT_OK_AND_ASSIGN(auto single_result,
+                       SortAddresses(handles::kInvalidNetworkHandle, single));
+  EXPECT_EQ(single_result, single);
+  histogram_tester.ExpectTotalCount("Net.Android.SortAddressesDuration", 1);
+}
+
+TEST(NetworkLibraryTest, SortAddressesMulti) {
+  const base::HistogramTester histogram_tester;
+  std::vector<IPAddress> addrs = {
+      IPAddress::IPv4Localhost(),
+      IPAddress::IPv6Localhost(),
+  };
+  ASSERT_OK_AND_ASSIGN(auto result,
+                       SortAddresses(handles::kInvalidNetworkHandle, addrs));
+  // RFC 6724 places `::1` (precedence 50) ahead of `127.0.0.1` (35).
+  EXPECT_THAT(result, ::testing::ElementsAre(IPAddress::IPv6Localhost(),
+                                             IPAddress::IPv4Localhost()));
+  histogram_tester.ExpectTotalCount("Net.Android.SortAddressesDuration", 1);
+}
+#else
+TEST(NetworkLibraryTest, SortAddressesNotSupported) {
+  EXPECT_FALSE(IsSortAddressesSupported());
+}
+#endif  // BUILDFLAG(CRONET_FOR_AOSP_BUILD)
 
 }  // namespace net::android

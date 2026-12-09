@@ -1445,6 +1445,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.Android.SortAddressesDuration" units="microseconds"
+    expires_after="2027-05-22">
+  <owner>stefanoduo@chromium.org</owner>
+  <owner>src/net/dns/OWNERS</owner>
+  <summary>
+    Records the time spent in the android::net::sortAddresses() call inside
+    net::android::SortAddresses(). Recorded once for every call to
+    net::android::SortAddresses(), regardless of whether it succeeds or fails.
+    Only recorded in Cronet for AOSP (HttpEngine) builds on Android, for which a
+    high-resolution clock is always available.
+  </summary>
+</histogram>
+
 <histogram name="Net.BrotliFilter.DecodingThroughput{BrotliFilterEncoding}"
     units="KB/ms" expires_after="2027-06-06">
   <owner>veluca@google.com</owner>
@@ -2592,6 +2605,35 @@ chromium-metrics-reviews@google.com.
     <variant name="RelyingPartyWellKnown" summary="relying party .well-known"/>
     <variant name="SubdomainWellKnown" summary="subdomain .well-known"/>
   </token>
+</histogram>
+
+<histogram name="Net.DNS.AddressSorter.SortDuration" units="microseconds"
+    expires_after="2027-05-22">
+  <owner>stefanoduo@chromium.org</owner>
+  <owner>src/net/dns/OWNERS</owner>
+  <summary>
+    Records the time it takes to execute a single address sort via
+    net::AddressSorter::Sort() in net::HostResolverDnsTask, from immediately
+    before calling Sort() until its completion callback runs. Recorded once for
+    every completed Sort() call (regardless of whether sorting succeeds or
+    fails, or which AddressSorter implementation is active), and not recorded if
+    the task or transaction is cancelled before sorting completes.
+
+    The histogram is not reported on systems without high resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="Net.DNS.AddressSorterAndroid.Result" enum="NetErrorCodes"
+    expires_after="2027-05-22">
+  <owner>stefanoduo@chromium.org</owner>
+  <owner>src/net/dns/OWNERS</owner>
+  <summary>
+    Records the positive net error code (OK on success) returned by
+    net::android::SortAddresses() for each call to
+    net::AddressSorterAndroid::Sort() with more than one endpoint. Only recorded
+    in Cronet for AOSP (HttpEngine) builds on Android when
+    kOptimizedAndroidIPSorting is enabled.
+  </summary>
 </histogram>
 
 <histogram name="Net.DNS.AddressSorterPosix.ConnectCalls" units="calls"

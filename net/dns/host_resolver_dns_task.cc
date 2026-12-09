@@ -103,6 +103,15 @@ void RecordResolveTimeDiff(const char* histogram_variant,
       base::StrCat({"Net.Dns.ResolveTimeDiff2.", histogram_variant}), diff);
 }
 
+void RecordAddressSorterDuration(base::TimeTicks sort_start_time,
+                                 base::TimeTicks sort_end_time) {
+  base::TimeDelta elapsed =
+      std::max(base::TimeDelta(), sort_end_time - sort_start_time);
+  base::UmaHistogramCustomMicrosecondsTimes(
+      "Net.DNS.AddressSorter.SortDuration", elapsed, base::Microseconds(1),
+      base::Seconds(1), 50);
+}
+
 // Gets endpoints for sort and prepares `results` to add sorted and merged
 // results back in.
 //
@@ -848,7 +857,7 @@ void HostResolverDnsTask::SortTransactionAndHandleResults(
     client_->GetAddressSorter()->Sort(
         endpoints_to_sort, anonymization_key_, target_network_,
         base::BindOnce(&HostResolverDnsTask::OnTransactionSorted,
-                       weak_ptr_factory_.GetWeakPtr(),
+                       weak_ptr_factory_.GetWeakPtr(), tick_clock_->NowTicks(),
                        std::move(transaction_info_ptr),
                        std::move(transaction_results)));
   } else {
@@ -858,6 +867,7 @@ void HostResolverDnsTask::SortTransactionAndHandleResults(
 }
 
 void HostResolverDnsTask::OnTransactionSorted(
+    base::TimeTicks sort_start_time,
     base::WeakPtr<TransactionInfo> transaction_info_ptr,
     Results transaction_results,
     bool success,
@@ -866,6 +876,7 @@ void HostResolverDnsTask::OnTransactionSorted(
     // Transaction was cancelled. Do nothing.
     return;
   }
+  RecordAddressSorterDuration(sort_start_time, tick_clock_->NowTicks());
 
   auto transaction_info_it =
       transactions_in_progress_.find(transaction_info_ptr.get());
@@ -1050,6 +1061,7 @@ void HostResolverDnsTask::OnSortComplete(base::TimeTicks sort_start_time,
                                          std::vector<IPEndPoint> sorted) {
   CHECK(!base::FeatureList::IsEnabled(features::kUseHostResolverCache));
   CHECK(!delegate_->ShouldSortTransactionsIndividually());
+  RecordAddressSorterDuration(sort_start_time, tick_clock_->NowTicks());
 
   if (!success) {
     // `OnSortComplete()` is only reached when `AAAA` succeeded with IPv6

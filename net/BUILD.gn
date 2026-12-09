@@ -118,7 +118,10 @@ if (is_linux || is_chromeos) {
 buildflag_header("cronet_buildflags") {
   header = "cronet_buildflags.h"
   header_dir = "net/base"
-  flags = [ "CRONET_BUILD=$is_cronet_build" ]
+  flags = [
+    "CRONET_BUILD=$is_cronet_build",
+    "CRONET_FOR_AOSP_BUILD=$is_cronet_for_aosp_build",
+  ]
 }
 
 buildflag_header("disk_cache_buildflags") {
@@ -307,6 +310,22 @@ if (enable_websockets) {
       configs -= [ "//build/config/compiler:default_optimization" ]
       configs += [ "//build/config/compiler:optimize_max" ]
     }
+  }
+}
+
+if (is_android && is_cronet_for_aosp_build) {
+  # Placeholder target for AOSP's dnsproxyd address sorter client
+  # (`libresolv_address_sorter_srcs` and `libresolv_address_sorter_headers` from
+  # packages/modules/DnsResolver). Because the C++ sources live in AOSP rather
+  # than Chromium, `sources` is intentionally empty here; gn2bp wires the Soong
+  # filegroup and header_libs onto the generated `cc_library_static` while
+  # reusing the exact compile flags, defines, and vendored libc++ include dirs
+  # that GN emits on this target.
+  source_set("aosp_address_sorter") {
+    visibility = [ ":net" ]
+    sources = []
+    configs -= [ "//build/config/compiler:chromium_code" ]
+    configs += [ "//build/config/compiler:no_chromium_code" ]
   }
 }
 
@@ -1398,7 +1417,6 @@ component("net") {
   }
 
   deps = [
-    ":cronet_buildflags",
     ":http_chunked_decoder_rust",
     ":net_deps",
     "//components/network_time/time_tracker",
@@ -1562,6 +1580,9 @@ component("net") {
       "ssl/ssl_platform_key_android.cc",
       "ssl/ssl_platform_key_android.h",
     ]
+    if (is_cronet_for_aosp_build) {
+      deps += [ ":aosp_address_sorter" ]
+    }
   }
 
   if (is_chromeos && use_nss_certs) {
@@ -2181,7 +2202,6 @@ source_set("net_deps") {
   ]
 
   public_deps = [
-    ":cronet_buildflags",
     ":isolation_info_proto",
     ":net_features",
     ":preload_decoder",
@@ -2268,6 +2288,7 @@ source_set("net_public_deps") {
 
   public_deps = [
     ":buildflags",
+    ":cronet_buildflags",
     ":net_nqe_proto",
     "//base",
     "//crypto",

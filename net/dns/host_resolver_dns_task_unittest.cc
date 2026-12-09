@@ -19,6 +19,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
+#include "base/time/time.h"
 #include "net/base/features.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
@@ -606,6 +607,7 @@ TEST_F(HostResolverDnsTaskTest, HandlesIndividualTransactionSort) {
   // Task should wait on sorting before completion.
   EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _)).Times(0);
 
+  base::HistogramTester histograms;
   base::SimpleTestTickClock clock;
   HostResolverDnsTask task(
       &mock_dns_client,
@@ -638,8 +640,12 @@ TEST_F(HostResolverDnsTaskTest, HandlesIndividualTransactionSort) {
 
   Mock::VerifyAndClearExpectations(&mock_dns_task_delegate_);
   EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _));
+  clock.Advance(base::Microseconds(123));
   test_sorter_ptr->FinishSorts();
   EXPECT_EQ(task.num_transactions_in_progress(), 0);
+  if (base::TimeTicks::IsHighResolution()) {
+    histograms.ExpectUniqueSample("Net.DNS.AddressSorter.SortDuration", 123, 1);
+  }
 }
 
 TEST_F(HostResolverDnsTaskTest, HandlesIndividualTransactionSortViaDelegate) {
@@ -680,6 +686,7 @@ TEST_F(HostResolverDnsTaskTest, HandlesIndividualTransactionSortViaDelegate) {
   // Task should wait on sorting before completion.
   EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _)).Times(0);
 
+  base::HistogramTester histograms;
   base::SimpleTestTickClock clock;
   HostResolverDnsTask task(
       &mock_dns_client,
@@ -712,8 +719,12 @@ TEST_F(HostResolverDnsTaskTest, HandlesIndividualTransactionSortViaDelegate) {
 
   Mock::VerifyAndClearExpectations(&mock_dns_task_delegate_);
   EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _));
+  clock.Advance(base::Microseconds(123));
   test_sorter_ptr->FinishSorts();
   EXPECT_EQ(task.num_transactions_in_progress(), 0);
+  if (base::TimeTicks::IsHighResolution()) {
+    histograms.ExpectUniqueSample("Net.DNS.AddressSorter.SortDuration", 123, 1);
+  }
 }
 
 TEST_F(HostResolverDnsTaskTest, CanCancelTransactionDuringSort) {
@@ -753,6 +764,7 @@ TEST_F(HostResolverDnsTaskTest, CanCancelTransactionDuringSort) {
   // Task should wait on sorting before completion.
   EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _)).Times(0);
 
+  base::HistogramTester histograms;
   base::SimpleTestTickClock clock;
   HostResolverDnsTask task(
       &mock_dns_client,
@@ -776,10 +788,41 @@ TEST_F(HostResolverDnsTaskTest, CanCancelTransactionDuringSort) {
   ASSERT_EQ(task.num_transactions_in_progress(), 0);
   ASSERT_EQ(test_sorter_ptr->NumInProgress(), 1);
 
+  clock.Advance(base::Microseconds(123));
   test_sorter_ptr->FinishSorts();
   EXPECT_EQ(task.num_additional_transactions_needed(), 1);
   EXPECT_EQ(task.num_transactions_in_progress(), 0);
   EXPECT_EQ(test_sorter_ptr->NumInProgress(), 0);
+  histograms.ExpectTotalCount("Net.DNS.AddressSorter.SortDuration", 0);
+}
+
+TEST_F(HostResolverDnsTaskTest, RecordsCombinedSortDuration) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kUseHostResolverCache);
+
+  constexpr static std::string_view kHost = "name.test";
+  MockDnsClientRuleList rules;
+  rules.emplace_back(
+      std::string(kHost), dns_protocol::kTypeAAAA, /*secure=*/false,
+      MockDnsClientRule::Result(MockDnsClientRule::ResultType::kOk),
+      /*delay=*/false);
+  auto client = CreateInsecureMockDnsClient(std::move(rules));
+
+  auto test_sorter = std::make_unique<DelayingAddressSorter>();
+  DelayingAddressSorter* test_sorter_ptr = test_sorter.get();
+  client->SetAddressSorterForTesting(std::move(test_sorter));
+
+  base::HistogramTester histograms;
+  auto task = CreateAndStartDnsTask(client.get(), {DnsQueryType::AAAA});
+  test_sorter_ptr->WaitForSortCall();
+  ASSERT_EQ(test_sorter_ptr->NumInProgress(), 1);
+
+  EXPECT_CALL(mock_dns_task_delegate_, OnDnsTaskComplete(_, _, _, _));
+  clock_.Advance(base::Microseconds(456));
+  test_sorter_ptr->FinishSorts();
+  if (base::TimeTicks::IsHighResolution()) {
+    histograms.ExpectUniqueSample("Net.DNS.AddressSorter.SortDuration", 456, 1);
+  }
 }
 
 // Tests that with no SSLConfigService provided, a failed HTTPS transaction

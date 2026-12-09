@@ -255,7 +255,8 @@ class NET_EXPORT_PRIVATE HostResolverDnsTask final {
   void SortTransactionAndHandleResults(
       std::unique_ptr<TransactionInfo> transaction_info,
       Results transaction_results);
-  void OnTransactionSorted(base::WeakPtr<TransactionInfo> transaction_info_ptr,
+  void OnTransactionSorted(base::TimeTicks sort_start_time,
+                           base::WeakPtr<TransactionInfo> transaction_info_ptr,
                            Results transaction_results,
                            bool success,
                            std::vector<IPEndPoint> sorted);

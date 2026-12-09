@@ -83,6 +83,31 @@ def is_crubit_cpp_support_target(target_name):
     return target_name.startswith(CRUBIT_CPP_SUPPORT_TARGET)
 
 
+# Android's dnsproxyd IP address sorter client lives in AOSP's
+# `packages/modules/DnsResolver/client/`, which is not part of Chromium. Soong
+# exposes its source as the `libresolv_address_sorter_srcs` filegroup and its
+# headers as `libresolv_address_sorter_headers`.
+#
+# Cronet cannot link Android's prebuilt `libresolv_address_sorter` static
+# library directly because it is built against Android's libc++, whereas Cronet
+# vendors its own libc++ (`stl: "none"`). Instead, `//net:aosp_address_sorter`
+# is declared as an empty `source_set` in GN (under `is_android &&
+# is_cronet_for_aosp_build`) so GN emits the exact C++ compile flags, defines,
+# and vendored libc++ include dirs, and translators.py attaches the Soong
+# filegroup and header_libs onto the resulting `cc_library_static`.
+AOSP_ADDRESS_SORTER_TARGET = '//net:aosp_address_sorter'
+AOSP_ADDRESS_SORTER_SRCS_FILEGROUP = 'libresolv_address_sorter_srcs'
+AOSP_ADDRESS_SORTER_HEADERS_MODULE = 'libresolv_address_sorter_headers'
+
+
+def is_aosp_address_sorter_target(target_name):
+    """Returns whether `target_name` is (a suffixed variant of)
+    `AOSP_ADDRESS_SORTER_TARGET`."""
+    return target_name == AOSP_ADDRESS_SORTER_TARGET or target_name.startswith(
+        f"{AOSP_ADDRESS_SORTER_TARGET}__"
+    )
+
+
 def _get_build_path_from_label(target_name: str) -> str:
     """Returns the path to the BUILD file for which this target was declared."""
     return target_name[2:].split(":")[0]

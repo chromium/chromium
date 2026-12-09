@@ -16,12 +16,17 @@
 #include <string_view>
 #include <vector>
 
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/types/expected.h"
 #include "net/android/cert_verify_result_android.h"
+#include "net/base/cronet_buildflags.h"
 #include "net/base/ech_mode.h"
+#include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/mime_util.h"
+#include "net/base/net_errors.h"
 #include "net/base/net_export.h"
 #include "net/base/network_handle.h"
 #include "net/socket/socket_descriptor.h"
@@ -187,6 +192,19 @@ enum class NetworkBlockedReason {
 // Returns the reason why the network request was blocked.
 // Returns kNone if not blocked or if the API is not available.
 NET_EXPORT_PRIVATE NetworkBlockedReason GetNetworkBlockedReason(int fd);
+
+// Returns true if `SortAddresses` is supported in this build (i.e., Cronet in
+// AOSP / HttpEngine).
+ALWAYS_INLINE constexpr bool IsSortAddressesSupported() {
+  return BUILDFLAG(CRONET_FOR_AOSP_BUILD);
+}
+
+// Sorts the given list of IP addresses according to RFC 6724 on the specified
+// network. Must only be called when `IsSortAddressesSupported()` is true;
+// otherwise hits `NOTREACHED()`. Returns a `net::Error` on runtime failure.
+NET_EXPORT_PRIVATE base::expected<std::vector<IPAddress>, Error> SortAddresses(
+    handles::NetworkHandle network,
+    const std::vector<IPAddress>& addresses);
 
 }  // namespace net::android
 

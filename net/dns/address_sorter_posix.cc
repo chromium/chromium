@@ -54,6 +54,11 @@
 #include "net/base/address_tracker_linux.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include "net/android/network_library.h"
+#include "net/dns/address_sorter_android.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 namespace net {
 namespace {
 // Address sorting is performed according to RFC3484 with revisions.
@@ -580,6 +585,12 @@ void AddressSorterPosix::FinishedSort(SortContext* sort_context) const {
 
 // static
 std::unique_ptr<AddressSorter> AddressSorter::CreateAddressSorter() {
+#if BUILDFLAG(IS_ANDROID)
+  if (android::IsSortAddressesSupported() &&
+      base::FeatureList::IsEnabled(features::kOptimizedAndroidIPSorting)) {
+    return std::make_unique<AddressSorterAndroid>();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
   return std::make_unique<AddressSorterPosix>(
       ClientSocketFactory::GetDefaultFactory());
 }
