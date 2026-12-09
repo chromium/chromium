@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "cc/view_transition/view_transition_request.h"
 #include "third_party/blink/public/common/frame/view_transition_state.h"
+#include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
@@ -37,6 +38,7 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/browser_controls.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_head_element.h"
 #include "third_party/blink/renderer/core/inspector/inspector_style_resolver.h"
@@ -3735,6 +3737,84 @@ TEST_P(ViewTransitionTest, ReplaceDocumentElementAbortsAndClearsPseudo) {
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(GetState(transition), State::kAborted);
   EXPECT_FALSE(new_root->GetPseudoElement(kPseudoIdViewTransition));
+}
+
+TEST_P(ViewTransitionTest, AutofillPreviewSkippedDuringDiscovery) {
+  ScopedInputMultipleFieldsUIForTest multiple_fields(true);
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #month {
+        view-transition-name: field;
+      }
+      #month::-webkit-datetime-edit-month-field {
+        view-transition-name: month;
+      }
+    </style>
+    <input id="month" type="month">
+  )HTML");
+
+  // Preview a value before discovery runs.
+  auto* input =
+      To<HTMLInputElement>(GetDocument().getElementById(AtomicString("month")));
+  input->SetSuggestedValue("2028-05");
+  ASSERT_TRUE(input->IsPreviewed());
+
+  // Start the transition.
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  DOMViewTransition* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+
+  // Keep the host control, but skip its previewed shadow field.
+  PseudoElement* vt_pseudo = GetDocument().documentElement()->GetPseudoElement(
+      kPseudoIdViewTransition);
+  ASSERT_TRUE(vt_pseudo);
+
+  EXPECT_TRUE(vt_pseudo->GetPseudoElement(kPseudoIdViewTransitionGroup,
+                                          AtomicString("field")));
+  EXPECT_FALSE(vt_pseudo->GetPseudoElement(kPseudoIdViewTransitionGroup,
+                                           AtomicString("month")));
+}
+
+TEST_P(ViewTransitionTest, AutofillPreviewAbortsActiveTransition) {
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #password::placeholder {
+        view-transition-name: placeholder;
+      }
+    </style>
+    <input id="password" type="password" placeholder="Password">
+  )HTML");
+
+  // Start a transition capturing the placeholder.
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  DOMViewTransition* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+
+  PseudoElement* vt_pseudo = GetDocument().documentElement()->GetPseudoElement(
+      kPseudoIdViewTransition);
+  ASSERT_TRUE(vt_pseudo);
+  ASSERT_TRUE(vt_pseudo->GetPseudoElement(kPseudoIdViewTransitionGroup,
+                                          AtomicString("placeholder")));
+
+  // Password autofill holds a suggested value while marked `kAutofilled`.
+  auto* input = To<HTMLInputElement>(
+      GetDocument().getElementById(AtomicString("password")));
+  input->SetSuggestedValue("suggested");
+  input->SetAutofillState(WebAutofillState::kAutofilled);
+  ASSERT_FALSE(input->IsPreviewed());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAborted);
 }
 
 }  // namespace blink

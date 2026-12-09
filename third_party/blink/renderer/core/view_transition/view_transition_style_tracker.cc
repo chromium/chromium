@@ -38,6 +38,8 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/page_scale_constraints_set.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/geometry/box_strut.h"
@@ -154,6 +156,25 @@ CSSPropertyID FromTransitionPropertyId(
     return CSSPropertyID::k##id;
   switch (id) { FOR_EACH_CSS_PROPERTY(FROM_TRANSITION_PROPERTY_ID) }
   return CSSPropertyID::kInvalid;
+}
+
+// Returns true if `element` is inside a previewed form control's UA shadow
+// tree (not the host itself).
+bool IsInAutofillPreviewUAShadow(const Element& element) {
+  if (!element.IsInUserAgentShadowRoot()) {
+    return false;
+  }
+  const auto* control =
+      DynamicTo<HTMLFormControlElement>(element.OwnerShadowHost());
+  if (!control) {
+    return false;
+  }
+  if (control->IsPreviewed()) {
+    return true;
+  }
+  // Password autofill holds a suggested value while marked `kAutofilled`.
+  const auto* text_control = DynamicTo<TextControlElement>(control);
+  return text_control && !text_control->SuggestedValue().empty();
 }
 
 // Computes and returns the start offset for element's painting in horizontal or
@@ -776,8 +797,11 @@ void ViewTransitionStyleTracker::AddTransitionElementsFromCSSRecursive(
     // e.g. devtools.
     auto* relevant_tree_scope = view_transition_name->GetTreeScope();
 
+    // Exclude autofill-previewed user-agent shadow descendants; child paint
+    // layers are still visited below for slotted light-DOM elements.
     if (is_in_flat_tree_scope &&
-        IsParticipatingTreeScope(relevant_tree_scope)) {
+        IsParticipatingTreeScope(relevant_tree_scope) &&
+        !IsInAutofillPreviewUAShadow(*element)) {
       switch (view_transition_name->GetType()) {
         case StyleViewTransitionName::Type::kAuto:
           current_name = GenerateAutoName(*element, relevant_tree_scope,
@@ -1706,6 +1730,11 @@ bool ViewTransitionStyleTracker::RunPostPrePaintStepsForElement(
   DCHECK(scope);
   auto* layout_object = element_data->target_element->GetLayoutObject();
   if (!layout_object) {
+    return false;
+  }
+
+  // End the transition if the element's form control entered autofill preview.
+  if (IsInAutofillPreviewUAShadow(*element_data->target_element)) {
     return false;
   }
 
