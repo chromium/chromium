@@ -10,7 +10,6 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -18,6 +17,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabRestoreEntryId;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.lang.annotation.Retention;
@@ -108,10 +108,10 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
         // All tabs to be saved - one entry per tab.
         List<Tab> allTabs = new ArrayList<>(totalTabs);
         // Group IDs corresponding to each element of allTabs.
-        List<Token> perTabTabGroupId = new ArrayList<>(totalTabs);
+        List<@Nullable TabGroupId> perTabTabGroupId = new ArrayList<>(totalTabs);
 
         // Distinct group IDs that will be saved - one per group.
-        List<Token> tabGroupIds = new ArrayList<>(groupCount);
+        List<TabGroupId> tabGroupIds = new ArrayList<>(groupCount);
         List<String> savedTabGroupIds = new ArrayList<>(groupCount);
         // Titles corresponding to each element in tabGroupIds.
         List<String> groupTitles = new ArrayList<>(groupCount);
@@ -136,7 +136,7 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
                 continue;
             }
 
-            Token tabGroupId = entry.getTabGroupId();
+            TabGroupId tabGroupId = entry.getTabGroupId();
             assert tabGroupId != null;
             tabGroupIds.add(tabGroupId);
             // TODO(b/336589861): Callers pass no sync id today. Only deleted groups reach here
@@ -268,7 +268,7 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
             List<Tab> validTabs = getValidatedTabs(entry.getTabs());
             if (validTabs.isEmpty()) continue;
 
-            Token tabGroupId = entry.getTabGroupId();
+            TabGroupId tabGroupId = entry.getTabGroupId();
             if (tabGroupId == null) {
                 assert validTabs.size() == 1;
                 validatedEntries.add(new HistoricalEntry(validTabs.get(0)));
@@ -308,7 +308,7 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
         @TabRestoreEntryId
         int createHistoricalGroup(
                 @JniType("TabModel*") TabModel model,
-                @JniType("base::Token") Token token,
+                @JniType("tab_groups::TabGroupId") TabGroupId tabGroupId,
                 @JniType("std::u16string") String savedTabGroupId,
                 @JniType("std::u16string") String title,
                 int color,
@@ -320,11 +320,12 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
         @TabRestoreEntryId
         int createHistoricalBulkClosure(
                 @JniType("TabModel*") TabModel model,
-                @JniType("std::vector<std::optional<base::Token>>") List<Token> tabGroupIds,
+                @JniType("std::vector<tab_groups::TabGroupId>") List<TabGroupId> tabGroupIds,
                 @JniType("std::vector<std::u16string>") List<String> savedTabGroupIds,
                 @JniType("std::vector<std::u16string>") List<String> titles,
                 @JniType("std::vector<int>") int[] colors,
-                @JniType("std::vector<std::optional<base::Token>>") List<Token> perTabTabGroupId,
+                @JniType("std::vector<std::optional<tab_groups::TabGroupId>>")
+                        List<@Nullable TabGroupId> perTabTabGroupId,
                 @JniType("std::vector<TabAndroid*>") List<Tab> tabs,
                 @JniType("std::vector<base::android::ScopedJavaLocalRef<jobject>>")
                         List<ByteBuffer> byteBuffers,

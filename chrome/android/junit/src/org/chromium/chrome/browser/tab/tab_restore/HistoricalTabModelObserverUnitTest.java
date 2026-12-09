@@ -156,7 +156,7 @@ public class HistoricalTabModelObserverUnitTest {
     @Test
     public void testTabGroupWithSingleTab_NotUndoable() {
         MockTab mockTab = createMockTab(123);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         String title = "bar";
         @TabGroupColorId int color = TabGroupColorId.GREY;
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab});
@@ -180,13 +180,12 @@ public class HistoricalTabModelObserverUnitTest {
     @Test
     public void testTabGroupWithSingleTab_Undoable() {
         MockTab mockTab = createMockTab(123);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         String title = "bar";
         @TabGroupColorId int color = TabGroupColorId.GREY;
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab});
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(false);
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(1);
+        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(false);
         when(mTabModel.isTabInTabGroup(mockTab)).thenReturn(false);
 
         mObserver.onFinishingMultipleTabClosure(
@@ -233,7 +232,7 @@ public class HistoricalTabModelObserverUnitTest {
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
         MockTab[] tabList = new MockTab[] {mockTab0, mockTab1, mockTab2};
-        Token tabGroupId = new Token(1L, 243L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 243L));
         createGroup(tabGroupId, title, color, tabList);
 
         List<Tab> closingTabList = List.of(mockTab1, mockTab2);
@@ -260,7 +259,7 @@ public class HistoricalTabModelObserverUnitTest {
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
         MockTab[] tabList = new MockTab[] {mockTab0, mockTab1, mockTab2};
-        Token tabGroupId = new Token(1L, 243L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 243L));
         createGroup(tabGroupId, title, color, tabList);
 
         mObserver.onFinishingMultipleTabClosure(Arrays.asList(tabList), /* canRestore= */ true);
@@ -289,7 +288,7 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0, mockTab1});
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
@@ -312,11 +311,10 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0, mockTab1, mockTab2});
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
-                .thenReturn(
-                        LazyOneshotSupplier.fromValue(Set.of(TabGroupId.fromRawToken(tabGroupId))));
+                .thenReturn(LazyOneshotSupplier.fromValue(Set.of(tabGroupId)));
 
         mSavedTabGroup.collaborationId = COLLABORATION_ID;
 
@@ -341,11 +339,10 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0, mockTab1});
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
-                .thenReturn(
-                        LazyOneshotSupplier.fromValue(Set.of(TabGroupId.fromRawToken(tabGroupId))));
+                .thenReturn(LazyOneshotSupplier.fromValue(Set.of(tabGroupId)));
 
         mSavedTabGroup.collaborationId = COLLABORATION_ID;
 
@@ -362,7 +359,7 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0});
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
@@ -385,7 +382,7 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab1});
 
         MockTab[] tabList = new MockTab[] {mockTab0, mockTab1};
@@ -413,9 +410,9 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0});
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mTabModel.isTabGroupHiding(tabGroupId)).thenReturn(true);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
                 .thenReturn(LazyOneshotSupplier.fromValue(new HashSet<>()));
 
@@ -436,12 +433,11 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0, mockTab1});
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mTabModel.isTabGroupHiding(tabGroupId)).thenReturn(true);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
-                .thenReturn(
-                        LazyOneshotSupplier.fromValue(Set.of(TabGroupId.fromRawToken(tabGroupId))));
+                .thenReturn(LazyOneshotSupplier.fromValue(Set.of(tabGroupId)));
 
         MockTab[] tabList = new MockTab[] {mockTab0};
         mObserver.onFinishingMultipleTabClosure(Arrays.asList(tabList), /* canRestore= */ true);
@@ -471,12 +467,11 @@ public class HistoricalTabModelObserverUnitTest {
 
         final String title = "foo";
         @TabGroupColorId int color = TabGroupColorId.GREY;
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId, title, color, new MockTab[] {mockTab0, mockTab1, mockTab2});
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mTabModel.isTabGroupHiding(tabGroupId)).thenReturn(true);
         when(mTabModel.getLazyAllTabGroupIds(any(), anyBoolean()))
-                .thenReturn(
-                        LazyOneshotSupplier.fromValue(Set.of(TabGroupId.fromRawToken(tabGroupId))));
+                .thenReturn(LazyOneshotSupplier.fromValue(Set.of(tabGroupId)));
 
         MockTab[] tabList = new MockTab[] {mockTab0};
         mObserver.onFinishingMultipleTabClosure(Arrays.asList(tabList), /* canRestore= */ true);
@@ -510,13 +505,13 @@ public class HistoricalTabModelObserverUnitTest {
         final String groupTitle1 = "foo";
         @TabGroupColorId int groupColor1 = TabGroupColorId.GREY;
         MockTab[] groupTabs1 = new MockTab[] {mockTab3, mockTab5};
-        Token tabGroupId1 = new Token(3L, 4L);
+        TabGroupId tabGroupId1 = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(tabGroupId1, groupTitle1, groupColor1, groupTabs1);
 
         final String groupTitle2 = "Bar";
         @TabGroupColorId int groupColor2 = TabGroupColorId.BLUE;
         MockTab[] groupTabs2 = new MockTab[] {mockTab1, mockTab2};
-        Token tabGroupId2 = new Token(6L, 7L);
+        TabGroupId tabGroupId2 = TabGroupId.fromRawToken(new Token(6L, 7L));
         createGroup(tabGroupId2, groupTitle2, groupColor2, groupTabs2);
 
         Tab[] tabList = new Tab[] {mockTab0, mockTab2, mockTab3, mockTab4, mockTab1, mockTab5};
@@ -599,7 +594,7 @@ public class HistoricalTabModelObserverUnitTest {
     public void testUndoableBulkClosure_BuildsSnapshotWithGroupDataAndEntryId() {
         MockTab mockTab0 = createMockTab(10);
         MockTab mockTab1 = createMockTab(20);
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         createGroup(
                 tabGroupId,
                 /* title= */ "Group",
@@ -632,7 +627,7 @@ public class HistoricalTabModelObserverUnitTest {
         assertFalse(snapshot.tabs.get(0).wasSelected);
         assertEquals(1, snapshot.tabs.get(1).indexInGroup);
         assertTrue(snapshot.tabs.get(1).wasSelected);
-        assertNotNull(snapshot.groups.get(tabGroupId));
+        assertNotNull(snapshot.groups.get(tabGroupId.getToken()));
     }
 
     @Test
@@ -714,7 +709,7 @@ public class HistoricalTabModelObserverUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testUndoableHiddenGroupOnlyClosure_InvokesCallbackWithSyncId() {
-        Token tabGroupId = new Token(3L, 4L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         closeSyncedGroup(
                 tabGroupId,
                 /* syncId= */ "sync-hidden-1",
@@ -727,7 +722,7 @@ public class HistoricalTabModelObserverUnitTest {
         UndoClosureSnapshot snapshot = mSnapshotCaptor.getValue();
         assertEquals(HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID, snapshot.entryId);
         assertTrue(snapshot.hasReopenableHiddenGroups());
-        UndoClosureSnapshot.GroupData groupData = snapshot.groups.get(tabGroupId);
+        UndoClosureSnapshot.GroupData groupData = snapshot.groups.get(tabGroupId.getToken());
         assertNotNull(groupData);
         assertTrue(groupData.isHiding);
         assertFalse(groupData.survivesInModel);
@@ -738,7 +733,7 @@ public class HistoricalTabModelObserverUnitTest {
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testUndoableCollaborationGroupOnlyClosure_SkipsCallbackWhenNotHiding() {
         closeSyncedGroup(
-                new Token(3L, 4L),
+                TabGroupId.fromRawToken(new Token(3L, 4L)),
                 /* syncId= */ "sync-collab-1",
                 COLLABORATION_ID,
                 /* isHiding= */ false);
@@ -749,16 +744,17 @@ public class HistoricalTabModelObserverUnitTest {
     }
 
     private void closeSyncedGroup(
-            Token tabGroupId, String syncId, @Nullable String collaborationId, boolean isHiding) {
+            TabGroupId tabGroupId,
+            String syncId,
+            @Nullable String collaborationId,
+            boolean isHiding) {
         MockTab mockTab0 = createMockTab(10);
         createGroup(tabGroupId, "Group", TabGroupColorId.BLUE, new MockTab[] {mockTab0});
-        when(mTabModel.isTabGroupHiding(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(isHiding);
+        when(mTabModel.isTabGroupHiding(tabGroupId)).thenReturn(isHiding);
         when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
         mSavedTabGroup.syncId = syncId;
         mSavedTabGroup.collaborationId = collaborationId;
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(tabGroupId)))
                 .thenReturn(mSavedTabGroup);
         when(mTabModel.getLazyAllTabGroupIds(any(), eq(true)))
                 .thenReturn(LazyOneshotSupplier.fromValue(Collections.emptySet()));
@@ -786,22 +782,19 @@ public class HistoricalTabModelObserverUnitTest {
      * @param tabList List of tabs in group.
      */
     private void createGroup(
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             @Nullable String title,
             @TabGroupColorId int color,
             MockTab[] tabList) {
         assertThat(tabList).isNotEmpty();
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(Arrays.asList(tabList));
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(tabList.length);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId))).thenReturn(title);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId)))
-                .thenReturn(color);
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(Arrays.asList(tabList));
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(tabList.length);
+        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
+        when(mTabModel.getTabGroupTitle(tabGroupId)).thenReturn(title);
+        when(mTabModel.getTabGroupColorWithFallback(tabGroupId)).thenReturn(color);
         for (MockTab tab : tabList) {
-            tab.setTabGroupId(TabGroupId.fromOptionalToken(tabGroupId));
+            tab.setTabGroupId(tabGroupId);
             when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
         }
     }

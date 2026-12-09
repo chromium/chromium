@@ -4,11 +4,11 @@
 
 package org.chromium.chrome.browser.tab.tab_restore;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Collections;
 import java.util.List;
@@ -16,7 +16,7 @@ import java.util.List;
 /** Base class representing a historical entry. Can be used for either a group or single tab. */
 @NullMarked
 public class HistoricalEntry {
-    private final @Nullable Token mTabGroupId;
+    private final @Nullable TabGroupId mTabGroupId;
     private final @Nullable String mGroupTitle;
     private final @TabGroupColorId int mGroupColor;
     private final List<Tab> mTabs;
@@ -55,7 +55,7 @@ public class HistoricalEntry {
      *     none.
      */
     public HistoricalEntry(
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             @Nullable String groupTitle,
             @TabGroupColorId int groupColor,
             List<Tab> tabs,
@@ -74,7 +74,7 @@ public class HistoricalEntry {
     }
 
     /** Returns the tab group ID for the group this entry represents; null for single tabs. */
-    public @Nullable Token getTabGroupId() {
+    public @Nullable TabGroupId getTabGroupId() {
         return mTabGroupId;
     }
 

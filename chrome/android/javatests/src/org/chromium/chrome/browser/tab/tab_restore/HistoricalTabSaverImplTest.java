@@ -54,6 +54,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.TabRestoreServiceUtils;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -216,7 +217,7 @@ public class HistoricalTabSaverImplTest {
 
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(1L, 2L),
+                        TabGroupId.fromRawToken(new Token(1L, 2L)),
                         "Foo",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {tab0, tab1}),
@@ -255,7 +256,7 @@ public class HistoricalTabSaverImplTest {
 
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(3L, 4L),
+                        TabGroupId.fromRawToken(new Token(3L, 4L)),
                         "Foo",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {frozenTab0, frozenTab1}),
@@ -291,7 +292,7 @@ public class HistoricalTabSaverImplTest {
 
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(3L, 7L),
+                        TabGroupId.fromRawToken(new Token(3L, 7L)),
                         "Foo",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {frozenTab0, frozenTab1}),
@@ -317,7 +318,7 @@ public class HistoricalTabSaverImplTest {
 
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(3784L, 5498L),
+                        TabGroupId.fromRawToken(new Token(3784L, 5498L)),
                         null,
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {tab0, tab1}),
@@ -349,7 +350,7 @@ public class HistoricalTabSaverImplTest {
         expectedEntries.add(new HistoricalEntry(tab0));
         expectedEntries.add(
                 new HistoricalEntry(
-                        new Token(9L, 38490L),
+                        TabGroupId.fromRawToken(new Token(9L, 38490L)),
                         "baz",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {tab1, tab2}),
@@ -447,7 +448,7 @@ public class HistoricalTabSaverImplTest {
         window.add(new HistoricalEntry(tab0));
         window.add(
                 new HistoricalEntry(
-                        new Token(78493L, 4389L),
+                        TabGroupId.fromRawToken(new Token(78493L, 4389L)),
                         "baz",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {tab1, tab2}),
@@ -457,7 +458,7 @@ public class HistoricalTabSaverImplTest {
 
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(43L, 389L),
+                        TabGroupId.fromRawToken(new Token(43L, 389L)),
                         "group",
                         TabGroupColorId.BLUE,
                         Arrays.asList(new Tab[] {tab3, tab2}),

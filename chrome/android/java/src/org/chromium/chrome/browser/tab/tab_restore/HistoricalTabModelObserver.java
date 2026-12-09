@@ -214,11 +214,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
             groupTabs.add(tab);
             HistoricalEntry historicalGroup =
                     new HistoricalEntry(
-                            tabGroupId.getToken(),
-                            title,
-                            color,
-                            groupTabs,
-                            /* savedTabGroupSyncId= */ null);
+                            tabGroupId, title, color, groupTabs, /* savedTabGroupSyncId= */ null);
             entries.add(historicalGroup);
             tabGroupIdToGroup.put(tabGroupId, historicalGroup);
         }
@@ -242,7 +238,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
     }
 
     private boolean shouldSaveSeparateTabs(HistoricalEntry entry) {
-        @Nullable TabGroupId tabGroupId = TabGroupId.fromOptionalToken(entry.getTabGroupId());
+        @Nullable TabGroupId tabGroupId = entry.getTabGroupId();
         if (tabGroupId == null) return false;
 
         boolean groupExists = mTabModel.containsTabGroup(tabGroupId);

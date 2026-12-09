@@ -4,8 +4,8 @@
 
 package org.chromium.chrome.browser.recent_tabs;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +17,7 @@ import java.util.Map;
 public class RecentlyClosedBulkEvent extends SessionRecentlyClosedEntry
         implements TabGroupContainer {
     private final List<RecentlyClosedTab> mTabs = new ArrayList<>();
-    private final Map<Token, String> mTabGroupIdToTitle = new HashMap<>();
+    private final Map<TabGroupId, String> mTabGroupIdToTitle = new HashMap<>();
 
     /**
      * @param sessionId The Session ID of this entry.
@@ -34,7 +34,7 @@ public class RecentlyClosedBulkEvent extends SessionRecentlyClosedEntry
     }
 
     /** Returns a map of {@link RecentlyClosedTab#getTabGroupId()} to group titles. */
-    public Map<Token, String> getTabGroupIdToTitleMap() {
+    public Map<TabGroupId, String> getTabGroupIdToTitleMap() {
         return mTabGroupIdToTitle;
     }
 }

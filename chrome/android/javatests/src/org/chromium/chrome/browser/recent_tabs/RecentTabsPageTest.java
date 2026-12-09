@@ -88,6 +88,7 @@ import org.chromium.components.policy.test.annotations.Policies;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.mojom.WindowOpenDisposition;
@@ -314,7 +315,7 @@ public class RecentTabsPageTest {
         mPage = loadRecentTabsPage();
         // Set a recently closed group and confirm a view is rendered for it.
         final RecentlyClosedGroup group = new RecentlyClosedGroup(2, 0, "Group Title", COLOR_ID);
-        Token tabGroupId = new Token(27839L, 4789L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(27839L, 4789L));
         group.getTabs()
                 .add(
                         new RecentlyClosedTab(
@@ -383,7 +384,7 @@ public class RecentTabsPageTest {
         long time = getValidTimestampForEntry();
         // Set a recently closed group and confirm a view is rendered for it.
         final RecentlyClosedGroup group = new RecentlyClosedGroup(2, time, null, COLOR_ID);
-        Token tabGroupId = new Token(798L, 4389L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(798L, 4389L));
         group.getTabs()
                 .add(
                         new RecentlyClosedTab(
@@ -474,7 +475,7 @@ public class RecentTabsPageTest {
         long time = getValidTimestampForEntry();
         // Set a recently closed bulk event and confirm a view is rendered for it.
         final RecentlyClosedBulkEvent event = new RecentlyClosedBulkEvent(3, time);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         event.getTabGroupIdToTitleMap().put(tabGroupId, "Group 1 Title");
         event.getTabs()
                 .add(

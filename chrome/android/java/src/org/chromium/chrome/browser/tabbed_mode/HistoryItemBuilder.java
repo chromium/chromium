@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuRecentEntryItemProperties;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.components.sync_device_info.FormFactor;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -552,7 +553,7 @@ public class HistoryItemBuilder implements Destroyable {
                 AppMenuItemUtils.createIconSupplierForTab(
                         mContext,
                         tab.getUrl(),
-                        tab.getTabGroupId(),
+                        TabGroupId.toOptionalToken(tab.getTabGroupId()),
                         // Recently closed tabs are not tracked for incognito.
                         /* isOffTheRecord= */ false,
                         // No live Tab object is available to get a cached favicon.

@@ -13,7 +13,6 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/token_android.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
@@ -34,6 +33,7 @@
 #include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/web_contents.h"
 
@@ -62,16 +62,6 @@ std::vector<WebContentsStateByteBuffer> AllTabsWebContentsStateByteBuffer(
     web_contents_states.emplace_back(byte_buffers[i], saved_state_versions[i]);
   }
   return web_contents_states;
-}
-
-std::vector<std::optional<tab_groups::TabGroupId>> TokensToTabGroupIds(
-    base::span<const std::optional<base::Token>> tab_group_tokens) {
-  std::vector<std::optional<tab_groups::TabGroupId>> tab_group_ids;
-  tab_group_ids.reserve(tab_group_tokens.size());
-  for (const auto& token : tab_group_tokens) {
-    tab_group_ids.push_back(tab_groups::TabGroupId::FromOptionalToken(token));
-  }
-  return tab_group_ids;
 }
 
 std::optional<base::Uuid> StringToUuid(
@@ -179,11 +169,11 @@ std::optional<SessionID> CreateHistoricalGroup(
 
 std::optional<SessionID> CreateHistoricalBulkClosure(
     TabModel* model,
-    std::vector<std::optional<tab_groups::TabGroupId>> tab_group_ids,
+    const std::vector<tab_groups::TabGroupId>& tab_group_ids,
     std::vector<std::optional<base::Uuid>> saved_tab_group_ids,
     std::vector<std::u16string> group_titles,
     std::vector<int> group_colors,
-    std::vector<std::optional<tab_groups::TabGroupId>>
+    const std::vector<std::optional<tab_groups::TabGroupId>>&
         per_tab_optional_tab_group_ids,
     std::vector<TabAndroid*> tabs,
     std::vector<WebContentsStateByteBuffer> web_contents_state) {
@@ -211,8 +201,7 @@ std::optional<SessionID> CreateHistoricalBulkClosure(
       saved_tab_group_ids_map;
 
   for (size_t i = 0; i < tab_group_ids.size(); ++i) {
-    CHECK(tab_group_ids[i], base::NotFatalUntil::M161);
-    auto group_id = *tab_group_ids[i];
+    const tab_groups::TabGroupId& group_id = tab_group_ids[i];
 
     auto saved_tab_group_id = saved_tab_group_ids[i];
     if (saved_tab_group_id) {
@@ -321,7 +310,7 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalTab(
 
 static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalGroup(
     TabModel* model,
-    const base::Token& tab_group_id_token,
+    const tab_groups::TabGroupId& tab_group_id,
     const std::u16string& serialized_saved_tab_group_id,
     const std::u16string& title,
     int32_t jcolor,
@@ -330,8 +319,6 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalGroup(
     const std::vector<int32_t>& saved_state_versions) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalGroup");
   base::ElapsedTimer timer;
-  tab_groups::TabGroupId tab_group_id =
-      tab_groups::TabGroupId::FromRawToken(tab_group_id_token);
   std::optional<base::Uuid> saved_tab_group_id =
       StringToUuid(serialized_saved_tab_group_id);
   size_t tabs_android_count = tabs_android.size();
@@ -351,24 +338,19 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalGroup(
 
 static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalBulkClosure(
     TabModel* model,
-    const std::vector<std::optional<base::Token>>& tab_group_token_ids,
+    const std::vector<tab_groups::TabGroupId>& tab_group_ids,
     const std::vector<std::u16string>& serialized_saved_tab_group_ids,
     const std::vector<std::u16string>& group_titles,
     const std::vector<int>& group_colors,
-    const std::vector<std::optional<base::Token>>&
-        per_tab_optional_tab_group_token_ids,
+    const std::vector<std::optional<tab_groups::TabGroupId>>&
+        per_tab_optional_tab_group_ids,
     const std::vector<TabAndroid*>& tabs,
     const std::vector<ScopedJavaLocalRef<jobject>>& byte_buffers,
     const std::vector<int32_t>& saved_state_versions) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalBulkClosure");
   base::ElapsedTimer timer;
-  std::vector<std::optional<tab_groups::TabGroupId>> tab_group_ids =
-      TokensToTabGroupIds(tab_group_token_ids);
   std::vector<std::optional<base::Uuid>> saved_tab_group_ids =
       StringsToUuids(serialized_saved_tab_group_ids);
-  std::vector<std::optional<tab_groups::TabGroupId>>
-      per_tab_optional_tab_group_ids =
-          TokensToTabGroupIds(per_tab_optional_tab_group_token_ids);
   size_t tabs_android_count = tabs.size();
   CHECK_EQ(tabs_android_count, byte_buffers.size(), base::NotFatalUntil::M161);
   CHECK_EQ(tabs_android_count, saved_state_versions.size(),
@@ -377,9 +359,8 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalBulkClosure(
   std::vector<WebContentsStateByteBuffer> web_contents_states =
       AllTabsWebContentsStateByteBuffer(byte_buffers, saved_state_versions);
   int32_t session_id = ToJavaSessionId(CreateHistoricalBulkClosure(
-      model, std::move(tab_group_ids), std::move(saved_tab_group_ids),
-      std::move(group_titles), std::move(group_colors),
-      std::move(per_tab_optional_tab_group_ids), tabs,
+      model, tab_group_ids, std::move(saved_tab_group_ids), group_titles,
+      group_colors, per_tab_optional_tab_group_ids, tabs,
       std::move(web_contents_states)));
   base::UmaHistogramMicrosecondsTimes(
       "Tabs.HistoricalTabSaver.SaveDuration.Bulk", timer.Elapsed());

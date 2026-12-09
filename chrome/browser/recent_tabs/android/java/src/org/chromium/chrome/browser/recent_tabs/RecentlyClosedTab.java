@@ -7,9 +7,9 @@ package org.chromium.chrome.browser.recent_tabs;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 /** Represents a recently closed tab from TabRestoreService. */
@@ -17,7 +17,7 @@ import org.chromium.url.GURL;
 public class RecentlyClosedTab extends SessionRecentlyClosedEntry {
     private final String mTitle;
     private final GURL mUrl;
-    private final @Nullable Token mTabGroupId;
+    private final @Nullable TabGroupId mTabGroupId;
 
     /**
      * @param sessionId The unique ID in the tab restore service for the entry.
@@ -32,7 +32,7 @@ public class RecentlyClosedTab extends SessionRecentlyClosedEntry {
             long timestamp,
             @JniType("std::u16string") String title,
             @JniType("GURL") GURL url,
-            @JniType("std::optional<base::Token>") @Nullable Token tabGroupId) {
+            @JniType("std::optional<tab_groups::TabGroupId>") @Nullable TabGroupId tabGroupId) {
         super(sessionId, timestamp);
         mTitle = title;
         mUrl = url;
@@ -53,7 +53,7 @@ public class RecentlyClosedTab extends SessionRecentlyClosedEntry {
      * Returns the tab group ID of the tab or null if the tab is not part of tab group. Useful when
      * displaying groups from a {@link RecentlyClosedBulkEvent}.
      */
-    public @Nullable Token getTabGroupId() {
+    public @Nullable TabGroupId getTabGroupId() {
         return mTabGroupId;
     }
 }

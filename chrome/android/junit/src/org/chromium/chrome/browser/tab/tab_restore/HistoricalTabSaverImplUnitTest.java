@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
@@ -93,7 +94,7 @@ public class HistoricalTabSaverImplUnitTest {
     public void testCreateHistoricalGroup_Empty() {
         HistoricalEntry group =
                 new HistoricalEntry(
-                        new Token(1L, 2L),
+                        TabGroupId.fromRawToken(new Token(1L, 2L)),
                         "Foo",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[0]),
@@ -192,7 +193,7 @@ public class HistoricalTabSaverImplUnitTest {
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1);
-        Token tabGroupId = new Token(728L, 324789L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(728L, 324789L));
         HistoricalEntry group =
                 new HistoricalEntry(
                         tabGroupId,
@@ -228,7 +229,7 @@ public class HistoricalTabSaverImplUnitTest {
         Tab tab1 = createMockTab(1, mProfile);
 
         List<Tab> tabList = List.of(tab0, tab1);
-        Token tabGroupId = new Token(728L, 324789L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(728L, 324789L));
         String syncId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
         HistoricalEntry group =
                 new HistoricalEntry(tabGroupId, "Foo", TabGroupColorId.GREY, tabList, syncId);
@@ -261,7 +262,7 @@ public class HistoricalTabSaverImplUnitTest {
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         HistoricalEntry group =
                 new HistoricalEntry(
                         tabGroupId,
@@ -293,7 +294,7 @@ public class HistoricalTabSaverImplUnitTest {
     public void testCreateHistoricalGroup_FromSingleTabGroup() {
         Tab tab = createMockTab(0, mProfile);
 
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         HistoricalEntry group =
                 new HistoricalEntry(
                         tabGroupId,
@@ -329,7 +330,7 @@ public class HistoricalTabSaverImplUnitTest {
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1, tab2);
-        Token tabGroupId = new Token(4L, 5L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(4L, 5L));
         HistoricalEntry group =
                 new HistoricalEntry(
                         tabGroupId,
@@ -364,7 +365,7 @@ public class HistoricalTabSaverImplUnitTest {
         Tab tab2 = createMockTab(2, mProfile);
 
         List<Tab> tabList = List.of(tab0, tab1, tab2);
-        Token tabGroupId = new Token(4L, 5L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(4L, 5L));
         String syncId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
         HistoricalEntry group =
                 new HistoricalEntry(tabGroupId, "Foo", TabGroupColorId.GREY, tabList, syncId);
@@ -394,7 +395,7 @@ public class HistoricalTabSaverImplUnitTest {
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab0, tab0);
-        Token tabGroupId = new Token(4L, 5L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(4L, 5L));
         HistoricalEntry group =
                 new HistoricalEntry(
                         tabGroupId,
@@ -444,11 +445,11 @@ public class HistoricalTabSaverImplUnitTest {
         verify(mHistoricalTabSaverJni)
                 .createHistoricalBulkClosure(
                         eq(mTabModel),
-                        eq(new ArrayList<Token>()),
+                        eq(new ArrayList<TabGroupId>()),
                         eq(new ArrayList<String>()),
                         eq(new ArrayList<String>()),
                         eq(new int[0]),
-                        eq(Arrays.asList(new Token[] {null, null, null})),
+                        eq(Arrays.asList(new TabGroupId[] {null, null, null})),
                         eq(List.of(tab1, tab2, tab2)),
                         eq(buffers),
                         eq(versions));
@@ -483,12 +484,12 @@ public class HistoricalTabSaverImplUnitTest {
         entries.add(new HistoricalEntry(tab1));
         entries.add(
                 new HistoricalEntry(
-                        new Token(27839L, 4789L),
+                        TabGroupId.fromRawToken(new Token(27839L, 4789L)),
                         "Incognito",
                         TabGroupColorId.GREY,
                         Arrays.asList(new Tab[] {tab2, tab3}),
                         /* savedTabGroupSyncId= */ null));
-        Token tabGroupId1 = new Token(789L, 3289L);
+        TabGroupId tabGroupId1 = TabGroupId.fromRawToken(new Token(789L, 3289L));
         entries.add(
                 new HistoricalEntry(
                         tabGroupId1,
@@ -497,7 +498,7 @@ public class HistoricalTabSaverImplUnitTest {
                         Arrays.asList(new Tab[] {tab4, tab5, tab6}),
                         /* savedTabGroupSyncId= */ null));
         entries.add(new HistoricalEntry(tab7));
-        Token tabGroupId2 = new Token(347389L, 47893L);
+        TabGroupId tabGroupId2 = TabGroupId.fromRawToken(new Token(347389L, 47893L));
         entries.add(
                 new HistoricalEntry(
                         tabGroupId2,
@@ -505,7 +506,7 @@ public class HistoricalTabSaverImplUnitTest {
                         TabGroupColorId.BLUE,
                         Arrays.asList(new Tab[] {tab8, tab9}),
                         /* savedTabGroupSyncId= */ null));
-        Token tabGroupId3 = new Token(289L, 7489L);
+        TabGroupId tabGroupId3 = TabGroupId.fromRawToken(new Token(289L, 7489L));
         entries.add(
                 new HistoricalEntry(
                         tabGroupId3,
@@ -516,13 +517,13 @@ public class HistoricalTabSaverImplUnitTest {
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalBulkClosure(entries);
         assertEquals(33, entryId);
 
-        List<Token> tabGroupIds = List.of(tabGroupId1, tabGroupId2, tabGroupId3);
+        List<TabGroupId> tabGroupIds = List.of(tabGroupId1, tabGroupId2, tabGroupId3);
         List<String> groupTitles = List.of("Group 1", "Group 2", "Group 3");
         int[] groupColors =
                 new int[] {TabGroupColorId.GREY, TabGroupColorId.BLUE, TabGroupColorId.RED};
-        List<Token> perTabTabGroupIds =
+        List<TabGroupId> perTabTabGroupIds =
                 Arrays.asList(
-                        new Token[] {
+                        new TabGroupId[] {
                             null,
                             tabGroupId1,
                             tabGroupId1,
@@ -567,7 +568,7 @@ public class HistoricalTabSaverImplUnitTest {
         String syncId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
         List<HistoricalEntry> entries = new ArrayList<>();
         entries.add(new HistoricalEntry(tab0));
-        Token tabGroupId1 = new Token(123L, 456L);
+        TabGroupId tabGroupId1 = TabGroupId.fromRawToken(new Token(123L, 456L));
         entries.add(
                 new HistoricalEntry(
                         tabGroupId1,
@@ -575,7 +576,7 @@ public class HistoricalTabSaverImplUnitTest {
                         TabGroupColorId.GREY,
                         List.of(tab1, tab2, tab3),
                         syncId));
-        Token tabGroupId2 = new Token(789L, 1011L);
+        TabGroupId tabGroupId2 = TabGroupId.fromRawToken(new Token(789L, 1011L));
         entries.add(
                 new HistoricalEntry(
                         tabGroupId2,
@@ -586,14 +587,16 @@ public class HistoricalTabSaverImplUnitTest {
         int entryId = mHistoricalTabSaver.createHistoricalBulkClosure(entries);
         assertEquals(33, entryId);
 
-        List<Token> tabGroupIds = List.of(tabGroupId1, tabGroupId2);
+        List<TabGroupId> tabGroupIds = List.of(tabGroupId1, tabGroupId2);
         // One element per group; single tabs do not contribute and a null sync ID maps to "".
         List<String> savedTabGroupIds = List.of(syncId, "");
         List<String> groupTitles = List.of("Group 1", "Group 2");
         int[] groupColors = new int[] {TabGroupColorId.GREY, TabGroupColorId.BLUE};
-        List<Token> perTabTabGroupIds =
+        List<TabGroupId> perTabTabGroupIds =
                 Arrays.asList(
-                        new Token[] {null, tabGroupId1, tabGroupId1, tabGroupId2, tabGroupId2});
+                        new TabGroupId[] {
+                            null, tabGroupId1, tabGroupId1, tabGroupId2, tabGroupId2
+                        });
         List<Tab> tabs = List.of(tab0, tab1, tab3, tab4, tab5);
 
         byte[] bytes = new byte[0];
