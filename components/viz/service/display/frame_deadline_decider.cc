@@ -227,6 +227,17 @@ void FrameDeadlineDecider::OnDisplayInvisible() {
   low_latency_cap_has_active_surface_ = false;
 }
 
+bool FrameDeadlineDecider::ShouldPreferLowLatency(
+    base::TimeTicks frame_time,
+    bool is_handling_interaction,
+    bool prefers_low_latency,
+    bool has_active_low_latency_surface) const {
+  return ComputeLowLatencyHoldDraws(frame_time, is_handling_interaction,
+                                    prefers_low_latency,
+                                    has_active_low_latency_surface)
+      .has_value();
+}
+
 void FrameDeadlineDecider::SetTickClockForTesting(
     const base::TickClock* tick_clock) {
   tick_clock_ = tick_clock ? tick_clock : base::DefaultTickClock::GetInstance();

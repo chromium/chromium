@@ -4,6 +4,8 @@
 
 #include "components/viz/service/display/display_scheduler.h"
 
+#include <cstdint>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -22,6 +24,7 @@
 #include <android/api-level.h>
 #endif
 #include "cc/test/scheduler_test_common.h"
+#include "components/viz/common/constants.h"
 #include "components/viz/common/display/display_scheduler_draw_result.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
@@ -74,8 +77,21 @@ class TestDisplayDamageTracker : public DisplayDamageTracker {
   void SetRootFrameMissingForTest(bool missing) {
     SetRootFrameMissing(missing);
   }
+  void SetLowLatencyDamageForTest(bool has_damage) {
+    low_latency_has_damage_ = has_damage;
+  }
+  void SetActiveLowLatencySurfaceForTest(bool has_active) {
+    has_active_low_latency_surface_ = has_active;
+  }
 
   // DisplayDamageTracker overrides
+  bool HasDamageForLowLatency() const override {
+    return low_latency_has_damage_;
+  }
+  bool HasActiveLowLatencySurface() const override {
+    return has_active_low_latency_surface_;
+  }
+  void ClearLowLatencyDamage() override { low_latency_has_damage_ = false; }
   bool SurfaceHasUnackedFrame(const SurfaceId& surface_id) const override {
     return undrawn_surfaces_.contains(surface_id);
   }
@@ -87,6 +103,8 @@ class TestDisplayDamageTracker : public DisplayDamageTracker {
 
  private:
   std::set<SurfaceId> undrawn_surfaces_;
+  bool low_latency_has_damage_ = false;
+  bool has_active_low_latency_surface_ = false;
 };
 
 class FakeDisplaySchedulerClient : public DisplaySchedulerClient {
@@ -1454,7 +1472,6 @@ TEST_F(DisplaySchedulerMultipleSwapsperVsyncTest,
 
   BeginFrameArgs bf2_args = last_begin_frame_args_;
 
-
   // --- VSYNC 3 ---
   // Send BF3.
   AdvanceTimeAndBeginFrameForTest({root_surface_id}, CreatePossibleDeadlines());
@@ -2179,6 +2196,321 @@ TEST_F(DisplaySchedulerTest, AdpfRestoreExcludedRendererMainOnWakeUp) {
   EXPECT_EQ(factory.last_session()->current_threads(),
             base::flat_set<base::PlatformThreadId>({kAnimTid}));
   EXPECT_EQ(factory.last_session()->set_threads_count(), 3);
+}
+
+TEST_F(DisplaySchedulerTest,
+       LowLatencyMetadata_PicksEarlySlotAndHoldsRefreshRateSwapLimit) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kUseAndroidCustomFrameDeadlines,
+      {{"enable_navigation_low_latency", "true"},
+       {"presentation_offset", "0"}});
+  SurfaceId root_surface_id(
+      kArbitraryFrameSinkId,
+      LocalSurfaceId(1, base::UnguessableToken::Create()));
+  damage_tracker_->SetNewRootSurface(root_surface_id);
+  auto custom_scheduler = CreateCustomDeadlineScheduler();
+  auto swap_notifier = client_.NotifySwapsTo(custom_scheduler.get());
+  client_.SetCurrentAllocatedBuffers(3);
+  custom_scheduler->DidSwapBuffers();
+  custom_scheduler->DidSwapBuffers();
+  constexpr base::TimeDelta k120HzInterval = base::Microseconds(8333);
+  auto make_bf = [&](base::TimeTicks t, int64_t base_id) {
+    BeginFrameArgs bf =
+        fake_begin_frame_source_.CreateBeginFrameArgsWithGenerator(
+            t, t + k120HzInterval, k120HzInterval);
+    bf.possible_deadlines = PossibleDeadlines(
+        /*os_preferred_index=*/1,
+        {PossibleDeadline(base_id, base::Microseconds(10),
+                          base::Milliseconds(8)),
+         PossibleDeadline(base_id + 1, base::Milliseconds(8),
+                          base::Milliseconds(16)),
+         PossibleDeadline(base_id + 2, base::Milliseconds(16),
+                          base::Milliseconds(24)),
+         PossibleDeadline(base_id + 3, base::Milliseconds(24),
+                          base::Milliseconds(32))});
+    return bf;
+  };
+  damage_tracker_->SetLowLatencyDamageForTest(/*has_damage=*/true);
+  BeginFrameArgs bf1 = make_bf(now_src().NowTicks(), 100);
+  custom_scheduler->OnDisplayDamaged(root_surface_id, BeginFrameId());
+  custom_scheduler->OnBeginFrameForScheduling(bf1);
+  damage_tracker_->SurfaceDamagedForTest(
+      root_surface_id, BeginFrameAck(bf1, /*has_damage=*/true),
+      /*display_damaged=*/true);
+
+  custom_scheduler->BeginFrameDeadlineForTest();
+  const int draw_count_bf1 = client_.draw_and_swap_count();
+  const std::optional<int64_t> vsync_id_bf1 =
+      client_.last_params().choreographer_vsync_id;
+  const int max_swaps_bf1 = client_.last_params().max_pending_swaps;
+  const bool cleared_after_draw = !damage_tracker_->HasDamageForLowLatency();
+  // RequestCallbackOnGpuAvailable() returns false on the first call when
+  // is_gpu_busy_ is true and true on the second; two false returns verify
+  // DidSwapBuffers() did not mark the GPU busy during the low-latency swap.
+  const bool gpu_busy_probe_1 =
+      fake_begin_frame_source_.RequestCallbackOnGpuAvailable();
+  const bool gpu_busy_probe_2 =
+      fake_begin_frame_source_.RequestCallbackOnGpuAvailable();
+  auto draw_non_low_latency = [&](int64_t base_id) {
+    now_src().Advance(k120HzInterval);
+    custom_scheduler->DidReceiveSwapBuffersAck();
+    BeginFrameArgs bf = make_bf(now_src().NowTicks(), base_id);
+    custom_scheduler->OnDisplayDamaged(root_surface_id, BeginFrameId());
+    custom_scheduler->OnBeginFrameForScheduling(bf);
+    damage_tracker_->SurfaceDamagedForTest(
+        root_surface_id, BeginFrameAck(bf, /*has_damage=*/true),
+        /*display_damaged=*/true);
+    custom_scheduler->BeginFrameDeadlineForTest();
+  };
+  // Two non-low-latency draws hold via hysteresis before returning to buffered
+  // selection on bf4. Ack one extra pending swap so buffered mode
+  // (`current_allocated_buffers - 1 == 2`) is not swap-throttled on exit.
+  draw_non_low_latency(200);
+  const std::optional<int64_t> vsync_id_bf2 =
+      client_.last_params().choreographer_vsync_id;
+  draw_non_low_latency(300);
+  const std::optional<int64_t> vsync_id_bf3 =
+      client_.last_params().choreographer_vsync_id;
+  custom_scheduler->DidReceiveSwapBuffersAck();
+  draw_non_low_latency(400);
+
+  EXPECT_EQ(draw_count_bf1, 1);
+  EXPECT_EQ(vsync_id_bf1, 101);
+  EXPECT_EQ(max_swaps_bf1, 4);
+  EXPECT_TRUE(cleared_after_draw);
+  EXPECT_FALSE(gpu_busy_probe_1);
+  EXPECT_FALSE(gpu_busy_probe_2);
+  EXPECT_EQ(vsync_id_bf2, 201);
+  EXPECT_EQ(vsync_id_bf3, 301);
+  EXPECT_EQ(client_.draw_and_swap_count(), 4);
+  EXPECT_EQ(client_.last_params().choreographer_vsync_id, 403);
+}
+
+TEST_F(DisplaySchedulerTest,
+       LowLatencyMetadata_LateSwapUsesLowLatencyDeadline) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{features::kAllowMultipleSwapsPerVsync, {}},
+       {features::kUseAndroidCustomFrameDeadlines,
+        {{"enable_navigation_low_latency", "true"},
+         {"presentation_offset", "0"}}}},
+      {});
+  auto custom_scheduler = CreateCustomDeadlineScheduler();
+  auto swap_notifier = client_.NotifySwapsTo(custom_scheduler.get());
+  SurfaceId root_surface_id(
+      kArbitraryFrameSinkId,
+      LocalSurfaceId(1, base::UnguessableToken::Create()));
+  damage_tracker_->SetNewRootSurface(root_surface_id);
+  client_.SetCurrentAllocatedBuffers(3);
+  constexpr base::TimeDelta k120HzInterval = base::Microseconds(8333);
+  auto make_bf = [&](base::TimeTicks t, int64_t base_id) {
+    BeginFrameArgs bf =
+        fake_begin_frame_source_.CreateBeginFrameArgsWithGenerator(
+            t, t + k120HzInterval, k120HzInterval);
+    bf.possible_deadlines = PossibleDeadlines(
+        /*os_preferred_index=*/1,
+        {PossibleDeadline(base_id, base::Microseconds(10),
+                          base::Milliseconds(8)),
+         PossibleDeadline(base_id + 1, base::Milliseconds(8),
+                          base::Milliseconds(16)),
+         PossibleDeadline(base_id + 2, base::Milliseconds(16),
+                          base::Milliseconds(24)),
+         PossibleDeadline(base_id + 3, base::Milliseconds(24),
+                          base::Milliseconds(32))});
+    return bf;
+  };
+  // Draw an initial root-surface frame so `custom_scheduler` stays observing
+  // BeginFrames with `needs_draw_ == false` for the idle `bf1` below.
+  BeginFrameArgs bf0 = make_bf(now_src().NowTicks(), 0);
+  custom_scheduler->OnBeginFrameForScheduling(bf0);
+  custom_scheduler->BeginFrameDeadlineForTest();
+  ASSERT_EQ(client_.draw_and_swap_count(), 1);
+  custom_scheduler->DidReceiveSwapBuffersAck();
+  now_src().Advance(base::Seconds(1));
+  BeginFrameArgs bf1 = make_bf(now_src().NowTicks(), 100);
+  custom_scheduler->OnBeginFrameForScheduling(bf1);
+  custom_scheduler->BeginFrameDeadlineForTest();
+  ASSERT_EQ(client_.last_result(), DisplaySchedulerDrawResult::kMayDrawLate);
+
+  // At +6ms, the low-latency 8ms latch cannot be met with ~2.78ms draw time, so
+  // late low-latency damage skips drawing while preserving late-draw
+  // eligibility for interaction damage arriving later in the same VSync.
+  now_src().Advance(base::Milliseconds(6));
+  damage_tracker_->SetLowLatencyDamageForTest(/*has_damage=*/true);
+  damage_tracker_->SurfaceDamagedForTest(
+      root_surface_id, BeginFrameAck(bf1, /*has_damage=*/true),
+      /*display_damaged=*/true);
+  custom_scheduler->ForceSwapForPreviousFrameIfScheduled();
+  const int draws_after_too_late_low_latency = client_.draw_and_swap_count();
+  damage_tracker_->SurfaceDamagedForTest(
+      root_surface_id, BeginFrameAck(bf1, /*has_damage=*/true),
+      /*display_damaged=*/true, /*is_handling_interaction=*/true);
+  custom_scheduler->ForceSwapForPreviousFrameIfScheduled();
+  const int draws_after_late_interaction = client_.draw_and_swap_count();
+  const DisplaySchedulerDrawResult interaction_result = client_.last_result();
+  custom_scheduler->DidReceiveSwapBuffersAck();
+  // Advance past the 3s interaction grace period and start a fresh frame where
+  // late low-latency damage arrives early enough (+3ms + ~2.78ms < 8ms) to draw
+  // late on the early latch slot.
+  now_src().Advance(base::Seconds(4));
+  BeginFrameArgs bf2 = make_bf(now_src().NowTicks(), 200);
+  custom_scheduler->OnBeginFrameForScheduling(bf2);
+  custom_scheduler->BeginFrameDeadlineForTest();
+  ASSERT_EQ(client_.last_result(), DisplaySchedulerDrawResult::kMayDrawLate);
+  now_src().Advance(base::Milliseconds(3));
+  damage_tracker_->SetLowLatencyDamageForTest(/*has_damage=*/true);
+  damage_tracker_->SurfaceDamagedForTest(
+      root_surface_id, BeginFrameAck(bf2, /*has_damage=*/true),
+      /*display_damaged=*/true);
+  custom_scheduler->ForceSwapForPreviousFrameIfScheduled();
+
+  EXPECT_EQ(draws_after_too_late_low_latency, 1);
+  EXPECT_EQ(draws_after_late_interaction, 2);
+  EXPECT_EQ(interaction_result, DisplaySchedulerDrawResult::kDrawnLate);
+  EXPECT_EQ(client_.draw_and_swap_count(), 3);
+  EXPECT_EQ(client_.last_result(), DisplaySchedulerDrawResult::kDrawnLate);
+  EXPECT_EQ(client_.last_params().choreographer_vsync_id, 201);
+}
+
+TEST_F(DisplaySchedulerTest, LowLatencyMetadata_SetVisibleFalseClearsDamage) {
+  auto custom_scheduler = CreateCustomDeadlineScheduler();
+  damage_tracker_->SetLowLatencyDamageForTest(/*has_damage=*/true);
+  ASSERT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  custom_scheduler->SetVisible(false);
+
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+}
+
+TEST_F(DisplaySchedulerTest,
+       LowLatencyMetadata_CapNotResetWhileActiveSurfacePrefersLowLatency) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kUseAndroidCustomFrameDeadlines,
+      {{"enable_navigation_low_latency", "true"},
+       {"presentation_offset", "0"}});
+  SurfaceId root_surface_id(
+      kArbitraryFrameSinkId,
+      LocalSurfaceId(1, base::UnguessableToken::Create()));
+  damage_tracker_->SetNewRootSurface(root_surface_id);
+  auto custom_scheduler = CreateCustomDeadlineScheduler();
+  auto swap_notifier = client_.NotifySwapsTo(custom_scheduler.get());
+  client_.SetCurrentAllocatedBuffers(3);
+  constexpr base::TimeDelta k120HzInterval = base::Microseconds(8333);
+  auto draw_frame = [&](int64_t base_id, bool has_damage,
+                        bool has_active_surface) {
+    damage_tracker_->SetLowLatencyDamageForTest(has_damage);
+    damage_tracker_->SetActiveLowLatencySurfaceForTest(has_active_surface);
+    const base::TimeTicks t = now_src().NowTicks();
+    BeginFrameArgs bf =
+        fake_begin_frame_source_.CreateBeginFrameArgsWithGenerator(
+            t, t + k120HzInterval, k120HzInterval);
+    bf.possible_deadlines = PossibleDeadlines(
+        /*os_preferred_index=*/1,
+        {PossibleDeadline(base_id, base::Microseconds(10),
+                          base::Milliseconds(8)),
+         PossibleDeadline(base_id + 1, base::Milliseconds(8),
+                          base::Milliseconds(16)),
+         PossibleDeadline(base_id + 2, base::Milliseconds(16),
+                          base::Milliseconds(24)),
+         PossibleDeadline(base_id + 3, base::Milliseconds(24),
+                          base::Milliseconds(32))});
+    custom_scheduler->OnDisplayDamaged(root_surface_id, BeginFrameId());
+    custom_scheduler->OnBeginFrameForScheduling(bf);
+    damage_tracker_->SurfaceDamagedForTest(
+        root_surface_id, BeginFrameAck(bf, /*has_damage=*/true),
+        /*display_damaged=*/true);
+    custom_scheduler->BeginFrameDeadlineForTest();
+    custom_scheduler->DidReceiveSwapBuffersAck();
+    return client_.last_params().choreographer_vsync_id;
+  };
+  for (int i = 0; i < 5; ++i) {
+    ASSERT_EQ(draw_frame(100 + i * 10, /*has_damage=*/true,
+                         /*has_active_surface=*/true),
+              100 + i * 10 + 1);
+    now_src().Advance(kAndroidCustomFrameDeadlineNavigationMaxHoldDuration / 5);
+  }
+
+  const std::optional<int64_t> at_cap_vsync_id =
+      draw_frame(200, /*has_damage=*/true, /*has_active_surface=*/true);
+  now_src().Advance(k120HzInterval);
+  const std::optional<int64_t> unrelated_draw_vsync_id =
+      draw_frame(300, /*has_damage=*/false, /*has_active_surface=*/true);
+  now_src().Advance(5 * k120HzInterval);
+  const std::optional<int64_t> stuck_client_vsync_id =
+      draw_frame(400, /*has_damage=*/true, /*has_active_surface=*/true);
+  now_src().Advance(5 * k120HzInterval);
+  const std::optional<int64_t> all_cleared_vsync_id =
+      draw_frame(500, /*has_damage=*/false, /*has_active_surface=*/false);
+  now_src().Advance(5 * k120HzInterval);
+  const std::optional<int64_t> rearmed_vsync_id =
+      draw_frame(600, /*has_damage=*/true, /*has_active_surface=*/true);
+
+  EXPECT_EQ(at_cap_vsync_id, 203);
+  EXPECT_EQ(unrelated_draw_vsync_id, 303);
+  EXPECT_EQ(stuck_client_vsync_id, 403);
+  EXPECT_EQ(all_cleared_vsync_id, 503);
+  EXPECT_EQ(rearmed_vsync_id, 601);
+}
+
+TEST_F(DisplaySchedulerTest,
+       LowLatencyMetadata_RootDrawResetsTrippedChildSurfaceCap) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kUseAndroidCustomFrameDeadlines,
+      {{"enable_navigation_low_latency", "true"},
+       {"presentation_offset", "0"}});
+  SurfaceId root_surface_id(
+      kArbitraryFrameSinkId,
+      LocalSurfaceId(1, base::UnguessableToken::Create()));
+  damage_tracker_->SetNewRootSurface(root_surface_id);
+  auto custom_scheduler = CreateCustomDeadlineScheduler();
+  auto swap_notifier = client_.NotifySwapsTo(custom_scheduler.get());
+  client_.SetCurrentAllocatedBuffers(3);
+  constexpr base::TimeDelta k120HzInterval = base::Microseconds(8333);
+  auto draw_frame = [&](int64_t base_id, bool has_damage,
+                        bool has_active_surface) {
+    damage_tracker_->SetLowLatencyDamageForTest(has_damage);
+    damage_tracker_->SetActiveLowLatencySurfaceForTest(has_active_surface);
+    const base::TimeTicks t = now_src().NowTicks();
+    BeginFrameArgs bf =
+        fake_begin_frame_source_.CreateBeginFrameArgsWithGenerator(
+            t, t + k120HzInterval, k120HzInterval);
+    bf.possible_deadlines = PossibleDeadlines(
+        /*os_preferred_index=*/1,
+        {PossibleDeadline(base_id, base::Microseconds(10),
+                          base::Milliseconds(8)),
+         PossibleDeadline(base_id + 1, base::Milliseconds(8),
+                          base::Milliseconds(16)),
+         PossibleDeadline(base_id + 2, base::Milliseconds(16),
+                          base::Milliseconds(24)),
+         PossibleDeadline(base_id + 3, base::Milliseconds(24),
+                          base::Milliseconds(32))});
+    custom_scheduler->OnDisplayDamaged(root_surface_id, BeginFrameId());
+    custom_scheduler->OnBeginFrameForScheduling(bf);
+    damage_tracker_->SurfaceDamagedForTest(
+        root_surface_id, BeginFrameAck(bf, /*has_damage=*/true),
+        /*display_damaged=*/true);
+    custom_scheduler->BeginFrameDeadlineForTest();
+    custom_scheduler->DidReceiveSwapBuffersAck();
+    return client_.last_params().choreographer_vsync_id;
+  };
+  for (int i = 0; i < 5; ++i) {
+    ASSERT_EQ(draw_frame(100 + i * 10, /*has_damage=*/true,
+                         /*has_active_surface=*/true),
+              100 + i * 10 + 1);
+    now_src().Advance(kAndroidCustomFrameDeadlineNavigationMaxHoldDuration / 5);
+  }
+
+  const std::optional<int64_t> at_cap_vsync_id =
+      draw_frame(200, /*has_damage=*/true, /*has_active_surface=*/true);
+  now_src().Advance(5 * k120HzInterval);
+  const std::optional<int64_t> root_after_clear_vsync_id =
+      draw_frame(300, /*has_damage=*/true, /*has_active_surface=*/false);
+
+  EXPECT_EQ(at_cap_vsync_id, 203);
+  EXPECT_EQ(root_after_clear_vsync_id, 301);
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)

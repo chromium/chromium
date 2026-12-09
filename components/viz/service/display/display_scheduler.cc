@@ -147,6 +147,9 @@ void DisplayScheduler::SetVisible(bool visible) {
   if (!visible_) {
     last_undrawn_begin_frame_args_ = std::nullopt;
     swap_for_previous_frame_task_.Cancel();
+    if (damage_tracker_) {
+      damage_tracker_->ClearLowLatencyDamage();
+    }
     decider_.OnDisplayInvisible();
   }
   // If going invisible, we'll stop observing begin frames once we try
@@ -339,38 +342,16 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
   DrawAndSwapParams params;
   params.begin_frame_args = begin_frame_args;
   params.expected_display_time = current_frame_display_time(begin_frame_args);
-  params.max_pending_swaps = MaxPendingSwaps(begin_frame_args);
-  struct PendingDeadlineCommit {
-    FrameDeadlineDecider::QueryResult query;
-    int max_allowed_buffers = 0;
-    bool is_handling_interaction = false;
-  };
   std::optional<PendingDeadlineCommit> pending_deadline_commit;
   if (!begin_frame_args.possible_deadlines.empty()) {
-    const auto& deadlines = begin_frame_args.possible_deadlines;
-    auto earliest_input_time =
-        damage_tracker_
-            ? damage_tracker_->GetEarliestInputGenerationTimeOfDamagedSurfaces()
-            : std::nullopt;
-    const bool is_handling_interaction =
-        damage_tracker_ ? damage_tracker_->HasDamageDueToInteraction() : false;
-    const int max_allowed_buffers =
-        GetMaxAllowedBuffers(begin_frame_args.interval);
-    const FrameDeadlineDecider::QueryResult query = decider_.QueryDeadline(
-        deadlines, begin_frame_args.interval, max_allowed_buffers,
-        begin_frame_args.frame_time, earliest_input_time,
-        is_handling_interaction, /*prefers_low_latency=*/false,
-        /*has_active_low_latency_surface=*/false);
+    pending_deadline_commit = QueryDeadlineForFrame(begin_frame_args);
     const auto& selected_deadline =
-        deadlines.GetDeadlineByIndex(query.deadline_index);
-    pending_deadline_commit = PendingDeadlineCommit{
-        .query = query,
-        .max_allowed_buffers = max_allowed_buffers,
-        .is_handling_interaction = is_handling_interaction,
-    };
+        begin_frame_args.possible_deadlines.GetDeadlineByIndex(
+            pending_deadline_commit->query.deadline_index);
     params.choreographer_vsync_id = selected_deadline.vsync_id;
     params.selected_deadline = selected_deadline;
-    if (!use_platform_preferred_deadlines_) {
+    if (!use_platform_preferred_deadlines_ &&
+        !pending_deadline_commit->query.is_low_latency_selection()) {
       int max_pending_swaps_for_refresh_rate =
           MaxPendingSwapsForRefreshRate(begin_frame_args.interval);
       int current_allocated_buffers =
@@ -381,7 +362,13 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
           std::clamp(MaxPendingSwapsForDeadline(*params.selected_deadline,
                                                 begin_frame_args.interval),
                      1, max_allowed_swaps);
+    } else {
+      params.max_pending_swaps = MaxPendingSwaps(
+          begin_frame_args,
+          pending_deadline_commit->query.is_low_latency_selection());
     }
+  } else {
+    params.max_pending_swaps = MaxPendingSwaps(begin_frame_args);
   }
 
   const int pending_swaps_before = pending_swaps_;
@@ -396,14 +383,17 @@ bool DisplayScheduler::DrawAndSwap(const BeginFrameArgs& begin_frame_args) {
   // whereas real async swaps leave `pending_swaps_` incremented until ack.
   if (pending_swaps_ > pending_swaps_before &&
       pending_deadline_commit.has_value()) {
-    decider_.CommitDeadline(begin_frame_args.possible_deadlines,
-                            begin_frame_args.interval,
-                            pending_deadline_commit->max_allowed_buffers,
-                            begin_frame_args.frame_time,
-                            pending_deadline_commit->is_handling_interaction,
-                            pending_deadline_commit->query,
-                            /*prefers_low_latency=*/false,
-                            /*has_active_low_latency_surface=*/false);
+    decider_.CommitDeadline(
+        begin_frame_args.possible_deadlines, begin_frame_args.interval,
+        pending_deadline_commit->max_allowed_buffers,
+        begin_frame_args.frame_time,
+        pending_deadline_commit->is_handling_interaction,
+        pending_deadline_commit->query,
+        pending_deadline_commit->prefers_low_latency,
+        pending_deadline_commit->has_active_low_latency_surface);
+  }
+  if (damage_tracker_) {
+    damage_tracker_->ClearLowLatencyDamage();
   }
   last_undrawn_begin_frame_args_ = std::nullopt;
   needs_draw_ = false;
@@ -505,7 +495,9 @@ int DisplayScheduler::MaxPendingSwapsForDeadline(
   return deadline_max_pending_swaps;
 }
 
-int DisplayScheduler::MaxPendingSwaps(const BeginFrameArgs& args) const {
+int DisplayScheduler::MaxPendingSwaps(
+    const BeginFrameArgs& args,
+    std::optional<bool> prefer_low_latency_override) const {
   int max_pending_swaps_for_refresh_rate =
       MaxPendingSwapsForRefreshRate(args.interval);
 
@@ -520,6 +512,17 @@ int DisplayScheduler::MaxPendingSwaps(const BeginFrameArgs& args) const {
         args.possible_deadlines.GetOSPreferredDeadline(), args.interval);
     return std::clamp(deadline_max_pending_swaps, 1,
                       max_pending_swaps_for_refresh_rate);
+  }
+
+  // Keep the refresh-rate swap limit during low-latency draws (matching
+  // DrawAndSwap() skipping the deadline-based swap-limit override) so a
+  // shallow deadline's smaller allocated-buffer count does not swap-throttle
+  // the draw or mark the GPU busy in DidSwapBuffers().
+  const bool prefer_low_latency = prefer_low_latency_override.has_value()
+                                      ? *prefer_low_latency_override
+                                      : ShouldPreferLowLatency(args.frame_time);
+  if (prefer_low_latency) {
+    return max_pending_swaps_for_refresh_rate;
   }
 
   // Try to use all the buffers that we have already allocated.
@@ -586,11 +589,50 @@ void DisplayScheduler::StopObservingBeginFrames() {
   }
 }
 
+DisplayScheduler::PendingDeadlineCommit DisplayScheduler::QueryDeadlineForFrame(
+    const BeginFrameArgs& begin_frame_args) const {
+  auto earliest_input_time =
+      damage_tracker_
+          ? damage_tracker_->GetEarliestInputGenerationTimeOfDamagedSurfaces()
+          : std::nullopt;
+  const bool is_handling_interaction =
+      damage_tracker_ ? damage_tracker_->HasDamageDueToInteraction() : false;
+  const bool prefers_low_latency =
+      damage_tracker_ ? damage_tracker_->HasDamageForLowLatency() : false;
+  const bool has_active_low_latency_surface =
+      damage_tracker_ ? damage_tracker_->HasActiveLowLatencySurface() : false;
+  const int max_allowed_buffers =
+      GetMaxAllowedBuffers(begin_frame_args.interval);
+  const FrameDeadlineDecider::QueryResult query = decider_.QueryDeadline(
+      begin_frame_args.possible_deadlines, begin_frame_args.interval,
+      max_allowed_buffers, begin_frame_args.frame_time, earliest_input_time,
+      is_handling_interaction, prefers_low_latency,
+      has_active_low_latency_surface);
+  return PendingDeadlineCommit{
+      .query = query,
+      .max_allowed_buffers = max_allowed_buffers,
+      .is_handling_interaction = is_handling_interaction,
+      .prefers_low_latency = prefers_low_latency,
+      .has_active_low_latency_surface = has_active_low_latency_surface,
+  };
+}
+
 bool DisplayScheduler::ShouldDraw() const {
   // Note: When any of these cases becomes true, MaybeStartObservingBeginFrames
   // must be called to ensure the draw will happen.
   return needs_draw_ && !output_surface_lost_ && visible_ &&
          !damage_tracker_->root_frame_missing();
+}
+
+bool DisplayScheduler::ShouldPreferLowLatency(
+    base::TimeTicks frame_time) const {
+  if (!damage_tracker_) {
+    return false;
+  }
+  return decider_.ShouldPreferLowLatency(
+      frame_time, damage_tracker_->HasDamageDueToInteraction(),
+      damage_tracker_->HasDamageForLowLatency(),
+      damage_tracker_->HasActiveLowLatencySurface());
 }
 
 int DisplayScheduler::GetMaxAllowedBuffers(base::TimeDelta interval) const {
@@ -619,29 +661,19 @@ bool DisplayScheduler::CanDrawForPreviousFrame(
   }
 
   const auto& begin_frame_args = *last_undrawn_begin_frame_args_;
+  const PendingDeadlineCommit pending_commit =
+      QueryDeadlineForFrame(begin_frame_args);
 
   // Check if we have exceeded pending swaps limit based on current config.
-  if (pending_swaps_ >= MaxPendingSwaps(begin_frame_args)) {
+  if (pending_swaps_ >=
+      MaxPendingSwaps(begin_frame_args,
+                      pending_commit.query.is_low_latency_selection())) {
     return false;
   }
 
   const auto& deadlines = begin_frame_args.possible_deadlines;
-  auto earliest_input_time =
-      damage_tracker_
-          ? damage_tracker_->GetEarliestInputGenerationTimeOfDamagedSurfaces()
-          : std::nullopt;
-  int max_allowed_buffers = GetMaxAllowedBuffers(begin_frame_args.interval);
-  bool is_handling_interaction =
-      damage_tracker_ ? damage_tracker_->HasDamageDueToInteraction() : false;
-  size_t deadline_index =
-      decider_
-          .QueryDeadline(deadlines, begin_frame_args.interval,
-                         max_allowed_buffers, begin_frame_args.frame_time,
-                         earliest_input_time, is_handling_interaction,
-                         /*prefers_low_latency=*/false,
-                         /*has_active_low_latency_surface=*/false)
-          .deadline_index;
-  const auto& selected_deadline = deadlines.GetDeadlineByIndex(deadline_index);
+  const auto& selected_deadline =
+      deadlines.GetDeadlineByIndex(pending_commit.query.deadline_index);
 
   base::TimeTicks latch_time =
       begin_frame_args.frame_time + selected_deadline.latch_delta;

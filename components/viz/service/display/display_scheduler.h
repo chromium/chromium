@@ -107,7 +107,9 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   int MaxPendingSwapsForRefreshRate(base::TimeDelta interval) const;
   int MaxPendingSwapsForDeadline(const PossibleDeadline& deadline,
                                  base::TimeDelta interval) const;
-  int MaxPendingSwaps(const BeginFrameArgs& args) const;
+  int MaxPendingSwaps(
+      const BeginFrameArgs& args,
+      std::optional<bool> prefer_low_latency_override = std::nullopt) const;
 
   base::TimeTicks current_frame_display_time(
       const BeginFrameArgs& begin_frame_args) const {
@@ -154,7 +156,18 @@ class VIZ_SERVICE_EXPORT DisplayScheduler
   void MaybeStartObservingBeginFrames();
   void StartObservingBeginFrames(bool post_missed_begin_frame);
   void StopObservingBeginFrames();
+  struct PendingDeadlineCommit {
+    FrameDeadlineDecider::QueryResult query;
+    int max_allowed_buffers = 0;
+    bool is_handling_interaction = false;
+    bool prefers_low_latency = false;
+    bool has_active_low_latency_surface = false;
+  };
+
+  PendingDeadlineCommit QueryDeadlineForFrame(
+      const BeginFrameArgs& begin_frame_args) const;
   bool ShouldDraw() const;
+  bool ShouldPreferLowLatency(base::TimeTicks frame_time) const;
   bool CanDrawForPreviousFrame(const BeginFrameId& begin_frame_id) const;
   void AttemptSwapForPreviousFrame();
   int GetMaxAllowedBuffers(base::TimeDelta interval) const;

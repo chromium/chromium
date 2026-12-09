@@ -117,6 +117,14 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
   // Called when the display becomes invisible.
   void OnDisplayInvisible();
 
+  // Returns true when low-latency selection is active for a frame at
+  // `frame_time`, either directly via `prefers_low_latency` or via exit
+  // hysteresis.
+  bool ShouldPreferLowLatency(base::TimeTicks frame_time,
+                              bool is_handling_interaction,
+                              bool prefers_low_latency,
+                              bool has_active_low_latency_surface) const;
+
   void SetStrategyForTesting(
       features::FrameDeadlineDeciderSequenceStrategy strategy) {
     strategy_ = strategy;
