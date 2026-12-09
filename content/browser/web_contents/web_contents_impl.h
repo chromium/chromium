@@ -703,6 +703,7 @@ class CONTENT_EXPORT WebContentsImpl
                              bool destination_is_frozen) override;
   ui::mojom::WindowOpenDisposition GetOriginalWindowOpenDisposition()
       const override;
+  bool IsForInitialWebUI() const override;
 
   // Implementation of PageNavigator.
   WebContents* OpenURL(const OpenURLParams& params,
@@ -1160,7 +1161,8 @@ class CONTENT_EXPORT WebContentsImpl
       HardwareBufferResultCallback callback) override;
 #endif
   bool SupportsForwardTransitionAnimation() override;
-  bool IsForInitialWebUI() const override;
+  // The following function is already listed under WebContents overrides:
+  // bool IsForInitialWebUI() const override;
 
 #if BUILDFLAG(IS_ANDROID)
   void SetSupportsForwardTransitionAnimation(bool supports);

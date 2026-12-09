@@ -25,6 +25,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
@@ -129,11 +130,13 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_ui_controller.h"
+#include "content/public/browser/webui_config.h"
 #include "content/public/common/alternative_error_page_override_info.mojom.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_navigation_handle.h"
@@ -314,8 +317,10 @@
 
 using ::content::BrowsingDataFilterBuilder;
 using ::testing::_;
+using ::testing::IsEmpty;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
+using ::testing::Not;
 using ::testing::NotNull;
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -2521,6 +2526,96 @@ TEST_F(ChromeContentBrowserClientTest,
   client.OverrideWebPreferences(web_contents, *web_contents->GetSiteInstance(),
                                 &web_prefs);
   EXPECT_TRUE(web_prefs.dom_paste_enabled);
+}
+
+// Tests that `OverrideWebPreferences()` clears generic font family maps based
+// on `WebContents::IsForInitialWebUI()`, rather than the `SiteInstance` URL, so
+// regular tabs navigated to an initial WebUI URL keep their font maps.
+TEST_F(ChromeContentBrowserClientTest,
+       InitialWebUIOverrideWebPreferencesClearsFontMaps) {
+  base::test::ScopedFeatureList feature_list(features::kInitialWebUI);
+
+  class TestInitialWebUIConfig
+      : public content::DefaultWebUIConfig<content::WebUIController> {
+   public:
+    TestInitialWebUIConfig()
+        : DefaultWebUIConfig(content::kChromeUIScheme, "test-initial-webui") {}
+
+    // content::WebUIConfig:
+    bool SupportsInProcessResourceLoadingV2() const override { return true; }
+    bool IsInitialWebUI() const override { return true; }
+  };
+  content::ScopedWebUIConfigRegistration registration(
+      std::make_unique<TestInitialWebUIConfig>());
+
+  content::RenderViewHostTestEnabler rvh_enabler;
+  const GURL initial_webui_url("chrome://test-initial-webui/");
+  auto make_populated_prefs = []() {
+    blink::web_pref::WebPreferences prefs;
+    prefs.standard_font_family_map[blink::web_pref::kCommonScript] = u"Std";
+    prefs.fixed_font_family_map[blink::web_pref::kCommonScript] = u"Fixed";
+    prefs.serif_font_family_map[blink::web_pref::kCommonScript] = u"Serif";
+    prefs.sans_serif_font_family_map[blink::web_pref::kCommonScript] = u"Sans";
+    prefs.cursive_font_family_map[blink::web_pref::kCommonScript] = u"Cursive";
+    prefs.fantasy_font_family_map[blink::web_pref::kCommonScript] = u"Fantasy";
+    prefs.math_font_family_map[blink::web_pref::kCommonScript] = u"Math";
+    return prefs;
+  };
+
+  ChromeContentBrowserClient client;
+
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
+  profile()->GetPrefs()->SetString(prefs::kWebKitStandardFontFamily,
+                                   "TestStandardFont");
+#endif
+
+  // Initial WebUI `WebContents` clears all generic font family maps and skips
+  // `FontFamilyCache::FillFontFamilyMap()`.
+  content::WebContents::CreateParams initial_params(
+      profile(),
+      content::SiteInstance::CreateForURL(profile(), initial_webui_url));
+  initial_params.is_for_initial_webui = true;
+  std::unique_ptr<content::WebContents> initial_contents = base::WrapUnique(
+      content::WebContentsTester::CreateTestWebContents(initial_params));
+  ASSERT_TRUE(initial_contents->IsForInitialWebUI());
+
+  blink::web_pref::WebPreferences initial_prefs = make_populated_prefs();
+  client.OverrideWebPreferences(initial_contents.get(),
+                                *initial_contents->GetSiteInstance(),
+                                &initial_prefs);
+  EXPECT_THAT(initial_prefs.standard_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.fixed_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.serif_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.sans_serif_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.cursive_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.fantasy_font_family_map, IsEmpty());
+  EXPECT_THAT(initial_prefs.math_font_family_map, IsEmpty());
+
+  // A regular `WebContents` with an initial WebUI `SiteInstance` keeps its
+  // generic font family maps.
+  content::WebContents::CreateParams regular_params(
+      profile(),
+      content::SiteInstance::CreateForURL(profile(), initial_webui_url));
+  std::unique_ptr<content::WebContents> regular_contents = base::WrapUnique(
+      content::WebContentsTester::CreateTestWebContents(regular_params));
+  ASSERT_FALSE(regular_contents->IsForInitialWebUI());
+
+  blink::web_pref::WebPreferences regular_prefs = make_populated_prefs();
+  client.OverrideWebPreferences(regular_contents.get(),
+                                *regular_contents->GetSiteInstance(),
+                                &regular_prefs);
+  EXPECT_THAT(regular_prefs.standard_font_family_map, Not(IsEmpty()));
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
+  EXPECT_EQ(
+      u"TestStandardFont",
+      regular_prefs.standard_font_family_map[blink::web_pref::kCommonScript]);
+#endif
+  EXPECT_THAT(regular_prefs.fixed_font_family_map, Not(IsEmpty()));
+  EXPECT_THAT(regular_prefs.serif_font_family_map, Not(IsEmpty()));
+  EXPECT_THAT(regular_prefs.sans_serif_font_family_map, Not(IsEmpty()));
+  EXPECT_THAT(regular_prefs.cursive_font_family_map, Not(IsEmpty()));
+  EXPECT_THAT(regular_prefs.fantasy_font_family_map, Not(IsEmpty()));
+  EXPECT_THAT(regular_prefs.math_font_family_map, Not(IsEmpty()));
 }
 
 // ChromeContentBrowserClientWebUiPart, which recomputes font preferences after

@@ -16,7 +16,6 @@ class Profile;
 
 namespace content {
 class BrowserContext;
-class SecurityPrincipal;
 class WebContents;
 }  // namespace content
 
@@ -115,13 +114,12 @@ enum class InitialWebUISurfaceSyncResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:InitialWebUISurfaceSyncResult)
 
-// Returns true if the given URL or `SecurityPrincipal` is for an enabled
-// initial WebUI under `browser_context` (see
-// `content::WebUIConfig::IsInitialWebUI()`).
+// Returns true if the given URL is for an enabled initial WebUI under
+// `browser_context` (see `content::WebUIConfig::IsInitialWebUI()`). This only
+// checks the URL; callers that already have a `content::WebContents` should
+// use `WebContents::IsForInitialWebUI()` instead.
 bool IsForInitialWebUI(content::BrowserContext* browser_context,
                        const GURL& url);
-bool IsForInitialWebUI(content::BrowserContext* browser_context,
-                       const content::SecurityPrincipal& principal);
 
 class PrewarmHelper {
  public:

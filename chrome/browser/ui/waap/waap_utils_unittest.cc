@@ -23,7 +23,6 @@
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/performance_manager/test_support/test_harness_helper.h"
 #include "content/public/browser/navigation_handle.h"
-#include "content/public/browser/security_principal.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
@@ -89,9 +88,6 @@ TEST_F(IsForInitialWebUITest, FeaturesDisabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
   EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *principal));
 }
 
 TEST_F(IsForInitialWebUITest, FeaturesEnabled) {
@@ -101,9 +97,6 @@ TEST_F(IsForInitialWebUITest, FeaturesEnabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
   EXPECT_TRUE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_TRUE(IsForInitialWebUI(profile(), *principal));
 }
 
 TEST_F(IsForInitialWebUITest, OnlyInitialWebUIEnabled) {
@@ -114,9 +107,6 @@ TEST_F(IsForInitialWebUITest, OnlyInitialWebUIEnabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
   EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *principal));
 }
 
 TEST_F(IsForInitialWebUITest, OnlyPlatformFeatureEnabled) {
@@ -127,42 +117,33 @@ TEST_F(IsForInitialWebUITest, OnlyPlatformFeatureEnabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
   EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *principal));
 }
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(IsForInitialWebUITest, AlignsWithIsWebUIToolbarEnabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
-  auto expect_is_initial_webui = [&](bool expected) {
-    EXPECT_EQ(expected, IsForInitialWebUI(profile(), url));
-    std::unique_ptr<content::SecurityPrincipal> principal =
-        content::SecurityPrincipal::CreateForTesting(profile(), url);
-    EXPECT_EQ(expected, IsForInitialWebUI(profile(), *principal));
-  };
 
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatures(
         {features::kInitialWebUI, features::kWebUIToolbar},
         {features::kWebUIReloadButton});
-    expect_is_initial_webui(true);
+    EXPECT_TRUE(IsForInitialWebUI(profile(), url));
   }
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatures(
         {features::kInitialWebUI, features::kWebUIHomeButton},
         {features::kWebUIToolbar, features::kWebUIReloadButton});
-    expect_is_initial_webui(true);
+    EXPECT_TRUE(IsForInitialWebUI(profile(), url));
   }
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatures(
         {features::kWebUIToolbar},
         {features::kInitialWebUI, features::kWebUIReloadButton});
-    expect_is_initial_webui(false);
+    EXPECT_FALSE(IsForInitialWebUI(profile(), url));
   }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -173,9 +154,6 @@ TEST_F(IsForInitialWebUITest, NonChromeScheme) {
 
   const GURL url(std::string("https") + "://" + kInitialWebUIHost);
   EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *principal));
 }
 
 TEST_F(IsForInitialWebUITest, NonInitialWebUIHost) {
@@ -184,9 +162,6 @@ TEST_F(IsForInitialWebUITest, NonInitialWebUIHost) {
 
   const GURL url(std::string(content::kChromeUIScheme) + "://" + "wrong-host");
   EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  std::unique_ptr<content::SecurityPrincipal> principal =
-      content::SecurityPrincipal::CreateForTesting(profile(), url);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *principal));
 }
 
 TEST_F(IsForInitialWebUITest, QueriesRegisteredWebUIConfig) {
@@ -234,10 +209,6 @@ TEST_F(IsForInitialWebUITest, QueriesRegisteredWebUIConfig) {
   EXPECT_TRUE(IsForInitialWebUI(profile(), GURL("chrome://foo/")));
   EXPECT_TRUE(
       IsForInitialWebUI(profile(), GURL("chrome://foo/path.html?query")));
-  std::unique_ptr<content::SecurityPrincipal> foo_principal =
-      content::SecurityPrincipal::CreateForTesting(profile(),
-                                                   GURL("chrome://foo/"));
-  EXPECT_TRUE(IsForInitialWebUI(profile(), *foo_principal));
 
   // WebUIConfig is not an initial WebUI by default.
   EXPECT_FALSE(IsForInitialWebUI(profile(), GURL("chrome://default-webui/")));
@@ -248,10 +219,6 @@ TEST_F(IsForInitialWebUITest, QueriesRegisteredWebUIConfig) {
 
   // Only trusted `chrome://` WebUIs can be initial WebUIs.
   EXPECT_FALSE(IsForInitialWebUI(profile(), GURL("chrome-untrusted://bar/")));
-  std::unique_ptr<content::SecurityPrincipal> bar_principal =
-      content::SecurityPrincipal::CreateForTesting(
-          profile(), GURL("chrome-untrusted://bar/"));
-  EXPECT_FALSE(IsForInitialWebUI(profile(), *bar_principal));
 
   // Disabling `kInitialWebUI` acts as a kill switch even when a config's
   // `IsInitialWebUI()` returns true.
@@ -332,6 +299,7 @@ TEST_F(PrewarmHelperTest, CreateWebUIContentsForInitialWebUI) {
   {
     std::unique_ptr<content::WebContents> contents =
         PrewarmHelper::CreateWebUIContents(*profile(), initial_webui_url);
+    EXPECT_TRUE(contents->IsForInitialWebUI());
     std::unique_ptr<content::NavigationSimulator> navigation =
         content::NavigationSimulator::CreateBrowserInitiated(initial_webui_url,
                                                              contents.get());
@@ -343,6 +311,7 @@ TEST_F(PrewarmHelperTest, CreateWebUIContentsForInitialWebUI) {
     std::unique_ptr<content::WebContents> contents =
         PrewarmHelper::CreateWebUIContents(*profile(),
                                            GURL("chrome://other.top-chrome/"));
+    EXPECT_FALSE(contents->IsForInitialWebUI());
     std::unique_ptr<content::NavigationSimulator> navigation =
         content::NavigationSimulator::CreateBrowserInitiated(initial_webui_url,
                                                              contents.get());

@@ -17,12 +17,13 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
-#include "content/public/browser/site_instance.h"
 #include "content/public/common/content_features.h"
+#include "content/public/test/navigation_simulator.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "url/gurl.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -35,11 +36,8 @@ class TopChromeWebUIUserProfileTest : public testing::Test {
   // Creates the WebUI toolbar's WebContents in TopChromeWebUIProfile, the only
   // one that may compute WebPreferences before its user profile is set.
   std::unique_ptr<content::WebContents> CreateToolbarWebContents() {
-    Profile* top_chrome_webui_profile = GetTopChromeWebUIProfile();
-    return content::WebContentsTester::CreateTestWebContents(
-        top_chrome_webui_profile,
-        content::SiteInstance::CreateForURL(
-            top_chrome_webui_profile, GURL(chrome::kChromeUIWebUIToolbarURL)));
+    return waap::PrewarmHelper::CreateWebUIContents(
+        *GetTopChromeWebUIProfile(), GURL(chrome::kChromeUIWebUIToolbarURL));
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -94,8 +92,8 @@ TEST_F(TopChromeWebUIUserProfileTest,
 
   // Commit a navigation without a user profile so
   // OverrideWebPreferencesAfterNavigation() also runs without a user profile.
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL(chrome::kChromeUIWebUIToolbarURL));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents.get(), GURL(chrome::kChromeUIWebUIToolbarURL));
   EXPECT_FALSE(web_contents->GetOrCreateWebPreferences().dom_paste_enabled);
 
   SetUserProfile(web_contents.get(), &user_profile);
@@ -119,6 +117,7 @@ TEST_F(TopChromeWebUIUserProfileTest,
 
   std::unique_ptr<content::WebContents> web_contents =
       CreateToolbarWebContents();
+  ASSERT_TRUE(web_contents->IsForInitialWebUI());
   // Runs WebPreferencesNeedUpdateForColorRelatedStateChanges() and
   // GetForcedColorsForWebContents() without a user profile.
   web_contents->SetColorProviderSource(nullptr);

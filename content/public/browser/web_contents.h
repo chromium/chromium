@@ -1986,6 +1986,11 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // (e.g., from a link click with `target="_blank"`, `window.open()`).
   virtual WindowOpenDisposition GetOriginalWindowOpenDisposition() const = 0;
 
+  // Returns true if this WebContents was created for an initial WebUI (see
+  // `CreateParams::is_for_initial_webui`). Immutable for the lifetime of the
+  // WebContents.
+  virtual bool IsForInitialWebUI() const = 0;
+
  private:
   // This interface should only be implemented inside content.
   friend class WebContentsImpl;

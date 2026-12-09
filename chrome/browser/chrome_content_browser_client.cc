@@ -221,7 +221,6 @@
 #include "chrome/browser/ui/startup/url_util.h"
 #include "chrome/browser/ui/tab_contents/chrome_web_contents_view_delegate.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/webid/identity_dialog_controller.h"
 #include "chrome/browser/ui/webui/chrome_web_ui_controller_factory.h"
 #include "chrome/browser/ui/webui/internal_debug_pages_disabled/internal_debug_pages_disabled_ui.h"
@@ -4865,12 +4864,7 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
     WebContents* web_contents,
     content::SiteInstance& main_frame_site,
     WebPreferences* web_prefs) {
-  // TODO(crbug.com/586770293): Check `web_contents->IsForInitialWebUI()`
-  // instead of inspecting `main_frame_site`'s URL so regular tabs navigated to
-  // an initial WebUI URL are not affected.
-  const bool is_initial_webui =
-      waap::IsForInitialWebUI(main_frame_site.GetBrowserContext(),
-                              main_frame_site.GetSecurityPrincipal());
+  const bool is_initial_webui = web_contents->IsForInitialWebUI();
   if (is_initial_webui) {
     // Initial WebUI uses the browser UI font from text_defaults.css and
     // layout_constants_v0.css rather than user web-content font preferences.

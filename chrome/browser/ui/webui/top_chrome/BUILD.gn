@@ -164,6 +164,7 @@ source_set("unit_tests") {
     ":impl",
     ":top_chrome",
     "//base/test:test_support",
+    "//chrome/browser/ui/waap:waap_utils",
     "//chrome/common",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",

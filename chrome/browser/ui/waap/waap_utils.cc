@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/feature_list.h"
-#include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "chrome/browser/page_load_metrics/page_load_metrics_initialize.h"
 #include "chrome/browser/profiles/profile.h"
@@ -23,17 +22,13 @@
 #include "content/public/browser/frame_eviction_opt_out_client.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_process_host.h"
-#include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
-#include "content/public/common/content_features.h"
 #include "content/public/common/referrer.h"
-#include "content/public/common/url_constants.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
-#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include <utility>
@@ -119,18 +114,6 @@ bool IsForInitialWebUI(content::BrowserContext* browser_context,
                        const GURL& url) {
   return content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
              browser_context, url) != nullptr;
-}
-
-bool IsForInitialWebUI(content::BrowserContext* browser_context,
-                       const content::SecurityPrincipal& principal) {
-  if (!base::FeatureList::IsEnabled(features::kInitialWebUI) ||
-      !principal.SchemeIs(content::kChromeUIScheme)) {
-    return false;
-  }
-  return IsForInitialWebUI(
-      browser_context,
-      GURL(base::StrCat({content::kChromeUIScheme,
-                         url::kStandardSchemeSeparator, principal.GetHost()})));
 }
 
 void PrewarmHelper::ConfigureWebUIContents(content::WebContents* web_contents,
