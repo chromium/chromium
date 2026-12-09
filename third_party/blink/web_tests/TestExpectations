@@ -8869,6 +8869,7 @@ crbug.com/566257733 tables/mozilla/bugs/bug137388-1.html [ Failure Pass ]
 crbug.com/566257733 tables/mozilla/bugs/bug137388-2.html [ Failure Pass ]
 
 # Gardener 2026-11-19
+crbug.com/587966516 [ Android ] external/wpt/webdriver/tests/classic/get_element_tag_name/get.py [ Failure Pass Timeout ]
 crbug.com/587966516 [ Linux ] external/wpt/webdriver/tests/classic/get_element_tag_name/get.py [ Failure Pass Timeout ]
 
 # Gardener 2026-11-18
