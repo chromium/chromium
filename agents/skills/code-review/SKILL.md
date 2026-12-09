@@ -84,23 +84,32 @@ addition to normal reviewing procedure, follow these principles:
 
 ## 4. Describe the Change and Suggest Comments
 
-Summarize the goal and contents of the change for the caller. Use sub-bullets
-with one distinct point per sub-bullet when summarizing changes or listing
-multiple findings, instead of long comma-chained sentences. When relevant,
-include this architectural context:
+Open with a short paragraph stating the change's goal, why it is being made, and
+your overall assessment. Then summarize the key changes in bullets (one distinct
+point each) instead of long comma-chained sentences.
 
-- Describe the architecture of the change and the related code area. Mermaid
-  `flowchart` or `graph` diagrams often help explain the structure.
+Aim for at most 2 to 3 inline code spans per paragraph throughout Step 4. Refer
+to the symbol at that line or already-named symbols in plain words when
+unambiguous, and split multi-symbol details into `` `Symbol`: prose `` bullets.
+
+When relevant, include this architectural context:
+
+- Describe the architecture of the change and the related code area. Include
+  Mermaid `flowchart` or `graph` diagrams when they clarify non-trivial
+  architecture, component relationships, or control/data flow (skip for simple
+  or mechanical changes).
 - If parent or child changes exist, describe how this change fits into that
   chain.
 
-Present all suggested code review comments clearly to the caller:
+Present each finding once in the suggested comments (ordered by impact, with a
+brief descriptive title per comment) rather than repeating details in a separate
+findings list. For each suggested code review comment:
 
-- Lead each comment with the request, finding, or thesis, followed by the
-  reasoning (such as the goal or invariant it comes from).
-- Keep each suggested comment brief and plain-English (a few short sentences).
-  State the problem or desired outcome clearly enough for the author to fix
-  without writing dense implementation essays or heavy inline code formatting.
+- Include only actionable comments (skip praise-only or "LGTM" inline notes).
+- Lead with the request, finding, or thesis, followed by the reasoning (such as
+  the goal or invariant it comes from).
+- Keep it brief (a few short sentences): state the problem and desired outcome
+  without dense essays, long code blocks, or symbol-packed prose.
 - Do one more check of potential alternatives before finalizing comments.
 
 ## 5. (Optional) Suggest Issue Updates
