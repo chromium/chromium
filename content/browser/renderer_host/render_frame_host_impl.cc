@@ -309,6 +309,7 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/back_forward_cache_not_restored_reasons.mojom.h"
 #include "third_party/blink/public/mojom/broadcastchannel/broadcast_channel.mojom.h"
+#include "third_party/blink/public/mojom/choosers/popup_menu.mojom.h"
 #include "third_party/blink/public/mojom/confidence_level.mojom.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
@@ -485,6 +486,58 @@ bool IsOpaqueOriginPotentiallyTrustworthyLegacy(const url::Origin& origin) {
 // speculative or pending commit RenderFrameHost.
 BASE_FEATURE(kDisallowActivationForSpeculativeAndPendingCommitRFH,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Ensures that `rfh`'s outermost primary `FrameTree` is no longer treated as an
+// unmodified blank tab. Call this from handlers of IPCs that an honest renderer
+// should not send without first modifying the initial empty document (and
+// therefore sending `DidAccessInitialMainDocument()`).
+//
+// This prevents Omnibox spoofs when:
+//
+// * A newly opened window/tab shows an initial empty document (in the same
+//   process / with the same origin as the opener).
+// * The Omnibox shows a renderer-initiated pending URL (possibly cross-origin
+//   from the opener).
+// * A compromised renderer suppresses `DidAccessInitialMainDocument()` and
+//   tries to display content (e.g., via a popup widget or external popup menu)
+//   under that pending URL.
+//
+// Note: This marks the initial document as accessed (clearing the pending
+// Omnibox URL) without rejecting the IPC or terminating the renderer, because
+// there are known non-malicious cases where `DidAccessInitialMainDocument()` is
+// not sent before content is modified or painted (see
+// https://crbug.com/594465366).
+//
+// See also https://crbug.com/40055319 and https://crbug.com/590266577.
+void EnsureNotUnmodifiedBlankTab(RenderFrameHostImpl* rfh) {
+  // Walk up to the outermost main frame or embedder (escaping subframes, fenced
+  // frames, MPArch guests, and inner `WebContents`) because only the outermost
+  // tab can own an Omnibox whose pending URL might be spoofed. Checking the
+  // outermost `FrameTree` both covers IPCs sent from an uncommitted subframe
+  // inside an unmodified blank tab and avoids affecting an embedded `FrameTree`
+  // of a committed tab.
+  FrameTree* outermost_frame_tree =
+      rfh->GetOutermostMainFrameOrEmbedder()->frame_tree();
+
+  // Only a primary `FrameTree` owns an Omnibox. Ignore non-primary outermost
+  // `FrameTree`s (e.g., an unattached guest page, or a prerendered page if a
+  // caller did not already reject via an `!IsActive()` check).
+  if (!outermost_frame_tree->is_primary()) {
+    return;
+  }
+
+  // Ignore normal committed pages, as well as initial empty documents where an
+  // honest renderer already sent `DidAccessInitialMainDocument()` (in both
+  // cases the Omnibox no longer shows a renderer-initiated pending URL above
+  // an unmodified blank tab).
+  if (!outermost_frame_tree->controller().IsUnmodifiedBlankTab()) {
+    return;
+  }
+
+  // Mark the initial document as accessed so any pending Omnibox URL is
+  // cleared.
+  outermost_frame_tree->DidAccessInitialMainDocument();
+}
 
 // Maximum amount of time to wait for beforeunload/unload handlers to be
 // processed by the renderer process.
@@ -10516,7 +10569,6 @@ void RenderFrameHostImpl::ShowPopupMenu(
     std::vector<blink::mojom::MenuItemPtr> menu_items,
     bool right_aligned,
     bool allow_multiple_selection) {
-#if BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
   auto send_did_cancel =
       [](mojo::PendingRemote<blink::mojom::PopupMenuClient> popup_client) {
         // Call DidCancel() so the renderer knows that the popup didn't open.
@@ -10542,6 +10594,14 @@ void RenderFrameHostImpl::ShowPopupMenu(
     return;
   }
 
+  // Ensure that showing a popup menu clears any pending Omnibox URL on an
+  // unmodified initial empty document.
+  EnsureNotUnmodifiedBlankTab(this);
+
+  // The `!IsActive()` and unmodified-blank-tab checks above intentionally run
+  // on all platforms (even ones that don't support external popup menus) so
+  // that browser tests can exercise them everywhere.
+#if BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
   if (delegate()->GetVisibility() != Visibility::VISIBLE) {
     // Don't create popups for hidden tabs. https://crbug.com/1521345
     send_did_cancel(std::move(popup_client));
@@ -11810,6 +11870,10 @@ void RenderFrameHostImpl::CreateNewPopupWidget(
     }
     return;
   }
+
+  // Ensure that creating a popup widget clears any pending Omnibox URL on an
+  // unmodified initial empty document.
+  EnsureNotUnmodifiedBlankTab(this);
 
   // Form-control popups require and consume transient user activation, which
   // we enforce on the browser side to guard against compromised renderers.
