@@ -44,12 +44,6 @@ crubit_globally_enabled_features = [
   # `T[N]` fields) as Rust arrays (`[T; N]`), rather than as opaque blobs.
   "constant_arrays",
 
-  # `enum_api_v2` makes `cpp_api_from_rust` generate C++ bindings for
-  # non-`repr(C)` Rust enums with one nested struct for each variant.
-  # TODO(b/489126000): Remove this feature from the list once it becomes the
-  # default in Crubit.
-  "enum_api_v2",
-
   # `forward_declare` makes `rust_api_from_cpp` generate bindings for APIs that
   # use forward-declared (incomplete) C++ types (e.g. `const Foo&` parameter
   # after `class Foo;`).  Rust code can use `forward_declare::CppCoerce` to
@@ -74,10 +68,6 @@ crubit_globally_enabled_features = [
   # related C++ operator (e.g. `operator==` for `operator!=`) even if the names
   # of their C++ parameters differ.
   "param_name_insensitive_operator_lookup",
-
-  # `reserve_standard_macros` makes Crubit avoid generating C++ identifiers
-  # that clash with standard C/C++ macros (e.g. `stdin` or `assert`).
-  "reserve_standard_macros",
 
   # `supported` covers a few basic Crubit features.
   "supported",
