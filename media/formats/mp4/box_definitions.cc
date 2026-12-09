@@ -2448,9 +2448,12 @@ bool AudioSampleEntry::Parse(BoxReader* reader) {
     RCHECK_MEDIA_LOGGED(channelcount == dops.channel_count, reader->media_log(),
                         "Opus AudioSampleEntry channel count mismatches "
                         "OpusSpecificBox STREAMINFO channel count");
-    RCHECK_MEDIA_LOGGED(samplerate == dops.sample_rate, reader->media_log(),
-                        "Opus AudioSampleEntry sample rate mismatches "
-                        "OpusSpecificBox STREAMINFO channel count");
+    // Don't require `samplerate` to match `dops.sample_rate`. The Opus in
+    // ISOBMFF spec (section 4.3.1) requires the AudioSampleEntry samplerate to
+    // be 48000, while the dOps InputSampleRate carries the sample rate of the
+    // original input (informational only per RFC 7845, section 5.1), so the
+    // two legitimately differ for e.g. 44.1 kHz sources. Opus always decodes
+    // at 48 kHz.
   }
 
 #if BUILDFLAG(ENABLE_PLATFORM_DTS_AUDIO)

@@ -658,6 +658,46 @@ TEST_F(MP4StreamParserTest, ParsingAACLCNoAudioTypeStrictness) {
   EXPECT_EQ(audio_decoder_config_.profile(), AudioCodecProfile::kUnknown);
 }
 
+// The dOps InputSampleRate is informational only (RFC 7845, section 5.1) and
+// legitimately differs from the 48 kHz AudioSampleEntry samplerate for
+// non-48 kHz sources. Opus must always be configured at 48 kHz.
+TEST_F(MP4StreamParserTest, OpusIgnoresInputSampleRate) {
+  scoped_refptr<DecoderBuffer> original_file =
+      ReadTestDataFile("sfx-opus_frag.mp4");
+
+  // 0 means "unspecified".
+  for (uint32_t input_sample_rate : {48000u, 44100u, 0u}) {
+    SCOPED_TRACE(input_sample_rate);
+
+    std::vector<uint8_t> file(original_file->begin(), original_file->end());
+    constexpr std::string_view kDOpsFourcc = "dOps";
+    auto dops = std::ranges::search(file, kDOpsFourcc);
+    ASSERT_FALSE(dops.empty());
+    // The dOps fourcc is followed by Version (1 byte), OutputChannelCount
+    // (1 byte) and PreSkip (2 bytes), then the 4-byte InputSampleRate.
+    const size_t input_sample_rate_offset =
+        static_cast<size_t>(dops.end() - file.begin()) + 4;
+    base::span(file)
+        .subspan(input_sample_rate_offset)
+        .copy_prefix_from(base::U32ToBigEndian(input_sample_rate));
+
+    parser_.reset(
+        new MP4StreamParser(std::nullopt, false, false, false, false));
+    configs_received_ = false;
+    audio_decoder_config_ = AudioDecoderConfig();
+    lower_bound_ = kMaxDecodeTimestamp;
+
+    auto params = GetDefaultInitParametersExpectations();
+    params.detected_video_track_count = 0;
+    InitializeParserWithInitParametersExpectations(params);
+    EXPECT_TRUE(AppendAllDataThenParseInPieces(file, 512));
+
+    EXPECT_TRUE(configs_received_);
+    EXPECT_EQ(audio_decoder_config_.codec(), AudioCodec::kOpus);
+    EXPECT_EQ(audio_decoder_config_.samples_per_second(), 48000);
+  }
+}
+
 TEST_F(MP4StreamParserTest, MPEG4_XHE_AAC) {
   InSequence s;  // The keyframeness sequence matters for this test.
   base::flat_set<int> audio_object_types;

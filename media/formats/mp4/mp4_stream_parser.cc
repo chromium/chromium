@@ -34,6 +34,7 @@
 #include "media/base/video_decoder_config.h"
 #include "media/base/video_spatial_format.h"
 #include "media/base/video_util.h"
+#include "media/formats/common/opus_constants.h"
 #include "media/formats/mp4/box_definitions.h"
 #include "media/formats/mp4/box_reader.h"
 #include "media/formats/mp4/es_descriptor.h"
@@ -551,7 +552,9 @@ bool MP4StreamParser::ParseMoov(BoxReader* reader) {
         codec = AudioCodec::kOpus;
         channel_layout_config =
             ChannelLayoutConfig::Guess(entry.dops.channel_count);
-        sample_per_second = entry.dops.sample_rate;
+        // Opus always decodes at 48 kHz; the dOps InputSampleRate is only
+        // informational. See the "Input Sample Rate" section of RFC 7845.
+        sample_per_second = kOpusDefaultSampleRate;
         codec_delay_in_frames = entry.dops.codec_delay_in_frames;
         seek_preroll = entry.dops.seek_preroll;
         extra_data = entry.dops.extradata;
