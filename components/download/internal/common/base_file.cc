@@ -99,6 +99,9 @@ void InitializeFile(base::File* file, const base::FilePath& file_path) {
 }
 
 void DeleteFileWrapper(const base::FilePath& file_path) {
+  if (file_path.ReferencesParent()) {
+    return;
+  }
 #if BUILDFLAG(IS_ANDROID)
   if (file_path.IsContentUri()) {
     DownloadCollectionBridge::DeleteIntermediateUri(file_path);
@@ -174,6 +177,10 @@ DownloadInterruptReason BaseFile::Initialize(
     full_path_ = temp_file;
     file_ = std::move(temp_base_file);
   } else {
+    if (full_path.ReferencesParent()) {
+      return LogInterruptReason("Initialize", 0,
+                                DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED);
+    }
     full_path_ = full_path;
     file_ = std::move(file);
   }
@@ -471,7 +478,16 @@ DownloadInterruptReason BaseFile::Open(const std::string& hash_so_far,
 
   // Create a new file if it is not provided.
   if (!file_.IsValid()) {
+#if BUILDFLAG(IS_WIN)
+    if (base::FeatureList::IsEnabled(
+            features::kPreventDownloadSymlinkTraversal)) {
+      InitializeFileWin(&file_, full_path_);
+    } else {
+      InitializeFile(&file_, full_path_);
+    }
+#else
     InitializeFile(&file_, full_path_);
+#endif  // BUILDFLAG(IS_WIN)
     if (!file_.IsValid()) {
       return LogNetError("Open/Initialize File",
                          net::FileErrorToNetError(file_.error_details()));

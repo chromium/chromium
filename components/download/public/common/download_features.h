@@ -129,6 +129,11 @@ COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kPreserveDownloadLastModified);
 // Disable downloads of unsafe file types over insecure transports if initiated
 // from a secure page. As of M89, mixed downloads are blocked on all platforms.
 COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kTreatUnsafeDownloadsAsActive);
+
+// Whether to prevent download file operations and Save Page As from following
+// symbolic links or NTFS junctions.
+COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(
+    kPreventDownloadSymlinkTraversal);
 }  // namespace features
 
 }  // namespace download

@@ -253,6 +253,12 @@ class COMPONENTS_DOWNLOAD_EXPORT BaseFile {
   DownloadInterruptReason MoveFileAndAdjustPermissions(
       const base::FilePath& new_path);
 
+#if BUILDFLAG(IS_WIN)
+  // Opens `file_path` on Windows without following leaf symbolic links.
+  static void InitializeFileWin(base::File* file,
+                                const base::FilePath& file_path);
+#endif  // BUILDFLAG(IS_WIN)
+
   // Split out from CurrentSpeed to enable testing.
   int64_t CurrentSpeedAtTime(base::TimeTicks current_time) const;
 

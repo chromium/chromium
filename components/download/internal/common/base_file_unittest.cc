@@ -9,6 +9,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -29,8 +31,10 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
 #include "base/win/scoped_com_initializer.h"
-#endif
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace download {
 namespace {
@@ -1032,22 +1036,107 @@ TEST_F(BaseFileTest, PreserveLastModifiedInvalidString) {
 #if BUILDFLAG(IS_POSIX)
 TEST_F(BaseFileTest, InitializeRejectsSymlink) {
   base::FilePath target_path = temp_dir_.GetPath().AppendASCII("target.txt");
-  ASSERT_TRUE(base::WriteFile(target_path, "original secret content"));
+  constexpr std::string_view kOriginalData = "original secret content";
+  ASSERT_TRUE(base::WriteFile(target_path, kOriginalData));
+  ASSERT_TRUE(base::SetPosixFilePermissions(target_path, 0600));
 
   base::FilePath symlink_path =
       temp_dir_.GetPath().AppendASCII("link.crdownload");
   ASSERT_TRUE(base::CreateSymbolicLink(target_path, symlink_path));
 
-  DownloadInterruptReason reason = base_file_->Initialize(
-      symlink_path, temp_dir_.GetPath(), base::File(), 0, std::string(),
-      std::nullopt, /*is_sparse_file=*/false, &kTestDataBytesWasted);
-  EXPECT_NE(DOWNLOAD_INTERRUPT_REASON_NONE, reason);
-  set_expected_error(reason);
+  set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
+  EXPECT_EQ(
+      DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
+      base_file_->Initialize(symlink_path, temp_dir_.GetPath(), base::File(), 0,
+                             std::string(), std::nullopt,
+                             /*is_sparse_file=*/false, &kTestDataBytesWasted));
+  EXPECT_FALSE(base_file_->in_progress());
 
   std::string contents;
   ASSERT_TRUE(base::ReadFileToString(target_path, &contents));
-  EXPECT_EQ("original secret content", contents);
+  EXPECT_EQ(kOriginalData, contents);
+
+  int mode = 0;
+  ASSERT_TRUE(base::GetPosixFilePermissions(target_path, &mode));
+  EXPECT_EQ(0600, mode);
 }
-#endif
+#endif  // BUILDFLAG(IS_POSIX)
+
+#if BUILDFLAG(IS_WIN)
+TEST_F(BaseFileTest, InitializeRejectsSymbolicLinkWin) {
+  base::FilePath target_path = temp_dir_.GetPath().AppendASCII("target.txt");
+  constexpr std::string_view kOriginalData = "original secret content";
+  ASSERT_TRUE(base::WriteFile(target_path, kOriginalData));
+
+  base::FilePath symlink_path =
+      temp_dir_.GetPath().AppendASCII("link.crdownload");
+  if (!::CreateSymbolicLinkW(symlink_path.value().c_str(),
+                             target_path.value().c_str(),
+                             SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+    const DWORD err = ::GetLastError();
+    if (err == ERROR_PRIVILEGE_NOT_HELD) {
+      GTEST_SKIP() << "CreateSymbolicLinkW requires elevated privileges or "
+                      "Developer Mode.";
+    }
+    FAIL() << "CreateSymbolicLinkW failed with error " << err;
+  }
+
+  set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
+  EXPECT_EQ(
+      DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
+      base_file_->Initialize(symlink_path, temp_dir_.GetPath(), base::File(), 0,
+                             std::string(), std::nullopt,
+                             /*is_sparse_file=*/false, &kTestDataBytesWasted));
+  EXPECT_FALSE(base_file_->in_progress());
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(target_path, &contents));
+  EXPECT_EQ(kOriginalData, contents);
+}
+
+TEST_F(BaseFileTest, InitializeRejectsParentReferenceWin) {
+  base::FilePath subdir = temp_dir_.GetPath().AppendASCII("subdir");
+  ASSERT_TRUE(base::CreateDirectory(subdir));
+  base::FilePath existing_target =
+      temp_dir_.GetPath().AppendASCII("escape.crdownload");
+  constexpr std::string_view kOriginalData = "keep me";
+  ASSERT_TRUE(base::WriteFile(existing_target, kOriginalData));
+
+  base::FilePath traversal_path =
+      subdir.AppendASCII("..").AppendASCII("escape.crdownload");
+  set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED);
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(traversal_path, temp_dir_.GetPath(), base::File(),
+                              0, std::string(), std::nullopt,
+                              /*is_sparse_file=*/false, &kTestDataBytesWasted));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Destroying `local_file` must not delete the traversed target path.
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(existing_target, &contents));
+  EXPECT_EQ(kOriginalData, contents);
+}
+
+TEST_F(BaseFileTest, InitializeSucceedsWithFeatureDisabledWin) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPreventDownloadSymlinkTraversal);
+
+  base::FilePath file_path =
+      temp_dir_.GetPath().AppendASCII("regular.crdownload");
+  EXPECT_EQ(
+      DOWNLOAD_INTERRUPT_REASON_NONE,
+      base_file_->Initialize(file_path, temp_dir_.GetPath(), base::File(), 0,
+                             std::string(), std::nullopt,
+                             /*is_sparse_file=*/false, &kTestDataBytesWasted));
+  EXPECT_TRUE(base_file_->in_progress());
+  EXPECT_TRUE(AppendDataToFile(kTestData1));
+  ExpectHashValue(kHashOfTestData1, base_file_->Finish());
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace download

@@ -13,8 +13,12 @@
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
+#include <utility>
+
+#include "base/location.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/win/com_init_util.h"
+#include "base/win/scoped_handle.h"
 #include "components/download/public/common/download_interrupt_reasons_utils.h"
 #include "components/download/public/common/download_stats.h"
 
@@ -304,6 +308,114 @@ DownloadInterruptReason BaseFile::MoveFileAndAdjustPermissions(
   }
 
   return interrupt_reason;
+}
+
+// static
+void BaseFile::InitializeFileWin(base::File* file,
+                                 const base::FilePath& file_path) {
+  auto has_non_zero_file_id = [](const BY_HANDLE_FILE_INFORMATION& info) {
+    return info.nFileIndexHigh != 0 || info.nFileIndexLow != 0;
+  };
+  auto same_file_id = [](const BY_HANDLE_FILE_INFORMATION& a,
+                         const BY_HANDLE_FILE_INFORMATION& b) {
+    return a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
+           a.nFileIndexHigh == b.nFileIndexHigh &&
+           a.nFileIndexLow == b.nFileIndexLow;
+  };
+
+  if (file_path.ReferencesParent()) {
+    *file = base::File(base::File::FILE_ERROR_ACCESS_DENIED);
+    return;
+  }
+
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  // Open with `FILE_FLAG_OPEN_REPARSE_POINT` and inspect the leaf handle
+  // directly to prevent a TOCTOU swap to a final-component symbolic link
+  // before open (matching POSIX `O_NOFOLLOW` semantics).
+  base::win::ScopedHandle handle(::CreateFileW(
+      file_path.value().c_str(), GENERIC_READ | GENERIC_WRITE,
+      FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+      FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  if (!handle.is_valid()) {
+    *file = base::File(base::File::GetLastFileError());
+    return;
+  }
+  if (::GetFileType(handle.get()) != FILE_TYPE_DISK) {
+    *file = base::File(base::File::FILE_ERROR_FAILED);
+    return;
+  }
+
+  FILE_ATTRIBUTE_TAG_INFO tag_info = {};
+  if (!::GetFileInformationByHandleEx(handle.get(), FileAttributeTagInfo,
+                                      &tag_info, sizeof(tag_info))) {
+    const DWORD err = ::GetLastError();
+    if (err == ERROR_INVALID_FUNCTION || err == ERROR_NOT_SUPPORTED ||
+        err == ERROR_INVALID_PARAMETER) {
+      // Some filesystems (e.g., WebDAV, SMB/NAS, VM shared folders) do not
+      // support `FileAttributeTagInfo`; fall back to
+      // `GetFileInformationByHandle()`.
+      BY_HANDLE_FILE_INFORMATION file_info = {};
+      if (::GetFileInformationByHandle(handle.get(), &file_info) &&
+          (file_info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+        *file = base::File(std::move(handle));
+        return;
+      }
+    }
+    *file = base::File(base::File::FILE_ERROR_FAILED);
+    return;
+  }
+
+  if ((tag_info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+    *file = base::File(std::move(handle));
+    return;
+  }
+
+  if (IsReparseTagNameSurrogate(tag_info.ReparseTag)) {
+    *file = base::File(base::File::FILE_ERROR_FAILED);
+    return;
+  }
+
+  // Non-surrogate reparse point (e.g., OneDrive Cloud Files): hold a
+  // `FILE_READ_DATA` pin handle without `FILE_SHARE_DELETE` (enforced by
+  // `IoSetShareAccess`) while reopening with `FLAG_OPEN` so the OS filter can
+  // hydrate the placeholder without allowing a symlink swap in between.
+  BY_HANDLE_FILE_INFORMATION expected_info = {};
+  if (!::GetFileInformationByHandle(handle.get(), &expected_info) ||
+      !has_non_zero_file_id(expected_info)) {
+    *file = base::File(base::File::FILE_ERROR_FAILED);
+    return;
+  }
+  base::win::ScopedHandle pin_handle(
+      ::CreateFileW(file_path.value().c_str(), FILE_READ_DATA,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  if (!pin_handle.is_valid()) {
+    *file = base::File(base::File::GetLastFileError());
+    return;
+  }
+  BY_HANDLE_FILE_INFORMATION pin_info = {};
+  if (!::GetFileInformationByHandle(pin_handle.get(), &pin_info) ||
+      !same_file_id(expected_info, pin_info)) {
+    *file = base::File(base::File::FILE_ERROR_FAILED);
+    return;
+  }
+
+  handle.Close();
+  file->Initialize(file_path, base::File::FLAG_OPEN | base::File::FLAG_WRITE |
+                                  base::File::FLAG_READ |
+                                  base::File::FLAG_WIN_EXCLUSIVE_WRITE |
+                                  base::File::FLAG_WIN_SHARE_DELETE);
+  pin_handle.Close();
+  if (file->IsValid()) {
+    BY_HANDLE_FILE_INFORMATION reopened_info = {};
+    if (::GetFileType(file->GetPlatformFile()) != FILE_TYPE_DISK ||
+        !::GetFileInformationByHandle(file->GetPlatformFile(),
+                                      &reopened_info) ||
+        !same_file_id(expected_info, reopened_info)) {
+      *file = base::File(base::File::FILE_ERROR_FAILED);
+    }
+  }
 }
 
 }  // namespace download
