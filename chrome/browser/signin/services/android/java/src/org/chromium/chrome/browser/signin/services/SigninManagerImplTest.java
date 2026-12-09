@@ -9,8 +9,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -28,6 +30,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -127,6 +130,8 @@ public class SigninManagerImplTest {
                 () -> {
                     mSigninManager.removeSignInStateObserver(mSignInStateObserver);
                     LocalStatePrefs.get().clearPref(Pref.FORCE_BROWSER_SIGNIN);
+                    UserPrefs.get(mActivityTestRule.getProfile(false))
+                            .setBoolean(Pref.SIGNIN_ALLOWED, true);
                 });
     }
 
@@ -399,6 +404,135 @@ public class SigninManagerImplTest {
         assertNotNull(mSigninTestRule.getPrimaryAccount());
 
         ThreadUtils.runOnUiThreadBlocking(() -> assertFalse(mSigninManager.isSignOutAllowed()));
+    }
+
+    @Test
+    @MediumTest
+    public void testSignOutWhenSigninAllowedBecomesFalse_managedAccountPreservesData() {
+        mSigninTestRule.addAccountThenSignin(TestAccounts.MANAGED_ACCOUNT);
+        GURL url = new GURL(UrlConstants.ABOUT_URL);
+        BookmarkId bookmarkId = addBookmark("test", url);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(Pref.SIGNIN_ALLOWED, false));
+
+        CriteriaHelper.pollUiThread(() -> !mIdentityManager.hasPrimaryAccount());
+        verify(mSignInStateObserver, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
+                .onSignedOut();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        assertNotNull(
+                                "Bookmark should not have been wiped",
+                                mBookmarkModel.getBookmarkById(bookmarkId)));
+    }
+
+    @Test
+    @MediumTest
+    public void testDoesNotSignOutWhileSignInInProgress_abortsSignIn() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+        SigninManager.SignInCallback callback = mock(SigninManager.SignInCallback.class);
+        ArgumentCaptor<Runnable> policyCallbackCaptor = ArgumentCaptor.forClass(Runnable.class);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mSigninManager.signin(
+                                TestAccounts.ACCOUNT1, SigninAccessPoint.START_PAGE, callback));
+        verify(mNativeMock)
+                .fetchAndApplyCloudPolicy(
+                        anyLong(), eq(TestAccounts.ACCOUNT1), policyCallbackCaptor.capture());
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(Pref.SIGNIN_ALLOWED, false));
+        // Drain UI_DEFAULT tasks before resuming sign-in; sign-out must not run.
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
+        verify(mSignInStateObserver, never()).onSignedOut();
+
+        // Resuming sign-in fails in native PrimaryAccountMutatorImpl::SetPrimaryAccount() with
+        // PrimaryAccountError.SIGNIN_NOT_ALLOWED and aborts cleanly.
+        ThreadUtils.runOnUiThreadBlocking(() -> policyCallbackCaptor.getValue().run());
+        // Drain UI_DEFAULT tasks posted by notifyCallbacksWaitingForOperation().
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
+
+        verify(callback).onSignInAborted();
+        verify(callback, never()).onSignInComplete();
+        verify(mNativeMock, never()).wipeGoogleServiceWorkerCaches(anyLong(), any());
+        verify(mSignInStateObserver, never()).onSignedOut();
+        assertNull(mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
+    public void testDoesNotDoubleSignOutWhenSignOutAlreadyInProgress() {
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.SignOut.Completed", SignoutReason.USER_CLICKED_SIGNOUT_SETTINGS);
+        ArgumentCaptor<Runnable> wipeCachesCallbackCaptor = ArgumentCaptor.forClass(Runnable.class);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mSigninManager.signOut(SignoutReason.USER_CLICKED_SIGNOUT_SETTINGS));
+        verify(mNativeMock)
+                .wipeGoogleServiceWorkerCaches(anyLong(), wipeCachesCallbackCaptor.capture());
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(Pref.SIGNIN_ALLOWED, false));
+        ThreadUtils.runOnUiThreadBlocking(() -> wipeCachesCallbackCaptor.getValue().run());
+        // Drain UI_DEFAULT tasks posted by notifyCallbacksWaitingForOperation().
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
+
+        verify(mNativeMock).wipeGoogleServiceWorkerCaches(anyLong(), any());
+        verify(mSignInStateObserver).onSignedOut();
+        assertNull(mSigninTestRule.getPrimaryAccount());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @MediumTest
+    public void testDefersSignOutWhileWipeUserDataInProgress() {
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+        doAnswer(
+                        invocation -> {
+                            invocation.<Runnable>getArgument(1).run();
+                            return null;
+                        })
+                .when(mNativeMock)
+                .wipeGoogleServiceWorkerCaches(anyLong(), any());
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.SignOut.Completed", SignoutReason.PREF_CHANGED);
+        ArgumentCaptor<Runnable> wipeProfileCallbackCaptor =
+                ArgumentCaptor.forClass(Runnable.class);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mSigninManager.wipeSyncUserData(() -> {});
+                    UserPrefs.get(mActivityTestRule.getProfile(false))
+                            .setBoolean(Pref.SIGNIN_ALLOWED, false);
+                });
+        verify(mNativeMock).wipeProfileData(anyLong(), wipeProfileCallbackCaptor.capture());
+
+        // Drain UI_DEFAULT tasks; runAfterOperationInProgress() must defer sign-out while
+        // wipeSyncUserData is still running.
+        ThreadUtils.runOnUiThreadBlocking(() -> {});
+        ThreadUtils.runOnUiThreadBlocking(() -> assertTrue(mIdentityManager.hasPrimaryAccount()));
+        verify(mSignInStateObserver, never()).onSignedOut();
+
+        ThreadUtils.runOnUiThreadBlocking(() -> wipeProfileCallbackCaptor.getValue().run());
+
+        CriteriaHelper.pollUiThread(() -> !mIdentityManager.hasPrimaryAccount());
+        verify(mSignInStateObserver, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
+                .onSignedOut();
+        assertNull(mSigninTestRule.getPrimaryAccount());
+        histogramWatcher.assertExpected();
     }
 
     @Test

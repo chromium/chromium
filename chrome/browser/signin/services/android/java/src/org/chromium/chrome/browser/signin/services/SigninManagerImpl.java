@@ -141,7 +141,7 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
         }
         mPrefChangeRegistrar = new PrefChangeRegistrar(mPrefService);
         mPrefChangeRegistrar.addObserver(Pref.SIGNIN_ALLOWED, this::notifySignInAllowedChanged);
-        mSigninChecker = new SigninChecker(this);
+        mSigninChecker = new SigninChecker(this, mPrefService);
     }
 
     /**

@@ -28,23 +28,31 @@ import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.transit.TrafficControl;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.EnableLeakChecks;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
+import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.components.signin.test.util.FakeAccountManagerFacade;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Arrays;
 import java.util.List;
@@ -216,9 +224,166 @@ public class SigninCheckerTest {
         mActivityTestRule.startOnBlankPage();
     }
 
+    @Test
+    @MediumTest
+    public void signOutWhenSigninAllowedBecomesFalse() throws Exception {
+        startMainActivityAndResetCounter();
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.SignOut.Completed", SignoutReason.PREF_CHANGED);
+
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, false));
+
+            CriteriaHelper.pollUiThread(() -> mSigninTestRule.getPrimaryAccount() == null);
+            waitForPendingSigninOperations();
+            histogramWatcher.assertExpected();
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, true));
+        }
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.SIGN_OUT_WHEN_SIGNIN_NOT_ALLOWED)
+    public void signOutOnStartupWhenSigninNotAllowed() throws Exception {
+        startMainActivityAndResetCounter();
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.SignOut.Completed",
+                        SignoutReason.SIGNIN_NOT_ALLOWED_ON_PROFILE_INIT);
+
+        SigninChecker startupChecker = null;
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, false));
+            waitForPendingSigninOperations();
+            Assert.assertEquals(TestAccounts.ACCOUNT1, mSigninTestRule.getPrimaryAccount());
+
+            FeatureOverrides.enable(SigninFeatures.SIGN_OUT_WHEN_SIGNIN_NOT_ALLOWED);
+            startupChecker =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                Profile profile = mActivityTestRule.getProfile(false);
+                                SigninManager signinManager =
+                                        IdentityServicesProvider.get().getSigninManager(profile);
+                                return new SigninChecker(signinManager, UserPrefs.get(profile));
+                            });
+
+            CriteriaHelper.pollUiThread(() -> mSigninTestRule.getPrimaryAccount() == null);
+            waitForPendingSigninOperations();
+            histogramWatcher.assertExpected();
+        } finally {
+            SigninChecker checkerToDestroy = startupChecker;
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        if (checkerToDestroy != null) {
+                            checkerToDestroy.destroy();
+                        }
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(Pref.SIGNIN_ALLOWED, true);
+                    });
+        }
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.SIGN_OUT_WHEN_SIGNIN_NOT_ALLOWED)
+    public void noSignOutWhenKillSwitchDisabled() throws Exception {
+        startMainActivityAndResetCounter();
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, false));
+            waitForPendingSigninOperations();
+
+            Assert.assertEquals(TestAccounts.ACCOUNT1, mSigninTestRule.getPrimaryAccount());
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, true));
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void noSignOutWhenSigninAllowedRevertsToTrueBeforeTaskRuns() throws Exception {
+        startMainActivityAndResetCounter();
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PrefService prefService = UserPrefs.get(mActivityTestRule.getProfile(false));
+                    prefService.setBoolean(Pref.SIGNIN_ALLOWED, false);
+                    prefService.setBoolean(Pref.SIGNIN_ALLOWED, true);
+                });
+        waitForPendingSigninOperations();
+
+        Assert.assertEquals(TestAccounts.ACCOUNT1, mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(SigninFeatures.SIGN_OUT_WHEN_SIGNIN_NOT_ALLOWED)
+    public void noSignOutAfterDestroy() throws Exception {
+        startMainActivityAndResetCounter();
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, false));
+            waitForPendingSigninOperations();
+
+            FeatureOverrides.enable(SigninFeatures.SIGN_OUT_WHEN_SIGNIN_NOT_ALLOWED);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        Profile profile = mActivityTestRule.getProfile(false);
+                        SigninManager signinManager =
+                                IdentityServicesProvider.get().getSigninManager(profile);
+                        SigninChecker startupChecker =
+                                new SigninChecker(signinManager, UserPrefs.get(profile));
+                        startupChecker.destroy();
+                    });
+            waitForPendingSigninOperations();
+
+            Assert.assertEquals(TestAccounts.ACCOUNT1, mSigninTestRule.getPrimaryAccount());
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .setBoolean(Pref.SIGNIN_ALLOWED, true));
+        }
+    }
+
     private void startMainActivityAndResetCounter() {
         mActivityTestRule.startOnBlankPage();
         ThreadUtils.runOnUiThreadBlocking(() -> getSigninChecker().resetForTesting());
+    }
+
+    private void waitForPendingSigninOperations() throws Exception {
+        CallbackHelper operationDone = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        IdentityServicesProvider.get()
+                                .getSigninManager(mActivityTestRule.getProfile(false))
+                                .runAfterOperationInProgress(operationDone::notifyCalled));
+        operationDone.waitForOnly();
     }
 
     private SigninChecker getSigninChecker() {

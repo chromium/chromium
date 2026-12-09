@@ -9,17 +9,24 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.contrib.RecyclerViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.AllOf.allOf;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
+
+import android.os.Bundle;
 
 import androidx.test.filters.LargeTest;
 
@@ -36,11 +43,15 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -53,10 +64,15 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
+import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.components.policy.AbstractAppRestrictionsProvider;
+import org.chromium.components.policy.CombinedPolicyProvider;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.MockitoHelper;
 
@@ -218,6 +234,162 @@ public class SigninSignoutIntegrationTest {
                     CoreAccountInfo account = mSigninTestRule.getPrimaryAccount();
                     return account != null
                             && TestAccounts.CHILD_ACCOUNT.getId().equals(account.getId());
+                });
+    }
+
+    @Test
+    @LargeTest
+    public void testSignOutWhenBrowserSigninPolicySetToDisabled() {
+        try {
+            mActivityTestRule.loadUrl(UrlConstants.NTP_URL);
+            applyBrowserSigninPolicy(1);
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        PrefService prefs = UserPrefs.get(mActivityTestRule.getProfile(false));
+                        return prefs.isManagedPreference(Pref.SIGNIN_ALLOWED)
+                                && prefs.getBoolean(Pref.SIGNIN_ALLOWED);
+                    });
+
+            mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+            waitForView(
+                    withId(R.id.avatar_button),
+                    withContentDescription(containsString(TestAccounts.ACCOUNT1.getEmail())));
+
+            mMainSettingsActivityTestRule.startSettingsActivity();
+            onView(
+                            allOf(
+                                    withId(R.id.recycler_view),
+                                    isDescendantOfA(withId(R.id.preferences_header))))
+                    .perform(scrollTo(hasDescendant(withText(TestAccounts.ACCOUNT1.getEmail()))));
+            waitForView(
+                    allOf(
+                            withText(TestAccounts.ACCOUNT1.getEmail()),
+                            isDescendantOfA(withId(R.id.preferences_header))));
+            mMainSettingsActivityTestRule.finishActivity();
+
+            applyBrowserSigninPolicy(0);
+            CriteriaHelper.pollUiThread(
+                    () ->
+                            !UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .getBoolean(Pref.SIGNIN_ALLOWED));
+            MockitoHelper.waitForEvent(mSignInStateObserverMock).onSignedOut();
+            assertSignedOut();
+
+            mMainSettingsActivityTestRule.startSettingsActivity();
+            onView(
+                            allOf(
+                                    withId(R.id.recycler_view),
+                                    isDescendantOfA(withId(R.id.preferences_header))))
+                    .perform(
+                            scrollTo(
+                                    hasDescendant(
+                                            withText(
+                                                    R.string
+                                                            .settings_signin_disabled_by_administrator))));
+            waitForView(
+                    allOf(
+                            withText(R.string.settings_signin_disabled_by_administrator),
+                            isDescendantOfA(withId(R.id.preferences_header))),
+                    ViewElement.allowDisabledOption());
+            mMainSettingsActivityTestRule.finishActivity();
+
+            waitForView(
+                    withId(R.id.avatar_button),
+                    withContentDescription(
+                            R.string.accessibility_toolbar_btn_signed_out_identity_disc));
+        } finally {
+            clearBrowserSigninPolicy();
+        }
+    }
+
+    @Test
+    @LargeTest
+    public void testSignOutWhenBrowserSigninPolicySetToDisabled_childAccountNotSignedOut()
+            throws Exception {
+        mSigninTestRule.addChildTestAccountThenWaitForSignin();
+        CriteriaHelper.pollUiThread(() -> mSigninManager.getIdentityManager().hasPrimaryAccount());
+
+        try {
+            applyBrowserSigninPolicy(0);
+            CriteriaHelper.pollUiThread(
+                    () ->
+                            !UserPrefs.get(mActivityTestRule.getProfile(false))
+                                    .getBoolean(Pref.SIGNIN_ALLOWED));
+            CallbackHelper operationDone = new CallbackHelper();
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        PrefService prefs = UserPrefs.get(mActivityTestRule.getProfile(false));
+                        assertFalse(prefs.getBoolean(Pref.SIGNIN_ALLOWED));
+                        assertTrue(prefs.isManagedPreference(Pref.SIGNIN_ALLOWED));
+                        assertFalse(
+                                mSigninManager.getIdentityManager().isClearPrimaryAccountAllowed());
+                        mSigninManager.runAfterOperationInProgress(operationDone::notifyCalled);
+                    });
+            operationDone.waitForOnly();
+
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> assertTrue(mSigninManager.getIdentityManager().hasPrimaryAccount()));
+            verify(mSignInStateObserverMock, never()).onSignedOut();
+        } finally {
+            clearBrowserSigninPolicy();
+        }
+    }
+
+    @Test
+    @LargeTest
+    public void testSignOutWhenBrowserSigninPolicyChangedFromForcedToDisabled() {
+        try {
+            // Sign in before applying BrowserSignin=2 so ForcedSigninController does not launch
+            // the forced sign-in FRE before sign-in completes.
+            mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+
+            applyBrowserSigninPolicy(2);
+            CriteriaHelper.pollUiThread(
+                    () -> LocalStatePrefs.get().getBoolean(Pref.FORCE_BROWSER_SIGNIN));
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            Assert.assertTrue(
+                                    mSigninManager.getIdentityManager().hasPrimaryAccount()));
+
+            applyBrowserSigninPolicy(0);
+            CriteriaHelper.pollUiThread(
+                    () -> !mSigninManager.getIdentityManager().hasPrimaryAccount());
+            MockitoHelper.waitForEvent(mSignInStateObserverMock).onSignedOut();
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        Assert.assertFalse(
+                                LocalStatePrefs.get().getBoolean(Pref.FORCE_BROWSER_SIGNIN));
+                        Assert.assertFalse(
+                                UserPrefs.get(mActivityTestRule.getProfile(false))
+                                        .getBoolean(Pref.SIGNIN_ALLOWED));
+                    });
+        } finally {
+            clearBrowserSigninPolicy();
+        }
+    }
+
+    private void applyBrowserSigninPolicy(int mode) {
+        Bundle bundle = new Bundle();
+        bundle.putInt("BrowserSignin", mode);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    AbstractAppRestrictionsProvider.setTestRestrictions(bundle);
+                    CombinedPolicyProvider.get().refreshPolicies();
+                });
+    }
+
+    private void clearBrowserSigninPolicy() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    AbstractAppRestrictionsProvider.setTestRestrictions(null);
+                    CombinedPolicyProvider.get().refreshPolicies();
+                });
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    PrefService prefs = UserPrefs.get(mActivityTestRule.getProfile(false));
+                    return !prefs.isManagedPreference(Pref.SIGNIN_ALLOWED)
+                            && prefs.getBoolean(Pref.SIGNIN_ALLOWED)
+                            && !LocalStatePrefs.get().getBoolean(Pref.FORCE_BROWSER_SIGNIN);
                 });
     }
 

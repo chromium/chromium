@@ -53,6 +53,20 @@
     "policy_pref_mapping_tests": [
       {
         "policies": {
+          "BrowserSignin": 0
+        },
+        "prefs": {
+          "profile.force_browser_signin": {
+            "default_value": false,
+            "location": "local_state"
+          },
+          "signin.allowed": {
+            "value": false
+          }
+        }
+      },
+      {
+        "policies": {
           "BrowserSignin": 2
         },
         "prefs": {

@@ -343,6 +343,24 @@ public class StartupSigninStateCheckControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testSignedOutBeforeManagedStatusFetched_doesNotShowDisclaimer() {
+        when(mIdentityManager.getPrimaryAccountInfo()).thenReturn(TestAccounts.MANAGED_ACCOUNT);
+        when(mSigninManager.getUserAcceptedAccountManagement()).thenReturn(false);
+
+        mController.onFinishNativeInitialization();
+        verify(mSigninManager)
+                .isAccountManaged(
+                        eq(TestAccounts.MANAGED_ACCOUNT),
+                        mIsAccountManagedCallbackCaptor.capture());
+        simulateSignOut();
+        mIsAccountManagedCallbackCaptor.getValue().onResult(true);
+
+        verify(mDisclaimerController, never()).show(any(), any(), anyInt(), any());
+        verify(mModalDialogManager, never()).showDialog(any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
     public void testOnDestroy_beforePendingOperationCompletesOnDecline_doesNotSignOut() {
         setUpUnconsentedManagedAccount();
         doAnswer(invocation -> null).when(mSigninManager).runAfterOperationInProgress(any());

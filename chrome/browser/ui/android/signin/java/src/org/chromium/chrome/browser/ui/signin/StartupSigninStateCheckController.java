@@ -138,7 +138,8 @@ public class StartupSigninStateCheckController implements NativeInitObserver, De
                 primaryAccount,
                 mCallbackController.makeCancelable(
                         (Boolean isAccountManaged) -> {
-                            if (isAccountManaged) {
+                            if (isAccountManaged
+                                    && isPrimaryAccount(signinManager, primaryAccount.getId())) {
                                 showManagementNotice(signinManager, primaryAccount);
                             }
                         }));

@@ -930,6 +930,13 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kSigninWindows10DepreciationStateForTesting);
 COMPONENT_EXPORT(SIGNIN_SWITCHES) bool IsSigninWindows10DepreciationState();
 
+#if BUILDFLAG(IS_ANDROID)
+// Kill-switch for signing out the primary account on Android when
+// `prefs::kSigninAllowed` is false (e.g., `BrowserSignin=0`).
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kSignOutWhenSigninNotAllowed);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // When enabled, /ListAccounts is not sent if there are no cookies for the Gaia
 // origin, as the response would contain no accounts.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
