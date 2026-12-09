@@ -36,6 +36,7 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/views/controls/webview/web_dialog_view.h"
@@ -171,6 +172,7 @@ class LayoutWidgetDelegateView : public views::WidgetDelegateView {
     AddChildViewRaw(oobe_view_.get());
 
     // Create a shadow for the OOBE dialog.
+    oobe_view_->SetPaintToLayer(ui::LAYER_NOT_DRAWN);
     view_shadow_ = std::make_unique<views::ViewDecoration>(oobe_view_.get());
     view_shadow_->SetRoundedCornerRadius(kOobeDialogCornerRadius);
     view_shadow_->SetShadow(kOobeDialogShadowElevation);
@@ -284,6 +286,7 @@ OobeUIDialogDelegate::OobeUIDialogDelegate(
   layout_view_ = new LayoutWidgetDelegateView(this, dialog_view_);
   params.delegate = layout_view_.get();
   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+  params.layer_type = ui::LAYER_NOT_DRAWN;
   params.show_state = ui::mojom::WindowShowState::kFullscreen;
 
   widget_ = new views::Widget();
