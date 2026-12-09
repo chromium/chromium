@@ -63,10 +63,13 @@ class GraphImplOrt final : public WebNNGraphImpl {
   };
 
   // Creates an ORT session from a compiled graph received from the
-  // Compiler process and constructs the WebNNGraphImpl.
+  // Compiler process and constructs the WebNNGraphImpl. `device` is the only
+  // device the session runs on, since `session_options` binds a single target
+  // device with CPU fallback disabled.
   static base::expected<scoped_refptr<WebNNGraphImpl>, LoadCompiledGraphError>
   CreateSessionFromCompiledGraph(WebNNContextImpl& context,
                                  scoped_refptr<SessionOptions> session_options,
+                                 mojom::Device device,
                                  scoped_refptr<Environment> env,
                                  base::span<const uint8_t> model_bytes,
                                  base::flat_map<std::string, std::string>

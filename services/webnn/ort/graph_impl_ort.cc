@@ -360,6 +360,7 @@ base::expected<scoped_refptr<WebNNGraphImpl>,
 GraphImplOrt::CreateSessionFromCompiledGraph(
     WebNNContextImpl& context,
     scoped_refptr<SessionOptions> session_options,
+    mojom::Device device,
     scoped_refptr<Environment> env,
     base::span<const uint8_t> model_bytes,
     base::flat_map<std::string, std::string>
@@ -404,8 +405,7 @@ GraphImplOrt::CreateSessionFromCompiledGraph(
 
   return base::MakeRefCounted<GraphImplOrt>(
       std::move(compute_resource_info), std::move(compute_resources), context,
-      // TODO(crbug.com/418031018): Get devices that will be used for dispatch.
-      /*devices=*/std::vector<mojom::Device>());
+      /*devices=*/std::vector<mojom::Device>{device});
 }
 
 GraphImplOrt::~GraphImplOrt() = default;

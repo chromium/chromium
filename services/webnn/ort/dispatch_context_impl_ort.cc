@@ -189,7 +189,7 @@ void DispatchContextImplOrt::LoadCompiledGraph(
   }
 
   auto result = GraphImplOrt::CreateSessionFromCompiledGraph(
-      *this, session_options(), env(),
+      *this, session_options(), target_device().device_type, env(),
       base::span<const uint8_t>(compiled_graph->compiled_model_data),
       std::move(compiled_graph->input_binding_names),
       std::move(compiled_graph->output_binding_names));
