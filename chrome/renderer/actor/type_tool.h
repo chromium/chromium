@@ -67,6 +67,11 @@ class TypeTool : public ToolBase {
 
   void OnFocusingClickComplete(ToolFinishedCallback callback,
                                mojom::ActionResultPtr click_result);
+  void OnClearComplete(blink::WebElement cleared_element,
+                       ToolFinishedCallback callback,
+                       mojom::ActionResultPtr clear_result);
+  void OnPostClearClickComplete(ToolFinishedCallback callback,
+                                mojom::ActionResultPtr click_result);
 
   mojom::TypeActionPtr action_;
 

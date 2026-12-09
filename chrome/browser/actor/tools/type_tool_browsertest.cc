@@ -473,8 +473,11 @@ IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest, TypeTool_FollowByEnter) {
   }
 
   EXPECT_EQ(
+      // backspace (clears previous "a")
+      "keydown,input,keyup,"
       // b
-      "keydown,input,keyup", EvalJs(web_contents(), "getStableEventLog()"));
+      "keydown,input,keyup",
+      EvalJs(web_contents(), "getStableEventLog()"));
 }
 
 // Ensure the type tool doesn't fail if the keydown event is handled (page
@@ -521,6 +524,65 @@ IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest, TypeTool_ReplacesText) {
   ExpectOkResult(result);
   EXPECT_EQ(typed_string,
             EvalJs(web_contents(), "document.getElementById('input').value"));
+}
+
+// Replacing non-empty text should transition through "" before typing the new
+// text so autocomplete widgets that reset on empty see the empty state.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest,
+                       TypeTool_ReplaceTransitionsThroughEmpty) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const input = document.getElementById('input');
+    input.value = 'old value';
+    window.input_values = [];
+    input.addEventListener('input', () => window.input_values.push(input.value));
+  )JS"));
+  std::optional<int> input_id = GetDOMNodeId(*main_frame(), "#input");
+  ASSERT_TRUE(input_id);
+
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), input_id.value(), "ab",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ("ab",
+            EvalJs(web_contents(), "document.getElementById('input').value"));
+  EXPECT_EQ("|a|ab", EvalJs(web_contents(), "window.input_values.join('|')"));
+}
+
+// Clearing a non-empty input with empty text should re-click the input once it
+// is empty so focus-on-empty popovers open without an extra click action.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest,
+                       TypeTool_ClearClicksWhenEmpty) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const input = document.getElementById('input');
+    input.value = 'old value';
+    window.click_values = [];
+    input.addEventListener('click', () => window.click_values.push(input.value));
+  )JS"));
+  std::optional<int> input_id = GetDOMNodeId(*main_frame(), "#input");
+  ASSERT_TRUE(input_id);
+
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), input_id.value(), "",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ("",
+            EvalJs(web_contents(), "document.getElementById('input').value"));
+  EXPECT_EQ("old value|",
+            EvalJs(web_contents(), "window.click_values.join('|')"));
 }
 
 // Ensure that the type tool still correctly replaces any existing text in the

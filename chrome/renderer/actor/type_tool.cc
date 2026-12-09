@@ -532,6 +532,8 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
       focused_frame ? focused_frame->GetDocument().FocusedElement()
                     : WebElement();
   bool in_editing_context = focused_element && focused_element.IsEditable();
+  bool had_selection = false;
+  WebElement cleared_element;
   if (in_editing_context) {
     journal_->Log(
         task_id_, "TypeTool::Execute::FocusElementEditable",
@@ -540,6 +542,17 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
     PrepareTargetForMode(*focused_frame, action_->mode);
     if (!weak_this) {
       return;
+    }
+    WebLocalFrame* web_frame = frame_->GetWebFrame();
+    blink::WebFrameWidget* post_prepare_widget =
+        web_frame ? web_frame->FrameWidget() : nullptr;
+    WebLocalFrame* post_prepare_frame =
+        post_prepare_widget
+            ? post_prepare_widget->FocusedWebLocalFrameInWidget()
+            : nullptr;
+    had_selection = post_prepare_frame && post_prepare_frame->HasSelection();
+    if (post_prepare_frame) {
+      cleared_element = post_prepare_frame->GetDocument().FocusedElement();
     }
   } else {
     if (focused_element) {
@@ -560,6 +573,12 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
     }
   }
 
+  const bool is_delete_existing =
+      action_->mode == mojom::TypeAction::Mode::kDeleteExisting;
+  const bool click_after_clear = action_->text.empty() &&
+                                 !action_->follow_by_enter && had_selection &&
+                                 is_delete_existing;
+
   bool can_simulate_typing = false;
   // Empty text is used to simulate clearing the existing text with Backspace.
   if (action_->text.empty()) {
@@ -570,13 +589,25 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
       key_sequence_.push_back(GetEnterKeyParams());
     }
   } else {
+    // Prepend Backspace when replacing non-empty text so the input transitions
+    // through "" before typing new characters.
+    const bool prepend_backspace = had_selection && is_delete_existing;
     // Reserve two space per letter in text in case of composition keys.
     key_sequence_.reserve(2 * action_->text.length() +
+                          (prepend_backspace ? 1 : 0) +
                           (action_->follow_by_enter ? 1 : 0));
+    if (prepend_backspace) {
+      key_sequence_.push_back(GetBackspaceKeyParams());
+    }
     can_simulate_typing = ProcessInputText(key_sequence_);
   }
 
   if (can_simulate_typing) {
+    ToolFinishedCallback finish_callback =
+        click_after_clear ? base::BindOnce(&TypeTool::OnClearComplete,
+                                           weak_ptr_factory_.GetWeakPtr(),
+                                           cleared_element, std::move(callback))
+                          : std::move(callback);
     if (!base::FeatureList::IsEnabled(features::kGlicActorIncrementalTyping)) {
       base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
       for (const auto& param : key_sequence_) {
@@ -588,11 +619,11 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
           // The initial click may have changed the page.
           result->requires_page_stabilization = true;
 
-          std::move(callback).Run(std::move(result));
+          std::move(finish_callback).Run(std::move(result));
           return;
         }
       }
-      std::move(callback).Run(MakeOkResult());
+      std::move(finish_callback).Run(MakeOkResult());
     } else {
       journal_->Log(task_id_, "TypeTool::Execute::TypeWithDelay",
                     JournalDetailsBuilder()
@@ -600,8 +631,8 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
                         .Build());
       CHECK(resolved_target_);
       key_dispatcher_.emplace(std::move(key_sequence_), std::move(action_),
-                              *resolved_target_, *this, std::move(callback),
-                              task_id_, *journal_);
+                              *resolved_target_, *this,
+                              std::move(finish_callback), task_id_, *journal_);
     }
     return;
   }
@@ -626,6 +657,88 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
         "Cannot paste text with unsupported characters because no editable "
         "element is focused after click."));
   }
+}
+
+void TypeTool::OnClearComplete(blink::WebElement cleared_element,
+                               ToolFinishedCallback callback,
+                               mojom::ActionResultPtr clear_result) {
+  key_dispatcher_.reset();
+  if (!IsOk(*clear_result)) {
+    std::move(callback).Run(std::move(clear_result));
+    return;
+  }
+
+  WebLocalFrame* web_frame = frame_->GetWebFrame();
+  blink::WebFrameWidget* widget =
+      web_frame ? web_frame->FrameWidget() : nullptr;
+  WebLocalFrame* focused_frame =
+      widget ? widget->FocusedWebLocalFrameInWidget() : nullptr;
+  WebElement current_focus = focused_frame
+                                 ? focused_frame->GetDocument().FocusedElement()
+                                 : WebElement();
+  if (!current_focus || current_focus != cleared_element ||
+      !current_focus.IsEditable()) {
+    journal_->Log(task_id_, "TypeTool::OnClearComplete::SkipPostClearClick",
+                  JournalDetailsBuilder()
+                      .Add("reason", "focus_changed_or_not_editable")
+                      .Build());
+    std::move(callback).Run(std::move(clear_result));
+    return;
+  }
+
+  std::optional<gfx::PointF> click_point =
+      InteractionPointFromWebNode(widget, current_focus);
+  if (!click_point.has_value()) {
+    journal_->Log(
+        task_id_, "TypeTool::OnClearComplete::SkipPostClearClick",
+        JournalDetailsBuilder().Add("reason", "no_interaction_point").Build());
+    std::move(callback).Run(std::move(clear_result));
+    return;
+  }
+
+  WebNode live_hit =
+      widget->HitTestResultAt(*click_point).GetNodeOrPseudoNode();
+  if (live_hit.IsNull() || !current_focus.ContainsViaFlatTree(&live_hit)) {
+    journal_->Log(
+        task_id_, "TypeTool::OnClearComplete::SkipPostClearClick",
+        JournalDetailsBuilder().Add("reason", "hit_test_miss").Build());
+    std::move(callback).Run(std::move(clear_result));
+    return;
+  }
+
+  resolved_target_ = ResolvedTarget{
+      .node = current_focus,
+      .widget_point = *click_point,
+      .popup_handle = std::nullopt,
+  };
+
+  // Re-click the now-empty target so focus-on-empty popovers open without
+  // requiring a separate click action.
+  journal_->Log(task_id_, "TypeTool::OnClearComplete::PostClearClick",
+                JournalDetailsBuilder()
+                    .Add("coord", resolved_target_->widget_point)
+                    .Build());
+  CHECK(!click_dispatcher_);
+  click_dispatcher_.emplace(
+      blink::WebMouseEvent::Button::kLeft, 1, *resolved_target_, *this,
+      base::BindOnce(&TypeTool::OnPostClearClickComplete,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+  click_dispatcher_->Start();
+}
+
+void TypeTool::OnPostClearClickComplete(ToolFinishedCallback callback,
+                                        mojom::ActionResultPtr click_result) {
+  click_dispatcher_.reset();
+  // Clearing already succeeded; don't fail the action if the page removed or
+  // moved the input in response to becoming empty.
+  if (!IsOk(*click_result)) {
+    journal_->Log(
+        task_id_, "TypeTool::OnPostClearClickComplete::ClickFailed",
+        JournalDetailsBuilder().AddError(click_result->message).Build());
+    std::move(callback).Run(MakeOkResult());
+    return;
+  }
+  std::move(callback).Run(std::move(click_result));
 }
 
 std::string TypeTool::DebugString() const {
