@@ -791,18 +791,9 @@ IN_PROC_BROWSER_TEST_P(
                                 true, 1);
 }
 
-#if BUILDFLAG(IS_LINUX) || defined(ADDRESS_SANITIZER) || \
-    defined(MEMORY_SANITIZER)
-// TODO(crbug.com/515405394): Fix ASAN/MSAN/Linux failures.
-#define MAYBE_RedactionWhenScreenshotReceivedFirst \
-  DISABLED_RedactionWhenScreenshotReceivedFirst
-#else
-#define MAYBE_RedactionWhenScreenshotReceivedFirst \
-  RedactionWhenScreenshotReceivedFirst
-#endif
 IN_PROC_BROWSER_TEST_P(
     PasswordRedactionMultiSourcePageContextFetcherBrowserTest,
-    MAYBE_RedactionWhenScreenshotReceivedFirst) {
+    RedactionWhenScreenshotReceivedFirst) {
   base::HistogramTester histograms;
   ASSERT_NO_FATAL_FAILURE(
       NavigateToURLAndWaitForCopyableView(GetURL(kHostA, "/password.html")));
@@ -1059,18 +1050,9 @@ IN_PROC_BROWSER_TEST_P(
                                 true, 1);
 }
 
-#if BUILDFLAG(IS_LINUX) || defined(ADDRESS_SANITIZER) || \
-    defined(MEMORY_SANITIZER)
-// TODO(crbug.com/515405394): Fix ASAN/MSAN/Linux failures.
-#define MAYBE_RedactionWhenScreenshotReceivedFirst \
-  DISABLED_RedactionWhenScreenshotReceivedFirst
-#else
-#define MAYBE_RedactionWhenScreenshotReceivedFirst \
-  RedactionWhenScreenshotReceivedFirst
-#endif
 IN_PROC_BROWSER_TEST_P(
     SensitivePaymentRedactionMultiSourcePageContextFetcherBrowserTest,
-    MAYBE_RedactionWhenScreenshotReceivedFirst) {
+    RedactionWhenScreenshotReceivedFirst) {
   base::HistogramTester histograms;
   ASSERT_NO_FATAL_FAILURE(NavigateToURLAndWaitForAutofillForms(
       GetURL(kHostA, "/optimization_guide/credit_card.html")));
