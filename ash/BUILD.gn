@@ -4822,6 +4822,7 @@ test("ash_pixeltests") {
     "auth/views/fingerprint_view_pixeltest.cc",
     "auth/views/pin_keyboard_pixeltest.cc",
     "capture_mode/capture_mode_pixeltest.cc",
+    "capture_mode/capture_mode_settings_view_pixeltest.cc",
     "clipboard/views/clipboard_history_item_view_pixeltest.cc",
     "fullscreen_pixeltest.cc",
     "glanceables/glanceables_pixeltest.cc",
