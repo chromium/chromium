@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "base/check_op.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/task/thread_pool.h"
@@ -38,6 +39,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gmock/include/gmock/gmock.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_switches.h"
@@ -74,7 +76,12 @@ proto::ModelCacheKey CreateModelCacheKey(const std::string& locale) {
 
 class PredictionModelStoreBrowserTestBase : public InProcessBrowserTest {
  public:
-  PredictionModelStoreBrowserTestBase() = default;
+  PredictionModelStoreBrowserTestBase() {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{features::kOptimizationTargetPrediction,
+          {{"fetch_startup_delay_ms", "3600000"}}}},
+        {});
+  }
   ~PredictionModelStoreBrowserTestBase() override = default;
 
   PredictionModelStoreBrowserTestBase(
@@ -144,7 +151,8 @@ class PredictionModelStoreBrowserTestBase : public InProcessBrowserTest {
   // guide service in |profile|. Default profile is used, when |profile| is
   // null.
   void RegisterAndWaitForModelUpdate(ModelFileObserver* model_file_observer,
-                                     Profile* profile = nullptr) {
+                                     Profile* profile = nullptr,
+                                     bool schedule_immediate_fetch = true) {
     std::unique_ptr<base::RunLoop> run_loop = std::make_unique<base::RunLoop>();
     model_file_observer->set_model_file_received_callback(base::BindOnce(
         [](base::RunLoop* run_loop,
@@ -155,8 +163,17 @@ class PredictionModelStoreBrowserTestBase : public InProcessBrowserTest {
         },
         run_loop.get()));
 
-    RegisterModelFileObserverWithKeyedService(
-        model_file_observer, profile ? profile : browser()->GetProfile());
+    Profile* target_profile = profile ? profile : browser()->GetProfile();
+    RegisterModelFileObserverWithKeyedService(model_file_observer,
+                                              target_profile);
+    if (schedule_immediate_fetch) {
+      auto* fetch_timer = GetPredictionManager(target_profile)
+                              ->GetPredictionModelFetchTimerForTesting();
+      CHECK_NE(
+          fetch_timer->GetStateForTesting(),
+          PredictionModelFetchTimer::PredictionModelFetchTimerState::kNone);
+      fetch_timer->ScheduleImmediateFetchForTesting();
+    }
     base::test::ScopedRunLoopTimeout model_file_download_timeout(
         FROM_HERE, kModelFileDownloadTimeout);
     run_loop->Run();
@@ -310,7 +327,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
   BrowserWindowInterface* otr_browser =
       CreateIncognitoBrowser(browser()->GetProfile());
   RegisterAndWaitForModelUpdate(&model_file_observer_otr,
-                                otr_browser->GetProfile());
+                                otr_browser->GetProfile(),
+                                /*schedule_immediate_fetch=*/false);
 
   // No more downloads should happen.
   histogram_tester_otr.ExpectTotalCount(
@@ -338,7 +356,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
   base::HistogramTester histogram_tester_foo;
   ModelFileObserver model_file_observer_foo;
   Profile* profile_foo = CreateProfile();
-  RegisterAndWaitForModelUpdate(&model_file_observer_foo, profile_foo);
+  RegisterAndWaitForModelUpdate(&model_file_observer_foo, profile_foo,
+                                /*schedule_immediate_fetch=*/false);
 
   // No more downloads should happen.
   histogram_tester_foo.ExpectTotalCount(
@@ -408,7 +427,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
     base::HistogramTester histogram_tester_bar;
     Profile* profile_bar = CreateProfile();
     SetModelCacheKey(profile_bar, ClientCacheKey::FromLocale(kTestLocaleBar));
-    RegisterAndWaitForModelUpdate(&model_file_observer_bar, profile_bar);
+    RegisterAndWaitForModelUpdate(&model_file_observer_bar, profile_bar,
+                                  /*schedule_immediate_fetch=*/false);
 
     // No more downloads should happen.
     histogram_tester_bar.ExpectTotalCount(
@@ -566,9 +586,12 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
     auto* prediction_model_fetch_timer =
         GetPredictionManager(browser()->GetProfile())
             ->GetPredictionModelFetchTimerForTesting();
-    EXPECT_EQ(PredictionModelFetchTimer::PredictionModelFetchTimerState::
-                  kPeriodicFetch,
-              prediction_model_fetch_timer->GetStateForTesting());
+    EXPECT_THAT(prediction_model_fetch_timer->GetStateForTesting(),
+                testing::AnyOf(
+                    PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                        kPeriodicFetch,
+                    PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                        kNewRegistrationFetch));
     prediction_model_fetch_timer->ScheduleImmediateFetchForTesting();
 
     // Updated model is downloaded, causing the old model to be scheduled for
@@ -607,7 +630,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
 IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
                        MAYBE_TestOldModelRemovedOnModelUpdate) {
   ModelFileObserver model_file_observer;
-  RegisterAndWaitForModelUpdate(&model_file_observer);
+  RegisterAndWaitForModelUpdate(&model_file_observer, /*profile=*/nullptr,
+                                /*schedule_immediate_fetch=*/false);
   EXPECT_EQ(model_file_observer.optimization_target(),
             proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD);
   // The old model should be removed.

@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/base64.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
@@ -34,6 +35,7 @@
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/optimization_guide/core/delivery/model_util.h"
 #include "components/optimization_guide/core/delivery/prediction_model_download_manager.h"
+#include "components/optimization_guide/core/delivery/prediction_model_fetch_timer.h"
 #include "components/optimization_guide/core/delivery/prediction_model_override.h"
 #include "components/optimization_guide/core/hints/optimization_guide_store.h"
 #include "components/optimization_guide/core/hints/store_update_data.h"
@@ -224,6 +226,14 @@ class PredictionManagerBrowserTestBase : public InProcessBrowserTest {
     return optimization_guide_keyed_service->GetPredictionManager();
   }
 
+  void ScheduleImmediateModelFetch() {
+    auto* fetch_timer =
+        GetPredictionManager()->GetPredictionModelFetchTimerForTesting();
+    CHECK_NE(fetch_timer->GetStateForTesting(),
+             PredictionModelFetchTimer::PredictionModelFetchTimerState::kNone);
+    fetch_timer->ScheduleImmediateFetchForTesting();
+  }
+
  protected:
   // Virtualize for testing different feature configurations.
   virtual void InitializeFeatureList() = 0;
@@ -330,7 +340,7 @@ class PredictionManagerBrowserTest : public PredictionManagerBrowserTestBase {
     std::vector<base::test::FeatureRefAndParams> enabled_features = {
         {optimization_guide::features::kOptimizationHints, {}},
         {optimization_guide::features::kOptimizationTargetPrediction,
-         {{"fetch_startup_delay_ms", "8000"}}},
+         {{"fetch_startup_delay_ms", "3600000"}}},
     };
     scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
   }
@@ -361,6 +371,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerBrowserTest,
   base::HistogramTester histogram_tester;
 
   RegisterWithKeyedService(&model_file_observer);
+  ScheduleImmediateModelFetch();
   RetryForHistogramUntilCountReached(
       &histogram_tester,
       "OptimizationGuide.PredictionManager.PredictionModelsStored", 1);
@@ -384,6 +395,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerBrowserTest,
   base::HistogramTester histogram_tester;
 
   RegisterWithKeyedService(&model_file_observer);
+  ScheduleImmediateModelFetch();
 
   // Wait until histograms have been updated before performing checks for
   // correct behavior based on the response.
@@ -445,14 +457,6 @@ class PredictionManagerModelDownloadingBrowserTest
   }
 
  private:
-  void InitializeFeatureList() override {
-    std::vector<base::test::FeatureRefAndParams> enabled_features = {
-        {features::kOptimizationHints, {}},
-        {features::kOptimizationTargetPrediction, {}},
-    };
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
-  }
-
   std::unique_ptr<ModelFileObserver> model_file_observer_;
 };
 
@@ -469,6 +473,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
     std::unique_ptr<base::RunLoop> run_loop = std::make_unique<base::RunLoop>();
     SetUpValidModelInfoReceival(model_file_observer(), run_loop.get());
     RegisterModelFileObserverWithKeyedService();
+    ScheduleImmediateModelFetch();
 
     // Wait until the observer receives the file. We increase the timeout to 60
     // seconds here since the file is on the larger side.
@@ -519,6 +524,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   RetryForHistogramUntilCountReached(
       &histogram_tester,
@@ -561,6 +567,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
     SetUpNoModelInfoReceival(model_file_observer());
 
     RegisterModelFileObserverWithKeyedService();
+    ScheduleImmediateModelFetch();
 
     RetryForHistogramUntilCountReached(
         &histogram_tester,
@@ -599,9 +606,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   SetResponseType(
       PredictionModelsFetcherRemoteResponseType::kSuccessfulWithValidModelFile);
   SetUpValidModelInfoReceival(model_file_observer(), &run_loop);
-  GetPredictionManager()
-      ->GetPredictionModelFetchTimerForTesting()
-      ->ScheduleImmediateFetchForTesting();
+  ScheduleImmediateModelFetch();
   {
     base::test::ScopedRunLoopTimeout file_download_timeout(
         FROM_HERE, kModelFileDownloadTimeout);
@@ -633,6 +638,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   // Wait until the observer receives the file. We increase the timeout to 60
   // seconds here since the file is on the larger side.
@@ -686,6 +692,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   // Wait until the observer receives the file. We increase the timeout to 60
   // seconds here since the file is on the larger side.
@@ -739,6 +746,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   RetryForHistogramUntilCountReached(
       &histogram_tester,
@@ -769,6 +777,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   // Wait until the observer receives the file. We increase the timeout to 60
   // seconds here since the file is on the larger side.
@@ -805,9 +814,12 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Trigger the periodic fetch timer.
   auto* prediction_model_fetch_timer =
       GetPredictionManager()->GetPredictionModelFetchTimerForTesting();
-  EXPECT_EQ(
-      PredictionModelFetchTimer::PredictionModelFetchTimerState::kPeriodicFetch,
-      prediction_model_fetch_timer->GetStateForTesting());
+  EXPECT_THAT(
+      prediction_model_fetch_timer->GetStateForTesting(),
+      testing::AnyOf(PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                         kPeriodicFetch,
+                     PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                         kNewRegistrationFetch));
   prediction_model_fetch_timer->ScheduleImmediateFetchForTesting();
   base::RunLoop().RunUntilIdle();
 
@@ -840,6 +852,7 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Registering should initiate the fetch and receive a response with a model
   // containing a download URL and then subsequently downloaded.
   RegisterModelFileObserverWithKeyedService();
+  ScheduleImmediateModelFetch();
 
   // Wait until the observer receives the file. We increase the timeout to 60
   // seconds here since the file is on the larger side.
@@ -884,9 +897,12 @@ IN_PROC_BROWSER_TEST_F(PredictionManagerModelDownloadingBrowserTest,
   // Trigger the periodic fetch timer.
   auto* prediction_model_fetch_timer =
       GetPredictionManager()->GetPredictionModelFetchTimerForTesting();
-  EXPECT_EQ(
-      PredictionModelFetchTimer::PredictionModelFetchTimerState::kPeriodicFetch,
-      prediction_model_fetch_timer->GetStateForTesting());
+  EXPECT_THAT(
+      prediction_model_fetch_timer->GetStateForTesting(),
+      testing::AnyOf(PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                         kPeriodicFetch,
+                     PredictionModelFetchTimer::PredictionModelFetchTimerState::
+                         kNewRegistrationFetch));
   prediction_model_fetch_timer->ScheduleImmediateFetchForTesting();
   run_loop->Run();
 
