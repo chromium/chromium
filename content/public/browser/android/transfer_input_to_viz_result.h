@@ -34,7 +34,8 @@ enum class TransferInputToVizResult {
   // Xr instead of blocking the transfer of input to viz.
   kXrIsActive = 17,
   kHasActiveTouchInterceptors = 18,
-  kMaxValue = kHasActiveTouchInterceptors,
+  kUnboundedSurfaceActive = 19,
+  kMaxValue = kUnboundedSurfaceActive,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:TransferInputToVizResult)
 

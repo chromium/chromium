@@ -1536,6 +1536,10 @@ bool RenderWidgetHostViewAndroid::IsMojoRIRDelegateConnectionSetup() {
   return (host()->mojo_rir_delegate() != nullptr);
 }
 
+bool RenderWidgetHostViewAndroid::HasActiveUnboundedSurface() const {
+  return RenderWidgetHostViewBase::HasActiveUnboundedSurface();
+}
+
 viz::FrameSinkId RenderWidgetHostViewAndroid::GetRootFrameSinkId() {
   if (sync_compositor_)
     return sync_compositor_->GetFrameSinkId();

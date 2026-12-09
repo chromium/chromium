@@ -180,6 +180,9 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   void ProcessGestureEvent(const blink::WebGestureEvent& event,
                            const ui::LatencyInfo& latency) override;
   RenderWidgetHostViewBase* GetRootView() override;
+  input::RenderWidgetHostViewInput* GetUnboundedSurfaceTargetAtPoint(
+      const gfx::PointF& point_in_root,
+      gfx::PointF* transformed_point) override;
   void OnAutoscrollStart() override;
   void OnAutoscrollTargetResolved(bool success) override;
   const viz::DisplayHitTestQueryMap& GetDisplayHitTestQuery() const override;

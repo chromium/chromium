@@ -52,13 +52,23 @@ class FakeInputTransferHandlerClient
               (override));
 
   bool IsMojoRIRDelegateConnectionSetup() override { return true; }
+
+  bool HasActiveUnboundedSurface() const override {
+    return has_active_unbounded_surface_;
+  }
+  void set_has_active_unbounded_surface(bool active) {
+    has_active_unbounded_surface_ = active;
+  }
+
+ private:
+  bool has_active_unbounded_surface_ = false;
 };
 
 class MockJniDelegate : public InputTransferHandlerAndroid::JniDelegate {
  public:
   ~MockJniDelegate() override = default;
 
-  MOCK_METHOD((int), MaybeTransferInputToViz, (int), (override));
+  MOCK_METHOD((int), MaybeTransferInputToViz, (int, bool), (override));
   MOCK_METHOD((int), TransferInputToViz, (int), (override));
 };
 
@@ -191,7 +201,7 @@ TEST_F(InputTransferHandlerTest, ConsumeEventsIfSequenceTransferred) {
   auto down_event = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
     return kSuccessfullyTransferred;
   });
@@ -208,7 +218,7 @@ TEST_F(InputTransferHandlerTest, ConsumeEventsIfSequenceTransferred) {
 
   transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(false);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(kFailureTransferring));
   // New events shouldn't be consumed due the expectation set in line above.
   EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
@@ -229,7 +239,7 @@ TEST_F(InputTransferHandlerTest, SequenceTransferredBackFromViz) {
   // Assume that a touch sequence is potentially active on Viz.
   transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(
           Return(static_cast<int>(TransferInputToVizResult::kImeIsActive)));
   EXPECT_CALL(*input_transfer_handler_client_,
@@ -249,7 +259,7 @@ TEST_F(InputTransferHandlerTest, SequenceTransferredBackFromViz) {
   auto down_event2 = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).Times(0);
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).Times(0);
   // Transferred back sequence handled on browser.
   EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
 
@@ -269,7 +279,7 @@ TEST_F(InputTransferHandlerTest, EmitsTouchMovesSeenAfterTransferHistogram) {
 
   for (int touch_moves_seen = 0; touch_moves_seen <= 2; touch_moves_seen++) {
     base::HistogramTester histogram_tester;
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(kSuccessfullyTransferred));
     EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event));
     for (int ind = 1; ind <= touch_moves_seen; ind++) {
@@ -304,7 +314,7 @@ TEST_F(InputTransferHandlerTest, EmitsEventsAfterTransferHistogram) {
   for (const auto& [event_action, expected_histogram_sample] :
        event_expected_histogram_pairs) {
     base::HistogramTester histogram_tester;
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(kSuccessfullyTransferred));
     EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event));
 
@@ -324,7 +334,7 @@ TEST_F(InputTransferHandlerTest, DoNotTransferOnActiveTouchInterceptors) {
   auto down_event = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(static_cast<int>(
           TransferInputToVizResult::kHasActiveTouchInterceptors)));
   EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
@@ -335,7 +345,7 @@ TEST_F(InputTransferHandlerTest, DoNotConsumeEventsIfSequenceNotTransferred) {
   auto down_event = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(kFailureTransferring));
   EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
 
@@ -367,7 +377,7 @@ TEST_F(InputTransferHandlerTest, DoNotConsumeNonFingerEvents) {
     auto up_event =
         GetMotionEventAndroid(ui::MotionEvent::Action::UP, event_time,
                               event_time, non_finger_pointer);
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).Times(0);
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).Times(0);
     EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
     EXPECT_FALSE(transfer_handler_->OnTouchEvent(*up_event));
   }
@@ -391,7 +401,7 @@ TEST_F(InputTransferHandlerTest, EmitsTransferInputToVizResultHistogram) {
                                           event_time, event_time, pointer);
     if (transfer_result !=
         static_cast<int>(TransferInputToVizResult::kNonFingerToolType)) {
-      EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+      EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
           .WillOnce(Return(transfer_result));
     }
     transfer_handler_->OnTouchEvent(*down_event);
@@ -406,7 +416,8 @@ TEST_F(InputTransferHandlerTest, EmitsTransferInputToVizResultHistogram) {
 TEST_F(InputTransferHandlerTest, RetryTransfer) {
   const std::vector<TransferInputToVizResult> browser_handling_cases = {
       TransferInputToVizResult::kSelectionHandlesActive,
-      TransferInputToVizResult::kImeIsActive};
+      TransferInputToVizResult::kImeIsActive,
+      TransferInputToVizResult::kUnboundedSurfaceActive};
   base::TimeTicks event_time =
       base::TimeTicks::Now() - base::Milliseconds(1000);
   for (int transfer_result = 0;
@@ -429,7 +440,7 @@ TEST_F(InputTransferHandlerTest, RetryTransfer) {
         GetMotionEventAndroid(ui::MotionEvent::Action::CANCEL, event_time,
                               down_time, finger_pointer_);
 
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
       transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
       return kSuccessfullyTransferred;
     });
@@ -451,7 +462,7 @@ TEST_F(InputTransferHandlerTest, RetryTransfer) {
         std::find(browser_handling_cases.begin(), browser_handling_cases.end(),
                   static_cast<TransferInputToVizResult>(transfer_result)) !=
         browser_handling_cases.end();
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(static_cast<int>(transfer_result)));
 
     if (should_retransfer) {
@@ -484,7 +495,7 @@ TEST_F(InputTransferHandlerTest, DoNotRetryTransferMultipleBrowserWindowsOpen) {
   base::TimeTicks down_time = event_time;
   auto down_event = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(static_cast<int>(
           TransferInputToVizResult::kMultipleBrowserWindowsOpen)));
   EXPECT_CALL(*mock_, TransferInputToViz(_)).Times(0);
@@ -501,7 +512,7 @@ TEST_F(InputTransferHandlerTest,
   auto cancel_event_1 = GetMotionEventAndroid(
       ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
     return kSuccessfullyTransferred;
   });
@@ -519,7 +530,7 @@ TEST_F(InputTransferHandlerTest,
   auto cancel_event_2 = GetMotionEventAndroid(
       ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
   // The next sequence fails to transfer.
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(kFailureTransferring));
 
   // We haven't received a notification from Viz for TouchEnd yet.
@@ -554,7 +565,7 @@ TEST_F(InputTransferHandlerTest,
   auto cancel_event_1 = GetMotionEventAndroid(
       ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
     return kSuccessfullyTransferred;
   });
@@ -574,7 +585,7 @@ TEST_F(InputTransferHandlerTest,
   auto cancel_event_2 = GetMotionEventAndroid(
       ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
   // The next sequence fails to transfer.
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
       .WillOnce(Return(kFailureTransferring));
 
   EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event_2));
@@ -585,7 +596,8 @@ TEST_F(InputTransferHandlerTest,
 TEST_F(InputTransferHandlerTest, DoNotRetryTransferIfNoActiveSequence) {
   const std::vector<TransferInputToVizResult> browser_handling_cases = {
       TransferInputToVizResult::kSelectionHandlesActive,
-      TransferInputToVizResult::kImeIsActive};
+      TransferInputToVizResult::kImeIsActive,
+      TransferInputToVizResult::kUnboundedSurfaceActive};
   // Use large enough offset(2000ms) here such that the event times don't go in
   // future, as more events are synthesized in loop below. Event time gets
   // incremented by 8ms below, every time an event is synthesized.
@@ -603,7 +615,7 @@ TEST_F(InputTransferHandlerTest, DoNotRetryTransferIfNoActiveSequence) {
         GetMotionEventAndroid(ui::MotionEvent::Action::CANCEL, event_time,
                               down_time, finger_pointer_);
 
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
       transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
       return kSuccessfullyTransferred;
     });
@@ -625,7 +637,7 @@ TEST_F(InputTransferHandlerTest, DoNotRetryTransferIfNoActiveSequence) {
                               down_time, finger_pointer_);
 
     // Do not attempt to retransfer.
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(static_cast<int>(transfer_result)));
     EXPECT_CALL(*mock_, TransferInputToViz(_)).Times(0);
 
@@ -652,7 +664,7 @@ TEST_F(InputTransferHandlerTest, AcceptsNewSequenceAfterBrowserCancel) {
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
   // Start a sequence and transfer it.
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     return kSuccessfullyTransferred;
   });
   EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event));
@@ -680,7 +692,7 @@ TEST_F(InputTransferHandlerTest, AcceptsNewSequenceAfterBrowserCancel) {
   auto down_event_2 = GetMotionEventAndroid(
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     return kSuccessfullyTransferred;
   });
 
@@ -696,7 +708,7 @@ TEST_F(InputTransferHandlerTest, DoNotResetOnVizCancel) {
       ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
 
   // Start a sequence and transfer it.
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
     return kSuccessfullyTransferred;
   });
@@ -719,6 +731,155 @@ TEST_F(InputTransferHandlerTest, DoNotResetOnVizCancel) {
   auto move_event = GetMotionEventAndroid(
       ui::MotionEvent::Action::MOVE, event_time, event_time, finger_pointer_);
   EXPECT_TRUE(transfer_handler_->OnTouchEvent(*move_event));
+}
+
+TEST_F(InputTransferHandlerTest,
+       UnboundedSurfacePreventsTransferWhenNoActiveSequenceOnViz) {
+  base::HistogramTester histogram_tester;
+  input_transfer_handler_client_->set_has_active_unbounded_surface(true);
+  base::TimeTicks event_time = base::TimeTicks::Now();
+  auto down_event = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
+
+  EXPECT_CALL(*input_transfer_handler_client_,
+              SendStateOnTouchTransfer(_, /*browser_would_have_handled=*/false))
+      .Times(0);
+  EXPECT_CALL(*mock_,
+              MaybeTransferInputToViz(_, /*has_active_unbounded_surface=*/true))
+      .WillOnce(Return(
+          static_cast<int>(TransferInputToVizResult::kUnboundedSurfaceActive)));
+  EXPECT_CALL(*mock_, TransferInputToViz(_)).Times(0);
+  EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event));
+  histogram_tester.ExpectUniqueSample(
+      InputTransferHandlerAndroid::kTransferInputToVizResultHistogram,
+      TransferInputToVizResult::kUnboundedSurfaceActive, 1);
+}
+
+TEST_F(InputTransferHandlerTest,
+       UnboundedSurfaceReconcilesActiveSequenceOnViz) {
+  // Start far enough in the past so advancing event_time across all four
+  // sequences stays <= TimeTicks::Now() and avoids ValidateEventTimeClock
+  // clamping.
+  base::TimeTicks event_time =
+      base::TimeTicks::Now() - base::Milliseconds(1000);
+  base::TimeTicks down_time = event_time;
+  auto down_event_1 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
+  event_time += base::Milliseconds(8);
+  auto cancel_event_1 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
+
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(
+                          _, /*has_active_unbounded_surface=*/false))
+      .WillOnce([&]() {
+        transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
+        return kSuccessfullyTransferred;
+      });
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event_1));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*cancel_event_1));
+  testing::Mock::VerifyAndClearExpectations(mock_);
+
+  // An unbounded surface is now active while Viz still has an active sequence.
+  // A new DOWN still runs MaybeTransferInputToViz() precondition checks and
+  // reconciles kUnboundedSurfaceActive via TransferInputToViz with
+  // browser_would_have_handled=true.
+  input_transfer_handler_client_->set_has_active_unbounded_surface(true);
+  event_time += base::Milliseconds(20);
+  down_time = event_time;
+  auto down_event_2 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
+  event_time += base::Milliseconds(8);
+  auto cancel_event_2 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
+
+  EXPECT_CALL(*mock_,
+              MaybeTransferInputToViz(_, /*has_active_unbounded_surface=*/true))
+      .WillOnce(Return(
+          static_cast<int>(TransferInputToVizResult::kUnboundedSurfaceActive)));
+  EXPECT_CALL(*input_transfer_handler_client_,
+              SendStateOnTouchTransfer(_, /*browser_would_have_handled=*/false))
+      .Times(0);
+  EXPECT_CALL(*input_transfer_handler_client_,
+              SendStateOnTouchTransfer(_, /*browser_would_have_handled=*/true))
+      .Times(1);
+  EXPECT_CALL(*mock_, TransferInputToViz(_))
+      .WillOnce(Return(kSuccessfullyTransferred));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event_2));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*cancel_event_2));
+  testing::Mock::VerifyAndClearExpectations(mock_);
+  testing::Mock::VerifyAndClearExpectations(
+      input_transfer_handler_client_.get());
+
+  // If TransferInputToViz fails while Viz still has an active sequence, drop
+  // the sequence instead of letting Browser handle concurrently with Viz.
+  event_time += base::Milliseconds(20);
+  down_time = event_time;
+  auto down_event_3 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
+  event_time += base::Milliseconds(8);
+  auto up_event_3 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::UP, event_time, down_time, finger_pointer_);
+
+  EXPECT_CALL(*mock_,
+              MaybeTransferInputToViz(_, /*has_active_unbounded_surface=*/true))
+      .WillOnce(Return(
+          static_cast<int>(TransferInputToVizResult::kUnboundedSurfaceActive)));
+  EXPECT_CALL(*mock_, TransferInputToViz(_))
+      .WillOnce(Return(kFailureTransferring));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event_3));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*up_event_3));
+  testing::Mock::VerifyAndClearExpectations(mock_);
+
+  // In multi-window mode (mVizToken == null), MaybeTransferInputToViz returns
+  // kMultipleBrowserWindowsOpen and must not call TransferInputToViz even if
+  // another window has an active Viz sequence.
+  event_time += base::Milliseconds(20);
+  down_time = event_time;
+  auto down_event_4 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
+  EXPECT_CALL(*mock_,
+              MaybeTransferInputToViz(_, /*has_active_unbounded_surface=*/true))
+      .WillOnce(Return(static_cast<int>(
+          TransferInputToVizResult::kMultipleBrowserWindowsOpen)));
+  EXPECT_CALL(*mock_, TransferInputToViz(_)).Times(0);
+  EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event_4));
+}
+
+TEST_F(InputTransferHandlerTest,
+       UnboundedSurfaceAfterMissedCancelDoesNotTransferNewSequence) {
+  base::TimeTicks event_time = base::TimeTicks::Now() - base::Milliseconds(60);
+  auto down_event_1 = GetMotionEventAndroid(
+      ui::MotionEvent::Action::DOWN, event_time, event_time, finger_pointer_);
+
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(
+                          _, /*has_active_unbounded_surface=*/false))
+      .WillOnce(Return(kSuccessfullyTransferred));
+  EXPECT_TRUE(transfer_handler_->OnTouchEvent(*down_event_1));
+  testing::Mock::VerifyAndClearExpectations(mock_);
+
+  // Handler is still in kConsumeEventsUntilCancel (no ACTION_CANCEL arrived),
+  // Viz is no longer active, and an unbounded surface is now active. A newer
+  // DOWN resets kConsumeEventsUntilCancel to kIdle and passes
+  // has_active_unbounded_surface=true to MaybeTransferInputToViz().
+  input_transfer_handler_client_->set_has_active_unbounded_surface(true);
+  // Advance strictly past `last_successful_transfer_time_` without going into
+  // the future (future timestamps are clamped by ValidateEventTimeClock,
+  // producing delta < 0).
+  const base::TimeTicks transfer_time = base::TimeTicks::Now();
+  base::TimeTicks event_time_2 = base::TimeTicks::Now();
+  while (event_time_2 <= transfer_time) {
+    event_time_2 = base::TimeTicks::Now();
+  }
+  auto down_event_2 =
+      GetMotionEventAndroid(ui::MotionEvent::Action::DOWN, event_time_2,
+                            event_time_2, finger_pointer_);
+
+  EXPECT_CALL(*mock_,
+              MaybeTransferInputToViz(_, /*has_active_unbounded_surface=*/true))
+      .WillOnce(Return(
+          static_cast<int>(TransferInputToVizResult::kUnboundedSurfaceActive)));
+  EXPECT_CALL(*mock_, TransferInputToViz(_)).Times(0);
+  EXPECT_FALSE(transfer_handler_->OnTouchEvent(*down_event_2));
 }
 
 class InputTransferHandlerSpeculativeTransferTest
@@ -757,13 +918,13 @@ TEST_P(InputTransferHandlerSpeculativeTransferTest,
         *input_transfer_handler_client_,
         SendStateOnTouchTransfer(_, /*browser_would_have_handled=*/false))
         .Times(1);
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(kSuccessfullyTransferred));
   } else {
     // Expect call AFTER MaybeTransferInputToViz, inside
     // OnTouchTransferredSuccessfully.
     testing::InSequence s;
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_))
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _))
         .WillOnce(Return(kSuccessfullyTransferred));
     EXPECT_CALL(
         *input_transfer_handler_client_,
@@ -800,12 +961,12 @@ TEST_P(DownTimeAfterEventTimeTest, TransferBasic) {
 
   const bool expected_transfer = GetParam() == "true";
   if (expected_transfer) {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
       transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
       return kSuccessfullyTransferred;
     });
   } else {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).Times(0);
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).Times(0);
   }
   EXPECT_EQ(transfer_handler_->OnTouchEvent(*abnormal_down_event),
             expected_transfer);
@@ -820,7 +981,7 @@ TEST_P(DownTimeAfterEventTimeTest, TransferWhileActiveTouchSequenceOnViz) {
   auto cancel_event_1 = GetMotionEventAndroid(
       ui::MotionEvent::Action::CANCEL, event_time, down_time, finger_pointer_);
 
-  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+  EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
     transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
     return kSuccessfullyTransferred;
   });
@@ -835,12 +996,12 @@ TEST_P(DownTimeAfterEventTimeTest, TransferWhileActiveTouchSequenceOnViz) {
       ui::MotionEvent::Action::DOWN, event_time, down_time, finger_pointer_);
   const bool expected_transfer = GetParam() == "true";
   if (expected_transfer) {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
       transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
       return kSuccessfullyTransferred;
     });
   } else {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).Times(0);
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).Times(0);
   }
   // In both cases InputTransferHandler consumes the event. Just that the
   // sequence is dropped when `kTransferSequencesWithAbnormalDownTime` is false.
@@ -857,12 +1018,12 @@ TEST_P(DownTimeAfterEventTimeTest, TouchEndEventTimeIsLessThanDownTime) {
 
   const bool expected_transfer = GetParam() == "true";
   if (expected_transfer) {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).WillOnce([&]() {
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).WillOnce([&]() {
       transfer_handler_->SetIsTouchSequencePotentiallyActiveOnViz(true);
       return kSuccessfullyTransferred;
     });
   } else {
-    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_)).Times(0);
+    EXPECT_CALL(*mock_, MaybeTransferInputToViz(_, _)).Times(0);
   }
 
   EXPECT_EQ(transfer_handler_->OnTouchEvent(*down_event), expected_transfer);

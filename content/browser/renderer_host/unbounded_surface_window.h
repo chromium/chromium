@@ -133,6 +133,10 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // platforms where the surface window pushes cursor updates directly.
   virtual void DisplayCursor(const ui::Cursor& cursor) {}
   virtual gfx::Rect GetBounds() const = 0;
+
+  // Returns true if this window is valid and its bounds contain `root_point`
+  // (given in the root view's DIP coordinate space).
+  bool ContainsRootPoint(const gfx::PointF& root_point) const;
   virtual void CopyFromSurface(
       const gfx::Rect& src_subrect,
       const gfx::Size& dst_size,

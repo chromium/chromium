@@ -26,6 +26,7 @@ class InputTransferHandlerAndroidClient {
   virtual void SendStateOnTouchTransfer(const ui::MotionEvent& event,
                                         bool browser_would_have_handled) = 0;
   virtual bool IsMojoRIRDelegateConnectionSetup() = 0;
+  virtual bool HasActiveUnboundedSurface() const = 0;
 };
 
 // The class assumes transfer input to viz is supported, so instantiate only
@@ -41,7 +42,8 @@ class CONTENT_EXPORT InputTransferHandlerAndroid {
   class JniDelegate {
    public:
     virtual ~JniDelegate() = default;
-    virtual int MaybeTransferInputToViz(int surface_id) = 0;
+    virtual int MaybeTransferInputToViz(int surface_id,
+                                        bool has_active_unbounded_surface) = 0;
     virtual int TransferInputToViz(int surface_id) = 0;
   };
 

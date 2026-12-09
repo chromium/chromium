@@ -463,6 +463,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void SendStateOnTouchTransfer(const ui::MotionEvent& event,
                                 bool browser_would_have_handled) override;
   bool IsMojoRIRDelegateConnectionSetup() override;
+  bool HasActiveUnboundedSurface() const override;
 
   // Methods called from Java
   bool IsReady(JNIEnv* env);

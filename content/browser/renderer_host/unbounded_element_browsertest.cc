@@ -1644,6 +1644,115 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   }));
 }
 
+// Verifies that mouse move and click events dispatched through
+// RenderWidgetHostInputEventRouter (the path used on Android where the
+// SurfaceControl has no OS input channel) are routed to a cross-site iframe's
+// unbounded element even outside the iframe's bounds, and that clicking outside
+// the unbounded surface dismisses it.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       SubframeClickOutsideIframeViaInputEventRouter) {
+  GURL url(embedded_test_server()->GetURL("a.com", "/unbounded_subframe.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
+  ASSERT_TRUE(iframe);
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  WaitForHitTestData(iframe);
+
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+  EXPECT_TRUE(ExecJs(iframe, "window.openUnbounded()"));
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  base::WeakPtr<UnboundedSurfaceWindow> weak_window = window->GetWeakPtr();
+  MainThreadFrameObserver(iframe->GetRenderWidgetHost()).Wait();
+
+  // The iframe is at (50, 50) with size 100x100; the unbounded element is at
+  // (170, 170) with size 50x50 in root coordinates (completely outside the
+  // iframe, over `#background_occluder` in the main frame).
+  SimulateMouseEvent(web_contents(), blink::WebInputEvent::Type::kMouseMove,
+                     gfx::Point(195, 195));
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+  EXPECT_EQ(145, EvalJs(iframe, "window.__mouse_x").ExtractDouble());
+  EXPECT_EQ(145, EvalJs(iframe, "window.__mouse_y").ExtractDouble());
+
+  RenderWidgetHostViewBase* root_view =
+      primary_main_frame_host()->GetRenderWidgetHost()->GetView();
+  ASSERT_TRUE(root_view);
+
+  SimulateMouseClickAt(web_contents(), 0, blink::WebMouseEvent::Button::kLeft,
+                       gfx::Point(195, 195));
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+  EXPECT_TRUE(EvalJs(iframe, "window.__clicked").ExtractBool());
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  // Clicking on the exact top-left boundary of the unbounded surface must not
+  // spuriously dismiss due to root -> child -> root coordinate round-trip.
+  SimulateMouseClickAt(web_contents(), 0, blink::WebMouseEvent::Button::kLeft,
+                       gfx::Point(170, 170));
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  // Clicking outside the unbounded surface dismisses it.
+  SimulateMouseClickAt(web_contents(), 0, blink::WebMouseEvent::Button::kLeft,
+                       gfx::Point(10, 10));
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_window; }));
+}
+
+// Verifies that mouse wheel events dispatched through
+// RenderWidgetHostInputEventRouter over a cross-site iframe's unbounded element
+// outside the iframe's bounds scroll the iframe's scroller.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       SubframeMouseWheelOutsideIframeViaInputEventRouter) {
+  GURL url(embedded_test_server()->GetURL("a.com", "/unbounded_subframe.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
+  ASSERT_TRUE(iframe);
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  WaitForHitTestData(iframe);
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <div id="scroller" style="width:150px; height:100px; position:absolute;
+           top:120px; left:120px; overflow-y:scroll;" unbounded>
+        <div style="height:600px;">Scroller content</div>
+      </div>
+    `;
+    document.getElementById('scroller').showUnboundedElement();
+  )";
+  EXPECT_TRUE(ExecJs(iframe, script));
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  MainThreadFrameObserver(iframe->GetRenderWidgetHost()).Wait();
+
+  auto* root_view = static_cast<RenderWidgetHostViewBase*>(
+      primary_main_frame_host()->GetRenderWidgetHost()->GetView());
+  blink::WebMouseWheelEvent wheel_event(blink::WebInputEvent::Type::kMouseWheel,
+                                        blink::WebInputEvent::kNoModifiers,
+                                        base::TimeTicks::Now());
+  wheel_event.button = blink::WebMouseEvent::Button::kNoButton;
+  wheel_event.SetPositionInWidget(195, 195);
+  wheel_event.SetPositionInScreen(195 + root_view->GetViewBounds().x(),
+                                  195 + root_view->GetViewBounds().y());
+  wheel_event.delta_y = -50.0f;
+  wheel_event.wheel_ticks_y = -1.0f;
+  wheel_event.phase = blink::WebMouseWheelEvent::kPhaseBegan;
+
+  web_contents()->GetInputEventRouter()->RouteMouseWheelEvent(
+      root_view, &wheel_event, ui::LatencyInfo());
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return EvalJs(iframe, "document.getElementById('scroller').scrollTop")
+               .ExtractDouble() > 0.0;
+  }));
+}
+
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, DynamicBoundsSync) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));

@@ -2956,6 +2956,7 @@ message InputTransferHandler {
     POSITIVE_EVENT_AND_DOWN_TIME_DELTA = 17;
     XR_IS_ACTIVE = 18;
     HAS_ACTIVE_TOUCH_INTERCEPTORS = 19;
+    UNBOUNDED_SURFACE_ACTIVE = 20;
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:TransferInputToVizResult)
   optional TransferInputToVizResult transfer_result = 1;

@@ -176,6 +176,13 @@ RenderWidgetHostViewInput::GetParentViewInput() {
   return nullptr;
 }
 
+input::RenderWidgetHostViewInput*
+RenderWidgetHostViewInput::GetUnboundedSurfaceTargetAtPoint(
+    const gfx::PointF& point_in_root,
+    gfx::PointF* transformed_point) {
+  return nullptr;
+}
+
 // static
 bool RenderWidgetHostViewInput::IsAncestorView(
     RenderWidgetHostViewInput* starting_view,

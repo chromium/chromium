@@ -630,6 +630,15 @@ RenderWidgetTargetResult RenderWidgetHostInputEventRouter::FindViewAtLocation(
     return {root_view, /*should_query_view=*/false, *transformed_point};
   }
 
+  // An active unbounded surface renders above the root view (and may extend
+  // outside its owning iframe's Viz hit-test region), so check it before Viz
+  // hit-testing.
+  if (RenderWidgetHostViewInput* unbounded_target =
+          root_view->GetUnboundedSurfaceTargetAtPoint(point, transformed_point);
+      unbounded_target && IsViewInMap(unbounded_target)) {
+    return {unbounded_target, /*should_query_view=*/false, *transformed_point};
+  }
+
   viz::FrameSinkId frame_sink_id;
   bool query_renderer = false;
   viz::HitTestQuery* query =

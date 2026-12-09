@@ -1115,6 +1115,26 @@ void RenderWidgetHostViewBase::DismissUnboundedSurface() {
   }
 }
 
+input::RenderWidgetHostViewInput*
+RenderWidgetHostViewBase::GetUnboundedSurfaceTargetAtPoint(
+    const gfx::PointF& point_in_root,
+    gfx::PointF* transformed_point) {
+  if (!unbounded_surface_window_ ||
+      !unbounded_surface_window_->ContainsRootPoint(point_in_root)) {
+    return nullptr;
+  }
+  RenderWidgetHostViewBase* target_view =
+      unbounded_surface_window_->GetTargetView();
+  if (!target_view) {
+    return nullptr;
+  }
+  if (!TransformPointToCoordSpaceForView(point_in_root, target_view,
+                                         transformed_point)) {
+    return nullptr;
+  }
+  return target_view;
+}
+
 bool RenderWidgetHostViewBase::TakeDismissUnboundedSurfaceCalledForTesting() {
   return std::exchange(dismiss_unbounded_surface_called_for_testing_, false);
 }
