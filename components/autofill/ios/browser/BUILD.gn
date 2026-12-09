@@ -184,6 +184,7 @@ source_set("unit_tests") {
     "//components/autofill/ios/form_util:test_support",
     "//components/feature_engagement/public",
     "//components/prefs:test_support",
+    "//components/translate/core/common",
     "//ios/testing:embedded_test_server_support",
     "//ios/web/public",
     "//ios/web/public/js_messaging",

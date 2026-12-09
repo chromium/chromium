@@ -65,6 +65,10 @@ TestAutofillDriver* TestAutofillDriver::GetParent() {
   return parent_;
 }
 
+bool TestAutofillDriver::IsMain() const {
+  return parent_ == nullptr;
+}
+
 bool TestAutofillDriver::IsActive() const {
   return is_active_;
 }

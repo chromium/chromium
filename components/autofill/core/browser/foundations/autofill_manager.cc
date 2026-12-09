@@ -153,9 +153,8 @@ bool IsCreditCardFormForSignaturePurposes(
          DenseSet<FormType>{FormType::kCreditCardForm};
 }
 
-bool IsPrimaryMainFrame(AutofillDriver& driver) {
-  return driver.IsActive() && driver.GetParent() == nullptr &&
-         !driver.IsEmbedded();
+bool IsPrimaryMainFrame(const AutofillDriver& driver) {
+  return driver.IsActive() && driver.IsMain() && !driver.IsEmbedded();
 }
 
 }  // namespace

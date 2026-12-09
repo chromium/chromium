@@ -183,6 +183,7 @@ class ContentAutofillDriver : public AutofillDriver,
   LocalFrameToken GetFrameToken() const final;
   std::optional<LocalFrameToken> Resolve(FrameToken query) final;
   ContentAutofillDriver* GetParent() final;
+  bool IsMain() const final;
   bool IsActive() const final;
   bool IsEmbedded() const final;
   ContentAutofillClient& GetAutofillClient() final;

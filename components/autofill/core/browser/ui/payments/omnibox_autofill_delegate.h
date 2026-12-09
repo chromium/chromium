@@ -77,8 +77,8 @@ class OmniboxAutofillDelegate : public AutofillManager::Observer,
   void OnChipShown();
 
  private:
-  // Returns `true` if `manager`'s AutofillDriver is active, has no parent, and
-  // is not embedded. Returns `false` otherwise. Most OmniboxAutofillDelegate
+  // Returns `true` if `manager`'s AutofillDriver is active, in a main frame,
+  // and not embedded. Returns `false` otherwise. Most OmniboxAutofillDelegate
   // functionality only wants to run on the outermost, main frame, active BAM.
   bool IsOutermostMainFrameActiveAutofillManager(AutofillManager& manager);
 

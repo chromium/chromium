@@ -138,6 +138,7 @@ class TestAutofillDriver : public TestAutofillDriverTemplate<AutofillDriver> {
   LocalFrameToken GetFrameToken() const override;
   std::optional<LocalFrameToken> Resolve(FrameToken query) override;
   TestAutofillDriver* GetParent() override;
+  bool IsMain() const override;
   bool IsActive() const override;
   bool IsEmbedded() const override;
   TestAutofillClient& GetAutofillClient() override;

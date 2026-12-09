@@ -16,6 +16,7 @@
 #import "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
 #import "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #import "components/autofill/core/common/aliases.h"
+#import "components/autofill/core/common/autofill_features.h"
 #import "components/autofill/core/common/autofill_test_util.h"
 #import "components/autofill/core/common/form_data.h"
 #import "components/autofill/core/common/form_field_data.h"
@@ -28,6 +29,7 @@
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
+#import "components/translate/core/common/language_detection_details.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -584,6 +586,44 @@ TEST_F(AutofillDriverIOSTest, AskForValuesToFill_ForwardsTriggerSource) {
   iframe_driver()->AskForValuesToFill(
       iframe_form, field_id,
       AutofillSuggestionTriggerSource::kTextFieldValueChanged);
+}
+
+// Tests that `IsMain` reflects the frame's main-frame status even
+// when an iframe has no registered parent driver.
+TEST_F(AutofillDriverIOSTest, IsMain) {
+  EXPECT_TRUE(main_frame_driver()->IsMain());
+  EXPECT_EQ(iframe_driver()->GetParent(), nullptr);
+  EXPECT_FALSE(iframe_driver()->IsMain());
+}
+
+// Tests that `OnLanguageDetermined` only triggers form extraction from the
+// main frame, not from an unparented iframe.
+TEST_F(AutofillDriverIOSTest, OnLanguageDetermined_OnlyTriggersFromMainFrame) {
+  // Disable scan throttling so `ScanForms(/*immediately=*/false)` invokes the
+  // bridge synchronously.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillPageLanguageDetection},
+      /*disabled_features=*/{kAutofillThrottleDocumentFormScanIos});
+
+  ASSERT_EQ(iframe_driver()->GetParent(), nullptr);
+
+  int fetch_calls = 0;
+  [bridge() setFetchFormsCompletionHandler:base::BindLambdaForTesting(
+                                               [&](FormFetchCompletion cb) {
+                                                 ++fetch_calls;
+                                                 std::move(cb).Run({});
+                                               })];
+
+  translate::LanguageDetectionDetails details;
+  details.adopted_language = "en";
+
+  iframe_driver()->GetAutofillManager().OnLanguageDetermined(details);
+  EXPECT_EQ(fetch_calls, 0);
+
+  // Triggers extraction across both fixture frames (main frame and iframe).
+  main_frame_driver()->GetAutofillManager().OnLanguageDetermined(details);
+  EXPECT_EQ(fetch_calls, 2);
 }
 
 }  // namespace

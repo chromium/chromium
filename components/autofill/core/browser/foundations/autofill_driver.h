@@ -156,15 +156,27 @@ class AutofillDriver {
   virtual std::optional<LocalFrameToken> Resolve(FrameToken query) = 0;
 
   // Returns the AutofillDriver of the parent frame, if such a frame and driver
-  // exist, and nullptr otherwise.
+  // exist, and nullptr otherwise. Note that on iOS, this is only populated
+  // once the parent frame resolves the child frame's remote token, so subframes
+  // may temporarily or permanently return nullptr. Use `IsMain()` to
+  // check whether this driver belongs to a main frame.
   //
-  // Two related properties are IsActive() and IsEmbedded().
+  // Related properties are IsMain(), IsActive(), and IsEmbedded().
   virtual AutofillDriver* GetParent() = 0;
+
+  // Returns true if the AutofillDriver is associated with the main frame of its
+  // frame tree (e.g., primary, prerendered, BFCached, or embedded main frame),
+  // as opposed to a subframe (`<iframe>`). Unlike `GetParent() == nullptr`,
+  // this returns false for subframes even when the parent driver is unknown
+  // (e.g., on iOS) and does not lazily create a parent driver.
+  //
+  // Related properties are GetParent(), IsActive(), and IsEmbedded().
+  virtual bool IsMain() const = 0;
 
   // Returns true if the AutofillDriver is associated with a frame that is
   // visible to the user, as opposed to being prerendered or bfcache.
   //
-  // Two related properties are GetParent() and IsEmbedded().
+  // Related properties are GetParent(), IsMain(), and IsEmbedded().
   //
   // This terminology is borrowed from MPArch.
   virtual bool IsActive() const = 0;
@@ -172,7 +184,7 @@ class AutofillDriver {
   // Returns true if the AutofillDriver is associated with a frame from a frame
   // tree that is embedded in another frame by a Guest View or <fencedframe>.
   //
-  // Two related properties are GetParent() and IsActive().
+  // Related properties are GetParent(), IsMain(), and IsActive().
   //
   // This terminology is borrowed from MPArch. (The MPArch documentation is not
   // entirely consistent in its use of "embedded" and "outermost", so there may

@@ -494,6 +494,10 @@ ContentAutofillDriver* ContentAutofillDriver::GetParent() {
   return GetForRenderFrameHost(parent_rfh);
 }
 
+bool ContentAutofillDriver::IsMain() const {
+  return render_frame_host_->GetParent() == nullptr;
+}
+
 bool ContentAutofillDriver::IsActive() const {
   return render_frame_host_->IsActive();
 }

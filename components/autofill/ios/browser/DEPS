@@ -10,3 +10,9 @@ include_rules = [
   "+services/network/public/cpp",
   "+third_party/ocmock",
 ]
+
+specific_include_rules = {
+  "autofill_driver_ios_unittest\\.mm": [
+    "+components/translate/core/common/language_detection_details.h",
+  ],
+}

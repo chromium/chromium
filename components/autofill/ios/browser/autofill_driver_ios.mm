@@ -200,6 +200,7 @@ AutofillDriverIOS::AutofillDriverIOS(
     base::PassKey<AutofillDriverIOSFactory> pass_key)
     : web_state_(web_state),
       web_frame_id_(web_frame ? web_frame->GetFrameId() : ""),
+      is_main_frame_(web_frame && web_frame->IsMainFrame()),
       bridge_(bridge),
       client_(*client),
       manager_(std::make_unique<BrowserAutofillManager>(this)),
@@ -247,6 +248,10 @@ std::optional<LocalFrameToken> AutofillDriverIOS::Resolve(FrameToken query) {
 
 AutofillDriverIOS* AutofillDriverIOS::GetParent() {
   return parent_.get();
+}
+
+bool AutofillDriverIOS::IsMain() const {
+  return is_main_frame_;
 }
 
 bool AutofillDriverIOS::IsActive() const {

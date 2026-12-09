@@ -533,8 +533,8 @@ void OmniboxAutofillDelegate::OnChipShown() {
 
 bool OmniboxAutofillDelegate::IsOutermostMainFrameActiveAutofillManager(
     AutofillManager& manager) {
-  return manager.driver().GetParent() == nullptr &&
-         !manager.driver().IsEmbedded() && manager.driver().IsActive();
+  return manager.driver().IsMain() && !manager.driver().IsEmbedded() &&
+         manager.driver().IsActive();
 }
 
 bool OmniboxAutofillDelegate::IsVisibleCreditCardNumberField(
@@ -547,7 +547,7 @@ bool OmniboxAutofillDelegate::IsFieldInMainFrame(
     AutofillManager& manager,
     const AutofillField& field) const {
   return field.host_frame() == manager.driver().GetFrameToken() &&
-         !manager.driver().GetParent();
+         manager.driver().IsMain();
 }
 
 bool OmniboxAutofillDelegate::IsTriggerFieldGlobalIdInFrame(

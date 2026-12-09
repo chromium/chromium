@@ -8,9 +8,10 @@ severity: should_fix
 prefer going through `AutofillManager` instead. When code (such as
 `AutofillClient`) genuinely needs to work with the drivers of a tab, iterate
 `client.GetAutofillDriverFactory().GetExistingDrivers()` and filter the list
-using `driver->IsActive()`, `driver->GetParent()` and `driver->IsEmbedded()`
+using `driver->IsActive()`, `driver->IsMain()` and `driver->IsEmbedded()`
 according to which frames the use case concerns. Do not take the first driver,
-check only `GetParent()`, or invent another heuristic.
+check only `GetParent()` (which can be null for unregistered iframes on iOS and
+may lazily create a parent driver on content), or invent another heuristic.
 
 **Why.** Pages contain prerendered, back-forward-cached, fenced and embedded
 frames whose drivers also appear in the factory, and forms may live in child
@@ -39,10 +40,10 @@ for (AutofillDriver* d :
 Good:
 
 ```cpp
-// Applies the full predicate: active, no parent, not embedded.
+// Applies the full predicate: active, main frame, not embedded.
 auto drivers = client.GetAutofillDriverFactory().GetExistingDrivers();
 auto it = std::ranges::find_if(drivers, [](AutofillDriver* d) {
-  return d->IsActive() && !d->GetParent() && !d->IsEmbedded();
+  return d->IsActive() && d->IsMain() && !d->IsEmbedded();
 });
 AutofillDriver* driver = it != drivers.end() ? *it : nullptr;
 ```
