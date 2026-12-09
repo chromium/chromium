@@ -333,7 +333,20 @@ TEST_F(QuicEndToEndTest, UberTest) {
     CheckResponse(*consumer.get(), "HTTP/1.1 200", kResponseBody);
 }
 
-TEST_F(QuicEndToEndTest, EnableMLKEM) {
+class QuicEndToEndKeyExchangeTest : public QuicEndToEndTest,
+                                    public ::testing::WithParamInterface<bool> {
+ protected:
+  QuicEndToEndKeyExchangeTest() {
+    AddScopedFeatureList().InitWithFeatureState(
+        features::kTLSKeyExchangeECCPreferP384, PreferP384());
+  }
+
+  bool PreferP384() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(All, QuicEndToEndKeyExchangeTest, ::testing::Bool());
+
+TEST_P(QuicEndToEndKeyExchangeTest, EnableMLKEM) {
   // Configure the server to only support ML-KEM.
   server_->crypto_config()->set_preferred_groups({SSL_GROUP_X25519_MLKEM768});
 
@@ -346,6 +359,25 @@ TEST_F(QuicEndToEndTest, EnableMLKEM) {
   CheckResponse(consumer, "HTTP/1.1 200", kResponseBody);
   EXPECT_EQ(consumer.response_info()->ssl_info.key_exchange_group,
             SSL_GROUP_X25519_MLKEM768);
+}
+
+TEST_P(QuicEndToEndKeyExchangeTest, ClassicalECCPreference) {
+  // Configure the server to support only classical ECC groups with equal
+  // preference so the client's preference order determines the negotiated
+  // group.
+  server_->crypto_config()->set_preferred_groups({});
+  server_->crypto_config()->append_equally_preferred_groups(
+      {SSL_GROUP_X25519, SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1});
+
+  AddToCache(request_.url.PathForRequest(), 200, "OK", kResponseBody);
+
+  TestTransactionConsumer consumer(DEFAULT_PRIORITY,
+                                   transaction_factory_.get());
+  consumer.Start(&request_, NetLogWithSource());
+
+  CheckResponse(consumer, "HTTP/1.1 200", kResponseBody);
+  EXPECT_EQ(consumer.response_info()->ssl_info.key_exchange_group,
+            PreferP384() ? SSL_GROUP_SECP384R1 : SSL_GROUP_X25519);
 }
 
 TEST_F(QuicEndToEndTest, CryptoHandshakeCompleteMetrics) {

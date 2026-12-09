@@ -16,6 +16,7 @@ enum SSLVersion {
 enum SSLNamedGroupsPreset {
   // The basic defaults for Chromium.
   //
+  // Without net::features::kTLSKeyExchangeECCPreferP384:
   // Supported groups:
   //   X25519MLKEM768 (0x11EC),
   //   X25519 (0x001D),
@@ -23,6 +24,19 @@ enum SSLNamedGroupsPreset {
   //   Secp384r1 (0x0018).
   // Key shares:
   //   X25519MLKEM768 (0x11EC),
+  //   X25519 (0x001D).
+  //
+  // With net::features::kTLSKeyExchangeECCPreferP384 enabled:
+  // As above, but with P-384 as the most preferred ECC group in
+  // supported_groups and additionally sent as a key share.
+  // Supported groups:
+  //   X25519MLKEM768 (0x11EC),
+  //   Secp384r1 (0x0018),
+  //   X25519 (0x001D),
+  //   Secp256r1 (0x0017).
+  // Key shares:
+  //   X25519MLKEM768 (0x11EC),
+  //   Secp384r1 (0x0018),
   //   X25519 (0x001D).
   kDefault,
 
