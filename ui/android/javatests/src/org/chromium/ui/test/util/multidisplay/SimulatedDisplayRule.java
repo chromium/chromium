@@ -38,10 +38,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /**
  * A JUnit rule that creates real simulated displays on desktop Android, using the OS overlay
@@ -61,10 +64,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@code @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)}. The rule never skips: on any other
  * device it throws an error asking for those annotations.
  *
- * <p>When its scope starts, the rule removes leftover overlay displays, turns display mirroring off
- * and includes the default display in the display topology, and grants the browser role to the app
- * under test if it doesn't hold it. When the scope ends, it removes its displays and puts the role
- * and settings back as it found them.
+ * <p>When its scope starts, the rule records the desks on the default display, removes leftover
+ * overlay displays, turns display mirroring off and includes the default display in the display
+ * topology, and grants the browser role to the app under test if it doesn't hold it. When the scope
+ * ends, it removes its displays, removes any desk that was not on the default display at the start,
+ * and puts the role and settings back as it found them.
  *
  * <p>Declared with {@code @Rule}, the scope is one test method. Declared with {@code @ClassRule},
  * the scope is the whole class: displays stay until a test removes them or the class ends, and the
@@ -117,8 +121,33 @@ public class SimulatedDisplayRule implements TestRule {
     /** Unscaled time to wait for the OS to show a home screen on a new display. */
     private static final long HOME_SCREEN_TIMEOUT_MS = 5000;
 
+    private static final String DESK_COMMAND = "wm shell desktopmode ";
+
+    /** What getActiveDeskId prints when no desk is active. */
+    private static final int NO_ACTIVE_DESK = -1;
+
+    /** The most characters of an unreadable desk command's output quoted in the failure. */
+    private static final int MAX_QUOTED_OUTPUT_LENGTH = 200;
+
     /** Makes unique ids distinct within a process. */
     private static final AtomicInteger sNextUniqueIdIndex = new AtomicInteger();
+
+    /** The desks on the default display when the scope started, and the displays removed since. */
+    private static final class DeskState {
+        /** Desk ids at setup. Any other desk found there at teardown is removed. */
+        final Set<Integer> mIdsAtSetup;
+
+        /** The active desk at setup, or NO_ACTIVE_DESK. */
+        final int mActiveAtSetup;
+
+        /** Displays removed in this scope. WM Shell may still be moving their desks. */
+        final Set<Integer> mRemovedDisplayIds = new LinkedHashSet<>();
+
+        DeskState(Set<Integer> idsAtSetup, int activeAtSetup) {
+            mIdsAtSetup = idsAtSetup;
+            mActiveAtSetup = activeAtSetup;
+        }
+    }
 
     /** The displays that currently exist, in the order added. Touched on the test thread only. */
     private final List<SimulatedDisplay> mDisplays = new ArrayList<>();
@@ -143,8 +172,28 @@ public class SimulatedDisplayRule implements TestRule {
      */
     private @Nullable String mPreviousHolder;
 
+    /** Runs the desk commands. Replaced in the rule's own tests. */
+    private final Function<String, String> mDeskShell;
+
+    /** Null outside a scope. Touched on the test thread only. */
+    private @Nullable DeskState mDeskState;
+
     /** Creates a rule that checks the device it runs on. */
-    public SimulatedDisplayRule() {}
+    public SimulatedDisplayRule() {
+        this(SimulatedDisplayRule::runShellCommand);
+    }
+
+    private SimulatedDisplayRule(Function<String, String> deskShell) {
+        mDeskShell = deskShell;
+    }
+
+    /**
+     * As the public constructor, with the shell that runs desk commands replaced. Other commands
+     * are not affected. For the framework's own tests only.
+     */
+    public static SimulatedDisplayRule createForTesting(Function<String, String> deskShell) {
+        return new SimulatedDisplayRule(deskShell);
+    }
 
     @Override
     public Statement apply(Statement base, Description description) {
@@ -240,6 +289,7 @@ public class SimulatedDisplayRule implements TestRule {
                     display + " was not added by this rule, or was removed already");
         }
         int displayId = display.getDisplayId();
+        getDeskState().mRemovedDisplayIds.add(displayId);
         mDisplays.remove(display);
         List<String> entries = new ArrayList<>();
         for (SimulatedDisplay remaining : mDisplays) {
@@ -292,6 +342,20 @@ public class SimulatedDisplayRule implements TestRule {
     }
 
     private void setUp() {
+        // Before anything is touched, so that a device that cannot report desks is left as found.
+        Set<Integer> deskIds = readDeskIds(Display.DEFAULT_DISPLAY);
+        int activeDeskId = readActiveDeskId(Display.DEFAULT_DISPLAY);
+        mDeskState = new DeskState(deskIds, activeDeskId);
+        Log.i(TAG, "Desks on the default display at setup: %s (active: %d)", deskIds, activeDeskId);
+        if (deskIds.isEmpty()) {
+            Log.w(
+                    TAG,
+                    "`%sgetDeskIds %d` printed nothing; treating the default display as having no"
+                            + " desks. Any desk created there during this scope will be removed"
+                            + " when it ends.",
+                    DESK_COMMAND,
+                    Display.DEFAULT_DISPLAY);
+        }
         mSetUpStarted = true;
         mMonitor = new DisplayMonitor(getDisplayManager());
         mMonitor.start();
@@ -306,11 +370,14 @@ public class SimulatedDisplayRule implements TestRule {
         grantBrowserRoleIfNeeded();
     }
 
-    /** Undoes setup in reverse order: displays, role, settings. Returns the failure, if any. */
+    /**
+     * Undoes setup in reverse order: displays, desks, role, settings. Returns the failure, if any.
+     */
     private @Nullable Throwable tearDown() {
         if (!mSetUpStarted) return null;
         Throwable failure = null;
         failure = runCleanupStep(failure, this::removeAllDisplays);
+        failure = runCleanupStep(failure, this::restoreDesks);
         failure = runCleanupStep(failure, this::restoreBrowserRole);
         failure = runCleanupStep(failure, this::restoreSecureSettings);
         if (mMonitor != null) mMonitor.stop();
@@ -318,6 +385,7 @@ public class SimulatedDisplayRule implements TestRule {
         mDisplays.clear();
         mRecordedSettings.clear();
         mPreviousHolder = null;
+        mDeskState = null;
         mSetUpStarted = false;
         return failure;
     }
@@ -329,6 +397,7 @@ public class SimulatedDisplayRule implements TestRule {
         Log.w(TAG, "Removing leftover overlay displays %s, setting=%s", leftovers, value);
         // A leftover display may have been added just now, with its home screen still starting.
         for (int id : leftovers) waitForHomeScreen(id);
+        getDeskState().mRemovedDisplayIds.addAll(leftovers);
         runShellCommand("settings delete global " + OVERLAY_SETTING);
         waitForDisplaysGone(leftovers);
     }
@@ -337,9 +406,116 @@ public class SimulatedDisplayRule implements TestRule {
         List<Integer> ids = new ArrayList<>();
         for (SimulatedDisplay display : mDisplays) ids.add(display.getDisplayId());
         ids.addAll(getOverlayDisplayIds());
+        getDeskState().mRemovedDisplayIds.addAll(ids);
         mDisplays.clear();
         runShellCommand("settings delete global " + OVERLAY_SETTING);
         waitForDisplaysGone(ids);
+    }
+
+    /**
+     * Puts the default display's desks back as they were at setup: removes every desk that was not
+     * there, and re-activates the one that was active.
+     *
+     * <p>When a display that still has a window is removed, WM Shell moves the display's desk to
+     * the default display and never deletes it (b/591866546).
+     */
+    private void restoreDesks() {
+        DeskState state = getDeskState();
+        Set<Integer> atSetup = state.mIdsAtSetup;
+
+        // Shell moves a desk a moment after its display is gone. Until it lists no desk on the
+        // removed displays, the read below could miss a desk that is about to move.
+        List<Integer> gone = new ArrayList<>();
+        for (int id : state.mRemovedDisplayIds) {
+            // A display that is still there keeps its desk.
+            if (getDisplayManager().getDisplay(id) == null) gone.add(id);
+        }
+        waitFor(
+                () -> {
+                    for (int id : gone) {
+                        Set<Integer> left = readDeskIds(id);
+                        if (!left.isEmpty()) {
+                            throw new CriteriaNotSatisfiedException(
+                                    "WM Shell still lists desk(s) "
+                                            + left
+                                            + " on display "
+                                            + id
+                                            + ", which no longer exists, so desks leaked by its"
+                                            + " removal cannot be found (b/591866546). Check `adb"
+                                            + " shell wm shell desktopmode getDeskIds 0` against"
+                                            + " the desks at setup: "
+                                            + atSetup);
+                        }
+                    }
+                });
+
+        // One pass. Repeating until the list equals the one at setup would never end if Shell
+        // makes a new default desk each time the last one is removed.
+        Set<Integer> leaked = readDeskIds(Display.DEFAULT_DISPLAY);
+        leaked.removeAll(atSetup);
+        if (leaked.isEmpty()) return;
+
+        List<String> outputs = new ArrayList<>();
+        for (int id : leaked) {
+            outputs.add(mDeskShell.apply(DESK_COMMAND + "removeDesk " + id).trim());
+        }
+        waitFor(
+                () -> {
+                    Set<Integer> current = readDeskIds(Display.DEFAULT_DISPLAY);
+                    Set<Integer> remaining = new TreeSet<>(leaked);
+                    remaining.retainAll(current);
+                    if (!remaining.isEmpty()) {
+                        throw new CriteriaNotSatisfiedException(
+                                "A removed display left desk(s) "
+                                        + remaining
+                                        + " on the default display and `wm shell desktopmode"
+                                        + " removeDesk` did not remove them (b/591866546). Every"
+                                        + " leaked desk makes each window transition larger,"
+                                        + " until launches and moves on this device fail. Remove"
+                                        + " them by hand:\n  adb shell wm shell desktopmode"
+                                        + " removeDesk {id}     (once per id)\nDesks at setup: "
+                                        + atSetup
+                                        + ". Desks now: "
+                                        + current
+                                        + ". removeDesk output: \""
+                                        + outputs
+                                        + "\"");
+                    }
+                });
+
+        // Removing the active desk leaves none active, and the windows of the desk that was
+        // active at setup stay stopped until it is activated again.
+        int original = state.mActiveAtSetup;
+        if (original != NO_ACTIVE_DESK
+                && readActiveDeskId(Display.DEFAULT_DISPLAY) == NO_ACTIVE_DESK
+                && readDeskIds(Display.DEFAULT_DISPLAY).contains(original)) {
+            String output = mDeskShell.apply(DESK_COMMAND + "activateDesk " + original).trim();
+            waitFor(
+                    () -> {
+                        int active = readActiveDeskId(Display.DEFAULT_DISPLAY);
+                        if (active != original) {
+                            throw new CriteriaNotSatisfiedException(
+                                    "Removed leaked desk(s) "
+                                            + leaked
+                                            + " from the default display, leaving no active desk,"
+                                            + " and `wm shell desktopmode activateDesk "
+                                            + original
+                                            + "` did not restore desk "
+                                            + original
+                                            + " (b/591866546).\nActive desk now: "
+                                            + active
+                                            + ". activateDesk output: \""
+                                            + output
+                                            + "\"");
+                        }
+                    });
+        }
+        Log.w(
+                TAG,
+                "Removed desk(s) %s from the default display. A removed display left them there"
+                        + " (b/591866546); any windows in them were closed. Desks at setup: %s",
+                leaked,
+                atSetup);
     }
 
     private void recordAndSetSecureSetting(String name, String value) {
@@ -547,6 +723,32 @@ public class SimulatedDisplayRule implements TestRule {
         return topology == null ? "null" : topology.getAbsoluteBounds().toString();
     }
 
+    /** The desks WM Shell lists on a display. Empty if it has none, or is gone. */
+    private Set<Integer> readDeskIds(int displayId) {
+        String command = DESK_COMMAND + "getDeskIds " + displayId;
+        String output = mDeskShell.apply(command);
+        Set<Integer> ids = new TreeSet<>();
+        try {
+            for (String id : output.trim().split("[,\\s]+")) {
+                if (!id.isEmpty()) ids.add(Integer.parseInt(id));
+            }
+        } catch (NumberFormatException e) {
+            throw new AssertionError(unreadableDesksMessage(command, output), e);
+        }
+        return ids;
+    }
+
+    /** The active desk on a display, or NO_ACTIVE_DESK. */
+    private int readActiveDeskId(int displayId) {
+        String command = DESK_COMMAND + "getActiveDeskId " + displayId;
+        String output = mDeskShell.apply(command);
+        try {
+            return Integer.parseInt(output.trim());
+        } catch (NumberFormatException e) {
+            throw new AssertionError(unreadableDesksMessage(command, output), e);
+        }
+    }
+
     /** The browser role holder for the current user, or empty if nobody holds the role. */
     private String readBrowserRoleHolder() {
         return runShellCommand("cmd role get-role-holders --user " + mUserId + " " + BROWSER_ROLE);
@@ -555,6 +757,12 @@ public class SimulatedDisplayRule implements TestRule {
     private @Nullable String readSecureSetting(String name) {
         return toSettingValue(
                 runShellCommand("settings get --user " + mUserId + " secure " + name));
+    }
+
+    private DeskState getDeskState() {
+        DeskState state = mDeskState;
+        if (state == null) throw new IllegalStateException("Not set up");
+        return state;
     }
 
     private DisplayMonitor getMonitor() {
@@ -651,6 +859,19 @@ public class SimulatedDisplayRule implements TestRule {
         } catch (NumberFormatException e) {
             throw new AssertionError("Unexpected output of am get-current-user: " + output, e);
         }
+    }
+
+    private static String unreadableDesksMessage(String command, String output) {
+        String quoted =
+                output.length() > MAX_QUOTED_OUTPUT_LENGTH
+                        ? output.substring(0, MAX_QUOTED_OUTPUT_LENGTH)
+                        : output;
+        return "SimulatedDisplayRule cannot read WM Shell's desks. It needs them to remove desks"
+                + " that a removed display leaves behind (b/591866546). Command: `"
+                + command
+                + "`.\nOutput: \""
+                + quoted
+                + "\"";
     }
 
     private static @Nullable String readGlobalSetting(String name) {

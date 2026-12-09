@@ -17,6 +17,7 @@ import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestU
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.TOPOLOGY_SETTING;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.addRoleHolder;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getAppPackage;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getDeskIds;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getGlobalSetting;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getOverlayDisplays;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getRoleHolder;
@@ -25,7 +26,13 @@ import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestU
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.shell;
 import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.waitForOverlayDisplayCount;
 
+import android.app.Activity;
+import android.app.ActivityOptions;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Build;
+import android.view.Display;
 
 import androidx.test.filters.MediumTest;
 
@@ -35,17 +42,25 @@ import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 import org.junit.runners.model.Statement;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ContextUtils;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.Snapshot;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.test.util.BlankUiTestActivity;
 import org.chromium.ui.test.util.multidisplay.DisplaySpec;
+import org.chromium.ui.test.util.multidisplay.SimulatedDisplay;
 import org.chromium.ui.test.util.multidisplay.SimulatedDisplayRule;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -63,13 +78,27 @@ public class SimulatedDisplayRuleScopeTest {
     private static final Description CLASS_SCOPE =
             Description.createSuiteDescription(SimulatedDisplayRuleScopeTest.class);
 
-    private static final String LEFTOVER_OVERLAY =
-            "1280x720/213,external,unique_id=mdtest_leftover";
+    /** The overlay setting of a leftover display, without its unique id. */
+    private static final String LEFTOVER_OVERLAY_PREFIX = "1280x720/213,external,unique_id=";
+
+    /** Unique id of a leftover display that never hosts a window. */
+    private static final String LEFTOVER_UNIQUE_ID = "mdtest_leftover";
+
+    /** Bounds of a test window, inside every display these tests create. */
+    private static final Rect WINDOW_BOUNDS = new Rect(100, 100, 700, 500);
+
+    /** Unscaled time to wait for a window to start or close. */
+    private static final long WINDOW_TIMEOUT_MS = 15000;
+
+    private static final long CHECK_INTERVAL_MS = 50;
+
+    /** Output of WM Shell on an image without the desk commands. */
+    private static final String INVALID_DESK_COMMAND_OUTPUT = "Invalid command: getDeskIds";
 
     @Test
     @MediumTest
     public void testLeftoverOverlayIsCleanedUp() throws Throwable {
-        createLeftoverOverlay();
+        createLeftoverOverlay(LEFTOVER_UNIQUE_ID);
         AtomicBoolean bodyRan = new AtomicBoolean();
 
         apply(
@@ -159,6 +188,125 @@ public class SimulatedDisplayRuleScopeTest {
         assertEquals(List.of(), getOverlayDisplays());
     }
 
+    // The three tests below remove a display that has a window, which is when the OS may leave the
+    // display's desk on the default display (b/591866546). Whether it does depends on the OS build
+    // and on timing, and so does what happens to the window, so they assert neither. They assert
+    // what the rule promises either way: the default display has the desks it had before.
+
+    @Test
+    @MediumTest
+    public void testWindowOnRemovedDisplayLeavesNoDesk() throws Throwable {
+        List<Integer> baselineDesks = getDeskIds(Display.DEFAULT_DISPLAY);
+        SimulatedDisplayRule rule = new SimulatedDisplayRule();
+        try {
+            apply(
+                    rule,
+                    METHOD_SCOPE,
+                    () -> {
+                        SimulatedDisplay display = rule.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+                        startWindowOn(display.getDisplayId());
+                        rule.remove(display);
+                    });
+
+            assertEquals(
+                    "The desks on the default display should be restored",
+                    baselineDesks,
+                    getDeskIds(Display.DEFAULT_DISPLAY));
+        } finally {
+            closeWindows();
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testWindowLeftAtScopeEndLeavesNoDesk() throws Throwable {
+        List<Integer> baselineDesks = getDeskIds(Display.DEFAULT_DISPLAY);
+        SimulatedDisplayRule rule = new SimulatedDisplayRule();
+        try {
+            apply(
+                    rule,
+                    METHOD_SCOPE,
+                    () -> {
+                        SimulatedDisplay display = rule.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+                        startWindowOn(display.getDisplayId());
+                    });
+
+            assertEquals(
+                    "The desks on the default display should be restored",
+                    baselineDesks,
+                    getDeskIds(Display.DEFAULT_DISPLAY));
+        } finally {
+            closeWindows();
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testLeftoverOverlayWithWindowLeavesNoDesk() throws Throwable {
+        // WM Shell keeps a record of a display that hosted a window under its unique id, and would
+        // treat a reused id as a reconnect, so the leftover display gets a new one on every run.
+        String uniqueId = LEFTOVER_UNIQUE_ID + "_" + Long.toString(System.currentTimeMillis(), 36);
+        List<Integer> baselineDesks = getDeskIds(Display.DEFAULT_DISPLAY);
+        SimulatedDisplayRule rule = new SimulatedDisplayRule();
+        try {
+            createLeftoverOverlay(uniqueId);
+            startWindowOn(getOverlayDisplays().get(0).getDisplayId());
+
+            // A body that only checks the leftover is gone, so that teardown follows setup at
+            // once.
+            apply(
+                    rule,
+                    METHOD_SCOPE,
+                    () ->
+                            assertEquals(
+                                    "The leftover overlay should be gone",
+                                    List.of(),
+                                    getOverlayDisplays()));
+
+            assertEquals(
+                    "The desks on the default display should be restored",
+                    baselineDesks,
+                    getDeskIds(Display.DEFAULT_DISPLAY));
+        } finally {
+            closeWindows();
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testMissingDeskCommandFailsSetup() throws Throwable {
+        try {
+            // A leftover overlay that a working rule would remove, so that the unchanged
+            // overlay setting below means something.
+            createLeftoverOverlay(LEFTOVER_UNIQUE_ID);
+            Snapshot before = new Snapshot();
+            SimulatedDisplayRule rule =
+                    SimulatedDisplayRule.createForTesting(
+                            command ->
+                                    command.contains("getDeskIds")
+                                            ? INVALID_DESK_COMMAND_OUTPUT
+                                            : shell(command));
+            AtomicBoolean bodyRan = new AtomicBoolean();
+
+            AssertionError error =
+                    assertThrows(
+                            AssertionError.class,
+                            () -> apply(rule, METHOD_SCOPE, () -> bodyRan.set(true)));
+
+            assertTrue(
+                    error.getMessage(),
+                    error.getMessage().contains("wm shell desktopmode getDeskIds 0"));
+            assertFalse("The body should not run", bodyRan.get());
+            assertEquals(before, new Snapshot());
+            assertEquals(1, getOverlayDisplays().size());
+        } finally {
+            // A working rule removes the leftover display. Deleting the setting here without
+            // waiting for its home screen could crash the launcher.
+            apply(new SimulatedDisplayRule(), METHOD_SCOPE, () -> {});
+            waitForOverlayDisplayCount(0);
+        }
+    }
+
     private static void apply(SimulatedDisplayRule rule, Description scope, ThrowingRunnable body)
             throws Throwable {
         rule.apply(
@@ -172,10 +320,109 @@ public class SimulatedDisplayRuleScopeTest {
                 .evaluate();
     }
 
-    /** Writes the overlay setting directly and waits until that display exists. */
-    private static void createLeftoverOverlay() {
-        shell("settings put global " + OVERLAY_SETTING + " " + LEFTOVER_OVERLAY);
+    /**
+     * Writes the overlay setting directly, with one display that has {@code uniqueId}, and waits
+     * until that display exists.
+     */
+    private static void createLeftoverOverlay(String uniqueId) {
+        shell("settings put global " + OVERLAY_SETTING + " " + LEFTOVER_OVERLAY_PREFIX + uniqueId);
         waitForOverlayDisplayCount(1);
+    }
+
+    /**
+     * Starts a {@link BlankUiTestActivity} in a new task on the display, and waits until it is
+     * resumed there.
+     */
+    private static void startWindowOn(int displayId) {
+        Context context = ContextUtils.getApplicationContext();
+        Intent intent = new Intent(context, BlankUiTestActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        ActivityOptions options =
+                ActivityOptions.makeBasic()
+                        .setLaunchDisplayId(displayId)
+                        .setLaunchBounds(new Rect(WINDOW_BOUNDS));
+        context.startActivity(intent, options.toBundle());
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    if (!hasResumedWindowOn(displayId)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "No BlankUiTestActivity is resumed on display "
+                                        + displayId
+                                        + ". Windows: "
+                                        + describeWindows());
+                    }
+                },
+                WINDOW_TIMEOUT_MS,
+                CHECK_INTERVAL_MS);
+    }
+
+    /** Finishes every {@link BlankUiTestActivity} and waits until none is left. */
+    private static void closeWindows() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    for (Activity activity : getWindows()) {
+                        if (!activity.isFinishing()) activity.finish();
+                    }
+                });
+        waitForNoWindows("after finishing them");
+    }
+
+    /** Waits until no {@link BlankUiTestActivity} is left. */
+    private static void waitForNoWindows(String when) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    if (!getWindows().isEmpty()) {
+                        throw new CriteriaNotSatisfiedException(
+                                "BlankUiTestActivity windows are left "
+                                        + when
+                                        + ": "
+                                        + describeWindows());
+                    }
+                },
+                WINDOW_TIMEOUT_MS,
+                CHECK_INTERVAL_MS);
+    }
+
+    /** Returns the {@link BlankUiTestActivity} instances that are not destroyed. UI thread only. */
+    private static List<Activity> getWindows() {
+        List<Activity> windows = new ArrayList<>();
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (activity instanceof BlankUiTestActivity) windows.add(activity);
+        }
+        return windows;
+    }
+
+    private static boolean hasResumedWindowOn(int displayId) {
+        for (Activity activity : getWindows()) {
+            Integer activityDisplayId = getDisplayId(activity);
+            if (ApplicationStatus.getStateForActivity(activity) == ActivityState.RESUMED
+                    && activityDisplayId != null
+                    && activityDisplayId == displayId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Returns the id of the display the activity's window is on, or null if it is not attached. */
+    private static @Nullable Integer getDisplayId(Activity activity) {
+        // View#getDisplay() rather than Activity#getDisplay(), which needs API 30.
+        Display display = activity.getWindow().getDecorView().getDisplay();
+        return display == null ? null : display.getDisplayId();
+    }
+
+    private static String describeWindows() {
+        List<String> descriptions = new ArrayList<>();
+        for (Activity activity : getWindows()) {
+            descriptions.add(
+                    activity
+                            + "{state="
+                            + ApplicationStatus.getStateForActivity(activity)
+                            + ", display="
+                            + getDisplayId(activity)
+                            + "}");
+        }
+        return descriptions.toString();
     }
 
     private static void waitForRoleHolder(String packageName, boolean isHolder) {
