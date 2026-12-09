@@ -70,10 +70,15 @@ cr-link-row.hide-icon::part(icon) {
 }
 
 div[slot='title'] {
-  --cr-dialog-title-slot-padding-bottom: 12px;
-  --cr-dialog-title-slot-padding-top: 18px;
   align-items: center;
   display: flex;
-  font-size: 16px;
-  font-weight: 500;
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  div[slot='title'] {
+    --cr-dialog-title-slot-padding-bottom: 12px;
+    --cr-dialog-title-slot-padding-top: 18px;
+    font-size: 16px;
+    font-weight: 500;
+  }
 }

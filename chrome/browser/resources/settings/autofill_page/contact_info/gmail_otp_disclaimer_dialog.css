@@ -11,23 +11,28 @@
  * #css_wrapper_metadata_end */
 
 cr-dialog {
-  --cr-dialog-body-padding-horizontal: 20px;
-  --cr-dialog-border-radius: 12px;
-  --cr-dialog-button-container-padding-bottom: 20px;
-  --cr-dialog-button-container-padding-horizontal: 20px;
-  --cr-dialog-button-container-padding-top: 24px;
-  --cr-dialog-title-slot-padding-bottom: 20px;
-  --cr-dialog-title-slot-padding-end: 20px;
-  --cr-dialog-title-slot-padding-start: 20px;
-  --cr-dialog-title-slot-padding-top: 20px;
   --cr-dialog-width: 384px;
 }
 
-div[slot='title'] {
-  color: var(--cr-primary-text-color);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 22px;
+:host-context(html:not([settings-refresh-2026])) {
+  cr-dialog {
+    --cr-dialog-body-padding-horizontal: 20px;
+    --cr-dialog-border-radius: 12px;
+    --cr-dialog-button-container-padding-bottom: 20px;
+    --cr-dialog-button-container-padding-horizontal: 20px;
+    --cr-dialog-button-container-padding-top: 24px;
+    --cr-dialog-title-slot-padding-bottom: 20px;
+    --cr-dialog-title-slot-padding-end: 20px;
+    --cr-dialog-title-slot-padding-start: 20px;
+    --cr-dialog-title-slot-padding-top: 20px;
+  }
+
+  div[slot='title'] {
+    color: var(--cr-primary-text-color);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 22px;
+  }
 }
 
 ol {

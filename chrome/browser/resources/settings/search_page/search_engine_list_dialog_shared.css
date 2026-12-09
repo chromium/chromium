@@ -10,11 +10,16 @@
  * are shown in place of one another and must look alike. */
 
 cr-dialog {
-  --cr-dialog-body-padding-horizontal: 16px;
-  --cr-dialog-button-container-padding-horizontal: 24px;
-  --cr-dialog-button-container-padding-bottom: 24px;
-  --cr-dialog-button-container-padding-top: 24px;
   --cr-dialog-top-container-min-height: 0;
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  cr-dialog {
+    --cr-dialog-body-padding-horizontal: 16px;
+    --cr-dialog-button-container-padding-bottom: 24px;
+    --cr-dialog-button-container-padding-horizontal: 24px;
+    --cr-dialog-button-container-padding-top: 24px;
+  }
 }
 
 /* Matches cr-dialog's [slot=title] styles since slot=header is used instead,
@@ -81,6 +86,14 @@ cr-radio-button {
 }
 
 :host-context([settings-refresh-2026]) {
+  [slot='header'] {
+    font-size: 18px;
+    line-height: 24px;
+    padding-inline-end: 24px;
+    padding-inline-start: 24px;
+    padding-top: 24px;
+  }
+
   .title {
     font-size: 18px;
     font-weight: 500;

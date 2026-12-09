@@ -9,8 +9,10 @@
  * #include=settings-shared-lit md-select-lit
  * #css_wrapper_metadata_end */
 
-cr-dialog div[slot=title] {
-  line-height: 20px;
+:host-context(html:not([settings-refresh-2026])) {
+  cr-dialog div[slot=title] {
+    line-height: 20px;
+  }
 }
 
 #sort {

@@ -9,10 +9,12 @@
  * #include=settings-shared-lit cr-spinner-style-lit
  * #css_wrapper_metadata_end */
 
-div[slot='body'] {
-  /* Make the secondary 'Add' button in the body to align with the
-     primary 'Done' button in the body-container. */
-  padding-inline-end: 16px;
+:host-context(html:not([settings-refresh-2026])) {
+  div[slot='body'] {
+    /* Make the secondary 'Add' button in the body to align with the
+       primary 'Done' button in the body-container. */
+    padding-inline-end: 16px;
+  }
 }
 
 #header {

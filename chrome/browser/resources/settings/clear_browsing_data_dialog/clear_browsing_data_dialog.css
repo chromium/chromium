@@ -10,11 +10,6 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  --cr-dialog-button-container-padding-bottom: 20px;
-  --cr-dialog-button-container-padding-horizontal: 20px;
-  --cr-dialog-button-container-padding-top: 20px;
-  --cr-dialog-title-font-size: 16px;
-  --cr-dialog-title-slot-padding-bottom: 14px;
   --cr-section-two-line-min-height: 40px;
   --dbd-container-border-radius: 12px;
   --dbd-container-color: var(--cr-fallback-color-surface3);
@@ -22,6 +17,26 @@
   --dbd-dialog-body-max-height: 400px;
   --dbd-dialog-max-height: 600px;
   --settings-checkbox-margin-top: 8px;
+}
+
+:host-context(html:not([settings-refresh-2026])) {
+  --cr-dialog-button-container-padding-bottom: 20px;
+  --cr-dialog-button-container-padding-horizontal: 20px;
+  --cr-dialog-button-container-padding-top: 20px;
+  --cr-dialog-title-font-size: 16px;
+  --cr-dialog-title-slot-padding-bottom: 14px;
+
+  .dialog-title {
+    font-weight: 500;
+    line-height: 24px;
+  }
+}
+
+:host-context([settings-refresh-2026]) {
+  #deleteBrowsingDataDialog [slot=header] {
+    padding-inline-end: 24px;
+    padding-inline-start: 24px;
+  }
 }
 
 :host-context([webui-refresh-2026]) {
@@ -92,11 +107,6 @@
 
 .checkbox-title {
   font-weight: 500;
-}
-
-.dialog-title {
-  font-weight: 500;
-  line-height: 24px;
 }
 
 .row-aligned {
