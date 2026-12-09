@@ -172,6 +172,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
     private @Nullable EdgeToEdgeController mEdgeToEdgeController;
     private @Nullable Callback<EdgeToEdgeController> mEdgeToEdgeControllerCallback;
     private int mTopInset;
+    private int mTopInsetWhenAtTop;
 
     private final SettableNonNullObservableSupplier<Integer> mCurrentPosition;
     private final NonNullObservableSupplier<Integer> mKeyboardHeightSupplier;
@@ -626,6 +627,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
         }
 
         if (newControlsPosition == ControlsPosition.TOP) {
+            applyToolbarTopInset(mTopInsetWhenAtTop);
             updateLayerVisibility(animatingToTop);
             mControlContainer.getView().setTranslationY(0);
             mToolbarProgressBarContainer.setTranslationY(0);
@@ -910,13 +912,17 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
                                 || (mEdgeToEdgeController != null
                                         && mEdgeToEdgeController.tabShouldDrawFullTopEdgeToEdge()));
 
-        // Exits early if the top padding doesn't need adjusting.
-        if (NtpCustomizationUtils.shouldSkipTopInsetsChange(
-                mTopInset, systemTopInset, shouldToolbarConsumeTopInset)) {
-            return false;
-        }
+        mTopInsetWhenAtTop = shouldToolbarConsumeTopInset ? systemTopInset : 0;
 
-        mTopInset = shouldToolbarConsumeTopInset ? systemTopInset : 0;
+        // While the toolbar is at the bottom, do not apply top inset padding; mTopInsetWhenAtTop
+        // will be applied if the toolbar returns to the top while still on an edge-to-edge surface.
+        return applyToolbarTopInset(
+                mCurrentPosition.get() == ControlsPosition.BOTTOM ? 0 : mTopInsetWhenAtTop);
+    }
+
+    private boolean applyToolbarTopInset(int topInset) {
+        if (mTopInset == topInset) return false;
+        mTopInset = topInset;
         mToolbarLayout.onToEdgeChange(mTopInset);
         return true;
     }
@@ -931,24 +937,22 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
 
         if (isNtpShowing) {
             // On certain devices, the toolbar position could switch from top to bottom, and then
-            // back to the top when creating a NTP. Force calling onToEdgeChange() will reset the
-            // correct top padding which has been set on the toolbar. Since the toolbar is always
-            // shown at the top on NTPs, skips the temporary bottom position on NTPs. See
-            // https://crbug.com/485266759.
+            // back to the top when creating a NTP. Skip calling applyToolbarTopInset(0) and
+            // forcing a layout/capture to avoid transient top-padding flicker during this
+            // temporary bottom position on NTPs. See https://crbug.com/485266759.
             return;
         } else {
             Tab tab = mActiveTabSupplier.get();
             if (tab != null && tab.getUrl().isEmpty()) {
-                // Also skips calling onToEdgeChange() if the URL is empty.
+                // Also skips calling applyToolbarTopInset(0) if the URL is empty.
                 return;
             }
         }
 
-        // When the toolbar is at bottom, it shouldn't add any top inset. Calling
-        // onToEdgeChange() immediately to remove the top padding of Toolbar if exists.
-        boolean isLayoutChanged =
-                onToEdgeChange(
-                        /* systemTopInset= */ 0, /* consumeTopInset= */ false, LayoutType.BROWSING);
+        // When the toolbar is at bottom, it shouldn't add any top inset. Clear the toolbar's
+        // applied top padding immediately without erasing mTopInsetWhenAtTop so it can be restored
+        // if the toolbar moves back to the top while still on an edge-to-edge surface.
+        boolean isLayoutChanged = applyToolbarTopInset(/* topInset= */ 0);
 
         // isLayoutChanged only says whether the call above changed anything. Selecting a tab in
         // the tab switcher already removed the padding, through onToEdgeChange() with

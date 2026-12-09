@@ -1405,6 +1405,56 @@ public class ToolbarPositionControllerTest {
     }
 
     @Test
+    public void testTopInsetAcrossBottomTransitions() {
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        mActivityTabSupplier.set(mTab);
+        mIsNtpShowing.set(true);
+        setUserToolbarAnchorPreference(/* showToolbarOnTop= */ false);
+        assertControlsAtTop();
+
+        int topInset = 50;
+        mController.onToEdgeChange(topInset, /* consumeTopInset= */ true, LayoutType.BROWSING);
+        assertEquals(topInset, mToolbarLayout.getEdgeToEdgeTopPadding());
+        assertEquals(topInset, mToolbarLayout.getPaddingTop());
+
+        // Leaving NTP (e.g. pending MVT load) moves toolbar to bottom and clears top padding.
+        mIsNtpShowing.set(false);
+        assertControlsAtBottom();
+        assertEquals(0, mToolbarLayout.getPaddingTop());
+
+        // Returning to customized NTP without another onToEdgeChange() restores top padding.
+        mIsNtpShowing.set(true);
+        assertControlsAtTop();
+        assertEquals(topInset, mToolbarLayout.getPaddingTop());
+
+        // Committing a regular page while at bottom clears the saved inset so returning to top
+        // (e.g. focusing omnibox) does not re-apply NTP padding.
+        mIsNtpShowing.set(false);
+        assertControlsAtBottom();
+        mController.onToEdgeChange(topInset, /* consumeTopInset= */ false, LayoutType.BROWSING);
+        mIsOmniboxFocused.set(true);
+        assertControlsAtTop();
+        assertEquals(0, mToolbarLayout.getPaddingTop());
+    }
+
+    @Test
+    public void testTopInsetDeferredWhileAtBottom() {
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        mActivityTabSupplier.set(mTab);
+        setUserToolbarAnchorPreference(/* showToolbarOnTop= */ false);
+        assertControlsAtBottom();
+
+        // Top inset updates while at the bottom are deferred until returning to the top.
+        int topInset = 50;
+        mController.onToEdgeChange(topInset, /* consumeTopInset= */ true, LayoutType.BROWSING);
+        assertEquals(0, mToolbarLayout.getPaddingTop());
+
+        mIsNtpShowing.set(true);
+        assertControlsAtTop();
+        assertEquals(topInset, mToolbarLayout.getPaddingTop());
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET + ":suppress_bottom_toolbar_while_open/true")
     public void testUpdateLayerVisibility_BottomSheetHalf() {
         setUserToolbarAnchorPreference(/* showToolbarOnTop= */ false);
