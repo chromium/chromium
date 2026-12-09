@@ -29,14 +29,14 @@ std::unique_ptr<PrePrefetchContainer> PrePrefetchContainer::CreateAndStart(
     std::unique_ptr<const PrefetchRequest> prefetch_request,
     mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
     const network::HttpRequestHeadersUpdateParams&
-        ui_thread_pre_calculated_headers,
+        pre_prefetch_headers_cache_entry,
     const std::vector<PrePrefetchUpdateHeadersCallback>&
         non_ui_thread_update_headers_callbacks) {
   // This should only be called from `PrePrefetchServiceCore` sequence through
   // `PrePrefetchServiceImpl`.
   return CreateAndStartInternal(
       std::move(prefetch_request), std::move(url_loader_factory),
-      ui_thread_pre_calculated_headers, non_ui_thread_update_headers_callbacks);
+      pre_prefetch_headers_cache_entry, non_ui_thread_update_headers_callbacks);
 }
 
 // static
@@ -45,12 +45,12 @@ PrePrefetchContainer::CreateAndStartForTesting(  // IN-TEST
     std::unique_ptr<const PrefetchRequest> prefetch_request,
     mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
     const network::HttpRequestHeadersUpdateParams&
-        ui_thread_pre_calculated_headers,
+        pre_prefetch_headers_cache_entry,
     const std::vector<PrePrefetchUpdateHeadersCallback>&
         non_ui_thread_update_headers_callbacks) {
   return CreateAndStartInternal(
       std::move(prefetch_request), std::move(url_loader_factory),
-      ui_thread_pre_calculated_headers, non_ui_thread_update_headers_callbacks);
+      pre_prefetch_headers_cache_entry, non_ui_thread_update_headers_callbacks);
 }
 
 // static
@@ -59,13 +59,13 @@ PrePrefetchContainer::CreateAndStartInternal(
     std::unique_ptr<const PrefetchRequest> prefetch_request,
     mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
     const network::HttpRequestHeadersUpdateParams&
-        ui_thread_pre_calculated_headers,
+        pre_prefetch_headers_cache_entry,
     const std::vector<PrePrefetchUpdateHeadersCallback>&
         non_ui_thread_update_headers_callbacks) {
   auto container = std::make_unique<PrePrefetchContainer>(
       base::PassKey<PrePrefetchContainer>(), std::move(prefetch_request));
   container->Start(std::move(url_loader_factory),
-                   ui_thread_pre_calculated_headers,
+                   pre_prefetch_headers_cache_entry,
                    non_ui_thread_update_headers_callbacks);
   return container;
 }
@@ -83,7 +83,7 @@ PrePrefetchContainer::PrePrefetchContainer(
 void PrePrefetchContainer::Start(
     mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
     const network::HttpRequestHeadersUpdateParams&
-        ui_thread_pre_calculated_headers,
+        pre_prefetch_headers_cache_entry,
     const std::vector<PrePrefetchUpdateHeadersCallback>&
         non_ui_thread_update_headers_callbacks) {
   TRACE_EVENT("loading", "PrePrefetchContainer::Start", "url",
@@ -99,10 +99,10 @@ void PrePrefetchContainer::Start(
   // TODO(crbug.com/452389538): Perform prefetch eligibility checks that are
   // required before starting PrePrefetch's network request.
 
-  // Construct a proper `ResourceRequest`, using the pre-calculated headers
-  // on the UI thread.
+  // Construct a proper `ResourceRequest`, using the `PrePrefetchHeadersCache`
+  // entry computed on the UI thread.
   resource_request_ = MakeInitialResourceRequestForPrePrefetch(
-      *prefetch_request_, ui_thread_pre_calculated_headers);
+      *prefetch_request_, pre_prefetch_headers_cache_entry);
 
   // Apply any custom headers provided by the service via the thread-safe
   // callbacks after the initial `ResourceRequest` construction.

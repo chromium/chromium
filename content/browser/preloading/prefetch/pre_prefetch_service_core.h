@@ -31,25 +31,32 @@ class PrePrefetchHandle;
 class PrePrefetchServiceImpl;
 
 // The subset of `PrefetchRequest` members that `PrePrefetchService` has to
-// distinguish when comparing the pre-calculated headers. There are other
-// `PrefetchRequest` members that can affect header construction generally
+// distinguish when looking up `PrePrefetchHeadersCache` entries. There are
+// other `PrefetchRequest` members that can affect header construction generally
 // (e.g., `browser_context`, `prefetch_type`, `referring_web_contents`), but
 // they are not included here since they are fixed values among the requests
 // handled by this `PrePrefetchService`. `additional_headers` are not included
-// in the pre-calculation (see `MakeInitialResourceRequestForPrePrefetch()`), so
-// it is also omitted here.
-struct PrePrefetchPreCalculatedHeadersKey {
+// in `PrePrefetchHeadersCache` entries (see
+// `MakeInitialResourceRequestForPrePrefetch()`), so it is also omitted here.
+struct PrePrefetchHeadersCacheKey {
   url::Origin origin;
   bool javascript_enabled = false;
   bool should_append_variations_header = true;
 
-  bool operator<(const PrePrefetchPreCalculatedHeadersKey& other) const {
+  bool operator<(const PrePrefetchHeadersCacheKey& other) const {
     return std::tie(origin, javascript_enabled,
                     should_append_variations_header) <
            std::tie(other.origin, other.javascript_enabled,
                     other.should_append_variations_header);
   }
 };
+
+// Caches the UI-thread-dependent parts of the PrePrefetch request headers per
+// `PrePrefetchHeadersCacheKey`, so that PrePrefetches can be started on non-UI
+// threads without a thread hop to the UI thread.
+using PrePrefetchHeadersCache =
+    std::map<PrePrefetchHeadersCacheKey,
+             network::HttpRequestHeadersUpdateParams>;
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -60,18 +67,18 @@ enum class PrePrefetchStartResult {
   // PrePrefetch failed because the `URLLoaderFactory` was disconnected.
   kFailedURLLoaderFactoryDisconnected = 1,
   // PrePrefetch failed because the requested origin did not match the
-  // pre-calculated headers cache.
-  kFailedPreCalculatedHeadersNotMatched = 2,
-  kMaxValue = kFailedPreCalculatedHeadersNotMatched,
+  // `PrePrefetchHeadersCache`.
+  kFailedPrePrefetchHeadersCacheMissed = 2,
+  kMaxValue = kFailedPrePrefetchHeadersCacheMissed,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PrePrefetchStartResult)
 
-// Pre-calculates the UI-thread-dependent PrePrefetch request headers for
-// `key`.
+// Computes the `PrePrefetchHeadersCache` entry (i.e. the UI-thread-dependent
+// parts of the PrePrefetch request headers) for `key` on the UI thread.
 network::HttpRequestHeadersUpdateParams
-PreCalculatePrePrefetchHeadersOnUIThread(
+ComputePrePrefetchHeadersCacheEntryOnUIThread(
     BrowserContext* browser_context,
-    const PrePrefetchPreCalculatedHeadersKey& key);
+    const PrePrefetchHeadersCacheKey& key);
 
 // The internal class owned by `PrePrefetchServiceImpl` to run the substantial
 // tasks of it on `core_task_runner_` (`SequencedTaskRunner`) ensuring
@@ -82,9 +89,7 @@ class PrePrefetchServiceCore {
   PrePrefetchServiceCore(
       base::WeakPtr<BrowserContext> browser_context,
       mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_factory,
-      std::map<PrePrefetchPreCalculatedHeadersKey,
-               network::HttpRequestHeadersUpdateParams>
-          ui_thread_pre_calculated_headers_map,
+      PrePrefetchHeadersCache pre_prefetch_headers_cache,
       std::vector<PrePrefetchUpdateHeadersCallback>
           non_ui_thread_update_headers_callbacks);
   ~PrePrefetchServiceCore();
@@ -107,30 +112,27 @@ class PrePrefetchServiceCore {
   void UpdateURLLoaderFactory(
       mojo::PendingRemote<network::mojom::URLLoaderFactory> factory);
 
-  void PostPreCalculateHeadersToUIThread(
-      const PrePrefetchPreCalculatedHeadersKey& key);
+  void PostComputePrePrefetchHeadersCacheEntryToUIThread(
+      const PrePrefetchHeadersCacheKey& key);
 
-  void UpdatePreCalculatedHeaders(
-      PrePrefetchPreCalculatedHeadersKey key,
+  void OnPrePrefetchHeadersCacheEntryComputed(
+      PrePrefetchHeadersCacheKey key,
       std::optional<network::HttpRequestHeadersUpdateParams>
-          headers_update_params);
+          pre_prefetch_headers_cache_entry);
 
   base::WeakPtr<BrowserContext> browser_context_weak_on_ui_thread_;
   mojo::Remote<network::mojom::URLLoaderFactory> factory_;
 
-  // Pre-calculated UI-thread headers per
-  // `PrePrefetchPreCalculatedHeadersKey`,
-  // which is utilized for saving a thread hop to the UI thread if the upcoming
-  // PrePrefetch hits this.
+  // Cached UI-thread-dependent PrePrefetch request headers per
+  // `PrePrefetchHeadersCacheKey`, utilized for saving a thread hop to the UI
+  // thread if an upcoming PrePrefetch hits this cache.
   // TODO(crbug.com/452389538): Consider how to refresh these.
-  std::map<PrePrefetchPreCalculatedHeadersKey,
-           network::HttpRequestHeadersUpdateParams>
-      ui_thread_pre_calculated_headers_map_;
+  PrePrefetchHeadersCache pre_prefetch_headers_cache_;
 
-  // Tracks in-flight header pre-calculation requests to avoid posting duplicate
-  // UI tasks for the exact same key parameters.
-  base::flat_set<PrePrefetchPreCalculatedHeadersKey>
-      pending_pre_calculate_headers_keys_;
+  // Tracks in-flight `PrePrefetchHeadersCache` entry computation requests to
+  // avoid posting duplicate UI tasks for the exact same key parameters.
+  base::flat_set<PrePrefetchHeadersCacheKey>
+      pending_pre_prefetch_headers_cache_keys_;
 
   // Callbacks that can be called on `PrePrefetchContainer::Start()`
   // (`PrePrefetchServiceCore` sequence) to modify the PrePrefetch initial

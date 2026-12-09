@@ -25339,9 +25339,9 @@ Called by update_net_error_codes.py.-->
   <int value="1" label="kFailedURLLoaderFactoryDisconnected">
     PrePrefetch failed because the `URLLoaderFactory` was disconnected.
   </int>
-  <int value="2" label="kFailedPreCalculatedHeadersNotMatched">
+  <int value="2" label="kFailedPrePrefetchHeadersCacheMissed">
     PrePrefetch failed because the requested origin did not match the
-    pre-calculated headers cache.
+    `PrePrefetchHeadersCache`.
   </int>
 </enum>
 

@@ -873,7 +873,7 @@ std::unique_ptr<network::ResourceRequest>
 MakeInitialResourceRequestForPrePrefetch(
     const PrefetchRequest& prefetch_request,
     const network::HttpRequestHeadersUpdateParams&
-        ui_thread_pre_calculated_headers) {
+        pre_prefetch_headers_cache_entry) {
   TRACE_EVENT("loading", "MakeInitialResourceRequestForPrePrefetch");
   auto resource_request = MakeInitialResourceRequestWithoutHeadersForPrefetch(
       prefetch_request, /*is_decoy=*/false);
@@ -887,11 +887,11 @@ MakeInitialResourceRequestForPrePrefetch(
   resource_request->cors_exempt_headers.MergeFrom(
       omt_calculated_headers.modified_cors_exempt_headers);
 
-  CHECK(ui_thread_pre_calculated_headers.removed_headers.empty());
+  CHECK(pre_prefetch_headers_cache_entry.removed_headers.empty());
   resource_request->headers.MergeFrom(
-      ui_thread_pre_calculated_headers.modified_headers);
+      pre_prefetch_headers_cache_entry.modified_headers);
   resource_request->cors_exempt_headers.MergeFrom(
-      ui_thread_pre_calculated_headers.modified_cors_exempt_headers);
+      pre_prefetch_headers_cache_entry.modified_cors_exempt_headers);
 
   return resource_request;
 }

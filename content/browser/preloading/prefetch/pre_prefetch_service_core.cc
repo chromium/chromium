@@ -37,13 +37,13 @@ void RecordPrePrefetchStartResultHistogram(PrePrefetchStartResult result) {
 }  // namespace
 
 network::HttpRequestHeadersUpdateParams
-PreCalculatePrePrefetchHeadersOnUIThread(
+ComputePrePrefetchHeadersCacheEntryOnUIThread(
     BrowserContext* browser_context,
-    const PrePrefetchPreCalculatedHeadersKey& key) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  TRACE_EVENT("loading", "PreCalculatePrePrefetchHeadersOnUIThread");
-  // Create a tentative `PrefetchRequest` to pre-calculate headers based on
-  // `PrePrefetchPreCalculatedHeadersKey`.
+    const PrePrefetchHeadersCacheKey& key) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  TRACE_EVENT("loading", "ComputePrePrefetchHeadersCacheEntryOnUIThread");
+  // Create a tentative `PrefetchRequest` to compute the
+  // `PrePrefetchHeadersCache` entry based on `PrePrefetchHeadersCacheKey`.
   // TODO(crbug.com/470242977): Creating a full `PrefetchRequest` just to
   // calculate the header is redundant and ambiguous since some members do not
   // affect the header construction. Once we sort out the general
@@ -89,14 +89,11 @@ PreCalculatePrePrefetchHeadersOnUIThread(
 PrePrefetchServiceCore::PrePrefetchServiceCore(
     base::WeakPtr<BrowserContext> browser_context,
     mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_factory,
-    std::map<PrePrefetchPreCalculatedHeadersKey,
-             network::HttpRequestHeadersUpdateParams>
-        ui_thread_pre_calculated_headers_map,
+    PrePrefetchHeadersCache pre_prefetch_headers_cache,
     std::vector<PrePrefetchUpdateHeadersCallback>
         non_ui_thread_update_headers_callbacks)
     : browser_context_weak_on_ui_thread_(std::move(browser_context)),
-      ui_thread_pre_calculated_headers_map_(
-          std::move(ui_thread_pre_calculated_headers_map)),
+      pre_prefetch_headers_cache_(std::move(pre_prefetch_headers_cache)),
       non_ui_thread_update_headers_callbacks_(
           std::move(non_ui_thread_update_headers_callbacks)) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -135,25 +132,25 @@ void PrePrefetchServiceCore::StartPrePrefetchRequest(
   }
 
   const network::HttpRequestHeadersUpdateParams*
-      ui_thread_pre_calculated_headers = nullptr;
-  PrePrefetchPreCalculatedHeadersKey key;
+      pre_prefetch_headers_cache_entry = nullptr;
+  PrePrefetchHeadersCacheKey key;
   key.origin = url::Origin::Create(prefetch_request->key().url());
   key.javascript_enabled = prefetch_request->is_javascript_enabled();
   key.should_append_variations_header =
       prefetch_request->should_append_variations_header();
-  if (auto it = ui_thread_pre_calculated_headers_map_.find(key);
-      it != ui_thread_pre_calculated_headers_map_.end()) {
-    ui_thread_pre_calculated_headers = &it->second;
+  if (auto it = pre_prefetch_headers_cache_.find(key);
+      it != pre_prefetch_headers_cache_.end()) {
+    pre_prefetch_headers_cache_entry = &it->second;
   } else {
     if (features::kPrefetchOffTheMainThreadUpdateMissingHeaderCache.Get()) {
       // Refreshing the headers requires a thread hop to the UI thread, which
       // would delay this request and nullify the benefit of PrePrefetch.
       // Instead, we fail the current request quickly and asynchronously
-      // trigger pre-calculation for future requests.
-      PostPreCalculateHeadersToUIThread(key);
+      // trigger cache computation for future requests.
+      PostComputePrePrefetchHeadersCacheEntryToUIThread(key);
     }
     RecordPrePrefetchStartResultHistogram(
-        PrePrefetchStartResult::kFailedPreCalculatedHeadersNotMatched);
+        PrePrefetchStartResult::kFailedPrePrefetchHeadersCacheMissed);
     *out_handle = nullptr;
     return;
   }
@@ -168,7 +165,7 @@ void PrePrefetchServiceCore::StartPrePrefetchRequest(
 
   auto pre_prefetch_container = PrePrefetchContainer::CreateAndStart(
       pass_key, std::move(prefetch_request), std::move(new_factory),
-      *ui_thread_pre_calculated_headers,
+      *pre_prefetch_headers_cache_entry,
       non_ui_thread_update_headers_callbacks_);
   RecordPrePrefetchStartResultHistogram(PrePrefetchStartResult::kStarted);
 
@@ -201,7 +198,7 @@ void PrePrefetchServiceCore::PostGetNewURLLoaderFactoryToUIThread() {
       FROM_HERE,
       base::BindOnce(
           [](base::WeakPtr<BrowserContext> browser_context) {
-            CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+            CHECK_CURRENTLY_ON(BrowserThread::UI);
             return (browser_context && !browser_context->ShutdownStarted())
                        ? CreatePrePrefetchURLLoaderFactoryOnUIThread(
                              browser_context.get())
@@ -227,44 +224,45 @@ void PrePrefetchServiceCore::UpdateURLLoaderFactory(
       weak_ptr_factory_.GetWeakPtr()));
 }
 
-void PrePrefetchServiceCore::PostPreCalculateHeadersToUIThread(
-    const PrePrefetchPreCalculatedHeadersKey& key) {
+void PrePrefetchServiceCore::PostComputePrePrefetchHeadersCacheEntryToUIThread(
+    const PrePrefetchHeadersCacheKey& key) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Avoid posting multiple tasks before the previous one has completed by
-  // `UpdatePreCalculatedHeaders()` for the same key.
-  if (!pending_pre_calculate_headers_keys_.insert(key).second) {
+  // `OnPrePrefetchHeadersCacheEntryComputed()` for the same key.
+  if (!pending_pre_prefetch_headers_cache_keys_.insert(key).second) {
     return;
   }
   content::GetUIThreadTaskRunner()->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(
           [](base::WeakPtr<BrowserContext> browser_context,
-             PrePrefetchPreCalculatedHeadersKey key)
+             PrePrefetchHeadersCacheKey key)
               -> std::optional<network::HttpRequestHeadersUpdateParams> {
-            CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+            CHECK_CURRENTLY_ON(BrowserThread::UI);
             return (browser_context && !browser_context->ShutdownStarted())
                        ? std::make_optional(
-                             PreCalculatePrePrefetchHeadersOnUIThread(
+                             ComputePrePrefetchHeadersCacheEntryOnUIThread(
                                  browser_context.get(), key))
                        : std::nullopt;
           },
           browser_context_weak_on_ui_thread_, key),
-      base::BindOnce(&PrePrefetchServiceCore::UpdatePreCalculatedHeaders,
-                     weak_ptr_factory_.GetWeakPtr(), key));
+      base::BindOnce(
+          &PrePrefetchServiceCore::OnPrePrefetchHeadersCacheEntryComputed,
+          weak_ptr_factory_.GetWeakPtr(), key));
 }
 
-void PrePrefetchServiceCore::UpdatePreCalculatedHeaders(
-    PrePrefetchPreCalculatedHeadersKey key,
+void PrePrefetchServiceCore::OnPrePrefetchHeadersCacheEntryComputed(
+    PrePrefetchHeadersCacheKey key,
     std::optional<network::HttpRequestHeadersUpdateParams>
-        headers_update_params) {
+        pre_prefetch_headers_cache_entry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(pending_pre_calculate_headers_keys_.contains(key));
-  pending_pre_calculate_headers_keys_.erase(key);
-  if (!headers_update_params) {
+  CHECK(pending_pre_prefetch_headers_cache_keys_.contains(key));
+  pending_pre_prefetch_headers_cache_keys_.erase(key);
+  if (!pre_prefetch_headers_cache_entry) {
     return;
   }
-  ui_thread_pre_calculated_headers_map_[std::move(key)] =
-      std::move(*headers_update_params);
+  pre_prefetch_headers_cache_[std::move(key)] =
+      std::move(*pre_prefetch_headers_cache_entry);
 }
 
 }  // namespace content

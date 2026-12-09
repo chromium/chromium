@@ -70,11 +70,12 @@ class CONTENT_EXPORT PrePrefetchService {
   // callback.
   // If we need to have UI-dependent embedder callbacks, that should  be
   // considered in a separate way (See
-  // `PrePrefetchServiceImpl::PreCalculatePrePrefetchHeadersOnUI()` for
+  // `ComputePrePrefetchHeadersCacheEntryOnUIThread()` for
   // example).
   // Callers can also specify hints for the initial PrePrefetch request. These
-  // hints are utilized to pre-calculate the UI-thread-dependent parts of the
-  // PrePrefetch `ResourceRequest`, which will later be used on a non-UI thread.
+  // hints are utilized to compute the `PrePrefetchHeadersCache` entry, i.e. the
+  // UI-thread-dependent parts of the PrePrefetch `ResourceRequest`, which will
+  // later be used on a non-UI thread.
   static std::unique_ptr<PrePrefetchService> Create(
       BrowserContext* browser_context,
       std::vector<PrePrefetchUpdateHeadersCallback>

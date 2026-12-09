@@ -82,30 +82,27 @@ PrePrefetchServiceImpl::PrePrefetchServiceImpl(
   mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_factory =
       CreatePrePrefetchURLLoaderFactoryOnUIThread(browser_context);
 
-  // Pre-calculate headers based on the hints. If we can utilize this upon
-  // PrePrefetch happening on the UI thread, we can save a thread hop to the UI
-  // thread.
-  std::map<PrePrefetchPreCalculatedHeadersKey,
-           network::HttpRequestHeadersUpdateParams>
-      ui_thread_pre_calculated_headers_map;
+  // Compute the `PrePrefetchHeadersCache` entry based on the hints. If we can
+  // utilize this upon PrePrefetch happening on a non-UI thread, we can save a
+  // thread hop to the UI thread.
+  PrePrefetchHeadersCache pre_prefetch_headers_cache;
   if (initial_origin_hint.has_value() &&
       initial_javascript_enabled_hint.has_value() &&
       initial_should_append_variations_header_hint.has_value()) {
-    PrePrefetchPreCalculatedHeadersKey key;
+    PrePrefetchHeadersCacheKey key;
     key.origin = initial_origin_hint.value();
     key.javascript_enabled = initial_javascript_enabled_hint.value();
     key.should_append_variations_header =
         initial_should_append_variations_header_hint.value();
-    ui_thread_pre_calculated_headers_map[key] =
-        PreCalculatePrePrefetchHeadersOnUIThread(browser_context, key);
+    pre_prefetch_headers_cache[key] =
+        ComputePrePrefetchHeadersCacheEntryOnUIThread(browser_context, key);
   }
 
   core_task_runner_ = base::ThreadPool::CreateSequencedTaskRunner(
       {base::MayBlock(), base::TaskPriority::USER_BLOCKING});
   core_ = base::SequenceBound<PrePrefetchServiceCore>(
       core_task_runner_, browser_context->GetWeakPtr(),
-      std::move(pending_factory),
-      std::move(ui_thread_pre_calculated_headers_map),
+      std::move(pending_factory), std::move(pre_prefetch_headers_cache),
       std::move(embedder_non_ui_thread_update_headers_callbacks));
 }
 

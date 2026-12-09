@@ -186,7 +186,7 @@ TEST_F(PrePrefetchServiceImplTest, StartPrePrefetchRequestFromNonUIThread) {
       PostStartPrePrefetchRequestAndWaitForTesting(*service, prefetch_url);
   EXPECT_NE(handle, nullptr);
 
-  // Verify that the UI-thread pre-calculated prefetch headers are properly
+  // Verify that the UI-thread `PrePrefetchHeadersCache` entry is properly
   // included in the request.
   network::ResourceRequest request = request_future.Take();
   VerifyCommonRequestStateOptions options;
@@ -199,9 +199,9 @@ TEST_F(PrePrefetchServiceImplTest, StartPrePrefetchRequestFromNonUIThread) {
 }
 
 // Test that `PrePrefetchServiceCore::StartPrePrefetchRequest()` currently fails
-// if we do not have a matched ui thread pre-calculated headers cache.
+// if we do not have a matched `PrePrefetchHeadersCache` entry.
 TEST_F(PrePrefetchServiceImplTest,
-       StartPrePrefetchRequestFailsWithoutMatchedUIThreadHeaderCache) {
+       StartPrePrefetchRequestFailsWithoutMatchedPrePrefetchHeadersCacheEntry) {
   const GURL pre_prefetch_hint_url("https://example.com/prefetch");
   const GURL pre_prefetch_actual_url("https://another.com/prefetch");
 
@@ -215,8 +215,8 @@ TEST_F(PrePrefetchServiceImplTest,
 
   // Start PrePrefetch from the non UI thread, but with the origin different
   // from the hint's origin (`pre_prefetch_hint_url`'s origin vs
-  // `pre_prefetch_actual_url`'s origin), meaning that the precalculated
-  // headers won't match.
+  // `pre_prefetch_actual_url`'s origin), meaning that the
+  // `PrePrefetchHeadersCache` entry won't match.
   std::unique_ptr<PrePrefetchHandle> handle =
       PostStartPrePrefetchRequestAndWaitForTesting(*service,
                                                    pre_prefetch_actual_url);
@@ -224,13 +224,13 @@ TEST_F(PrePrefetchServiceImplTest,
 
   histogram_tester().ExpectUniqueSample(
       "Preloading.Prefetch.PrePrefetch.StartResult",
-      PrePrefetchStartResult::kFailedPreCalculatedHeadersNotMatched, 1);
+      PrePrefetchStartResult::kFailedPrePrefetchHeadersCacheMissed, 1);
 }
 
-// Test that `PrePrefetchServiceImpl` calculates UI thread pre-calculated
-// headers cache on missing so that a subsequent PrePrefetch request succeeds.
+// Test that `PrePrefetchServiceImpl` computes the `PrePrefetchHeadersCache`
+// entry on missing so that a subsequent PrePrefetch request succeeds.
 TEST_F(PrePrefetchServiceImplTest,
-       StartPrePrefetchRequestCalculatesUIThreadHeaderCacheOnMissing) {
+       StartPrePrefetchRequestComputesPrePrefetchHeadersCacheEntryOnMissing) {
   const GURL prefetch_url1("https://example.com/prefetch");
   const GURL prefetch_url2("https://another.com/prefetch");
 
@@ -262,9 +262,10 @@ TEST_F(PrePrefetchServiceImplTest,
   EXPECT_NE(handle2, nullptr);
 }
 
-// Test that deduplicated in-flight header pre-calculation requests won't cause
-// any crash.
-TEST_F(PrePrefetchServiceImplTest, DeduplicatesInFlightPreCalculationRequests) {
+// Test that deduplicated in-flight `PrePrefetchHeadersCache` entry computation
+// requests won't cause any crash.
+TEST_F(PrePrefetchServiceImplTest,
+       DeduplicatesInFlightPrePrefetchHeadersCacheEntryComputations) {
   const GURL prefetch_url("https://example.com/prefetch");
 
   auto service = PrePrefetchService::Create(
@@ -276,7 +277,7 @@ TEST_F(PrePrefetchServiceImplTest, DeduplicatesInFlightPreCalculationRequests) {
   ASSERT_NE(service, nullptr);
 
   // Start duplicated PrePrefetches for `prefetch_url`, which will trigger two
-  // header pre-calculation refresh requests.
+  // `PrePrefetchHeadersCache` entry computation requests.
   // `PostStartPrePrefetchRequestAndWaitForTesting()` blocks the UI thread via
   // `base::WaitableEvent` without running UI tasks, preventing UI tasks from
   // racing ahead before both requests complete submitting to
@@ -290,8 +291,8 @@ TEST_F(PrePrefetchServiceImplTest, DeduplicatesInFlightPreCalculationRequests) {
   EXPECT_EQ(handle2, nullptr);
 
   // Drains all scheduled tasks. If deduplication tracking failed,
-  // `UpdatePreCalculatedHeaders()` would crash due to
-  // `CHECK(pending_pre_calculate_headers_keys_.contains(key))`.
+  // `OnPrePrefetchHeadersCacheEntryComputed()` would crash due to
+  // `CHECK(pending_pre_prefetch_headers_cache_keys_.contains(key))`.
   RunUntilIdle();
 }
 
@@ -456,8 +457,9 @@ TEST_F(PrePrefetchServiceImplTest,
 // Test that shutting down a `BrowserContext` (via `NotifyWillBeDestroyed()` and
 // `ShutdownStoragePartitions()`, as in `~TestBrowserContext()`) while a
 // `PrefetchService`, a standalone `PrePrefetchService`, and a pending UI-thread
-// pre-calculated headers task are active resets `PrefetchService` without
-// recreating `StoragePartitionImplMap` after `ShutdownStoragePartitions()`.
+// `PrePrefetchHeadersCache` entry computation task are active resets
+// `PrefetchService` without recreating `StoragePartitionImplMap` after
+// `ShutdownStoragePartitions()`.
 TEST_F(PrePrefetchServiceImplTest,
        BrowserContextShutdownDoesNotRecreateStoragePartition) {
   // Bind `PrePrefetchServiceCore` to the real `StoragePartition`'s
@@ -486,17 +488,18 @@ TEST_F(PrePrefetchServiceImplTest,
 
   // Request `uncached_url` (not in the initial hints), which posts a task to
   // the UI thread via
-  // `PrePrefetchServiceCore::PostPreCalculateHeadersToUIThread()`. Because
-  // `PostStartPrePrefetchRequestAndWaitForTesting()` blocks the UI thread via
-  // `base::WaitableEvent` without running UI-thread tasks, and nothing pumps
-  // the UI-thread task queue before `local_browser_context.reset()` below, that
-  // posted UI-thread task remains queued and is not executed until
+  // `PrePrefetchServiceCore::PostComputePrePrefetchHeadersCacheEntryToUIThread()`.
+  // Because `PostStartPrePrefetchRequestAndWaitForTesting()` blocks the UI
+  // thread via `base::WaitableEvent` without running UI-thread tasks, and
+  // nothing pumps the UI-thread task queue before
+  // `local_browser_context.reset()` below, that posted UI-thread task remains
+  // queued and is not executed until
   // `~TestBrowserContext()`'s `RunAllTasksUntilIdle()` inside
   // `local_browser_context.reset()`.
   std::unique_ptr<PrePrefetchHandle> uncached_handle =
       PostStartPrePrefetchRequestAndWaitForTesting(*standalone_service,
                                                    uncached_url);
-  // Returns `nullptr` because the pre-calculated headers cache missed for
+  // Returns `nullptr` because the `PrePrefetchHeadersCache` missed for
   // `uncached_url` (`local_browser_context` has not started shutting down yet).
   EXPECT_EQ(uncached_handle, nullptr);
 
@@ -522,7 +525,7 @@ TEST_F(PrePrefetchServiceImplTest,
 
   // `~TestBrowserContext()` runs `NotifyWillBeDestroyed()`,
   // `ShutdownStoragePartitions()`, and `RunAllTasksUntilIdle()` (draining
-  // `PostPreCalculateHeadersToUIThread()`,
+  // `PostComputePrePrefetchHeadersCacheEntryToUIThread()`,
   // `PostGetNewURLLoaderFactoryToUIThread()`, and the check above), followed by
   // `~BrowserContextImpl()`'s `DCHECK(!storage_partition_map_)`.
   local_browser_context.reset();

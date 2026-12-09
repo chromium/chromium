@@ -98,7 +98,7 @@ TEST_F(PrePrefetchContainerTest, StartPrePrefetch) {
             auto prefetch_request = test_fixture->CreatePrefetchRequest(url);
             return PrePrefetchContainer::CreateAndStartForTesting(
                 std::move(prefetch_request), std::move(factory),
-                /*ui_thread_pre_calculated_headers=*/{},
+                /*pre_prefetch_headers_cache_entry=*/{},
                 /*non_ui_thread_update_headers_callbacks=*/{});
           },
           base::Unretained(this), prefetch_url,
@@ -115,11 +115,11 @@ TEST_F(PrePrefetchContainerTest, StartPrePrefetch) {
   EXPECT_EQ(prefetch_url, (*pending_requests)[0].request.url);
 }
 
-// Tests that `PrePrefetchContainer` with `ui_thread_pre_calculated_headers`
+// Tests that `PrePrefetchContainer` with `pre_prefetch_headers_cache_entry`
 // (by `network::HttpRequestHeadersUpdateParams`) sends a network request with
 // those specified header params.
 TEST_F(PrePrefetchContainerTest,
-       StartPrePrefetchWithUIThreadPreCalculatedHeaders) {
+       StartPrePrefetchWithPrePrefetchHeadersCacheEntry) {
   const GURL prefetch_url("https://example.com/prefetch");
   auto url_loader_factory_remote = GetURLLoaderFactoryRemote();
 
@@ -138,15 +138,15 @@ TEST_F(PrePrefetchContainerTest,
              mojo::PendingRemote<network::mojom::URLLoaderFactory> factory) {
             auto prefetch_request = test_fixture->CreatePrefetchRequest(url);
             network::HttpRequestHeadersUpdateParams
-                ui_thread_pre_calculated_headers;
-            ui_thread_pre_calculated_headers.modified_headers.SetHeader(
+                pre_prefetch_headers_cache_entry;
+            pre_prefetch_headers_cache_entry.modified_headers.SetHeader(
                 "X-Test-Header", "Value1");
-            ui_thread_pre_calculated_headers.modified_cors_exempt_headers
+            pre_prefetch_headers_cache_entry.modified_cors_exempt_headers
                 .SetHeader("X-Test-Cors-Exempt-Header", "Value2");
 
             return PrePrefetchContainer::CreateAndStartForTesting(
                 std::move(prefetch_request), std::move(factory),
-                std::move(ui_thread_pre_calculated_headers),
+                std::move(pre_prefetch_headers_cache_entry),
                 /*non_ui_thread_update_headers_callbacks=*/{});
           },
           base::Unretained(this), prefetch_url,
@@ -209,7 +209,7 @@ TEST_F(PrePrefetchContainerTest,
 
             return PrePrefetchContainer::CreateAndStartForTesting(
                 std::move(prefetch_request), std::move(factory),
-                /*ui_thread_pre_calculated_headers=*/{}, std::move(callbacks));
+                /*pre_prefetch_headers_cache_entry=*/{}, std::move(callbacks));
           },
           base::Unretained(this), prefetch_url,
           std::move(url_loader_factory_remote), std::move(callback)),

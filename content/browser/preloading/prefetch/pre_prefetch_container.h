@@ -21,7 +21,7 @@ namespace content {
 
 // A class that represents a PrePrefetch request.
 // This receives prefetch requests, appropriate `URLLoaderFactory` from
-// `PrePrefetchServiceImpl`, and pre-calculated headers associated with the
+// `PrePrefetchServiceImpl`, and the `PrePrefetchHeadersCache` entry for the
 // request, in order to handle the actual pre-prefetching. This holds
 // PrePrefetch's pending URLLoader remote and client receiver for its
 // consumption.
@@ -45,14 +45,14 @@ class CONTENT_EXPORT PrePrefetchContainer final {
       std::unique_ptr<const PrefetchRequest> prefetch_request,
       mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
       const network::HttpRequestHeadersUpdateParams&
-          ui_thread_pre_calculated_headers,
+          pre_prefetch_headers_cache_entry,
       const std::vector<PrePrefetchUpdateHeadersCallback>&
           non_ui_thread_update_headers_callbacks);
   static std::unique_ptr<PrePrefetchContainer> CreateAndStartForTesting(
       std::unique_ptr<const PrefetchRequest> prefetch_request,
       mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
       const network::HttpRequestHeadersUpdateParams&
-          ui_thread_pre_calculated_headers,
+          pre_prefetch_headers_cache_entry,
       const std::vector<PrePrefetchUpdateHeadersCallback>&
           non_ui_thread_update_headers_callbacks);
 
@@ -79,14 +79,14 @@ class CONTENT_EXPORT PrePrefetchContainer final {
       std::unique_ptr<const PrefetchRequest> prefetch_request,
       mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
       const network::HttpRequestHeadersUpdateParams&
-          ui_thread_pre_calculated_headers,
+          pre_prefetch_headers_cache_entry,
       const std::vector<PrePrefetchUpdateHeadersCallback>&
           non_ui_thread_update_headers_callbacks);
 
   void Start(
       mojo::PendingRemote<network::mojom::URLLoaderFactory> url_loader_factory,
       const network::HttpRequestHeadersUpdateParams&
-          ui_thread_pre_calculated_headers,
+          pre_prefetch_headers_cache_entry,
       const std::vector<PrePrefetchUpdateHeadersCallback>&
           non_ui_thread_update_headers_callbacks);
 
