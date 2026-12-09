@@ -305,9 +305,6 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.LinkClick.SRP", 0);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       0 /* kNoInstantLoad */, 1);
@@ -351,10 +348,6 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.SRP",
-                                      0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       0 /* kNoInstantLoad */, 1);
@@ -403,8 +396,10 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.LinkClick.All", 0);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.LinkClick.SRP", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll", 0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
 }
 
 // Tests that a renderer-initiated POST form submission with a user gesture is
@@ -440,9 +435,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.All", 0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.SRP",
-                                    0);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0);
 }
 
 // It's a variant of `FormSubmission_Post` for a GET form submission.
@@ -471,9 +468,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.All", 0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.SRP",
-                                    0);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0 /* kNoInstantLoad */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0);
 }
 
 // Tests that a renderer-initiated POST form submission with a user gesture to a
@@ -511,9 +510,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.All", 0 /* kNoInstantLoad */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.SRP", 0 /* kNoInstantLoad */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0 /* kNoInstantLoad */, 1);
 }
 
 // It's a variant of `FormSubmissionSRP_Post` for a GET form submission.
@@ -541,9 +542,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.All", 0 /* kNoInstantLoad */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.FormSubmission.SRP", 0 /* kNoInstantLoad */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0 /* kNoInstantLoad */, 1);
 }
 
 // Tests that a renderer-initiated POST form submission without a user gesture
@@ -584,10 +587,12 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.All",
-                                    0);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.SRP",
-                                    0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0);
 }
 
 // It's a variant of `FormSubmission_NoUserGesture_Post` for a GET form
@@ -622,10 +627,12 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.All",
-                                    0);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.FormSubmission.SRP",
-                                    0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToAll",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByFormSubmission.ToSRP",
+      0);
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
@@ -674,9 +681,11 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      2 /* kPrerender */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.LinkClick.SRP", 0);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
@@ -725,10 +734,12 @@ IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      2 /* kPrerender */, 1);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.SRP",
-                                      2 /* kPrerender */, 1);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
+      2 /* kPrerender */, 1);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToSRP",
+      2 /* kPrerender */, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationInitiatorPageLoadMetricsBrowserTest,
@@ -1317,14 +1328,18 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
 
   int expected_bfcache_bucket =
       IsBfcacheEnabled() ? 3 /* kBFCache */ : 4 /* kNoInstantLoadDiskCache */;
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                             0 /* kNoPreload */, 2);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Backward.All", expected_bfcache_bucket, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Forward.All", expected_bfcache_bucket, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      expected_bfcache_bucket, 1);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Reload.All", 4 /* kNoInstantLoadDiskCache */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll",
+      expected_bfcache_bucket, 1);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      4 /* kNoInstantLoadDiskCache */, 1);
 }
 
 IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
@@ -1450,27 +1465,36 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
 
   int expected_bfcache_bucket =
       IsBfcacheEnabled() ? 3 /* kBFCache */ : 4 /* kNoInstantLoadDiskCache */;
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                             0 /* kNoPreload */, 2);
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Other.SRP",
-                                             0 /* kNoPreload */, 1);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Backward.All", expected_bfcache_bucket, 2);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Backward.SRP", expected_bfcache_bucket, 2);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToSRP",
+      0 /* kNoPreload */, 1);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Forward.All", expected_bfcache_bucket, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      expected_bfcache_bucket, 2);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Forward.SRP", expected_bfcache_bucket, 0);
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Reload.All",
-                                             0 /* kNoPreload */, 1);
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Reload.SRP",
-                                             0 /* kNoPreload */, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToSRP",
+      expected_bfcache_bucket, 2);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll",
+      expected_bfcache_bucket, 1);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToSRP",
+      expected_bfcache_bucket, 0);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      0 /* kNoPreload */, 1);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToSRP",
+      0 /* kNoPreload */, 1);
 }
 
 // Tests that navigating back to an entry that was previously reloaded records
 // `Navigation.InitiatorType.All` as `kBackward` (not `kReload`), and that
-// `PreloadServingMetrics.Reload.All` does not record `kBFCache`.
+// `PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll` does not
+// record `kBFCache`.
 //
 // Scenario:
 // 1. Navigate to Page A (url_a).
@@ -1479,8 +1503,10 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
 // 4. Navigate back to Page A (url_a).
 // 5. Verify `Navigation.InitiatorType.All` records `kBackward`.
 // 6. Navigate away to flush `PreloadServingMetrics` and verify
-//    `PreloadServingMetrics.Backward.All` records the expected BFCache bucket
-//    and `PreloadServingMetrics.Reload.All` does not record `kBFCache`.
+//    `PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll` records
+//    the expected BFCache bucket and
+//    `PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll` does not
+//    record `kBFCache`.
 IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
                        BackAfterReload) {
   GURL url_a = embedded_test_server()->GetURL("a.com", "/empty.html");
@@ -1552,16 +1578,20 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
   int expected_bfcache_bucket =
       IsBfcacheEnabled() ? 3 /* kBFCache */ : 4 /* kNoInstantLoadDiskCache */;
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Backward.All", expected_bfcache_bucket, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      expected_bfcache_bucket, 1);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Reload.All", 4 /* kNoInstantLoadDiskCache */, 1);
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Reload.All",
-                                             3 /* kBFCache */, 0);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      4 /* kNoInstantLoadDiskCache */, 1);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      3 /* kBFCache */, 0);
 }
 
 // Tests that navigating forward to an entry that was previously reloaded
 // records `Navigation.InitiatorType.All` as `kForward` (not `kReload`), and
-// that `PreloadServingMetrics.Reload.All` does not record `kBFCache`.
+// that `PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll` does not
+// record `kBFCache`.
 //
 // Scenario:
 // 1. Navigate to Page A (url_a).
@@ -1571,8 +1601,10 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
 // 5. Navigate forward to Page B (url_b).
 // 6. Verify `Navigation.InitiatorType.All` records `kForward`.
 // 7. Navigate away to flush `PreloadServingMetrics` and verify
-//    `PreloadServingMetrics.Forward.All` records the expected BFCache bucket
-//    and `PreloadServingMetrics.Reload.All` does not record `kBFCache`.
+//    `PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll` records
+//    the expected BFCache bucket and
+//    `PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll` does not
+//    record `kBFCache`.
 IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
                        ForwardAfterReload) {
   GURL url_a = embedded_test_server()->GetURL("a.com", "/empty.html");
@@ -1663,9 +1695,12 @@ IN_PROC_BROWSER_TEST_P(NavigationInitiatorPageLoadMetricsBFCacheBrowserTest,
   int expected_bfcache_bucket =
       IsBfcacheEnabled() ? 3 /* kBFCache */ : 4 /* kNoInstantLoadDiskCache */;
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Forward.All", expected_bfcache_bucket, 1);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll",
+      expected_bfcache_bucket, 1);
   preload_histogram_tester.ExpectBucketCount(
-      "PreloadServingMetrics.Reload.All", 4 /* kNoInstantLoadDiskCache */, 1);
-  preload_histogram_tester.ExpectBucketCount("PreloadServingMetrics.Reload.All",
-                                             3 /* kBFCache */, 0);
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      4 /* kNoInstantLoadDiskCache */, 1);
+  preload_histogram_tester.ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByReload.ToAll",
+      3 /* kBFCache */, 0);
 }

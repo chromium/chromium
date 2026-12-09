@@ -306,8 +306,9 @@ IN_PROC_BROWSER_TEST_F(RealboxSearchPreloadWithSearchStatsBrowserTest,
 //   `RealboxOmniboxClient::OnAutocompleteAccept()`.
 // - Navigate away so page load metrics are flushed.
 // - Verify `Navigation.InitiatorType.All` and
-//   `PreloadServingMetrics.NewTabPageRealbox.All` record the activation under
-//   `NewTabPageRealbox` rather than `OmniboxDefaultSearchEngine` or `Other`.
+//   `PreloadServingMetrics.UsedInstantLoad.InitiatedByNewTabPageRealbox.ToAll`
+//   record the activation under `NewTabPageRealbox` rather than
+//   `OmniboxDefaultSearchEngine` or `Other`.
 IN_PROC_BROWSER_TEST_F(
     RealboxSearchPreloadWithSearchStatsBrowserTest,
     SearchPrerenderActivationAttachesNewTabPageRealboxInitiator) {
@@ -346,11 +347,15 @@ IN_PROC_BROWSER_TEST_F(
       "Navigation.InitiatorType.All",
       chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.NewTabPageRealbox.All",
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByNewTabPageRealbox.ToAll",
       /*UsedInstantLoadUma::kPrerender=*/2, 1);
   histogram_tester.ExpectTotalCount(
-      "PreloadServingMetrics.OmniboxDefaultSearchEngine.All", 0);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.All", 0);
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByOmniboxDefaultSearchEngine.ToAll",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(RealboxSearchPreloadWithoutSearchStatsBrowserTest,
@@ -495,7 +500,8 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerTest, RealboxUpdatesEditModelInput) {
 // - Navigate the active tab via `RealboxOmniboxClient::OnAutocompleteAccept()`.
 // - Navigate away so page load metrics are flushed.
 // - Verify `Navigation.InitiatorType.All` and
-//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+//   `PreloadServingMetrics.UsedInstantLoad.InitiatedByNewTabPageRealbox.ToAll`
+//   record the navigation.
 IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
                        OnAutocompleteAcceptAttachesNewTabPageRealboxInitiator) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -523,7 +529,9 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
       "Navigation.InitiatorType.All",
       chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
   histogram_tester.ExpectTotalCount(
-      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByNewTabPageRealbox.ToAll",
+      1);
 }
 
 // Verifies accepting a URL match in Realbox attaches `kNewTabPageRealbox`.
@@ -534,7 +542,8 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
 //   `kUrlWhatYouTyped`) via `RealboxOmniboxClient::OnAutocompleteAccept()`.
 // - Navigate away so page load metrics are flushed.
 // - Verify `Navigation.InitiatorType.All` and
-//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+//   `PreloadServingMetrics.UsedInstantLoad.InitiatedByNewTabPageRealbox.ToAll`
+//   record the navigation.
 IN_PROC_BROWSER_TEST_F(
     RealboxHandlerTest,
     OnAutocompleteAcceptUrlMatchAttachesNewTabPageRealboxInitiator) {
@@ -562,8 +571,11 @@ IN_PROC_BROWSER_TEST_F(
       "Navigation.InitiatorType.All",
       chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
   histogram_tester.ExpectTotalCount(
-      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.All", 0);
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByNewTabPageRealbox.ToAll",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll", 0);
 }
 
 // Verifies that navigating via `RealboxOmniboxClient::OpenUrl()` attaches
@@ -574,7 +586,8 @@ IN_PROC_BROWSER_TEST_F(
 // - Navigate the active tab via `RealboxOmniboxClient::OpenUrl()`.
 // - Navigate away so page load metrics are flushed.
 // - Verify `Navigation.InitiatorType.All` and
-//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+//   `PreloadServingMetrics.UsedInstantLoad.InitiatedByNewTabPageRealbox.ToAll`
+//   record the navigation.
 IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
                        OpenUrlAttachesNewTabPageRealboxInitiator) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -595,7 +608,9 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
       "Navigation.InitiatorType.All",
       chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
   histogram_tester.ExpectTotalCount(
-      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByNewTabPageRealbox.ToAll",
+      1);
 }
 
 INSTANTIATE_TEST_SUITE_P(All, RealboxHandlerTest, testing::Bool());

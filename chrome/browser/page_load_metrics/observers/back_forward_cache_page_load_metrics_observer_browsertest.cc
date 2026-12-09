@@ -807,13 +807,16 @@ IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   // The initial navigation to Page A and Page B flush as kNoPreload (0).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                       0 /* kNoPreload */, 2);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
 
   // The BFCache restore session for Page A flushes as kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                       3 /* kBFCache */, 1);
-  histogram_tester().ExpectTotalCount("PreloadServingMetrics.Backward.SRP", 0);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester().ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToSRP", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
@@ -850,16 +853,20 @@ IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   // Initial navigations flush as kNoPreload (0).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                       0 /* kNoPreload */, 2);
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.SRP",
-                                       0 /* kNoPreload */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToSRP",
+      0 /* kNoPreload */, 1);
 
   // The BFCache restore session for Page A flushes as kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                       3 /* kBFCache */, 1);
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Backward.SRP",
-                                       3 /* kBFCache */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToSRP",
+      3 /* kBFCache */, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
@@ -888,17 +895,22 @@ IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
   // 5. Navigate to about:blank to flush Page B's BFCache restore session.
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                       0 /* kNoPreload */, 2);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
 
-  // Back navigation to Page A flushes as Backward.All with kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                       3 /* kBFCache */, 1);
+  // Back navigation to Page A flushes as InitiatedByBackward.ToAll with
+  // kBFCache (3).
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      3 /* kBFCache */, 1);
 
   // The BFCache restore session for Page B flushes as kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Forward.All",
-                                       3 /* kBFCache */, 1);
-  histogram_tester().ExpectTotalCount("PreloadServingMetrics.Forward.SRP", 0);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester().ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToSRP", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
@@ -938,19 +950,26 @@ IN_PROC_BROWSER_TEST_F(BackForwardCachePageLoadMetricsObserverBrowserTest,
   // 5. Navigate to about:blank to flush Page B's BFCache restore session.
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                       0 /* kNoPreload */, 2);
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Other.SRP",
-                                       0 /* kNoPreload */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
+      0 /* kNoPreload */, 2);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToSRP",
+      0 /* kNoPreload */, 1);
 
-  // Back navigation to Page A flushes as Backward.All with kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                       3 /* kBFCache */, 1);
-  histogram_tester().ExpectTotalCount("PreloadServingMetrics.Backward.SRP", 0);
+  // Back navigation to Page A flushes as InitiatedByBackward.ToAll with
+  // kBFCache (3).
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester().ExpectTotalCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToSRP", 0);
 
   // The BFCache restore session for Page B flushes as kBFCache (3).
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Forward.All",
-                                       3 /* kBFCache */, 1);
-  histogram_tester().ExpectBucketCount("PreloadServingMetrics.Forward.SRP",
-                                       3 /* kBFCache */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToAll",
+      3 /* kBFCache */, 1);
+  histogram_tester().ExpectBucketCount(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByForward.ToSRP",
+      3 /* kBFCache */, 1);
 }

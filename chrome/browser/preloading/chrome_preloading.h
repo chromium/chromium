@@ -113,7 +113,8 @@ inline constexpr content::PreloadingPredictor kMouseHoverOnNewTabPage(
 // Sharing this predictor introduces semantic distortion by reporting Enter key
 // down under TouchDown, which is accepted as a pragmatic compromise to preserve
 // histogram continuity without overhauling `PreloadingAttempt` (see
-// crbug.com/532219992). Use `PreloadServingMetrics.OmniboxDefaultSearchEngine`
+// crbug.com/532219992). Use
+// `PreloadServingMetrics.UsedInstantLoad.InitiatedByOmniboxDefaultSearchEngine`
 // rather than `Preloading.Prefetch.Attempt.*.Recall` for end-to-end serving
 // coverage.
 inline constexpr content::PreloadingPredictor kOmniboxTouchDownPredictor(

@@ -1500,8 +1500,9 @@ IN_PROC_BROWSER_TEST_P(HTTPCacheSearchPreloadUnifiedBrowserTest,
       CacheAliasSearchPrefetchURLLoader::FallbackReason::kNoFallback, 1);
   histogram_tester.ExpectTotalCount(
       "Omnibox.SearchPrefetch.CacheAliasElapsedTimeToFallback", 0);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Backward.All",
-                                      1 /* kPrefetch */, 0);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
+      1 /* kPrefetch */, 0);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
       "NavigationToFirstContentfulPaint.All.All.All",
@@ -2846,8 +2847,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
       content::NavigateToURL(GetActiveWebContents(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.OmniboxDefaultSearchEngine.All", 1 /* kPrefetch */,
-      1);
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByOmniboxDefaultSearchEngine.ToAll",
+      1 /* kPrefetch */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
       "NavigationToFirstContentfulPaint.All.All.All",
@@ -2968,7 +2970,8 @@ IN_PROC_BROWSER_TEST_F(
       content::NavigateToURL(GetActiveWebContents(), GURL("about:blank")));
 
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.OmniboxDefaultSearchEngine.All",
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByOmniboxDefaultSearchEngine.ToAll",
       0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
@@ -3088,7 +3091,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadUnifiedBrowserTest,
   // (BFCache -> Prerender -> Prefetch -> NoInstantLoad), so it records
   // kPrerender here.
   histogram_tester.ExpectUniqueSample(
-      "PreloadServingMetrics.OmniboxDefaultSearchEngine.All",
+      "PreloadServingMetrics.UsedInstantLoad."
+      "InitiatedByOmniboxDefaultSearchEngine.ToAll",
       2 /* kPrerender */, 1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."

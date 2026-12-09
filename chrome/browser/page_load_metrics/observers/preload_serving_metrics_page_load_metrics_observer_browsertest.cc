@@ -128,8 +128,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       0 /* kNoInstantLoad */, 1);
@@ -184,8 +182,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      4 /* kNoInstantLoadDiskCache */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       4 /* kNoInstantLoadDiskCache */, 1);
@@ -257,8 +253,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      1 /* kPrefetch */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       1 /* kPrefetch */, 1);
@@ -316,8 +310,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      2 /* kPrerender */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       2 /* kPrerender */, 1);
@@ -384,8 +376,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
             content::RenderFrameHost::LifecycleState::kInBackForwardCache);
 
   // Initial navigation to Page A flushes as kNoInstantLoad (0).
-  histogram_tester.ExpectBucketCount("PreloadServingMetrics.Other.All",
-                                     0 /* kNoInstantLoad */, 1);
   histogram_tester.ExpectBucketCount(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByOther.ToAll",
       0 /* kNoInstantLoad */, 1);
@@ -398,8 +388,6 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
   // The BFCache restore session for Page A flushes as kBFCache (3).
-  histogram_tester.ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                     3 /* kBFCache */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByBackward.ToAll",
       3 /* kBFCache */, 1);
@@ -467,8 +455,6 @@ IN_PROC_BROWSER_TEST_F(
   // Navigate away to flush PreloadServingMetrics.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.LinkClick.All",
-                                      2 /* kPrerender */, 1);
   histogram_tester.ExpectUniqueSample(
       "PreloadServingMetrics.UsedInstantLoad.InitiatedByLinkClick.ToAll",
       2 /* kPrerender */, 1);

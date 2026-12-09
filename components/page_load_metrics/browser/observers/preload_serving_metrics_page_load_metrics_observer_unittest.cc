@@ -119,10 +119,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectLCP(histogram_tester, "Other.All.Prefetch", {});
   ExpectLCP(histogram_tester, "Other.All.Prerender", {});
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
-
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
@@ -169,10 +165,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectFCP(histogram_tester, "WithoutFiltering.Other.All.Prefetch", {});
   ExpectFCP(histogram_tester, "WithoutFiltering.Other.All.Prerender", {});
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
-
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
@@ -196,9 +188,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   page_load_metrics_internal::RecordLargestContentfulPaint(
       base::Milliseconds(555), content::UsedInstantLoad::kBFCache,
       /*is_served_by_disk_cache=*/false, "Backward", /*is_url_srp=*/false);
-
-  histogram_tester.ExpectBucketCount("PreloadServingMetrics.Backward.All",
-                                     3 /* kBFCache */, 1);
 
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 3 /* kBFCache */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
@@ -262,11 +251,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithSRP) {
   ExpectLCP(histogram_tester, "Other.SRP.All", {555});
   ExpectLCP(histogram_tester, "Other.SRP.NoInstantLoad", {555});
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
-                                      0 /* kNoInstantLoad */, 1);
-
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
                         0 /* kNoInstantLoad */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP",
@@ -313,11 +297,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectFCP(histogram_tester, "WithoutFiltering.Other.All.Prefetch", {334});
   ExpectFCP(histogram_tester, "WithoutFiltering.Other.SRP.All", {334});
   ExpectFCP(histogram_tester, "WithoutFiltering.Other.SRP.Prefetch", {334});
-
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      1 /* kPrefetch */, 1);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.SRP",
-                                      1 /* kPrefetch */, 1);
 
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", 1 /* kPrefetch */);
@@ -394,10 +373,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest, NavigationWithPrefetch) {
   ExpectLCP(histogram_tester, "Other.All.Prefetch.WithPrePrefetch", {});
   ExpectLCP(histogram_tester, "Other.All.Prefetch.WithoutPrePrefetch", {555});
   ExpectLCP(histogram_tester, "Other.All.Prerender", {});
-
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      1 /* kPrefetch */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
@@ -476,10 +451,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectLCP(histogram_tester, "Other.All.Prefetch.WithoutPrePrefetch", {});
   ExpectLCP(histogram_tester, "Other.All.Prerender", {});
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      1 /* kPrefetch */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
-
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 1 /* kPrefetch */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 1 /* kPrefetch */);
@@ -505,11 +476,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
       base::Milliseconds(555), content::UsedInstantLoad::kNoInstantLoad,
       /*is_served_by_disk_cache=*/false, "TestInitiator",
       /*is_url_srp=*/true);
-
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.TestInitiator.All",
-                                      0 /* kNoInstantLoad */, 1);
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.TestInitiator.SRP",
-                                      0 /* kNoInstantLoad */, 1);
 
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
                         0 /* kNoInstantLoad */);
@@ -603,10 +569,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectLCP(histogram_tester, "Other.All.Prefetch", {});
   ExpectLCP(histogram_tester, "Other.All.Prerender", {555});
 
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      2 /* kPrerender */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
-
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll", 2 /* kPrerender */);
   ExpectUsedInstantLoad(histogram_tester, "All", "ToSRP", std::nullopt);
   ExpectUsedInstantLoad(histogram_tester, "Other", "ToAll", 2 /* kPrerender */);
@@ -671,10 +633,6 @@ TEST(PreloadServingMetricsPageLoadMetricsObserverTest,
   ExpectLCP(histogram_tester, "Other.All.NoInstantLoadDiskCache", {555});
   ExpectLCP(histogram_tester, "Other.All.Prefetch", {});
   ExpectLCP(histogram_tester, "Other.All.Prerender", {});
-
-  histogram_tester.ExpectUniqueSample("PreloadServingMetrics.Other.All",
-                                      4 /* kNoInstantLoadDiskCache */, 1);
-  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.SRP", 0);
 
   ExpectUsedInstantLoad(histogram_tester, "All", "ToAll",
                         4 /* kNoInstantLoadDiskCache */);
