@@ -5167,6 +5167,12 @@ void StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded() {
     display_lock_state.UpdateTopLayerElementAncestorLocks();
   }
   display_lock_state.UpdateFocusInclusiveAncestorLocks();
+  // Moving a node in the flat tree (moveBefore() or slot reassignment) can
+  // change which display locks have a view-transition participant below them,
+  // without any notification from the view transition itself. Recompute the
+  // ancestor flags now, before style recalc, so that a lock's state does not
+  // change mid-recalc (crbug.com/591883275).
+  display_lock_state.NotifyViewTransitionPseudoTreeChanged();
   if (display_lock_state.LockedDisplayLockCount() == 0) {
     return;
   }

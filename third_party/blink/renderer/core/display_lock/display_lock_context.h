@@ -277,6 +277,7 @@ class CORE_EXPORT DisplayLockContext final
   // State control for view transition element render affecting state.
   void ResetDescendantIsViewTransitionElement();
   void SetDescendantIsViewTransitionElement();
+  bool DescendantIsViewTransitionElement() const;
 
   void SetAffectedByAnchorPositioning(bool);
 

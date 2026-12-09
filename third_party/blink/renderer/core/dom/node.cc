@@ -4124,8 +4124,9 @@ void Node::FlatTreeParentChanged() {
   // StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded so moved layout
   // trees under locked ancestors are detached once slot assignments are clean.
   // Also queue when display locks track state preserved across moveBefore() or
-  // slot reassignment (top-layer elements or a focused element), even if the
-  // destination skips style recalc or the node had no style.
+  // slot reassignment (top-layer elements, a focused element, or active view
+  // transitions), even if the destination skips style recalc or the node had no
+  // style.
   if ((!skip_marking_style_dirty && had_style_or_layout) ||
       (IsElementNode() &&
        GetDocument().GetDisplayLockDocumentState().NeedsNodeMoveUpdate())) {
@@ -4161,10 +4162,10 @@ void Node::RemovedFromFlatTree() {
     DetachLayoutTree();
   }
   GetDocument().GetStyleEngine().FlatTreePositionChanged(*this);
-  // Removing a node from the flat tree (e.g. unslotting a top-layer or focused
-  // element) preserves those states without firing their normal removal
-  // notifications. Queue a node-move check so ancestor display locks update
-  // once slot assignments are clean.
+  // Removing a node from the flat tree (e.g. unslotting a top-layer, focused,
+  // or transitioning element) preserves those states without firing their
+  // normal removal notifications. Queue a node-move check so ancestor display
+  // locks update once slot assignments are clean.
   if (IsElementNode() &&
       GetDocument().GetDisplayLockDocumentState().NeedsNodeMoveUpdate()) {
     engine.AddFlatTreeMovedNode(*this);

@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -1030,6 +1031,7 @@ void DisplayLockContext::WillStartLifecycleUpdate(const LocalFrameView& view) {
     has_pending_subtree_checks_ = false;
     DetermineIfSubtreeHasFocus();
     DetermineIfSubtreeHasSelection();
+    DetermineIfDescendantIsViewTransitionElement();
     update_registration = true;
   }
 
@@ -1079,10 +1081,12 @@ void DisplayLockContext::NotifyWillDisconnect() {
 
 void DisplayLockContext::ElementDisconnected() {
   // We remove the style when disconnecting an element, so we should also unlock
-  // the context and clear focus tracking (which does not run for moveBefore()).
+  // the context and clear focus/view-transition tracking (which does not run
+  // for moveBefore()).
   DCHECK(!element_->GetComputedStyle());
   SetRequestedState(EContentVisibility::kVisible);
   NotifySubtreeLostFocus();
+  ResetDescendantIsViewTransitionElement();
 
   if (auto* document_rules =
           DocumentSpeculationRules::FromIfExists(*document_)) {
@@ -1294,11 +1298,45 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
 }
 
 void DisplayLockContext::DetermineIfDescendantIsViewTransitionElement() {
-  ResetDescendantIsViewTransitionElement();
-  if (ConnectedToView()) {
-    document_->GetDisplayLockDocumentState()
-        .UpdateViewTransitionElementAncestorLocks();
+  if (!ConnectedToView() || element_->IsPseudoElement() ||
+      !ViewTransitionUtils::HasAnyActiveTransition(*document_)) {
+    ResetDescendantIsViewTransitionElement();
+    return;
   }
+
+  if (document_->GetDisplayLockDocumentState().ShouldDeferFlatTreeTraversal()) {
+    ScheduleSubtreeChecks();
+    return;
+  }
+
+  // Keep in sync with
+  // DisplayLockDocumentState::NotifyViewTransitionPseudoTreeChanged().
+  // A content-visibility: auto display lock should unlock for an active view
+  // transition when a participating element of any active transition
+  // (document-level or element-scoped) is a strict flat-tree descendant of
+  // `element_` (when `element_` itself is a participating element, it stays
+  // locked).
+  //
+  // TODO(https://github.com/w3c/csswg-drafts/issues/14969): Revisit whether
+  // locks at or above a scoped transition root should remain locked.
+  bool descendant_is_view_transition_element = false;
+  ViewTransitionUtils::ForEachTransitioningElement(
+      *document_, [&](Element& transitioning_element) {
+        if (descendant_is_view_transition_element) {
+          return;
+        }
+        for (Element* ancestor =
+                 FlatTreeTraversal::ParentElement(transitioning_element);
+             ancestor; ancestor = FlatTreeTraversal::ParentElement(*ancestor)) {
+          if (ancestor == element_) {
+            descendant_is_view_transition_element = true;
+            break;
+          }
+        }
+      });
+  SetRenderAffectingState(
+      RenderAffectingState::kDescendantIsViewTransitionElement,
+      descendant_is_view_transition_element);
 }
 
 void DisplayLockContext::ResetDescendantIsViewTransitionElement() {
@@ -1309,6 +1347,11 @@ void DisplayLockContext::ResetDescendantIsViewTransitionElement() {
 void DisplayLockContext::SetDescendantIsViewTransitionElement() {
   SetRenderAffectingState(
       RenderAffectingState::kDescendantIsViewTransitionElement, true);
+}
+
+bool DisplayLockContext::DescendantIsViewTransitionElement() const {
+  return render_affecting_state_[static_cast<int>(
+      RenderAffectingState::kDescendantIsViewTransitionElement)];
 }
 
 void DisplayLockContext::ClearHasTopLayerElement() {
@@ -1440,15 +1483,25 @@ void DisplayLockContext::SetRenderAffectingState(RenderAffectingState state,
   bool& current = render_affecting_state_[static_cast<int>(state)];
   const bool changed = current != new_flag;
   current = new_flag;
-  if (state == RenderAffectingState::kSubtreeHasFocus && changed) {
+  if (changed &&
+      (state == RenderAffectingState::kSubtreeHasFocus ||
+       state == RenderAffectingState::kDescendantIsViewTransitionElement)) {
     CHECK(document_);
     CHECK_EQ(document_.Get(), &element_->GetDocument());
-    if (new_flag) {
-      document_->GetDisplayLockDocumentState().AddFocusedDisplayLockContext(
-          this);
+    DisplayLockDocumentState& document_state =
+        document_->GetDisplayLockDocumentState();
+    if (state == RenderAffectingState::kSubtreeHasFocus) {
+      if (new_flag) {
+        document_state.AddFocusedDisplayLockContext(this);
+      } else {
+        document_state.RemoveFocusedDisplayLockContext(this);
+      }
     } else {
-      document_->GetDisplayLockDocumentState().RemoveFocusedDisplayLockContext(
-          this);
+      if (new_flag) {
+        document_state.AddViewTransitionDisplayLockContext(this);
+      } else {
+        document_state.RemoveViewTransitionDisplayLockContext(this);
+      }
     }
   }
   NotifyRenderAffectingStateChanged();

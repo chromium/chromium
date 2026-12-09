@@ -71,6 +71,17 @@ class CORE_EXPORT ViewTransitionUtils {
   static void ForEachTransition(const Document& document,
                                 base::FunctionRef<void(ViewTransition&)>);
 
+  // Returns true if there is any active (not done) view transition in
+  // `document`, including both document-level and element-scoped transitions.
+  static bool HasAnyActiveTransition(const Document& document);
+
+  // Calls `function` for each connected element participating in an active
+  // (not done) view transition in `document` (both document-level and
+  // element-scoped).
+  static void ForEachTransitioningElement(
+      const Document& document,
+      base::FunctionRef<void(Element&)> function);
+
   // Return the incoming cross-document view transition, if one exists.
   static ViewTransition* GetIncomingCrossDocumentTransition(
       const Document& document);

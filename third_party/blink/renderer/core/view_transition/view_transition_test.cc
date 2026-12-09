@@ -28,6 +28,8 @@
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -36,6 +38,7 @@
 #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/browser_controls.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -3815,6 +3818,272 @@ TEST_P(ViewTransitionTest, AutofillPreviewAbortsActiveTransition) {
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(GetState(transition), State::kAborted);
+}
+
+// Regression test for crbug.com/591883275.
+TEST_P(ViewTransitionTest,
+       ScopedViewTransitionUnlocksAncestorLocksOnMoveBefore) {
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #scope { contain: layout; width: 200px; height: 200px; overflow: auto; }
+      .spacer { height: 5000px; }
+      #inner_lock, #outer_lock { content-visibility: auto; }
+      #part { view-transition-name: part; width: 10px; height: 10px; }
+    </style>
+    <div id="scope">
+      <div id="part"></div>
+      <div class="spacer"></div>
+      <div id="inner_lock">inner</div>
+    </div>
+    <div class="spacer"></div>
+    <div id="outer_lock">outer</div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* scope = GetDocument().getElementById(AtomicString("scope"));
+  Element* part = GetDocument().getElementById(AtomicString("part"));
+  Element* inner_lock =
+      GetDocument().getElementById(AtomicString("inner_lock"));
+  Element* outer_lock =
+      GetDocument().getElementById(AtomicString("outer_lock"));
+  ASSERT_TRUE(scope && part && inner_lock && outer_lock);
+  ASSERT_TRUE(inner_lock->GetDisplayLockContext());
+  ASSERT_TRUE(outer_lock->GetDisplayLockContext());
+  ASSERT_TRUE(inner_lock->GetDisplayLockContext()->IsLocked());
+  ASSERT_TRUE(outer_lock->GetDisplayLockContext()->IsLocked());
+
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope script_scope(script_state);
+  auto* transition = ScopedViewTransition::startViewTransition(
+      script_state, *scope, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+  ASSERT_TRUE(inner_lock->GetDisplayLockContext()->IsLocked());
+  ASSERT_TRUE(outer_lock->GetDisplayLockContext()->IsLocked());
+
+  auto& lock_state = GetDocument().GetDisplayLockDocumentState();
+  ASSERT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  // Moving the participant into a locked ancestor unlocks it and keeps the
+  // transition animating.
+  inner_lock->moveBefore(part, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAnimating);
+  EXPECT_FALSE(inner_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(
+      inner_lock->GetDisplayLockContext()->DescendantIsViewTransitionElement());
+  EXPECT_TRUE(outer_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  // Moving the scope itself into an outer locked ancestor also unlocks the
+  // outer lock while the transition is active.
+  outer_lock->moveBefore(scope, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAnimating);
+  EXPECT_FALSE(inner_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_FALSE(outer_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(
+      outer_lock->GetDisplayLockContext()->DescendantIsViewTransitionElement());
+  EXPECT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 2);
+
+  // Once the transition ends, both offscreen locks re-lock.
+  transition->skipTransition();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(inner_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(outer_lock->GetDisplayLockContext()->IsLocked());
+  EXPECT_FALSE(
+      inner_lock->GetDisplayLockContext()->DescendantIsViewTransitionElement());
+  EXPECT_FALSE(
+      outer_lock->GetDisplayLockContext()->DescendantIsViewTransitionElement());
+  EXPECT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+}
+
+TEST_P(ViewTransitionTest,
+       ViewTransitionDisplayLockBookkeepingAcrossUnlockDisconnectAndGC) {
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <style>
+      .spacer { height: 5000px; }
+      #lock { content-visibility: auto; }
+      #vt { view-transition-name: vt; width: 10px; height: 10px; }
+    </style>
+    <div id="outside"><div id="vt"></div></div>
+    <div id="host">
+      <template shadowrootmode="open">
+        <style>
+          .spacer { height: 5000px; }
+          #shadow_lock { content-visibility: auto; }
+        </style>
+        <div class="spacer"></div>
+        <div id="shadow_lock"><slot></slot></div>
+      </template>
+    </div>
+    <div class="spacer"></div>
+    <div id="lock"><div id="inner">inner</div></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto& state = GetDocument().GetDisplayLockDocumentState();
+  auto* outside = GetDocument().getElementById(AtomicString("outside"));
+  auto* vt = GetDocument().getElementById(AtomicString("vt"));
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* lock = DynamicTo<HTMLElement>(
+      GetDocument().getElementById(AtomicString("lock")));
+  ASSERT_TRUE(outside && vt && host && host->GetShadowRoot() && lock);
+  auto* shadow_lock =
+      host->GetShadowRoot()->getElementById(AtomicString("shadow_lock"));
+  ASSERT_TRUE(shadow_lock);
+  auto* lock_context = lock->GetDisplayLockContext();
+  WeakPersistent<DisplayLockContext> weak_shadow_context =
+      shadow_lock->GetDisplayLockContext();
+  ASSERT_TRUE(lock_context && lock_context->IsLocked());
+  ASSERT_TRUE(weak_shadow_context && weak_shadow_context->IsLocked());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope script_scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // Move participant into `#lock`, then switch `#lock` to visible. Bookkeeping
+  // stays tracked until the participant moves back out, so switching back to
+  // auto re-locks cleanly.
+  lock->moveBefore(vt, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(lock_context->IsLocked());
+  EXPECT_TRUE(lock_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(lock_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  outside->moveBefore(vt, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(lock_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  lock->RemoveInlineStyleProperty(CSSPropertyID::kContentVisibility);
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(lock_context->IsLocked());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  // Move participant into the shadow host so it slots into `#shadow_lock`,
+  // then disconnect `#shadow_lock` without removing `vt`.
+  host->moveBefore(vt, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(weak_shadow_context->IsLocked());
+  EXPECT_TRUE(weak_shadow_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  shadow_lock->remove();
+  EXPECT_FALSE(weak_shadow_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  // Adopting into another document transfers bookkeeping cleanly, and GC clears
+  // the weak sets once the element is dropped.
+  Persistent<Document> other_document =
+      Document::CreateForTest(*GetDocument().GetExecutionContext());
+  auto& other_state = other_document->GetDisplayLockDocumentState();
+  other_document->adoptNode(shadow_lock, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(other_state.DisplayLockCount(), 1);
+  EXPECT_EQ(other_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+
+  transition->skipTransition();
+  UpdateAllLifecyclePhasesForTest();
+  test::RunPendingTasks();
+  outside = nullptr;
+  vt = nullptr;
+  host = nullptr;
+  lock = nullptr;
+  shadow_lock = nullptr;
+  lock_context = nullptr;
+  transition = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+  EXPECT_FALSE(weak_shadow_context);
+  EXPECT_EQ(other_state.DisplayLockCount(), 0);
+  EXPECT_EQ(other_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+}
+
+TEST_P(ViewTransitionTest,
+       StaleViewTransitionLockClearedAfterDeferredTransitionEnd) {
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <style>
+      #vt { view-transition-name: vt; width: 10px; height: 10px; }
+    </style>
+    <div id="host">
+      <template shadowrootmode="open">
+        <style>
+          .spacer { height: 5000px; }
+          #shadow_lock { content-visibility: auto; }
+        </style>
+        <slot name="open"></slot>
+        <div class="spacer"></div>
+        <div id="shadow_lock"><slot name="locked"></slot></div>
+      </template>
+      <div id="vt" slot="open"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* vt = GetDocument().getElementById(AtomicString("vt"));
+  ASSERT_TRUE(host && host->GetShadowRoot() && vt);
+  auto* shadow_lock =
+      host->GetShadowRoot()->getElementById(AtomicString("shadow_lock"));
+  ASSERT_TRUE(shadow_lock);
+  auto* lock_context = shadow_lock->GetDisplayLockContext();
+  ASSERT_TRUE(lock_context && lock_context->IsLocked());
+
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope script_scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // Slot `vt` into `#shadow_lock` so the lock tracks the active participant.
+  vt->setAttribute(html_names::kSlotAttr, AtomicString("locked"));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_FALSE(lock_context->IsLocked());
+  ASSERT_TRUE(lock_context->DescendantIsViewTransitionElement());
+  auto& lock_state = GetDocument().GetDisplayLockDocumentState();
+  ASSERT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  // Unslot `vt` (dirtying slot assignment) and end the transition while flat
+  // tree traversal is deferred. The transition ends without clearing the lock's
+  // flag immediately.
+  vt->removeAttribute(html_names::kSlotAttr);
+  {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+    transition->skipTransition();
+  }
+  ASSERT_FALSE(ViewTransitionUtils::HasAnyActiveTransition(GetDocument()));
+  ASSERT_TRUE(lock_context->DescendantIsViewTransitionElement());
+  ASSERT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 1);
+
+  // A synchronous style update (which does not run WillStartLifecycleUpdate)
+  // recalculates slot assignments and must clear the stale flag before style
+  // recalc even though no transition is active anymore.
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_FALSE(lock_context->DescendantIsViewTransitionElement());
+  EXPECT_EQ(lock_state.DescendantIsViewTransitionElementDisplayLockCount(), 0);
+  EXPECT_TRUE(lock_context->IsLocked());
 }
 
 }  // namespace blink

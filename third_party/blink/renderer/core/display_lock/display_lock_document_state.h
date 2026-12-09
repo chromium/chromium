@@ -39,6 +39,7 @@ class CORE_EXPORT DisplayLockDocumentState final
   void RemoveDisplayLockContext(DisplayLockContext*);
   int DisplayLockCount() const;
   int FocusedDisplayLockCount() const;
+  int DescendantIsViewTransitionElementDisplayLockCount() const;
 
   // Bookkeeping: the count of all locked display locks.
   void AddLockedDisplayLock();
@@ -74,7 +75,7 @@ class CORE_EXPORT DisplayLockDocumentState final
   void UpdateFocusInclusiveAncestorLocks();
 
   // Returns true if node moves need to update display-lock ancestor state
-  // (for top-layer elements or focus).
+  // (for top-layer elements, focus, or active view transitions).
   bool NeedsNodeMoveUpdate() const;
 
   // Returns true if flat-tree traversal for display-lock updates must be
@@ -133,10 +134,6 @@ class CORE_EXPORT DisplayLockDocumentState final
   // Notify the display locks that view transition pseudo-elements have
   // changed.
   void NotifyViewTransitionPseudoTreeChanged();
-
-  // Updates only the ancestor locks of the view transition elements. This is an
-  // optimization to be used by the display lock context.
-  void UpdateViewTransitionElementAncestorLocks();
 
   // This is called when the forced scope is created or destroyed in
   // |ScopedForcedUpdate::Impl|. This is used to ensure that we can create new
@@ -238,13 +235,16 @@ class CORE_EXPORT DisplayLockDocumentState final
  private:
   friend class DisplayLockContext;
 
-  // Bookkeeping for display lock contexts whose `SubtreeHasFocus()` is true.
-  // Restricted to `DisplayLockContext` so membership stays in lockstep with
-  // `RenderAffectingState::kSubtreeHasFocus`.
+  // Bookkeeping for display lock contexts whose `SubtreeHasFocus()` or
+  // `DescendantIsViewTransitionElement()` is true. Restricted to
+  // `DisplayLockContext` so membership stays in lockstep with
+  // `RenderAffectingState`.
   void AddFocusedDisplayLockContext(DisplayLockContext*);
   void RemoveFocusedDisplayLockContext(DisplayLockContext*);
+  void AddViewTransitionDisplayLockContext(DisplayLockContext*);
+  void RemoveViewTransitionDisplayLockContext(DisplayLockContext*);
 #if DCHECK_IS_ON()
-  void VerifyFocusedDisplayLockContexts() const;
+  void VerifyDisplayLockContextBookkeeping() const;
 #endif
 
   IntersectionObserver& EnsureIntersectionObserver();
@@ -273,6 +273,13 @@ class CORE_EXPORT DisplayLockDocumentState final
   // sets hold `WeakMember` so garbage-collected contexts are removed atomically
   // from both.
   HeapHashSet<WeakMember<DisplayLockContext>> focused_display_lock_contexts_;
+  // Subset of `display_lock_contexts_` containing every live context in this
+  // document where a descendant participates in a ViewTransition (i.e.
+  // `kDescendantIsViewTransitionElement` is set, regardless of lock state).
+  // Holds `WeakMember` so garbage-collected contexts are removed atomically
+  // alongside `display_lock_contexts_`.
+  HeapHashSet<WeakMember<DisplayLockContext>>
+      view_transition_display_lock_contexts_;
 
   // Contains all of the currently forced node infos, each of which represents
   // the node that caused the scope to be created.
