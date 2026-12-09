@@ -10,8 +10,10 @@
 #include <string>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "content/browser/loader/navigation_loader_interceptor.h"
+#include "content/common/content_export.h"
 #include "content/public/browser/service_worker_client_info.h"
 #include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -38,8 +40,10 @@ class NavigationLoaderInterceptor;
 class ServiceWorkerMainResourceHandle;
 class ServiceWorkerMainResourceLoaderInterceptor;
 
-// The URLLoader for loading a shared worker script. Only used for the main
-// script request.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kWorkerScriptLoaderSameOriginRedirectCheck);
+
+// The URLLoader for loading a dedicated or shared worker main script. Only used
+// for the main script request.
 //
 // This acts much like NavigationURLLoaderImpl. It allows a
 // NavigationLoaderInterceptor to intercept the request with its own loader, and
@@ -47,7 +51,9 @@ class ServiceWorkerMainResourceLoaderInterceptor;
 // class acts as the URLLoaderClient for it, forwarding messages to the outer
 // client. On valid redirects, it starts over with the new request URL, possibly
 // starting a new loader and becoming the client of that (redirects from
-// local-scheme URLs or to unsafe targets fail with `net::ERR_UNSAFE_REDIRECT`).
+// local-scheme URLs or to unsafe targets fail with `net::ERR_UNSAFE_REDIRECT`,
+// and cross-origin redirects under `RequestMode::kSameOrigin` fail with
+// `network::mojom::CorsError::kDisallowedByMode`).
 //
 // Lives on the UI thread.
 class CONTENT_EXPORT WorkerScriptLoader
@@ -94,6 +100,11 @@ class CONTENT_EXPORT WorkerScriptLoader
       network::mojom::URLResponseHeadPtr response_head,
       mojo::ScopedDataPipeConsumerHandle body,
       std::optional<mojo_base::BigBuffer> cached_metadata) override;
+  // Completes the loader with an error instead of forwarding the redirect when
+  // the redirect target is unsafe, exceeds the redirect limit, or is
+  // cross-origin with `resource_request_.request_initiator` under
+  // `RequestMode::kSameOrigin` (unless allowed by the CORS origin access list
+  // or `--disable-web-security`).
   void OnReceiveRedirect(
       const net::RedirectInfo& redirect_info,
       network::mojom::URLResponseHeadPtr response_head) override;
