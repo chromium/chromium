@@ -668,6 +668,9 @@ HEADLESS_PROTOCOL_TEST(MAYBE_IOCommandAfterInput,
 
 HEADLESS_PROTOCOL_TEST(PrintToPdfTinyPage, "shared/print-to-pdf-tiny-page.js")
 
+HEADLESS_PROTOCOL_TEST(PrintToPdfPaperSizeRoundsToZero,
+                       "shared/print-to-pdf-paper-size-rounds-to-zero.js")
+
 HEADLESS_PROTOCOL_TEST(ScreenDetailsRotationAngle,
                        "shared/screen-details-rotation-angle.js")
 

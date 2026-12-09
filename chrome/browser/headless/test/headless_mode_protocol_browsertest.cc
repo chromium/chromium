@@ -332,6 +332,9 @@ HEADLESS_MODE_PROTOCOL_TEST(SetZoomedWindowBounds,
 HEADLESS_MODE_PROTOCOL_TEST(PrintToPdfTinyPage,
                             "shared/print-to-pdf-tiny-page.js")
 
+HEADLESS_MODE_PROTOCOL_TEST(PrintToPdfPaperSizeRoundsToZero,
+                            "shared/print-to-pdf-paper-size-rounds-to-zero.js")
+
 HEADLESS_MODE_PROTOCOL_TEST(ScreenDetailsMultipleScreens,
                             "shared/screen-details-multiple-screens.js")
 

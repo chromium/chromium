@@ -42,5 +42,6 @@ source_set("unit_tests") {
     "//printing",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 }

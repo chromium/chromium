@@ -1,0 +1,10 @@
+Tests that printing PDF with paper size rounding to zero returns error.
+{
+    code : -32602
+    message : paper height is too small
+}
+{
+    code : -32602
+    message : paper width is too small
+}
+valid printToPDF succeeded: true

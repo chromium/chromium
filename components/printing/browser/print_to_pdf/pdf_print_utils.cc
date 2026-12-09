@@ -4,6 +4,7 @@
 
 #include "components/printing/browser/print_to_pdf/pdf_print_utils.h"
 
+#include <cmath>
 #include <string_view>
 #include <variant>
 
@@ -118,8 +119,8 @@ GetPrintPagesParams(const GURL& page_url,
   }
 
   print_settings.set_scale_factor(scale.value_or(1.0));
-  if (print_settings.scale_factor() > kScaleMaxVal / 100 ||
-      print_settings.scale_factor() < kScaleMinVal / 100) {
+  if (!(print_settings.scale_factor() <= kScaleMaxVal / 100 &&
+        print_settings.scale_factor() >= kScaleMinVal / 100)) {
     return "scale is outside of [0.1 - 2] range";
   }
 
@@ -137,6 +138,12 @@ GetPrintPagesParams(const GURL& page_url,
     return "top margin is negative";
   if (margin_bottom_in_inches < 0)
     return "bottom margin is negative";
+  if (!std::isfinite(margin_left_in_inches) ||
+      !std::isfinite(margin_right_in_inches) ||
+      !std::isfinite(margin_top_in_inches) ||
+      !std::isfinite(margin_bottom_in_inches)) {
+    return "margins must be finite";
+  }
 
   printing::PageMargins margins_in_microns;
   margins_in_microns.left = printing::ConvertUnit(
@@ -164,9 +171,26 @@ GetPrintPagesParams(const GURL& page_url,
   if (paper_height_in_inches <= 0)
     return "paper height is zero or negative";
 
+  if (!std::isfinite(paper_width_in_inches)) {
+    return "paper width must be finite";
+  }
+
+  if (!std::isfinite(paper_height_in_inches)) {
+    return "paper height must be finite";
+  }
+
   gfx::Size paper_size_in_points = gfx::ToCeiledSize(
       gfx::SizeF(paper_width_in_inches * printing::kPointsPerInch,
                  paper_height_in_inches * printing::kPointsPerInch));
+  // Tiny but positive sizes can still round to zero points when converted to
+  // float above.
+  if (paper_size_in_points.width() <= 0) {
+    return "paper width is too small";
+  }
+
+  if (paper_size_in_points.height() <= 0) {
+    return "paper height is too small";
+  }
   gfx::Rect printable_area_device_units(paper_size_in_points);
   print_settings.SetPrinterPrintableArea(paper_size_in_points,
                                          printable_area_device_units, true);
