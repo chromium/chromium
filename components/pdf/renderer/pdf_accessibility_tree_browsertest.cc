@@ -11485,6 +11485,227 @@ TEST_F(PdfAccessibilityTreeTest,
                             {{"A1", "B1"}, {"A2", "B2"}});
 }
 
+// A heading-styled caption keeps its last line, just above the table, instead
+// of ending as if the line were the last on the page.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableMultiLineHeadingCaption) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"TABLE 1: BUDGETS", "BY PROGRAM", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 20.0f, 160.0f, 12.0f),  // "TABLE 1: BUDGETS"
+          gfx::RectF(50.0f, 34.0f, 100.0f, 12.0f),  // "BY PROGRAM"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u),
+                            "TABLE 1: BUDGETSBY PROGRAM",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A heading-styled caption right after an ordered list, at normal line
+// spacing, ends the list instead of joining its last item, so it can become the
+// table's caption.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionAfterOrderedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"1. First", "2. Second", "Table 1: Results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 8.0f, 80.0f, 12.0f),    // "1. First"
+          gfx::RectF(50.0f, 22.0f, 80.0f, 12.0f),   // "2. Second"
+          gfx::RectF(50.0f, 36.0f, 160.0f, 12.0f),  // "Table 1: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      },
+      /*directions=*/{},
+      {normal_style, normal_style, CreateBoldStyle(), normal_style,
+       normal_style, normal_style, normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckOrderedList(page->GetChildAtIndex(0u), {"First", "Second"},
+                   {"1. ", "2. "});
+  CheckGridTableWithCaption(page->GetChildAtIndex(1u), "Table 1: Results",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// An all-caps caption that wraps onto a second line right after an ordered
+// list ends the list and stays in one block, which becomes the table's caption.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableMultiLineHeadingCaptionAfterOrderedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kRowBoundaries[] = {70.0f, 100.0f, 130.0f};
+  page_objects_.line_segments =
+      CreateGridLineSegments(kGridTableColumnBoundaries, kRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"1. First", "2. Second", "TABLE 1: BUDGETS", "BY PROGRAM", "A1", "B1",
+       "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 8.0f, 80.0f, 12.0f),     // "1. First"
+          gfx::RectF(50.0f, 22.0f, 80.0f, 12.0f),    // "2. Second"
+          gfx::RectF(50.0f, 36.0f, 160.0f, 12.0f),   // "TABLE 1: BUDGETS"
+          gfx::RectF(50.0f, 50.0f, 100.0f, 12.0f),   // "BY PROGRAM"
+          gfx::RectF(55.0f, 75.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 75.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 105.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 105.0f, 40.0f, 12.0f),  // "B2"
+      },
+      /*directions=*/{},
+      {normal_style, normal_style, bold_style, bold_style, normal_style,
+       normal_style, normal_style, normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckOrderedList(page->GetChildAtIndex(0u), {"First", "Second"},
+                   {"1. ", "2. "});
+  CheckGridTableWithCaption(page->GetChildAtIndex(1u),
+                            "TABLE 1: BUDGETSBY PROGRAM",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A bold, not all-caps caption that wraps onto a second line reads as body
+// text, so right after an ordered list it joins the last item as a whole,
+// rather than its last line splitting off as a heading.
+// TODO(crbug.com/574033561): End the list before a caption like this too.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableMultiLineBoldCaptionAfterOrderedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kRowBoundaries[] = {70.0f, 100.0f, 130.0f};
+  page_objects_.line_segments =
+      CreateGridLineSegments(kGridTableColumnBoundaries, kRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"1. First", "2. Second", "Table 1: Results of the ", "annual survey",
+       "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 8.0f, 80.0f, 12.0f),     // "1. First"
+          gfx::RectF(50.0f, 22.0f, 80.0f, 12.0f),    // "2. Second"
+          gfx::RectF(50.0f, 36.0f, 200.0f, 12.0f),   // "Table 1: Results..."
+          gfx::RectF(50.0f, 50.0f, 110.0f, 12.0f),   // "annual survey"
+          gfx::RectF(55.0f, 75.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 75.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 105.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 105.0f, 40.0f, 12.0f),  // "B2"
+      },
+      /*directions=*/{},
+      {normal_style, normal_style, bold_style, bold_style, normal_style,
+       normal_style, normal_style, normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  const ui::AXNode* list = page->GetChildAtIndex(0u);
+  EXPECT_EQ(ax::mojom::Role::kList, list->GetRole());
+  ASSERT_EQ(2u, list->GetChildCount());
+  EXPECT_EQ("SecondTable 1: Results of the annual survey",
+            list->GetChildAtIndex(1u)->GetTextContentUTF8());
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A heading-styled line above a table without a label like "Table 1" stays a
+// heading instead of becoming the table's caption.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableHeadingAboveTable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Budget Overview", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 150.0f, 12.0f),  // "Budget Overview"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      },
+      /*directions=*/{},
+      {CreateBoldStyle(), normal_style, normal_style, normal_style,
+       normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  const ui::AXNode* heading = page->GetChildAtIndex(0u);
+  EXPECT_EQ(ax::mojom::Role::kHeading, heading->GetRole());
+  EXPECT_EQ(
+      3, heading->GetIntAttribute(ax::mojom::IntAttribute::kHierarchicalLevel));
+  EXPECT_EQ("Budget Overview", heading->GetTextContentUTF8());
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A heading-styled line beside a table, rather than above it, is treated like
+// the last line on the page and stays a paragraph.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableHeadingStyledBesideTable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Budget Overview", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(160.0f, 55.0f, 150.0f, 12.0f),  // "Budget Overview"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+      },
+      /*directions=*/{},
+      {CreateBoldStyle(), normal_style, normal_style, normal_style,
+       normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "Budget Overview");
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
 // A caption styled like a heading becomes a caption instead of a heading, and
 // isn't counted in heading metrics.
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionFromHeading) {

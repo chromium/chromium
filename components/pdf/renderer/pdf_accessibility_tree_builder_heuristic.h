@@ -166,6 +166,10 @@ struct TextRunContext {
 
   // The characters belonging to `next_run`, or empty if there is none.
   base::raw_span<const chrome_pdf::AccessibilityCharInfo> next_chars;
+
+  // Whether `run` is just before a table and sits above it, such as the last
+  // line of a table title. `next_run` is nullptr in this case.
+  bool is_above_table = false;
 };
 
 // Tracks the in-progress static text node being accumulated across consecutive

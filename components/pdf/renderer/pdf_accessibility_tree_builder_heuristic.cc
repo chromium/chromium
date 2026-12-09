@@ -1119,6 +1119,8 @@ TextRunContext GetTextRunContext(const PageLayoutData& layout,
       .next_chars = has_next
                         ? GetTextRunChars(layout, next_index)
                         : base::span<const chrome_pdf::AccessibilityCharInfo>(),
+      .is_above_table =
+          layout.above_table_text_run_indices->contains(text_run_index),
   };
 }
 
@@ -1378,8 +1380,9 @@ HeadingClassifier GetHeadingClassifier(
       (uppercase_count > 0 && is_same_line &&
        CountAllUppercaseLetters(run_context.next_chars) > 0);
   if (style.font_size == page_properties.median_font_size) {
-    // If this is the last run of the page, label this body text.
-    if (!next_run) {
+    // If this is the last run of the page, label this body text. A run above a
+    // table has no `next_run` either, but it may be part of a table title.
+    if (!next_run && !run_context.is_above_table) {
       return HeadingClassifier::kNone;
     }
 
@@ -1393,6 +1396,16 @@ HeadingClassifier GetHeadingClassifier(
     // text. All caps text continuing onto a new line with the same style is
     // more likely a heading.
     if (!is_run_all_uppercase && !is_same_line && is_same_style) {
+      return HeadingClassifier::kNone;
+    }
+
+    // The last line of a table title has no `next_run`, so check whether it
+    // continues the line above it with the same style instead.
+    const chrome_pdf::AccessibilityTextRunInfo* previous_run =
+        run_context.previous_run;
+    if (!next_run && !is_run_all_uppercase && previous_run &&
+        !AreRunsOnSameLine(*previous_run, current_run) &&
+        AreStylesAndFontsEquivalent(previous_run->style, style)) {
       return HeadingClassifier::kNone;
     }
   }
