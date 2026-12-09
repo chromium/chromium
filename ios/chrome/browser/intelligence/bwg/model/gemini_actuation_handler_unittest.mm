@@ -128,10 +128,8 @@ NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
 
 // Mirrors `kConfirmationUserResponse` in `gemini_actuation_handler.mm`.
-// TODO(crbug.com/571050191): Use the localized resource if the string gets
-// localized.
-NSString* const kExpectedUserResponse =
-    @"I agree with what you wanted me to confirm. Please proceed.";
+// TODO(crbug.com/573515833): Use the localized resource when localized.
+NSString* const kExpectedUserResponse = @"Yes, I confirm.";
 
 // Mirrors `kTakeoverCompletedUserResponse` in `gemini_actuation_handler.mm`.
 NSString* const kExpectedTakeoverUserResponse = @"Give back task";

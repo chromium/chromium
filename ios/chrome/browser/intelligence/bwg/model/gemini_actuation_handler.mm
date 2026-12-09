@@ -72,10 +72,8 @@ constexpr char kPNGMimeType[] = "image/png";
 
 // Returned to the SDK as the user's answer once a confirmation prompt has been
 // accepted. Acceptance is the only answer the prompt can report for now.
-// TODO(crbug.com/571050191): Get the string approved and decide whether it
-// should be localized.
-NSString* const kConfirmationUserResponse =
-    @"I agree with what you wanted me to confirm. Please proceed.";
+// TODO(crbug.com/573515833): Localize the string.
+NSString* const kConfirmationUserResponse = @"Yes, I confirm.";
 
 // Returned to the SDK as the user's response once the user resumes after
 // taking over browser control.
