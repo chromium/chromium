@@ -136,15 +136,20 @@ export class LocationBarElement extends CrLitElement implements
     super.disconnectedCallback();
   }
 
-  // Handles focus requests for the permission request chip, e.g. from pane
-  // traversal.
+  // Handles focus requests for the permission chips, e.g. from pane traversal.
   private onFocusRequest_(target: FocusRequestTarget) {
-    if (target === FocusRequestTarget.kPermissionRequestChip &&
-        !this.shadowRoot.querySelector('permission-dashboard')
-             ?.focusRequestChip()) {
+    let identifier: LhsChipIdentifier;
+    if (target === FocusRequestTarget.kPermissionRequestChip) {
+      identifier = LhsChipIdentifier.kPermissionRequest;
+    } else if (target === FocusRequestTarget.kPermissionIndicatorChip) {
+      identifier = LhsChipIdentifier.kPermissionIndicator;
+    } else {
+      return;
+    }
+    if (!this.shadowRoot.querySelector('permission-dashboard')
+             ?.focusChip(identifier)) {
       // The browser assumes that the chip takes focus, so tell it otherwise.
-      this.browserProxy_.onChipFocusChanged(
-          LhsChipIdentifier.kPermissionRequest, false);
+      this.browserProxy_.onChipFocusChanged(identifier, false);
     }
   }
 

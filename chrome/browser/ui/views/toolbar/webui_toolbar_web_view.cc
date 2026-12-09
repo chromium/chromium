@@ -426,9 +426,10 @@ bool ShouldRestoreLocationBarFocusForTarget(
     // report DOM focus after `focusFirst_()` runs.
     case toolbar_ui_api::mojom::FocusRequestTarget::kFirstFocusable:
     case toolbar_ui_api::mojom::FocusRequestTarget::kAppMenu:
-    // The chip is in `<location-bar>`, but isn't the omnibox, so wait for the
-    // renderer to report DOM focus once the chip has it.
+    // The chips are in `<location-bar>`, but aren't the omnibox, so wait for
+    // the renderer to report DOM focus once a chip has it.
     case toolbar_ui_api::mojom::FocusRequestTarget::kPermissionRequestChip:
+    case toolbar_ui_api::mojom::FocusRequestTarget::kPermissionIndicatorChip:
       return false;
   }
   NOTREACHED();

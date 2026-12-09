@@ -10,6 +10,7 @@ import type {PermissionChipElement} from './permission_chip.js';
 import type {PermissionChipDelegate} from './permission_chip_delegate.js';
 import {getCss} from './permission_dashboard.css.js';
 import {getHtml} from './permission_dashboard.html.js';
+import {LhsChipIdentifier} from './toolbar_ui_api_data_model.mojom-webui.js';
 import type {PermissionDashboardState} from './toolbar_ui_api_data_model.mojom-webui.js';
 
 export class PermissionDashboardElement extends CrLitElement {
@@ -40,11 +41,14 @@ export class PermissionDashboardElement extends CrLitElement {
   accessor dashboardState: PermissionDashboardState|null = null;
   accessor permissionBubblesKeyboardNavigable: boolean = false;
 
-  // Focuses the request chip. This is keyboard focus (e.g. from pane
-  // traversal), so it shows a focus ring. Returns whether the chip has focus.
-  focusRequestChip(): boolean {
-    const chip =
-        this.shadowRoot.querySelector<PermissionChipElement>('#request-chip');
+  // Focuses the chip identified by `identifier`. This is keyboard focus (e.g.
+  // from pane traversal), so it shows a focus ring. Returns whether the chip
+  // has focus.
+  focusChip(identifier: LhsChipIdentifier): boolean {
+    const chip = this.shadowRoot.querySelector<PermissionChipElement>(
+        identifier === LhsChipIdentifier.kPermissionRequest ?
+            '#request-chip' :
+            '#indicator-chip');
     if (!chip) {
       return false;
     }

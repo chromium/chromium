@@ -172,9 +172,10 @@ class WebUILocationBar : public LocationBar,
   //
   // Returns whether a permission chip has focus.
   bool IsPermissionChipFocused() const;
-  // Moves focus to the permission request chip. Like
+  // Moves focus to a visible permission chip, preferring the request chip like
+  // `PermissionDashboardView::RequestFocus()`. Like
   // `views::WidgetDelegate::TryFocusPane()`, returns whether focus moved there,
-  // which it doesn't if the chip isn't visible or the toolbar can't take focus,
+  // which it doesn't if no chip is visible or the toolbar can't take focus,
   // e.g. in fullscreen.
   bool FocusPermissionChip();
 
@@ -285,8 +286,6 @@ class WebUILocationBar : public LocationBar,
   void SetFocusWithin(bool focused);
 
   // Returns whether a permission chip is visible, and so can take focus.
-  // TODO(crbug.com/585053540): Support the indicator chip too. For now this
-  // only covers the request chip.
   bool HasFocusablePermissionChip() const;
 
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;

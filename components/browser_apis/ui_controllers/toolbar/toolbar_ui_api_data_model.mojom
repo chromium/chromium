@@ -1102,4 +1102,7 @@ enum FocusRequestTarget {
 
   // Focus the permission request chip in the location bar.
   kPermissionRequestChip,
+
+  // Focus the permission indicator chip in the location bar.
+  kPermissionIndicatorChip,
 };
