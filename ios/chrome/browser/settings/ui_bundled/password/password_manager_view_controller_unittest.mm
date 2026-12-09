@@ -10,6 +10,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
+#import "base/functional/function_ref.h"
 #import "base/ios/ios_util.h"
 #import "base/location.h"
 #import "base/strings/string_number_conversions.h"
@@ -63,6 +64,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -251,6 +253,59 @@ class PasswordManagerViewControllerTest
         base::test::ios::kWaitForUIElementTimeout, ^bool {
           return dismissal_finished;
         }));
+  }
+
+  // Adds a saved credential, presents the controller in active search, runs
+  // `remove_credential`, and verifies empty-state search teardown and chrome.
+  void VerifyEmptySearchTeardown(
+      base::FunctionRef<void(UISearchController*)> remove_credential) {
+    AddSavedForm1();
+    PasswordManagerViewController* passwords_controller =
+        GetPasswordManagerViewController();
+    UINavigationController* navigation_controller =
+        [[UINavigationController alloc]
+            initWithRootViewController:passwords_controller];
+    ASSERT_NO_FATAL_FAILURE(PresentNavigationController(navigation_controller));
+    UISearchController* search_controller =
+        passwords_controller.navigationItem.searchController;
+    ASSERT_NE(search_controller, nil);
+    ASSERT_TRUE([passwords_controller.tableViewModel
+        hasSectionForSectionIdentifier:SectionIdentifierPasswordCheck]);
+    search_controller.active = YES;
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true,
+        ^bool {
+          return search_controller.active &&
+                 !search_controller.beingPresented &&
+                 ![passwords_controller.tableViewModel
+                     hasSectionForSectionIdentifier:
+                         SectionIdentifierPasswordCheck];
+        }));
+
+    remove_credential(search_controller);
+    ASSERT_FALSE(HasFatalFailure());
+
+    UITableView* table_view = passwords_controller.tableView;
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true,
+        ^bool {
+          return passwords_controller.navigationItem.searchController == nil &&
+                 !search_controller.beingDismissed && table_view.scrollEnabled;
+        }));
+    EXPECT_FALSE(table_view.editing);
+    EXPECT_FALSE(search_controller.active);
+    EXPECT_EQ(passwords_controller.presentedViewController, nil);
+    EXPECT_FALSE(table_view.accessibilityElementsHidden);
+    TableViewModel* table_view_model = passwords_controller.tableViewModel;
+    EXPECT_FALSE([table_view_model
+        hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]);
+    EXPECT_TRUE(GetAllLoginsSync(&GetTestStore()).empty());
+    EXPECT_FALSE([table_view_model
+        hasSectionForSectionIdentifier:SectionIdentifierPasswordCheck]);
+    EXPECT_EQ(root_view_controller_.presentedViewController,
+              navigation_controller);
+    EXPECT_FALSE(navigation_controller.beingDismissed);
+    ASSERT_NO_FATAL_FAILURE(ExpectEmptyStateChrome(passwords_controller));
   }
 
   int GetSectionIndex(PasswordSectionIdentifier section) {
@@ -1501,6 +1556,90 @@ TEST_F(PasswordManagerViewControllerTest, ManageAccountHeaderIsBeingUpdated) {
                                        ->GetTag()
                                        .tag_string()))];
   EXPECT_NSEQ(header.urls[0].nsurl, expectedHeaderUrl.nsurl);
+}
+
+// Tests that deleting the last saved credential via bulk edit mode during
+// active search deactivates and detaches `UISearchController` cleanly and
+// re-enables the search bar when credentials are later re-added.
+TEST_F(PasswordManagerViewControllerTest,
+       DeleteLastCredentialDuringSearchDeactivatesSearchController) {
+  PasswordManagerViewController* passwords_controller =
+      GetPasswordManagerViewController();
+  UISearchController* search_controller = nil;
+  UISearchBar* search_bar = nil;
+  ASSERT_NO_FATAL_FAILURE(VerifyEmptySearchTeardown(
+      [&](UISearchController* active_search_controller) {
+        search_controller = active_search_controller;
+        search_bar = search_controller.searchBar;
+        UIBarButtonItem* edit_button = nil;
+        for (UIBarButtonItem* item in passwords_controller.toolbarItems) {
+          if ([item.accessibilityIdentifier
+                  isEqualToString:kSettingsToolbarEditButtonId]) {
+            edit_button = item;
+            break;
+          }
+        }
+        ASSERT_NE(edit_button, nil);
+        ASSERT_TRUE(SendBarButtonAction(edit_button));
+        ASSERT_TRUE(passwords_controller.tableView.editing);
+        EXPECT_FALSE(search_bar.userInteractionEnabled);
+        EXPECT_DOUBLE_EQ(search_bar.alpha,
+                         kTableViewNavigationAlphaForDisabledSearchBar);
+        [passwords_controller deleteItemAtIndexPathsForTesting:@[
+          [NSIndexPath
+              indexPathForRow:0
+                    inSection:GetSectionIndex(SectionIdentifierSavedPasswords)]
+        ]];
+      }));
+
+  // Re-adding a credential reattaches `search_controller` with its search bar
+  // interactive and at full alpha.
+  AddSavedForm1();
+  EXPECT_EQ(passwords_controller.navigationItem.searchController,
+            search_controller);
+  EXPECT_TRUE(search_bar.userInteractionEnabled);
+  EXPECT_DOUBLE_EQ(search_bar.alpha, 1.0);
+}
+
+// Tests that externally removing the last saved credential during active search
+// clears `searchTerm` and `searchBar.text`, tears down `UISearchController`,
+// and shows re-added credentials unfiltered.
+TEST_F(PasswordManagerViewControllerTest,
+       ExternalRemovalOfLastCredentialDuringSearchDeactivatesSearchController) {
+  PasswordManagerViewController* passwords_controller =
+      GetPasswordManagerViewController();
+  UISearchController* search_controller = nil;
+  UISearchBar* search_bar = nil;
+  ASSERT_NO_FATAL_FAILURE(VerifyEmptySearchTeardown(
+      [&](UISearchController* active_search_controller) {
+        search_controller = active_search_controller;
+        search_bar = search_controller.searchBar;
+        search_bar.text = @"nonexistent";
+        [passwords_controller searchBar:search_bar
+                          textDidChange:@"nonexistent"];
+        const TestPasswordStore::PasswordMap logins =
+            GetAllLoginsSync(&GetTestStore());
+        ASSERT_TRUE(logins.contains("http://www.example.com/"));
+        GetTestStore().RemoveLogin(
+            FROM_HERE, password_manager::FromPasswordForm(
+                           logins.at("http://www.example.com/").at(0)));
+      }));
+
+  EXPECT_EQ(search_bar.text.length, 0u);
+
+  // Re-adding a credential shows it unfiltered and reattaches
+  // `search_controller`, confirming `searchTerm` was cleared.
+  AddSavedForm1();
+  EXPECT_EQ(passwords_controller.navigationItem.searchController,
+            search_controller);
+  TableViewModel* table_view_model = passwords_controller.tableViewModel;
+  EXPECT_TRUE([table_view_model
+      hasSectionForSectionIdentifier:SectionIdentifierPasswordCheck]);
+  ASSERT_TRUE([table_view_model
+      hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]);
+  EXPECT_EQ(
+      NumberOfItemsInSection(GetSectionIndex(SectionIdentifierSavedPasswords)),
+      1);
 }
 
 // Test fixture disabling `kIOSPasswordManagerSortAndFilter` before controller

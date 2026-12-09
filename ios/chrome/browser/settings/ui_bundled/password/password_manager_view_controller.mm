@@ -394,6 +394,13 @@ void AppendSectionToModel(TableViewModel* model,
     return;
   }
 
+  // Re-enable the search bar whenever exiting edit mode (including
+  // programmatic exits when deleting the last credential). Keep
+  // `shouldEnableSearchBar` so swipe-to-delete during search (which skips
+  // `-editButtonPressed`) does not disable the search bar (crbug.com/1300850).
+  if (!editing) {
+    self.shouldEnableSearchBar = YES;
+  }
   [self setSearchBarEnabled:self.shouldEnableSearchBar];
   [self setWidgetPromoItemEnabled:!editing];
   [self setTrustedVaultWidgetPromoItemEnabled:!editing];
@@ -1080,6 +1087,16 @@ void AppendSectionToModel(TableViewModel* model,
         _tableIsInSearchMode = NO;
       }
                completion:nil];
+}
+
+- (void)didDismissSearchController:(UISearchController*)searchController {
+  if (![self shouldShowEmptyStateView]) {
+    return;
+  }
+  UINavigationItem* navigationItem = self.navigationItem;
+  if (navigationItem.searchController == searchController) {
+    navigationItem.searchController = nil;
+  }
 }
 
 #pragma mark - UISearchBarDelegate
@@ -1872,7 +1889,24 @@ void AppendSectionToModel(TableViewModel* model,
                               delegate:self];
     }
 
-    self.navigationItem.searchController = nil;
+    // Clear search state before deactivating `searchController` so
+    // `-willDismissSearchController:` does not reinsert upper sections into
+    // the empty state. If `searchController` is still dismissing, defer
+    // detaching it to the `UISearchControllerDelegate` callback
+    // `-didDismissSearchController:` because detaching an actively dismissing
+    // `UISearchController` can cause UIKit to queue a second dismissal that
+    // dismisses the hosting `UINavigationController`.
+    _tableIsInSearchMode = NO;
+    self.searchTerm = @"";
+    [self hideScrim];
+    UISearchController* searchController = self.searchController;
+    if (searchController.active) {
+      searchController.active = NO;
+    }
+    if (!searchController.active && !searchController.beingDismissed &&
+        self.presentedViewController != searchController) {
+      self.navigationItem.searchController = nil;
+    }
     self.tableView.alwaysBounceVertical = NO;
   } else {
     [self removeEmptyTableView];
@@ -2286,13 +2320,13 @@ void AppendSectionToModel(TableViewModel* model,
 
 // Enables/disables search bar.
 - (void)setSearchBarEnabled:(BOOL)enabled {
+  UISearchBar* searchBar = self.searchController.searchBar;
   if (enabled) {
-    self.navigationItem.searchController.searchBar.userInteractionEnabled = YES;
-    self.navigationItem.searchController.searchBar.alpha = 1.0;
+    searchBar.userInteractionEnabled = YES;
+    searchBar.alpha = 1.0;
   } else {
-    self.navigationItem.searchController.searchBar.userInteractionEnabled = NO;
-    self.navigationItem.searchController.searchBar.alpha =
-        kTableViewNavigationAlphaForDisabledSearchBar;
+    searchBar.userInteractionEnabled = NO;
+    searchBar.alpha = kTableViewNavigationAlphaForDisabledSearchBar;
   }
 }
 
