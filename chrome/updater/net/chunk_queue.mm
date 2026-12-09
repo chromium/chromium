@@ -9,6 +9,7 @@
 
 #include <optional>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -28,6 +29,9 @@ bool ChunkQueue::empty() const {
 
 void ChunkQueue::Push(NSData* data) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (data.length == 0) {
+    return;
+  }
   [pending_data_ addObject:[data copy]];
 }
 
@@ -43,10 +47,11 @@ MojoResult ChunkQueue::Consume(
     [topmost enumerateByteRangesUsingBlock:^(const void* bytes,
                                              NSRange byteRange, BOOL* stop) {
       size_t range_start = byteRange.location;
-      size_t range_end = byteRange.location + byteRange.length;
+      size_t range_length = byteRange.length;
+      size_t range_end = range_start + range_length;
 
-      // Skip ranges that are entirely before our current read offset.
-      if (range_end <= topmost_chunk_offset_) {
+      // Skip empty ranges and ranges entirely before our current read offset.
+      if (range_length == 0 || range_end <= topmost_chunk_offset_) {
         return;
       }
       // Calculate offset within the current range.
@@ -55,16 +60,17 @@ MojoResult ChunkQueue::Consume(
                                    : 0;
 
       // SAFETY: `enumerateByteRangesUsingBlock` guarantees that `bytes` points
-      // to at least `byteRange.length` bytes of readable memory for the
-      // lifetime of the block.
-      auto slice = UNSAFE_BUFFERS(base::span<const uint8_t>(
-                                      static_cast<const uint8_t*>(bytes),
-                                      byteRange.length))
-                       .subspan(offset_in_range);
+      // to at least `range_length` bytes of readable memory for the lifetime of
+      // the block.
+      auto slice =
+          UNSAFE_BUFFERS(base::span<const uint8_t>(
+                             static_cast<const uint8_t*>(bytes), range_length))
+              .subspan(offset_in_range);
       size_t written = 0;
       MojoResult result = write_callback.Run(slice, written);
 
       if (result == MOJO_RESULT_OK) {
+        CHECK_LE(written, slice.size());
         consumed_in_chunk += written;
         if (written < slice.size()) {
           block_result = MOJO_RESULT_SHOULD_WAIT;
@@ -72,7 +78,6 @@ MojoResult ChunkQueue::Consume(
         }
       } else {
         block_result = result;
-        consumed_in_chunk += written;
         *stop = YES;
       }
     }];

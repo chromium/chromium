@@ -347,6 +347,10 @@ class DownloadStreamWriter {
       return;
     }
 
+    if (data.length == 0) {
+      return;
+    }
+
     BOOL was_empty = pending_data_.empty();
     pending_data_.Push(data);
 
@@ -397,8 +401,12 @@ class DownloadStreamWriter {
 
   MojoResult WriteDataToPipe(base::span<const uint8_t> slice,
                              size_t& bytes_written) {
-    return destination_->WriteData(slice, MOJO_WRITE_DATA_FLAG_NONE,
-                                   bytes_written);
+    MojoResult result = destination_->WriteData(
+        slice, MOJO_WRITE_DATA_FLAG_NONE, bytes_written);
+    if (result != MOJO_RESULT_OK) {
+      bytes_written = 0;
+    }
+    return result;
   }
 
   void WritePendingData(NSURLSessionDataTask* data_task) {
@@ -409,6 +417,7 @@ class DownloadStreamWriter {
         &DownloadStreamWriter::WriteDataToPipe, base::Unretained(this)));
 
     if (result == MOJO_RESULT_SHOULD_WAIT) {
+      CHECK(!pending_data_.empty());
       [data_task suspend];
       StartWatching(data_task);
       return;
@@ -420,8 +429,9 @@ class DownloadStreamWriter {
       return;
     }
 
+    CHECK(pending_data_.empty());
     watcher_.Cancel();
-    if (completed_ && pending_data_.empty()) {
+    if (completed_) {
       CompleteDownload();
       return;
     }

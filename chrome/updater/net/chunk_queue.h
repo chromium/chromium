@@ -31,11 +31,11 @@ class ChunkQueue {
   // Returns true if there is no data in the queue.
   bool empty() const;
 
-  // Adds a chunk of data to the back of the queue.
+  // Enqueues a chunk. Ignores `nil` or empty chunks.
   void Push(NSData* data);
 
-  // Invokes `write_callback` with contiguous slices of data from the front of
-  // the queue until all data is consumed, the callback blocks (returns
+  // Invokes `write_callback` with non-empty contiguous slices of data from the
+  // front of the queue until all data is consumed, the callback blocks (returns
   // MOJO_RESULT_SHOULD_WAIT), or an error occurs. Advances the internal read
   // offset by the number of bytes successfully consumed.
   //
@@ -44,16 +44,17 @@ class ChunkQueue {
   //
   // The provided `write_callback` should return:
   // - MOJO_RESULT_OK: If it wrote some or all of the slice. It must set
-  //   `bytes_written` to the number of bytes consumed. If `bytes_written` is
-  //   less than the slice size, iteration will halt and Consume() will return
-  //   MOJO_RESULT_SHOULD_WAIT.
+  //   `bytes_written` to the number of bytes consumed (at most `slice.size()`).
+  //   If `bytes_written` is less than the slice size, iteration will halt and
+  //   Consume() will return MOJO_RESULT_SHOULD_WAIT.
   // - MOJO_RESULT_SHOULD_WAIT: If the destination is full and no bytes could be
-  //   written. It must set `bytes_written` to 0.
-  // - Any other MojoResult error code: On terminal failure.
+  //   written. `bytes_written` is ignored.
+  // - Any other MojoResult error code: On terminal failure. `bytes_written` is
+  //   ignored.
   //
   // Returns:
-  // - MOJO_RESULT_OK if all data was successfully consumed.
-  // - MOJO_RESULT_SHOULD_WAIT if the callback is blocked.
+  // - MOJO_RESULT_OK if all data was successfully consumed (`empty()` is true).
+  // - MOJO_RESULT_SHOULD_WAIT if the callback is blocked (`empty()` is false).
   // - Any other MojoResult error returned by the callback.
   MojoResult Consume(
       base::RepeatingCallback<MojoResult(base::span<const uint8_t> slice,

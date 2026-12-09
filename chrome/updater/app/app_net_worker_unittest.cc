@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_file.h"
 #include "base/functional/bind.h"
@@ -21,6 +22,8 @@
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/task_traits.h"
@@ -30,6 +33,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "chrome/updater/app/app.h"
 #include "chrome/updater/constants.h"
 #include "chrome/updater/ipc/ipc_support.h"
@@ -50,6 +54,7 @@
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -280,6 +285,90 @@ TEST_F(AppNetWorkerTest, DownloadFileRecoversFromFullPipe) {
     base::ThreadPool::PostDelayedTask(FROM_HERE, loop.QuitClosure(),
                                       base::Milliseconds(10));
     loop.Run();
+  }
+
+  TestDrainer drainer(std::move(consumer), barrier);
+  run_loop.Run();
+
+  EXPECT_EQ(drainer.data(), payload);
+}
+
+TEST_F(AppNetWorkerTest, DownloadFileRecoversFromFullPipeOnChunkBoundary) {
+  constexpr size_t kPipeCapacity = 1024;
+  const std::string chunk1(kPipeCapacity, 'A');
+  const std::string chunk2(512, 'B');
+  const std::string payload = chunk1 + chunk2;
+  const int64_t expected_size = static_cast<int64_t>(payload.size());
+
+  net::EmbeddedTestServer test_server;
+  auto response = std::make_unique<net::test_server::ControllableHttpResponse>(
+      &test_server, "/chunked");
+  ASSERT_TRUE(test_server.Start());
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(mojo::CreateDataPipe(kPipeCapacity, producer, consumer),
+            MOJO_RESULT_OK);
+
+  base::RunLoop run_loop;
+  base::RepeatingClosure barrier =
+      base::BarrierClosure(2, run_loop.QuitClosure());
+
+  remote_->DownloadToStream(
+      test_server.GetURL("/chunked"), std::move(producer),
+      MakeFileDownloadObserver(
+          base::BindLambdaForTesting([expected_size](int32_t http_status_code,
+                                                     int64_t content_length) {
+            EXPECT_EQ(http_status_code, net::HTTP_OK);
+            EXPECT_EQ(content_length, expected_size);
+          }),
+          base::BindLambdaForTesting(
+              [expected_size, barrier](int32_t net_error,
+                                       int64_t content_length) {
+                EXPECT_EQ(net_error, 0);
+                EXPECT_EQ(content_length, expected_size);
+                barrier.Run();
+              })));
+
+  response->WaitForRequest();
+  response->Send(
+      base::StrCat({"HTTP/1.1 200 OK\r\n"
+                    "Content-Type: application/octet-stream\r\n"
+                    "Content-Length: ",
+                    base::NumberToString(payload.size()), "\r\n\r\n", chunk1}));
+
+  // Wait until the first chunk fills the pipe to exact capacity (0 bytes free).
+  const base::TimeTicks deadline =
+      base::TimeTicks::Now() + TestTimeouts::action_timeout();
+  while (true) {
+    size_t bytes_available = 0;
+    MojoResult result = consumer->ReadData(
+        MOJO_READ_DATA_FLAG_QUERY, base::span<uint8_t>(), bytes_available);
+    ASSERT_EQ(result, MOJO_RESULT_OK);
+    if (bytes_available >= kPipeCapacity) {
+      break;
+    }
+    ASSERT_FALSE(consumer->QuerySignalsState().peer_closed());
+    ASSERT_LT(base::TimeTicks::Now(), deadline);
+    base::RunLoop loop;
+    base::ThreadPool::PostDelayedTask(FROM_HERE, loop.QuitClosure(),
+                                      base::Milliseconds(10));
+    loop.Run();
+  }
+
+  // Send the trailing chunk and complete the HTTP response while the pipe is
+  // completely full.
+  response->Send(chunk2);
+  response->Done();
+
+  // Give the child process a brief window to process `chunk2` and completion
+  // while the pipe is still full (deterministic unit coverage lives in
+  // ChunkQueueTest.ConsumeWithFullMojoDataPipe).
+  {
+    base::RunLoop delay_loop;
+    base::ThreadPool::PostDelayedTask(FROM_HERE, delay_loop.QuitClosure(),
+                                      TestTimeouts::tiny_timeout());
+    delay_loop.Run();
   }
 
   TestDrainer drainer(std::move(consumer), barrier);
