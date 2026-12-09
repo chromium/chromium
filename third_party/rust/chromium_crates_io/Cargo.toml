@@ -169,6 +169,11 @@ version = "0.4"
 # when debug asserts are off, which is when DCHECK_IS_ON() is false.
 features = ["std", "release_max_level_info"]
 
+[dependencies.lz4_flex]
+version = "0.14.2"
+default-features = false
+features = ["std", "safe-decode", "safe-encode"]
+
 [dependencies.minijinja]
 version = "3"
 features = ["preserve_order", "serde"]

@@ -350,6 +350,7 @@ dependencies = [
  "libz-rs-sys",
  "llguidance",
  "log",
+ "lz4_flex",
  "minijinja",
  "moxcms",
  "num-traits",
@@ -1626,6 +1627,11 @@ dependencies = [
 [[package]]
 name = "log"
 version = "0.4.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "lz4_flex"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
