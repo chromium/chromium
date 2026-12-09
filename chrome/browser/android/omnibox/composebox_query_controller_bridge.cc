@@ -599,16 +599,35 @@ void ComposeboxQueryControllerBridge::OnContextUploadStatusChanged(
     contextual_search::ContextUploadStatus context_upload_status,
     const std::optional<contextual_search::ContextUploadErrorType>&
         error_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  int native_error_type = static_cast<int>(
-      error_type.value_or(contextual_search::ContextUploadErrorType::kUnknown));
-  Java_ComposeboxQueryControllerBridge_onContextUploadStatusChanged(
-      env, java_obj_, context_token.ToString(),
-      static_cast<int>(context_upload_status), native_error_type);
-
-  if (input_state_model_) {
+  const bool update_before_java =
+      contextual_search::IsValidContextUploadStatusForMultimodalRequest(
+          context_upload_status);
+  // For active or successful uploads, update `input_state_model_` first so
+  // synchronous Java observers (such as zero-suggest reloads once wired to
+  // `InputState`) read up-to-date state. For failed or expired statuses, notify
+  // Java first so it can remove the failed token before `InputStateModel`
+  // recalculates routing and avoid latching AI Mode on a failed pending tab.
+  if (update_before_java && input_state_model_) {
     input_state_model_->OnContextChanged();
   }
+
+  NotifyJavaContextUploadStatusChanged(
+      context_token, context_upload_status,
+      error_type.value_or(contextual_search::ContextUploadErrorType::kUnknown));
+
+  if (!update_before_java && input_state_model_) {
+    input_state_model_->OnContextChanged();
+  }
+}
+
+void ComposeboxQueryControllerBridge::NotifyJavaContextUploadStatusChanged(
+    const base::UnguessableToken& context_token,
+    contextual_search::ContextUploadStatus context_upload_status,
+    contextual_search::ContextUploadErrorType error_type) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_ComposeboxQueryControllerBridge_onContextUploadStatusChanged(
+      env, java_obj_, context_token.ToString(),
+      static_cast<int>(context_upload_status), static_cast<int>(error_type));
 }
 
 void ComposeboxQueryControllerBridge::OnGetPageContentFromCache(

@@ -1360,6 +1360,7 @@ source_set("unit_tests") {
     "//components/bookmarks/common",
     "//components/content_settings/browser",
     "//components/content_settings/browser:test_support",
+    "//components/contextual_search:prefs",
     "//components/contextual_search:test_support",
     "//components/history/core/browser",
     "//components/javascript_dialogs",

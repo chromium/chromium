@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <memory>
+#include <utility>
 
 #include "base/android/jni_string.h"
 #include "base/callback_list.h"
@@ -145,6 +146,18 @@ class ComposeboxQueryControllerBridge
       base::OnceCallback<void(
           std::vector<contextual_tasks::QueryContextualizer::TabId>)> callback)
       override;
+
+ protected:
+  // Notifies the Java peer that a context upload status changed. Virtual so
+  // unit tests can observe the call without a live Java object.
+  virtual void NotifyJavaContextUploadStatusChanged(
+      const base::UnguessableToken& context_token,
+      contextual_search::ContextUploadStatus context_upload_status,
+      contextual_search::ContextUploadErrorType error_type);
+  void set_input_state_model_for_testing(
+      std::unique_ptr<contextual_search::InputStateModel> input_state_model) {
+    input_state_model_ = std::move(input_state_model);
+  }
 
  private:
   void OnGetPageContentFromCache(
