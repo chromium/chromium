@@ -5,9 +5,11 @@
 #include "media/gpu/vaapi/vaapi_utils.h"
 
 #include <algorithm>
+#include <array>
 #include <type_traits>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -18,6 +20,7 @@
 #include "media/gpu/vp8_picture.h"
 #include "media/gpu/vp8_reference_frame_vector.h"
 #include "third_party/libva_protected_content/va_protected_content.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace media {
 
@@ -390,6 +393,88 @@ bool IsValidVABufferType(VABufferType type) {
          type == VAEncryptionParameterBufferType ||
 #endif  // BUILDFLAG(IS_CHROMEOS)
          type == VACencStatusParameterBufferType;
+}
+
+std::vector<EncodeFramerateAndResolution> GetEncodeFramerateAndResolutions(
+    const gfx::Size& min_resolution,
+    const gfx::Size& max_resolution,
+    uint32_t max_processing_rate) {
+  if (max_processing_rate == 0 || max_resolution.IsEmpty()) {
+    return {{max_resolution, kDefaultMaxEncoderFramerate}};
+  }
+
+  auto calculate_max_framerate = [max_processing_rate](const gfx::Size& size) {
+    CHECK_GT(size.width(), 0);
+    CHECK_GT(size.height(), 0);
+    const uint64_t mb_width = (static_cast<uint64_t>(size.width()) + 15u) / 16u;
+    const uint64_t mb_height =
+        (static_cast<uint64_t>(size.height()) + 15u) / 16u;
+    const uint64_t mbs_per_frame = mb_width * mb_height;
+    const uint64_t fps =
+        static_cast<uint64_t>(max_processing_rate) / mbs_per_frame;
+    return static_cast<uint32_t>(
+        std::min<uint64_t>(fps, kMaxEncoderFramerateCap));
+  };
+
+  std::vector<EncodeFramerateAndResolution> candidates;
+  auto maybe_add_candidate = [&](const gfx::Size& size) {
+    if (size == max_resolution || size.width() < min_resolution.width() ||
+        size.height() < min_resolution.height() ||
+        size.width() > max_resolution.width() ||
+        size.height() > max_resolution.height()) {
+      return;
+    }
+    const uint32_t fps = calculate_max_framerate(size);
+    if (fps > kDefaultMaxEncoderFramerate) {
+      candidates.push_back({size, fps});
+    }
+  };
+
+  constexpr auto kStandardResolutions = std::to_array<gfx::Size>({
+      {1280, 720},
+      {1280, 800},
+      {1920, 1080},
+      {1920, 1200},
+      {2560, 1440},
+      {2560, 1600},
+      {3840, 2160},
+      {3840, 2400},
+      {7680, 4320},
+  });
+  for (const gfx::Size& resolution : kStandardResolutions) {
+    maybe_add_candidate(resolution);
+    maybe_add_candidate(gfx::TransposeSize(resolution));
+  }
+  candidates.push_back(
+      {max_resolution, std::max(calculate_max_framerate(max_resolution),
+                                kDefaultMaxEncoderFramerate)});
+
+  // Drop duplicate or strictly dominated tiers where another tier supports at
+  // least the same dimensions and at least the same framerate.
+  std::vector<EncodeFramerateAndResolution> results;
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    const auto& a = candidates[i];
+    bool dominated = false;
+    for (size_t j = 0; j < candidates.size(); ++j) {
+      if (i == j) {
+        continue;
+      }
+      const auto& b = candidates[j];
+      if (b.max_resolution.width() >= a.max_resolution.width() &&
+          b.max_resolution.height() >= a.max_resolution.height() &&
+          b.max_framerate >= a.max_framerate) {
+        if (b != a || j < i) {
+          dominated = true;
+          break;
+        }
+      }
+    }
+    if (!dominated) {
+      results.push_back(a);
+    }
+  }
+
+  return results;
 }
 
 }  // namespace media

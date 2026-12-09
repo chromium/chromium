@@ -1119,6 +1119,7 @@ class VASupportedProfiles {
     VAEntrypoint va_entrypoint;
     gfx::Size min_resolution;
     gfx::Size max_resolution;
+    uint32_t max_processing_rate = 0;
     std::vector<uint32_t> pixel_formats;
     VaapiWrapper::InternalFormats supported_internal_formats;
   };
@@ -1381,14 +1382,39 @@ bool VASupportedProfiles::FillProfileInfo_Locked(
                << profile_info->min_resolution.ToString();
     }
 
-    // Chrome Vaapi VP9 encoder (VP9VaapiVideoEncoderDelegate) only supports
-    // a single tile. The max width/height is 4096 in VP9 for a single tile
-    // because a tile can contain up to 64 superblocks and the width/height of
-    // a superblock is 64.
-    if (is_encoding && (va_profile >= VAProfileVP9Profile0 &&
-                        va_profile <= VAProfileVP9Profile3)) {
-      constexpr gfx::Size kMaxVP9EncodeResolution(4096, 4096);
-      profile_info->max_resolution.SetToMin(kMaxVP9EncodeResolution);
+    if (is_encoding) {
+      // Chrome Vaapi VP9 encoder (VP9VaapiVideoEncoderDelegate) only supports
+      // a single tile. The max width/height is 4096 in VP9 for a single tile
+      // because a tile can contain up to 64 superblocks and the width/height of
+      // a superblock is 64.
+      if (va_profile >= VAProfileVP9Profile0 &&
+          va_profile <= VAProfileVP9Profile3) {
+        constexpr gfx::Size kMaxVP9EncodeResolution(4096, 4096);
+        profile_info->max_resolution.SetToMin(kMaxVP9EncodeResolution);
+      }
+
+      VAConfigAttrib rate_attrib{};
+      rate_attrib.type = VAConfigAttribProcessingRate;
+      const VAStatus attrib_res = vaGetConfigAttributes(
+          va_display, va_profile, entrypoint, &rate_attrib, 1);
+      if (attrib_res == VA_STATUS_SUCCESS &&
+          rate_attrib.value != VA_ATTRIB_NOT_SUPPORTED &&
+          (rate_attrib.value & VA_PROCESSING_RATE_ENCODE)) {
+        VAProcessingRateParameter proc_buf{};
+        unsigned int processing_rate = 0;
+        const VAStatus rate_res = vaQueryProcessingRate(
+            va_display, va_config_id, &proc_buf, &processing_rate);
+        if (rate_res == VA_STATUS_SUCCESS && processing_rate > 0) {
+          profile_info->max_processing_rate = processing_rate;
+        } else {
+          // Some drivers advertise VAConfigAttribProcessingRate without
+          // implementing vaQueryProcessingRate(); fall back gracefully.
+          DVLOG(1) << "vaQueryProcessingRate unavailable for "
+                   << vaProfileStr(va_profile) << " / "
+                   << vaEntrypointStr(entrypoint) << ": "
+                   << vaErrorStr(rate_res);
+        }
+      }
     }
   }
 
@@ -2018,25 +2044,29 @@ VaapiWrapper::GetSupportedEncodeProfiles() {
     if (!profile_info)
       continue;
 
-    VideoEncodeAccelerator::SupportedProfile profile;
-    profile.profile = media_profile;
-    profile.min_resolution = profile_info->min_resolution;
-    profile.max_resolution = profile_info->max_resolution;
-    // Maximum framerate of encoded profile. This value is an arbitrary
-    // limit and not taken from HW documentation.
-    constexpr int kMaxEncoderFramerate = 30;
-    profile.max_framerate_numerator = kMaxEncoderFramerate;
-    profile.max_framerate_denominator = 1;
-    profile.rate_control_modes = media::VideoEncodeAccelerator::kConstantMode;
+    VideoEncodeAccelerator::SupportedProfile base_profile;
+    base_profile.profile = media_profile;
+    base_profile.min_resolution = profile_info->min_resolution;
+    base_profile.max_framerate_denominator = 1;
+    base_profile.rate_control_modes =
+        media::VideoEncodeAccelerator::kConstantMode;
     // This code assumes that the resolutions are the same between CBR and VBR.
     // This is checked in a test in vaapi_unittest.cc: VbrAndCbrResolutionsMatch
     if (IsVBREncodingSupported(va_profile)) {
-      profile.rate_control_modes |=
+      base_profile.rate_control_modes |=
           media::VideoEncodeAccelerator::kVariableMode;
     }
-    profile.scalability_modes =
+    base_profile.scalability_modes =
         GetSupportedScalabilityModes(media_profile, va_profile);
-    profiles.push_back(profile);
+
+    for (const auto& tier : GetEncodeFramerateAndResolutions(
+             profile_info->min_resolution, profile_info->max_resolution,
+             profile_info->max_processing_rate)) {
+      VideoEncodeAccelerator::SupportedProfile profile = base_profile;
+      profile.max_resolution = tier.max_resolution;
+      profile.max_framerate_numerator = tier.max_framerate;
+      profiles.push_back(std::move(profile));
+    }
   }
   return profiles;
 }

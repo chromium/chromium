@@ -22,7 +22,7 @@ VAStatus FakeTerminate(VADriverContextP ctx) {
 }
 
 // Needed to be able to instantiate kCapabilities statically.
-#define MAX_CAPABILITY_ATTRIBUTES 5
+#define MAX_CAPABILITY_ATTRIBUTES 6
 
 constexpr auto kSupportedImageFormats =
     std::to_array<VAImageFormat>({{.fourcc = VA_FOURCC_NV12,
@@ -68,11 +68,12 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileVP8Version0_3,
      VAEntrypointEncSlice,
-     3,
+     4,
      {
          {VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
     {VAProfileVP9Profile0,
      VAEntrypointVLD,
@@ -82,11 +83,12 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileVP9Profile0,
      VAEntrypointEncSlice,
-     3,
+     4,
      {
          {VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
     {VAProfileVP9Profile2,
      VAEntrypointVLD,
@@ -97,12 +99,13 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileVP9Profile2,
      VAEntrypointEncSlice,
-     3,
+     4,
      {
          {VAConfigAttribRTFormat,
           VA_RT_FORMAT_YUV420 | VA_RT_FORMAT_YUV420_10BPP},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
     // JPEG is an image codec, so the encoding entry point is different.
     {VAProfileJPEGBaseline,
@@ -135,12 +138,13 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileH264ConstrainedBaseline,
      VAEntrypointEncSlice,
-     4,
+     5,
      {
          {VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncPackedHeaders, VA_ENC_PACKED_HEADER_NONE},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
     {VAProfileH264Main,
      VAEntrypointVLD,
@@ -150,12 +154,13 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileH264Main,
      VAEntrypointEncSlice,
-     4,
+     5,
      {
          {VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncPackedHeaders, VA_ENC_PACKED_HEADER_NONE},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
     {VAProfileH264High,
      VAEntrypointVLD,
@@ -165,12 +170,13 @@ constexpr auto kCapabilities = std::to_array<Capability>({
      }},
     {VAProfileH264High,
      VAEntrypointEncSlice,
-     4,
+     5,
      {
          {VAConfigAttribRTFormat, VA_RT_FORMAT_YUV420},
          {VAConfigAttribRateControl, VA_RC_CQP | VA_RC_CBR},
          {VAConfigAttribEncPackedHeaders, VA_ENC_PACKED_HEADER_NONE},
          {VAConfigAttribEncMaxRefFrames, 1},
+         {VAConfigAttribProcessingRate, VA_PROCESSING_RATE_ENCODE},
      }},
 });
 
@@ -357,7 +363,11 @@ VAStatus FakeCreateConfig(VADriverContextP ctx,
       }
     }
 
-    for (const VAConfigAttrib& capability_attrib : capability.attrib_list) {
+    base::span<const VAConfigAttrib> capability_attrib_list_span =
+        base::span(capability.attrib_list)
+            .first(base::checked_cast<size_t>(capability.num_attribs));
+    for (const VAConfigAttrib& capability_attrib :
+         capability_attrib_list_span) {
       if (std::find_if(attribs.begin(), attribs.end(),
                        [&capability_attrib](const VAConfigAttrib& attrib) {
                          return attrib.type == capability_attrib.type;
@@ -976,6 +986,32 @@ VAStatus FakeCreateSurfaces2(VADriverContextP ctx,
   return VA_STATUS_SUCCESS;
 }
 
+VAStatus FakeQueryProcessingRate(VADriverContextP ctx,
+                                 VAConfigID config_id,
+                                 VAProcessingRateParameter* proc_buf,
+                                 unsigned int* processing_rate) {
+  media::internal::FakeDriver* fdrv =
+      static_cast<media::internal::FakeDriver*>(ctx->pDriverData);
+  CHECK(fdrv->ConfigExists(config_id));
+
+  // Match upstream Intel iHD (DdiMedia_QueryProcessingRate), which requires
+  // non-null parameter and output pointers.
+  if (!proc_buf || !processing_rate) {
+    return VA_STATUS_ERROR_INVALID_PARAMETER;
+  }
+
+  const media::internal::FakeConfig& fconfig = fdrv->GetConfig(config_id);
+  if (fconfig.GetEntrypoint() != VAEntrypointEncSlice &&
+      fconfig.GetEntrypoint() != VAEntrypointEncSliceLP) {
+    return VA_STATUS_ERROR_UNIMPLEMENTED;
+  }
+
+  // 1920x1080 at 60 fps in 16x16 macroblocks/sec (120 * 68 * 60).
+  constexpr unsigned int kFakeEncodeProcessingRate = 489600;
+  *processing_rate = kFakeEncodeProcessingRate;
+  return VA_STATUS_SUCCESS;
+}
+
 #define MAX_PROFILES 12
 #define MAX_ENTRYPOINTS 8
 #define MAX_CONFIG_ATTRIBUTES 32
@@ -1052,6 +1088,7 @@ extern "C" VAStatus DLL_EXPORT __vaDriverInit_1_0(VADriverContextP ctx) {
   // other advanced functionality.
   vtable->vaQuerySurfaceAttributes = FakeQuerySurfaceAttributes;
   vtable->vaCreateSurfaces2 = FakeCreateSurfaces2;
+  vtable->vaQueryProcessingRate = FakeQueryProcessingRate;
 
   return VA_STATUS_SUCCESS;
 }

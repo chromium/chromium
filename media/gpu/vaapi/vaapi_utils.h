@@ -5,12 +5,16 @@
 #ifndef MEDIA_GPU_VAAPI_VAAPI_UTILS_H_
 #define MEDIA_GPU_VAAPI_VAAPI_UTILS_H_
 
+#include <stdint.h>
 #include <va/va.h>
+
+#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/thread_annotations.h"
+#include "media/gpu/media_gpu_export.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace base {
@@ -215,6 +219,30 @@ void FillVP8DataStructures(const Vp8FrameHeader& frame_header,
                            VASliceParameterBufferVP8* slice_param);
 
 bool IsValidVABufferType(VABufferType type);
+
+struct MEDIA_GPU_EXPORT EncodeFramerateAndResolution {
+  gfx::Size max_resolution;
+  uint32_t max_framerate = 0;
+
+  bool operator==(const EncodeFramerateAndResolution&) const = default;
+};
+
+// Default fallback framerate when a VA-API driver does not report an encode
+// processing rate.
+inline constexpr uint32_t kDefaultMaxEncoderFramerate = 30;
+
+// Upper bound on computed encoder framerate to guard against unrealistic driver
+// processing rate values.
+inline constexpr uint32_t kMaxEncoderFramerateCap = 300;
+
+// Derives supported (max_resolution, max_framerate) tiers from the driver's
+// encode processing rate (macroblocks per second from vaQueryProcessingRate).
+// Preserves at least |kDefaultMaxEncoderFramerate| up to |max_resolution| so
+// capabilities never regress below the baseline 30 fps guarantee.
+MEDIA_GPU_EXPORT std::vector<EncodeFramerateAndResolution>
+GetEncodeFramerateAndResolutions(const gfx::Size& min_resolution,
+                                 const gfx::Size& max_resolution,
+                                 uint32_t max_processing_rate);
 
 }  // namespace media
 

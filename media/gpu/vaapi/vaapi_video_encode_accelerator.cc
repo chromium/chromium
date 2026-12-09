@@ -288,22 +288,31 @@ EncoderStatus VaapiVideoEncodeAccelerator::Initialize(
   }
 
   const SupportedProfiles& profiles = GetSupportedProfiles();
-  const auto profile = find_if(profiles.begin(), profiles.end(),
-                               [output_profile = config.output_profile](
-                                   const SupportedProfile& profile) {
-                                 return profile.profile == output_profile;
-                               });
-  if (profile == profiles.end()) {
+  bool is_profile_supported = false;
+  bool is_size_supported = false;
+  gfx::Size max_supported_size;
+  for (const auto& profile : profiles) {
+    if (profile.profile != config.output_profile) {
+      continue;
+    }
+    is_profile_supported = true;
+    max_supported_size.SetToMax(profile.max_resolution);
+    if (config.input_visible_size.width() <= profile.max_resolution.width() &&
+        config.input_visible_size.height() <= profile.max_resolution.height()) {
+      is_size_supported = true;
+      break;
+    }
+  }
+  if (!is_profile_supported) {
     MEDIA_LOG(ERROR, media_log.get()) << "Unsupported output profile "
                                       << GetProfileName(config.output_profile);
     return {EncoderStatus::Codes::kEncoderInitializationError};
   }
 
-  if (config.input_visible_size.width() > profile->max_resolution.width() ||
-      config.input_visible_size.height() > profile->max_resolution.height()) {
+  if (!is_size_supported) {
     MEDIA_LOG(ERROR, media_log.get())
         << "Input size too big: " << config.input_visible_size.ToString()
-        << ", max supported size: " << profile->max_resolution.ToString();
+        << ", max supported size: " << max_supported_size.ToString();
     return {EncoderStatus::Codes::kEncoderInitializationError};
   }
 

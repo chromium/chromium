@@ -394,6 +394,13 @@ class VaapiVideoEncodeAcceleratorTest
         .WillByDefault(Return(svc_resolutions));
   }
 
+  void SetSupportedProfilesForTesting(
+      VideoEncodeAccelerator::SupportedProfiles profiles) {
+    auto* vaapi_encoder =
+        reinterpret_cast<VaapiVideoEncodeAccelerator*>(encoder_.get());
+    vaapi_encoder->supported_profiles_for_testing_ = std::move(profiles);
+  }
+
   bool InitializeVideoEncodeAccelerator(
       const VideoEncodeAccelerator::Config& config) {
     VideoEncodeAccelerator::SupportedProfile profile(config.output_profile,
@@ -944,6 +951,39 @@ TEST_F(VaapiVideoEncodeAcceleratorTest, InitializeWithUnsupportedConfig) {
     ResetEncoder();
     EXPECT_FALSE(InitializeVideoEncodeAccelerator(config));
   }
+}
+
+TEST_F(VaapiVideoEncodeAcceleratorTest,
+       InitializeChecksAllResolutionTiersForProfile) {
+  auto configure_multi_tier_profiles = [&]() {
+    ResetEncoder();
+    SetSupportedProfilesForTesting({
+        VideoEncodeAccelerator::SupportedProfile(
+            H264PROFILE_MAIN, gfx::Size(1920, 1080),
+            /*max_framerate_numerator=*/120, /*max_framerate_denominator=*/1),
+        VideoEncodeAccelerator::SupportedProfile(
+            H264PROFILE_MAIN, gfx::Size(3840, 2160),
+            /*max_framerate_numerator=*/60, /*max_framerate_denominator=*/1),
+    });
+  };
+
+  configure_multi_tier_profiles();
+  Config config_4k(PIXEL_FORMAT_NV12, gfx::Size(3840, 2160), H264PROFILE_MAIN,
+                   kDefaultBitrate, kDefaultFramerate,
+                   Config::StorageType::kShmem, Config::ContentType::kCamera);
+  EXPECT_TRUE(
+      encoder_
+          ->Initialize(config_4k, &client_, std::make_unique<NullMediaLog>())
+          .is_ok());
+
+  configure_multi_tier_profiles();
+  Config config_8k(PIXEL_FORMAT_NV12, gfx::Size(7680, 4320), H264PROFILE_MAIN,
+                   kDefaultBitrate, kDefaultFramerate,
+                   Config::StorageType::kShmem, Config::ContentType::kCamera);
+  EXPECT_FALSE(
+      encoder_
+          ->Initialize(config_8k, &client_, std::make_unique<NullMediaLog>())
+          .is_ok());
 }
 
 // This test verifies RequestEncodingParametersChange() succeeds.

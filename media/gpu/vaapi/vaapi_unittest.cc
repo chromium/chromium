@@ -37,6 +37,7 @@
 #include "build/build_config.h"
 #include "media/base/media_switches.h"
 #include "media/base/platform_features.h"
+#include "media/gpu/vaapi/vaapi_utils.h"
 #include "media/gpu/vaapi/vaapi_wrapper.h"
 #include "media/media_buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -362,6 +363,20 @@ TEST_F(VaapiTest, GetSupportedEncodeProfiles) {
         std::ranges::contains(va_info.at(*va_profile), VAEntrypointEncSliceLP))
         << " profile: " << GetProfileName(profile.profile)
         << ", va profile: " << vaProfileStr(*va_profile);
+
+    EXPECT_FALSE(profile.max_resolution.IsEmpty());
+    EXPECT_LE(profile.min_resolution.width(), profile.max_resolution.width());
+    EXPECT_LE(profile.min_resolution.height(), profile.max_resolution.height());
+    EXPECT_EQ(profile.max_framerate_denominator, 1u);
+    EXPECT_GE(profile.max_framerate_numerator, kDefaultMaxEncoderFramerate)
+        << " profile: " << GetProfileName(profile.profile)
+        << ", max_resolution: " << profile.max_resolution.ToString();
+    if (VaapiWrapper::GetImplementationType() ==
+        VAImplementation::kChromiumFakeDriver) {
+      // Fake libva advertises 1024x1024 max surfaces (4,096 macroblocks) and
+      // 489,600 MB/s encode processing rate, yielding 119 fps.
+      EXPECT_EQ(profile.max_framerate_numerator, 119u);
+    }
   }
 }
 

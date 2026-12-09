@@ -752,6 +752,35 @@ TEST_F(FakeDriverTest, DestroyContextCrashesForInvalidContextID) {
   EXPECT_DEATH(vaDestroyContext(display_, /*context=*/0), "");
 }
 
+TEST_F(FakeDriverTest, QueryProcessingRateForEncodeConfig) {
+  VAConfigAttrib rate_attrib{.type = VAConfigAttribProcessingRate};
+  ASSERT_EQ(VA_STATUS_SUCCESS,
+            vaGetConfigAttributes(display_, VAProfileH264ConstrainedBaseline,
+                                  VAEntrypointEncSlice, &rate_attrib, 1));
+  EXPECT_NE(VA_ATTRIB_NOT_SUPPORTED, rate_attrib.value);
+  EXPECT_TRUE(rate_attrib.value & VA_PROCESSING_RATE_ENCODE);
+
+  VAConfigID config_id = VA_INVALID_ID;
+  ASSERT_EQ(VA_STATUS_SUCCESS,
+            vaCreateConfig(display_, VAProfileH264ConstrainedBaseline,
+                           VAEntrypointEncSlice, /*attrib_list=*/nullptr,
+                           /*num_attribs=*/0, &config_id));
+  ASSERT_NE(VA_INVALID_ID, config_id);
+
+  unsigned int processing_rate = 0;
+  EXPECT_EQ(VA_STATUS_ERROR_INVALID_PARAMETER,
+            vaQueryProcessingRate(display_, config_id, /*proc_buf=*/nullptr,
+                                  &processing_rate));
+
+  VAProcessingRateParameter proc_buf{};
+  EXPECT_EQ(
+      VA_STATUS_SUCCESS,
+      vaQueryProcessingRate(display_, config_id, &proc_buf, &processing_rate));
+  EXPECT_EQ(489600u, processing_rate);
+
+  EXPECT_EQ(VA_STATUS_SUCCESS, vaDestroyConfig(display_, config_id));
+}
+
 int main(int argc, char** argv) {
   base::TestSuite test_suite(argc, argv);
 
