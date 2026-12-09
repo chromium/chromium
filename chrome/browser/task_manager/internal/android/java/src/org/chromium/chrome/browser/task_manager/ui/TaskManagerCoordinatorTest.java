@@ -146,7 +146,7 @@ public class TaskManagerCoordinatorTest {
 
         assertEquals("foo", taskName.getText().toString());
         assertEquals("100 MB", memoryFootprint.getText().toString());
-        assertEquals("10.0%", cpu.getText().toString());
+        assertEquals("10.0", cpu.getText().toString());
         assertEquals("0", networkUsage.getText().toString());
         assertEquals("1234", processId.getText().toString());
 

@@ -45,7 +45,15 @@ class PropertyStringifier {
         if (Float.isNaN(cpuUsage)) {
             return naString(context);
         }
-        return percentageForUi(cpuUsage);
+
+        // Use a pure number rather than a percentage for Chromium platform
+        // consistency. See GetCpuUsageText() in
+        // //chrome/browser/ui/task_manager/task_manager_table_model.cc for more
+        // information.
+        NumberFormat formatter = NumberFormat.getInstance(Locale.getDefault());
+        formatter.setMinimumFractionDigits(1);
+        formatter.setMaximumFractionDigits(1);
+        return formatter.format(cpuUsage);
     }
 
     static String getNetworkUsageText(Context context, long networkUsage) {
@@ -60,12 +68,5 @@ class PropertyStringifier {
 
     private static String naString(Context context) {
         return context.getString(R.string.task_manager_na_cell_text);
-    }
-
-    private static String percentageForUi(float percentage) {
-        NumberFormat formatter = NumberFormat.getPercentInstance(Locale.getDefault());
-        formatter.setMinimumFractionDigits(1);
-        formatter.setMaximumFractionDigits(1);
-        return formatter.format(percentage / 100.0);
     }
 }
