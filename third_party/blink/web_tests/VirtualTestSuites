@@ -461,7 +461,7 @@
     "prefix": "controls-refresh-hc",
     "owners": [
       "masonf@chromium.org",
-      "almaher@microsoft.com"
+      "mhochk@microsoft.com"
     ],
     "platforms": [
       "Linux",
@@ -612,7 +612,7 @@
       "--disable-blink-features=CSSFlowStartAndEndSerialization"
     ],
     "owners": [
-      "celestepan@microsoft.com"
+      "mhochk@microsoft.com"
     ],
     "expires": "Sep 1, 2027"
   },
@@ -661,7 +661,6 @@
   {
     "prefix": "dark-mode-default",
     "owners": [
-      "pnevase@microsoft.com",
       "peconn@chromium.org",
       "pdr@chromium.org"
     ],
@@ -808,7 +807,7 @@
       "--disable-blink-features=CSSGridLanesLayout"
     ],
     "owners": [
-      "almaher@microsoft.com"
+      "mhochk@microsoft.com"
     ]
   },
   {
@@ -1481,7 +1480,7 @@
   {
     "prefix": "forced-high-contrast-colors",
     "owners": [
-      "almaher@microsoft.com"
+      "mhochk@microsoft.com"
     ],
     "platforms": [
       "Linux",
@@ -2740,8 +2739,7 @@
     ],
     "expires": "Feb 1, 2027",
     "owners": [
-      "evelynn.kaplan@microsoft.com",
-      "almaher@microsoft.com"
+      "gastonr@microsoft.com"
     ]
   },
   {
