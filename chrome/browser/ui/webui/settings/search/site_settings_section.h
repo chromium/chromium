@@ -11,12 +11,13 @@ class Profile;
 
 namespace settings_search {
 
-// Searchable settings on the Site settings page and its permission category
-// subpages. Each item is registered under the same conditions that show its
-// control on the page. A category's item covers both its row on the Site
-// settings page and the subpage that row opens. Rows that open other pages
-// (Third-party cookies, Performance, Offer writing help) belong to those
-// pages' sections.
+// Searchable settings on the Site settings page and its category subpages.
+// Each item is registered under the same conditions that show its control on
+// the page. A category's item covers both its row on the Site settings page
+// and the subpage that row opens. A control inside a category's subpage has
+// its own item, with the category in its breadcrumbs. Rows that open other
+// pages (Third-party cookies, Performance, Offer writing help) belong to
+// those pages' sections.
 class SiteSettingsSection : public SettingsSection {
  public:
   // `registry` must be non-null and outlive this; `profile` must be non-null

@@ -161,7 +161,6 @@ TEST_F(SecuritySectionTest, RegistersSecurityItems) {
 #else
       SettingId::kSecureDns,
 #endif
-      SettingId::kSiteSettingsJavascriptOptimizer,
       SettingId::kSecurityKeys,
       SettingId::kSecurityKeysPin,
       SettingId::kSecurityKeysSignInData,
@@ -211,9 +210,6 @@ TEST_F(SecuritySectionTest, SynonymsMatchTagStrings) {
   EXPECT_THAT(GetItem(SettingId::kSecureDns).GetSynonyms(),
               ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURE_DNS)));
 #endif
-  EXPECT_THAT(
-      GetItem(SettingId::kSiteSettingsJavascriptOptimizer).GetSynonyms(),
-      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION)));
   EXPECT_THAT(GetItem(SettingId::kSecurityKeys).GetSynonyms(),
               ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURITY_KEYS)));
   EXPECT_THAT(

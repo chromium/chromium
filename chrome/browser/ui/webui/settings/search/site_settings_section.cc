@@ -24,6 +24,9 @@ using mojom::SettingId;
 constexpr int kPrivacyBreadcrumbs[] = {IDS_SETTINGS_PRIVACY};
 constexpr int kSiteSettingsBreadcrumbs[] = {IDS_SETTINGS_PRIVACY,
                                             IDS_SETTINGS_SITE_SETTINGS};
+constexpr int kSoundBreadcrumbs[] = {IDS_SETTINGS_PRIVACY,
+                                     IDS_SETTINGS_SITE_SETTINGS,
+                                     IDS_SITE_SETTINGS_TYPE_SOUND};
 
 }  // namespace
 
@@ -202,6 +205,69 @@ void SiteSettingsSection::RegisterSearchItems(Profile* profile) {
                           chrome::kSiteSettingsLoopbackNetworkSubPage,
                           IDS_SITE_SETTINGS_TYPE_LOOPBACK_NETWORK);
   }
+
+  // Content categories, in the order of site_settings_page.ts.
+  site_settings.AddLink(SettingId::kSiteSettingsJavascript,
+                        chrome::kSiteSettingsJavascriptSubPage,
+                        IDS_SITE_SETTINGS_TYPE_JAVASCRIPT,
+                        IDS_SETTINGS_TAG_SITE_SETTINGS_JAVASCRIPT);
+  site_settings.AddLink(
+      SettingId::kSiteSettingsImages, chrome::kSiteSettingsImagesSubPage,
+      IDS_SITE_SETTINGS_TYPE_IMAGES, IDS_SETTINGS_TAG_SITE_SETTINGS_IMAGES);
+  site_settings.AddLink(SettingId::kSiteSettingsPopups,
+                        chrome::kSiteSettingsPopupsSubPage,
+                        IDS_SITE_SETTINGS_TYPE_POPUPS_REDIRECTS,
+                        IDS_SETTINGS_TAG_SITE_SETTINGS_POPUPS_REDIRECTS);
+  site_settings.AddLink(
+      SettingId::kSiteSettingsSound, chrome::kSiteSettingsSoundSubPage,
+      IDS_SITE_SETTINGS_TYPE_SOUND, IDS_SETTINGS_TAG_SITE_SETTINGS_SOUND);
+  // Mirrors loadTimeData "enableBlockAutoplayContentSetting".
+  if (settings_utils::IsBlockAutoplayContentSettingEnabled()) {
+    Page(registry(), chrome::kSiteSettingsSoundSubPage, kSoundBreadcrumbs)
+        .Add(SettingId::kSiteSettingsSoundBlockAutoplay,
+             IDS_SETTINGS_SITE_SETTINGS_BLOCK_AUTOPLAY);
+  }
+  // Mirrors loadTimeData "enableSafeBrowsingSubresourceFilter".
+  if (settings_utils::IsAdsContentSettingEnabled()) {
+    site_settings.AddLink(
+        SettingId::kSiteSettingsAds, chrome::kSiteSettingsAdsSubPage,
+        IDS_SITE_SETTINGS_TYPE_ADS, IDS_SETTINGS_TAG_SITE_SETTINGS_ADS);
+  }
+  site_settings.AddLink(SettingId::kSiteSettingsZoomLevels,
+                        chrome::kSiteSettingsZoomLevelsSubPage,
+                        IDS_SITE_SETTINGS_TYPE_ZOOM_LEVELS,
+                        IDS_SETTINGS_TAG_SITE_SETTINGS_ZOOM_LEVELS);
+  site_settings.AddLink(SettingId::kSiteSettingsPdfDocuments,
+                        chrome::kSiteSettingsPdfDocumentsSubPage,
+                        IDS_SITE_SETTINGS_TYPE_PDF_DOCUMENTS,
+                        IDS_SETTINGS_TAG_SITE_SETTINGS_PDF_DOCUMENTS);
+  site_settings.AddLink(SettingId::kSiteSettingsProtectedContent,
+                        chrome::kSiteSettingsProtectedContentSubPage,
+                        IDS_SITE_SETTINGS_TYPE_PROTECTED_MEDIA_ID);
+  site_settings.AddLink(SettingId::kSiteSettingsInsecureContent,
+                        chrome::kSiteSettingsInsecureContentSubPage,
+                        IDS_SITE_SETTINGS_TYPE_INSECURE_CONTENT);
+  // Mirrors loadTimeData "enableFederatedIdentityApiContentSetting".
+  if (settings_utils::IsFederatedIdentityApiContentSettingEnabled()) {
+    site_settings.AddLink(SettingId::kSiteSettingsFederatedIdentityApi,
+                          chrome::kSiteSettingsFederatedIdentityApiSubPage,
+                          IDS_SITE_SETTINGS_TYPE_FEDERATED_IDENTITY_API);
+  }
+  site_settings.AddLink(SettingId::kSiteSettingsAutoVerify,
+                        chrome::kSiteSettingsAutoVerifySubPage,
+                        IDS_SITE_SETTINGS_TYPE_ANTI_ABUSE);
+  site_settings.AddLink(SettingId::kSiteSettingsSiteData,
+                        chrome::kOnDeviceSiteDataSubpage,
+                        IDS_SETTINGS_SITE_DATA_PAGE_TITLE);
+  // The "Manage JavaScript optimization & security" row on the Security page
+  // opens the same subpage.
+  site_settings.AddLink(SettingId::kSiteSettingsJavascriptOptimizer,
+                        chrome::kSiteSettingsJavascriptOptimizerSubPage,
+                        IDS_SITE_SETTINGS_TYPE_JAVASCRIPT_OPTIMIZER,
+                        IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION);
+  site_settings.AddLink(SettingId::kSiteSettingsAutomaticFullscreen,
+                        chrome::kSiteSettingsAutomaticFullscreenSubPage,
+                        IDS_SITE_SETTINGS_TYPE_AUTOMATIC_FULLSCREEN);
 }
 
 }  // namespace settings_search

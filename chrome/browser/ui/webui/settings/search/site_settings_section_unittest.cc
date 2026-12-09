@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -24,10 +25,12 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/permissions/features.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "device/vr/buildflags/buildflags.h"
+#include "media/base/media_switches.h"
 #include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -57,7 +60,7 @@ using ::testing::IsEmpty;
 using ::testing::Key;
 using ::testing::Not;
 
-// The features that show a permission category only when they are enabled.
+// The features that show an item only when they are enabled.
 std::vector<base::test::FeatureRef> GatingFeatures() {
   return {
       features::kWebBluetoothNewPermissionsBackend,
@@ -66,6 +69,9 @@ std::vector<base::test::FeatureRef> GatingFeatures() {
       permissions::features::kKeyboardLockPrompt,
       blink::features::kWebAppInstallation,
       network::features::kLocalNetworkAccessChecks,
+      media::kAutoplayDisableSettings,
+      subresource_filter::kSafeBrowsingSubresourceFilter,
+      features::kFedCm,
       // Smart card readers and Web printing are for Isolated Web Apps.
       features::kIsolatedWebApps,
       blink::features::kSmartCard,
@@ -127,6 +133,23 @@ std::map<SettingId, std::string> AllRoutes() {
        "/content/webAppInstallations"},
       {SettingId::kSiteSettingsLocalNetwork, "/content/localNetwork"},
       {SettingId::kSiteSettingsLoopbackNetwork, "/content/loopbackNetwork"},
+      {SettingId::kSiteSettingsJavascript, "/content/javascript"},
+      {SettingId::kSiteSettingsImages, "/content/images"},
+      {SettingId::kSiteSettingsPopups, "/content/popups"},
+      {SettingId::kSiteSettingsSound, "/content/sound"},
+      {SettingId::kSiteSettingsSoundBlockAutoplay, "/content/sound"},
+      {SettingId::kSiteSettingsAds, "/content/ads"},
+      {SettingId::kSiteSettingsZoomLevels, "/content/zoomLevels"},
+      {SettingId::kSiteSettingsPdfDocuments, "/content/pdfDocuments"},
+      {SettingId::kSiteSettingsProtectedContent, "/content/protectedContent"},
+      {SettingId::kSiteSettingsInsecureContent, "/content/insecureContent"},
+      {SettingId::kSiteSettingsFederatedIdentityApi,
+       "/content/federatedIdentityApi"},
+      {SettingId::kSiteSettingsAutoVerify, "/content/autoVerify"},
+      {SettingId::kSiteSettingsSiteData, "/content/siteData"},
+      {SettingId::kSiteSettingsJavascriptOptimizer, "/content/v8"},
+      {SettingId::kSiteSettingsAutomaticFullscreen,
+       "/content/automaticFullScreen"},
   };
 }
 
@@ -151,6 +174,11 @@ std::vector<GateCase> GateCases() {
       {&network::features::kLocalNetworkAccessChecks,
        {SettingId::kSiteSettingsLocalNetwork,
         SettingId::kSiteSettingsLoopbackNetwork}},
+      {&media::kAutoplayDisableSettings,
+       {SettingId::kSiteSettingsSoundBlockAutoplay}},
+      {&subresource_filter::kSafeBrowsingSubresourceFilter,
+       {SettingId::kSiteSettingsAds}},
+      {&features::kFedCm, {SettingId::kSiteSettingsFederatedIdentityApi}},
 #if BUILDFLAG(IS_CHROMEOS)
       {&features::kIsolatedWebApps,
        {SettingId::kSiteSettingsSmartCardReaders,
@@ -236,8 +264,8 @@ class SiteSettingsSectionGateTest
     : public SiteSettingsSectionTest,
       public testing::WithParamInterface<GateCase> {};
 
-// Disabling one feature hides the categories behind it and no others.
-TEST_P(SiteSettingsSectionGateTest, HidesCategoriesWithoutTheirFeature) {
+// Disabling one feature hides the items behind it and no others.
+TEST_P(SiteSettingsSectionGateTest, HidesItemsWithoutTheirFeature) {
   std::vector<base::test::FeatureRef> enabled;
   for (const base::test::FeatureRef& feature : GatingFeatures()) {
     if (&*feature != GetParam().feature) {
@@ -309,12 +337,84 @@ TEST_F(SiteSettingsSectionTest, CategoryItemMetadata) {
       ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SITE_SETTINGS_LOCATION)));
 }
 
+TEST_F(SiteSettingsSectionTest, JavascriptOptimizerItemMetadata) {
+  RegisterItems();
+
+  const SettingsSearchItem& item =
+      GetItem(SettingId::kSiteSettingsJavascriptOptimizer);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SITE_SETTINGS_TYPE_JAVASCRIPT_OPTIMIZER),
+      item.GetTitle());
+  EXPECT_THAT(
+      item.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS)));
+  EXPECT_THAT(
+      item.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION)));
+}
+
+// A control inside a category subpage has the category in its breadcrumbs.
+TEST_F(SiteSettingsSectionTest, SoundBlockAutoplayItemMetadata) {
+  base::test::ScopedFeatureList feature_list(media::kAutoplayDisableSettings);
+  RegisterItems();
+
+  const SettingsSearchItem& item =
+      GetItem(SettingId::kSiteSettingsSoundBlockAutoplay);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS_BLOCK_AUTOPLAY),
+      item.GetTitle());
+  EXPECT_THAT(
+      item.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS),
+                  l10n_util::GetStringUTF16(IDS_SITE_SETTINGS_TYPE_SOUND)));
+}
+
 // Categories without a tag string have no synonyms.
 TEST_F(SiteSettingsSectionTest, CategoryWithoutTagHasNoSynonyms) {
   RegisterItems();
 
   EXPECT_THAT(GetItem(SettingId::kSiteSettingsStorageAccess).GetSynonyms(),
               IsEmpty());
+}
+
+TEST_F(SiteSettingsSectionTest, SynonymsMatchTagStrings) {
+  base::test::ScopedFeatureList feature_list(
+      subresource_filter::kSafeBrowsingSubresourceFilter);
+  RegisterItems();
+
+  const std::pair<SettingId, int> kTagStrings[] = {
+      {SettingId::kSiteSettings, IDS_SETTINGS_TAG_SITE_SETTINGS},
+      {SettingId::kSiteSettingsAllSites,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_ALL_SITES},
+      {SettingId::kSiteSettingsCamera, IDS_SETTINGS_TAG_SITE_SETTINGS_CAMERA},
+      {SettingId::kSiteSettingsMicrophone, IDS_SETTINGS_TAG_SITE_SETTINGS_MIC},
+      {SettingId::kSiteSettingsNotifications,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_NOTIFICATIONS},
+      {SettingId::kSiteSettingsAutomaticDownloads,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_AUTOMATIC_DOWNLOADS},
+      {SettingId::kSiteSettingsProtocolHandlers,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_HANDLERS},
+      {SettingId::kSiteSettingsClipboard,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_CLIPBOARD},
+      {SettingId::kSiteSettingsJavascript,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_JAVASCRIPT},
+      {SettingId::kSiteSettingsImages, IDS_SETTINGS_TAG_SITE_SETTINGS_IMAGES},
+      {SettingId::kSiteSettingsPopups,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_POPUPS_REDIRECTS},
+      {SettingId::kSiteSettingsSound, IDS_SETTINGS_TAG_SITE_SETTINGS_SOUND},
+      {SettingId::kSiteSettingsAds, IDS_SETTINGS_TAG_SITE_SETTINGS_ADS},
+      {SettingId::kSiteSettingsZoomLevels,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_ZOOM_LEVELS},
+      {SettingId::kSiteSettingsPdfDocuments,
+       IDS_SETTINGS_TAG_SITE_SETTINGS_PDF_DOCUMENTS},
+  };
+  for (const auto& [id, tag_string_id] : kTagStrings) {
+    SCOPED_TRACE(testing::Message() << "id: " << id);
+    EXPECT_THAT(GetItem(id).GetSynonyms(),
+                ElementsAreArray(GetSynonyms(tag_string_id)));
+  }
 }
 
 TEST_F(SiteSettingsSectionTest, SensorsTitleWithExtraSensorClasses) {
