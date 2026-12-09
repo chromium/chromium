@@ -1484,6 +1484,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         getManualFillingComponent().onResume();
         checkForDeviceLockOnAutomotive();
 
+        updateActorPipState();
+
         // Log task state if the activity was launched or brought to front via an actor notification
         // click.
         ActorMetrics.maybeRecordMetricsFromIntent(getIntent(), mTabModelProfileSupplier.get());
@@ -1514,6 +1516,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             // when another ChromeActivity becomes top-resumed.
             InputHintChecker.setView(getWindow().getDecorView());
             ProfileManager.onProfileActivated(getOriginalProfile());
+            updateActorPipState();
         }
     }
 
@@ -1570,6 +1573,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                         getProfileProviderSupplier().get().getOriginalProfile())
                 || !ActorUtils.isActorPipSupported()
                 || ActorUtils.isBackgroundActuationEnabled()) {
+            updateActorPipState();
             return;
         }
 
@@ -1590,6 +1594,12 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                             this::onActorPictureInPictureChanged);
         } catch (RuntimeException e) {
             Log.w(TAG, "Activity does not support Picture-in-Picture", e);
+        }
+    }
+
+    private void updateActorPipState() {
+        if (mActorPipController != null) {
+            mActorPipController.updatePipState();
         }
     }
 

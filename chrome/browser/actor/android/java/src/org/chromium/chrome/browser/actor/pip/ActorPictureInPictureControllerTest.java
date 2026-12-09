@@ -22,6 +22,7 @@ import android.app.RemoteAction;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.os.Build;
 import android.util.Size;
 import android.widget.FrameLayout;
 
@@ -48,6 +49,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
@@ -61,6 +63,7 @@ import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServi
 import org.chromium.chrome.browser.actor.notifications.ActorBroadcastReceiver;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.actor.ui.R;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
@@ -69,6 +72,7 @@ import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -85,11 +89,13 @@ public class ActorPictureInPictureControllerTest {
     private static class TestActivity extends ComponentActivity {
         PictureInPictureParams mPictureInPictureParams;
         Runnable mOnSetPictureInPictureParams;
+        int mSetPictureInPictureParamsCount;
 
         @Override
         public void setPictureInPictureParams(PictureInPictureParams params) {
             super.setPictureInPictureParams(params);
             mPictureInPictureParams = params;
+            mSetPictureInPictureParamsCount++;
             if (mOnSetPictureInPictureParams != null) {
                 Runnable callback = mOnSetPictureInPictureParams;
                 mOnSetPictureInPictureParams = null;
@@ -120,6 +126,7 @@ public class ActorPictureInPictureControllerTest {
 
     @Before
     public void setUp() {
+        NotificationProxyUtils.setNotificationEnabledForTest(false);
         ActorKeyedServiceFactoryJni.setInstanceForTesting(mActorKeyedServiceFactoryJni);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
@@ -685,6 +692,17 @@ public class ActorPictureInPictureControllerTest {
     }
 
     @Test
+    public void testDestroy_InPip_StopsOnlyActingTabOffscreenRendering() {
+        createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
+        mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
+
+        mController.destroy();
+
+        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mOffscreenRenderingManager, never()).destroy();
+    }
+
+    @Test
     public void testOnTaskStateChanged_Completed_StopsOffscreenRendering() {
         createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
@@ -738,5 +756,70 @@ public class ActorPictureInPictureControllerTest {
 
         exitWatcher.assertExpected();
         durationWatcher.assertExpected();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testUpdatePipState_NotificationsRegranted_DisablesPipWithoutStoppingTasks() {
+        ActorTask mockTask = createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mockTask));
+
+        assertTrue(mController.shouldEnterPip());
+        mController.updatePipState();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+        assertEquals(1, mActivity.mPictureInPictureParams.getActions().size());
+
+        NotificationProxyUtils.setNotificationEnabledForTest(true);
+
+        assertFalse(mController.shouldEnterPip());
+        mController.updatePipState();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(mActivity.mPictureInPictureParams.isAutoEnterEnabled());
+        assertTrue(mActivity.mPictureInPictureParams.getActions().isEmpty());
+        int disabledParamsCount = mActivity.mSetPictureInPictureParamsCount;
+        mController.updatePipState();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(disabledParamsCount, mActivity.mSetPictureInPictureParamsCount);
+        verify(mActorService, never()).stopTask(anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testDestroy_BackgroundActuationEnabled_DoesNotStopActiveTasks() {
+        mController.shouldEnterPip();
+        ActorTask mockTask = createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mockTask));
+        NotificationProxyUtils.setNotificationEnabledForTest(true);
+
+        mController.destroy();
+
+        verify(mActorService, never()).stopTask(anyInt(), anyInt());
+        verify(mActorService).removeObserver(mController);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testDestroy_BackgroundActuationDisabled_StopsActiveTasks() {
+        mController.shouldEnterPip();
+        ActorTask mockTask = createMockActorTask(101, "Task", ActorTaskState.ACTING);
+        when(mActorService.getActiveTasks()).thenReturn(Collections.singletonList(mockTask));
+
+        mController.destroy();
+
+        verify(mActorService).stopTask(101, StoppedReason.SHUTDOWN);
+        verify(mActorService).removeObserver(mController);
+    }
+
+    @Test
+    public void testUpdatePipState_AlreadyDisabled_SkipsPipDelegateCommit() {
+        RobolectricUtil.runAllBackgroundAndUi();
+        int initialParamsCount = mActivity.mSetPictureInPictureParamsCount;
+
+        mController.updatePipState();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(initialParamsCount, mActivity.mSetPictureInPictureParamsCount);
     }
 }
