@@ -2019,6 +2019,7 @@ component("platform") {
 
   if (is_android) {
     sources += [
+      "fonts/android/character_fallback_cache_android.h",
       "fonts/android/font_cache_android.cc",
       "fonts/android/font_prewarmer_android.cc",
       "fonts/android/font_prewarmer_android.h",

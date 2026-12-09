@@ -30,26 +30,135 @@
 
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/platform/font_family_names.h"
+#include "third_party/blink/renderer/platform/fonts/android/character_fallback_cache_android.h"
 #include "third_party/blink/renderer/platform/fonts/font_description.h"
 #include "third_party/blink/renderer/platform/fonts/font_face_creation_params.h"
 #include "third_party/blink/renderer/platform/fonts/font_fallback_priority.h"
+#include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
 #include "third_party/blink/renderer/platform/fonts/opentype/color_table_lookup.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
 #include "third_party/blink/renderer/platform/language.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/character.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
+#include "third_party/skia/include/core/SkFontStyle.h"
 #include "third_party/skia/include/core/SkTypeface.h"
 
 namespace blink {
 
 namespace {
 const char kNotoColorEmoji[] = "NotoColorEmoji";
+
+uint32_t PackSkiaFontStyle(const SkFontStyle& style) {
+  const auto weight =
+      static_cast<uint32_t>(std::clamp(style.weight(), 0, 0xFFFF));
+  const auto width = static_cast<uint32_t>(std::clamp(style.width(), 1, 0xFF));
+  const auto slant = static_cast<uint32_t>(style.slant()) & 0x3u;
+  return weight | (width << 16) | (slant << 24);
+}
+
+String EncodeBcp47Locales(const Vector<const char*, 4>& locales) {
+  StringBuilder builder;
+  for (wtf_size_t i = 0; i < locales.size(); ++i) {
+    if (i > 0) {
+      builder.Append('\n');
+    }
+    if (locales[i]) {
+      builder.Append(base::as_byte_span(std::string_view(locales[i])));
+    }
+  }
+  return builder.ReleaseString();
+}
+
+AndroidCharacterFallbackKey MakeCharacterFallbackKey(
+    UChar32 character,
+    const SkFontStyle& skia_style,
+    const Vector<const char*, 4>& locales,
+    bool is_serif,
+    FontFallbackPriority fallback_priority) {
+  static_assert(static_cast<uint8_t>(FontFallbackPriority::kMaxEnumValue) <=
+                0x7Fu);
+  const auto key_flags = static_cast<uint8_t>(
+      (is_serif ? 1u : 0u) | (static_cast<uint8_t>(fallback_priority) << 1));
+  return AndroidCharacterFallbackKey{character, PackSkiaFontStyle(skia_style),
+                                     EncodeBcp47Locales(locales), key_flags};
+}
+
+void InsertBounded(AndroidCharacterFallbackCache& cache,
+                   const AndroidCharacterFallbackKey& key,
+                   AndroidCharacterFallbackValue value,
+                   wtf_size_t max_entries) {
+  DCHECK_GT(max_entries, 0u);
+  if (cache.size() >= max_entries) {
+    cache.clear();
+  }
+  cache.insert(key, std::move(value));
+}
+
+}  // namespace
+
+const SimpleFontData* FontCache::TryGMSCoreEmojiFallback(
+    const FontDescription& font_description,
+    UChar32 c) {
+  if (!base::FeatureList::IsEnabled(features::kGMSCoreEmoji)) {
+    return nullptr;
+  }
+  const FontPlatformData* emoji_gms_core_font = GetFontPlatformData(
+      font_description,
+      FontFaceCreationParams(AtomicString(kNotoColorEmojiCompat)));
+  if (emoji_gms_core_font) {
+    SkTypeface* probe_coverage_typeface = emoji_gms_core_font->Typeface();
+    if (probe_coverage_typeface &&
+        probe_coverage_typeface->unicharToGlyph(c) != 0) {
+      return FontDataFromFontPlatformData(emoji_gms_core_font);
+    }
+  }
+  return nullptr;
+}
+
+bool FontCache::LookupExactCharacterFallbackCache(
+    const FontDescription& font_description,
+    const AndroidCharacterFallbackKey& exact_key,
+    const SimpleFontData** out_font) {
+  DCHECK(out_font);
+  auto it = android_character_fallback_cache_.find(exact_key);
+  if (it == android_character_fallback_cache_.end()) {
+    return false;
+  }
+  const AndroidCharacterFallbackValue& cached = it->value;
+  if (cached.should_prefer_gmscore_emoji) {
+    if (const SimpleFontData* gmscore_data =
+            TryGMSCoreEmojiFallback(font_description, exact_key.character)) {
+      *out_font = gmscore_data;
+      return true;
+    }
+  }
+  if (!cached.typeface) {
+    *out_font = GetLastResortFallbackFont(font_description);
+    return true;
+  }
+  *out_font = FontDataFromFontPlatformData(
+      CreateFontPlatformDataForTypeface(cached.typeface, font_description));
+  return true;
 }
 
 static AtomicString DefaultFontFamily(sk_sp<SkFontMgr> font_manager) {
@@ -134,14 +243,34 @@ const SimpleFontData* FontCache::PlatformFallbackFontForCharacter(
   // contains `serif`, so that it fallbacks to i18n serif fonts that has the
   // specified character. Do this only for `serif` because other generic
   // families do not have the lang-specific fallback list.
-  const char* generic_family_name = nullptr;
-  if (font_description.GenericFamily() == FontDescription::kSerifFamily)
-    generic_family_name = "serif";
+  const bool is_serif =
+      font_description.GenericFamily() == FontDescription::kSerifFamily;
+  const char* generic_family_name = is_serif ? "serif" : nullptr;
 
   FontFallbackPriority fallback_priority_with_emoji_text = fallback_priority;
 
   if (fallback_priority == FontFallbackPriority::kText && unicode::IsEmoji(c)) {
     fallback_priority_with_emoji_text = FontFallbackPriority::kEmojiText;
+  }
+
+  std::optional<AndroidCharacterFallbackKey> exact_key;
+  wtf_size_t max_cache_entries = 0;
+  if (base::FeatureList::IsEnabled(features::kAndroidCharacterFallbackCache)) {
+    const int configured_max_entries =
+        features::kAndroidCharacterFallbackCacheMaxEntries.Get();
+    if (configured_max_entries > 0) {
+      max_cache_entries = static_cast<wtf_size_t>(configured_max_entries);
+      const Bcp47Vector locales = GetBcp47LocaleForRequest(
+          font_description, fallback_priority_with_emoji_text);
+      exact_key =
+          MakeCharacterFallbackKey(c, font_description.SkiaFontStyle(), locales,
+                                   is_serif, fallback_priority_with_emoji_text);
+      const SimpleFontData* cached_font = nullptr;
+      if (LookupExactCharacterFallbackCache(font_description, *exact_key,
+                                            &cached_font)) {
+        return cached_font;
+      }
+    }
   }
 
   const FontPlatformData* font_platform_data =
@@ -187,6 +316,8 @@ const SimpleFontData* FontCache::PlatformFallbackFontForCharacter(
   // not NotoColorEmoji as we would otherwise always override an OEMs emoji
   // font.
 
+  bool should_prefer_gmscore_emoji = false;
+  const SimpleFontData* gmscore_result = nullptr;
   if (IsEmojiPresentationEmoji(fallback_priority) &&
       base::FeatureList::IsEnabled(features::kGMSCoreEmoji)) {
     auto is_noto_color_emoji = [](const FontPlatformData* fpd) {
@@ -202,17 +333,22 @@ const SimpleFontData* FontCache::PlatformFallbackFontForCharacter(
       return postscript_name.equals(kNotoColorEmoji);
     };
     if (!font_platform_data || is_noto_color_emoji(font_platform_data)) {
-      const FontPlatformData* emoji_gms_core_font = GetFontPlatformData(
-          font_description,
-          FontFaceCreationParams(AtomicString(kNotoColorEmojiCompat)));
-      if (emoji_gms_core_font) {
-        SkTypeface* probe_coverage_typeface = emoji_gms_core_font->Typeface();
-        if (probe_coverage_typeface &&
-            probe_coverage_typeface->unicharToGlyph(c)) {
-          return FontDataFromFontPlatformData(emoji_gms_core_font);
-        }
-      }
+      should_prefer_gmscore_emoji = true;
+      gmscore_result = TryGMSCoreEmojiFallback(font_description, c);
     }
+  }
+
+  if (exact_key.has_value()) {
+    InsertBounded(
+        android_character_fallback_cache_, *exact_key,
+        AndroidCharacterFallbackValue{
+            font_platform_data ? font_platform_data->TypefaceSp() : nullptr,
+            should_prefer_gmscore_emoji},
+        max_cache_entries);
+  }
+
+  if (gmscore_result) {
+    return gmscore_result;
   }
 
   // Remaining case, if fallback priority is not emoij or the GMS core emoji

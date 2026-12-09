@@ -47,6 +47,12 @@ BASE_FEATURE(kAIPageContentMissingSubframesFailSilently,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kAndroidCharacterFallbackCache, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(int,
+                   kAndroidCharacterFallbackCacheMaxEntries,
+                   &kAndroidCharacterFallbackCache,
+                   256);
+
 // If enabled, then use desktop page webprefs for Android devices that have
 // large displays, specifically tablets and desktops.
 BASE_FEATURE(kAndroidDesktopWebPrefsLargeDisplays,

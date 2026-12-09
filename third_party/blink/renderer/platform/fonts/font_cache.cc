@@ -270,6 +270,9 @@ void FontCache::Invalidate() {
   font_platform_data_cache_.Clear();
   font_data_cache_.Clear();
   unique_name_typeface_cache_.clear();
+#if BUILDFLAG(IS_ANDROID)
+  android_character_fallback_cache_.clear();
+#endif
 #if BUILDFLAG(IS_MAC)
   character_fallback_cache_.clear();
   unavailable_font_families_.clear();
@@ -284,6 +287,9 @@ void FontCache::ReleaseMemory() {
   TRACE_EVENT0("fonts,ui", "FontCache::ReleaseMemory");
   font_data_cache_.ClearStrongReferences();
   unique_name_typeface_cache_.clear();
+#if BUILDFLAG(IS_ANDROID)
+  android_character_fallback_cache_.clear();
+#endif
 #if BUILDFLAG(IS_MAC)
   unavailable_font_families_.clear();
 #endif

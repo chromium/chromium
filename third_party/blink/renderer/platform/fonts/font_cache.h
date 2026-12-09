@@ -55,6 +55,10 @@
 #include "third_party/skia/include/core/SkRefCnt.h"
 #include "third_party/skia/include/core/SkTypeface.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "third_party/blink/renderer/platform/fonts/android/character_fallback_cache_android.h"
+#endif
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #include "ui/gfx/font_fallback_linux.h"
 #endif
@@ -298,6 +302,21 @@ class PLATFORM_EXPORT FontCache final {
                                    const FontFaceCreationParams&,
                                    std::string& name);
 
+#if BUILDFLAG(IS_ANDROID)
+  // Returns the GMSCore emoji font when `kGMSCoreEmoji` is enabled and it
+  // covers `c`, or nullptr otherwise.
+  const SimpleFontData* TryGMSCoreEmojiFallback(const FontDescription&,
+                                                UChar32 c);
+  // Returns true on an exact cache hit and writes the resolved font (or
+  // nullptr if last-resort fallback returns null) to `*out_font`.
+  bool LookupExactCharacterFallbackCache(const FontDescription&,
+                                         const AndroidCharacterFallbackKey&,
+                                         const SimpleFontData** out_font);
+  wtf_size_t AndroidCharacterFallbackCacheSizeForTesting() const {
+    return android_character_fallback_cache_.size();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_MAC)
   static const FontPlatformData* CreateFontPlatformDataForTypeface(
       sk_sp<SkTypeface>,
@@ -369,6 +388,10 @@ class PLATFORM_EXPORT FontCache final {
 
   Member<FontFallbackMap> font_fallback_map_;
 
+#if BUILDFLAG(IS_ANDROID)
+  AndroidCharacterFallbackCache android_character_fallback_cache_;
+#endif
+
 #if BUILDFLAG(IS_MAC)
   CharacterFallbackCache character_fallback_cache_;
   HashSet<AtomicString> unavailable_font_families_;
@@ -377,6 +400,7 @@ class PLATFORM_EXPORT FontCache final {
   friend class SimpleFontData;  // For fontDataFromFontPlatformData
   friend class FontFallbackList;
   friend class FontPlatformDataCache;
+  friend class FontCacheAndroidTest;
   friend class FontCacheMacTest;
   friend class FontCacheTest;
   FRIEND_TEST_ALL_PREFIXES(FontCacheAndroidTest, LocaleSpecificTypeface);
