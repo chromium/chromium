@@ -1,0 +1,28 @@
+Tests that Network.loadNetworkResource fails if loaderId does not identify the current document of the frame.
+
+Main frame
+Loader id of the current document: HTTP_SEC_FETCH_SITE: cross-site
+Navigated, same frame id: true
+Navigated, same loader id: false
+Loader id of the previous document: Document identified by loaderId is not current in the frame
+Loader id of the current document: HTTP_SEC_FETCH_SITE: same-origin
+Unknown loader id: Document identified by loaderId is not current in the frame
+No loader id: HTTP_SEC_FETCH_SITE: same-origin
+
+Child frame
+Loader id of the initial empty document: HTTP_SEC_FETCH_SITE: same-origin
+Unknown loader id on initial empty document: Document identified by loaderId is not current in the frame
+Cross-frame loader id on initial empty document: Document identified by loaderId is not current in the frame
+Loader id of the initial empty document after document.open(): HTTP_SEC_FETCH_SITE: same-origin
+Cross-frame loader id after document.open(): Document identified by loaderId is not current in the frame
+Navigated, same frame id: true
+Navigated, same loader id: false
+Loader id of the previous document: Document identified by loaderId is not current in the frame
+Loader id of the current document: HTTP_SEC_FETCH_SITE: same-origin
+Cross-frame loader id: Document identified by loaderId is not current in the frame
+
+Lazy child frame (pre-navigation initial empty document)
+Loader id of the lazy initial empty document: HTTP_SEC_FETCH_SITE: same-origin
+Unknown loader id on lazy initial empty document: Document identified by loaderId is not current in the frame
+Cross-frame loader id on lazy initial empty document: Document identified by loaderId is not current in the frame
+

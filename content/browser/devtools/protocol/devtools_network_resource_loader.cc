@@ -37,10 +37,10 @@ DevToolsNetworkResourceLoader::DevToolsNetworkResourceLoader(
 DevToolsNetworkResourceLoader::~DevToolsNetworkResourceLoader() = default;
 
 // We can trust the |origin| parameter here, as it is the last committed origin
-// of a RenderFrameHost identified by a DevTools frame token. Note that there
-// is a potential race condition when DevTools sends a request while the frame
-// already navigates away. This is difficult to fix before the
-// RenderDocumentHost refactoring is done.
+// of a RenderFrameHost identified by a DevTools frame token. Note that the
+// frame may have navigated away by the time DevTools sends a request, which is
+// why DevTools is expected to also name the document that it requests the
+// resource for, see NetworkHandler::LoadNetworkResource().
 // static
 std::unique_ptr<DevToolsNetworkResourceLoader>
 DevToolsNetworkResourceLoader::Create(

@@ -4537,6 +4537,19 @@ void NetworkHandler::LoadNetworkResource(
       return;
     }
 
+    // The frame token identifies a frame rather than a document, and the
+    // request below is issued on behalf of whichever document is current in
+    // that frame. If the client named the document that it wants the resource
+    // for, make sure that the frame has not moved on to another one.
+    if (options->HasLoaderId()) {
+      if (frame->GetDevToolsNavigationToken().ToString() !=
+          options->GetLoaderId("")) {
+        callback->sendFailure(Response::InvalidParams(
+            "Document identified by loaderId is not current in the frame"));
+        return;
+      }
+    }
+
     if (!frame->policy_container_host()) {
       callback->sendFailure(
           Response::ServerError("Frame does not have a policy container"));
