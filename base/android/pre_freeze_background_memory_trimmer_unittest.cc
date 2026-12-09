@@ -979,7 +979,7 @@ TEST_P(PreFreezeSelfCompactionTestWithParam, Cancel) {
   ASSERT_EQ(state->regions_.size(), 4u);
 
   {
-    base::AutoLock locker(PreFreezeBackgroundMemoryTrimmer::lock());
+    base::AutoLock locker(SelfCompactionManager::lock());
     SelfCompactionManager::Instance().compaction_last_triggered_ = triggered_at;
   }
   SelfCompactionManager::Instance().StartCompaction(std::move(state));
@@ -1049,7 +1049,7 @@ TEST_P(PreFreezeSelfCompactionTestWithParam, TimeoutCancel) {
   ASSERT_EQ(state->regions_.size(), 4u);
 
   {
-    base::AutoLock locker(PreFreezeBackgroundMemoryTrimmer::lock());
+    base::AutoLock locker(SelfCompactionManager::lock());
     SelfCompactionManager::Instance().compaction_last_triggered_ = triggered_at;
   }
   SelfCompactionManager::Instance().StartCompaction(std::move(state));
@@ -1171,10 +1171,7 @@ TEST_F(PreFreezeSelfCompactionTest, NotCanceled) {
 TEST_F(PreFreezeSelfCompactionTest, OnSelfFreezeCancel) {
   auto state = SelfCompactionManager::GetSelfCompactionStateForTesting(
       task_environment_.GetMainThreadTaskRunner(), TimeTicks::Now());
-  {
-    base::AutoLock locker(SelfCompactionManager::lock());
-    SelfCompactionManager::Instance().OnTriggerCompact(std::move(state));
-  }
+  SelfCompactionManager::Instance().OnTriggerCompact(std::move(state));
   EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), 1u);
 
   // We advance here because |MaybeCancelCompaction| relies on the current

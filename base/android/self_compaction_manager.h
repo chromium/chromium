@@ -5,14 +5,25 @@
 #ifndef BASE_ANDROID_SELF_COMPACTION_MANAGER_H_
 #define BASE_ANDROID_SELF_COMPACTION_MANAGER_H_
 
-// TODO(thiabaud): remove this include once we have separated the locks
-// between these two classes.
-#include "base/android/pre_freeze_background_memory_trimmer.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/base_export.h"
 #include "base/byte_size.h"
 #include "base/debug/proc_maps_linux.h"
+#include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/profiler/sample_metadata.h"
+#include "base/synchronization/lock.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/thread_annotations.h"
+#include "base/time/time.h"
 
 namespace base::android {
 
@@ -25,17 +36,31 @@ enum class CompactCancellationReason {
   kMaxValue = kTimeout
 };
 
+// Manages self-compaction and running-compaction of renderer process memory on
+// Android via `madvise(MADV_PAGEOUT)`.
+//
+// Thread-safe singleton accessed concurrently from the renderer main thread
+// (Blink scheduler and `MemoryPurgeManager`), Binder IPC threads
+// (`OnSelfFreeze()`), the UI/main thread during `OnPreFreeze()`, and
+// `base::ThreadPool` worker sequences executing compaction and metric tasks.
+// All public static methods are safe to call from any thread and synchronize
+// shared mutable state using `lock_` (`LOCKS_EXCLUDED(lock())`). `lock_` is
+// always released before calling into `PreFreezeBackgroundMemoryTrimmer`, so
+// the two classes' locks are never held simultaneously. Note that
+// `on_self_compact_callback_` runs on the thread pool while `lock_` is held,
+// so the callback must not call back into `SelfCompactionManager`.
 class BASE_EXPORT SelfCompactionManager {
  public:
   using CompactCancellationReason = CompactCancellationReason;
-  static void OnSelfFreeze();
-  static void OnRunningCompact();
-  static void RequestRunningCompactWithDelay(const TimeDelta delay);
+  static void OnSelfFreeze() LOCKS_EXCLUDED(lock());
+  static void OnRunningCompact() LOCKS_EXCLUDED(lock());
+  static void RequestRunningCompactWithDelay(const TimeDelta delay)
+      LOCKS_EXCLUDED(lock());
 
   // If we are currently doing self compaction, cancel it. If it was running,
   // record a metric with the reason for the cancellation.
   static void MaybeCancelCompaction(
-      CompactCancellationReason cancellation_reason);
+      CompactCancellationReason cancellation_reason) LOCKS_EXCLUDED(lock());
 
   // The callback runs in the thread pool. The caller cannot make any thread
   // safety assumptions for the callback execution (e.g. it could run
@@ -122,7 +147,6 @@ class BASE_EXPORT SelfCompactionManager {
 
  private:
   friend class base::NoDestructor<SelfCompactionManager>;
-  friend class PreFreezeBackgroundMemoryTrimmer;
   friend class PreFreezeSelfCompactionTest;
   friend class PreFreezeSelfCompactionTestWithParam;
   FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTestWithParam, Disabled);
@@ -134,12 +158,10 @@ class BASE_EXPORT SelfCompactionManager {
   SelfCompactionManager();
   ~SelfCompactionManager();
   static SelfCompactionManager& Instance();
-  static Lock& lock() LOCK_RETURNED(PreFreezeBackgroundMemoryTrimmer::lock()) {
-    return PreFreezeBackgroundMemoryTrimmer::lock();
-  }
+  static base::Lock& lock() { return Instance().lock_; }
 
   static bool CompactionIsSupported();
-  static bool TimeoutExceeded();
+  static bool TimeoutExceeded() LOCKS_EXCLUDED(lock());
   static base::TimeDelta GetDelayBetweenCompaction();
 
   static bool ShouldContinueCompaction(const CompactionState& state)
@@ -154,9 +176,9 @@ class BASE_EXPORT SelfCompactionManager {
   // Compacts the memory for the process.
   static void CompactSelf(std::unique_ptr<CompactionState> state);
   void OnTriggerCompact(scoped_refptr<SequencedTaskRunner> task_runner,
-                        std::string_view metric_prefix);
+                        std::string_view metric_prefix) LOCKS_EXCLUDED(lock());
   void OnTriggerCompact(std::unique_ptr<CompactionState> state)
-      EXCLUSIVE_LOCKS_REQUIRED(lock());
+      LOCKS_EXCLUDED(lock());
   static void OnTriggerRunningCompact(std::unique_ptr<CompactionState> state)
       LOCKS_EXCLUDED(lock());
   void StartCompaction(std::unique_ptr<CompactionState> state)
@@ -178,13 +200,15 @@ class BASE_EXPORT SelfCompactionManager {
 
   void MaybeRunOnSelfCompactCallback() EXCLUSIVE_LOCKS_REQUIRED(lock());
 
-  static void ResetCompactionForTesting();
+  static void ResetCompactionForTesting() LOCKS_EXCLUDED(lock());
   static std::unique_ptr<CompactionState> GetSelfCompactionStateForTesting(
       scoped_refptr<SequencedTaskRunner> task_runner,
       TimeTicks triggered_at);
   static std::unique_ptr<CompactionState> GetRunningCompactionStateForTesting(
       scoped_refptr<SequencedTaskRunner> task_runner,
       TimeTicks triggered_at);
+
+  mutable base::Lock lock_;
 
   // Whether or not we should continue self compaction. There are two reasons
   // why we would cancel:

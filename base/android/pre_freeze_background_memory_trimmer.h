@@ -11,7 +11,6 @@
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/post_delayed_memory_reduction_task.h"
 #include "base/no_destructor.h"
 #include "base/profiler/sample_metadata.h"
@@ -151,14 +150,6 @@ class BASE_EXPORT PreFreezeBackgroundMemoryTrimmer {
   friend class base::OneShotDelayedBackgroundTimer;
   friend class SelfCompactionManager;
   friend class PreFreezeBackgroundMemoryTrimmerTest;
-  friend class PreFreezeSelfCompactionTest;
-  friend class PreFreezeSelfCompactionTestWithParam;
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTestWithParam, Disabled);
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTestWithParam, TimeoutCancel);
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTestWithParam, Cancel);
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTest, NotCanceled);
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTest, SimpleCancel);
-  FRIEND_TEST_ALL_PREFIXES(PreFreezeSelfCompactionTest, OnSelfFreezeCancel);
 
   // We use our own implementation here, based on |PostCancelableDelayedTask|,
   // rather than relying on something like |base::OneShotTimer|, since
@@ -241,6 +232,11 @@ class BASE_EXPORT PreFreezeBackgroundMemoryTrimmer {
 
   void OnPreFreezeInternal() LOCKS_EXCLUDED(lock());
   void RunPreFreezeTasks() EXCLUSIVE_LOCKS_REQUIRED(lock());
+  // Runs `RunPreFreezeTasks()` on the singleton without requiring the caller to
+  // hold `lock()`. Unlike `OnPreFreeze()`, this only flushes pending tasks and
+  // does not mark the process pre-frozen or record PreFreeze metrics. Used by
+  // `SelfCompactionManager` before starting compaction.
+  static void RunPendingPreFreezeTasks() LOCKS_EXCLUDED(lock());
 
   void PostMetricsTask() EXCLUSIVE_LOCKS_REQUIRED(lock());
   void RecordMetrics() LOCKS_EXCLUDED(lock());

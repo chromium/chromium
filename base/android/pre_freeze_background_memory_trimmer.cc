@@ -374,6 +374,12 @@ void PreFreezeBackgroundMemoryTrimmer::RunPreFreezeTasks() {
   }
 }
 
+// static
+void PreFreezeBackgroundMemoryTrimmer::RunPendingPreFreezeTasks() {
+  base::AutoLock locker(lock());
+  Instance().RunPreFreezeTasks();
+}
+
 void PreFreezeBackgroundMemoryTrimmer::OnPreFreezeInternal() {
   base::AutoLock locker(lock());
   is_pre_frozen_ = true;
