@@ -61,6 +61,7 @@
 #include "components/viz/service/display_embedder/skia_output_surface_impl.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
+#include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/gfx/geometry/transform.h"
@@ -767,7 +768,19 @@ void HardwareRenderer::InitializeOnViz(
 
 HardwareRenderer::~HardwareRenderer() {
   DCHECK_CALLED_ON_VALID_THREAD(render_thread_checker_);
-  output_surface_provider_.shared_context_state()->MakeCurrent(nullptr);
+  // Guard MakeCurrent() against a null or already-lost SharedContextState to
+  // avoid spurious error logs during lost-context teardown. On non-ANGLE GL,
+  // HWUI may have mutated native GL bindings since the last WebView draw, so
+  // reset Skia's cached GL state before tearing down `on_viz_` (whose
+  // ~SkiaOutputSurfaceImplOnGpu() destroys SharedImages and flushes Skia on
+  // the shared GrDirectContext).
+  if (gpu::SharedContextState* context_state =
+          output_surface_provider_.shared_context_state().get();
+      context_state && !context_state->context_lost() &&
+      context_state->MakeCurrent(nullptr) && context_state->GrContextIsGL() &&
+      !IsUsingANGLEOverGL()) {
+    context_state->PessimisticallyResetGrContext();
+  }
   if (on_viz_) {
     VizCompositorThreadRunnerWebView::GetInstance()->ScheduleOnVizAndBlock(
         base::DoNothingWithBoundArgs(std::move(on_viz_)));
