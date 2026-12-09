@@ -11,34 +11,8 @@ See go/reqs-for-peep
 
 import argparse
 import os
-import re
 import subprocess
 import sys
-import uuid
-
-sys.path.append(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir,
-                             'third_party', 'depot_tools'))
-import android_build_server_helper
-import gn_helper
-
-def _retrieve_gn_args(out_dir):
-  """
-  Retrieves relevant GN args and calculate the defaults.
-  """
-  is_android = False
-  use_android_build_server = True
-  if gn_helper.exists(out_dir):
-    for k, v in gn_helper.args(out_dir):
-      if k == "android_static_analysis" and v != '"build_server"':
-        use_android_build_server = False
-        continue
-      if k == "target_os" and v == '"android"':
-        is_android = True
-        continue
-  if use_android_build_server is None and is_android:
-    use_android_build_server = True
-
-  return use_android_build_server
 
 
 def main():
@@ -80,8 +54,6 @@ def main():
     target = os.path.relpath(source, start=options.out_dir) + "^"
     targets.append(target)
 
-  use_android_build_server = _retrieve_gn_args(options.out_dir)
-
   if options.perform_build:
     # forget last targets of normal build as this build will update
     # .siso_fs_state.
@@ -99,35 +71,27 @@ def main():
     if options.log_dir:
         args.extend(['-log_dir', options.log_dir])
     args.extend(targets)
-    # Set build ID for android build server.
-    build_id = str(uuid.uuid4())
-    os.environ.setdefault("AUTONINJA_BUILD_ID", build_id)
     env = os.environ.copy()
     if use_prepare_header_only:
         env['SISO_EXPERIMENTS'] = 'no-fast-deps,prepare-header-only,ignore-missing-targets'
     else:
         env['SISO_EXPERIMENTS'] = 'no-fast-deps,ignore-missing-targets'
-    with android_build_server_helper.build_server_context(
-        build_id,
-        options.out_dir,
-        use_android_build_server=use_android_build_server,
-    ):
-        with subprocess.Popen(
-            args,
-            cwd=repo_root,
-            env=env,
-            stderr=subprocess.STDOUT,
-            stdout=subprocess.PIPE,
-            universal_newlines=True
-        ) as p:
-          for line in p.stdout:
-              print(line, end='', file=sys.stderr)
-          # loop ends when program finishes, but must wait else returncode is None.
-          p.wait()
-          if p.returncode != 0:
-            # TODO: report error in IdeAnalysis.Status?
-            sys.stderr.write('build failed with %d\n' % p.returncode)
-            # even if build fails, it should report ideanalysis back.
+    with subprocess.Popen(
+        args,
+        cwd=repo_root,
+        env=env,
+        stderr=subprocess.STDOUT,
+        stdout=subprocess.PIPE,
+        universal_newlines=True
+    ) as p:
+      for line in p.stdout:
+          print(line, end='', file=sys.stderr)
+      # loop ends when program finishes, but must wait else returncode is None.
+      p.wait()
+      if p.returncode != 0:
+        # TODO: report error in IdeAnalysis.Status?
+        sys.stderr.write('build failed with %d\n' % p.returncode)
+        # even if build fails, it should report ideanalysis back.
 
   args = ['siso', 'query', 'ideanalysis', '-C', options.out_dir]
   if options.format:
