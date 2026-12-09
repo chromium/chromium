@@ -16,6 +16,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.ui.base.WindowAndroid;
@@ -57,7 +58,7 @@ public class AutofillAiAttributionVerificationSheetBridge
         BottomSheetController bottomSheetController =
                 BottomSheetControllerProvider.from(mWindowAndroid);
         if (context == null || bottomSheetController == null) {
-            onDismissed();
+            onDecision(AutofillAiVerificationDecision.DISMISS);
             return;
         }
 
@@ -68,30 +69,12 @@ public class AutofillAiAttributionVerificationSheetBridge
     }
 
     @Override
-    public void onConfirmed() {
+    public void onDecision(@AutofillAiVerificationDecision int decision) {
         destroyCoordinator();
         if (mNativeBridge == null) {
             return;
         }
-        AutofillAiAttributionVerificationSheetBridgeJni.get().onConfirmed(mNativeBridge);
-    }
-
-    @Override
-    public void onRemoved() {
-        destroyCoordinator();
-        if (mNativeBridge == null) {
-            return;
-        }
-        AutofillAiAttributionVerificationSheetBridgeJni.get().onRemoved(mNativeBridge);
-    }
-
-    @Override
-    public void onDismissed() {
-        destroyCoordinator();
-        if (mNativeBridge == null) {
-            return;
-        }
-        AutofillAiAttributionVerificationSheetBridgeJni.get().onDismissed(mNativeBridge);
+        AutofillAiAttributionVerificationSheetBridgeJni.get().onDecision(mNativeBridge, decision);
     }
 
     @CalledByNative
@@ -116,10 +99,10 @@ public class AutofillAiAttributionVerificationSheetBridge
 
     @NativeMethods
     interface Natives {
-        void onConfirmed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
-
-        void onRemoved(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
-
-        void onDismissed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
+        void onDecision(
+                JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self,
+                @JniType("autofill::AutofillClient::AutofillAiVerificationDecision")
+                        @AutofillAiVerificationDecision
+                        int decision);
     }
 }

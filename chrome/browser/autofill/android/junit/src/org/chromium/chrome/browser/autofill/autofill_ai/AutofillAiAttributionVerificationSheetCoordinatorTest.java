@@ -17,6 +17,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.IdRes;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -29,6 +31,7 @@ import org.robolectric.Robolectric;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.R;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetCoordinator.Delegate;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
@@ -110,54 +113,22 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
 
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
-        verify(mDelegate, times(1)).onDismissed();
+        verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
         verifyNoMoreInteractions(mDelegate);
     }
 
     @Test
     public void testConfirmButtonClicked_hidesSheetAndNotifiesDelegateOnce() {
-        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
-
-        View confirmButton =
-                view.getContentView()
-                        .findViewById(
-                                R.id.autofill_ai_attribution_verification_sheet_confirm_button);
-        confirmButton.performClick();
-        confirmButton.performClick();
-        view.destroy();
-
-        verify(mBottomSheetController, times(1))
-                .hideContent(
-                        eq(view),
-                        /* animate= */ eq(true),
-                        eq(StateChangeReason.INTERACTION_COMPLETE));
-        verify(mDelegate, times(1)).onConfirmed();
-        verifyNoMoreInteractions(mDelegate);
+        assertButtonClickHidesSheetAndNotifiesDelegateOnce(
+                R.id.autofill_ai_attribution_verification_sheet_confirm_button,
+                AutofillAiVerificationDecision.CONFIRM);
     }
 
     @Test
     public void testRemoveButtonClicked_hidesSheetAndNotifiesDelegateOnce() {
-        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
-
-        View removeButton =
-                view.getContentView()
-                        .findViewById(
-                                R.id.autofill_ai_attribution_verification_sheet_remove_button);
-        removeButton.performClick();
-        removeButton.performClick();
-        view.destroy();
-
-        verify(mBottomSheetController, times(1))
-                .hideContent(
-                        eq(view),
-                        /* animate= */ eq(true),
-                        eq(StateChangeReason.INTERACTION_COMPLETE));
-        verify(mDelegate, times(1)).onRemoved();
-        verifyNoMoreInteractions(mDelegate);
+        assertButtonClickHidesSheetAndNotifiesDelegateOnce(
+                R.id.autofill_ai_attribution_verification_sheet_remove_button,
+                AutofillAiVerificationDecision.HIDE);
     }
 
     @Test
@@ -169,7 +140,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         view.destroy();
         view.destroy();
 
-        verify(mDelegate, times(1)).onDismissed();
+        verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
         verifyNoMoreInteractions(mDelegate);
     }
 
@@ -184,5 +155,25 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
 
         verify(mBottomSheetController).hideContent(eq(view), /* animate= */ eq(false));
         verifyNoInteractions(mDelegate);
+    }
+
+    private void assertButtonClickHidesSheetAndNotifiesDelegateOnce(
+            @IdRes int buttonId, @AutofillAiVerificationDecision int expectedDecision) {
+        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
+        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        View button = view.getContentView().findViewById(buttonId);
+        button.performClick();
+        button.performClick();
+        view.destroy();
+
+        verify(mBottomSheetController, times(1))
+                .hideContent(
+                        eq(view),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        verify(mDelegate, times(1)).onDecision(expectedDecision);
+        verifyNoMoreInteractions(mDelegate);
     }
 }

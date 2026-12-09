@@ -4,7 +4,9 @@
 
 package org.chromium.chrome.browser.autofill.autofill_ai;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
@@ -17,11 +19,8 @@ import java.util.List;
     static final ReadableObjectPropertyKey<Runnable> DISMISS_HANDLER =
             new ReadableObjectPropertyKey<>("dismiss_handler");
 
-    static final ReadableObjectPropertyKey<Runnable> ON_CONFIRM_CLICKED =
-            new ReadableObjectPropertyKey<>("on_confirm_clicked");
-
-    static final ReadableObjectPropertyKey<Runnable> ON_REMOVE_CLICKED =
-            new ReadableObjectPropertyKey<>("on_remove_clicked");
+    static final ReadableObjectPropertyKey<Callback<@AutofillAiVerificationDecision Integer>>
+            ON_ACTION_CLICKED = new ReadableObjectPropertyKey<>("on_action_clicked");
 
     static final WritableObjectPropertyKey<String> TITLE = new WritableObjectPropertyKey<>("title");
 
@@ -32,7 +31,7 @@ import java.util.List;
             new WritableObjectPropertyKey<>("attributes");
 
     static final PropertyKey[] ALL_KEYS = {
-        DISMISS_HANDLER, ON_CONFIRM_CLICKED, ON_REMOVE_CLICKED, TITLE, SUBTITLE, ATTRIBUTES
+        DISMISS_HANDLER, ON_ACTION_CLICKED, TITLE, SUBTITLE, ATTRIBUTES
     };
 
     private AutofillAiAttributionVerificationSheetProperties() {}

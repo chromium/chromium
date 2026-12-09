@@ -295,6 +295,7 @@ class AutofillClient {
   // Decisions that can be returned by the in-context SPII verification UI.
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
+  // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.autofill
   // LINT.IfChange(AutofillAiVerificationDecision)
   enum class AutofillAiVerificationDecision {
     // The user asked to hide the entity; the fill is undone and the entity is

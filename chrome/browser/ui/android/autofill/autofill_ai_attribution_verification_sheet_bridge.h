@@ -49,14 +49,11 @@ class AutofillAiAttributionVerificationSheetBridge {
       AutofillClient::AutofillAiVerificationDecisionCallback decision_cb);
 
   // -- JNI calls bridged from Java --
-  void OnConfirmed();
-  void OnRemoved();
-  void OnDismissed();
+  void OnDecision(AutofillClient::AutofillAiVerificationDecision decision);
 
  private:
   friend class AutofillAiAttributionVerificationSheetBridgeTestApi;
 
-  void ResolveDecision(AutofillClient::AutofillAiVerificationDecision decision);
   void ResetJavaBridge();
 
   const raw_ref<content::WebContents> web_contents_;

@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import android.content.Context;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -29,21 +30,13 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
      * callback is invoked per show session.
      */
     public interface Delegate {
-        /** Invoked when the user taps the confirm button to accept the autofilled data. */
-        void onConfirmed();
-
         /**
-         * Invoked when the user taps the remove button to undo the fill and remove the suggestion
-         * from Chrome.
+         * Invoked when the user selects an explicit action button on the sheet, or with {@link
+         * AutofillAiVerificationDecision#DISMISS} when the bottom sheet fails to show or is
+         * permanently dismissed without an explicit button tap (including when dropped from the
+         * bottom sheet queue before becoming active).
          */
-        void onRemoved();
-
-        /**
-         * Invoked when the bottom sheet fails to show or is permanently dismissed without an
-         * explicit button tap (including when dropped from the bottom sheet queue before becoming
-         * active).
-         */
-        void onDismissed();
+        void onDecision(@AutofillAiVerificationDecision int decision);
     }
 
     private final AutofillAiAttributionVerificationSheetView mView;
@@ -77,8 +70,8 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
     /**
      * Requests showing and expanding the attribution verification bottom sheet with the given
      * {@code title}, {@code subtitle}, and entity {@code attributes}. If {@link
-     * BottomSheetController} rejects the request, {@link Delegate#onDismissed()} is invoked
-     * immediately.
+     * BottomSheetController} rejects the request, {@link Delegate#onDecision(int)} is invoked
+     * immediately with {@link AutofillAiVerificationDecision#DISMISS}.
      *
      * @param title The localized sheet header title.
      * @param subtitle The localized sheet header subtitle.

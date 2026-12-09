@@ -10,14 +10,13 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
-import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
-import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_REMOVE_CLICKED;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_ACTION_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -34,8 +33,10 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.R;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
@@ -56,8 +57,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Runnable mDismissHandler;
-    @Mock private Runnable mOnConfirmClicked;
-    @Mock private Runnable mOnRemoveClicked;
+    @Mock private Callback<@AutofillAiVerificationDecision Integer> mOnActionClicked;
 
     private TestActivity mActivity;
     private PropertyModel mModel;
@@ -69,8 +69,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         mModel =
                 new PropertyModel.Builder(AutofillAiAttributionVerificationSheetProperties.ALL_KEYS)
                         .with(DISMISS_HANDLER, mDismissHandler)
-                        .with(ON_CONFIRM_CLICKED, mOnConfirmClicked)
-                        .with(ON_REMOVE_CLICKED, mOnRemoveClicked)
+                        .with(ON_ACTION_CLICKED, mOnActionClicked)
                         .build();
         mView = new AutofillAiAttributionVerificationSheetView(mActivity);
         PropertyModelChangeProcessor.create(
@@ -244,8 +243,8 @@ public class AutofillAiAttributionVerificationSheetViewTest {
 
         confirmButton.performClick();
 
-        verify(mOnConfirmClicked, times(1)).run();
-        verify(mOnRemoveClicked, never()).run();
+        verify(mOnActionClicked, times(1)).onResult(AutofillAiVerificationDecision.CONFIRM);
+        verifyNoMoreInteractions(mOnActionClicked);
     }
 
     @Test
@@ -261,8 +260,8 @@ public class AutofillAiAttributionVerificationSheetViewTest {
 
         removeButton.performClick();
 
-        verify(mOnRemoveClicked, times(1)).run();
-        verify(mOnConfirmClicked, never()).run();
+        verify(mOnActionClicked, times(1)).onResult(AutofillAiVerificationDecision.HIDE);
+        verifyNoMoreInteractions(mOnActionClicked);
     }
 
     @Test

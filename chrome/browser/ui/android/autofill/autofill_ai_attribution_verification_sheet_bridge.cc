@@ -11,6 +11,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/autofill/android/entity_attribute_update_details_android.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
@@ -32,7 +33,7 @@ AutofillAiAttributionVerificationSheetBridge::
 
 AutofillAiAttributionVerificationSheetBridge::
     ~AutofillAiAttributionVerificationSheetBridge() {
-  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+  OnDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
 }
 
 void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
@@ -40,7 +41,7 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
     const std::u16string& subtitle,
     const std::vector<EntityAttributeUpdateDetails>& attributes,
     AutofillClient::AutofillAiVerificationDecisionCallback decision_cb) {
-  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+  OnDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
 
   if (web_contents_->IsBeingDestroyed() ||
       web_contents_->GetVisibility() == content::Visibility::HIDDEN) {
@@ -70,20 +71,12 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
       env, bridge, title, subtitle, attributes);
 }
 
-void AutofillAiAttributionVerificationSheetBridge::OnConfirmed() {
-  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kConfirm);
-}
-
-void AutofillAiAttributionVerificationSheetBridge::OnRemoved() {
-  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kHide);
-}
-
-void AutofillAiAttributionVerificationSheetBridge::OnDismissed() {
-  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
-}
-
-void AutofillAiAttributionVerificationSheetBridge::ResolveDecision(
+void AutofillAiAttributionVerificationSheetBridge::OnDecision(
     AutofillClient::AutofillAiVerificationDecision decision) {
+  CHECK_GE(std::to_underlying(decision), 0);
+  CHECK_LE(std::to_underlying(decision),
+           std::to_underlying(
+               AutofillClient::AutofillAiVerificationDecision::kMaxValue));
   ResetJavaBridge();
   if (decision_cb_) {
     std::move(decision_cb_).Run(decision);

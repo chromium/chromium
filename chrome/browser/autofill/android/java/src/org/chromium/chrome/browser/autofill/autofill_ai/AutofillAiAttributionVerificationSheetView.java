@@ -14,9 +14,11 @@ import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.R;
+import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.ui.widget.ButtonCompat;
@@ -66,12 +68,12 @@ import java.util.List;
         mDismissHandler = dismissHandler;
     }
 
-    void setOnConfirmClicked(Runnable onConfirmClicked) {
-        mConfirmButton.setOnClickListener(_ -> onConfirmClicked.run());
-    }
-
-    void setOnRemoveClicked(Runnable onRemoveClicked) {
-        mRemoveButton.setOnClickListener(_ -> onRemoveClicked.run());
+    void setOnActionClicked(Callback<@AutofillAiVerificationDecision Integer> onActionClicked) {
+        mConfirmButton.setOnClickListener(
+                _ -> onActionClicked.onResult(AutofillAiVerificationDecision.CONFIRM));
+        // The Remove button maps to HIDE (undo the fill and suppress future suggestions).
+        mRemoveButton.setOnClickListener(
+                _ -> onActionClicked.onResult(AutofillAiVerificationDecision.HIDE));
     }
 
     void setTitle(String title) {

@@ -136,37 +136,29 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
                               decision_cb.Get());
 }
 
-TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
-       OnConfirmedRunsCallbackOnce) {
+class AutofillAiAttributionVerificationSheetBridgeDecisionTest
+    : public AutofillAiAttributionVerificationSheetBridgeTest,
+      public testing::WithParamInterface<Decision> {};
+
+TEST_P(AutofillAiAttributionVerificationSheetBridgeDecisionTest,
+       OnDecisionRunsCallbackOnce) {
+  const Decision decision = GetParam();
   base::MockCallback<DecisionCallback> decision_cb;
-  EXPECT_CALL(decision_cb, Run(Decision::kConfirm)).Times(1);
+  EXPECT_CALL(decision_cb, Run(decision)).Times(1);
 
   test_api(*bridge_).SetDecisionCallback(decision_cb.Get());
-  bridge_->OnConfirmed();
-  bridge_->OnConfirmed();
-  bridge_->OnDismissed();
+  bridge_->OnDecision(decision);
+  bridge_->OnDecision(decision);
+  bridge_->OnDecision(Decision::kDismiss);
 }
 
-TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
-       OnRemovedRunsCallbackOnce) {
-  base::MockCallback<DecisionCallback> decision_cb;
-  EXPECT_CALL(decision_cb, Run(Decision::kHide)).Times(1);
-
-  test_api(*bridge_).SetDecisionCallback(decision_cb.Get());
-  bridge_->OnRemoved();
-  bridge_->OnRemoved();
-  bridge_->OnDismissed();
-}
-
-TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
-       OnDismissedRunsCallbackOnce) {
-  base::MockCallback<DecisionCallback> decision_cb;
-  EXPECT_CALL(decision_cb, Run(Decision::kDismiss)).Times(1);
-
-  test_api(*bridge_).SetDecisionCallback(decision_cb.Get());
-  bridge_->OnDismissed();
-  bridge_->OnDismissed();
-}
+INSTANTIATE_TEST_SUITE_P(
+    AllDecisions,
+    AutofillAiAttributionVerificationSheetBridgeDecisionTest,
+    testing::Values(Decision::kConfirm,
+                    Decision::kHide,
+                    Decision::kUndo,
+                    Decision::kDismiss));
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
        RequestShowContentSupersedesPendingCallback) {
