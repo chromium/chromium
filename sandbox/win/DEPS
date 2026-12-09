@@ -1,0 +1,5 @@
+specific_include_rules = {
+  "app_container_test\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

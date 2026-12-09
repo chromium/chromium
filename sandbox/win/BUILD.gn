@@ -218,6 +218,7 @@ test("sbox_integration_tests") {
     ":sandbox",
     ":test_support",
     "//base/test:test_support",
+    "//crypto",
     "//sandbox/policy:integration_tests",
     "//sandbox/policy:tests",
     "//testing/gtest",
