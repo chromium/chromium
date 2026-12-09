@@ -21,7 +21,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge.OfflinePageModelObserver;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge.SavePageCallback;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -86,10 +85,7 @@ public class OfflinePageArchivePublisherBridgeTest {
                     }
                 });
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mProfile = ProfileManager.getLastUsedRegularProfile();
-                });
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         initializeBridgeForProfile();
         Assert.assertNotNull(mOfflinePageBridge);
 

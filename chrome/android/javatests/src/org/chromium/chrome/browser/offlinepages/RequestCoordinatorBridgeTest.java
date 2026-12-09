@@ -19,7 +19,6 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.Batch;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -68,10 +67,7 @@ public class RequestCoordinatorBridgeTest {
                     }
                 });
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mProfile = ProfileManager.getLastUsedRegularProfile();
-                });
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
 
         initializeBridgeForProfile();
 
@@ -120,12 +116,7 @@ public class RequestCoordinatorBridgeTest {
     @Test
     @MediumTest
     public void testRequestCoordinatorBridgeDisabledInIncognitoTabbedActivity() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mProfile =
-                            ProfileManager.getLastUsedRegularProfile()
-                                    .getPrimaryOtrProfile(/* createIfNeeded= */ true);
-                });
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ true);
         initializeBridgeForProfile();
         Assert.assertEquals(null, mRequestCoordinatorBridge);
     }
@@ -137,7 +128,8 @@ public class RequestCoordinatorBridgeTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mProfile =
-                            ProfileManager.getLastUsedRegularProfile()
+                            mActivityTestRule
+                                    .getProfile(/* incognito= */ false)
                                     .getOffTheRecordProfile(
                                             otrProfileId, /* createIfNeeded= */ true);
                 });

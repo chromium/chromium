@@ -19,7 +19,7 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge.OfflinePageModelObserver;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.offline_items_collection.OfflineItem;
 
 import java.util.ArrayList;
@@ -136,15 +136,13 @@ public class OfflineTestUtil {
     }
 
     // Waits for the offline model to initialize and returns an OfflinePageBridge.
-    public static OfflinePageBridge getOfflinePageBridge() throws TimeoutException {
+    public static OfflinePageBridge getOfflinePageBridge(Profile profile) throws TimeoutException {
         final CallbackHelper ready = new CallbackHelper();
         final AtomicReference<OfflinePageBridge> result = new AtomicReference<>();
         PostTask.runOrPostTask(
                 TaskTraits.UI_DEFAULT,
                 () -> {
-                    OfflinePageBridge bridge =
-                            OfflinePageBridge.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                    OfflinePageBridge bridge = OfflinePageBridge.getForProfile(profile);
                     if (bridge == null || bridge.isOfflinePageModelLoaded()) {
                         result.set(bridge);
                         ready.notifyCalled();

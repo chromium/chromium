@@ -54,7 +54,9 @@ public class OfflinePageRequestTest {
                     }
                     NetworkChangeNotifier.forceConnectivityState(true);
                 });
-        mOfflinePageBridge = OfflineTestUtil.getOfflinePageBridge();
+        mOfflinePageBridge =
+                OfflineTestUtil.getOfflinePageBridge(
+                        mActivityTestRule.getProfile(/* incognito= */ false));
     }
 
     @Test

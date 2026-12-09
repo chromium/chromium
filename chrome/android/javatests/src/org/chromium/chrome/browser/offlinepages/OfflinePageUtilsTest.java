@@ -31,7 +31,6 @@ import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge.OfflinePageModelObserver;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge.SavePageCallback;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
@@ -97,13 +96,13 @@ public class OfflinePageUtilsTest {
 
     @Before
     public void setUp() throws Exception {
+        Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
         final Semaphore semaphore = new Semaphore(0);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     // Ensure we start in an online state.
                     NetworkChangeNotifier.forceConnectivityState(true);
 
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
                     mOfflinePageBridge = OfflinePageBridge.getForProfile(profile);
                     if (!NetworkChangeNotifier.isInitialized()) {
                         NetworkChangeNotifier.init();
