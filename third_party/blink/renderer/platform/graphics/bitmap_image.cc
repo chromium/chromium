@@ -565,7 +565,7 @@ PaintImage BitmapImage::PaintImageForCurrentFrameWithInfo(
       RepetitionCount(), animation_policy_, image_animation);
 
   if (auto it = cached_frames_.find(id); it != cached_frames_.end()) {
-    const PaintImage& cached_frame = it->value;
+    const PaintImage& cached_frame = *it->value;
     if (cached_frame &&
         cached_frame.repetition_count() == expected_repetition_count &&
         (!image_node_animation_info || image_animation_data) &&
@@ -588,7 +588,7 @@ PaintImage BitmapImage::PaintImageForCurrentFrameWithInfo(
   // skia's cache.
   new_frame.GetSwSkImage();
 
-  cached_frames_.Set(id, new_frame);
+  cached_frames_.Set(id, std::make_unique<PaintImage>(new_frame));
 
   NotifyMemoryChanged();
 

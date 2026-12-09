@@ -182,8 +182,9 @@ class PLATFORM_EXPORT BitmapImage final : public Image {
 
   // This caches the PaintImage created with the last updated encoded data to
   // ensure re-use of generated decodes. This is cleared each time the encoded
-  // data is updated in DataChanged.
-  HashMap<DOMNodeId, PaintImage> cached_frames_;
+  // data is updated in DataChanged. PaintImages are heap-allocated since they
+  // are large and even a one-entry table has 8 slots.
+  HashMap<DOMNodeId, std::unique_ptr<PaintImage>> cached_frames_;
 
   // Whether or not we can play animation.
   mojom::blink::ImageAnimationPolicy animation_policy_ =
