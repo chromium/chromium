@@ -11,7 +11,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -42,6 +41,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -60,7 +60,8 @@ import java.lang.ref.WeakReference;
 /** Unit tests for {@link CompositorView}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CompositorViewUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private LayoutRenderHost mLayoutRenderHost;
     @Mock private CompositorSurfaceManager mCompositorSurfaceManager;
@@ -77,12 +78,6 @@ public class CompositorViewUnitTest {
     public void setUp() {
         when(mCompositorViewJni.init(any(), any(), any())).thenReturn(mNativeCompositorView);
         CompositorViewJni.setInstanceForTesting(mCompositorViewJni);
-        lenient().when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
-        lenient().when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(null));
-        lenient().when(mWindowAndroid.getInsetObserver()).thenReturn(mInsetObserver);
-        lenient()
-                .when(mInsetObserver.getLastRawWindowInsets())
-                .thenReturn(new WindowInsetsCompat.Builder().build());
 
         Context context =
                 new ContextThemeWrapper(
@@ -92,6 +87,13 @@ public class CompositorViewUnitTest {
         mCompositorView.setCompositorSurfaceManagerForTesting(mCompositorSurfaceManager);
         mCompositorView.initNativeCompositor(mWindowAndroid, mTabContentManager);
         mCompositorView.setRootView(new FrameLayout(context));
+    }
+
+    private void setUpForMeasure() {
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(null));
+        when(mWindowAndroid.getInsetObserver()).thenReturn(mInsetObserver);
+        when(mInsetObserver.getLastRawWindowInsets())
+                .thenReturn(new WindowInsetsCompat.Builder().build());
     }
 
     private void measure(int width, int height) {
@@ -126,6 +128,8 @@ public class CompositorViewUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
     public void testOnMeasure_shrinksWhenKeyboardHidden() {
+        setUpForMeasure();
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
         when(mKeyboardDelegate.isKeyboardObscuring(any())).thenReturn(false);
 
         // Warm-up measure because mPreviousWindowTop starts at -1.
@@ -147,6 +151,8 @@ public class CompositorViewUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
     public void testOnMeasure_retainsHeightWhileKeyboardShowing() {
+        setUpForMeasure();
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
         when(mKeyboardDelegate.isKeyboardObscuring(any())).thenReturn(false);
 
         // Warm-up measure.
@@ -174,7 +180,7 @@ public class CompositorViewUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.COMPOSITOR_VIEW_SHRINK_WHEN_KEYBOARD_HIDDEN)
     public void testOnMeasure_legacyRetainsHeightWhenFlagDisabled() {
-        when(mKeyboardDelegate.isKeyboardObscuring(any())).thenReturn(false);
+        setUpForMeasure();
 
         // Warm-up measure.
         measure(1080, 1704);
