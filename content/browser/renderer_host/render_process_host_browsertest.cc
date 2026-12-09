@@ -8,12 +8,14 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/process/process_metrics.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_split.h"
@@ -1439,6 +1441,37 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ConstructedButNotInitializedYet) {
   // Cleanup the resources acquired by the test.
   process->Cleanup();
 }
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// Hosts that are never launched (e.g. for tabs restored in the background)
+// shouldn't hold file descriptors for shared memory regions, otherwise
+// restoring a large session can exhaust RLIMIT_NOFILE. See
+// https://crbug.com/456521731.
+IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
+                       ConstructedButNotInitializedHoldsNoSharedMemoryFds) {
+  constexpr int kNumHosts = 50;
+  std::unique_ptr<base::ProcessMetrics> metrics =
+      base::ProcessMetrics::CreateCurrentProcessMetrics();
+  const int fd_count_before = metrics->GetOpenFdCount();
+  ASSERT_GE(fd_count_before, 0);
+
+  std::vector<RenderProcessHost*> processes;
+  for (int i = 0; i < kNumHosts; ++i) {
+    processes.push_back(
+        RenderProcessHostImpl::CreateRenderProcessHostForTesting(
+            ShellContentBrowserClient::Get()->browser_context(), nullptr));
+  }
+  const int fd_count_after = metrics->GetOpenFdCount();
+
+  // Allow some slack for file descriptors opened concurrently by other
+  // threads; each unlaunched host used to hold at least one.
+  EXPECT_LT(fd_count_after - fd_count_before, kNumHosts / 2);
+
+  for (RenderProcessHost* process : processes) {
+    process->Cleanup();
+  }
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
 // This test verifies that the process priority can be correctly set before

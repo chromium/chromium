@@ -1119,8 +1119,9 @@ class CONTENT_EXPORT RenderProcessHostImpl
   void InitializeChannelProxy();
 
   // Initializes shared memory regions between this host and its renderer.
-  // Called at the end of each call to InitializeChannelProxy() so the shared
-  // memory regions can be sent to the (new) renderer.
+  // Called from each call to Init(), after the channel is set up, so the shared
+  // memory regions can be sent to the (new) renderer. Not called for hosts that
+  // are never launched, so they don't hold the regions' file descriptors.
   void InitializeSharedMemoryRegionsOnceChannelIsUp();
 
   // Resets |channel_|, removing it from the attachment broker if necessary.
@@ -1685,7 +1686,8 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // A shared memory mapping of a std::atomic<TimeTicks> used to atomically
   // communicate the last time the hosted renderer was foregrounded. This is
   // preferable to IPC as it ensures the timing is visible immediately after
-  // recovering from a jank (e.g. important for metrics).
+  // recovering from a jank (e.g. important for metrics). Empty until the first
+  // Init(), or if creating the region failed.
   // TODO(pmonette): Update this to support all process priority levels.
   std::optional<base::AtomicSharedMemory<base::TimeTicks>>
       last_foreground_time_region_;
