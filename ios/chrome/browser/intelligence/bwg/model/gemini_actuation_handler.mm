@@ -565,8 +565,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _lastPromptedWebStateID = activeWebState
                                 ? activeWebState->GetUniqueIdentifier()
                                 : web::WebStateID();
-  // TODO(crbug.com/567037227): Answer pending clarification requests.
-  // TODO(crbug.com/567036739): Stop paused tasks before sending.
   completion([[GeminiChatMessageResponse alloc] initWithShouldConsume:NO]);
 }
 
@@ -680,8 +678,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       case GeminiYieldReason::kUnknownReason:
         // TODO(crbug.com/567096140): Interrupt and hand control to the user
         // once `ActorTask` supports takeover.
-        // TODO(crbug.com/567040651): Interrupt the task until the user resumes
-        // it.
         completionBlock(MakeUnsupportedYieldResponse());
         break;
       case GeminiYieldReason::kTaskComplete:
@@ -897,7 +893,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 // Asks the user `yieldAction.messageToUser` and answers with their typed
 // answer.
-// TODO(crbug.com/567097523): Offer `yieldAction.suggestedResponses`.
+// TODO(crbug.com/571143843): Offer `yieldAction.suggestedResponses`.
 - (void)handleClarificationYieldWithTaskID:(actor::ActorTaskId)taskID
                                yieldAction:(GeminiYieldAction*)yieldAction
                            completionBlock:(void (^)(GeminiActuationResponse*))

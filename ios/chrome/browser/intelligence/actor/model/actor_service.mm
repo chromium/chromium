@@ -199,7 +199,6 @@ void ActorService::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
   task_policy_subscriptions_.clear();
   [lifecycle_observers_ removeAllObservers];
-  // TODO(crbug.com/568342921): Gracefully cleanup tasks.
   active_tasks_.clear();
   pending_delete_tasks_.clear();
   profile_context_resolver_.reset();

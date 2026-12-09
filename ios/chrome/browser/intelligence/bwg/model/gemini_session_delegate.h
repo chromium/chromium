@@ -233,7 +233,7 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
 // set to NO, sends the message normally.
 // Intentionally optional so that the ios_internal bridge and implementations
 // can land independently.
-// TODO(crbug.com/567036317): Make required once the API is finalized.
+// TODO(crbug.com/501043031): Make required once the API is finalized.
 - (void)handleChatMessageRequest:(GeminiChatMessageRequest*)request
                       completion:(void (^)(GeminiChatMessageResponse* response))
                                      completion;

@@ -230,7 +230,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
 }
 
 - (void)disconnect {
-  // TODO(crbug.com/567035965): A pending intervention or suggestion selection
+  // TODO(crbug.com/594955533): A pending intervention or suggestion selection
   // is dropped without an answer, leaving the task in `kWaitingOnUser`.
   // Re-surface it once the store outlives the container.
   if (_actorService) {
@@ -449,7 +449,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
   [self appendQuestion:message];
   _clarificationCompletion = callback;
-  // TODO(crbug.com/567036896): Use a dedicated string for the button.
+  // TODO(crbug.com/573515833): Use a dedicated string for the button.
   ActuationInterventionAction* answerAction =
       [[ActuationInterventionAction alloc]
           initWithIdentifier:InterventionActionIdentifier::kAnswer
