@@ -734,8 +734,13 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
   UnserializeNodes();
 
   if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled() &&
-      !is_tagged_ && page_count_ > 1 && page_index == page_count_ - 1) {
-    RecordHeaderFooterRepetitionMetrics(tree_.root());
+      !is_tagged_ && page_index == page_count_ - 1) {
+    base::UmaHistogramCounts1000(
+        "Accessibility.PdfHeuristics.ImageCountPerDocument",
+        node_id_to_image_info_.size());
+    if (page_count_ > 1) {
+      RecordHeaderFooterRepetitionMetrics(tree_.root());
+    }
   }
 }
 

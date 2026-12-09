@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -1041,18 +1043,53 @@ ImageClassification ClassifyImage(
   return ImageClassification::kNormalImage;
 }
 
-// Records classification histograms for the images added to a non-OCR page's
-// tree.
+// Records image count, classification, and reading order histograms for the
+// images added to a non-OCR page's tree.
 void RecordHeuristicImageMetrics(
     base::span<const chrome_pdf::AccessibilityImageInfo> images,
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
     const gfx::RectF& page_bounds,
     const HeuristicPageProperties& page_properties) {
   CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  base::UmaHistogramCounts100("Accessibility.PdfHeuristics.ImageCountPerPage",
+                              images.size());
+  if (images.empty()) {
+    return;
+  }
+
+  // Images are read after all text on their page, so the share of body text
+  // below an image shows how far from its position it's read. Header and footer
+  // runs are left out since they sit above or below nearly every image, and so
+  // are runs with empty bounds, such as whitespace.
+  std::vector<float> body_run_center_ys;
+  body_run_center_ys.reserve(text_runs.size());
+  for (const auto& run : text_runs) {
+    if (!run.bounds.IsEmpty() &&
+        !IsInHeaderOrFooterMargin(run.bounds, page_properties)) {
+      body_run_center_ys.push_back(run.bounds.CenterPoint().y());
+    }
+  }
+  std::ranges::sort(body_run_center_ys);
   for (const auto& image : images) {
     base::UmaHistogramEnumeration(
         "Accessibility.PdfHeuristics.ImageClassification",
         ClassifyImage(image, text_runs, page_bounds, page_properties));
+    // Image bounds include the page's offset in the document, unlike text runs.
+    const gfx::RectF bounds = image.bounds - page_bounds.OffsetFromOrigin();
+    // Header and footer images and full-page backgrounds always have all or
+    // none of the text below them, which would skew the signal.
+    if (body_run_center_ys.empty() || CoversMostOfPage(bounds, page_bounds) ||
+        IsInHeaderOrFooterMargin(bounds, page_properties)) {
+      continue;
+    }
+    // Binary search for the first run below the image. Since the list is
+    // sorted, every run after it is also below the image.
+    const ptrdiff_t runs_below = std::distance(
+        std::ranges::upper_bound(body_run_center_ys, bounds.bottom()),
+        body_run_center_ys.end());
+    base::UmaHistogramPercentage(
+        "Accessibility.PdfHeuristics.ImageTextBelowPercentage",
+        base::ClampRound(100.0 * runs_below / body_run_center_ys.size()));
   }
 }
 

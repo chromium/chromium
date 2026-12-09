@@ -1042,6 +1042,18 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
     return doc_info;
   }
 
+  // Creates the tree for a PDF with `page_count` pages, without adding any
+  // pages.
+  void CreateTreeWithPageCount(uint32_t page_count, bool is_tagged) {
+    page_count_ = page_count;
+    CreatePdfAccessibilityTree();
+    std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info =
+        CreateAccessibilityDocInfo();
+    doc_info->is_tagged = is_tagged;
+    pdf_accessibility_tree_->SetAccessibilityDocInfo(std::move(doc_info));
+    pdf_accessibility_tree_->SetAccessibilityViewportInfo(viewport_info_);
+  }
+
   chrome_pdf::AccessibilityImageInfo CreateMockInaccessibleImage() {
     chrome_pdf::AccessibilityImageInfo image;
     image.alt_text = "";
@@ -12189,14 +12201,9 @@ INSTANTIATE_TEST_SUITE_P(All,
 class PdfAccessibilityTreeHeaderFooterRepetitionTest
     : public PdfAccessibilityTreeTest {
  protected:
-  // Creates the tree for an untagged PDF with `page_count` pages.
-  void CreateTree(uint32_t page_count) {
-    page_count_ = page_count;
+  void SetUp() override {
+    PdfAccessibilityTreeTest::SetUp();
     page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
-    CreatePdfAccessibilityTree();
-    pdf_accessibility_tree_->SetAccessibilityDocInfo(
-        CreateAccessibilityDocInfo());
-    pdf_accessibility_tree_->SetAccessibilityViewportInfo(viewport_info_);
   }
 
   // Adds a page with small `header` and `footer` text in the page margins.
@@ -12239,7 +12246,7 @@ TEST_F(PdfAccessibilityTreeHeaderFooterRepetitionTest, RecordsPerRole) {
       {chrome_pdf::features::kPdfTags});
 
   base::HistogramTester histogram_tester;
-  CreateTree(/*page_count=*/3u);
+  CreateTreeWithPageCount(/*page_count=*/3u, /*is_tagged=*/false);
   AddPage(0u, "Running Title", "Page 1 of 3");
   AddPage(1u, "Running Title", "Page 2 of 3");
   // No samples should be emitted until the final page arrives.
@@ -12274,7 +12281,7 @@ TEST_F(PdfAccessibilityTreeHeaderFooterRepetitionTest,
       {chrome_pdf::features::kPdfTags});
 
   base::HistogramTester histogram_tester;
-  CreateTree(/*page_count=*/1u);
+  CreateTreeWithPageCount(/*page_count=*/1u, /*is_tagged=*/false);
   AddPage(0u, "Running Title", "Page 1 of 1");
 
   // A header and footer are detected, but there is no other page to compare.
@@ -12302,7 +12309,7 @@ TEST_F(PdfAccessibilityTreeHeaderFooterRepetitionTest,
       {chrome_pdf::features::kPdfTags});
 
   base::HistogramTester histogram_tester;
-  CreateTree(/*page_count=*/3u);
+  CreateTreeWithPageCount(/*page_count=*/3u, /*is_tagged=*/false);
   // Headers have static digits and varying internal whitespace, while footers
   // cross a multi-digit boundary and include fullwidth Unicode digits ("１１").
   AddPage(0u, "Copyright 2026", "Page 9");
@@ -12340,10 +12347,34 @@ class PdfAccessibilityTreeHeuristicImageMetricsTest
                                               bounds, /*page_object_index=*/0);
   }
 
+  void AddImageOnlyPage(
+      uint32_t page_index,
+      const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
+    page_info_.page_index = page_index;
+    page_info_.bounds = gfx::Rect(0, page_index * 1000, 800, 1000);
+    page_info_.text_run_count = 0;
+    page_info_.char_count = 0;
+    page_objects_.images = images;
+    for (size_t i = 0; i < page_objects_.images.size(); ++i) {
+      page_objects_.images[i].text_run_index = 0;
+      page_objects_.images[i].page_object_index = i;
+    }
+    pdf_accessibility_tree_->SetAccessibilityPageInfo(
+        page_info_, /*text_runs=*/{}, /*chars=*/{}, page_objects_);
+    WaitForThreadTasks();
+  }
+
   void BuildSinglePage(
       const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
     BuildSinglePageWithStyledText(/*words=*/{}, /*text_bounds=*/{},
                                   /*styles=*/{}, images);
+  }
+
+  void BuildSinglePageWithText(
+      const std::vector<std::string>& words,
+      const std::vector<gfx::RectF>& text_bounds,
+      const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
+    BuildSinglePageWithStyledText(words, text_bounds, /*styles=*/{}, images);
   }
 
   void BuildSinglePageWithStyledText(
@@ -12370,10 +12401,16 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
       ::features::kPdfAccessibilityHeuristicEnhancements);
 
   base::HistogramTester histogram_tester;
-  BuildSinglePage({MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f))});
+  CreateTreeWithPageCount(/*page_count=*/2u, /*is_tagged=*/false);
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f))});
+  AddImageOnlyPage(1u, {MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f))});
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.ImageClassification", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageCountPerPage", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 0);
 }
 
 TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
@@ -12395,6 +12432,10 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
   histogram_tester.ExpectBucketCount(
       "Accessibility.PdfHeuristics.ImageClassification",
       ImageClassification::kNormalImage, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageCountPerPage", 2, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 2, 1);
 }
 
 TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
@@ -12498,9 +12539,8 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
   base::HistogramTester histogram_tester;
   // Whitespace runs have empty bounds, whose center (0, 0) is inside an image
   // at the page's top-left corner.
-  BuildSinglePageWithStyledText(
-      {" "}, {gfx::RectF()}, /*styles=*/{},
-      {MakeImage(gfx::RectF(0.0f, 0.0f, 200.0f, 150.0f))});
+  BuildSinglePageWithText({" "}, {gfx::RectF()},
+                          {MakeImage(gfx::RectF(0.0f, 0.0f, 200.0f, 150.0f))});
 
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.ImageClassification",
@@ -12513,8 +12553,8 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
   // are relative to the page.
   page_info_.bounds = gfx::Rect(5, 1003, 800, 1000);
   base::HistogramTester histogram_tester;
-  BuildSinglePageWithStyledText(
-      {"Text"}, {gfx::RectF(150.0f, 450.0f, 100.0f, 20.0f)}, /*styles=*/{},
+  BuildSinglePageWithText(
+      {"Text"}, {gfx::RectF(150.0f, 450.0f, 100.0f, 20.0f)},
       {
           // Under the text run.
           MakeImage(gfx::RectF(105.0f, 1403.0f, 200.0f, 120.0f)),
@@ -12535,6 +12575,159 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
   histogram_tester.ExpectBucketCount(
       "Accessibility.PdfHeuristics.ImageClassification",
       ImageClassification::kNormalImage, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       PageWithNoImagesRecordsZeroCount) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText({"Body text"},
+                          {gfx::RectF(50.0f, 200.0f, 200.0f, 20.0f)},
+                          /*images=*/{});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageCountPerPage", 0, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageClassification", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 0);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       RecordsTextBelowPercentage) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText(
+      {"Header", "Body 1", "Body 2", "Footer"},
+      {
+          // Excluded from body runs (in top 10% margin).
+          gfx::RectF(50.0f, 20.0f, 100.0f, 12.0f),
+          // Body run 1 (center y = 310).
+          gfx::RectF(50.0f, 300.0f, 200.0f, 20.0f),
+          // Body run 2 (center y = 510).
+          gfx::RectF(50.0f, 500.0f, 200.0f, 20.0f),
+          // Excluded from body runs (in bottom 10% margin).
+          gfx::RectF(50.0f, 950.0f, 100.0f, 12.0f),
+      },
+      {
+          // Above both body runs (bottom = 250) -> 100%.
+          MakeImage(gfx::RectF(50.0f, 150.0f, 100.0f, 100.0f)),
+          // Between body runs 1 and 2 (bottom = 450) -> 50%.
+          MakeImage(gfx::RectF(50.0f, 350.0f, 100.0f, 100.0f)),
+          // Below all body runs, above footer (bottom = 700) -> 0%.
+          MakeImage(gfx::RectF(50.0f, 600.0f, 100.0f, 100.0f)),
+      });
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 3);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 100, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 50, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 0, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       TextBelowPercentageIgnoresRunsWithEmptyBounds) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText(
+      {"Body", " "},
+      {
+          gfx::RectF(50.0f, 300.0f, 200.0f, 20.0f),
+          // Empty bounds inside the body, below the image.
+          gfx::RectF(50.0f, 600.0f, 0.0f, 0.0f),
+      },
+      // Below the only non-empty body run (bottom = 450) -> 0%.
+      {MakeImage(gfx::RectF(50.0f, 350.0f, 100.0f, 100.0f))});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 0, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       SkipsTextBelowPercentageWhenOnlyHeaderFooterRuns) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText(
+      {"Header", "Footer"},
+      {
+          gfx::RectF(50.0f, 20.0f, 100.0f, 12.0f),
+          gfx::RectF(50.0f, 950.0f, 100.0f, 12.0f),
+      },
+      {MakeImage(gfx::RectF(100.0f, 300.0f, 100.0f, 100.0f))});
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 0);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       SkipsTextBelowPercentageForMarginAndFullPageImages) {
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText(
+      {"Body 1", "Body 2"},
+      {
+          gfx::RectF(50.0f, 300.0f, 200.0f, 20.0f),
+          gfx::RectF(50.0f, 500.0f, 200.0f, 20.0f),
+      },
+      {
+          // Inside the top margin.
+          MakeImage(gfx::RectF(50.0f, 20.0f, 100.0f, 50.0f)),
+          // Inside the bottom margin.
+          MakeImage(gfx::RectF(50.0f, 920.0f, 100.0f, 50.0f)),
+          // Full-page background.
+          MakeImage(gfx::RectF(0.0f, 0.0f, 800.0f, 1000.0f)),
+          // Between body runs 1 and 2 (bottom = 450) -> 50%.
+          MakeImage(gfx::RectF(400.0f, 350.0f, 100.0f, 100.0f)),
+      });
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 50, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       RecordsTextBelowPercentageOnOffsetPage) {
+  // Image bounds include the page's offset in the document, but text run bounds
+  // are relative to the page.
+  page_info_.bounds = gfx::Rect(5, 1003, 800, 1000);
+  base::HistogramTester histogram_tester;
+  BuildSinglePageWithText(
+      {"Body 1", "Body 2"},
+      {
+          gfx::RectF(50.0f, 300.0f, 200.0f, 20.0f),
+          gfx::RectF(50.0f, 500.0f, 200.0f, 20.0f),
+      },
+      // Between body runs 1 and 2 (page-relative bottom = 450) -> 50%.
+      {MakeImage(gfx::RectF(405.0f, 1353.0f, 100.0f, 100.0f))});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageTextBelowPercentage", 50, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       RecordsImageCountPerDocumentOnLastPage) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/3u, /*is_tagged=*/false);
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f))});
+  AddImageOnlyPage(1u, {MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f)),
+                        MakeImage(gfx::RectF(250.0f, 200.0f, 100.0f, 80.0f))});
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 0);
+
+  AddImageOnlyPage(2u, /*images=*/{});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 3, 1);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       SkipsDocumentImageMetricsForTaggedPdf) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/2u, /*is_tagged=*/true);
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(50.0f, 20.0f, 100.0f, 40.0f))});
+  AddImageOnlyPage(1u, {MakeImage(gfx::RectF(50.0f, 20.0f, 100.0f, 40.0f))});
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageCountPerDocument", 0);
 }
 
 class PdfAccessibilityTreeStructuredModeTest
