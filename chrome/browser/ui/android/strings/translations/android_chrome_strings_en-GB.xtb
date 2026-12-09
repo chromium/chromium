@@ -462,7 +462,6 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="2789486458103222910">OK</translation>
 <translation id="2791129728587938169">{NUM_PASSWORDS,plural, =1{Chrome found a reused password that you could improve}other{Chrome found # reused passwords that you could improve}}</translation>
 <translation id="2794551654724114396">Turn on notifications for useful tips to help you get the best of Chrome</translation>
-<translation id="2798977804328097977">Seamlessly continue on any device</translation>
 <translation id="2805210243313393104">Get your bookmarks and more on all your devices</translation>
 <translation id="2820047235535485532">You can choose what data to save in your Google Account, <ph name="ACCOUNT_EMAIL" />.\nYou can also view and manage these items in your bookmarks, reading list or password manager.</translation>
 <translation id="2826576843404243001">For sites that don't support secure connections, get warned before visiting the site. You can't change this setting because you have Advanced Protection enabled.</translation>
@@ -516,7 +515,6 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="2977350910003566746">Sorting by last opened</translation>
 <translation id="297771753501244313">Sort by last opened</translation>
 <translation id="2979639724566107830">Open in new window</translation>
-<translation id="2980545254049127870">Easily open links from messages, documents and other apps</translation>
 <translation id="2983398917942897288">Inactive (<ph name="ITEM_COUNT" />)</translation>
 <translation id="2983835398644161987">Exit Picture in Picture</translation>
 <translation id="2984978667043170458">Include surrounding text in Google searches</translation>
@@ -807,7 +805,6 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="4150837143272125910">An update has been downloaded</translation>
 <translation id="4150903149492129817">Preview Chrome's new look, built for convenience</translation>
 <translation id="4162867837470729563">List of sharing options at full height.</translation>
-<translation id="4164642020717536140">Fast and secure web browsing</translation>
 <translation id="4165077084524712774">More tools</translation>
 <translation id="4169156312706405526">Attach files from Drive</translation>
 <translation id="4170577491341606575">Getting your stuff\u2026</translation>
@@ -2138,7 +2135,6 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="9015111999662965458">To make sure that this device can be used safely, your organisation may need to see information about its operating system, browser, settings and what software is installed on the device</translation>
 <translation id="9019199799064251516">Continue without a car profile lock?</translation>
 <translation id="9022774213089566801">Frequently visited</translation>
-<translation id="9024318700713112071">Set Chrome as your default</translation>
 <translation id="9027728231343310283">Undo <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Move to\u2026</translation>
 <translation id="9038316201889095704">Find in page is disabled while there are unsaved changes.</translation>

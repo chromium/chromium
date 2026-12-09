@@ -462,7 +462,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="2789486458103222910">OK</translation>
 <translation id="2791129728587938169">{NUM_PASSWORDS,plural, =1{改善できる使い回しのパスワードが 1 個あります}other{改善できる使い回しのパスワードが # 個あります}}</translation>
 <translation id="2794551654724114396">Chrome を最大限に活用するためのヒントを受け取るには、通知をオンにしてください</translation>
-<translation id="2798977804328097977">複数のデバイスでシームレスに作業を引き継げる</translation>
 <translation id="2805210243313393104">すべてのデバイスで同じブックマークやその他の設定を使用できます</translation>
 <translation id="2820047235535485532">Google アカウント（<ph name="ACCOUNT_EMAIL" />）に保存するデータを選択できます。\nこれらのデータは、ブックマーク、リーディング リスト、パスワード マネージャーで表示、管理することもできます。</translation>
 <translation id="2826576843404243001">サイトで安全な接続がサポートされていない場合は、サイトにアクセスする前に警告が表示されます。高度な保護機能が有効になっているため、この設定は変更できません。</translation>
@@ -516,7 +515,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="2977350910003566746">最終閲覧日で並べ替え</translation>
 <translation id="297771753501244313">最後に開いた日付で並べ替え</translation>
 <translation id="2979639724566107830">新しいウィンドウで開く</translation>
-<translation id="2980545254049127870">メッセージ、ドキュメント、他のアプリから簡単にリンクを開ける</translation>
 <translation id="2983398917942897288">非アクティブ（<ph name="ITEM_COUNT" />）</translation>
 <translation id="2983835398644161987">ピクチャー イン ピクチャーを終了</translation>
 <translation id="2984978667043170458">Google 検索に周辺のテキストを含める</translation>
@@ -807,7 +805,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4150837143272125910">アップデートがダウンロードされました</translation>
 <translation id="4150903149492129817">より便利になった Chrome の新しいデザインをお試しください</translation>
 <translation id="4162867837470729563">共有オプションのリストが画面全体に表示されています。</translation>
-<translation id="4164642020717536140">高速で安全なウェブ ブラウジング</translation>
 <translation id="4165077084524712774">その他のツール</translation>
 <translation id="4169156312706405526">ドライブからファイルを添付</translation>
 <translation id="4170577491341606575">データを取得しています\u2026</translation>
@@ -1569,6 +1566,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6944854424004126054">ウィンドウを元のサイズに戻す</translation>
 <translation id="6945221475159498467">選択</translation>
 <translation id="6955535239952325894">この設定は管理対象のブラウザでは無効です</translation>
+<translation id="6958021969402497717">組織がアカウントの追加を許可していません</translation>
 <translation id="6963766334940102469">ブックマークを削除</translation>
 <translation id="6964300328304469089"><ph name="NAME" />、<ph name="EMAIL" /> が現在選択されています。アカウントを選択してください。</translation>
 <translation id="696447261358045621">シークレット モードを終了</translation>
@@ -2138,7 +2136,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="9015111999662965458">デバイスを安全に使用できるようにするため、組織で必要に応じてオペレーティング システム、ブラウザ、設定、デバイスにインストールされているソフトウェアに関する情報を確認する場合があります。</translation>
 <translation id="9019199799064251516">車のプロフィールをロックせずに続行しますか？</translation>
 <translation id="9022774213089566801">よく使用するサイト</translation>
-<translation id="9024318700713112071">Chrome をデフォルトにする</translation>
 <translation id="9027728231343310283"><ph name="SITE" /> を取消</translation>
 <translation id="9035378196785279980">\u2026 に移動</translation>
 <translation id="9038316201889095704">保存されていない変更があるため、ページ内検索は無効になっています。</translation>

@@ -6625,6 +6625,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8226222018808695353">Kielletty</translation>
 <translation id="8227119283605456246">Liitä tiedosto</translation>
 <translation id="8227793900613581774">Aseta suojausavain ja kosketa sitä, niin voit ottaa sen käyttöön täällä: <ph name="APP_NAME" /></translation>
+<translation id="8228175756124063692">Piilota tämä ehdotus</translation>
 <translation id="8228783756378591900">Tarkistetaan, onko dokumentti organisaatiosi tietosuojakäytäntöjen mukainen…</translation>
 <translation id="8230134520748321204">Tallennetaanko salasanat: <ph name="ORIGIN" />?</translation>
 <translation id="8230326817897075865">Poista <ph name="CREDENTIAL_TYPE" /></translation>

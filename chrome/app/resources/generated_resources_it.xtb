@@ -6611,6 +6611,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8226222018808695353">Vietato</translation>
 <translation id="8227119283605456246">Allega file</translation>
 <translation id="8227793900613581774">Inserisci e tocca il token di sicurezza per configurarlo per <ph name="APP_NAME" /></translation>
+<translation id="8228175756124063692">Nascondi questo suggerimento</translation>
 <translation id="8228783756378591900">Controllo della conformità di questo documento alle norme di sicurezza della tua organizzazione in corso…</translation>
 <translation id="8230134520748321204">Salvare la password per <ph name="ORIGIN" />?</translation>
 <translation id="8230326817897075865">Elimina <ph name="CREDENTIAL_TYPE" /></translation>

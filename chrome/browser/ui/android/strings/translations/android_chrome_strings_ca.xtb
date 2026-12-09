@@ -462,7 +462,6 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="2789486458103222910">D'acord</translation>
 <translation id="2791129728587938169">{NUM_PASSWORDS,plural, =1{Chrome ha trobat una contrasenya reutilitzada que podries millorar}other{Chrome ha trobat # contrasenyes reutilitzades que podries millorar}}</translation>
 <translation id="2794551654724114396">Activa les notificacions per rebre consells útils que t'ajudaran a treure el màxim profit de Chrome</translation>
-<translation id="2798977804328097977">Continua sense problemes en qualsevol dispositiu</translation>
 <translation id="2805210243313393104">Accedeix a les teves adreces d'interès i altres dades en tots els dispositius</translation>
 <translation id="2820047235535485532">Pots triar quines dades es desen al teu Compte de Google, <ph name="ACCOUNT_EMAIL" />.\nTambé pots veure i gestionar aquests elements a les adreces d'interès, a la llista de lectura o al gestor de contrasenyes.</translation>
 <translation id="2826576843404243001">Per als llocs web que no admeten connexions segures, reps un advertiment abans de visitar-los. No pots canviar aquesta opció de configuració perquè tens activada la Protecció avançada.</translation>
@@ -516,7 +515,6 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="2977350910003566746">S'ordena per última obertura</translation>
 <translation id="297771753501244313">Ordena per última obertura</translation>
 <translation id="2979639724566107830">Obre-ho en una finestra nova</translation>
-<translation id="2980545254049127870">Obre fàcilment enllaços de missatges, documents i altres aplicacions</translation>
 <translation id="2983398917942897288">Inactives (<ph name="ITEM_COUNT" />)</translation>
 <translation id="2983835398644161987">Surt del mode de pantalla en pantalla</translation>
 <translation id="2984978667043170458">Inclou el text del voltant a les cerques de Google</translation>
@@ -807,7 +805,6 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="4150837143272125910">S'ha baixat una actualització</translation>
 <translation id="4150903149492129817">Previsualitza el nou aspecte de Chrome, dissenyat per a la teva comoditat</translation>
 <translation id="4162867837470729563">Llista d'opcions de compartició a alçada completa.</translation>
-<translation id="4164642020717536140">Navegació web ràpida i segura</translation>
 <translation id="4165077084524712774">Més eines</translation>
 <translation id="4169156312706405526">Adjunta fitxers de Drive</translation>
 <translation id="4170577491341606575">S'estan obtenint les teves coses\u2026</translation>
@@ -2139,7 +2136,6 @@ Per canviar aquesta opció de configuració, <ph name="BEGIN_LINK" />suprimeix l
 <translation id="9015111999662965458">Per assegurar-se que aquest dispositiu es pot utilitzar de manera segura, és possible que la teva organització necessiti veure informació sobre el sistema operatiu, el navegador, la configuració i el programari que hi ha instal·lat al dispositiu</translation>
 <translation id="9019199799064251516">Vols continuar sense un bloqueig de perfil del cotxe?</translation>
 <translation id="9022774213089566801">Visitats amb freqüència</translation>
-<translation id="9024318700713112071">Defineix Chrome com a navegador predeterminat</translation>
 <translation id="9027728231343310283">Desfés <ph name="SITE" /></translation>
 <translation id="9035378196785279980">Mou a\u2026</translation>
 <translation id="9038316201889095704">La funció Cerca a la pàgina està desactivada mentre hi hagi canvis no desats.</translation>

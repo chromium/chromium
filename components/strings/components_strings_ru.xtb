@@ -2910,6 +2910,7 @@
 <translation id="5841007907672481419">Источник: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Этот язык пока не поддерживается.
     <ph name="BEGIN_LINK" />Подробнее…<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Ваша организация отслеживает сетевой трафик.</translation>
 <translation id="5848445080378515710">После проверки заказа войдите в аккаунт <ph name="BNPL_ISSUER_NAME" /> или создайте его. Этот аккаунт будет автоматически связан с Google Кошельком.</translation>
 <translation id="5848916806551637625">Аккаунт Pix будет связан с <ph name="ACCOUNT_EMAIL" />. Чтобы отключить распознавание кода Pix, перейдите в <ph name="BEGIN_LINK1" />настройки Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Список вкладок</translation>
@@ -3338,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Два отверстия слева</translation>
 <translation id="6550245281449521513">Блокировка мыши запрещена</translation>
+<translation id="6550289909915742225">Предложения и бонусы</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, новый атрибут</translation>
 <translation id="6552244083450538912">Информация о ваших действиях может быть видна сайтам, которые вы посещаете, системному администратору в учебном заведении или на работе, а также вашему интернет-провайдеру.</translation>
 <translation id="6552566579578780089">Способы оплаты</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">встроенный контент</translation>
 <translation id="8757526089434340176">Доступно специальное предложение Google Pay</translation>
+<translation id="8757610766390556726">Заполнять предложения и карты лояльности</translation>
 <translation id="8758529215314160755">Вы можете изменить имя <ph name="BEGIN_LINK" />в аккаунте Google<ph name="END_LINK" /> <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Срок действия карты истек.</translation>
 <translation id="87601671197631245">Настройки безопасности этого сайта устарели. Злоумышленники могут получить доступ к вашим данным (например, паролям, сообщениям и номерам банковских карт) при их отправке на этот сайт.</translation>

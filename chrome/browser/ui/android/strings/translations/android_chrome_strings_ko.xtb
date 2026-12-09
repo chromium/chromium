@@ -462,7 +462,6 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="2789486458103222910">확인</translation>
 <translation id="2791129728587938169">{NUM_PASSWORDS,plural, =1{Chrome에서 개선이 가능한 재사용된 비밀번호를 찾았습니다.}other{Chrome에서 개선이 가능한 재사용된 비밀번호 #개를 찾았습니다.}}</translation>
 <translation id="2794551654724114396">알림을 사용 설정하여 Chrome을 최대한 활용하는 데 도움이 되는 유용한 팁을 받아 보세요.</translation>
-<translation id="2798977804328097977">모든 기기에서 원활하게 계속 사용하세요</translation>
 <translation id="2805210243313393104">모든 기기에 북마크 등을 가져오세요</translation>
 <translation id="2820047235535485532">Google 계정(<ph name="ACCOUNT_EMAIL" />)에 저장할 데이터를 선택할 수 있습니다.\n북마크, 읽기 목록 또는 비밀번호 관리자에서 이러한 항목을 보고 관리할 수도 있습니다.</translation>
 <translation id="2826576843404243001">보안 연결을 지원하지 않는 사이트의 경우, 사이트를 방문하기 전에 경고를 표시합니다. 고급 보호가 사용 설정되어 있으므로 이 설정을 변경할 수 없습니다.</translation>
@@ -516,7 +515,6 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="2977350910003566746">마지막으로 연 시간순으로 정렬</translation>
 <translation id="297771753501244313">최근 연 날짜순으로 정렬</translation>
 <translation id="2979639724566107830">새 창에서 열기</translation>
-<translation id="2980545254049127870">메시지, 문서, 기타 앱에서 링크를 간편하게 여세요</translation>
 <translation id="2983398917942897288">비활성(<ph name="ITEM_COUNT" />)</translation>
 <translation id="2983835398644161987">PIP 모드 종료</translation>
 <translation id="2984978667043170458">Google 검색어에 주변 텍스트 포함</translation>
@@ -807,7 +805,6 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="4150837143272125910">업데이트가 다운로드되었습니다</translation>
 <translation id="4150903149492129817">편의성을 위해 설계된 Chrome의 새로운 디자인을 미리 확인해 보세요</translation>
 <translation id="4162867837470729563">공유 옵션 목록이 전체 높이로 열렸습니다.</translation>
-<translation id="4164642020717536140">빠르고 안전하게 웹을 탐색하세요</translation>
 <translation id="4165077084524712774">도구 더보기</translation>
 <translation id="4169156312706405526">Drive에서 파일 첨부</translation>
 <translation id="4170577491341606575">데이터를 가져오는 중\u2026</translation>
@@ -1568,6 +1565,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="6944854424004126054">복원 창</translation>
 <translation id="6945221475159498467">선택</translation>
 <translation id="6955535239952325894">관리 브라우저에서 설정이 사용 중지됨</translation>
+<translation id="6958021969402497717">조직에서 추가 계정을 허용하지 않습니다.</translation>
 <translation id="6963766334940102469">북마크 삭제</translation>
 <translation id="6964300328304469089">현재 <ph name="NAME" />님(<ph name="EMAIL" />)이 선택되었습니다. 계정을 선택하세요.</translation>
 <translation id="696447261358045621">시크릿 모드 종료</translation>
@@ -2137,7 +2135,6 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="9015111999662965458">기기를 안전하게 사용하기 위해 조직에서 운영체제, 브라우저, 설정, 기기에 설치된 소프트웨어에 관한 정보를 확인해야 할 수 있습니다.</translation>
 <translation id="9019199799064251516">자동차 프로필 잠금 없이 계속하시겠습니까?</translation>
 <translation id="9022774213089566801">자주 방문한 웹사이트</translation>
-<translation id="9024318700713112071">Chrome을 기본 브라우저로 설정</translation>
 <translation id="9027728231343310283"><ph name="SITE" /> 실행취소</translation>
 <translation id="9035378196785279980">다음으로 이동\u2026</translation>
 <translation id="9038316201889095704">저장되지 않은 변경사항이 있는 동안에는 페이지에서 찾기 기능이 사용 중지됩니다.</translation>

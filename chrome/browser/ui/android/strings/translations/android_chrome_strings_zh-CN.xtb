@@ -462,7 +462,6 @@
 <translation id="2789486458103222910">确定</translation>
 <translation id="2791129728587938169">{NUM_PASSWORDS,plural, =1{Chrome 发现了 1 个重复使用的密码，建议您改进}other{Chrome 发现了 # 个重复使用的密码，建议您改进}}</translation>
 <translation id="2794551654724114396">开启通知，获取实用提示，尽享 Chrome 的出色功能</translation>
-<translation id="2798977804328097977">跨设备无缝衔接</translation>
 <translation id="2805210243313393104">在您的所有设备上获取书签等信息</translation>
 <translation id="2820047235535485532">您可以选择要将哪些数据保存到您的 Google 账号 <ph name="ACCOUNT_EMAIL" /> 中。\n您也可在书签、阅读清单或密码管理工具中查看和管理这些内容。</translation>
 <translation id="2826576843404243001">在您访问不支持安全连接的网站前，系统会发出警告。您无法更改此设置，因为您已启用“高级保护”。</translation>
@@ -516,7 +515,6 @@
 <translation id="2977350910003566746">按上次打开时间排序</translation>
 <translation id="297771753501244313">按上次打开时间排序</translation>
 <translation id="2979639724566107830">在新窗口中打开</translation>
-<translation id="2980545254049127870">轻松打开消息、文档和其他应用中的链接</translation>
 <translation id="2983398917942897288">非活跃（<ph name="ITEM_COUNT" /> 个）</translation>
 <translation id="2983835398644161987">退出“画中画”模式</translation>
 <translation id="2984978667043170458">将上下文内容纳入到 Google 搜索查询中</translation>
@@ -807,7 +805,6 @@
 <translation id="4150837143272125910">已下载一项更新</translation>
 <translation id="4150903149492129817">抢先体验 Chrome 全新外观，让操作更顺手</translation>
 <translation id="4162867837470729563">分享选项列表已全屏打开。</translation>
-<translation id="4164642020717536140">快速且安全的网页浏览体验</translation>
 <translation id="4165077084524712774">更多工具</translation>
 <translation id="4169156312706405526">附加云端硬盘中的文件</translation>
 <translation id="4170577491341606575">正在获取您的数据\u2026</translation>
@@ -2135,7 +2132,6 @@
 <translation id="9015111999662965458">为确保您可以安全地使用此设备，您的组织可能需要查看与设备操作系统、浏览器、设置以及设备上安装的软件相关的信息</translation>
 <translation id="9019199799064251516">不设置车载设备个人资料锁定就继续吗？</translation>
 <translation id="9022774213089566801">经常访问</translation>
-<translation id="9024318700713112071">将 Chrome 设为默认浏览器</translation>
 <translation id="9027728231343310283">重新授权 <ph name="SITE" /></translation>
 <translation id="9035378196785279980">移至\u2026</translation>
 <translation id="9038316201889095704">存在未保存的更改时，无法使用“在当前页面中查找”。</translation>

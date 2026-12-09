@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">Задать вопрос по теме "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google Менеджер паролей (веб-версия)</translation>
 <translation id="1097016918605049747">Не удалось перевести страницу</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Поделиться}=1{Поделиться (1)}one{Поделиться (#)}few{Поделиться (#)}many{Поделиться (#)}other{Поделиться (#)}}</translation>
 <translation id="1099962274138857708">Изображение скопировано с устройства "<ph name="DEVICE_NAME" />"</translation>
 <translation id="1100040363679327583">Проверьте задачу. Задайте вопрос Gemini</translation>
 <translation id="1100504063505580045">Текущий значок</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">Запустить приложение</translation>
 <translation id="1241066500170667906">Выбрать статус эксперимента "<ph name="EXPERIMENT_NAME" />"</translation>
 <translation id="1241968867980182121">Закрыть верхнюю вкладку</translation>
+<translation id="1242021766834951264">Поделиться вкладками с Gemini</translation>
 <translation id="1242044645101871359">Повторите вход</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> предлагает сбросить настройки</translation>
 <translation id="1243314992276662751">Загрузить</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">Не удалось настроить принтер</translation>
 <translation id="1398853756734560583">Развернуть</translation>
 <translation id="1402426911829176748">Подключение…</translation>
+<translation id="1404030265605479999">Gemini видит только выбранные вкладки</translation>
 <translation id="1405779994569073824">Произошел сбой</translation>
 <translation id="1407135791313364759">Открыть все</translation>
 <translation id="1407970155431887387">Нажмите, чтобы открыть диалоговое окно, в котором можно изменить параметры поисковой системы "<ph name="SEARCH_ENGINE_NAME" />"</translation>
@@ -550,6 +553,7 @@
 <translation id="1601560923496285236">Применить</translation>
 <translation id="1603116295689434284">Системная информация Chrome</translation>
 <translation id="1603914832182249871">(инкогнито)</translation>
+<translation id="1604656450599422676">Неподходящее аудио</translation>
 <translation id="1605744057217831567">Посмотреть все разрешения и данные сайтов</translation>
 <translation id="1606379448341930963">Чтобы продолжить с того места, где вы остановились, войдите в один и тот же аккаунт на обоих устройствах.</translation>
 <translation id="1606566847233779212">Удалить отдельные сайты, которые вы добавили?</translation>
@@ -1590,6 +1594,7 @@
 <translation id="2744221223678373668">Общедоступные</translation>
 <translation id="2744919074068076548">Открыть параллельный просмотр</translation>
 <translation id="2745080116229976798">Квалифицированное подчинение Microsoft</translation>
+<translation id="2747970947836470432">Поделиться вкладками с сайтом <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Проверять грамматику и правописание</translation>
 <translation id="2750602041558385535">Скачивание непроверенного файла заблокировано.</translation>
 <translation id="2751320815618312249">и ещё <ph name="NUM" /></translation>
@@ -2028,6 +2033,7 @@
 <translation id="3209703592917353472">Для обеспечения правильной работы сайты могут сохранять информацию о ваших действиях на них. Например, это делается, чтобы вам не приходилось вновь входить в аккаунт или повторно добавлять товары в корзину. Часто такая информация временно хранится на вашем устройстве.</translation>
 <translation id="3210736980143419785">Не удалось завершить скачивание</translation>
 <translation id="321084946921799184">Желтый с белым</translation>
+<translation id="3212691651066766046">Наведите указатель на вкладку или выберите ее, чтобы посмотреть</translation>
 <translation id="321367297115597343">Добавьте закладку в эту папку.</translation>
 <translation id="3213681682237645841">Скачивание голосов (<ph name="LANGUAGE" />)</translation>
 <translation id="3217843140356091325">Создать ярлык?</translation>
@@ -2905,6 +2911,7 @@
 <translation id="4120817667028078560">Слишком длинный путь</translation>
 <translation id="4124823734405044952">Настройки электронного ключа сброшены.</translation>
 <translation id="4124935795427217608">Единорог</translation>
+<translation id="4125194502694636697">Сайт видит только выбранные вкладки</translation>
 <translation id="412730574613779332">Супергерой</translation>
 <translation id="4130199216115862831">Журнал устройства</translation>
 <translation id="4130948219446157616">Закрыть нижнюю вкладку</translation>
@@ -4596,6 +4603,7 @@
 <translation id="6027945736510816438">Вам нужен сайт <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Добавить отпечаток пальца</translation>
 <translation id="6032715498678347852">Чтобы предоставить расширению доступ к сайту, нажмите на него</translation>
+<translation id="6034356080386006056">Другие окна</translation>
 <translation id="6037727536002947990">Национальный парк Зайон</translation>
 <translation id="6038929619733116134">Блокировать, если сайт показывает навязчивую или вводящую в заблуждение рекламу.</translation>
 <translation id="6040143037577758943">Закрыть</translation>
@@ -4663,6 +4671,7 @@
 <translation id="611080676871930948">Отправить отзыв о режиме чтения</translation>
 <translation id="611445235536308485">Задача без названия</translation>
 <translation id="6119008366402292080">Нет доступных принтеров</translation>
+<translation id="6120683816534325867">Прокрутить вкладки назад</translation>
 <translation id="6121773125605585883">Показать пароль для имени пользователя <ph name="USERNAME" /> на сайте <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">Адрес эл. почты (необязательно):</translation>
 <translation id="6122095009389448667">Не открывать этому сайту доступ к буферу обмена</translation>
@@ -5048,6 +5057,7 @@
 <translation id="6543442716664192638">Создать профиль?</translation>
 <translation id="654871471440386944">Включить режим активного курсора?</translation>
 <translation id="6549689063733911810">Недавние</translation>
+<translation id="6550289909915742225">Предложения и бонусы</translation>
 <translation id="6550675742724504774">Параметры</translation>
 <translation id="6550790536557204077">Вашим <ph name="BEGIN_LINK" />профилем управляет<ph name="END_LINK" /> <ph name="MANAGER" />.</translation>
 <translation id="6550891580932862748">Не защищает вас от опасных сайтов, расширений и скачиваемых файлов. Этот вариант не повлияет на настройки Безопасного просмотра в других продуктах Google.</translation>
@@ -5389,6 +5399,7 @@
 <translation id="6874986444867497677">Не удалось завершить установку. Повторите попытку или закройте это окно.</translation>
 <translation id="6876155724392614295">Велосипед</translation>
 <translation id="6876469544038980967">Бесполезно</translation>
+<translation id="6877400790008150835">Подходящее аудио</translation>
 <translation id="6878422606530379992">Использование датчиков разрешено</translation>
 <translation id="6878862640969460273">Горизонтально</translation>
 <translation id="6880587130513028875">Показ изображений запрещен для этой страниц.</translation>
@@ -5666,6 +5677,7 @@
 <translation id="718427252411067142">Чтобы другие люди не могли использовать ваш пароль, измените его в приложении.</translation>
 <translation id="718512729823942418">Микрофон не найден</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> не может открыть эту папку, поскольку она содержит системные файлы.</translation>
+<translation id="7186467208993616698">Прокрутить вкладки вперед</translation>
 <translation id="7186568385131859684">Выберите, как история браузера будет использоваться с другими вашими данными в сервисах Google</translation>
 <translation id="7186903260115204164">С помощью нового инструмента "Рисование" можно рисовать от руки, добавлять подписи и пометки.</translation>
 <translation id="7186935534137027449">Команда приложения</translation>
@@ -5677,6 +5689,7 @@
 <translation id="7191063546666816478">Некоторые поддерживаемые ссылки будут по-прежнему открываться в приложениях "<ph name="APP_NAME" />", "<ph name="APP_NAME_2" />", "<ph name="APP_NAME_3" />" и ещё в нескольких сервисах (<ph name="NUMBER_OF_OTHER_APPS" />).</translation>
 <translation id="7191631508323321927">Коридор</translation>
 <translation id="7191632649590906354">Теперь участники семейной группы могут использовать ваше имя пользователя и пароль в Google Менеджере паролей. Попросите их выполнить вход на сайте <ph name="WEBSITE" />.</translation>
+<translation id="7193316103691252734">Нет подходящих вкладок.</translation>
 <translation id="7193374945610105795">Для сайта <ph name="ORIGIN" /> нет сохраненных паролей</translation>
 <translation id="7193887851827841439">Сохраните кадр видео с помощью элементов управления мультимедиа.</translation>
 <translation id="7194343495483122559">Развернуть вкладки</translation>
@@ -6061,6 +6074,7 @@
 <translation id="7612989789287281429">Вход в аккаунт…</translation>
 <translation id="76131528886466333">Установите расширение "Google Поиск для Microsoft Edge"</translation>
 <translation id="7613308212159091597">Выбрана группа "<ph name="GROUP_LABEL" />"</translation>
+<translation id="7615983329033515783">Нет доступных открытых вкладок</translation>
 <translation id="7616964248951412133">С помощью этой функции сайты захватывают ввод, выполняемый с помощью мыши, и управляют им, например в играх или на удаленном рабочем столе.</translation>
 <translation id="7617648809369507487">Использовать режим важных уведомлений</translation>
 <translation id="7620049858153799769">Наши специалисты могут просматривать информацию о вкладках, которыми вы поделились, чтобы улучшать Gemini.</translation>
@@ -6621,6 +6635,7 @@
 <translation id="8226222018808695353">Запрещено</translation>
 <translation id="8227119283605456246">Прикрепить файл</translation>
 <translation id="8227793900613581774">Чтобы настроить электронный ключ для <ph name="APP_NAME" />, вставьте его и нажмите кнопку на нем.</translation>
+<translation id="8228175756124063692">Скрыть эту подсказку</translation>
 <translation id="8228783756378591900">Проверка документа на соответствие правилам безопасности вашей организации…</translation>
 <translation id="8230134520748321204">Сохранить пароль для <ph name="ORIGIN" />?</translation>
 <translation id="8230326817897075865">Удалить <ph name="CREDENTIAL_TYPE" /></translation>

@@ -96,6 +96,27 @@ Si la inhabilitas, no se permitirá la función de autocorrección en el teclado
       Si configuras esta política, el usuario no podrá cambiarla ni anularla.</translation>
 <translation id="1053981429146436598">Un grupo de políticas relacionadas con la configuración de solicitudes de red privada.  Consulta https://wicg.github.io/private-network-access/.</translation>
 <translation id="1055159224864957792">Contraseña local</translation>
+<translation id="1055940369648449713">Una lista de orígenes de apps de cliente de escritorio remoto que pueden ejecutar solicitudes a la API
+de WebAuthn que se originan a partir de una sesión de navegación en un host remoto.
+
+Cualquier origen configurado en esta política puede realizar solicitudes de WebAuthn para IDs de entidades de confianza (IDs de RP) que normalmente no se pueden reclamar.
+
+Solo se permiten orígenes HTTPS válidos. No se admiten comodines.
+Se ignoran las entradas no válidas.
+
+Si no se establece esta política o se establece como una lista vacía, no se permite que ningún origen realice estas solicitudes.
+
+En <ph name="MS_WIN_NAME" />,
+<ph name="MAC_OS_NAME" />, <ph name="LINUX_OS_NAME" /> y
+<ph name="ANDROID_NAME" />, se ignora esta política si se establece con
+una cuenta administrada que no está afiliada.
+
+En <ph name="PRODUCT_OS_NAME" />, esta política
+solo se aplica a los usuarios afiliados y en las sesiones de kiosco.
+
+En <ph name="MS_WIN_NAME" />, esta política solo está disponible en instancias que están vinculadas a un dominio de <ph name="MS_AD_NAME" />, vinculadas a <ph name="MS_AAD_NAME" /> o inscritas en <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+En <ph name="MAC_OS_NAME" />, esta política solo está disponible en instancias administradas con MDM, vinculadas a un dominio a través de MCX o inscritas en <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="1059069692400941670">Inhabilitar la importación del motor de búsqueda predeterminado en la primera ejecución</translation>
 <translation id="1060020040574767394">Configurar los parámetros de la marca de agua personalizada</translation>
 <translation id="1062011392452772310">Habilita la atestación remota para el dispositivo.</translation>
@@ -350,6 +371,11 @@ Sin embargo, los patrones de coincidencia de orígenes para esta política no pu
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" />.</translation>
+<translation id="1233881218673732153">Si se establece la política como verdadera o no se establece, los usuarios, las apps y las extensiones que cuentan con los permisos correspondientes pueden acceder al modo de pantalla completa (en el cual solo aparece el contenido web).
+
+      Si se establece como falsa, los usuarios, las apps y las extensiones no pueden acceder al modo de pantalla completa.
+
+      En Android, esta política controla el contenido web en pantalla completa (como la API de Fullscreen y la reproducción de video en pantalla completa) y no afecta el modo envolvente de las apps web instaladas (WebAPK/PWA que usan el modo de visualización en pantalla completa) ni las Actividades web de confianza (TWA).</translation>
 <translation id="1238071290662886238">Controla el relanzamiento automático en segundo plano cuando se cierran todas las ventanas del navegador</translation>
 <translation id="1238150413700645698">Contenido protegido</translation>
 <translation id="1238868319430505522">Configurar el flujo de <ph name="CLOUD_UPLOAD_NAME" /> para <ph name="GOOGLE_DRIVE_NAME" /> y <ph name="GOOGLE_WORKSPACE_NAME" /></translation>
@@ -3700,6 +3726,13 @@ Si la inhabilitas o no la estableces, nunca se mostrará el menú de accesibilid
 Cuando esta política se establezca en 1, se aplicarán las políticas <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> y <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> en el permiso del usuario, incluso si no está afiliado.</translation>
 <translation id="3152135410085709340">Permitir el acceso de archivo local a las URLs de file:// para estos sitios en el Lector de PDF</translation>
 <translation id="3152425128389603870">Habilitar el modo de escritorio unificado y activarlo de forma predeterminada</translation>
+<translation id="3153127294947769660">Al establecer la política, se especifica un período (expresado en milisegundos) que indica cada cuánto se consulta al servicio de administración de dispositivos para obtener la información de la política del usuario. Los valores permitidos van de 1,800,000 (30 minutos) a 86,400,000 (1 día). Los valores fuera de este rango se restringen al límite respectivo, excepto en Android y iOS, donde los valores superiores a este rango se restringen a 604,800,000 (1 semana).
+
+      Si no se establece la política, se usa el valor predeterminado de 3 horas, o de 1 día en Android y iOS.
+
+      Nota: Las notificaciones sobre políticas fuerzan una actualización cuando cambia la política, por lo que no es necesario actualizar de manera frecuente. Por lo tanto, si la plataforma admite estas notificaciones, la demora de la actualización es de 24 horas (se ignoran los valores predeterminados y el de esta política).
+
+      Esta política se puede establecer para la máquina y el usuario. Si se establece para el usuario, controla la frecuencia de actualización de la política para ese perfil de usuario y no afecta las actualizaciones de la política de la máquina en todo el navegador, que se controlan con el valor a nivel de la máquina (o <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> para las políticas de dispositivos ChromeOS). Si esta política se establece tanto a nivel de la máquina como del usuario, se aplica el valor a nivel de la máquina, a menos que la política <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> haya cambiado el orden de prioridad entre políticas.</translation>
 <translation id="3159066598097162633">Esta política configura el certificado de cliente administrado que se aprovisiona cuando se habilita <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />.
 
 El campo <ph name="COMMON_NAME_SOURCE_FIELD" /> especifica la fuente del nombre común (CN) del asunto del certificado:
@@ -12769,6 +12802,23 @@ Si se establece la política, definirá la cantidad de horas entre dos cargas de
 <translation id="8637566476051166626">Puertos de red habilitados de forma explícita</translation>
 <translation id="8643838501942693770">Permite las cookies de terceros, pero también que el usuario cambie esta configuración</translation>
 <translation id="864611373241249369">Después de inhabilitar <ph name="LACROS_NAME" />, intentaremos migrar todos los datos.</translation>
+<translation id="864871124205426504">Controla si, en entornos de baja confianza, se permiten las extensiones instaladas a través de políticas (de manera automática o recomendadas) que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña.
+
+Esta política solo se aplica a entornos de baja confianza (como dispositivos en los que las políticas se configuran de forma local sin administración de dominio o de la nube). Los entornos de alta confianza no se ven afectados:
+
+En <ph name="MS_WIN_NAME" />, esta política no está disponible en instancias que están vinculadas a un dominio de <ph name="MS_AD_NAME" />, vinculadas a <ph name="MS_AAD_NAME" /> o inscritas en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+En <ph name="MAC_OS_NAME" />, esta política no está disponible en instancias administradas con MDM, vinculadas a un dominio a través de MCX o inscritas en <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+Las extensiones instaladas a través de políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña permanecen habilitadas en estas instancias de alta confianza.
+
+Si se habilita la política, <ph name="PRODUCT_NAME" /> permite que las extensiones instaladas a través de políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña se instalen y permanezcan habilitadas en entornos de baja confianza.
+
+Si se inhabilita o no se configura, <ph name="PRODUCT_NAME" /> impide que las extensiones instaladas a través de políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña se instalen en entornos de baja confianza, y las quita si ya están instaladas.
+
+Si se actualiza una extensión afectada para que ya no anule estos parámetros de configuración, <ph name="PRODUCT_NAME" /> la instala automáticamente en un plazo de 7 días.
+
+En la versión M161, se quitó esta política. A partir de esa versión, se bloquearán y quitarán las extensiones instaladas a través de políticas que anulan la configuración del motor de búsqueda predeterminado o de la página Nueva pestaña en entornos de baja confianza.</translation>
 <translation id="8648844602494595665">Esta política controla el tratamiento para el ícono de bloqueo en el cuadro multifunción.
        A partir de la versión Chrome M93, hay un nuevo ícono en el cuadro multifunción para conexiones seguras.
        Si habilitas la política, Chrome usará el ícono de bloqueo existente para conexiones seguras.

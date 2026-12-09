@@ -6631,6 +6631,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8226222018808695353">Proibido</translation>
 <translation id="8227119283605456246">Anexar ficheiro</translation>
 <translation id="8227793900613581774">Insira e toque na chave de segurança para a configurar para <ph name="APP_NAME" /></translation>
+<translation id="8228175756124063692">Ocultar esta sugestão</translation>
 <translation id="8228783756378591900">A verificar este documento com as políticas de segurança da sua organização…</translation>
 <translation id="8230134520748321204">Quer guardar a palavra-passe para <ph name="ORIGIN" />?</translation>
 <translation id="8230326817897075865">Eliminar <ph name="CREDENTIAL_TYPE" /></translation>

@@ -98,6 +98,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1094158807129647987">Preguntar sobre “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Administrador de contraseñas de Google en la Web</translation>
 <translation id="1097016918605049747">No se pudo traducir esta página.</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Compartir}=1{Compartir (1)}other{Compartir (#)}}</translation>
 <translation id="1099962274138857708">Imagen copiada de <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Revisa la tarea. Pedirle a Gemini</translation>
 <translation id="1100504063505580045">Ícono actual</translation>
@@ -249,6 +250,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1239841552505950173">Ejecutar aplicación</translation>
 <translation id="1241066500170667906">Seleccionar el estado del experimento para <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Cerrar vista superior</translation>
+<translation id="1242021766834951264">Compartir pestañas con Gemini</translation>
 <translation id="1242044645101871359">Volver a acceder</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> quiere restablecer la configuración.</translation>
 <translation id="1243314992276662751">Cargar</translation>
@@ -371,6 +373,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1396139853388185343">Se produjo un error al configurar la impresora</translation>
 <translation id="1398853756734560583">Maximizar</translation>
 <translation id="1402426911829176748">Estableciendo conexión con el dispositivo</translation>
+<translation id="1404030265605479999">Gemini solo ve las pestañas seleccionadas</translation>
 <translation id="1405779994569073824">Falló</translation>
 <translation id="1407135791313364759">Abrir todas</translation>
 <translation id="1407970155431887387">Hacer clic para abrir el diálogo de edición de <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1590,6 +1593,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2744221223678373668">Compartidas</translation>
 <translation id="2744919074068076548">Abrir vista dividida</translation>
 <translation id="2745080116229976798">Subordinación certificada de Microsoft</translation>
+<translation id="2747970947836470432">Compartir pestañas con <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Controlar la gramática con la ortografía</translation>
 <translation id="2750602041558385535">Se bloqueó una descarga no verificada</translation>
 <translation id="2751320815618312249">Y <ph name="NUM" /> más</translation>
@@ -2028,6 +2032,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3209703592917353472">Un sitio que visitas puede guardar información sobre tu actividad para que funcione como esperabas (por ejemplo, para mantener el acceso a un sitio o guardar artículos en tu carrito de compras). A menudo, los sitios guardan esta información de forma temporal en tu dispositivo.</translation>
 <translation id="3210736980143419785">No se pudo completar la descarga.</translation>
 <translation id="321084946921799184">Amarillo y blanco</translation>
+<translation id="3212691651066766046">Coloca el cursor sobre una pestaña o selecciónala para obtener una vista previa</translation>
 <translation id="321367297115597343">Agrega un favorito a esta carpeta</translation>
 <translation id="3213681682237645841">Descargando voces en <ph name="LANGUAGE" />…</translation>
 <translation id="3217843140356091325">¿Deseas crear un acceso directo?</translation>
@@ -2905,6 +2910,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4120817667028078560">Ruta de acceso demasiado larga</translation>
 <translation id="4124823734405044952">Se restableció tu llave de seguridad</translation>
 <translation id="4124935795427217608">Unicornio</translation>
+<translation id="4125194502694636697">El sitio solo ve las pestañas seleccionadas</translation>
 <translation id="412730574613779332">Elástico</translation>
 <translation id="4130199216115862831">Registro del dispositivo</translation>
 <translation id="4130948219446157616">Cerrar vista inferior</translation>
@@ -4597,6 +4603,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="6027945736510816438">¿Quisiste decir <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Agregar huella dactilar</translation>
 <translation id="6032715498678347852">Haz clic en una extensión para otorgarle acceso a este sitio.</translation>
+<translation id="6034356080386006056">Otras ventanas</translation>
 <translation id="6037727536002947990">Parque Nacional Zion</translation>
 <translation id="6038929619733116134">Bloquear si el sitio muestra anuncios intrusivos o engañosos</translation>
 <translation id="6040143037577758943">Cerrar</translation>
@@ -4664,6 +4671,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="611080676871930948">Enviar comentarios sobre el modo de lectura</translation>
 <translation id="611445235536308485">Tarea sin título</translation>
 <translation id="6119008366402292080">No hay impresoras disponibles</translation>
+<translation id="6120683816534325867">Desplazarte por las pestañas hacia atrás</translation>
 <translation id="6121773125605585883">Ver la contraseña y el nombre de usuario <ph name="USERNAME" /> para <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">Correo electrónico (opcional):</translation>
 <translation id="6122095009389448667">Seguir impidiendo que este sitio vea el portapapeles</translation>
@@ -5049,6 +5057,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="6543442716664192638">¿Quieres crear un perfil?</translation>
 <translation id="654871471440386944">¿Deseas activar la navegación por cursor de texto?</translation>
 <translation id="6549689063733911810">Recientes</translation>
+<translation id="6550289909915742225">Promociones y recompensas</translation>
 <translation id="6550675742724504774">Opciones</translation>
 <translation id="6550790536557204077"><ph name="MANAGER" /> <ph name="BEGIN_LINK" />administra tu perfil<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">No te protege contra descargas, extensiones ni sitios web peligrosos. La configuración de la Navegación segura en otros productos de Google no se verá afectada.</translation>
@@ -5661,6 +5670,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="718427252411067142">Si quieres evitar que otras personas usen tu contraseña, abre la app para cambiarla</translation>
 <translation id="718512729823942418">No hay ningún micrófono disponible</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> no puede abrir esta carpeta porque contiene archivos del sistema.</translation>
+<translation id="7186467208993616698">Desplazarte por las pestañas hacia adelante</translation>
 <translation id="7186568385131859684">Controla cómo se usa el historial de navegación con tus otros datos en los servicios de Google</translation>
 <translation id="7186903260115204164">Agrega dibujos a mano alzada, firmas y texto destacado con la nueva herramienta de dibujo</translation>
 <translation id="7186935534137027449">Comando de la app</translation>
@@ -5672,6 +5682,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7191063546666816478">Algunos vínculos compatibles se seguirán abriendo en <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> y otras <ph name="NUMBER_OF_OTHER_APPS" /> apps.</translation>
 <translation id="7191631508323321927">Pasillo</translation>
 <translation id="7191632649590906354">Los miembros de tu familia ahora pueden usar tu nombre de usuario y contraseña cuando usan el Administrador de contraseñas de Google. Diles que pueden acceder en <ph name="WEBSITE" />.</translation>
+<translation id="7193316103691252734">No hay pestañas que coincidan</translation>
 <translation id="7193374945610105795">No se guardó ninguna contraseña para <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Guarda una imagen del fotograma del video desde los controles multimedia</translation>
 <translation id="7194343495483122559">Expandir pestañas</translation>
@@ -6056,6 +6067,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7612989789287281429">Accediendo…</translation>
 <translation id="76131528886466333">Instala la extensión de la Búsqueda de Google para Microsoft Edge</translation>
 <translation id="7613308212159091597">Foco en <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">No hay pestañas abiertas disponibles</translation>
 <translation id="7616964248951412133">Los sitios usan esta función para capturar y usar la entrada de tu mouse, como para juegos o apps de escritorio remoto</translation>
 <translation id="7617648809369507487">Usar notificaciones más discretas</translation>
 <translation id="7620049858153799769">Los revisores humanos pueden ver las conversaciones sobre pestañas compartidas para mejorar Gemini.</translation>
@@ -6616,6 +6628,7 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8226222018808695353">Prohibido</translation>
 <translation id="8227119283605456246">Adjuntar un archivo</translation>
 <translation id="8227793900613581774">Inserta y presiona tu llave de seguridad para configurarla en <ph name="APP_NAME" /></translation>
+<translation id="8228175756124063692">Ocultar esta sugerencia</translation>
 <translation id="8228783756378591900">Controlando el documento respecto de las políticas de seguridad de tu organización…</translation>
 <translation id="8230134520748321204">¿Quieres guardar la contraseña para <ph name="ORIGIN" />?</translation>
 <translation id="8230326817897075865">Borrar <ph name="CREDENTIAL_TYPE" /></translation>
