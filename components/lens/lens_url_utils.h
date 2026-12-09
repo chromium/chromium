@@ -15,7 +15,6 @@
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "third_party/lens_server_proto/lens_overlay_request_id.pb.h"
-#include "ui/gfx/geometry/size.h"
 
 class GURL;
 
@@ -95,17 +94,11 @@ std::map<std::string, std::string> GetParametersMapWithoutQuery(
     const GURL& url);
 
 // Returns a map of all the common search query parameters required to enable
-// the lens overlay results in the side panel. When `is_side_panel` is true and
-// `viewport_size` is non-empty, also includes the viewport width (`biw`) and
-// height (`bih`) parameters.
-// TODO(crbug.com/593540978): Remove the default `viewport_size` value and make
-// it required once `AppendCommonSearchParametersToURL()` and
-// `ContextualTasksPageHandler::GetCommonSearchParams()` are removed.
+// the lens overlay results in the side panel.
 std::map<std::string, std::string> GetCommonSearchParametersMap(
     const std::string& country_code,
     bool use_dark_mode,
-    bool is_side_panel,
-    const gfx::Size& viewport_size = gfx::Size());
+    bool is_side_panel);
 
 // Returns |url_to_modify| with all the common search query parameters required
 // to enable the lens overlay results in the side panel.

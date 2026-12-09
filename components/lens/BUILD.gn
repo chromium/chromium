@@ -112,7 +112,6 @@ static_library("lens_url_utils") {
     "//base",
     "//components/lens/proto/v1:lens_latencies_metadata_proto",
     "//third_party/lens_server_proto:lens_overlay_proto",
-    "//ui/gfx/geometry",
     "//url",
   ]
   deps = [

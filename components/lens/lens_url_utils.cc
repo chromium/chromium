@@ -19,7 +19,6 @@
 #include "components/lens/lens_metadata.h"
 #include "components/lens/lens_metadata.mojom.h"
 #include "net/base/url_util.h"
-#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 
 namespace {
@@ -40,10 +39,6 @@ constexpr char kLensMetadataParameter[] = "lm";
 
 constexpr char kRenderingEnvironmentQueryParameter[] = "re";
 constexpr char kOneLensDesktopWebFullscreen[] = "df";
-
-// Query parameters for the viewport width and height.
-inline constexpr char kViewportWidthQueryParamKey[] = "biw";
-inline constexpr char kViewportHeightQueryParamKey[] = "bih";
 
 // Query parameter for the invocation source.
 inline constexpr char kInvocationSourceParameterKey[] = "source";
@@ -238,8 +233,7 @@ std::map<std::string, std::string> GetParametersMapWithoutQuery(
 std::map<std::string, std::string> GetCommonSearchParametersMap(
     const std::string& country_code,
     bool use_dark_mode,
-    bool is_side_panel,
-    const gfx::Size& viewport_size) {
+    bool is_side_panel) {
   std::map<std::string, std::string> params;
   params.insert({kChromeSidePanelParameterKey,
                  is_side_panel
@@ -249,12 +243,6 @@ std::map<std::string, std::string> GetCommonSearchParametersMap(
   params.insert({kDarkModeParameterKey, use_dark_mode
                                             ? kDarkModeParameterDarkValue
                                             : kDarkModeParameterLightValue});
-  if (is_side_panel && !viewport_size.IsEmpty()) {
-    params.insert({kViewportWidthQueryParamKey,
-                   base::NumberToString(viewport_size.width())});
-    params.insert({kViewportHeightQueryParamKey,
-                   base::NumberToString(viewport_size.height())});
-  }
   return params;
 }
 
