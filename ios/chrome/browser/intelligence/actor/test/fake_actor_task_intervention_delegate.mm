@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 
+#import "base/check.h"
 #import "base/types/expected.h"
 
 @interface FakeActorTaskInterventionDelegate ()
@@ -18,6 +19,8 @@
 @property(nonatomic, readwrite) BOOL requestNavigationConfirmationCalled;
 @property(nonatomic, readwrite, copy) NSString* promptedNavigationDomain;
 @property(nonatomic, readwrite, copy) NSString* clarificationMessage;
+@property(nonatomic, readwrite) BOOL requestUserTakeoverCalled;
+@property(nonatomic, readwrite, copy) NSString* userTakeoverMessage;
 @end
 
 @implementation FakeActorTaskInterventionDelegate {
@@ -25,20 +28,35 @@
   ActorClarificationCallback _clarificationCallback;
   ActorSuggestionSelectionCallback _selectSuggestionCallback;
   ActorNavigationConfirmationCallback _navigationConfirmationCallback;
+  ActorTakeoverCallback _takeoverCallback;
+}
+
+#pragma mark - Properties
+
+- (BOOL)hasPendingUserIntervention {
+  return _confirmationCallback != nil;
+}
+
+- (BOOL)hasPendingSuggestionSelection {
+  return _selectSuggestionCallback != nil;
+}
+
+- (BOOL)hasPendingNavigationConfirmation {
+  return _navigationConfirmationCallback != nil;
+}
+
+- (BOOL)hasPendingClarification {
+  return _clarificationCallback != nil;
+}
+
+- (BOOL)hasPendingUserTakeover {
+  return _takeoverCallback != nil;
 }
 
 #pragma mark - Public
 
 - (void)resetRequestConfirmationCalled {
   self.requestConfirmationCalled = NO;
-}
-
-- (BOOL)hasPendingUserIntervention {
-  return _confirmationCallback != nil;
-}
-
-- (BOOL)hasPendingClarification {
-  return _clarificationCallback != nil;
 }
 
 - (void)runUserInterventionCompletion {
@@ -85,10 +103,6 @@
   }
 }
 
-- (BOOL)hasPendingSuggestionSelection {
-  return _selectSuggestionCallback != nil;
-}
-
 - (void)runCompletionWithSuggestion:(ActorFormSuggestion*)selectedSuggestion
               shouldStorePermission:(BOOL)shouldStorePermission {
   if (_selectSuggestionCallback) {
@@ -100,8 +114,18 @@
   }
 }
 
-- (BOOL)hasPendingNavigationConfirmation {
-  return _navigationConfirmationCallback != nil;
+- (void)runCompletionWithSuggestion:(ActorFormSuggestion*)selectedSuggestion {
+  [self runCompletionWithSuggestion:selectedSuggestion
+              shouldStorePermission:NO];
+}
+
+- (void)failSuggestionSelectionWithError:
+    (actor::InterventionDelegateError)error {
+  ActorSuggestionSelectionCallback callback = _selectSuggestionCallback;
+  _selectSuggestionCallback = nil;
+  if (callback) {
+    callback(base::unexpected(error));
+  }
 }
 
 - (void)runNavigationConfirmationCompletion:(BOOL)confirmed {
@@ -123,17 +147,25 @@
   }
 }
 
-- (void)runCompletionWithSuggestion:(ActorFormSuggestion*)selectedSuggestion {
-  [self runCompletionWithSuggestion:selectedSuggestion
-              shouldStorePermission:NO];
+- (void)runUserTakeoverCompletion {
+  ActorTakeoverCallback callback = _takeoverCallback;
+  _takeoverCallback = nil;
+  if (callback) {
+    callback(base::ok());
+    if (self.onUserTakeoverCompleted) {
+      self.onUserTakeoverCompleted();
+    }
+  }
 }
 
-- (void)failSuggestionSelectionWithError:
-    (actor::InterventionDelegateError)error {
-  ActorSuggestionSelectionCallback callback = _selectSuggestionCallback;
-  _selectSuggestionCallback = nil;
+- (void)failUserTakeoverWithError:(actor::InterventionDelegateError)error {
+  ActorTakeoverCallback callback = _takeoverCallback;
+  _takeoverCallback = nil;
   if (callback) {
     callback(base::unexpected(error));
+    if (self.onUserTakeoverCompleted) {
+      self.onUserTakeoverCompleted();
+    }
   }
 }
 
@@ -198,6 +230,19 @@
 
   if (self.autoConfirmInterventions) {
     [self runNavigationConfirmationCompletion:YES];
+  }
+}
+
+- (void)actorTask:(actor::ActorTaskId)taskID
+    requestUserTakeoverWithMessage:(NSString*)message
+                          callback:(ActorTakeoverCallback)callback {
+  CHECK(callback);
+  self.requestUserTakeoverCalled = YES;
+  self.userTakeoverMessage = message;
+  _takeoverCallback = [callback copy];
+
+  if (self.autoCompleteTakeover) {
+    [self runUserTakeoverCompletion];
   }
 }
 

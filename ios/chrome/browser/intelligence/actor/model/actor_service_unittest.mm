@@ -2306,6 +2306,40 @@ TEST_F(ActorServiceTest,
             future.Get().value().observation->tab_id);
 }
 
+// Tests that a takeover interrupt pauses the task by the actor and replies
+// `kTakeoverCompleted` with an observation of the task's tab when completed
+// by the delegate.
+TEST_F(ActorServiceTest, InterruptTaskTakeoverCompletesWithObservation) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  web::FakeWebState web_state;
+  service->AddControlledWebState(task_id, &web_state);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service->SetTaskInterventionDelegate(task_id, delegate);
+
+  InterruptFuture future;
+  service->InterruptTask(task_id,
+                         TakeoverInterrupt{.message = "Enter payment details"},
+                         future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestUserTakeoverCalled; }));
+  EXPECT_NSEQ(@"Enter payment details", delegate.userTakeoverMessage);
+  EXPECT_EQ(ActorTaskState::kPausedByActor, service->GetActiveTaskState());
+  EXPECT_FALSE(future.IsReady());
+
+  [delegate runUserTakeoverCompletion];
+  ASSERT_TRUE(future.Get().has_value());
+  EXPECT_EQ(InterruptResponse::kTakeoverCompleted,
+            future.Get().value().reply.response());
+  ASSERT_NE(nullptr, future.Get().value().observation);
+  EXPECT_EQ(web_state.GetUniqueIdentifier(),
+            future.Get().value().observation->tab_id);
+  EXPECT_EQ(ActorTaskState::kReflecting, service->GetActiveTaskState());
+}
+
 // Tests that `PauseTask` queued after `PerformActions` pauses the acting task,
 // even without an intervention delegate, holding the act's reply until
 // `ResumeTask`, which replies `kTaskPaused` with an observation of the tab.

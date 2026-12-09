@@ -403,6 +403,11 @@ class ActorTaskTest : public PlatformTest {
     return ClarificationInterrupt{.message = std::string(message)};
   }
 
+  // Returns a request yielding control to the user with `message`.
+  static InterruptRequest MakeTakeover(std::string_view message) {
+    return TakeoverInterrupt{.message = std::string(message)};
+  }
+
   // Returns an `on_response` that records the task state and response.
   InterventionResultCallback<InterruptTaskResult> RecordStateOnResponse(
       ResponseFuture& future) {
@@ -446,6 +451,15 @@ class ActorTaskTest : public PlatformTest {
         [[FakeActorTaskInterventionDelegate alloc] init];
     task_->SetInterventionDelegate(delegate);
     return delegate;
+  }
+
+  // Attaches `ActorTabHelper` to `web_state`, marks it controlled by `task_`,
+  // and returns the helper.
+  ActorTabHelper* AttachControlledWebStateWithHelper(
+      web::FakeWebState& web_state) {
+    ActorTabHelper::CreateForWebState(&web_state);
+    AddControlledWebState(web_state.GetWeakPtr());
+    return ActorTabHelper::FromWebState(&web_state);
   }
 
   // Starts `Act()` on `task_` and drains non-delayed tasks until its
@@ -2726,6 +2740,211 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationSyncResolution) {
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
   EXPECT_EQ(state_after_completion, ActorTaskState::kWaitingOnUser);
+}
+
+// Tests that a takeover completed synchronously does not re-enter the task,
+// and later resumes it and replies.
+TEST_F(ActorTaskTest, TakeoverSyncResolution) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  delegate.autoCompleteTakeover = YES;
+  ActorTask* task = task_.get();
+  __block std::optional<ActorTaskState> state_after_completion;
+  delegate.onUserTakeoverCompleted = ^{
+    state_after_completion = task->GetState();
+  };
+
+  SetTaskState(ActorTaskState::kActing);
+  ResponseFuture response;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   RecordStateOnResponse(response));
+
+  EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
+  ASSERT_TRUE(response.Get<1>().has_value());
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kTakeoverCompleted);
+  EXPECT_EQ(state_after_completion, ActorTaskState::kPausedByActor);
+}
+
+// Tests that a takeover interrupt transitions to `kPausedByActor` with
+// `kUserControlled`, ignores `Pause()`/`Resume()` and concurrent
+// `Act()`/`Interrupt()`, and replies `kTakeoverCompleted` when completed.
+TEST_F(ActorTaskTest, TakeoverPausesForUserAndResumesToReflecting) {
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  SetTaskState(ActorTaskState::kActing);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+
+  ResponseFuture response;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   RecordStateOnResponse(response));
+  EXPECT_TRUE(delegate.requestUserTakeoverCalled);
+  EXPECT_NSEQ(delegate.userTakeoverMessage, @"Enter payment details");
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kUserControlled);
+  FlushCurrentSequence();
+  EXPECT_FALSE(response.IsReady());
+
+  // `Pause()`, `Resume()`, and concurrent requests are ignored/rejected during
+  // takeover.
+  task_->Pause();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  task_->Resume();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+
+  InterruptFuture concurrent_interrupt;
+  task_->Interrupt(MakeConfirmation("Ignored"),
+                   concurrent_interrupt.GetCallback());
+  ASSERT_FALSE(concurrent_interrupt.Get().has_value());
+  EXPECT_EQ(concurrent_interrupt.Get().error(),
+            InterventionError::kTaskRejected);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Ignored", act_future.GetCallback());
+  ASSERT_EQ(act_future.Get().action_results.size(), 1u);
+  EXPECT_EQ(act_future.Get().action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kExecutionEngineExistingAction);
+
+  ASSERT_TRUE(delegate.hasPendingUserTakeover);
+  [delegate runUserTakeoverCompletion];
+  // Completion is posted, never handled from within the delegate's call.
+  EXPECT_FALSE(response.IsReady());
+  EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
+  ASSERT_TRUE(response.Get<1>().has_value());
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kTakeoverCompleted);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+
+  // Follow-up actions run normally after takeover completes.
+  std::vector<std::unique_ptr<ActorToolRequest>> next_actions;
+  next_actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> next_future;
+  task_->Act(std::move(next_actions), "Continue", next_future.GetCallback());
+  ASSERT_EQ(1u, next_future.Get().action_results.size());
+  EXPECT_TRUE(next_future.Get().action_results[0].tool_result.IsOk());
+}
+
+// Tests that a takeover failed by the intervention delegate replies its error
+// and returns the task to `kReflecting` with `kActorControlled`.
+TEST_F(ActorTaskTest, TakeoverDelegateErrorRepliesErrorAndResumes) {
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  SetTaskState(ActorTaskState::kActing);
+
+  ResponseFuture response;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   RecordStateOnResponse(response));
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  ASSERT_EQ(helper->GetControlState(), ActorControlState::kUserControlled);
+  ASSERT_TRUE(delegate.hasPendingUserTakeover);
+
+  [delegate failUserTakeoverWithError:InterventionDelegateError::kUnsupported];
+  EXPECT_FALSE(response.IsReady());
+  EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
+  ASSERT_FALSE(response.Get<1>().has_value());
+  EXPECT_EQ(response.Get<1>().error(), InterventionError::kDelegateUnsupported);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+
+  // Follow-up actions run normally after delegate error recovery.
+  std::vector<std::unique_ptr<ActorToolRequest>> next_actions;
+  next_actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> next_future;
+  task_->Act(std::move(next_actions), "Continue", next_future.GetCallback());
+  ASSERT_EQ(1u, next_future.Get().action_results.size());
+  EXPECT_TRUE(next_future.Get().action_results[0].tool_result.IsOk());
+}
+
+// Tests that a takeover with an empty message, or without an intervention
+// delegate, is rejected and leaves the task running.
+TEST_F(ActorTaskTest, InvalidTakeoverIsRejected) {
+  SetTaskState(ActorTaskState::kActing);
+  InterruptFuture without_delegate;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   without_delegate.GetCallback());
+  ASSERT_FALSE(without_delegate.Get().has_value());
+  EXPECT_EQ(without_delegate.Get().error(), InterventionError::kTaskRejected);
+
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  InterruptFuture empty_message;
+  task_->Interrupt(MakeTakeover(""), empty_message.GetCallback());
+  ASSERT_FALSE(empty_message.Get().has_value());
+  EXPECT_EQ(empty_message.Get().error(), InterventionError::kTaskRejected);
+  FlushCurrentSequence();
+
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kActing);
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
+}
+
+// Tests that stopping a task paused for user takeover replies `kTaskWentAway`,
+// resets the control state to `kInactive`, and ignores a subsequent resume or
+// late takeover completion.
+TEST_F(ActorTaskTest, StopDuringTakeoverRepliesTaskWentAway) {
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  SetTaskState(ActorTaskState::kActing);
+
+  InterruptFuture result;
+  task_->Interrupt(MakeTakeover("Enter payment details"), result.GetCallback());
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+  ASSERT_FALSE(result.Get().has_value());
+  EXPECT_EQ(result.Get().error(), InterventionError::kTaskWentAway);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kInactive);
+
+  task_->Resume();
+  [delegate runUserTakeoverCompletion];
+  FlushCurrentSequence();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kCancelled);
+}
+
+// Tests that after a user pause and resume without a pending request, a
+// `TakeoverInterrupt` replies `kPausedAndResumed` once without yielding, and
+// the next one yields.
+TEST_F(ActorTaskTest, TakeoverAfterPauseAndResumeRepliesPausedAndResumedOnce) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  task_->Pause();
+  task_->Resume();
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+
+  InterruptFuture first_result;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   first_result.GetCallback());
+  ASSERT_TRUE(first_result.Get().has_value());
+  EXPECT_EQ(first_result.Get().value().reply.response(),
+            InterruptResponse::kPausedAndResumed);
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
+
+  InterruptFuture second_result;
+  task_->Interrupt(MakeTakeover("Enter payment details"),
+                   second_result.GetCallback());
+  EXPECT_TRUE(delegate.requestUserTakeoverCalled);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+}
+
+// Tests that a `TakeoverInterrupt` sent while `kPausedByUser` is held without
+// prompting and replies `kPausedAndResumed` once `Resume()` runs.
+TEST_F(ActorTaskTest, TakeoverWhilePausedIsHeldUntilResume) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  task_->Pause();
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kPausedByUser);
+
+  InterruptFuture result;
+  task_->Interrupt(MakeTakeover("Enter payment details"), result.GetCallback());
+  FlushCurrentSequence();
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
+  EXPECT_FALSE(result.IsReady());
+
+  task_->Resume();
+  ASSERT_TRUE(result.Get().has_value());
+  EXPECT_EQ(result.Get().value().reply.response(),
+            InterruptResponse::kPausedAndResumed);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
 }
 
 // Test fixture for tool interrupts, driving a tool whose validation and

@@ -483,6 +483,14 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   [self publishState];
 }
 
+- (void)actorTask:(actor::ActorTaskId)taskID
+    requestUserTakeoverWithMessage:(NSString*)message
+                          callback:(ActorTakeoverCallback)callback {
+  // TODO(crbug.com/567096140): Show the takeover message and give-back button.
+  CHECK(callback);
+  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
+}
+
 #pragma mark - ActorTaskActionHandler
 
 - (void)resolveInterventionWithAction:(ActuationInterventionAction*)action {

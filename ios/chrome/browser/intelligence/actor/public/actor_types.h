@@ -192,9 +192,16 @@ struct ClarificationInterrupt {
   std::string message;
 };
 
+// Yields browser control to the user to complete a step manually and waits
+// until they hand control back.
+struct TakeoverInterrupt {
+  // Message explaining to the user what to do. Required.
+  std::string message;
+};
+
 // An interrupt; the alternative selects its type.
-using InterruptRequest =
-    std::variant<ConfirmationInterrupt, ClarificationInterrupt>;
+using InterruptRequest = std::
+    variant<ConfirmationInterrupt, ClarificationInterrupt, TakeoverInterrupt>;
 
 // How the user answered an interrupt.
 enum class InterruptResponse {
@@ -202,6 +209,8 @@ enum class InterruptResponse {
   kConfirmed,
   // The user answered a `ClarificationInterrupt`.
   kAnswered,
+  // The user completed a `TakeoverInterrupt` and gave control back.
+  kTakeoverCompleted,
   // The user paused and then resumed the task since the last reply, so the
   // interrupt went unanswered.
   kPausedAndResumed,
@@ -216,6 +225,8 @@ class InterruptReply {
   // Returns a reply for an answered `ClarificationInterrupt`. `answer` must
   // be non-empty.
   static InterruptReply Answered(std::string answer);
+  // Returns a reply for a completed `TakeoverInterrupt`.
+  static InterruptReply TakeoverCompleted();
   // Returns a reply indicating the user paused and resumed the task before
   // answering.
   static InterruptReply PausedAndResumed();

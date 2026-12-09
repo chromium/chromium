@@ -40,6 +40,9 @@ using ActorSuggestionSelectionCallback =
 using ActorNavigationConfirmationCallback =
     void (^)(actor::InterventionDelegateResult<bool>);
 
+// Receives the result of a user takeover prompt.
+using ActorTakeoverCallback = void (^)(actor::InterventionDelegateResult<void>);
+
 // The ActorTask intervention delegate protocol (1-to-1). Used for blocking
 // interventions (likely user facing prompts, but can be programmatic in
 // headless Actor mode). A delegate that cannot handle a request runs its
@@ -88,6 +91,14 @@ using ActorNavigationConfirmationCallback =
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestClarificationWithMessage:(NSString*)message
                            callback:(ActorClarificationCallback)callback;
+
+// Yields browser control to the user with `message` (corresponds to the Actor
+// Pause flow from Desktop). `callback` must be non-nil and runs at most once:
+// when the user hands control back to resume the task, or with an error if the
+// takeover cannot be presented. To abort, the user should stop the execution.
+- (void)actorTask:(actor::ActorTaskId)taskID
+    requestUserTakeoverWithMessage:(NSString*)message
+                          callback:(ActorTakeoverCallback)callback;
 
 @end
 

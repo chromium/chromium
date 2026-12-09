@@ -227,6 +227,10 @@ GeminiActuationResponse* MakeInterruptTaskResponse(
       return MakeObservedInterruptResponse(
           base::SysUTF8ToNSString(result.reply.answer()),
           result.observation.get());
+    case actor::InterruptResponse::kTakeoverCompleted:
+      // Only a `TakeoverInterrupt` completes takeover, and none is sent yet.
+      // TODO(crbug.com/567036917): Return `kOk` with a takeover user response.
+      NOTREACHED();
     case actor::InterruptResponse::kPausedAndResumed:
       return MakeObservedInterruptResponse(/*userResponse=*/nil,
                                            result.observation.get());

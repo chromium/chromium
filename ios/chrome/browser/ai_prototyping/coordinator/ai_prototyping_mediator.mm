@@ -974,4 +974,11 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
   callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
 }
 
+- (void)actorTask:(actor::ActorTaskId)taskID
+    requestUserTakeoverWithMessage:(NSString*)message
+                          callback:(ActorTakeoverCallback)callback {
+  CHECK(callback);
+  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
+}
+
 @end

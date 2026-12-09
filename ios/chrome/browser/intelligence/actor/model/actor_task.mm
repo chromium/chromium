@@ -87,8 +87,8 @@ ActorControlState ControlStateForTaskState(ActorTaskState task_state) {
     case ActorTaskState::kWaitingOnUser:
       return ActorControlState::kActorControlled;
     case ActorTaskState::kPausedByUser:
-      return ActorControlState::kUserControlled;
     case ActorTaskState::kPausedByActor:
+      return ActorControlState::kUserControlled;
     case ActorTaskState::kCancelled:
     case ActorTaskState::kFinished:
     case ActorTaskState::kFailed:
@@ -162,9 +162,13 @@ void SendRegistrationSnapshot(id<ActorTaskUpdatesObserver> observer,
 #pragma mark - ActorTask::WaitingOnUser
 
 ActorTask::WaitingOnUser::WaitingOnUser(uint64_t id,
+                                        ActorTaskState waiting_state,
                                         ActorTaskState resumed_state,
                                         base::OnceClosure on_cancel)
-    : id(id), resumed_state(resumed_state), on_cancel(std::move(on_cancel)) {}
+    : id(id),
+      waiting_state(waiting_state),
+      resumed_state(resumed_state),
+      on_cancel(std::move(on_cancel)) {}
 
 ActorTask::WaitingOnUser::WaitingOnUser(WaitingOnUser&&) noexcept = default;
 
@@ -456,7 +460,8 @@ void ActorTask::InterruptForTool(base::PassKey<ActorEngine> pass_key) {
   if (!CanBeInterrupted()) {
     return;
   }
-  tool_wait_id_ = EnterWaitingOnUser(ActorTaskState::kActing);
+  tool_wait_id_ = EnterWaitingOnUser(ActorTaskState::kWaitingOnUser,
+                                     ActorTaskState::kActing);
 }
 
 void ActorTask::UninterruptForTool(base::PassKey<ActorEngine> pass_key) {
@@ -499,10 +504,11 @@ bool ActorTask::HasPendingObservation() const {
 
 template <typename ResultT>
 base::OnceCallback<void(ResultT)> ActorTask::EnterWaitingOnUserWithCallback(
+    ActorTaskState waiting_state,
     ActorTaskState resumed_state,
     void (ActorTask::*on_resolved)(ResultT),
     const base::Location& location) {
-  const uint64_t wait_id = EnterWaitingOnUser(resumed_state);
+  const uint64_t wait_id = EnterWaitingOnUser(waiting_state, resumed_state);
   // Post to avoid re-entering the task; bind to the operation weak factory to
   // drop late replies after cancel or destruction.
   return base::BindPostTaskToCurrentDefault(
@@ -521,21 +527,23 @@ void ActorTask::OnWaitingOnUserResolved(uint64_t wait_id,
   (this->*on_resolved)(std::move(result));
 }
 
-uint64_t ActorTask::EnterWaitingOnUser(ActorTaskState resumed_state,
+uint64_t ActorTask::EnterWaitingOnUser(ActorTaskState waiting_state,
+                                       ActorTaskState resumed_state,
                                        base::OnceClosure on_cancel) {
   CHECK(!waiting_on_user_);
   engine_->PauseOngoingActions();
   scoped_web_state_observations_.RemoveAllObservations();
   load_timeout_timer_.Stop();
   const uint64_t wait_id = ++next_waiting_on_user_id_;
-  waiting_on_user_.emplace(wait_id, resumed_state, std::move(on_cancel));
-  SetState(ActorTaskState::kWaitingOnUser);
+  waiting_on_user_.emplace(wait_id, waiting_state, resumed_state,
+                           std::move(on_cancel));
+  SetState(waiting_state);
   return wait_id;
 }
 
 ActorTaskState ActorTask::ExitWaitingOnUser(uint64_t wait_id) {
-  CHECK_EQ(state_, ActorTaskState::kWaitingOnUser);
   CHECK(waiting_on_user_);
+  CHECK_EQ(state_, waiting_on_user_->waiting_state);
   CHECK_EQ(waiting_on_user_->id, wait_id);
   const ActorTaskState resumed_state = waiting_on_user_->resumed_state;
   waiting_on_user_.reset();
@@ -586,7 +594,7 @@ void ActorTask::ShowInterruptConfirmation(
     const ConfirmationInterrupt& confirmation) {
   ActorConfirmationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
-          ActorTaskState::kReflecting,
+          ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
           &ActorTask::OnInterruptConfirmationResolved));
 
   NSString* subtitle = confirmation.subtitle.empty()
@@ -627,7 +635,7 @@ void ActorTask::ShowInterruptClarification(
     const ClarificationInterrupt& clarification) {
   ActorClarificationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
-          ActorTaskState::kReflecting,
+          ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
           &ActorTask::OnInterruptClarificationResolved));
   [intervention_delegate_ actorTask:task_id_
       requestClarificationWithMessage:base::SysUTF8ToNSString(
@@ -643,6 +651,40 @@ void ActorTask::OnInterruptClarificationResolved(
   }
   ResolveInterrupt(
       InterruptReply::Answered(base::SysNSStringToUTF8(result.value())));
+}
+
+void ActorTask::InterruptFor(
+    const TakeoverInterrupt& takeover,
+    InterventionResultCallback<InterruptTaskResult> on_response) {
+  if (takeover.message.empty() || !intervention_delegate_) {
+    ActorTaskOperation::PostInterruptReply(
+        std::move(on_response),
+        base::unexpected(InterventionError::kTaskRejected));
+    return;
+  }
+  active_operation_ = ActorTaskOperation::ForInterrupt(std::move(on_response));
+  ShowInterruptTakeover(takeover);
+}
+
+void ActorTask::ShowInterruptTakeover(const TakeoverInterrupt& takeover) {
+  // Waits in `kPausedByActor` (the Actor Pause flow from Desktop), lifting the
+  // scrim (`kUserControlled`) until the user hands control back.
+  ActorTakeoverCallback callback =
+      base::CallbackToBlock(EnterWaitingOnUserWithCallback(
+          ActorTaskState::kPausedByActor, ActorTaskState::kReflecting,
+          &ActorTask::OnInterruptTakeoverResolved));
+  [intervention_delegate_ actorTask:task_id_
+      requestUserTakeoverWithMessage:base::SysUTF8ToNSString(takeover.message)
+                            callback:callback];
+}
+
+void ActorTask::OnInterruptTakeoverResolved(
+    InterventionDelegateResult<void> result) {
+  if (!result.has_value()) {
+    ResolveInterrupt(base::unexpected(ToInterventionError(result.error())));
+    return;
+  }
+  ResolveInterrupt(InterruptReply::TakeoverCompleted());
 }
 
 void ActorTask::ResolveInterrupt(InterventionResult<InterruptReply> result,
@@ -1030,7 +1072,7 @@ void ActorTask::RequestUserConfirmationForNavigation(
           navigation_origin, url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS);
 
   const uint64_t wait_id = EnterWaitingOnUser(
-      ActorTaskState::kActing,
+      ActorTaskState::kWaitingOnUser, ActorTaskState::kActing,
       base::BindOnce(&ActorTask::CancelPendingNavigationConfirmation,
                      base::Unretained(this)));
   // Post to a static helper so `decision_callback` runs without `ActorTask` on

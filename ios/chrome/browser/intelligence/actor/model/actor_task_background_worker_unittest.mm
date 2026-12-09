@@ -303,52 +303,51 @@ TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, DestructorFailsLiveContext) {
 
 #pragma mark - State policy
 
-// Tests that waiting on the user completes the context with success, displays
-// the wait message as the title with the task's title as subtitle, and leaves
-// the progress reached so far unfilled.
+// Tests that waiting on the user or pausing by the actor completes the context
+// with success, displays the input-needed message as the title with the task's
+// title as subtitle, and leaves the progress reached so far unfilled.
 TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
        WaitingOnUserCompletesContextWithoutFillingProgress) {
-  BackgroundContinuedProcessingTaskContext* context = CreateContext();
-  worker_->SetContext(context);
-  worker_->OnWillExecuteTool();
-  const double progress = context.fractionCompleted;
-  ASSERT_GT(progress, 0.0);
-  ASSERT_LT(progress, 1.0);
-
   delegate_.title = "Book a table";
-  delegate_.state = ActorTaskState::kWaitingOnUser;
-  worker_->OnStateChanged(ActorTaskState::kWaitingOnUser);
-
-  EXPECT_TRUE(context.completed);
-  EXPECT_DOUBLE_EQ(progress, context.fractionCompleted);
-  EXPECT_NSEQ(
-      l10n_util::GetNSString(IDS_IOS_ACTOR_BACKGROUND_TASK_INPUT_NEEDED),
-      context.title);
-  EXPECT_NSEQ(@"Book a table", context.subtitle);
-  EXPECT_EQ(nil, BackgroundTaskContext());
-}
-
-// Tests that pausing, by the actor or by the user, completes the context with
-// the stopped message as the title, the task's title as subtitle, and leaves
-// the progress unfilled.
-TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
-       PausedStatesCompleteContextAsStopped) {
-  delegate_.title = "Book a table";
-  for (ActorTaskState paused_state :
-       {ActorTaskState::kPausedByActor, ActorTaskState::kPausedByUser}) {
+  for (ActorTaskState waiting_state :
+       {ActorTaskState::kWaitingOnUser, ActorTaskState::kPausedByActor}) {
     BackgroundContinuedProcessingTaskContext* context = CreateContext();
     worker_->SetContext(context);
+    worker_->OnWillExecuteTool();
+    const double progress = context.fractionCompleted;
+    ASSERT_GT(progress, 0.0);
+    ASSERT_LT(progress, 1.0);
 
-    delegate_.state = paused_state;
-    worker_->OnStateChanged(paused_state);
+    delegate_.state = waiting_state;
+    worker_->OnStateChanged(waiting_state);
 
     EXPECT_TRUE(context.completed);
-    EXPECT_DOUBLE_EQ(0.0, context.fractionCompleted);
-    EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_BACKGROUND_TASK_STOPPED),
-                context.title);
+    EXPECT_DOUBLE_EQ(progress, context.fractionCompleted);
+    EXPECT_NSEQ(
+        l10n_util::GetNSString(IDS_IOS_ACTOR_BACKGROUND_TASK_INPUT_NEEDED),
+        context.title);
     EXPECT_NSEQ(@"Book a table", context.subtitle);
     EXPECT_EQ(nil, BackgroundTaskContext());
   }
+}
+
+// Tests that pausing by the user completes the context with the stopped message
+// as the title, the task's title as subtitle, and leaves the progress unfilled.
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       PausedByUserCompletesContextAsStopped) {
+  delegate_.title = "Book a table";
+  BackgroundContinuedProcessingTaskContext* context = CreateContext();
+  worker_->SetContext(context);
+
+  delegate_.state = ActorTaskState::kPausedByUser;
+  worker_->OnStateChanged(ActorTaskState::kPausedByUser);
+
+  EXPECT_TRUE(context.completed);
+  EXPECT_DOUBLE_EQ(0.0, context.fractionCompleted);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_BACKGROUND_TASK_STOPPED),
+              context.title);
+  EXPECT_NSEQ(@"Book a table", context.subtitle);
+  EXPECT_EQ(nil, BackgroundTaskContext());
 }
 
 // Tests that the init, acting and reflecting states keep the context.

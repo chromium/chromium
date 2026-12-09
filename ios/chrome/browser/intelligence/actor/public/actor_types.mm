@@ -90,6 +90,10 @@ InterruptReply InterruptReply::Answered(std::string answer) {
   return InterruptReply(InterruptResponse::kAnswered, std::move(answer));
 }
 
+InterruptReply InterruptReply::TakeoverCompleted() {
+  return InterruptReply(InterruptResponse::kTakeoverCompleted, std::string());
+}
+
 InterruptReply InterruptReply::PausedAndResumed() {
   return InterruptReply(InterruptResponse::kPausedAndResumed, std::string());
 }

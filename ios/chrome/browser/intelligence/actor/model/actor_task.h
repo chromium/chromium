@@ -245,9 +245,11 @@ class ActorTask : public web::WebStateObserver,
   friend class ActorServiceTest;
   friend class ActorTaskTest;
 
-  // State of the task while it waits on the user (`kWaitingOnUser`).
+  // State of the task while it waits on the user (`kWaitingOnUser`, or
+  // `kPausedByActor` while the user takes over).
   struct WaitingOnUser {
     WaitingOnUser(uint64_t id,
+                  ActorTaskState waiting_state,
                   ActorTaskState resumed_state,
                   base::OnceClosure on_cancel);
     WaitingOnUser(WaitingOnUser&&) noexcept;
@@ -256,6 +258,8 @@ class ActorTask : public web::WebStateObserver,
 
     // Token matching the wait to its resolver.
     uint64_t id;
+    // State of the task during the wait.
+    ActorTaskState waiting_state;
     // State restored when the wait resolves.
     ActorTaskState resumed_state;
     // Called if cancelled by `Pause()` or `Stop()` (not on destruction).
@@ -343,27 +347,29 @@ class ActorTask : public web::WebStateObserver,
   // Returns whether the active operation has a tab observation in progress.
   bool HasPendingObservation() const;
 
-  // Enters `kWaitingOnUser` and returns a posted callback that leaves
-  // `kWaitingOnUser`, resumes the engine, and runs `on_resolved`. Use when
-  // `ActorTask` owns the prompt callback.
+  // Enters `waiting_state` and returns a posted callback that leaves the wait,
+  // resumes the engine, and runs `on_resolved`. Use when `ActorTask` owns the
+  // prompt callback.
   template <typename ResultT>
   base::OnceCallback<void(ResultT)> EnterWaitingOnUserWithCallback(
+      ActorTaskState waiting_state,
       ActorTaskState resumed_state,
       void (ActorTask::*on_resolved)(ResultT),
       const base::Location& location = base::Location::Current());
 
   // Internal callback target for `EnterWaitingOnUserWithCallback()`. Leaves
-  // `kWaitingOnUser`, resumes the engine, and runs `on_resolved`.
+  // the wait, resumes the engine, and runs `on_resolved`.
   template <typename ResultT>
   void OnWaitingOnUserResolved(uint64_t wait_id,
                                void (ActorTask::*on_resolved)(ResultT),
                                ResultT result);
 
-  // Enters `kWaitingOnUser` and returns the wait's token, for waits whose end
+  // Enters `waiting_state` and returns the wait's token, for waits whose end
   // is signaled by another owner (e.g. a tool) rather than a prompt callback.
   // The owner must pass the token to `ExitWaitingOnUser()`, which restores
   // `resumed_state`; `Pause()` or `Stop()` instead run `on_cancel`.
   uint64_t EnterWaitingOnUser(
+      ActorTaskState waiting_state,
       ActorTaskState resumed_state,
       base::OnceClosure on_cancel = base::NullCallback());
 
@@ -399,6 +405,18 @@ class ActorTask : public web::WebStateObserver,
   // Handles the user's answer, or the delegate failing with an error.
   void OnInterruptClarificationResolved(
       InterventionDelegateResult<NSString*> result);
+
+  // Handles `Interrupt()` for a `TakeoverInterrupt`.
+  void InterruptFor(
+      const TakeoverInterrupt& takeover,
+      InterventionResultCallback<InterruptTaskResult> on_response);
+
+  // Prompts the user to take over control via the intervention delegate.
+  void ShowInterruptTakeover(const TakeoverInterrupt& takeover);
+
+  // Handles the user handing control back, or the delegate failing with an
+  // error.
+  void OnInterruptTakeoverResolved(InterventionDelegateResult<void> result);
 
   // Replies to the pending interrupt with `result` (including a tab observation
   // on success).

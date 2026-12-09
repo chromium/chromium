@@ -71,8 +71,8 @@ bool IsSuccessfulEndReason(ActorBackgroundTaskEndReason reason) {
 int WaitingOnUserTitleMessageId(ActorTaskState task_state) {
   switch (task_state) {
     case ActorTaskState::kWaitingOnUser:
-      return IDS_IOS_ACTOR_BACKGROUND_TASK_INPUT_NEEDED;
     case ActorTaskState::kPausedByActor:
+      return IDS_IOS_ACTOR_BACKGROUND_TASK_INPUT_NEEDED;
     case ActorTaskState::kPausedByUser:
       return IDS_IOS_ACTOR_BACKGROUND_TASK_STOPPED;
     case ActorTaskState::kInit:
