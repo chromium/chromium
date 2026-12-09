@@ -4,11 +4,15 @@
 
 #include "net/base/io_buffer.h"
 
+#include <stdint.h>
+
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "base/numerics/safe_math.h"
 #include "base/pickle.h"
 
@@ -122,7 +126,14 @@ void GrowableIOBuffer::SetCapacity(int capacity) {
   // the data before reallocating the buffer.
   ClearSpan();
 
-  real_data_.resize(base::checked_cast<size_t>(capacity));
+  if (capacity == 0) {
+    // Special case, specific to this being emptied: really empty out
+    // the backing allocation, satisfying folks who expect the
+    // allocation to be freed (e.g. https://crbug.com/579037674).
+    std::vector<uint8_t>().swap(real_data_);
+  } else {
+    real_data_.resize(base::checked_cast<size_t>(capacity));
+  }
 
   if (offset_ > capacity) {
     set_offset(capacity);
