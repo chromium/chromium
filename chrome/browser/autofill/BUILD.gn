@@ -471,6 +471,7 @@ source_set("unit_tests") {
 
   if (is_android) {
     sources += [
+      "android/android_sms_otp_backend_factory_unittest.cc",
       "android/attribute_instance_android_unittest.cc",
       "android/autofill_ai_save_update_entity_prompt_controller_unittest.cc",
       "android/autofill_ai_source_attribution_info_unittest.cc",

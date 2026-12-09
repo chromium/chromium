@@ -11,9 +11,8 @@
 using ::one_time_tokens::AndroidSmsOtpBackend;
 
 AndroidSmsOtpBackendFactory::AndroidSmsOtpBackendFactory()
-    : ProfileKeyedServiceFactory(
-          "AndroidSmsOtpBackendFactory",
-          ProfileSelections::BuildForRegularAndIncognito()) {}
+    : ProfileKeyedServiceFactory("AndroidSmsOtpBackendFactory",
+                                 ProfileSelections::BuildForRegularProfile()) {}
 AndroidSmsOtpBackendFactory::~AndroidSmsOtpBackendFactory() = default;
 
 AndroidSmsOtpBackendFactory* AndroidSmsOtpBackendFactory::GetInstance() {
