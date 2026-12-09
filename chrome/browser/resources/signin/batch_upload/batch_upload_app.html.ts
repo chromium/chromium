@@ -8,7 +8,7 @@ import type {BatchUploadAppElement} from './batch_upload_app.js';
 
 export function getHtml(this: BatchUploadAppElement) {
   return html`
-<div id="batchUploadDialog">
+<div id="batchUploadDialog" ?hidden="${!this.hasData_()}">
   <div id="header">
     <h1 id="title">${this.i18n('batchUploadTitle')}</h1>
     <div id="subtitle">${this.dialogSubtitle_}</div>

@@ -73,8 +73,9 @@ export class BatchUploadAppElement extends BatchUploadAppElementBase {
   // state.
   private dataSectionsToggles_: boolean[] = [];
 
-  // Whether save to account button is enabled or not.
-  protected accessor isSaveEnabled_: boolean = true;
+  // Whether save to account button is enabled or not. Disabled until data
+  // sections have been received from the browser.
+  protected accessor isSaveEnabled_: boolean = false;
 
   // Observes the size of `dataSections` to know whether to show a border or not
   // if scrolling is possible.
@@ -134,6 +135,10 @@ export class BatchUploadAppElement extends BatchUploadAppElementBase {
     this.batchUploadBrowserProxy_.handler.updateViewHeight(height);
   }
 
+  protected hasData_(): boolean {
+    return this.dataSections_.length > 0;
+  }
+
   protected onSectionToggleChanged_(e: CustomEvent<{toggle: boolean}>) {
     const sectionIndex = Number((e.target as HTMLElement).dataset['index']);
     this.dataSectionsToggles_[sectionIndex] = e.detail.toggle;
@@ -163,6 +168,8 @@ export class BatchUploadAppElement extends BatchUploadAppElementBase {
     assert(
         this.dataSections_ !== undefined && this.dataSections_.length !== 0,
         'There should at least be one section to show.');
+
+    this.updateSaveEnabled_();
   }
 
   protected onCancelClick_() {
@@ -176,6 +183,7 @@ export class BatchUploadAppElement extends BatchUploadAppElementBase {
   }
 
   private saveToAccount_() {
+    assert(this.hasData_());
     assert(this.isSaveEnabled_);
 
     const idsToMove: number[][] = [];

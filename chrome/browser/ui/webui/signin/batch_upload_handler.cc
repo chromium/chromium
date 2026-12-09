@@ -4,11 +4,11 @@
 
 #include "chrome/browser/ui/webui/signin/batch_upload_handler.h"
 
-#include <algorithm>
-#include <iterator>
 #include <variant>
 
 #include "base/check_deref.h"
+#include "base/containers/flat_set.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/to_string.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/signin/batch_upload/batch_upload.mojom.h"
@@ -24,6 +24,7 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#include "base/functional/bind.h"
 #include "chrome/browser/device_reauth/chrome_device_authenticator_factory.h"
 #include "components/device_reauth/device_authenticator.h"
 #endif
@@ -141,58 +142,70 @@ BatchUploadHandler::BatchUploadHandler(
   page_->SendBatchUploadData(ConstructMojoBatchUploadData(account_info));
 }
 
-BatchUploadHandler::~BatchUploadHandler() = default;
+BatchUploadHandler::~BatchUploadHandler() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  if (device_authenticator_) {
+    device_authenticator_->Cancel();
+    device_authenticator_.reset();
+  }
+#endif
+}
 
 void BatchUploadHandler::UpdateViewHeight(uint32_t height) {
-  update_view_height_callback_.Run(height);
+  if (!completion_callback_) {
+    return;
+  }
+  update_view_height_callback_.Run(base::saturated_cast<int>(height));
 }
 
 void BatchUploadHandler::Close() {
-  // Clear the data as after `completion_callback_` is done.
+  if (!completion_callback_) {
+    return;
+  }
+
+  weak_ptr_factory_.InvalidateWeakPtrs();
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  if (device_authenticator_) {
+    device_authenticator_->Cancel();
+    device_authenticator_.reset();
+  }
+#endif
+
+  // Clear state before invoking `completion_callback_`, which may synchronously
+  // destroy `this`.
   local_data_description_list_.clear();
-  std::move(completion_callback_).Run({});
+  internal_data_item_id_mapping_list_.clear();
+  auto completion_callback = std::move(completion_callback_);
+  std::move(completion_callback).Run({});
 }
 
 void BatchUploadHandler::SaveToAccount(
     const std::vector<std::vector<int32_t>>& ids_to_move) {
-  CHECK_EQ(ids_to_move.size(), local_data_description_list_.size());
-  CHECK_EQ(ids_to_move.size(), internal_data_item_id_mapping_list_.size());
+  if (!completion_callback_) {
+    return;
+  }
 
-  // Convert `ids_to_move` ids from `int32_t` to
-  // `LocalDataItemModel::DataId` using
-  // `internal_data_item_id_mapping_list_`.
-  std::map<syncer::DataType, std::vector<syncer::LocalDataItemModel::DataId>>
-      ret_ids_to_move;
-  for (size_t i = 0; i < ids_to_move.size(); ++i) {
-    const std::map<InternalId, syncer::LocalDataItemModel::DataId>&
-        internal_data_item_id_mapping = internal_data_item_id_mapping_list_[i];
-    CHECK_LE(ids_to_move[i].size(), internal_data_item_id_mapping.size());
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  // Ignore concurrent requests while an asynchronous device authentication
+  // prompt is already in flight.
+  if (device_authenticator_) {
+    return;
+  }
+#endif
 
-    std::vector<syncer::LocalDataItemModel::DataId> section_ids;
-    std::ranges::transform(
-        ids_to_move[i], std::back_inserter(section_ids),
-        [&internal_data_item_id_mapping](int32_t id) {
-          BatchUploadHandler::InternalId internal_item_id =
-              BatchUploadHandler::InternalId(id);
-          CHECK(internal_data_item_id_mapping.contains(internal_item_id));
-          return internal_data_item_id_mapping.at(internal_item_id);
-        });
-    ret_ids_to_move.insert_or_assign(local_data_description_list_[i].type,
-                                     section_ids);
+  std::optional<std::map<syncer::DataType,
+                         std::vector<syncer::LocalDataItemModel::DataId>>>
+      ret_ids_to_move = ValidateAndMapSelectedIds(ids_to_move);
+  if (!ret_ids_to_move.has_value()) {
+    return;
   }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   // Only show reauth if passwords are selected to be saved. Passwords is the
   // only data type that needs authentication.
-  auto it = ret_ids_to_move.find(syncer::PASSWORDS);
-  bool should_show_reauth = it != ret_ids_to_move.end() && !it->second.empty();
-#endif
-
-  base::OnceCallback<void(bool)> on_save_to_account_ready =
-      base::BindOnce(&BatchUploadHandler::OnSaveToAccountRequestReady,
-                     base::Unretained(this), std::move(ret_ids_to_move));
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  auto it = ret_ids_to_move->find(syncer::PASSWORDS);
+  bool should_show_reauth = it != ret_ids_to_move->end() && !it->second.empty();
   if (should_show_reauth) {
     // Disable all inputs in the view during reauth.
     allow_web_view_input_callback_.Run(false);
@@ -208,19 +221,87 @@ void BatchUploadHandler::SaveToAccount(
     device_authenticator_->AuthenticateWithMessage(
         l10n_util::GetStringUTF16(
             IDS_PASSWORDS_PAGE_COPY_AUTHENTICATION_PROMPT_BIOMETRIC_SUFFIX),
-        std::move(on_save_to_account_ready));
+        base::BindOnce(&BatchUploadHandler::OnSaveToAccountRequestReady,
+                       weak_ptr_factory_.GetWeakPtr(),
+                       std::move(*ret_ids_to_move)));
     return;
   }
 #endif
 
   // Proceed directly without reauth and allowing data to be saved.
-  std::move(on_save_to_account_ready).Run(true);
+  OnSaveToAccountRequestReady(std::move(*ret_ids_to_move), /*allowed=*/true);
+}
+
+std::optional<
+    std::map<syncer::DataType, std::vector<syncer::LocalDataItemModel::DataId>>>
+BatchUploadHandler::ValidateAndMapSelectedIds(
+    const std::vector<std::vector<int32_t>>& ids_to_move) {
+  CHECK_EQ(local_data_description_list_.size(),
+           internal_data_item_id_mapping_list_.size());
+  if (ids_to_move.size() != local_data_description_list_.size()) {
+    receiver_.ReportBadMessage(
+        "Mismatched section count in SaveToAccount request.");
+    return std::nullopt;
+  }
+
+  // Convert `ids_to_move` ids from `int32_t` to
+  // `LocalDataItemModel::DataId` using
+  // `internal_data_item_id_mapping_list_`.
+  std::map<syncer::DataType, std::vector<syncer::LocalDataItemModel::DataId>>
+      ret_ids_to_move;
+  bool has_selected_items = false;
+  for (size_t i = 0; i < ids_to_move.size(); ++i) {
+    const std::map<InternalId, syncer::LocalDataItemModel::DataId>&
+        internal_data_item_id_mapping = internal_data_item_id_mapping_list_[i];
+    if (ids_to_move[i].size() > internal_data_item_id_mapping.size()) {
+      receiver_.ReportBadMessage("Too many item IDs in SaveToAccount request.");
+      return std::nullopt;
+    }
+
+    if (base::flat_set<int32_t>(ids_to_move[i]).size() !=
+        ids_to_move[i].size()) {
+      receiver_.ReportBadMessage("Duplicate item ID in SaveToAccount request.");
+      return std::nullopt;
+    }
+
+    std::vector<syncer::LocalDataItemModel::DataId> section_ids;
+    section_ids.reserve(ids_to_move[i].size());
+    for (int32_t id : ids_to_move[i]) {
+      const InternalId internal_item_id(id);
+      auto mapping_it = internal_data_item_id_mapping.find(internal_item_id);
+      if (mapping_it == internal_data_item_id_mapping.end()) {
+        receiver_.ReportBadMessage("Invalid item ID in SaveToAccount request.");
+        return std::nullopt;
+      }
+      section_ids.push_back(mapping_it->second);
+    }
+    if (!section_ids.empty()) {
+      has_selected_items = true;
+    }
+    ret_ids_to_move.insert_or_assign(local_data_description_list_[i].type,
+                                     std::move(section_ids));
+  }
+
+  if (!has_selected_items) {
+    receiver_.ReportBadMessage("No items selected in SaveToAccount request.");
+    return std::nullopt;
+  }
+
+  return ret_ids_to_move;
 }
 
 void BatchUploadHandler::OnSaveToAccountRequestReady(
     std::map<syncer::DataType, std::vector<syncer::LocalDataItemModel::DataId>>
         ids_to_move,
     bool allowed) {
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  device_authenticator_.reset();
+#endif
+
+  if (!completion_callback_) {
+    return;
+  }
+
   // Reset the view inputs in all cases.
   allow_web_view_input_callback_.Run(true);
 
@@ -230,8 +311,11 @@ void BatchUploadHandler::OnSaveToAccountRequestReady(
     return;
   }
 
+  weak_ptr_factory_.InvalidateWeakPtrs();
   local_data_description_list_.clear();
-  std::move(completion_callback_).Run(std::move(ids_to_move));
+  internal_data_item_id_mapping_list_.clear();
+  auto completion_callback = std::move(completion_callback_);
+  std::move(completion_callback).Run(std::move(ids_to_move));
 }
 
 batch_upload::mojom::BatchUploadDataPtr

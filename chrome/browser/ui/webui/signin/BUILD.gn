@@ -532,6 +532,18 @@ source_set("unit_tests") {
     ]
   }
 
+  if (enable_dice_support || is_chromeos) {
+    sources += [ "batch_upload_handler_unittest.cc" ]
+    deps += [
+      ":batch_upload",
+      "batch_upload:mojo_bindings",
+      "//chrome/browser/profiles/batch_upload",
+      "//components/sync/service",
+      "//mojo/public/cpp/bindings",
+      "//mojo/public/cpp/test_support:test_utils",
+    ]
+  }
+
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
@@ -600,6 +612,7 @@ if (!is_chromeos) {
       sources += [ "batch_upload_ui_browsertest.cc" ]
       deps += [
         ":batch_upload",
+        "batch_upload:mojo_bindings",
         "//chrome/browser/ui/browser_window",
         "//chrome/browser/ui/tabs:tab_model",
         "//chrome/browser/ui/tabs:tab_strip",
@@ -608,6 +621,7 @@ if (!is_chromeos) {
         "//chrome/test/base:in_process_browser_test",
         "//chrome/test/base:ui_test_utils",
         "//content/public/browser",
+        "//mojo/public/cpp/bindings",
         "//ui/base",
         "//url",
       ]

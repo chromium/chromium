@@ -5,10 +5,14 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SIGNIN_BATCH_UPLOAD_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_SIGNIN_BATCH_UPLOAD_HANDLER_H_
 
+#include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/types/id_type.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_delegate.h"
 #include "chrome/browser/ui/webui/signin/batch_upload/batch_upload.mojom.h"
@@ -48,7 +52,10 @@ class BatchUploadHandler : public batch_upload::mojom::PageHandler {
   // batch_upload::mojom::PageHandler:
   void UpdateViewHeight(uint32_t height) override;
   // The order of the input vector `ids_to_move` matches with the order of
-  // `local_data_description_list_`.
+  // `local_data_description_list_`. Mismatched section counts, oversized
+  // sections, unknown item IDs, duplicate IDs within a section, or requests
+  // with no selected items across all sections are rejected via
+  // `ReportBadMessage`.
   void SaveToAccount(
       const std::vector<std::vector<int32_t>>& ids_to_move) override;
   void Close() override;
@@ -69,6 +76,14 @@ class BatchUploadHandler : public batch_upload::mojom::PageHandler {
   // item per section.
   batch_upload::mojom::BatchUploadDataPtr ConstructMojoBatchUploadData(
       const AccountInfo& account_info);
+
+  // Validates `ids_to_move` from Mojo and maps internal item IDs back to
+  // `LocalDataItemModel::DataId` grouped by `syncer::DataType`. Reports a bad
+  // message and returns `std::nullopt` on invalid input.
+  std::optional<std::map<syncer::DataType,
+                         std::vector<syncer::LocalDataItemModel::DataId>>>
+  ValidateAndMapSelectedIds(
+      const std::vector<std::vector<int32_t>>& ids_to_move);
 
   // Callback to be used after verififying that saving to account is allowed.
   void OnSaveToAccountRequestReady(
@@ -103,6 +118,8 @@ class BatchUploadHandler : public batch_upload::mojom::PageHandler {
   mojo::Receiver<batch_upload::mojom::PageHandler> receiver_;
   // Interface to send information to the web ui page.
   mojo::Remote<batch_upload::mojom::Page> page_;
+
+  base::WeakPtrFactory<BatchUploadHandler> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_SIGNIN_BATCH_UPLOAD_HANDLER_H_

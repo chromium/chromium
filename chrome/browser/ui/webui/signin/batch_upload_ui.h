@@ -15,6 +15,7 @@
 #include "ui/webui/mojo_web_ui_controller.h"
 
 namespace content {
+class BrowserContext;
 class WebContents;
 class WebUI;
 }  // namespace content
@@ -28,6 +29,9 @@ class BatchUploadUIConfig : public content::DefaultWebUIConfig<BatchUploadUI> {
   BatchUploadUIConfig()
       : DefaultWebUIConfig(content::kChromeUIScheme,
                            chrome::kChromeUIBatchUploadHost) {}
+
+  // content::WebUIConfig:
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
 class BatchUploadUI : public ui::MojoWebUIController,
@@ -47,8 +51,8 @@ class BatchUploadUI : public ui::MojoWebUIController,
       base::RepeatingCallback<void(bool)> allow_web_view_input_callback,
       BatchUploadSelectedDataTypeItemsCallback completion_callback);
 
-  // Clears the state of the UI to avoid keeping data coupled to the
-  // browser/profile.
+  // Clears both any pending initialization callback and the active handler to
+  // avoid keeping data coupled to the host dialog or profile.
   void Clear();
 
   // Instantiates the implementor of the
@@ -64,7 +68,7 @@ class BatchUploadUI : public ui::MojoWebUIController,
   bool IsHandlerReadyForTesting() const { return handler_ != nullptr; }
 
  private:
-  // batch_upload::mojom::BatchUploadHandlerFactory:
+  // batch_upload::mojom::PageHandlerFactory:
   void CreateBatchUploadHandler(
       mojo::PendingRemote<batch_upload::mojom::Page> page,
       mojo::PendingReceiver<batch_upload::mojom::PageHandler> receiver)

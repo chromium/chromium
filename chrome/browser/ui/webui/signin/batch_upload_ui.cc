@@ -33,10 +33,10 @@ GetSampleData() {
   AccountInfo account_info =
       AccountInfo::Builder(GaiaId("sample_gaia_id"), "sample@gmail.com")
           .Build();
-  std::vector<syncer::LocalDataDescription> descritpions;
+  std::vector<syncer::LocalDataDescription> descriptions;
 
   for (syncer::DataType type : {syncer::PASSWORDS, syncer::CONTACT_INFO}) {
-    syncer::LocalDataDescription& description = descritpions.emplace_back();
+    syncer::LocalDataDescription& description = descriptions.emplace_back();
     description.type = type;
     for (int i = 0; i < 3; ++i) {
       syncer::LocalDataItemModel& model =
@@ -47,7 +47,7 @@ GetSampleData() {
     }
   }
 
-  return {account_info, descritpions};
+  return {account_info, descriptions};
 }
 
 // Sample/debugging implementation that closes the WebContents regardless of the
@@ -62,6 +62,12 @@ void CloseWebContentsOnCompletionSample(
 }
 
 }  // namespace
+
+bool BatchUploadUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  return profile->IsRegularProfile();
+}
 
 BatchUploadUI::BatchUploadUI(content::WebUI* web_ui)
     : ui::MojoWebUIController(web_ui, true) {
@@ -125,6 +131,9 @@ void BatchUploadUI::Initialize(
     base::RepeatingCallback<void(int)> update_view_height_callback,
     base::RepeatingCallback<void(bool)> allow_web_view_input_callback,
     BatchUploadSelectedDataTypeItemsCallback completion_callback) {
+  // `base::Unretained(this)` is safe because `initialize_handler_callback_` is
+  // owned by `this`, reset in `Clear()`, and only invoked synchronously in
+  // `CreateBatchUploadHandler()`.
   initialize_handler_callback_ = base::BindOnce(
       &BatchUploadUI::OnMojoHandlersReady, base::Unretained(this), account_info,
       std::move(local_data_description_list), update_view_height_callback,
@@ -132,6 +141,8 @@ void BatchUploadUI::Initialize(
 }
 
 void BatchUploadUI::Clear() {
+  page_factory_receiver_.reset();
+  initialize_handler_callback_.Reset();
   handler_.reset();
 }
 
@@ -151,6 +162,11 @@ BatchUploadUI* BatchUploadUI::GetForTesting(content::WebContents* contents) {
 void BatchUploadUI::CreateBatchUploadHandler(
     mojo::PendingRemote<batch_upload::mojom::Page> page,
     mojo::PendingReceiver<batch_upload::mojom::PageHandler> receiver) {
+  // Ignore duplicate creation requests once a handler already exists.
+  if (handler_) {
+    return;
+  }
+
   // For regular usages, `Initialize()` should be called right after loading the
   // Url into the view. This assumes that the URL was loaded directly into
   // Chrome for debugging purposes - fill it with sample data.

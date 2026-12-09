@@ -312,3 +312,44 @@ suite('BatchUploadViewTest', function() {
     assertTrue(saveButton.disabled);
   });
 });
+
+suite('BatchUploadViewUninitializedTest', function() {
+  test('HiddenAndSaveDisabledBeforeDataArrives', async function() {
+    const testHandler = new TestBatchUploadHandler();
+    const {instance, remote} = browserProxyFactory.createForTest(testHandler);
+    browserProxyFactory.setInstance(instance);
+
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    const batchUploadApp = document.createElement('batch-upload-app');
+    document.body.append(batchUploadApp);
+    await microtasksFinished();
+
+    assertTrue(batchUploadApp.$.batchUploadDialog.hidden);
+    assertFalse(isChildVisible(batchUploadApp, '#batchUploadDialog'));
+    assertTrue(batchUploadApp.$.saveButton.disabled);
+
+    batchUploadApp.$.saveButton.click();
+    await microtasksFinished();
+    assertEquals(0, testHandler.getCallCount('saveToAccount'));
+
+    remote.sendBatchUploadData({
+      accountInfo: {email: 'test@test.com', dataPictureUrl: ''},
+      dialogSubtitle: '1 item',
+      dataContainers: [{
+        sectionTitle: '',
+        isTheme: false,
+        dataItems: [{
+          id: 1,
+          iconUrl: '',
+          title: 'item1',
+          subtitle: 'sub1',
+        }],
+      }],
+    });
+    await testHandler.whenCalled('updateViewHeight');
+
+    assertFalse(batchUploadApp.$.batchUploadDialog.hidden);
+    assertTrue(isChildVisible(batchUploadApp, '#batchUploadDialog'));
+    assertFalse(batchUploadApp.$.saveButton.disabled);
+  });
+});
