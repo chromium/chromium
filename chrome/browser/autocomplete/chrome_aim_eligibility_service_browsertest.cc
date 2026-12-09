@@ -1269,14 +1269,8 @@ class ChromeAimEligibilityServiceOAuthBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-// TODO(crbug.com/541665465): Test is flaky on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_RequestIncludesOAuthToken DISABLED_RequestIncludesOAuthToken
-#else
-#define MAYBE_RequestIncludesOAuthToken RequestIncludesOAuthToken
-#endif
 IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceOAuthBrowserTest,
-                       MAYBE_RequestIncludesOAuthToken) {
+                       RequestIncludesOAuthToken) {
   // Setup: Make a primary account available with a refresh token.
   auto* identity_manager = identity_test_env()->identity_manager();
   AccountInfo primary_account_info = signin::MakeAccountAvailable(
@@ -1564,14 +1558,8 @@ IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceOAuthBrowserTest,
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-// TODO(crbug.com/488467253): Fix and re-enable this test for CrOS.
-#define MAYBE_RefreshesOnPersistentError DISABLED_RefreshesOnPersistentError
-#else
-#define MAYBE_RefreshesOnPersistentError RefreshesOnPersistentError
-#endif
 IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceOAuthBrowserTest,
-                       MAYBE_RefreshesOnPersistentError) {
+                       RefreshesOnPersistentError) {
   base::HistogramTester histogram_tester;
 
   omnibox::AimEligibilityResponse response;
