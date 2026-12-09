@@ -222,7 +222,6 @@
 #include "third_party/blink/public/web/web_frame_owner_properties.h"
 #include "third_party/blink/public/web/web_frame_serializer.h"
 #include "third_party/blink/public/web/web_frame_widget.h"
-#include "third_party/blink/public/web/web_input_method_controller.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_navigation_control.h"
 #include "third_party/blink/public/web/web_navigation_policy.h"
@@ -234,7 +233,6 @@
 #include "third_party/blink/public/web/web_plugin_container.h"
 #include "third_party/blink/public/web/web_plugin_document.h"
 #include "third_party/blink/public/web/web_plugin_params.h"
-#include "third_party/blink/public/web/web_range.h"
 #include "third_party/blink/public/web/web_remote_frame.h"
 #include "third_party/blink/public/web/web_savable_resources_test_support.h"
 #include "third_party/blink/public/web/web_script_source.h"
@@ -278,7 +276,6 @@ using blink::WebFrameLoadType;
 using blink::WebFrameSerializer;
 using blink::WebHistoryItem;
 using blink::WebHTTPBody;
-using blink::WebInputMethodController;
 using blink::WebLocalFrame;
 using blink::WebMediaPlayer;
 using blink::WebMediaPlayerClient;
@@ -289,7 +286,6 @@ using blink::WebNavigationType;
 using blink::WebNode;
 using blink::WebPluginDocument;
 using blink::WebPluginParams;
-using blink::WebRange;
 using blink::WebScriptSource;
 using blink::WebSearchableFormData;
 using blink::WebSecurityOrigin;
@@ -310,7 +306,6 @@ namespace content {
 
 namespace {
 
-const int kExtraCharsBeforeAndAfterSelection = 100;
 const size_t kMaxURLLogChars = 1024;
 const char kCommitRenderFrame[] = "Navigation.CommitRenderFrame";
 
@@ -1849,8 +1844,6 @@ RenderFrameImpl::RenderFrameImpl(CreateParams params)
       frame_token_(params.frame_token),
       process_label_id_(
           tracing::TrackNameRecorder::GetInstance()->GetNewProcessLabelId()),
-      selection_text_offset_(0),
-      selection_range_(gfx::Range::InvalidRange()),
       render_accessibility_manager_(
           std::make_unique<RenderAccessibilityManager>(this)),
       weak_wrapper_resource_load_info_notifier_(
@@ -2207,13 +2200,6 @@ RenderFrameImpl::GetRemoteAssociatedInterfaces() {
             GetTaskRunner(blink::TaskType::kInternalNavigationAssociated));
   }
   return remote_associated_interfaces_.get();
-}
-
-void RenderFrameImpl::SetSelectedText(const std::u16string& selection_text,
-                                      size_t offset,
-                                      const gfx::Range& range) {
-  GetWebFrame()->TextSelectionChanged(WebString::FromUtf16(selection_text),
-                                      static_cast<uint32_t>(offset), range);
 }
 
 void RenderFrameImpl::AddMessageToConsole(
@@ -4190,35 +4176,6 @@ void RenderFrameImpl::AbortClientNavigationImpl(bool for_new_navigation) {
   navigation_client_impl_.reset();
 }
 
-void RenderFrameImpl::DidChangeSelection(bool is_empty_selection,
-                                         blink::SyncCondition force_sync) {
-  if (!GetLocalRootWebFrameWidget()->HandlingInputEvent() &&
-      !GetLocalRootWebFrameWidget()->HandlingSelectRange()) {
-    // `EditContext::updateSelection` can be invoked from async event handlers
-    // (e.g. selectionchange) outside of an input-event scope. We must still
-    // propagate selection to the browser.
-    const bool is_editcontext_active =
-        frame_->GetInputMethodController() &&
-        frame_->GetInputMethodController()->IsEditContextActive() &&
-        base::FeatureList::IsEnabled(features::kEditContextSelectionSync);
-    if (!is_editcontext_active) {
-      return;
-    }
-  }
-
-  if (is_empty_selection) {
-    selection_text_.clear();
-  }
-
-  // UpdateTextInputState should be called before SyncSelectionIfRequired.
-  // UpdateTextInputState may send TextInputStateChanged to notify the focus
-  // was changed, and SyncSelectionIfRequired may send SelectionChanged
-  // to notify the selection was changed.  Focus change should be notified
-  // before selection change.
-  GetLocalRootWebFrameWidget()->UpdateTextInputState();
-  SyncSelectionIfRequired(force_sync);
-}
-
 void RenderFrameImpl::OnOverlayPopupAdDetected() {
   for (auto& observer : observers_) {
     observer.OnOverlayPopupAdDetected();
@@ -5680,64 +5637,6 @@ RenderFrameImpl::CreateLoaderFactoryBundle(
   }
 
   return loader_factories;
-}
-
-void RenderFrameImpl::SyncSelectionIfRequired(blink::SyncCondition force_sync) {
-  std::u16string text;
-  size_t offset;
-  gfx::Range range;
-  {
-    WebInputMethodController* controller = frame_->GetInputMethodController();
-    WebRange selection = controller->GetSelectionOffsets();
-    if (selection.IsNull()) {
-      return;
-    }
-
-    range = gfx::Range(selection.StartOffset(), selection.EndOffset());
-
-    if (controller->TextInputType() != blink::kWebTextInputTypeNone) {
-      // If current focused element is editable, we will send 100 more chars
-      // before and after selection. It is for input method surrounding text
-      // feature.
-      if (selection.StartOffset() > kExtraCharsBeforeAndAfterSelection) {
-        offset = selection.StartOffset() - kExtraCharsBeforeAndAfterSelection;
-      } else {
-        offset = 0;
-      }
-      size_t length =
-          selection.EndOffset() - offset + kExtraCharsBeforeAndAfterSelection;
-      WebString value = controller->TextInputInfo().value;
-      text = value.IsNull() ? value.Utf16()
-                            : value.Substring(offset, length).Utf16();
-    } else {
-      offset = selection.StartOffset();
-      text = frame_->SelectionAsText().Utf16();
-      // http://crbug.com/101435
-      // In some case, frame->selectionAsText() returned text's length is not
-      // equal to the length returned from frame_->GetSelectionOffsets(). So we
-      // have to set the range according to text.length().
-      range.set_end(range.start() + text.length());
-    }
-  }
-
-  const bool has_selection = frame_->HasSelection();
-
-  // TODO(dglazkov): Investigate if and why this would be happening,
-  // and resolve this. We shouldn't be carrying selection text here.
-  // http://crbug.com/632920.
-  // Sometimes we get repeated didChangeSelection calls from webkit when
-  // the selection hasn't actually changed. We don't want to report these
-  // because it will cause us to continually claim the X clipboard.
-  if (force_sync == blink::SyncCondition::kForced ||
-      selection_text_offset_ != offset || selection_range_ != range ||
-      selection_text_ != text || has_selection_ != has_selection) {
-    selection_text_ = text;
-    selection_text_offset_ = offset;
-    selection_range_ = range;
-    has_selection_ = has_selection;
-    SetSelectedText(text, offset, range);
-  }
-  GetLocalRootWebFrameWidget()->UpdateSelectionBounds();
 }
 
 void RenderFrameImpl::CreateAudioInputStream(

@@ -3138,7 +3138,7 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
     // Only keep the most recently typed characters, so `_typedText` doesn't
     // grow without bound. This matches the maximum number of characters before
     // the selection sent by the renderer (kExtraCharsBeforeAndAfterSelection in
-    // render_frame_impl.cc).
+    // web_local_frame_impl.cc).
     constexpr size_t kMaxTypedTextLength = 100;
     _typedText.append(base::SysNSStringToUTF16(imText));
     if (_typedText.size() > kMaxTypedTextLength) {

@@ -31,6 +31,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_WEB_LOCAL_FRAME_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_WEB_LOCAL_FRAME_IMPL_H_
 
+#include <stddef.h>
+
 #include <memory>
 #include <optional>
 #include <set>
@@ -81,6 +83,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/range/range.h"
 
 namespace blink {
 
@@ -107,6 +110,7 @@ class WebSpellCheckPanelHostClient;
 class WebView;
 class WebViewImpl;
 class WindowAgentFactory;
+enum class SyncCondition;
 enum class WebFrameLoadType;
 struct ContextMenuData;
 struct WebAssociatedURLLoaderOptions;
@@ -588,6 +592,13 @@ class CORE_EXPORT WebLocalFrameImpl final
   // Center the selection in the viewport.
   void CenterSelection() override;
 
+  void DidChangeSelection(bool is_selection_empty, SyncCondition force_sync);
+  // Dispatches the current state of selection on the webpage to the browser if
+  // it has changed or if the forced flag is passed. The forced flag is used
+  // when the browser selection may be out of sync with the renderer due to
+  // incorrect prediction.
+  void SyncSelectionIfRequired(SyncCondition force_sync);
+
   // Shows a context menu with commands relevant to a specific element on
   // the given frame. Additional context data and location are supplied.
   void ShowContextMenu(
@@ -800,6 +811,19 @@ class CORE_EXPORT WebLocalFrameImpl final
   // rectangle and notifying metrics observers when they change.
   std::optional<gfx::Rect> main_frame_rect_;
   std::optional<gfx::Rect> main_frame_viewport_rect_;
+
+  // The text selection the last time DidChangeSelection got called. May contain
+  // additional characters before and after the selected text, for IMEs. The
+  // portion of this string that is the actual selected text starts at index
+  // `selection_range_.GetMin() - selection_text_offset_` and has length
+  // `selection_range_.length()`.
+  String selection_text_ = g_empty_string;
+  // The offset corresponding to the start of `selection_text_` in the document.
+  size_t selection_text_offset_ = 0;
+  // Range over the document corresponding to the actual selected text (which
+  // could correspond to a substring of `selection_text_`; see above).
+  gfx::Range selection_range_ = gfx::Range::InvalidRange();
+  bool has_selection_ = false;
 
   // All the registered observers. Reentrancy is allowed because an observer
   // callback (e.g. WillSendSubmitEvent) can trigger Blink operations that log

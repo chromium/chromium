@@ -114,8 +114,12 @@ class WebSpellCheckPanelHostClient;
 class WebTextCheckClient;
 class URLLoader;
 class ResourceLoadInfoNotifierWrapper;
-enum class SyncCondition;
 struct JavaScriptFrameworkDetectionResult;
+
+enum class SyncCondition {
+  kNotForced,  // Sync only if the value has changed since the last call.
+  kForced,     // Force a sync even if the value is unchanged.
+};
 
 namespace scheduler {
 class TaskAttributionId;

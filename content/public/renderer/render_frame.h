@@ -5,8 +5,6 @@
 #ifndef CONTENT_PUBLIC_RENDERER_RENDER_FRAME_H_
 #define CONTENT_PUBLIC_RENDERER_RENDER_FRAME_H_
 
-#include <stddef.h>
-
 #include <memory>
 #include <string>
 #include <string_view>
@@ -50,7 +48,6 @@ class WebView;
 }  // namespace blink
 
 namespace gfx {
-class Range;
 class Rect;
 }  // namespace gfx
 
@@ -125,11 +122,6 @@ class CONTENT_EXPORT RenderFrame : public base::SupportsUserData {
   // RenderFrameHost.
   virtual blink::AssociatedInterfaceProvider*
   GetRemoteAssociatedInterfaces() = 0;
-
-  // Notifies the browser of text selection changes made.
-  virtual void SetSelectedText(const std::u16string& selection_text,
-                               size_t offset,
-                               const gfx::Range& range) = 0;
 
   // Adds |message| to the DevTools console.
   virtual void AddMessageToConsole(blink::mojom::ConsoleMessageLevel level,

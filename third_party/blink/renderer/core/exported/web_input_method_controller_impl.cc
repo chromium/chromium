@@ -326,6 +326,9 @@ WebRange WebInputMethodControllerImpl::GetSelectionOffsets() const {
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited.  See http://crbug.com/590369 for more details.
   GetFrame()->GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kInput);
+  if (!GetFrame()) {
+    return WebRange();
+  }
 
   return GetFrame()->GetInputMethodController().GetSelectionOffsets();
 }

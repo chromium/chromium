@@ -444,14 +444,12 @@ void WebFrameTestProxy::DidStopLoading() {
   test_runner()->RemoveLoadingFrame(GetWebFrame());
 }
 
-void WebFrameTestProxy::DidChangeSelection(bool is_selection_empty,
-                                           blink::SyncCondition force_sync) {
+void WebFrameTestProxy::DidChangeSelection(bool is_selection_empty) {
   if (test_runner()->ShouldDumpEditingCallbacks()) {
     GetWebTestControlHostRemote()->PrintMessage(
         "EDITING DELEGATE: "
         "webViewDidChangeSelection:WebViewDidChangeSelectionNotification\n");
   }
-  RenderFrameImpl::DidChangeSelection(is_selection_empty, force_sync);
 }
 
 void WebFrameTestProxy::DidChangeContents() {

@@ -685,7 +685,8 @@ public class ImeTest {
         mRule.assertWaitForSelectActionBarStatus(true);
 
         // Long press will first change selection region, and then trigger IME app to show up.
-        // See RenderFrameImpl::didChangeSelection() and RenderWidget::didHandleGestureEvent().
+        // See WebLocalFrameImpl::DidChangeSelection() and
+        // WebFrameWidgetImpl::DidHandleGestureEvent().
         mRule.waitAndVerifyUpdateSelection(1, 0, 24, 0, 29);
 
         // Now IME app wants to finish composing text because an external selection

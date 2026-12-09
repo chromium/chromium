@@ -1383,9 +1383,6 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
 // queries.
 IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
                        EditContextSelectionSyncOnUpdateSelection) {
-  if (!base::FeatureList::IsEnabled(features::kEditContextSelectionSync)) {
-    GTEST_SKIP();
-  }
   GURL url(
       "data:text/html,"
       "<div id=editor contenteditable style='font-size:20px'>hello world</div>"

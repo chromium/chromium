@@ -209,9 +209,6 @@ class WebFrameWidget : public WebWidget {
   // If the widget is currently handling a paste.
   virtual bool IsPasting() = 0;
 
-  // If the widget is currently selecting a range.
-  virtual bool HandlingSelectRange() = 0;
-
   // Calculates the selection bounds in the root frame. Returns bounds unchanged
   // when there is no focused frame. Returns the caret bounds if the selection
   // range is empty.

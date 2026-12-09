@@ -174,6 +174,7 @@
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/remote_frame.h"
@@ -253,6 +254,7 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl_hash.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/widget/widget_base.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
@@ -264,6 +266,7 @@
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/range/range.h"
 #include "v8/include/v8.h"
 
 using blink::mojom::SelectionMenuBehavior;
@@ -5143,10 +5146,7 @@ TEST_F(WebFrameTest, ClearFocusedNodeTest) {
 class ChangedSelectionCounter : public frame_test_helpers::TestWebFrameClient {
  public:
   ChangedSelectionCounter() = default;
-  void DidChangeSelection(bool isSelectionEmpty,
-                          blink::SyncCondition force_sync) override {
-    ++call_count_;
-  }
+  void DidChangeSelection(bool isSelectionEmpty) override { ++call_count_; }
   int Count() const { return call_count_; }
   void Reset() { call_count_ = 0; }
 
@@ -12160,7 +12160,7 @@ TEST_F(WebFrameTest, CopyTextInImageDocument) {
 class SelectionMockWebFrameClient
     : public frame_test_helpers::TestWebFrameClient {
  public:
-  MOCK_METHOD(void, DidChangeSelection, (bool, blink::SyncCondition));
+  MOCK_METHOD(void, DidChangeSelection, (bool));
 };
 
 TEST_F(WebFrameTest, ImeSelectionCommitDoesNotChangeClipboard) {
@@ -12178,9 +12178,9 @@ TEST_F(WebFrameTest, ImeSelectionCommitDoesNotChangeClipboard) {
           ->MainFrameImpl();
   WebViewImpl* web_view = web_view_helper.GetWebView();
   WebFrameWidget* widget = web_view->MainFrameImpl()->FrameWidgetImpl();
-  EXPECT_CALL(web_frame_client, DidChangeSelection(true, _))
+  EXPECT_CALL(web_frame_client, DidChangeSelection(true))
       .WillRepeatedly(Return());  // Happens due to edit change.
-  EXPECT_CALL(web_frame_client, DidChangeSelection(false, _))
+  EXPECT_CALL(web_frame_client, DidChangeSelection(false))
       .WillRepeatedly([widget] { EXPECT_FALSE(widget->HandlingInputEvent()); });
 
   Document* document = web_frame->GetFrame()->GetDocument();
@@ -12483,7 +12483,7 @@ TEST_F(WebFrameTest, SetSelectionForAccessibilityHandlingInputEvent) {
   WebFrameWidget* widget = web_view->MainFrameImpl()->FrameWidgetImpl();
 
   bool was_handling_input_event = false;
-  EXPECT_CALL(web_frame_client, DidChangeSelection(_, _))
+  EXPECT_CALL(web_frame_client, DidChangeSelection(_))
       .WillRepeatedly([widget, &was_handling_input_event] {
         was_handling_input_event = widget->HandlingInputEvent();
       });
@@ -12524,7 +12524,7 @@ TEST_F(WebFrameTest, SetSelectionForAccessibilityHandlingInputEventDisabled) {
   WebFrameWidget* widget = web_view->MainFrameImpl()->FrameWidgetImpl();
 
   bool was_handling_input_event = false;
-  EXPECT_CALL(web_frame_client, DidChangeSelection(_, _))
+  EXPECT_CALL(web_frame_client, DidChangeSelection(_))
       .WillRepeatedly([widget, &was_handling_input_event] {
         was_handling_input_event = widget->HandlingInputEvent();
       });
@@ -17384,6 +17384,283 @@ TEST_F(WebFrameTest, RemoteFrameCreateLocalChildSetsExplicitUniqueName) {
   EXPECT_EQ("explicit_unique", local_child->UniqueName().Utf8());
 
   remote_view_helper.Reset();
+}
+
+class TestTextSelectionChangedLocalFrameHost : public FakeLocalFrameHost {
+ public:
+  struct SelectionUpdate {
+    String text;
+    uint32_t offset;
+    gfx::Range range;
+    bool has_selection;
+  };
+
+  void TextSelectionChanged(const String& text,
+                            uint32_t offset,
+                            const gfx::Range& range,
+                            bool has_selection) override {
+    updates_.push_back(SelectionUpdate{text, offset, range, has_selection});
+  }
+
+  const Vector<SelectionUpdate>& updates() const { return updates_; }
+  void ClearUpdates() { updates_.clear(); }
+
+ private:
+  Vector<SelectionUpdate> updates_;
+};
+
+class WebFrameSelectionSyncTest : public WebFrameTest {
+ protected:
+  void InitializeWithHtml(const char* html) {
+    frame_host_.Init(
+        web_frame_client_.GetRemoteNavigationAssociatedInterfaces());
+    web_view_helper_.Initialize(&web_frame_client_);
+    RunPendingTasks();
+    main_frame()
+        ->GetFrame()
+        ->GetDocument()
+        ->documentElement()
+        ->SetInnerHTMLWithoutTrustedTypes(html);
+    RunPendingTasks();
+  }
+
+  void TearDown() override {
+    web_view_helper_.Reset();
+    WebFrameTest::TearDown();
+  }
+
+  WebLocalFrameImpl* main_frame() { return web_view_helper_.LocalMainFrame(); }
+  WebFrameWidgetImpl* widget() { return main_frame()->FrameWidgetImpl(); }
+  TestTextSelectionChangedLocalFrameHost& frame_host() { return frame_host_; }
+
+ private:
+  TestTextSelectionChangedLocalFrameHost frame_host_;
+  frame_test_helpers::TestWebFrameClient web_frame_client_;
+  frame_test_helpers::WebViewHelper web_view_helper_;
+};
+
+TEST_F(WebFrameSelectionSyncTest, DidChangeSelectionSyncsAndDeduplicates) {
+  InitializeWithHtml("<input id='target' value='hello world'>");
+
+  // Outside an input event, selection changes are not synced to the browser.
+  main_frame()->ExecuteScript(
+      WebScriptSource(WebString("const el = document.getElementById('target');"
+                                "el.focus(); el.setSelectionRange(0, 5);")));
+  RunPendingTasks();
+  EXPECT_TRUE(frame_host().updates().empty());
+
+  // Inside an input event, selection changes sync text, offset, range, and
+  // has_selection.
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(WebString(
+      "document.getElementById('target').setSelectionRange(6, 11);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].text, "hello world");
+  EXPECT_EQ(frame_host().updates()[0].offset, 0u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 11));
+  EXPECT_TRUE(frame_host().updates()[0].has_selection);
+
+  // Repeated non-forced sync with identical selection is deduplicated.
+  frame_host().ClearUpdates();
+  main_frame()->SyncSelectionIfRequired(SyncCondition::kNotForced);
+  RunPendingTasks();
+  EXPECT_TRUE(frame_host().updates().empty());
+
+  // Forced sync sends an update even when the selection is unchanged.
+  main_frame()->SyncSelectionIfRequired(SyncCondition::kForced);
+  RunPendingTasks();
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 11));
+  EXPECT_TRUE(frame_host().updates()[0].has_selection);
+
+  // Collapsing the selection updates has_selection to false.
+  frame_host().ClearUpdates();
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("document.getElementById('target').setSelectionRange(6, 6);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 6));
+  EXPECT_FALSE(frame_host().updates()[0].has_selection);
+}
+
+TEST_F(WebFrameSelectionSyncTest,
+       DidChangeSelectionEditContextSyncsOutsideInputEvent) {
+  InitializeWithHtml("<div id='editor' tabindex='0'></div>");
+
+  ASSERT_FALSE(widget()->HandlingInputEvent());
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("const el = document.getElementById('editor');"
+                "const ec = new EditContext({text: 'hello world'});"
+                "el.editContext = ec;"
+                "el.focus();"
+                "ec.updateSelection(0, 5);")));
+  RunPendingTasks();
+
+  ASSERT_FALSE(frame_host().updates().empty());
+  const auto& last = frame_host().updates().back();
+  EXPECT_EQ(last.text, "hello world");
+  EXPECT_EQ(last.offset, 0u);
+  EXPECT_EQ(last.range, gfx::Range(0, 5));
+  EXPECT_TRUE(last.has_selection);
+}
+
+TEST_F(WebFrameSelectionSyncTest,
+       DidChangeSelectionNonEditableSyncsSelectedTextAndOffset) {
+  InitializeWithHtml("<p id='target'>hello world</p>");
+
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("const node = document.getElementById('target').firstChild;"
+                "const range = document.createRange();"
+                "range.setStart(node, 6); range.setEnd(node, 11);"
+                "const sel = window.getSelection();"
+                "sel.removeAllRanges(); sel.addRange(range);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].text, "world");
+  EXPECT_EQ(frame_host().updates()[0].offset, 6u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 11));
+  EXPECT_TRUE(frame_host().updates()[0].has_selection);
+}
+
+TEST_F(WebFrameSelectionSyncTest,
+       DidChangeSelectionEditableSlicesSurroundingTextWindow) {
+  InitializeWithHtml("<input id='target'>");
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("const el = document.getElementById('target');"
+                "el.value = 'a'.repeat(120) + 'hello' + 'b'.repeat(120);"
+                "el.focus();")));
+  RunPendingTasks();
+  frame_host().ClearUpdates();
+
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(WebString(
+      "document.getElementById('target').setSelectionRange(120, 125);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  const std::string expected =
+      std::string(100, 'a') + "hello" + std::string(100, 'b');
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].text, String::FromUtf8(expected));
+  EXPECT_EQ(frame_host().updates()[0].offset, 20u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(120, 125));
+  EXPECT_TRUE(frame_host().updates()[0].has_selection);
+}
+
+TEST_F(WebFrameSelectionSyncTest,
+       DidChangeSelectionHandlingSelectRangeReplaceAndCacheReset) {
+  InitializeWithHtml("<input id='target' value='hello world'>");
+  widget()->SetFocus(true);
+
+  // Syncs when HandlingSelectRange() is true even outside an input event.
+  ASSERT_FALSE(widget()->HandlingInputEvent());
+  widget()->widget_base_for_testing()->set_handling_select_range(true);
+  main_frame()->ExecuteScript(
+      WebScriptSource(WebString("const el = document.getElementById('target');"
+                                "el.focus(); el.setSelectionRange(6, 11);")));
+  widget()->widget_base_for_testing()->set_handling_select_range(false);
+  RunPendingTasks();
+
+  ASSERT_FALSE(frame_host().updates().empty());
+  EXPECT_EQ(frame_host().updates().back().text, "hello world");
+  EXPECT_EQ(frame_host().updates().back().range, gfx::Range(6, 11));
+  EXPECT_TRUE(frame_host().updates().back().has_selection);
+
+  // WebFrameWidgetImpl::Replace() syncs via SyncSelectionIfRequired when
+  // HandlingInputEvent() and HandlingSelectRange() are both false.
+  frame_host().ClearUpdates();
+  static_cast<mojom::blink::FrameWidgetInputHandler*>(widget())->Replace(
+      "there");
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].text, "hello there");
+  EXPECT_EQ(frame_host().updates()[0].offset, 0u);
+#if BUILDFLAG(IS_ANDROID)
+  // Android's EditingBehavior::ShouldSelectReplacement() keeps the replaced
+  // text selected.
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 11));
+  EXPECT_TRUE(frame_host().updates()[0].has_selection);
+#else
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(11, 11));
+  EXPECT_FALSE(frame_host().updates()[0].has_selection);
+#endif
+
+  // Empty-selection DidChangeSelection clears selection_text_ and resyncs
+  // non-empty editable text even when range and has_selection are unchanged.
+  frame_host().ClearUpdates();
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->DidChangeSelection(/*is_selection_empty=*/true,
+                                   SyncCondition::kNotForced);
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+  EXPECT_EQ(frame_host().updates().size(), 1u);
+}
+
+TEST_F(WebFrameTest,
+       DidChangeSelectionDetachedDuringClientCallbackDoesNotCrash) {
+  class DetachingChildClient : public frame_test_helpers::TestWebFrameClient {
+   public:
+    void DidChangeSelection(bool is_selection_empty) override {
+      if (auto* parent = Frame()->Parent()) {
+        parent->ToWebLocalFrame()->ExecuteScript(WebScriptSource(
+            WebString("document.getElementById('f').remove();")));
+      }
+    }
+  };
+
+  class MainFrameClient : public frame_test_helpers::TestWebFrameClient {
+   public:
+    WebLocalFrame* CreateChildFrame(
+        mojom::blink::TreeScopeType scope,
+        const WebString& name,
+        const WebString& unique_name,
+        bool is_created_by_script,
+        const FramePolicy&,
+        const WebFrameOwnerProperties&,
+        FrameOwnerElementType,
+        WebPolicyContainerBindParams policy_container_bind_params,
+        ukm::SourceId document_ukm_source_id,
+        FinishChildFrameCreationFn finish_creation) override {
+      return frame_test_helpers::CreateLocalChild(
+          *Frame(), scope, &child_client_,
+          std::move(policy_container_bind_params), finish_creation);
+    }
+
+   private:
+    DetachingChildClient child_client_;
+  };
+
+  MainFrameClient main_client;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize(&main_client);
+  RunPendingTasks();
+
+  WebLocalFrameImpl* main_frame = web_view_helper.LocalMainFrame();
+  main_frame->GetFrame()
+      ->GetDocument()
+      ->documentElement()
+      ->SetInnerHTMLWithoutTrustedTypes("<iframe id='f'></iframe>");
+  RunPendingTasks();
+
+  WebLocalFrameImpl* child_frame =
+      To<WebLocalFrameImpl>(main_frame->FirstChild());
+  ASSERT_TRUE(child_frame);
+
+  child_frame->DidChangeSelection(/*is_selection_empty=*/false,
+                                  SyncCondition::kForced);
+  EXPECT_EQ(child_frame->GetFrame(), nullptr);
+
+  web_view_helper.Reset();
 }
 
 }  // namespace blink

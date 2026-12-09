@@ -129,6 +129,8 @@
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
+#include "third_party/blink/public/platform/web_text_input_info.h"
+#include "third_party/blink/public/platform/web_text_input_type.h"
 #include "third_party/blink/public/platform/web_url_error.h"
 #include "third_party/blink/public/web/blink.h"
 #include "third_party/blink/public/web/web_associated_url_loader_options.h"
@@ -309,6 +311,8 @@
 namespace blink {
 
 namespace {
+
+constexpr int kExtraCharsBeforeAndAfterSelection = 100;
 
 int g_frame_count = 0;
 
@@ -824,6 +828,10 @@ void WebLocalFrameImpl::Close(DetachReason detach_reason) {
   }
 
   client_ = nullptr;
+  selection_text_ = g_empty_string;
+  selection_text_offset_ = 0;
+  selection_range_ = gfx::Range::InvalidRange();
+  has_selection_ = false;
 
   if (dev_tools_agent_) {
     dev_tools_agent_.Clear();
@@ -1588,6 +1596,9 @@ bool WebLocalFrameImpl::HasSelection() const {
   // needs to be audited.  See http://crbug.com/590369 for more details.
   GetFrame()->GetDocument()->UpdateStyleAndLayout(
       DocumentUpdateReason::kSelection);
+  if (!GetFrame()) {
+    return false;
+  }
   if (EditContext* edit_context =
           GetFrame()->GetInputMethodController().GetActiveEditContext()) {
     return edit_context->selectionStart() != edit_context->selectionEnd();
@@ -1619,6 +1630,9 @@ WebString WebLocalFrameImpl::SelectionAsText() const {
   // needs to be audited.  See http://crbug.com/590369 for more details.
   GetFrame()->GetDocument()->UpdateStyleAndLayout(
       DocumentUpdateReason::kSelection);
+  if (!GetFrame()) {
+    return WebString();
+  }
 
   String text;
   if (EditContext* edit_context =
@@ -1657,6 +1671,116 @@ void WebLocalFrameImpl::TextSelectionChanged(const WebString& selection_text,
                                              const gfx::Range& range) {
   GetFrame()->TextSelectionChanged(selection_text, offset, range,
                                    HasSelection());
+}
+
+void WebLocalFrameImpl::DidChangeSelection(bool is_selection_empty,
+                                           SyncCondition force_sync) {
+  if (Client()) {
+    Client()->DidChangeSelection(is_selection_empty);
+  }
+
+  if (!GetFrame()) {
+    return;
+  }
+
+  WebFrameWidgetImpl* widget = LocalRootFrameWidget();
+  if (!widget) {
+    return;
+  }
+
+  // `EditContext::updateSelection` can be invoked from async event handlers
+  // (e.g. selectionchange) outside of an input-event scope. We must still
+  // propagate selection to the browser when an EditContext is active.
+  if (!widget->HandlingInputEvent() && !widget->HandlingSelectRange() &&
+      !input_method_controller_.IsEditContextActive()) {
+    return;
+  }
+
+  if (is_selection_empty) {
+    selection_text_ = g_empty_string;
+  }
+
+  // UpdateTextInputState should be called before SyncSelectionIfRequired.
+  // UpdateTextInputState may send TextInputStateChanged to notify the focus
+  // was changed, and SyncSelectionIfRequired may send SelectionChanged
+  // to notify the selection was changed. Focus change should be notified
+  // before selection change.
+  widget->UpdateTextInputState();
+  SyncSelectionIfRequired(force_sync);
+}
+
+void WebLocalFrameImpl::SyncSelectionIfRequired(SyncCondition force_sync) {
+  if (!GetFrame()) {
+    return;
+  }
+
+  WebRange selection = input_method_controller_.GetSelectionOffsets();
+  if (selection.IsNull() || !GetFrame()) {
+    return;
+  }
+
+  const WebTextInputType text_input_type =
+      input_method_controller_.TextInputType();
+  if (!GetFrame()) {
+    return;
+  }
+
+  String text;
+  size_t offset = 0;
+  gfx::Range range(selection.StartOffset(), selection.EndOffset());
+
+  if (text_input_type != kWebTextInputTypeNone) {
+    // If current focused element is editable, we will send 100 more chars
+    // before and after selection. It is for input method surrounding text
+    // feature.
+    if (selection.StartOffset() > kExtraCharsBeforeAndAfterSelection) {
+      offset = selection.StartOffset() - kExtraCharsBeforeAndAfterSelection;
+    } else {
+      offset = 0;
+    }
+    size_t length =
+        selection.EndOffset() - offset + kExtraCharsBeforeAndAfterSelection;
+    WebString value = input_method_controller_.TextInputInfo().value;
+    text = value.IsNull() ? g_empty_string
+                          : String(value.Substring(offset, length));
+  } else {
+    offset = selection.StartOffset();
+    text = SelectionAsText();
+    if (text.IsNull()) {
+      text = g_empty_string;
+    }
+    // http://crbug.com/101435
+    // In some case, SelectionAsText() returned text's length is not
+    // equal to the length returned from GetSelectionOffsets(). So we
+    // have to set the range according to text.length().
+    range.set_end(range.start() + text.length());
+  }
+
+  if (!GetFrame()) {
+    return;
+  }
+
+  const bool has_selection = HasSelection();
+  if (!GetFrame()) {
+    return;
+  }
+
+  // Sometimes we get repeated DidChangeSelection calls when the selection
+  // hasn't actually changed. We don't want to report these because it will
+  // cause us to continually claim the X clipboard.
+  if (force_sync == SyncCondition::kForced ||
+      selection_text_offset_ != offset || selection_range_ != range ||
+      selection_text_ != text || has_selection_ != has_selection) {
+    selection_text_ = text;
+    selection_text_offset_ = offset;
+    selection_range_ = range;
+    has_selection_ = has_selection;
+    GetFrame()->TextSelectionChanged(text, base::checked_cast<uint32_t>(offset),
+                                     range, has_selection);
+  }
+  if (WebFrameWidgetImpl* widget = LocalRootFrameWidget()) {
+    widget->UpdateSelectionBounds();
+  }
 }
 
 bool WebLocalFrameImpl::SelectAroundCaret(

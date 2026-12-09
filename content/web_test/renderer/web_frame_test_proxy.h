@@ -62,8 +62,7 @@ class WebFrameTestProxy : public RenderFrameImpl,
   blink::WebPlugin* CreatePlugin(const blink::WebPluginParams& params) override;
   void DidStartLoading() override;
   void DidStopLoading() override;
-  void DidChangeSelection(bool is_selection_empty,
-                          blink::SyncCondition force_sync) override;
+  void DidChangeSelection(bool is_selection_empty) override;
   void DidChangeContents() override;
   blink::WebEffectiveConnectionType GetEffectiveConnectionType() override;
   void UpdateContextMenuDataForTesting(

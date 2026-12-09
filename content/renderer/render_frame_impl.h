@@ -5,7 +5,6 @@
 #ifndef CONTENT_RENDERER_RENDER_FRAME_IMPL_H_
 #define CONTENT_RENDERER_RENDER_FRAME_IMPL_H_
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
@@ -121,7 +120,6 @@
 #include "ui/accessibility/ax_event.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node_id_forward.h"
-#include "ui/gfx/range/range.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "v8/include/v8-forward.h"
@@ -152,7 +150,6 @@ class PendingSharedURLLoaderFactory;
 
 namespace gfx {
 class Point;
-class Range;
 }  // namespace gfx
 
 namespace media {
@@ -352,9 +349,6 @@ class CONTENT_EXPORT RenderFrameImpl
       mojo::ScopedMessagePipeHandle interface_pipe) override;
   blink::AssociatedInterfaceRegistry* GetAssociatedInterfaceRegistry() override;
   blink::AssociatedInterfaceProvider* GetRemoteAssociatedInterfaces() override;
-  void SetSelectedText(const std::u16string& selection_text,
-                       size_t offset,
-                       const gfx::Range& range) override;
   void AddMessageToConsole(blink::mojom::ConsoleMessageLevel level,
                            const std::string& message) override;
   bool IsPasting() override;
@@ -543,8 +537,6 @@ class CONTENT_EXPORT RenderFrameImpl
   void DidUpdateCurrentHistoryItem() override;
   base::UnguessableToken GetDevToolsFrameToken() override;
   void AbortClientNavigation(bool for_new_navigation) override;
-  void DidChangeSelection(bool is_empty_selection,
-                          blink::SyncCondition force_sync) override;
   void FocusedElementChanged(const blink::WebElement& element) override;
   void FinalizeRequest(blink::WebURLRequest& request) override;
   std::optional<blink::WebURL> WillSendRequest(
@@ -595,11 +587,6 @@ class CONTENT_EXPORT RenderFrameImpl
 
   bool IsForInitialWebUI() const override;
 
-  // Dispatches the current state of selection on the webpage to the browser if
-  // it has changed or if the forced flag is passed. The forced flag is used
-  // when the browser selection may be out of sync with the renderer due to
-  // incorrect prediction.
-  void SyncSelectionIfRequired(blink::SyncCondition force_sync) override;
   void CreateAudioInputStream(
       blink::CrossVariantMojoRemote<
           blink::mojom::RendererAudioInputStreamFactoryClientInterfaceBase>
@@ -1156,19 +1143,6 @@ class CONTENT_EXPORT RenderFrameImpl
   DidStartResponseCallback did_start_response_callback_;
   DidCompleteResponseCallback did_complete_response_callback_;
   DidCancelResponseCallback did_cancel_response_callback_;
-
-  // The text selection the last time DidChangeSelection got called. May contain
-  // additional characters before and after the selected text, for IMEs. The
-  // portion of this string that is the actual selected text starts at index
-  // |selection_range_.GetMin() - selection_text_offset_| and has length
-  // |selection_range_.length()|.
-  std::u16string selection_text_;
-  // The offset corresponding to the start of |selection_text_| in the document.
-  size_t selection_text_offset_;
-  // Range over the document corresponding to the actual selected text (which
-  // could correspond to a substring of |selection_text_|; see above).
-  gfx::Range selection_range_;
-  bool has_selection_ = false;
 
   // Implements getUserMedia() and related functionality.
   std::unique_ptr<blink::WebMediaStreamDeviceObserver>

@@ -433,7 +433,6 @@ class CORE_EXPORT WebFrameWidgetImpl
                                      const WebString& value) override;
   void ClearEditCommands() override;
   bool IsPasting() override;
-  bool HandlingSelectRange() override;
   void CalculateSelectionBounds(gfx::Rect& anchor_in_root_frame,
                                 gfx::Rect& focus_in_root_frame) override;
   void ReleaseMouseLockAndPointerCaptureForTesting() override;
@@ -458,6 +457,7 @@ class CORE_EXPORT WebFrameWidgetImpl
                              const gfx::Rect& drag_obj_rect);
 
   bool DoingDragAndDrop() { return doing_drag_and_drop_; }
+  bool HandlingSelectRange();
   static void SetIgnoreInputEvents(
       const base::UnguessableToken& browsing_context_group_token,
       bool value);
