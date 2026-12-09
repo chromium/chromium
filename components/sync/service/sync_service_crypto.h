@@ -38,6 +38,49 @@ namespace syncer {
 class CustomPassphraseBootstrapToken;
 class RequiredPassphraseVerifier;
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(SyncTrustedVaultCanEnrollOutcome)
+enum class SyncTrustedVaultCanEnrollOutcome {
+  kEligible = 0,
+  kNotEligibleInClient = 1,
+  kLocalSyncEnabled = 2,
+  kNotSignedIn = 3,
+  kTransportPaused = 4,
+  kTransportDisabled = 5,
+  kTransportInitializing = 6,
+  kAlreadyTrustedVaultPassphrase = 7,
+  kNonKeystorePassphrase = 8,
+  kAccountCapabilityFalse = 9,
+  kAccountCapabilityUnknown = 10,
+  kCryptoUserActionRequired = 11,
+  kSyncReset = 12,
+  kMaxValue = kSyncReset,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncTrustedVaultCanEnrollOutcome)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(SyncTrustedVaultEnrollOutcome)
+enum class SyncTrustedVaultEnrollOutcome {
+  kSuccess = 0,
+  kClientEnrollmentFailed = 1,
+  kPassphraseTransitionFailed = 2,
+  kLocalSyncEnabled = 3,
+  kNotSignedIn = 4,
+  kTransportPaused = 5,
+  kTransportDisabled = 6,
+  kTransportInitializing = 7,
+  kAlreadyTrustedVaultPassphrase = 8,
+  kNonKeystorePassphrase = 9,
+  kAccountCapabilityFalse = 10,
+  kAccountCapabilityUnknown = 11,
+  kCryptoUserActionRequired = 12,
+  kSyncReset = 13,
+  kMaxValue = kSyncReset,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncTrustedVaultEnrollOutcome)
+
 // This class functions as mostly independent component of SyncService that
 // handles things related to encryption, including holding lots of state and
 // encryption communications with the sync thread.
@@ -81,10 +124,16 @@ class SyncServiceCrypto : public SyncEncryptionHandler::Observer,
   bool IsTrustedVaultRecoverabilityDegraded() const;
   bool IsEncryptEverythingEnabled() const;
 
+  // Invoked upon completion of `IsTrustedVaultEnrollmentPossible()`.
+  using CanEnrollCallback =
+      base::OnceCallback<void(SyncTrustedVaultCanEnrollOutcome)>;
+  // Invoked upon completion of `EnrollInTrustedVault()`.
+  using EnrollCallback =
+      base::OnceCallback<void(SyncTrustedVaultEnrollOutcome)>;
+
   // The following methods may only be called if the sync engine is initialized.
-  void IsTrustedVaultEnrollmentPossible(
-      base::OnceCallback<void(bool)> callback);
-  void EnrollInTrustedVault(base::OnceCallback<void(bool)> callback);
+  void IsTrustedVaultEnrollmentPossible(CanEnrollCallback callback);
+  void EnrollInTrustedVault(EnrollCallback callback);
   void SetEncryptionPassphrase(const std::string& passphrase);
   bool SetDecryptionPassphrase(const std::string& passphrase);
 
@@ -136,6 +185,11 @@ class SyncServiceCrypto : public SyncEncryptionHandler::Observer,
   void OnTrustedVaultRecoverabilityChanged() override;
 
  private:
+  using CanEnrollCallbackList =
+      base::OnceCallbackList<void(SyncTrustedVaultCanEnrollOutcome)>;
+  using EnrollCallbackList =
+      base::OnceCallbackList<void(SyncTrustedVaultEnrollOutcome)>;
+
   enum class RequiredUserAction {
     kUnknownDuringInitialization,
     kNone,
@@ -265,11 +319,9 @@ class SyncServiceCrypto : public SyncEncryptionHandler::Observer,
     // Callbacks awaiting completion of an in-flight
     // `IsTrustedVaultEnrollmentPossible()` or `EnrollInTrustedVault()`
     // operation. Non-null only while an operation is in flight. Cleared and
-    // resolved asynchronously with `false` on `Reset()`.
-    std::unique_ptr<base::OnceCallbackList<void(bool)>>
-        ongoing_can_enroll_callbacks;
-    std::unique_ptr<base::OnceCallbackList<void(bool)>>
-        ongoing_enroll_callbacks;
+    // resolved asynchronously with `kSyncReset` on `Reset()`.
+    std::unique_ptr<CanEnrollCallbackList> ongoing_can_enroll_callbacks;
+    std::unique_ptr<EnrollCallbackList> ongoing_enroll_callbacks;
   } state_;
 
   SEQUENCE_CHECKER(sequence_checker_);

@@ -1964,6 +1964,47 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/components/browser_sync/sync_to_signin_migration.cc:SyncToSigninMigrationType) -->
 
+<!-- LINT.IfChange(SyncTrustedVaultCanEnrollOutcome) -->
+
+<enum name="SyncTrustedVaultCanEnrollOutcome">
+  <int value="0" label="Eligible"/>
+  <int value="1" label="Not eligible in Trusted Vault client"/>
+  <int value="2" label="Local Sync enabled"/>
+  <int value="3" label="Not signed in"/>
+  <int value="4" label="Sync transport paused"/>
+  <int value="5" label="Sync transport disabled"/>
+  <int value="6" label="Sync transport initializing"/>
+  <int value="7" label="Already Trusted Vault passphrase"/>
+  <int value="8" label="Using non-keystore passphrase"/>
+  <int value="9" label="Account capability is false"/>
+  <int value="10" label="Account capability is unknown"/>
+  <int value="11" label="Crypto user action required"/>
+  <int value="12" label="Sync reset"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/sync/service/sync_service_crypto.h:SyncTrustedVaultCanEnrollOutcome) -->
+
+<!-- LINT.IfChange(SyncTrustedVaultEnrollOutcome) -->
+
+<enum name="SyncTrustedVaultEnrollOutcome">
+  <int value="0" label="Success"/>
+  <int value="1" label="Trusted Vault client enrollment failed"/>
+  <int value="2" label="Nigori passphrase transition failed"/>
+  <int value="3" label="Local Sync enabled"/>
+  <int value="4" label="Not signed in"/>
+  <int value="5" label="Sync transport paused"/>
+  <int value="6" label="Sync transport disabled"/>
+  <int value="7" label="Sync transport initializing"/>
+  <int value="8" label="Already Trusted Vault passphrase"/>
+  <int value="9" label="Using non-keystore passphrase"/>
+  <int value="10" label="Account capability is false"/>
+  <int value="11" label="Account capability is unknown"/>
+  <int value="12" label="Crypto user action required"/>
+  <int value="13" label="Sync reset"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/sync/service/sync_service_crypto.h:SyncTrustedVaultEnrollOutcome) -->
+
 <!-- LINT.IfChange(SyncUserEventType) -->
 
 <enum name="SyncUserEventType">

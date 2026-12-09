@@ -338,6 +338,25 @@ class SyncServiceImpl : public SyncService,
   };
   // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncResetEngineReason)
 
+  // Reasons why local Sync prerequisites for Trusted Vault enrollment were not
+  // satisfied prior to delegating to `SyncServiceCrypto`.
+  enum class TrustedVaultEnrollmentIneligibilityReason {
+    kLocalSyncEnabled,
+    kNotSignedIn,
+    kTransportPaused,
+    kTransportDisabled,
+    kTransportInitializing,
+    kAlreadyTrustedVaultPassphrase,
+    kNonKeystorePassphrase,
+    kAccountCapabilityFalse,
+    kAccountCapabilityUnknown,
+  };
+
+  static SyncTrustedVaultCanEnrollOutcome ToCanEnrollOutcome(
+      TrustedVaultEnrollmentIneligibilityReason reason);
+  static SyncTrustedVaultEnrollOutcome ToEnrollOutcome(
+      TrustedVaultEnrollmentIneligibilityReason reason);
+
   static ShutdownReason ShutdownReasonForResetEngineReason(
       ResetEngineReason reset_reason);
 
@@ -434,9 +453,13 @@ class SyncServiceImpl : public SyncService,
       base::OnceCallback<void(std::map<DataType, LocalDataDescription>)>
           callback);
 
-  // Returns whether local Sync transport, passphrase, and account capability
-  // prerequisites for Trusted Vault enrollment are met.
-  bool SatisfiesLocalTrustedVaultEnrollmentPrerequisites() const;
+  // Returns the reason why local Sync passphrase or account capability
+  // prerequisites for Trusted Vault enrollment are not met, or `std::nullopt`
+  // if all local prerequisites are satisfied. When `require_active_transport`
+  // is true, also requires `GetTransportState() == TransportState::ACTIVE`.
+  std::optional<TrustedVaultEnrollmentIneligibilityReason>
+  GetLocalTrustedVaultEnrollmentIneligibilityReason(
+      bool require_active_transport) const;
 
   // This profile's SyncClient.
   const std::unique_ptr<SyncClient> sync_client_;

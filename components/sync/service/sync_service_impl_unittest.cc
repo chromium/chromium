@@ -49,6 +49,7 @@
 #include "components/sync/model/crypto/key_derivation_params.h"
 #include "components/sync/nigori/required_passphrase_verifier_impl.h"
 #include "components/sync/service/bookmark_sync_error_state.h"
+#include "components/sync/service/sync_service_crypto.h"
 #include "components/sync/service/sync_service_observer.h"
 #include "components/sync/service/sync_token_status.h"
 #include "components/sync/service/trusted_vault_synthetic_field_trial.h"
@@ -3378,6 +3379,7 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleWhenEligible) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   // Eligibility is scoped to passphrase and account state rather than whether
   // encrypted user data types are currently selected.
@@ -3390,10 +3392,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(trusted_vault_client()->CompleteAllPendingRequests());
   EXPECT_TRUE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kEligible, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenClientCannotEnroll) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   trusted_vault_client()->SetCanEnroll(false);
 
@@ -3403,10 +3409,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(trusted_vault_client()->CompleteAllPendingRequests());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kNotEligibleInClient, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenCapabilityUnknown) {
+  base::HistogramTester histogram_tester;
   SignInWithoutSyncConsent();
   InitializeService();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
@@ -3419,10 +3429,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kAccountCapabilityUnknown, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenCapabilityFalse) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   SetTrustedVaultPassphraseEligibilityCapability(false);
 
@@ -3431,10 +3445,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kAccountCapabilityFalse, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenCryptoErrorPresent) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   service()->GetEncryptionObserverForTest()->OnKeystoreKeysRequired();
 
@@ -3443,10 +3461,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kCryptoUserActionRequired, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenSignedOut) {
+  base::HistogramTester histogram_tester;
   InitializeService();
 
   base::test::TestFuture<bool> future;
@@ -3454,10 +3476,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kNotSignedIn, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseWhenTransportNotActive) {
+  base::HistogramTester histogram_tester;
   SignInWithoutSyncConsent();
   InitializeService();
   std::unique_ptr<SyncSetupInProgressHandle> setup_in_progress_handle =
@@ -3475,10 +3501,51 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kTransportInitializing, 1);
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultEnrollmentPossibleFalseWhenTransportPaused) {
+  base::HistogramTester histogram_tester;
+  InitializeEligibleService();
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  ASSERT_EQ(service()->GetTransportState(),
+            SyncService::TransportState::PAUSED);
+
+  base::test::TestFuture<bool> future;
+  service()->GetUserSettings()->IsTrustedVaultEnrollmentPossible(
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kTransportPaused, 1);
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       IsTrustedVaultEnrollmentPossibleFalseWhenTransportDisabledByPolicy) {
+  base::HistogramTester histogram_tester;
+  prefs()->SetManagedPref(prefs::internal::kSyncManaged, base::Value(true));
+  SignInWithoutSyncConsent();
+  InitializeService();
+  ASSERT_EQ(service()->GetTransportState(),
+            SyncService::TransportState::DISABLED);
+
+  base::test::TestFuture<bool> future;
+  service()->GetUserSettings()->IsTrustedVaultEnrollmentPossible(
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kTransportDisabled, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseForLocalSync) {
+  base::HistogramTester histogram_tester;
   InitializeServiceWithLocalSyncBackend();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
   service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
@@ -3490,10 +3557,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      SyncTrustedVaultCanEnrollOutcome::kLocalSyncEnabled, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultSucceedsWhenEligible) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
 
   base::test::TestFuture<bool> future;
@@ -3501,6 +3572,9 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(trusted_vault_client()->CompleteAllPendingRequests());
   EXPECT_TRUE(future.Get());
+  histogram_tester.ExpectUniqueSample("Sync.TrustedVaultEnrollOutcome",
+                                      SyncTrustedVaultEnrollOutcome::kSuccess,
+                                      1);
 
   const std::vector<std::vector<uint8_t>> stored_keys =
       trusted_vault_client()->GetStoredKeys(service()->GetAccountInfo().gaia);
@@ -3513,6 +3587,7 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenClientEnrollmentFails) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   trusted_vault_client()->SetEnrollSuccess(false);
 
@@ -3522,10 +3597,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   ASSERT_TRUE(trusted_vault_client()->CompleteAllPendingRequests());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kClientEnrollmentFailed, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenCapabilityUnknown) {
+  base::HistogramTester histogram_tester;
   SignInWithoutSyncConsent();
   InitializeService();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
@@ -3538,10 +3617,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kAccountCapabilityUnknown, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenCapabilityFalse) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   SetTrustedVaultPassphraseEligibilityCapability(false);
 
@@ -3550,10 +3633,14 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kAccountCapabilityFalse, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenCryptoErrorPresent) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   service()->GetEncryptionObserverForTest()->OnKeystoreKeysRequired();
 
@@ -3562,20 +3649,28 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kCryptoUserActionRequired, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenSignedOut) {
+  base::HistogramTester histogram_tester;
   InitializeService();
 
   base::test::TestFuture<bool> future;
   service()->GetUserSettings()->EnrollInTrustedVault(future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kNotSignedIn, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsWhenTransportNotActive) {
+  base::HistogramTester histogram_tester;
   SignInWithoutSyncConsent();
   InitializeService();
   std::unique_ptr<SyncSetupInProgressHandle> setup_in_progress_handle =
@@ -3593,10 +3688,49 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kTransportInitializing, 1);
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       EnrollInTrustedVaultFailsWhenTransportPaused) {
+  base::HistogramTester histogram_tester;
+  InitializeEligibleService();
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  ASSERT_EQ(service()->GetTransportState(),
+            SyncService::TransportState::PAUSED);
+
+  base::test::TestFuture<bool> future;
+  service()->GetUserSettings()->EnrollInTrustedVault(future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kTransportPaused, 1);
+}
+
+TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
+       EnrollInTrustedVaultFailsWhenTransportDisabledByPolicy) {
+  base::HistogramTester histogram_tester;
+  prefs()->SetManagedPref(prefs::internal::kSyncManaged, base::Value(true));
+  SignInWithoutSyncConsent();
+  InitializeService();
+  ASSERT_EQ(service()->GetTransportState(),
+            SyncService::TransportState::DISABLED);
+
+  base::test::TestFuture<bool> future;
+  service()->GetUserSettings()->EnrollInTrustedVault(future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kTransportDisabled, 1);
 }
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsForLocalSync) {
+  base::HistogramTester histogram_tester;
   InitializeServiceWithLocalSyncBackend();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
   service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
@@ -3608,6 +3742,9 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      SyncTrustedVaultEnrollOutcome::kLocalSyncEnabled, 1);
 }
 
 class SyncServiceImplTrustedVaultIneligiblePassphraseTest
@@ -3625,6 +3762,7 @@ TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
 
 TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
        IsTrustedVaultEnrollmentPossibleFalseForNonKeystorePassphrase) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
       GetParam(), base::Time());
@@ -3634,10 +3772,17 @@ TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      GetParam() == PassphraseType::kTrustedVaultPassphrase
+          ? SyncTrustedVaultCanEnrollOutcome::kAlreadyTrustedVaultPassphrase
+          : SyncTrustedVaultCanEnrollOutcome::kNonKeystorePassphrase,
+      1);
 }
 
 TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
        EnrollInTrustedVaultFailsForNonKeystorePassphrase) {
+  base::HistogramTester histogram_tester;
   InitializeEligibleService();
   service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
       GetParam(), base::Time());
@@ -3647,6 +3792,12 @@ TEST_P(SyncServiceImplTrustedVaultIneligiblePassphraseTest,
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   EXPECT_TRUE(engine()->last_trusted_vault_passphrase_key().empty());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      GetParam() == PassphraseType::kTrustedVaultPassphrase
+          ? SyncTrustedVaultEnrollOutcome::kAlreadyTrustedVaultPassphrase
+          : SyncTrustedVaultEnrollOutcome::kNonKeystorePassphrase,
+      1);
 }
 
 INSTANTIATE_TEST_SUITE_P(

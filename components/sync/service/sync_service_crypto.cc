@@ -163,9 +163,9 @@ SyncServiceCrypto::GetEncryptor() const {
 
 void SyncServiceCrypto::Reset() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  std::unique_ptr<base::OnceCallbackList<void(bool)>> can_enroll_callbacks =
+  std::unique_ptr<CanEnrollCallbackList> can_enroll_callbacks =
       std::move(state_.ongoing_can_enroll_callbacks);
-  std::unique_ptr<base::OnceCallbackList<void(bool)>> enroll_callbacks =
+  std::unique_ptr<EnrollCallbackList> enroll_callbacks =
       std::move(state_.ongoing_enroll_callbacks);
   weak_factory_.InvalidateWeakPtrs();
   state_ = State();
@@ -173,14 +173,18 @@ void SyncServiceCrypto::Reset() {
   if (can_enroll_callbacks) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(&base::OnceCallbackList<void(bool)>::Notify<bool>,
-                       std::move(can_enroll_callbacks), false));
+        base::BindOnce(
+            &CanEnrollCallbackList::Notify<SyncTrustedVaultCanEnrollOutcome>,
+            std::move(can_enroll_callbacks),
+            SyncTrustedVaultCanEnrollOutcome::kSyncReset));
   }
   if (enroll_callbacks) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(&base::OnceCallbackList<void(bool)>::Notify<bool>,
-                       std::move(enroll_callbacks), false));
+        base::BindOnce(
+            &EnrollCallbackList::Notify<SyncTrustedVaultEnrollOutcome>,
+            std::move(enroll_callbacks),
+            SyncTrustedVaultEnrollOutcome::kSyncReset));
   }
 }
 
@@ -240,14 +244,17 @@ bool SyncServiceCrypto::IsEncryptEverythingEnabled() const {
 }
 
 void SyncServiceCrypto::IsTrustedVaultEnrollmentPossible(
-    base::OnceCallback<void(bool)> callback) {
+    CanEnrollCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(state_.engine);
 
   if (!RequiredUserActionAllowsTrustedVaultEnrollment(
           state_.required_user_action)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), false));
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            SyncTrustedVaultCanEnrollOutcome::kCryptoUserActionRequired));
     return;
   }
 
@@ -258,7 +265,7 @@ void SyncServiceCrypto::IsTrustedVaultEnrollmentPossible(
     return;
   }
   state_.ongoing_can_enroll_callbacks =
-      std::make_unique<base::OnceCallbackList<void(bool)>>();
+      std::make_unique<CanEnrollCallbackList>();
   state_.ongoing_can_enroll_callbacks->AddUnsafe(std::move(callback));
   trusted_vault_client_->CanEnroll(
       state_.account_info,
@@ -266,15 +273,17 @@ void SyncServiceCrypto::IsTrustedVaultEnrollmentPossible(
                      weak_factory_.GetWeakPtr()));
 }
 
-void SyncServiceCrypto::EnrollInTrustedVault(
-    base::OnceCallback<void(bool)> callback) {
+void SyncServiceCrypto::EnrollInTrustedVault(EnrollCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(state_.engine);
 
   if (!RequiredUserActionAllowsTrustedVaultEnrollment(
           state_.required_user_action)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), false));
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            SyncTrustedVaultEnrollOutcome::kCryptoUserActionRequired));
     return;
   }
 
@@ -284,8 +293,7 @@ void SyncServiceCrypto::EnrollInTrustedVault(
     state_.ongoing_enroll_callbacks->AddUnsafe(std::move(callback));
     return;
   }
-  state_.ongoing_enroll_callbacks =
-      std::make_unique<base::OnceCallbackList<void(bool)>>();
+  state_.ongoing_enroll_callbacks = std::make_unique<EnrollCallbackList>();
   state_.ongoing_enroll_callbacks->AddUnsafe(std::move(callback));
   // Half-enrolled accounts (where the security domain is already enrolled, but
   // Nigori is still on keystore passphrase) are not handled here; `Enroll()`
@@ -913,15 +921,24 @@ void SyncServiceCrypto::OnCanEnrollCompleted(bool can_enroll) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(state_.engine);
   CHECK(state_.ongoing_can_enroll_callbacks);
-  bool result = can_enroll;
-  if (GetPassphraseType().value_or(PassphraseType::kKeystorePassphrase) !=
-          PassphraseType::kKeystorePassphrase ||
-      !RequiredUserActionAllowsTrustedVaultEnrollment(
-          state_.required_user_action)) {
-    result = false;
+  SyncTrustedVaultCanEnrollOutcome outcome;
+  const PassphraseType passphrase_type =
+      GetPassphraseType().value_or(PassphraseType::kKeystorePassphrase);
+  if (passphrase_type != PassphraseType::kKeystorePassphrase) {
+    outcome =
+        passphrase_type == PassphraseType::kTrustedVaultPassphrase
+            ? SyncTrustedVaultCanEnrollOutcome::kAlreadyTrustedVaultPassphrase
+            : SyncTrustedVaultCanEnrollOutcome::kNonKeystorePassphrase;
+  } else if (!RequiredUserActionAllowsTrustedVaultEnrollment(
+                 state_.required_user_action)) {
+    outcome = SyncTrustedVaultCanEnrollOutcome::kCryptoUserActionRequired;
+  } else {
+    outcome = can_enroll
+                  ? SyncTrustedVaultCanEnrollOutcome::kEligible
+                  : SyncTrustedVaultCanEnrollOutcome::kNotEligibleInClient;
   }
 
-  std::exchange(state_.ongoing_can_enroll_callbacks, nullptr)->Notify(result);
+  std::exchange(state_.ongoing_can_enroll_callbacks, nullptr)->Notify(outcome);
 }
 
 void SyncServiceCrypto::OnTrustedVaultClientEnrolled(
@@ -930,19 +947,26 @@ void SyncServiceCrypto::OnTrustedVaultClientEnrolled(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(state_.engine);
   CHECK(state_.ongoing_enroll_callbacks);
-  if (GetPassphraseType().value_or(PassphraseType::kKeystorePassphrase) !=
-      PassphraseType::kKeystorePassphrase) {
-    std::exchange(state_.ongoing_enroll_callbacks, nullptr)->Notify(false);
+  const PassphraseType passphrase_type =
+      GetPassphraseType().value_or(PassphraseType::kKeystorePassphrase);
+  if (passphrase_type != PassphraseType::kKeystorePassphrase) {
+    std::exchange(state_.ongoing_enroll_callbacks, nullptr)
+        ->Notify(
+            passphrase_type == PassphraseType::kTrustedVaultPassphrase
+                ? SyncTrustedVaultEnrollOutcome::kAlreadyTrustedVaultPassphrase
+                : SyncTrustedVaultEnrollOutcome::kNonKeystorePassphrase);
     return;
   }
   if (!RequiredUserActionAllowsTrustedVaultEnrollment(
           state_.required_user_action)) {
-    std::exchange(state_.ongoing_enroll_callbacks, nullptr)->Notify(false);
+    std::exchange(state_.ongoing_enroll_callbacks, nullptr)
+        ->Notify(SyncTrustedVaultEnrollOutcome::kCryptoUserActionRequired);
     return;
   }
 
   if (new_shared_key.empty() || new_version < 0) {
-    std::exchange(state_.ongoing_enroll_callbacks, nullptr)->Notify(false);
+    std::exchange(state_.ongoing_enroll_callbacks, nullptr)
+        ->Notify(SyncTrustedVaultEnrollOutcome::kClientEnrollmentFailed);
     return;
   }
   state_.engine->SetTrustedVaultEncryptionPassphrase(
@@ -957,10 +981,11 @@ void SyncServiceCrypto::OnSetTrustedVaultEncryptionPassphraseCompleted(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(state_.engine);
   CHECK(state_.ongoing_enroll_callbacks);
-  std::unique_ptr<base::OnceCallbackList<void(bool)>> callbacks =
+  std::unique_ptr<EnrollCallbackList> callbacks =
       std::exchange(state_.ongoing_enroll_callbacks, nullptr);
   if (!success) {
-    callbacks->Notify(false);
+    callbacks->Notify(
+        SyncTrustedVaultEnrollOutcome::kPassphraseTransitionFailed);
     return;
   }
   // `OnPassphraseTypeChanged()` skips `RefreshIsRecoverabilityDegraded()`
@@ -970,7 +995,7 @@ void SyncServiceCrypto::OnSetTrustedVaultEncryptionPassphraseCompleted(
   // would also be a no-op when `required_user_action` is `kNone`), so refresh
   // degraded recoverability explicitly here.
   RefreshIsRecoverabilityDegraded();
-  callbacks->Notify(true);
+  callbacks->Notify(SyncTrustedVaultEnrollOutcome::kSuccess);
 }
 
 }  // namespace syncer
