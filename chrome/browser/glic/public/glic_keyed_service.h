@@ -49,6 +49,10 @@ namespace signin {
 class IdentityManager;
 }  // namespace signin
 
+namespace stream_transport {
+class TransportService;
+}  // namespace stream_transport
+
 namespace glic {
 
 class ContextualCueingService;
@@ -366,6 +370,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 
   std::unique_ptr<GlicTabDataObserver> tab_data_observer_;
   std::unique_ptr<GlicTabFaviconObserver> tab_favicon_observer_;
+  raw_ptr<stream_transport::TransportService> transport_service_ = nullptr;
   std::unique_ptr<GlicExperimentalTriggeringTransportHandlerFactory>
       experimental_triggering_transport_handler_factory_;
 

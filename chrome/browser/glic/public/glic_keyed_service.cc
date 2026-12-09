@@ -275,10 +275,11 @@ GlicKeyedService::GlicKeyedService(
     stream_transport::TransportService* transport_service =
         stream_transport::TransportServiceFactory::GetForProfile(profile_);
     if (transport_service && transport_service->GetChannel()) {
+      transport_service_ = transport_service;
       experimental_triggering_transport_handler_factory_ =
           std::make_unique<GlicExperimentalTriggeringTransportHandlerFactory>(
               profile_);
-      transport_service->GetChannel()
+      transport_service_->GetChannel()
           ->GetHandlerFactoryRegistry()
           ->RegisterFactory(
               experimental_triggering_transport_handler_factory_.get());
@@ -310,14 +311,13 @@ void GlicKeyedService::Shutdown() {
   gemini_web_warming_scheduler_.Cancel();
   network_warmup_controller_.reset();
   if (experimental_triggering_transport_handler_factory_) {
-    stream_transport::TransportService* transport_service =
-        stream_transport::TransportServiceFactory::GetForProfile(profile_);
-    if (transport_service && transport_service->GetChannel()) {
-      transport_service->GetChannel()
+    if (transport_service_ && transport_service_->GetChannel()) {
+      transport_service_->GetChannel()
           ->GetHandlerFactoryRegistry()
           ->UnregisterFactory(
               experimental_triggering_transport_handler_factory_.get());
     }
+    transport_service_ = nullptr;
     experimental_triggering_transport_handler_factory_.reset();
   }
   experimental_triggering_state_subscription_ = {};
