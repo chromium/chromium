@@ -3534,6 +3534,114 @@ TEST_P(ViewTransitionTest, EarlyCallbackActivationFailurePromiseOrder) {
             "updateCallbackDone,readyRejected:InvalidStateError,finished");
 }
 
+TEST_P(ViewTransitionTest, AbortWithRemovedRootDoesNotDirtyParentDocument) {
+  SetHtmlInnerHTML(R"HTML(
+    <iframe srcdoc="
+      <style>
+        ::view-transition-group(*) { animation-duration: 300s; }
+        #target { view-transition-name: target; }
+      </style>
+      <div id=target></div>
+    "></iframe>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* child_frame =
+      To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  Document& child_doc = *child_frame->GetDocument();
+  ScriptState* script_state = ToScriptStateForMainWorld(child_frame);
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, child_doc, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  ViewTransitionTestUtils::ProcessPendingDirectives(child_doc, LayerTreeHost());
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // Move target to the parent document, then remove child_doc's root so
+  // aborting leaves child_doc clean and shouldn't dirty the parent.
+  Element* target = child_doc.getElementById(AtomicString("target"));
+  GetDocument().body()->appendChild(target, ASSERT_NO_EXCEPTION);
+  child_doc.documentElement()->remove(ASSERT_NO_EXCEPTION);
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAborted);
+  EXPECT_EQ(GetDocument().Lifecycle().GetState(),
+            DocumentLifecycle::kPaintClean);
+  EXPECT_FALSE(target->NeedsStyleRecalc());
+}
+
+TEST_P(ViewTransitionTest, MovedParticipantAbortsTransition) {
+  SetHtmlInnerHTML(R"HTML(
+    <iframe srcdoc="
+      <style>
+        ::view-transition-group(*) { animation-duration: 300s; }
+        #target { view-transition-name: target; }
+      </style>
+      <div id=target></div>
+    "></iframe>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* child_frame =
+      To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  Document& child_doc = *child_frame->GetDocument();
+  ScriptState* script_state = ToScriptStateForMainWorld(child_frame);
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, child_doc, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  ViewTransitionTestUtils::ProcessPendingDirectives(child_doc, LayerTreeHost());
+  test::RunPendingTasks();
+  ASSERT_EQ(GetState(transition), State::kAnimating);
+
+  // Moving target clears it right away and skips on the next lifecycle update.
+  Element* target = child_doc.getElementById(AtomicString("target"));
+  GetDocument().body()->appendChild(target, ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(
+      transition->GetViewTransitionForTest()->IsTransitionElementExcludingRoot(
+          *target));
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetState(transition), State::kAborted);
+}
+
+TEST_P(ViewTransitionTest, MovedParticipantDuringFrozenSnapshotDoesNotAbort) {
+  SetHtmlInnerHTML(R"HTML(
+    <iframe srcdoc="
+      <style>
+        ::view-transition-group(*) { animation-duration: 300s; }
+        #target { view-transition-name: target; }
+      </style>
+      <div id=target></div>
+    "></iframe>
+  )HTML");
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* child_frame =
+      To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild());
+  Document& child_doc = *child_frame->GetDocument();
+  ScriptState* script_state = ToScriptStateForMainWorld(child_frame);
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, child_doc, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  // Commit the capture frame so the old snapshot is frozen.
+  transition->GetViewTransitionForTest()->WillSnapshotCommitState();
+  ASSERT_EQ(GetState(transition), State::kCapturing);
+
+  // Moving the old element after commit shouldn't abort the transition.
+  Element* target = child_doc.getElementById(AtomicString("target"));
+  GetDocument().body()->appendChild(target, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  ViewTransitionTestUtils::ProcessPendingDirectives(child_doc, LayerTreeHost());
+  test::RunPendingTasks();
+  EXPECT_EQ(GetState(transition), State::kAnimating);
+}
+
 TEST_P(ViewTransitionTest, SubframeNoOverflowClassicScrollbars) {
   USE_NON_OVERLAY_SCROLLBARS_OR_QUIT();
 
