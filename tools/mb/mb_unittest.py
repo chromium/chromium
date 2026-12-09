@@ -677,6 +677,16 @@ class UnitTest(unittest.TestCase):
     #     mbw.files['/fake_src/out/Debug/args.gn'],
     #     'import("//build/args/bots/fake_builder_group/fake_args_bot.gn")\n')
 
+  def test_gen_no_check(self):
+    mbw = self.fake_mbw()
+    self.check(
+      ['gen', '--no-check', '-c', 'debug_remoteexec', '//out/Default'],
+      mbw=mbw,
+      ret=0,
+    )
+    self.assertIn('/fake_src/buildtools/linux64/gn gen //out/Default\n', mbw.err)
+    self.assertNotIn('--check', mbw.err)
+
   def test_gen_args_file_mixins(self):
     mbw = self.fake_mbw()
     self.check(

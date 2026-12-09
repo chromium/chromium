@@ -361,6 +361,13 @@ class MetaBuildWrapper:
       help='Write project target information to a file at '
       'project.json in the build dir.',
     )
+    subp.add_argument(
+      '--no-check',
+      dest='check',
+      default=True,
+      action='store_false',
+      help='Do not pass --check to gn gen.',
+    )
     subp.add_argument('--json-output', help='Write errors to json.output')
     subp.add_argument('path', help='path to generate build into')
     subp.set_defaults(func=self.CmdGen)
@@ -677,7 +684,7 @@ class MetaBuildWrapper:
 
   def CmdGen(self):
     vals = self.Lookup()
-    return self.RunGNGen(vals)
+    return self.RunGNGen(vals, check=self.args.check)
 
   def CmdGetSwarmingCommand(self):
     vals = self.GetConfig()
