@@ -19,6 +19,7 @@ import type {IframeElement} from './iframe.js';
 import {getCss} from './left_hand_side.css.js';
 import {getHtml} from './left_hand_side.html.js';
 import {recordBoolean, recordDuration, recordThreadsRailExpandedAction, ThreadsRailExpandedAction} from './metrics_utils.js';
+import type {Doodle} from './new_tab_page.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
@@ -154,6 +155,7 @@ export class LeftHandSideElement extends CrLitElement {
 
   static override get properties() {
     return {
+      doodle: {type: Object},
       expandedLhsUrl_: {type: String},
       expandedWidth_: {type: Number},
       isDark: {
@@ -178,6 +180,7 @@ export class LeftHandSideElement extends CrLitElement {
     };
   }
 
+  accessor doodle: Doodle|null = null;
   accessor isDark: boolean|undefined = undefined;
   protected accessor expandedLhsUrl_: string =
       loadTimeData.getString('expandedLhsUrl');

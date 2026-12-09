@@ -115,6 +115,7 @@ export class LogoElement extends LogoElementBase {
     this.pageHandler_.getDoodle().then(({doodle}) => {
       this.doodle_ = doodle;
       this.loaded_ = true;
+      this.fire('doodle-loaded', doodle);
     });
   }
 

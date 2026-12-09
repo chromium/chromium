@@ -10,9 +10,9 @@ import {$$, DoodleImageType, DoodleShareChannel, newTabPageProxyFactory, PageHan
 import {hexColorToSkColor} from 'chrome://resources/js/color_utils.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertEquals, assertFalse, assertGE, assertLE, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertLE, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertNotStyle, assertStyle, createBackgroundImage, createTheme, installMock, keydown, LAYOUT_TOLERANCE_PX} from './test_support.js';
 
@@ -719,5 +719,28 @@ suite('NewTabPageLogoTest', () => {
       assertEquals('supi', doodleId);
       assertEquals('123', shareId);
     });
+  });
+
+  test('fires doodle-loaded event when getDoodle resolves', async () => {
+    const doodleResolver = new PromiseResolver<{doodle: Doodle | null}>();
+    handler.setResultFor('getDoodle', doodleResolver.promise);
+    const logo = document.createElement('ntp-logo');
+    document.body.appendChild(logo);
+    const whenLoaded = eventToPromise('doodle-loaded', logo);
+
+    const doodle = createImageDoodle();
+    doodleResolver.resolve({doodle});
+    const loadedEvent = await whenLoaded as CustomEvent<Doodle|null>;
+    assertDeepEquals(doodle, loadedEvent.detail);
+
+    const nullResolver = new PromiseResolver<{doodle: Doodle | null}>();
+    handler.setResultFor('getDoodle', nullResolver.promise);
+    const logoWithoutDoodle = document.createElement('ntp-logo');
+    document.body.appendChild(logoWithoutDoodle);
+    const whenNullLoaded = eventToPromise('doodle-loaded', logoWithoutDoodle);
+
+    nullResolver.resolve({doodle: null});
+    const nullEvent = await whenNullLoaded as CustomEvent<Doodle|null>;
+    assertEquals(null, nullEvent.detail);
   });
 });

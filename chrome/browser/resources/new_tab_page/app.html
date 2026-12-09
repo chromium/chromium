@@ -4,6 +4,7 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
 <div id="content">
   ${this.enableThreadsRail_ ? html`
     <cr-left-hand-side id="lhsWrapper"
+        .doodle="${this.doodle_}"
         .isDark="${this.theme_?.isDark}"
         @open-composebox="${this.onLhsOpenComposebox_}">
     </cr-left-hand-side>` : ''}
@@ -51,7 +52,8 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
           StartupBrowserCreatorPickerNoParamsTest.ShowPickerWhenAlreadyLaunched on
           the msan builder. See crbug.com/40743659. -->
       <ntp-logo id="logo" ?single-colored="${this.singleColoredLogo_}"
-          .theme="${this.theme_}" ?hidden="${!this.logoEnabled_}">
+          .theme="${this.theme_}" ?hidden="${!this.logoEnabled_}"
+          @doodle-loaded="${this.onDoodleLoaded_}">
       </ntp-logo>
       ${this.ntpRealboxNextEnabled_ ? html`
         <div id="scrim"

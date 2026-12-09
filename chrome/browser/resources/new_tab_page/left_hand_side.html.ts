@@ -11,8 +11,12 @@ export function getHtml(this: LeftHandSideElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 ${this.enableThreadsRailBrandmarkOverlay_ ? html`
-  <ntp-lhs-brandmark id="brandmark" ?expanded="${this.isExpanded_}"
-      ?is-dark="${!!this.isDark}" @pointerenter="${this.onFoldedPointerenter_}"
+  <!-- Defer forwarding doodle until isDark resolves from SetTheme() so a
+       dark-mode NTP does not briefly request light-mode Doodle assets. -->
+  <ntp-lhs-brandmark id="brandmark"
+      .doodle="${this.isDark !== undefined ? this.doodle : null}"
+      ?expanded="${this.isExpanded_}" ?is-dark="${!!this.isDark}"
+      @pointerenter="${this.onFoldedPointerenter_}"
       @pointerleave="${this.onFoldedPointerleave_}"
       @focusin="${this.onFoldedFocusin_}" @focusout="${this.onFoldedFocusout_}">
   </ntp-lhs-brandmark>

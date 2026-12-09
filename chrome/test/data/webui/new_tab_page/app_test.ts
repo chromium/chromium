@@ -8,7 +8,7 @@ import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpCompo
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {AppElement, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -4685,6 +4685,31 @@ suite('NewTabPageAppTest', () => {
       await callbackRouterRemote.$.flushForTesting();
       await microtasksFinished();
       assertEquals(false, leftHandSide.isDark);
+    });
+
+    test('LHS receives doodle from logo', async () => {
+      const doodle: Doodle = {
+        image: null,
+        description: 'Finding the Sheep',
+        superGUrl: 'https://www.google.com/logos/light_super_g.png',
+        darkSuperGUrl: 'https://www.google.com/logos/dark_super_g.png',
+        smallDoodle: {
+          imageUrl: 'https://www.google.com/logos/light_small.png',
+          width: 120,
+          height: 44,
+        },
+        darkSmallDoodle: {
+          imageUrl: 'https://www.google.com/logos/dark_small.png',
+          width: 240,
+          height: 88,
+        },
+      };
+      handler.setPromiseResolveFor('getDoodle', {doodle});
+      await setThreadsRailEnabled(true);
+
+      const leftHandSide = $$(app, 'cr-left-hand-side');
+      assertTrue(!!leftHandSide);
+      assertDeepEquals(doodle, leftHandSide.doodle);
     });
 
     test('RHS content fills the RHS height', async () => {

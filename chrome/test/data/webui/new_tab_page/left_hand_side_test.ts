@@ -8,7 +8,7 @@ import 'chrome://new-tab-page/lazy_load.js';
 
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
+import type {Doodle, LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -105,6 +105,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     // transitioning.
     document.documentElement.style.setProperty('--cr-animations-disabled', '1');
     loadTimeData.overrideValues({
+      enableThreadsRailBrandmarkOverlay: false,
       expandedLhsUrl: EXPANDED_LHS_URL,
       lhsRailConfig: {items: []},
       threadsRailPreloadDebounceMs: 0,
@@ -1990,6 +1991,61 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertEquals(
             'auto', getComputedStyle(brandmark.$.logoButton).pointerEvents);
+      });
+
+  test(
+      'forwards doodle to brandmark overlay without widening folded rail',
+      async () => {
+        const doodle: Doodle = {
+          image: null,
+          description: 'Celebrating Earth Day',
+          superGUrl: 'https://www.google.com/logos/light_super_g.png',
+          darkSuperGUrl: 'https://www.google.com/logos/dark_super_g.png',
+          smallDoodle: {
+            imageUrl: 'https://www.google.com/logos/light_small.png',
+            width: 120,
+            height: 44,
+          },
+          darkSmallDoodle: {
+            imageUrl: 'https://www.google.com/logos/dark_small.png',
+            width: 240,
+            height: 88,
+          },
+        };
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+        });
+        await createLeftHandSide();
+        leftHandSide.doodle = doodle;
+        await microtasksFinished();
+
+        const folded = leftHandSide.$.folded;
+        const brandmark = getBrandmark();
+        const logoButton = brandmark.$.logoButton;
+        const wordmark = brandmark.$.wordmark;
+
+        // Defers forwarding doodle until `isDark` resolves from SetTheme() so a
+        // dark-mode NTP does not briefly request light-mode Doodle assets.
+        assertEquals(null, brandmark.doodle);
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+
+        leftHandSide.isDark = false;
+        await microtasksFinished();
+
+        assertDeepEquals(doodle, brandmark.doodle);
+        assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertEquals(52, logoButton.offsetWidth);
+        assertEquals(64, folded.offsetWidth);
+        const lhsRect = leftHandSide.getBoundingClientRect();
+        const logoRect = logoButton.getBoundingClientRect();
+        assertNear(lhsRect.left + 6, logoRect.left, LAYOUT_TOLERANCE_PX);
+        assertNear(lhsRect.top + 23, logoRect.top, LAYOUT_TOLERANCE_PX);
+
+        await expandLeftHandSide();
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        await microtasksFinished();
+        assertTrue(brandmark.expanded);
+        assertTrue(wordmark.hasAttribute('data-is-doodle'));
       });
 
   test(

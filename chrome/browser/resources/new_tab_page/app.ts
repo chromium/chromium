@@ -43,7 +43,7 @@ import type {IframeElement} from './iframe.js';
 import type {LogoElement} from './logo.js';
 import {recordBoolean, recordDuration, recordEnumeration, recordLinearValue, recordSparseValueWithPersistentHash, recordVoiceAction, VoiceAction} from './metrics_utils.js';
 import {ParentTrustedDocumentProxy} from './modules/microsoft_auth_frame_connector.js';
-import type {PageCallbackRouter, PageHandlerInterface, Theme} from './new_tab_page.mojom-webui.js';
+import type {Doodle, PageCallbackRouter, PageHandlerInterface, Theme} from './new_tab_page.mojom-webui.js';
 import {browserProxyFactory as newTabPageProxyFactory, NtpBackgroundImageSource} from './new_tab_page.mojom-webui.js';
 import type {NtpComposeboxElement} from './ntp_composebox.js';
 import {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPromosResult} from './ntp_promo.mojom-webui.js';
@@ -214,6 +214,7 @@ export class AppElement extends AppElementBase {
 
       oneGoogleBarIframePath_: {type: String},
       oneGoogleBarLoaded_: {type: Boolean},
+      doodle_: {type: Object},
       theme_: {type: Object},
       showCustomize_: {type: Boolean},
       showCustomizeChromeText_: {type: Boolean},
@@ -354,6 +355,7 @@ export class AppElement extends AppElementBase {
 
   protected accessor oneGoogleBarIframePath_: string|undefined;
   protected accessor oneGoogleBarLoaded_: boolean = false;
+  protected accessor doodle_: Doodle|null = null;
   protected accessor theme_: Theme|null = null;
   protected accessor showCustomize_: boolean = false;
   protected accessor showCustomizeChromeText_: boolean = false;
@@ -2077,6 +2079,10 @@ export class AppElement extends AppElementBase {
 
   private hasRealboxOverride(action?: FuseboxAction): boolean {
     return !!action && action?.searchboxOverride === SearchboxOverride.kRealbox;
+  }
+
+  protected onDoodleLoaded_(e: CustomEvent<Doodle|null>) {
+    this.doodle_ = e.detail;
   }
 }
 
