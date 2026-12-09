@@ -638,7 +638,7 @@ void Shell::UnregisterProtocolHandler(RenderFrameHost* requesting_frame,
       SimpleProtocolHandlerRegistryFactory::GetForBrowserContext(context, true);
   CHECK(registry);
 
-  registry->RemoveHandler(handler);
+  registry->HandleUnregisterHandlerRequest(handler);
 }
 #endif
 

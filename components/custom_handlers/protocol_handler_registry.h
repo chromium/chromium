@@ -119,6 +119,12 @@ class ProtocolHandlerRegistry : public KeyedService {
   // IsNoOpRegisterHandlerRequest() alone.
   bool SilentlyHandleRegisterHandlerRequest(const ProtocolHandler& handler);
 
+  // Handles a request, made by the owner described in `handler`, to unregister
+  // the handler with the same protocol and URL. Handlers belong to whoever
+  // registered them (a web page, or an extension), so the request is
+  // ignored unless the stored handler has the same owner.
+  void HandleUnregisterHandlerRequest(const ProtocolHandler& handler);
+
   // Called when the user accepts the registration of a given protocol handler,
   // which becomes the default one for its protocol.
   // TODO(crbug.com/553146562): Revoke an earlier refusal here
@@ -381,6 +387,16 @@ class ProtocolHandlerRegistry : public KeyedService {
   // Ignores protocol handlers from the preference.
   void IgnoreProtocolHandlersFromPref(const char* pref_name,
                                       const HandlerSource source);
+
+  // Returns the handler the user registered with the same protocol and URL as
+  // `handler`, or nullptr if there is none. It may have another owner. Handlers
+  // set by policy are left out: they are never removed.
+  const ProtocolHandler* FindUserRegisteredHandler(
+      const ProtocolHandler& handler) const;
+
+  // Removes `handler`, which FindUserRegisteredHandler() returned. It is taken
+  // by value because the removal destroys the registered one.
+  void RemoveRegisteredHandler(ProtocolHandler handler, bool save);
 
   // Verifies if the handler exists in the map.
   bool HandlerExists(const ProtocolHandler& handler,

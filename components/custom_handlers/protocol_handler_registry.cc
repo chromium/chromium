@@ -112,6 +112,29 @@ bool ProtocolHandlerRegistry::SilentlyHandleRegisterHandlerRequest(
   return AttemptReplace(handler);
 }
 
+void ProtocolHandlerRegistry::HandleUnregisterHandlerRequest(
+    const ProtocolHandler& handler) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  // Only the owner may unregister a handler, see CanReplaceHandler(). That
+  // includes a handler the user refused, as removing it takes the refusal back.
+  // TODO(crbug.com/583177328): Don't let the owner take the refusal back.
+  auto ignored_handler =
+      std::ranges::find(user_ignored_protocol_handlers_, handler);
+  if (ignored_handler != user_ignored_protocol_handlers_.end()) {
+    if (ignored_handler->extension_id() == handler.extension_id()) {
+      RemoveIgnoredHandler(handler);
+    }
+    return;
+  }
+  const ProtocolHandler* registered_handler =
+      FindUserRegisteredHandler(handler);
+  if (!registered_handler ||
+      registered_handler->extension_id() != handler.extension_id()) {
+    return;
+  }
+  RemoveRegisteredHandler(*registered_handler, /*save=*/true);
+}
+
 void ProtocolHandlerRegistry::OnAcceptRegisterProtocolHandler(
     const ProtocolHandler& handler) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -533,11 +556,33 @@ void ProtocolHandlerRegistry::RemoveHandler(const ProtocolHandler& handler,
     return;
   }
 
+  const ProtocolHandler* registered_handler =
+      FindUserRegisteredHandler(handler);
+  if (!registered_handler) {
+    return;
+  }
+  RemoveRegisteredHandler(*registered_handler, save);
+}
+
+const ProtocolHandler* ProtocolHandlerRegistry::FindUserRegisteredHandler(
+    const ProtocolHandler& handler) const {
+  auto handlers = user_protocol_handlers_.find(handler.protocol());
+  if (handlers == user_protocol_handlers_.end()) {
+    return nullptr;
+  }
+  auto registered_handler = std::ranges::find(handlers->second, handler);
+  return registered_handler == handlers->second.end() ? nullptr
+                                                      : &*registered_handler;
+}
+
+void ProtocolHandlerRegistry::RemoveRegisteredHandler(ProtocolHandler handler,
+                                                      bool save) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   ProtocolHandlerList& handlers = protocol_handlers_[handler.protocol()];
+  // TODO(crbug.com/593261187): Callers only pass a handler from the user's
+  // list, so `erase_success` is always true; replace it with a DCHECK.
   bool erase_success = false;
-  if (HandlerExists(handler, handlers) &&
-      HandlerExists(handler, &user_protocol_handlers_)) {
+  if (HandlerExists(handler, &user_protocol_handlers_)) {
     EraseHandler(handler, &user_protocol_handlers_);
     erase_success = true;
     if (!HandlerExists(handler, &policy_protocol_handlers_))

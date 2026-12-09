@@ -1524,7 +1524,7 @@ void BrowserWebContentsDelegate::UnregisterProtocolHandler(
 
   custom_handlers::ProtocolHandlerRegistry* registry =
       ProtocolHandlerRegistryFactory::GetForBrowserContext(context);
-  registry->RemoveHandler(handler);
+  registry->HandleUnregisterHandlerRequest(handler);
 }
 
 void BrowserWebContentsDelegate::RequestMediaAccessPermission(

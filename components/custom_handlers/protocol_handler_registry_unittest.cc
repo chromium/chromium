@@ -1127,6 +1127,136 @@ TEST_F(ProtocolHandlerRegistryTest,
   EXPECT_EQ(1u, registry()->GetExtensionProtocolHandlers(kExtensionId).size());
 }
 
+// The owner of a handler may unregister it, be it a web page or an extension.
+TEST_F(ProtocolHandlerRegistryTest, UnregisterRequestRemovesOwnHandler) {
+  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
+  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://extension.com/%s"), kExtensionId);
+  extension_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(extension_handler);
+  ProtocolHandler web_handler =
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s"));
+  registry()->OnAcceptRegisterProtocolHandler(web_handler);
+  ASSERT_EQ(2u, registry()->GetHandlersFor("xmpp").size());
+
+  registry()->HandleUnregisterHandlerRequest(
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s")));
+  EXPECT_FALSE(registry()->IsRegistered(web_handler));
+
+  registry()->HandleUnregisterHandlerRequest(CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://extension.com/%s"), kExtensionId));
+  EXPECT_TRUE(registry()->GetHandlersFor("xmpp").empty());
+  EXPECT_TRUE(registry()->GetExtensionProtocolHandlers(kExtensionId).empty());
+}
+
+// An extension may name any HTTPS URL when it calls
+// navigator.unregisterProtocolHandler(), including the one of a handler that a
+// web page registered. It must not be able to remove that handler: the
+// extension's own handler, accepted earlier, would take over as the default.
+TEST_F(ProtocolHandlerRegistryTest, ExtensionCannotUnregisterWebHandler) {
+  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
+  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://extension.com/%s"), kExtensionId);
+  extension_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(extension_handler);
+  ProtocolHandler web_handler =
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s"));
+  registry()->OnAcceptRegisterProtocolHandler(web_handler);
+  ASSERT_EQ(web_handler, registry()->GetHandlerFor("xmpp"));
+
+  registry()->HandleUnregisterHandlerRequest(CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://web.com/%s"), kExtensionId));
+
+  EXPECT_EQ(2u, registry()->GetHandlersFor("xmpp").size());
+  EXPECT_EQ(web_handler, registry()->GetHandlerFor("xmpp"));
+  EXPECT_FALSE(registry()->GetHandlerFor("xmpp").IsExtensionHandler());
+}
+
+// The same, when the handler removed belongs to a different extension.
+TEST_F(ProtocolHandlerRegistryTest,
+       ExtensionCannotUnregisterOtherExtensionsHandler) {
+  const std::string kAttackerId("abcdefghijklmnopabcdefghijklmnop");
+  const std::string kVictimId("ponmlkjihgfedcbaponmlkjihgfedcba");
+  ProtocolHandler attacker_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://attacker.com/%s"), kAttackerId);
+  attacker_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(attacker_handler);
+  ProtocolHandler victim_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://victim.com/%s"), kVictimId);
+  victim_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(victim_handler);
+  ASSERT_EQ(kVictimId, registry()->GetHandlerFor("xmpp").extension_id());
+
+  registry()->HandleUnregisterHandlerRequest(CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://victim.com/%s"), kAttackerId));
+
+  EXPECT_EQ(1u, registry()->GetExtensionProtocolHandlers(kVictimId).size());
+  EXPECT_EQ(kVictimId, registry()->GetHandlerFor("xmpp").extension_id());
+}
+
+// RemoveHandler() acts for the user, e.g. from the settings page, which
+// describes the handler by protocol and URL only: the owner doesn't matter.
+TEST_F(ProtocolHandlerRegistryTest, RemoveHandlerIgnoresOwner) {
+  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
+  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://test.com/%s"), kExtensionId);
+  extension_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(extension_handler);
+  ASSERT_EQ(1u, registry()->GetExtensionProtocolHandlers(kExtensionId).size());
+
+  registry()->RemoveHandler(
+      CreateProtocolHandler("xmpp", GURL("https://test.com/%s")));
+
+  EXPECT_TRUE(registry()->GetExtensionProtocolHandlers(kExtensionId).empty());
+  EXPECT_TRUE(registry()->GetHandlersFor("xmpp").empty());
+}
+
+// A request removes a handler from the user's list, so that is where the owner
+// is looked up. The list that merges the user's and the policy's handlers keeps
+// one handler per protocol and URL: here the policy's, which has no owner, in
+// place of the extension's. A web page's request must not match it.
+TEST_F(ProtocolHandlerRegistryTest, UnregisterMustCheckOwnershipFromUserList) {
+  base::ListValue handlers_registered_by_policy;
+  handlers_registered_by_policy.Append(
+      GetProtocolHandlerValueWithDefault("xmpp", "https://web.com/%s", true));
+  GetPrefs()->SetList(custom_handlers::prefs::kPolicyRegisteredProtocolHandlers,
+                      std::move(handlers_registered_by_policy));
+  registry()->InitProtocolSettings();
+
+  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
+  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://web.com/%s"), kExtensionId);
+  extension_handler.Confirm();
+  registry()->OnAcceptRegisterProtocolHandler(extension_handler);
+  ASSERT_TRUE(registry()->IsRegisteredByUser(extension_handler));
+
+  registry()->HandleUnregisterHandlerRequest(
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s")));
+
+  EXPECT_TRUE(registry()->IsRegisteredByUser(extension_handler));
+}
+
+// Unregistering a handler the user refused takes the refusal back, so it is
+// subject to the same rule: a refusal is only taken back for its owner.
+TEST_F(ProtocolHandlerRegistryTest,
+       UnregisterRequestDoesNotLiftAnotherOwnersBlock) {
+  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
+  ProtocolHandler web_handler =
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s"));
+  registry()->OnIgnoreRegisterProtocolHandler(web_handler);
+  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://extension.com/%s"), kExtensionId);
+  registry()->OnIgnoreRegisterProtocolHandler(extension_handler);
+
+  registry()->HandleUnregisterHandlerRequest(CreateExtensionProtocolHandler(
+      "xmpp", GURL("https://web.com/%s"), kExtensionId));
+  registry()->HandleUnregisterHandlerRequest(
+      CreateProtocolHandler("xmpp", GURL("https://extension.com/%s")));
+
+  EXPECT_TRUE(registry()->IsIgnored(web_handler));
+  EXPECT_TRUE(registry()->IsIgnored(extension_handler));
+}
+
 TEST_F(ProtocolHandlerRegistryTest, TestIsSameOrigin) {
   ProtocolHandler ph1 =
       CreateProtocolHandler("mailto", GURL("https://test.com/%s"));
