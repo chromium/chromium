@@ -467,11 +467,6 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithActivatedVersion(
            ServiceWorkerVersion::FetchHandlerExistence::UNKNOWN,
            base::NotFatalUntil::M159);
 
-  base::UmaHistogramEnumeration(
-      "ServiceWorker.FetchHandler."
-      "TypeAtContinueWithActivatedVersion",
-      active_version->fetch_handler_type());
-
   if (service_worker_client_->IsContainerForWindowClient()) {
     service_worker_client_->AddServiceWorkerToUpdate(active_version);
   }

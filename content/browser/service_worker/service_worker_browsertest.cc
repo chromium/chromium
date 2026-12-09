@@ -6818,10 +6818,6 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerSkipEmptyFetchHandlerBrowserTest,
                             ServiceWorkerControlleeRequestHandler::
                                 FetchHandlerSkipReason::kNotSkipped,
                             1);
-  tester.ExpectUniqueSample(
-      "ServiceWorker.FetchHandler."
-      "TypeAtContinueWithActivatedVersion",
-      ServiceWorkerVersion::FetchHandlerType::kNotSkippable, 1);
 }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -6872,11 +6868,6 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerSkipEmptyFetchHandlerBrowserTest,
       ServiceWorkerControlleeRequestHandler::FetchHandlerSkipReason::
           kSkippedForEmptyFetchHandler,
       1);
-
-  tester.ExpectUniqueSample(
-      "ServiceWorker.FetchHandler."
-      "TypeAtContinueWithActivatedVersion",
-      ServiceWorkerVersion::FetchHandlerType::kEmptyFetchHandler, 1);
 }
 
 // Browser test for the Static Routing API's `race-network-and-fetch-handler`

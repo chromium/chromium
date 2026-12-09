@@ -642,17 +642,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ServiceWorker.FetchHandler.TypeAtContinueWithActivatedVersion"
-    enum="ServiceWorkerFetchHandlerType" expires_after="2024-09-01">
-  <owner>yyanagisawa@chromium.org</owner>
-  <owner>chrome-worker@google.com</owner>
-  <summary>
-    The type of the fetch handler recorded just before dispatching the fetch
-    handler. This represent the fetch handler type, and does not represent if
-    the fetch handler is skipped or not.
-  </summary>
-</histogram>
-
 <histogram
     name="ServiceWorker.FetchInFetchHandler.PostRespondWithRaceFetchNetError"
     enum="NetErrorCodes" expires_after="2027-07-01">
