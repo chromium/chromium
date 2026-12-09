@@ -419,8 +419,7 @@
     "linux-extended-tracing-rel": "ci/linux-extended-tracing-rel/gn-args.json",
     "linux-gcc-rel": "ci/linux-gcc-rel/gn-args.json",
     "linux-no-modules-compile-rel": "ci/linux-no-modules-compile-rel/gn-args.json",
-    "linux-v4l2-codec-rel": "ci/linux-v4l2-codec-rel/gn-args.json",
-    "linux-webdriver-bidi-rel": "ci/linux-webdriver-bidi-rel/gn-args.json"
+    "linux-v4l2-codec-rel": "ci/linux-v4l2-codec-rel/gn-args.json"
   },
   "chromium.mac": {
     "Mac Builder": "ci/Mac Builder/gn-args.json",
@@ -433,8 +432,7 @@
     "mac-arm64-dbg": "ci/mac-arm64-dbg/gn-args.json",
     "mac-arm64-on-arm64-rel": "ci/mac-arm64-on-arm64-rel/gn-args.json",
     "mac-arm64-rel": "ci/mac-arm64-rel/gn-args.json",
-    "mac-intel-on-arm64-rel": "ci/mac-intel-on-arm64-rel/gn-args.json",
-    "mac-webdriver-bidi-rel": "ci/mac-webdriver-bidi-rel/gn-args.json"
+    "mac-intel-on-arm64-rel": "ci/mac-intel-on-arm64-rel/gn-args.json"
   },
   "chromium.memory": {
     "Linux ASan LSan Builder": "ci/Linux ASan LSan Builder/gn-args.json",
@@ -509,8 +507,7 @@
     "Windows deterministic": "ci/Windows deterministic/gn-args.json",
     "linux-win-cross-rel": "ci/linux-win-cross-rel/gn-args.json",
     "win-arm64-dbg": "ci/win-arm64-dbg/gn-args.json",
-    "win-arm64-rel": "ci/win-arm64-rel/gn-args.json",
-    "win-webdriver-bidi-rel": "ci/win-webdriver-bidi-rel/gn-args.json"
+    "win-arm64-rel": "ci/win-arm64-rel/gn-args.json"
   },
   "crossbench": {
     "linux-crossbench": "ci/linux-crossbench/gn-args.json"
@@ -855,7 +852,6 @@
     "linux-viz-rel": "try/linux-viz-rel/gn-args.json",
     "linux-wayland-mutter-rel": "try/linux-wayland-mutter-rel/gn-args.json",
     "linux-wayland-weston-rel": "try/linux-wayland-weston-rel/gn-args.json",
-    "linux-webdriver-bidi-rel": "try/linux-webdriver-bidi-rel/gn-args.json",
     "linux_chromium_archive_rel_ng": "try/linux_chromium_archive_rel_ng/gn-args.json",
     "linux_chromium_asan_rel_ng": "try/linux_chromium_asan_rel_ng/gn-args.json",
     "linux_chromium_cfi_rel_ng": "try/linux_chromium_cfi_rel_ng/gn-args.json",
@@ -924,7 +920,6 @@
     "mac-treesinviz-disabled-rel": "try/mac-treesinviz-disabled-rel/gn-args.json",
     "mac-ubsan-fyi-rel": "try/mac-ubsan-fyi-rel/gn-args.json",
     "mac-vm": "try/mac-vm/gn-args.json",
-    "mac-webdriver-bidi-rel": "try/mac-webdriver-bidi-rel/gn-args.json",
     "mac-x64-compile-dbg": "try/mac-x64-compile-dbg/gn-args.json",
     "mac13-arm64-rel": "try/mac13-arm64-rel/gn-args.json",
     "mac13-tests": "try/mac13-tests/gn-args.json",
@@ -1009,7 +1004,6 @@
     "win-rel": "try/win-rel/gn-args.json",
     "win-separate-renderer-rel": "try/win-separate-renderer-rel/gn-args.json",
     "win-treesinviz-disabled-rel": "try/win-treesinviz-disabled-rel/gn-args.json",
-    "win-webdriver-bidi-rel": "try/win-webdriver-bidi-rel/gn-args.json",
     "win10-code-coverage": "try/win10-code-coverage/gn-args.json",
     "win10-dbg": "try/win10-dbg/gn-args.json",
     "win11-rel": "try/win11-rel/gn-args.json",

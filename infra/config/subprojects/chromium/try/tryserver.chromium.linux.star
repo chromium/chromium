@@ -532,21 +532,6 @@ try_.builder(
 )
 
 try_.builder(
-    name = "linux-webdriver-bidi-rel",
-    description_html = "Runs webdriver bidi tests exactly like linux-rel",
-    mirrors = [
-        "ci/linux-webdriver-bidi-rel",
-    ],
-    gn_args = "ci/linux-webdriver-bidi-rel",
-    ssd = True,
-    contact_team_email = "chrome-devtools@google.com",
-    cq_settings = try_.cq_settings(
-        includable_only = True,
-    ),
-    main_list_view = "try",
-)
-
-try_.builder(
     name = "linux-full-remote-rel",
     description_html = "Builds with the same configuration as " + linkify_builder("try", "linux-rel", "chromium") + " builder with more kinds of remote actions.",
     mirrors = builder_config.copy_from("linux-rel"),

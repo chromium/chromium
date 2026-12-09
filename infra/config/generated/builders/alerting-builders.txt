@@ -383,7 +383,6 @@ ci/linux-swangle-x64-exp
 ci/linux-v4l2-codec-rel
 ci/linux-wayland-mutter-rel-tests
 ci/linux-wayland-weston-rel-tests
-ci/linux-webdriver-bidi-rel
 ci/linux-win-cross-clang-tot-rel
 ci/linux-win-cross-rel
 ci/linux-x64-centipede-asan-rel-tests
@@ -405,7 +404,6 @@ ci/mac-no-initial-webui-rel
 ci/mac-official
 ci/mac-rel-cft
 ci/mac-swangle-chromium-x64
-ci/mac-webdriver-bidi-rel
 ci/mac13-arm64-rel-tests
 ci/mac14-arm64-rel-tests
 ci/mac15-arm64-rel-tests
@@ -427,7 +425,6 @@ ci/win-swangle-tot-swiftshader-x64
 ci/win-swangle-tot-swiftshader-x86
 ci/win-swangle-x64
 ci/win-swangle-x86
-ci/win-webdriver-bidi-rel
 ci/win-x64-libfuzzer-asan-rel-tests
 ci/win10-angle-chromium-x64-intel
 ci/win10-angle-chromium-x64-nvidia
@@ -662,7 +659,6 @@ try/linux-utr-tester
 try/linux-v4l2-codec-rel
 try/linux-wayland-mutter-rel
 try/linux-wayland-weston-rel
-try/linux-webdriver-bidi-rel
 try/linux-win-cross-rel
 try/linux-x64-centipede-asan-rel-tests
 try/linux-x64-libfuzzer-asan-dbg-tests
@@ -702,7 +698,6 @@ try/mac-separate-renderer-rel
 try/mac-swangle-chromium-try-x64
 try/mac-updater-try-builder-dbg
 try/mac-updater-try-builder-rel
-try/mac-webdriver-bidi-rel
 try/mac-x64-compile-dbg
 try/mac13-arm64-rel
 try/mac13-tests
@@ -752,7 +747,6 @@ try/win-swangle-try-x86
 try/win-updater-try-builder-dbg
 try/win-updater-try-builder-rel
 try/win-utr-tester
-try/win-webdriver-bidi-rel
 try/win-x64-libfuzzer-asan-rel-tests
 try/win10-dbg
 try/win11-rel

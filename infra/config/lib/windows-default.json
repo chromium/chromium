@@ -21,8 +21,7 @@
         "win-updater-try-builder-rel": "Windows-11",
         "win_upload_clang": "Windows-11",
         "win_upload_rust": "Windows-11",
-        "win-utr-tester": "Windows-11",
-        "win-webdriver-bidi-rel": "Windows-11"
+        "win-utr-tester": "Windows-11"
     },
     "ci": {
         "3pp-windows-amd64-packager": "Windows-11",
@@ -45,7 +44,6 @@
         "win-updater-builder-dbg": "Windows-11",
         "win-updater-builder-rel": "Windows-11",
         "win-upload-perfetto": "Windows-11",
-        "win-webdriver-bidi-rel": "Windows-11",
         "win32-enterprise-companion-builder-rel": "Windows-11",
         "win32-updater-builder-rel": "Windows-11"
     }

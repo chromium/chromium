@@ -10887,27 +10887,6 @@
           }
         ]
       },
-      "linux-webdriver-bidi-rel": {
-        "contact_team_email": "chrome-devtools@google.com",
-        "problem_specs": [
-          {
-            "name": "Unhealthy",
-            "period_days": 7,
-            "score": 5,
-            "thresholds": {
-              "_default": "_default"
-            }
-          },
-          {
-            "name": "Low Value",
-            "period_days": 90,
-            "score": 1,
-            "thresholds": {
-              "_default": "_default"
-            }
-          }
-        ]
-      },
       "linux-win-cross-clang-tot-rel": {
         "contact_team_email": "lexan@google.com",
         "problem_specs": [
@@ -11912,27 +11891,6 @@
       },
       "mac-vm": {
         "contact_team_email": "bling-engprod@google.com",
-        "problem_specs": [
-          {
-            "name": "Unhealthy",
-            "period_days": 7,
-            "score": 5,
-            "thresholds": {
-              "_default": "_default"
-            }
-          },
-          {
-            "name": "Low Value",
-            "period_days": 90,
-            "score": 1,
-            "thresholds": {
-              "_default": "_default"
-            }
-          }
-        ]
-      },
-      "mac-webdriver-bidi-rel": {
-        "contact_team_email": "chrome-devtools@google.com",
         "problem_specs": [
           {
             "name": "Unhealthy",
@@ -13188,27 +13146,6 @@
         ]
       },
       "win-upload-perfetto": {
-        "problem_specs": [
-          {
-            "name": "Unhealthy",
-            "period_days": 7,
-            "score": 5,
-            "thresholds": {
-              "_default": "_default"
-            }
-          },
-          {
-            "name": "Low Value",
-            "period_days": 90,
-            "score": 1,
-            "thresholds": {
-              "_default": "_default"
-            }
-          }
-        ]
-      },
-      "win-webdriver-bidi-rel": {
-        "contact_team_email": "chrome-devtools@google.com",
         "problem_specs": [
           {
             "name": "Unhealthy",
