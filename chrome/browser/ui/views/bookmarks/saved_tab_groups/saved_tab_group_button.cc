@@ -91,7 +91,6 @@ SavedTabGroupButton::SavedTabGroupButton(const SavedTabGroup& group,
   GetViewAccessibility().SetName(GetAccessibleNameForButton());
   GetViewAccessibility().SetRoleDescription(l10n_util::GetStringUTF16(
       IDS_ACCNAME_SAVED_TAB_GROUP_BUTTON_ROLE_DESCRIPTION));
-  UpdateButtonData(group);
   SetID(VIEW_ID_BOOKMARK_BAR_ELEMENT);
   SetProperty(views::kElementIdentifierKey, kSavedTabGroupButtonElementId);
   SetMaxSize(gfx::Size(bookmark_button_util::kMaxButtonWidth, kButtonSize));
@@ -118,7 +117,7 @@ SavedTabGroupButton::SavedTabGroupButton(const SavedTabGroup& group,
   set_drag_controller(this);
   set_context_menu_controller(this);
 
-  UpdateCachedTooltipText();
+  UpdateButtonData(group);
 }
 
 SavedTabGroupButton::~SavedTabGroupButton() = default;
@@ -276,11 +275,6 @@ std::unique_ptr<views::LabelButtonBorder>
 SavedTabGroupButton::CreateDefaultBorder() const {
   auto border = std::make_unique<views::LabelButtonBorder>();
   return border;
-}
-
-void SavedTabGroupButton::OnThemeChanged() {
-  views::MenuButton::OnThemeChanged();
-  UpdateButtonLayout();
 }
 
 void SavedTabGroupButton::WriteDragDataForView(View* sender,
