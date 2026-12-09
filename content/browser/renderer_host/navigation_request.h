@@ -113,6 +113,7 @@ struct NavigationDownloadPolicy;
 
 namespace network {
 struct IntegrityPolicy;
+class PermissionsPolicy;
 class ResourceRequestBody;
 struct URLLoaderCompletionStatus;
 }  // namespace network
@@ -1675,6 +1676,9 @@ class CONTENT_EXPORT NavigationRequest
 
   void set_beforeunload_phase2_dialog_closed_time(
       const base::TimeTicks& dialog_closed_time);
+
+  std::unique_ptr<network::PermissionsPolicy> ComputePermissionsPolicyForCommit(
+      const url::Origin& origin_to_commit);
 
   // This struct holds timestamps of various stages of one navigation. This is
   // useful for recording a trace of a navigation, as well as metrics for

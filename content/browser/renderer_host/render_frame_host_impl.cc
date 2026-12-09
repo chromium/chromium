@@ -2208,23 +2208,14 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
       navigation_request.dip_reporter()->Clone(
           result.dip_reporter_.BindNewPipeAndPassReceiver());
     }
+    RenderFrameHostImpl* frame = navigation_request.GetRenderFrameHost();
     std::unique_ptr<network::PermissionsPolicy> pending_permissions_policy;
     const network::PermissionsPolicy* permissions_policy = nullptr;
     if (navigation_request.IsSameDocument()) {
-      permissions_policy =
-          navigation_request.GetRenderFrameHost()->GetPermissionsPolicy();
+      permissions_policy = frame->GetPermissionsPolicy();
     } else {
-      RenderFrameHostImpl* parent_frame_host =
-          navigation_request.GetParentFrame();
-      const network::PermissionsPolicy* parent_policy =
-          parent_frame_host ? parent_frame_host->GetPermissionsPolicy()
-                            : nullptr;
-
       pending_permissions_policy =
-          network::PermissionsPolicy::CreateFromParentPolicy(
-              parent_policy, /*header_policy=*/{},
-              navigation_request.commit_params().frame_policy.container_policy,
-              result.origin());
+          navigation_request.ComputePermissionsPolicyForCommit(result.origin());
       permissions_policy = pending_permissions_policy.get();
     }
     result.trust_token_redemption_policy_ =
@@ -2244,8 +2235,7 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
     if (!navigation_request.IsSameDocument() &&
         IsOriginSandboxedWithAllowSameSiteNoneCookiesValue(
             navigation_request.SandboxFlagsToCommit()) &&
-        navigation_request.GetRenderFrameHost()
-            ->AncestorsAllowSameSiteNoneCookiesOverride(result.origin())) {
+        frame->AncestorsAllowSameSiteNoneCookiesOverride(result.origin())) {
       result.cookie_setting_overrides_.Put(
           net::CookieSettingOverride::kAllowSameSiteNoneCookiesInSandbox);
     }

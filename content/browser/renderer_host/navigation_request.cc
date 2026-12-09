@@ -196,6 +196,7 @@
 #include "services/network/public/cpp/integrity_policy.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/permissions_policy/fenced_frame_permissions_policies.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_features.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -14291,6 +14292,18 @@ bool NavigationRequest::HasPrefetchedSignedExchange() const {
   }
   const auto& exchanges = prefetched_signed_exchange_cache_->GetExchanges();
   return exchanges.find(common_params().url) != exchanges.end();
+}
+
+std::unique_ptr<network::PermissionsPolicy>
+NavigationRequest::ComputePermissionsPolicyForCommit(
+    const url::Origin& origin_to_commit) {
+  CHECK(!IsSameDocument());
+  RenderFrameHostImpl* parent_frame_host = GetParentFrame();
+  const network::PermissionsPolicy* parent_policy =
+      parent_frame_host ? parent_frame_host->GetPermissionsPolicy() : nullptr;
+  return network::PermissionsPolicy::CreateFromParentPolicy(
+      parent_policy, /*header_policy=*/{},
+      commit_params_->frame_policy.container_policy, origin_to_commit);
 }
 
 }  // namespace content
