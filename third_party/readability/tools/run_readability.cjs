@@ -16,7 +16,7 @@ const inputFile = process.argv[2];
 const outputFile = process.argv[3]; // Optional
 
 try {
-  const code = fs.readFileSync(path.join(__dirname, 'Readability.js'), 'utf8');
+  const code = fs.readFileSync(path.join(__dirname, '../src/Readability.js'), 'utf8');
   const html = fs.readFileSync(inputFile, 'utf8');
 
   const dom = new JSDOM(html, { url: "http://fakehost/test/page.html" });

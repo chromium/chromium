@@ -60,8 +60,8 @@ distillation algorithm.
 
     ```bash
     # Link to (modded) Readability.js files
-    ln -s ../modded_src/Readability.js .
-    ln -s ../modded_src/Readability-readerable.js .
+    ln -s ../src/Readability.js .
+    ln -s ../src/Readability-readerable.js .
 
     # Link to dom_distiller core files
     ln -s ../../../components/dom_distiller/core/css/distilledpage_common.css .
