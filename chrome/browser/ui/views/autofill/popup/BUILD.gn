@@ -106,6 +106,10 @@ source_set("popup_impl") {
     "//ui/views",
   ]
 
+  if (use_aura) {
+    deps += [ "//ui/aura" ]
+  }
+
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
   }
@@ -487,6 +491,10 @@ source_set("browser_tests") {
 
   sources = []
   deps = []
+
+  if (use_aura) {
+    deps += [ "//ui/aura" ]
+  }
 
   if (enable_extensions) {
     sources += [ "custom_cursor_suppressor_browsertest.cc" ]

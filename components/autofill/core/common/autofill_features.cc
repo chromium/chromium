@@ -977,6 +977,14 @@ BASE_FEATURE(kAutofillPopupCheckHtmlFormPopupOverlap,
 BASE_FEATURE(kAutofillPopupDontAcceptNonVisibleEnoughSuggestion,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch: When enabled, `PopupBaseView::DoHide()` pauses Aura's
+// `WindowOcclusionTracker` until the next task, preventing synchronous
+// occlusion recomputation that potentially destroys callers up the stack.
+// TODO(crbug.com/592511776): Remove once visibility-triggered reloads are
+// fully asynchronous (including for initial navigations).
+BASE_FEATURE(kAutofillPopupPauseOcclusionOnHide,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // If enabled, `PopupBaseView` uses `DeleteSoon` instead of synchronous
 // `delete this` during `DoHide()` when no widget has been created, and
 // guards against double destruction or showing while hiding.
