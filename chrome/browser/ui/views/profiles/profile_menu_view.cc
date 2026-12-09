@@ -18,6 +18,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -264,7 +265,7 @@ void ProfileMenuView::OnManageGoogleAccountButtonClicked() {
           .email);
 }
 
-void ProfileMenuView::OnGuestProfileButtonClicked() {
+void ProfileMenuView::OnGuestProfileButtonClicked(const ui::Event& event) {
   OnActionableItemClicked(ActionableItem::kGuestProfileButton);
   if (!perform_menu_actions()) {
     return;
@@ -272,7 +273,11 @@ void ProfileMenuView::OnGuestProfileButtonClicked() {
   // TODO(crbug.com/590230957): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(profiles::IsGuestModeEnabled(profile()));
-  profiles::SwitchToGuestProfile();
+  const base::TimeTicks trigger_time = event.type() == ui::EventType::kUnknown
+                                           ? base::TimeTicks()
+                                           : event.time_stamp();
+  profiles::SwitchToGuestProfile(
+      base::OnceCallback<void(BrowserWindowInterface*)>(), trigger_time);
 }
 
 void ProfileMenuView::OnExitProfileButtonClicked() {
@@ -440,8 +445,8 @@ void ProfileMenuView::OnSignoutButtonClicked() {
               kUserMenu_SignOutAllAccounts);
 }
 
-void ProfileMenuView::OnOtherProfileSelected(
-    const base::FilePath& profile_path) {
+void ProfileMenuView::OnOtherProfileSelected(const base::FilePath& profile_path,
+                                             const ui::Event& event) {
   OnActionableItemClicked(ActionableItem::kOtherProfileButton);
   if (!perform_menu_actions()) {
     return;
@@ -451,6 +456,9 @@ void ProfileMenuView::OnOtherProfileSelected(
     GetWidget()->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
     // Switch to the selected profile and launch a HaTS survey for the
     // associated non-webapp browser.
+    const base::TimeTicks trigger_time = event.type() == ui::EventType::kUnknown
+                                             ? base::TimeTicks()
+                                             : event.time_stamp();
     profiles::SwitchToProfile(
         profile_path, /*always_create=*/false,
         base::BindOnce([](BrowserWindowInterface* browser) {
@@ -460,7 +468,8 @@ void ProfileMenuView::OnOtherProfileSelected(
           signin::LaunchHatsSurveyForProfile(
               kHatsSurveyTriggerIdentitySwitchProfileFromProfileMenu,
               browser->GetProfile());
-        }));
+        }),
+        /*open_command_line_urls=*/false, trigger_time);
   } else {
     // Open the same web app for another profile.
     // On non-macOS the only allowlisted case is PasswordManager WebApp, which

@@ -87,7 +87,8 @@ void FindOrCreateNewWindowForProfile(
     chrome::startup::IsProcessStartup process_startup,
     chrome::startup::IsFirstRun is_first_run,
     bool always_create,
-    bool open_command_line_urls) {
+    bool open_command_line_urls,
+    base::TimeTicks trigger_time) {
   CHECK(profile, base::NotFatalUntil::M162);
   TRACE_EVENT1("browser", "FindOrCreateNewWindowForProfile", "profile_path",
                profile->GetPath());
@@ -126,7 +127,7 @@ void FindOrCreateNewWindowForProfile(
   // This is not a browser launch from the user; don't record the launch mode.
   browser_creator.LaunchBrowser(command_line, profile, base::FilePath(),
                                 process_startup, is_first_run,
-                                /*restore_tabbed_browser=*/true);
+                                /*restore_tabbed_browser=*/true, trigger_time);
 }
 
 void OpenBrowserWindowForProfile(
@@ -134,7 +135,8 @@ void OpenBrowserWindowForProfile(
     bool always_create,
     bool is_new_profile,
     bool open_command_line_urls,
-    Profile* profile) {
+    Profile* profile,
+    base::TimeTicks trigger_time) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   TRACE_EVENT1("browser", "OpenBrowserWindowForProfile", "profile_path",
                profile->GetPath().AsUTF8Unsafe());
@@ -208,7 +210,8 @@ void OpenBrowserWindowForProfile(
   // Passing true for |always_create| means we won't duplicate the code that
   // tries to find a browser.
   profiles::FindOrCreateNewWindowForProfile(
-      profile, process_startup, is_first_run, true, open_command_line_urls);
+      profile, process_startup, is_first_run, true, open_command_line_urls,
+      trigger_time);
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -222,20 +225,28 @@ void LoadProfileAsync(const base::FilePath& path,
 void SwitchToProfile(const base::FilePath& path,
                      bool always_create,
                      base::OnceCallback<void(BrowserWindowInterface*)> callback,
-                     bool open_command_line_urls) {
-  base::OnceCallback<void(Profile*)> open_browser_callback =
-      base::BindOnce(&profiles::OpenBrowserWindowForProfile,
-                     std::move(callback), always_create,
-                     /*is_new_profile=*/false, open_command_line_urls);
+                     bool open_command_line_urls,
+                     base::TimeTicks trigger_time) {
+  base::OnceCallback<void(Profile*)> open_browser_callback = base::BindOnce(
+      [](base::OnceCallback<void(BrowserWindowInterface*)> cb,
+         bool always_create, bool open_command_line_urls,
+         base::TimeTicks trigger_time, Profile* profile) {
+        profiles::OpenBrowserWindowForProfile(
+            std::move(cb), always_create, /*is_new_profile=*/false,
+            open_command_line_urls, profile, trigger_time);
+      },
+      std::move(callback), always_create, open_command_line_urls, trigger_time);
   g_browser_process->profile_manager()->CreateProfileAsync(
       path,
       base::BindOnce(&ProfileLoadedCallback, std::move(open_browser_callback)));
 }
 
 void SwitchToGuestProfile(
-    base::OnceCallback<void(BrowserWindowInterface*)> callback) {
+    base::OnceCallback<void(BrowserWindowInterface*)> callback,
+    base::TimeTicks trigger_time) {
   SwitchToProfile(ProfileManager::GetGuestProfilePath(),
-                  /*always_create=*/false, std::move(callback));
+                  /*always_create=*/false, std::move(callback),
+                  /*open_command_line_urls=*/false, trigger_time);
 }
 #endif
 

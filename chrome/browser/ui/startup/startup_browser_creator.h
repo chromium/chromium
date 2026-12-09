@@ -11,6 +11,7 @@
 #include "base/files/file_path.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/ui/startup/startup_types.h"
@@ -127,7 +128,8 @@ class StartupBrowserCreator {
                      const base::FilePath& cur_dir,
                      chrome::startup::IsProcessStartup process_startup,
                      chrome::startup::IsFirstRun is_first_run,
-                     bool restore_tabbed_browser);
+                     bool restore_tabbed_browser,
+                     base::TimeTicks trigger_time = base::TimeTicks());
 
   // Launches browser for `last_opened_profiles` if it's not empty. Otherwise,
   // launches browser for `profile_info`. `restore_tabbed_browser` should

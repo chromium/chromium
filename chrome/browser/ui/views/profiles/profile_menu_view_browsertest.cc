@@ -82,6 +82,7 @@
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_test_helper.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "chrome/browser/ui/webui/signin/login_ui_test_utils.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
@@ -162,9 +163,11 @@
 #include "ui/events/event_utils.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
@@ -3032,4 +3035,116 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuSigninAccessPointTest,
       "Profile.Menu.ClickedActionableItem",
       ProfileMenuViewBase::ActionableItem::kHistorySyncButton,
       /*expected_bucket_count=*/1);
+}
+
+class ProfileMenuViewTriggerTimeBrowserTest : public InProcessBrowserTest,
+                                              public ProfileMenuViewTestBase {
+ public:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    SetTargetBrowser(browser());
+  }
+
+ protected:
+  BrowserWindowInterface* ClickButtonAndWaitForBrowser(
+      views::Button* button,
+      base::TimeTicks trigger_time) {
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    button->OnMousePressed(
+        ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                       trigger_time, ui::EF_LEFT_MOUSE_BUTTON, 0));
+    button->OnMouseReleased(ui::MouseEvent(
+        ui::EventType::kMouseReleased, gfx::Point(), gfx::Point(), trigger_time,
+        ui::EF_LEFT_MOUSE_BUTTON, 0));
+    return browser_created_observer.Wait();
+  }
+
+  void ExpectLaunchTriggerTime(BrowserWindowInterface* new_browser,
+                               base::TimeTicks expected_time) {
+    auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+    ASSERT_TRUE(manager);
+    EXPECT_EQ(waap::NewWindowCreationSource::kLaunch,
+              manager->GetCreationSourceForTesting());
+    EXPECT_EQ(expected_time, manager->GetTriggerTimeForTesting());
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewTriggerTimeBrowserTest,
+                       OtherProfileClickRecordsFromTriggerMetric) {
+  Profile* other_profile = CreateAdditionalProfile();
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+
+  views::View* container =
+      profile_menu_view()->selectable_profiles_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_FALSE(container->children().empty());
+  views::Button* profile_button =
+      views::AsViewClass<views::Button>(container->children().front());
+  ASSERT_TRUE(profile_button);
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  BrowserWindowInterface* new_browser =
+      ClickButtonAndWaitForBrowser(profile_button, trigger_time);
+  ASSERT_TRUE(new_browser);
+  EXPECT_EQ(other_profile, new_browser->GetProfile());
+  ExpectLaunchTriggerTime(new_browser, trigger_time);
+}
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewTriggerTimeBrowserTest,
+                       GuestProfileClickRecordsFromTriggerMetric) {
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+
+  views::View* container =
+      profile_menu_view()->profile_mgmt_features_container_for_testing();
+  ASSERT_TRUE(container);
+  const std::u16string guest_label =
+      l10n_util::GetStringUTF16(IDS_PROFILE_MENU_OPEN_GUEST_PROFILE);
+  views::Button* guest_button = nullptr;
+  for (views::View* child : container->children()) {
+    if (child->GetViewAccessibility().GetCachedName().find(guest_label) !=
+        std::u16string::npos) {
+      guest_button = views::AsViewClass<views::Button>(child);
+      break;
+    }
+  }
+  ASSERT_TRUE(guest_button);
+
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  BrowserWindowInterface* guest_browser =
+      ClickButtonAndWaitForBrowser(guest_button, trigger_time);
+  ASSERT_TRUE(guest_browser);
+  EXPECT_TRUE(guest_browser->GetProfile()->IsGuestSession());
+  ExpectLaunchTriggerTime(guest_browser, trigger_time);
+}
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewTriggerTimeBrowserTest,
+                       DummyEventDoesNotRecordTriggerTime) {
+  class DummyEvent final : public ui::Event {
+   public:
+    DummyEvent()
+        : ui::Event(ui::EventType::kUnknown, base::TimeTicks::Now(), 0) {}
+    std::unique_ptr<ui::Event> Clone() const override {
+      return std::make_unique<DummyEvent>(*this);
+    }
+  };
+
+  CreateAdditionalProfile();
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+
+  views::View* container =
+      profile_menu_view()->selectable_profiles_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_FALSE(container->children().empty());
+  views::Button* profile_button =
+      views::AsViewClass<views::Button>(container->children().front());
+  ASSERT_TRUE(profile_button);
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  views::test::ButtonTestApi(profile_button).NotifyClick(DummyEvent());
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(new_browser);
+  ExpectLaunchTriggerTime(new_browser, base::TimeTicks());
 }

@@ -801,7 +801,8 @@ void StartupBrowserCreator::LaunchBrowser(
     const base::FilePath& cur_dir,
     chrome::startup::IsProcessStartup process_startup,
     chrome::startup::IsFirstRun is_first_run,
-    bool restore_tabbed_browser) {
+    bool restore_tabbed_browser,
+    base::TimeTicks trigger_time) {
   TRACE_EVENT0("ui", "StartupBrowserCreator::LaunchBrowser");
   SCOPED_UMA_HISTOGRAM_TIMER("Startup.StartupBrowserCreator.LaunchBrowser");
 
@@ -848,7 +849,7 @@ void StartupBrowserCreator::LaunchBrowser(
                in_synchronous_profile_launch_
                    ? chrome::startup::IsProcessStartup::kYes
                    : chrome::startup::IsProcessStartup::kNo,
-               restore_tabbed_browser);
+               restore_tabbed_browser, trigger_time);
   }
   in_synchronous_profile_launch_ = false;
 #if BUILDFLAG(IS_LINUX)

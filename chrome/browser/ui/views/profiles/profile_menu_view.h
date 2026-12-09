@@ -81,7 +81,7 @@ class ProfileMenuView : public ProfileMenuViewBase {
   // Button/link actions.
   void OnProfileManagementButtonClicked();
   void OnManageGoogleAccountButtonClicked();
-  void OnGuestProfileButtonClicked();
+  void OnGuestProfileButtonClicked(const ui::Event& event);
   void OnExitProfileButtonClicked();
   void OnSyncSettingsButtonClicked();
   void OnGoogleServicesSettingsButtonClicked();
@@ -92,7 +92,8 @@ class ProfileMenuView : public ProfileMenuViewBase {
                              ActionableItem button_type,
                              signin_metrics::AccessPoint access_point);
   void OnSignoutButtonClicked();
-  void OnOtherProfileSelected(const base::FilePath& profile_path);
+  void OnOtherProfileSelected(const base::FilePath& profile_path,
+                              const ui::Event& event);
   void OnAddNewProfileButtonClicked();
   void OnManageProfilesButtonClicked();
   void OnEditProfileButtonClicked();

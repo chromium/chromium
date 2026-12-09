@@ -16,6 +16,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/time/time.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_types.h"
@@ -68,7 +69,8 @@ class StartupBrowserCreatorImpl {
   // crbug.com/40275406.
   void Launch(Profile* profile,
               chrome::startup::IsProcessStartup process_startup,
-              bool restore_tabbed_browser);
+              bool restore_tabbed_browser,
+              base::TimeTicks trigger_time = base::TimeTicks());
 
   enum class TabOverWrite {
     kYes,  // If the tab needs to be overwritten
@@ -242,6 +244,7 @@ class StartupBrowserCreatorImpl {
   raw_ptr<Profile> profile_ = nullptr;
   raw_ptr<StartupBrowserCreator> browser_creator_;
   chrome::startup::IsFirstRun is_first_run_;
+  base::TimeTicks trigger_time_;
 
   std::optional<std::string> current_chrome_version_string_for_testing_;
 };

@@ -263,9 +263,11 @@ void StartupBrowserCreatorImpl::MaybeToggleFullscreen(
 void StartupBrowserCreatorImpl::Launch(
     Profile* profile,
     chrome::startup::IsProcessStartup process_startup,
-    bool restore_tabbed_browser) {
+    bool restore_tabbed_browser,
+    base::TimeTicks trigger_time) {
   CHECK(profile, base::NotFatalUntil::M162);
   profile_ = profile;
+  trigger_time_ = trigger_time;
   if (IsShuttingDown(*profile_)) {
     return;
   }
@@ -371,7 +373,8 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
     }
 
     browser = waap::CreateBrowserWindowAndRecordCreationSource(
-        std::move(params), waap::NewWindowCreationSource::kLaunch);
+        std::move(params), waap::NewWindowCreationSource::kLaunch,
+        trigger_time_);
     if (!browser) {
       return nullptr;
     }

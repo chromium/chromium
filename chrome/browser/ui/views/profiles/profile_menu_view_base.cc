@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
@@ -649,9 +650,10 @@ void ProfileMenuViewBase::SetProfileIdentityWithCallToAction(
   identity_button_ = identity_info_container_->AddChildView(
       views::Builder<views::MdTextButton>()
           .SetText(params.button_text)
-          .SetCallback(base::BindRepeating(&ProfileMenuViewBase::ButtonPressed,
-                                           base::Unretained(this),
-                                           std::move(params.button_action)))
+          .SetCallback(base::BindRepeating(
+              &ProfileMenuViewBase::ButtonPressed, base::Unretained(this),
+              base::IgnoreArgs<const ui::Event&>(
+                  std::move(params.button_action))))
           .SetStyle(ui::ButtonStyle::kProminent)
           .SetProperty(views::kMarginsKey,
                        gfx::Insets().set_bottom(kButtonBottomMargin))
@@ -674,7 +676,7 @@ void ProfileMenuViewBase::AddFeatureButton(
   // `HoverButton` renders the "New" badge and appends its screen reader
   // description to the accessible name.
   std::unique_ptr<HoverButton> button = CreateMenuRowButton(
-      std::move(action),
+      base::IgnoreArgs<const ui::Event&>(std::move(action)),
       std::make_unique<FeatureButtonIconView>(icon, icon_to_image_ratio), text,
       /*icon_offset=*/0, display_new_badge);
 
@@ -715,7 +717,7 @@ void ProfileMenuViewBase::AddAvailableProfile(
     const ui::ImageModel& image_model,
     const std::u16string& name,
     bool is_guest,
-    base::RepeatingClosure action,
+    views::Button::PressedCallback::Callback action,
     const std::u16string& extra_accessible_text) {
   // Initialize layout if this is the first time a button is added.
   if (!selectable_profiles_container_->GetLayoutManager()) {
@@ -766,6 +768,14 @@ void ProfileMenuViewBase::AddProfileManagementFeatureButton(
     const gfx::VectorIcon& icon,
     const std::u16string& text,
     base::RepeatingClosure action) {
+  AddProfileManagementFeatureButton(
+      icon, text, base::IgnoreArgs<const ui::Event&>(std::move(action)));
+}
+
+void ProfileMenuViewBase::AddProfileManagementFeatureButton(
+    const gfx::VectorIcon& icon,
+    const std::u16string& text,
+    views::Button::PressedCallback::Callback action) {
   // Initialize layout if this is the first time a button is added.
   AddBottomMargin();
 
@@ -904,10 +914,12 @@ bool ProfileMenuViewBase::HandleContextMenu(
   return true;
 }
 
-void ProfileMenuViewBase::ButtonPressed(base::RepeatingClosure action) {
+void ProfileMenuViewBase::ButtonPressed(
+    views::Button::PressedCallback::Callback action,
+    const ui::Event& event) {
   CHECK(action, base::NotFatalUntil::M162);
   signin_ui_util::RecordProfileMenuClick(profile());
-  action.Run();
+  action.Run(event);
 }
 
 void ProfileMenuViewBase::CreateAXWidgetObserver(views::Widget* widget) {
@@ -915,7 +927,7 @@ void ProfileMenuViewBase::CreateAXWidgetObserver(views::Widget* widget) {
 }
 
 std::unique_ptr<HoverButton> ProfileMenuViewBase::CreateMenuRowButton(
-    base::RepeatingClosure action,
+    views::Button::PressedCallback::Callback action,
     std::unique_ptr<views::View> icon_view,
     const std::u16string& text,
     int icon_offset,

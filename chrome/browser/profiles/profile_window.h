@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
@@ -43,7 +44,8 @@ void FindOrCreateNewWindowForProfile(
     chrome::startup::IsProcessStartup process_startup,
     chrome::startup::IsFirstRun is_first_run,
     bool always_create,
-    bool open_command_line_urls = false);
+    bool open_command_line_urls = false,
+    base::TimeTicks trigger_time = base::TimeTicks());
 
 // Opens a Browser for |profile|.
 // If |always_create| is true a window is created even if one already exists.
@@ -57,7 +59,8 @@ void OpenBrowserWindowForProfile(
     bool always_create,
     bool is_new_profile,
     bool open_command_line_urls,
-    Profile* profile);
+    Profile* profile,
+    base::TimeTicks trigger_time = base::TimeTicks());
 
 // Loads the specified profile given by |path| asynchronously. Once profile is
 // loaded and initialized it runs |callback| if it isn't null.
@@ -73,12 +76,14 @@ void SwitchToProfile(
     bool always_create,
     base::OnceCallback<void(BrowserWindowInterface*)> callback =
         base::OnceCallback<void(BrowserWindowInterface*)>(),
-    bool open_command_line_urls = false);
+    bool open_command_line_urls = false,
+    base::TimeTicks trigger_time = base::TimeTicks());
 
 // Opens a Browser for the guest profile and runs |callback| if it isn't null.
 void SwitchToGuestProfile(
     base::OnceCallback<void(BrowserWindowInterface*)> callback =
-        base::OnceCallback<void(BrowserWindowInterface*)>());
+        base::OnceCallback<void(BrowserWindowInterface*)>(),
+    base::TimeTicks trigger_time = base::TimeTicks());
 
 // Returns true if |profile| has potential profile switch targets, ie there's at
 // least one other profile available to switch to, not counting guest. This is

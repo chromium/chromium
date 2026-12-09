@@ -27,6 +27,7 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/style/typography.h"
@@ -195,13 +196,17 @@ class ProfileMenuViewBase : public content::WebContentsDelegate,
       const ui::ImageModel& image_model,
       const std::u16string& name,
       bool is_guest,
-      base::RepeatingClosure action,
+      views::Button::PressedCallback::Callback action,
       const std::u16string& extra_accessible_text = std::u16string());
 
   void AddProfileManagementFeaturesSeparator();
   void AddProfileManagementFeatureButton(const gfx::VectorIcon& icon,
                                          const std::u16string& text,
                                          base::RepeatingClosure action);
+  void AddProfileManagementFeatureButton(
+      const gfx::VectorIcon& icon,
+      const std::u16string& text,
+      views::Button::PressedCallback::Callback action);
 
   void AddBottomMargin();
 
@@ -227,6 +232,12 @@ class ProfileMenuViewBase : public content::WebContentsDelegate,
   views::MdTextButton* GetIdentityButtonForTesting() {
     return identity_button_;
   }
+  views::View* selectable_profiles_container_for_testing() {
+    return selectable_profiles_container_;
+  }
+  views::View* profile_mgmt_features_container_for_testing() {
+    return profile_mgmt_features_container_;
+  }
 
  private:
   class AXMenuWidgetObserver;
@@ -248,12 +259,13 @@ class ProfileMenuViewBase : public content::WebContentsDelegate,
   bool HandleContextMenu(content::RenderFrameHost& render_frame_host,
                          const content::ContextMenuParams& params) override;
 
-  void ButtonPressed(base::RepeatingClosure action);
+  void ButtonPressed(views::Button::PressedCallback::Callback action,
+                     const ui::Event& event);
 
   void CreateAXWidgetObserver(views::Widget* widget);
 
   std::unique_ptr<HoverButton> CreateMenuRowButton(
-      base::RepeatingClosure action,
+      views::Button::PressedCallback::Callback action,
       std::unique_ptr<views::View> icon_view,
       const std::u16string& text,
       int icon_offset = 0,
