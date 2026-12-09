@@ -1181,6 +1181,7 @@ void FrameTree::Shutdown() {
     root_manager->ClearRFHsPendingShutdown();
     CHECK(!root_.navigation_request(), base::NotFatalUntil::M152);
     CHECK(!root_manager->speculative_frame_host(), base::NotFatalUntil::M152);
+    CHECK(!root_manager->prewarmed_speculative_frame_host());
     manager_delegate_->OnFrameTreeNodeDestroyed(&root_);
     return;
   }
@@ -1215,6 +1216,9 @@ void FrameTree::Shutdown() {
       NavigationDiscardReason::kWillRemoveFrame);
   if (root_manager->speculative_frame_host()) {
     root_manager->DiscardSpeculativeRenderFrameHostForShutdown();
+  }
+  if (root_manager->prewarmed_speculative_frame_host()) {
+    root_manager->DiscardPrewarmedSpeculativeRenderFrameHostForShutdown();
   }
 
   // NavigationRequests restoring the page from bfcache have a reference to the
@@ -1271,6 +1275,7 @@ void FrameTree::Discard(base::OnceClosure on_discarded_cb) {
       return false;
     }
 
+    root()->render_manager()->DiscardPrewarmedSpeculativeRFH();
     root()->set_was_discarded();
     root()->current_frame_host()->DiscardFrame(std::move(on_discarded_cb));
     NavigationControllerImpl& navigation_controller = controller();

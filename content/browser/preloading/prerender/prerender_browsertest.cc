@@ -18711,6 +18711,222 @@ IN_PROC_BROWSER_TEST_P(
   }
 }
 
+class PrewarmSpeculativeRFHBrowserTest
+    : public PrerenderProcessReuseBrowserTest {
+ public:
+  PrewarmSpeculativeRFHBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {features::kPreferWarmRendererProcess,
+         features::kPreferWarmRendererProcessAvoidPrewarmContention,
+         features::kPrewarmNonPrerenderSpeculativeRFH},
+        {});
+  }
+
+  // content::BrowserTestBase:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    PrerenderProcessReuseBrowserTest::SetUpCommandLine(command_line);
+    command_line->RemoveSwitch(switches::kSitePerProcess);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PrewarmSpeculativeRFHBrowserTest,
+                       PrewarmSpeculativeRFH_AdoptedOnSameSiteNavigation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // 1. Navigate to an initial empty page in RPH_0.
+  const GURL initial_url("about:blank");
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+  RenderProcessHost* initial_process = current_frame_host()->GetProcess();
+
+  // 2. Prerender a cross-site page on a.test in RPH_1.
+  const GURL prerender_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  std::unique_ptr<PrerenderHandle> prerender_handle =
+      AddEmbedderTriggeredPrerenderAsync(prerender_url);
+  prerender_helper()->WaitForPrerenderLoadCompletion(prerender_url);
+  PrerenderHostId prerender_host_id =
+      prerender_helper()->GetHostForUrl(prerender_url);
+  ASSERT_TRUE(prerender_host_id);
+  RenderProcessHostImpl* prerender_process =
+      static_cast<RenderProcessHostImpl*>(
+          GetProcessForPrerenderHost(prerender_host_id));
+  ASSERT_TRUE(prerender_process);
+  EXPECT_NE(initial_process, prerender_process);
+  EXPECT_TRUE(prerender_process->IsOnlyHostingPrerenderedFramesOrEmpty());
+
+  // 3. Pre-create a speculative RenderFrameHost in RPH_1 without swapping the
+  // primary main frame.
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          prerender_host_id);
+  ASSERT_TRUE(prerender_host);
+  RenderFrameHostManager* rfh_manager =
+      web_contents_impl()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      rfh_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  EXPECT_EQ(current_frame_host()->GetProcess(), initial_process);
+
+  RenderFrameHostImpl* prewarmed_rfh =
+      rfh_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  EXPECT_EQ(prewarmed_rfh->GetProcess(), prerender_process);
+  EXPECT_TRUE(prewarmed_rfh->IsRenderFrameLive());
+  EXPECT_TRUE(prewarmed_rfh->is_prewarmed_speculative_rfh());
+  EXPECT_TRUE(prerender_process->IsOnlyHostingPrerenderedFramesOrEmpty());
+  // The uncommitted prewarmed speculative RFH must not cause
+  // `HasLoadingFrames()` to treat `prerender_process` as actively loading.
+  EXPECT_FALSE(prerender_process->HasLoadingFrames());
+
+  bool visited_prewarmed_rfh = false;
+  web_contents_impl()->ForEachRenderFrameHostImplIncludingSpeculative(
+      [&](RenderFrameHostImpl* rfh) {
+        if (rfh == prewarmed_rfh) {
+          visited_prewarmed_rfh = true;
+        }
+      });
+  EXPECT_TRUE(visited_prewarmed_rfh);
+
+  // 4. Navigate to a non-prerendered page same-site with a.test and verify the
+  // prewarmed speculative RFH is adopted in O(1) without creating a new
+  // speculative RFH.
+  base::HistogramTester nav_histogram_tester;
+  const GURL navigation_url =
+      embedded_test_server()->GetURL("a.test", "/title2.html");
+  EXPECT_TRUE(NavigateToURL(shell(), navigation_url));
+  EXPECT_EQ(current_frame_host(), prewarmed_rfh);
+  EXPECT_EQ(current_frame_host()->GetProcess(), prerender_process);
+  EXPECT_EQ(rfh_manager->prewarmed_speculative_frame_host(), nullptr);
+  nav_histogram_tester.ExpectTotalCount("Navigation.CreateSpeculativeRFH", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    PrewarmSpeculativeRFHBrowserTest,
+    PrewarmSpeculativeRFH_DiscardedOnCrossSiteNavigationReusingRPH0) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // 1. Navigate to an initial empty page in RPH_0.
+  const GURL initial_url("about:blank");
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+  RenderProcessHost* initial_process = current_frame_host()->GetProcess();
+
+  // 2. Prerender a cross-site page on a.test in RPH_1.
+  const GURL prerender_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  std::unique_ptr<PrerenderHandle> prerender_handle =
+      AddEmbedderTriggeredPrerenderAsync(prerender_url);
+  prerender_helper()->WaitForPrerenderLoadCompletion(prerender_url);
+  PrerenderHostId prerender_host_id =
+      prerender_helper()->GetHostForUrl(prerender_url);
+  ASSERT_TRUE(prerender_host_id);
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          prerender_host_id);
+  ASSERT_TRUE(prerender_host);
+
+  // 3. Pre-create a speculative RenderFrameHost in RPH_1.
+  RenderFrameHostManager* rfh_manager =
+      web_contents_impl()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      rfh_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      rfh_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  // 4. Same-document navigation on about:blank (`use_current_rfh` is true)
+  // retains `prewarmed_rfh`, while navigating from about:blank to b.test
+  // discards `prewarmed_rfh` even when b.test reuses the initial unlocked
+  // process RPH_0 (`use_current_rfh` is true).
+  EXPECT_TRUE(NavigateToURL(shell(), GURL("about:blank#fragment")));
+  EXPECT_FALSE(prewarmed_deleted_observer.deleted());
+  EXPECT_EQ(rfh_manager->prewarmed_speculative_frame_host(), prewarmed_rfh);
+
+  const GURL b_url = embedded_test_server()->GetURL("b.test", "/title1.html");
+  EXPECT_TRUE(NavigateToURL(shell(), b_url));
+  EXPECT_EQ(current_frame_host()->GetProcess(), initial_process);
+  prewarmed_deleted_observer.WaitUntilDeleted();
+  EXPECT_EQ(rfh_manager->prewarmed_speculative_frame_host(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(PrewarmSpeculativeRFHBrowserTest,
+                       PrewarmSpeculativeRFH_DiscardedOnPrerenderActivation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // 1. Navigate to an initial empty page in RPH_0.
+  const GURL initial_url("about:blank");
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  // 2. Prerender a cross-site page on a.test in RPH_1.
+  const GURL prerender_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  std::unique_ptr<PrerenderHandle> prerender_handle =
+      AddEmbedderTriggeredPrerenderAsync(prerender_url);
+  prerender_helper()->WaitForPrerenderLoadCompletion(prerender_url);
+  PrerenderHostId prerender_host_id =
+      prerender_helper()->GetHostForUrl(prerender_url);
+  ASSERT_TRUE(prerender_host_id);
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          prerender_host_id);
+  ASSERT_TRUE(prerender_host);
+  RenderProcessHost* prerender_process =
+      GetProcessForPrerenderHost(prerender_host_id);
+  ASSERT_TRUE(prerender_process);
+
+  // 3. Pre-create a speculative RenderFrameHost in RPH_1.
+  RenderFrameHostManager* rfh_manager =
+      web_contents_impl()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      rfh_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      rfh_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  // 4. Activate the prerendered page and verify the prewarmed speculative RFH
+  // is discarded.
+  EXPECT_TRUE(NavigateToURL(shell(), prerender_url));
+  prewarmed_deleted_observer.WaitUntilDeleted();
+  EXPECT_EQ(rfh_manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_NE(current_frame_host(), prewarmed_rfh);
+  EXPECT_EQ(current_frame_host()->GetProcess(), prerender_process);
+}
+
+IN_PROC_BROWSER_TEST_F(PrewarmSpeculativeRFHBrowserTest,
+                       PrewarmSpeculativeRFH_DiscardedOnPrerenderCancelled) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("about:blank")));
+  const GURL prerender_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  std::unique_ptr<PrerenderHandle> prerender_handle =
+      AddEmbedderTriggeredPrerenderAsync(prerender_url);
+  prerender_helper()->WaitForPrerenderLoadCompletion(prerender_url);
+  PrerenderHostId prerender_host_id =
+      prerender_helper()->GetHostForUrl(prerender_url);
+  ASSERT_TRUE(prerender_host_id);
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          prerender_host_id);
+  ASSERT_TRUE(prerender_host);
+
+  RenderFrameHostManager* rfh_manager =
+      web_contents_impl()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      rfh_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      rfh_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  prerender_handle.reset();
+  prewarmed_deleted_observer.WaitUntilDeleted();
+  EXPECT_EQ(rfh_manager->prewarmed_speculative_frame_host(), nullptr);
+}
+
 class PrerenderUntilScriptBaseBrowserTest
     : public PrerenderTargetHintBrowserTest {
  public:

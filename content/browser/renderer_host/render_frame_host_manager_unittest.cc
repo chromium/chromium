@@ -20,14 +20,21 @@
 #include "base/hash/hash.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/not_fatal_until.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "content/browser/preloading/preload_pipeline_info_impl.h"
+#include "content/browser/preloading/prerender/prerender_attributes.h"
+#include "content/browser/preloading/prerender/prerender_final_status.h"
+#include "content/browser/preloading/prerender/prerender_host.h"
+#include "content/browser/preloading/prerender/prerender_host_registry.h"
 #include "content/browser/renderer_host/initiator_navigation_state_impl.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
@@ -43,6 +50,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_discard_reason.h"
+#include "content/public/browser/preloading.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_iterator.h"
@@ -61,6 +69,7 @@
 #include "content/public/test/fake_local_frame.h"
 #include "content/public/test/fake_remote_frame.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_content_client.h"
@@ -83,8 +92,10 @@
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom.h"
+#include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "url/origin.h"
+#include "url/url_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "content/public/browser/android/compositor.h"
@@ -4836,6 +4847,973 @@ TEST_P(RenderFrameHostManagerTestWithBackForwardCache,
 
   SetBrowserClientForTesting(regular_client);
 }
+
+class RenderFrameHostManagerPrewarmTest : public RenderFrameHostManagerTest {
+ public:
+  RenderFrameHostManagerPrewarmTest() {
+    prewarm_feature_list_.InitWithFeatures(
+        {features::kReusePrerenderingProcessForMainFrames,
+         features::kPreferWarmRendererProcess,
+         features::kPrewarmNonPrerenderSpeculativeRFH},
+        {});
+  }
+
+  void SetUp() override {
+    RenderFrameHostManagerTest::SetUp();
+    ChildProcessSecurityPolicyImpl::GetInstance()->AddFutureIsolatedOrigins(
+        {url::Origin::Create(isolated_cross_site_url()),
+         url::Origin::Create(other_isolated_url())},
+        ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+        browser_context());
+    SetContents(CreateTestWebContents());
+    prerender_delegate_ =
+        std::make_unique<test::ScopedPrerenderWebContentsDelegate>(*contents());
+  }
+
+  void TearDown() override {
+    prerender_delegate_.reset();
+    RenderFrameHostManagerTest::TearDown();
+  }
+
+  GURL other_isolated_url() const { return GURL("http://other-isolated.com"); }
+
+  PrerenderHost* CreatePrerenderHost(TestWebContents* web_contents,
+                                     const GURL& url,
+                                     bool commit = true,
+                                     bool allow_reuse = false) {
+    PrerenderHostId host_id =
+        web_contents->GetPrerenderHostRegistry()->CreateAndStartHost(
+            PrerenderAttributes(
+                url, PreloadingTriggerType::kEmbedder,
+                /*histogram_suffix=*/"DefaultSearchEngine",
+                /*speculation_rules_params=*/std::nullopt, Referrer(),
+                /*no_vary_search_hint=*/std::nullopt,
+                /*initiator_render_frame_host=*/nullptr,
+                web_contents->GetWeakPtr(), ui::PAGE_TRANSITION_TYPED,
+                /*should_warm_up_compositor=*/false,
+                /*should_prepare_paint_tree=*/false,
+                blink::mojom::SpeculationAction::kPrerender,
+                /*url_match_predicate=*/{},
+                /*prerender_navigation_handle_callback=*/{},
+                PreloadPipelineInfoImpl::Create(
+                    /*planned_max_preloading_type=*/PreloadingType::kPrerender),
+                allow_reuse,
+                /*form_submission=*/false));
+    EXPECT_TRUE(host_id);
+    PrerenderHost* host =
+        web_contents->GetPrerenderHostRegistry()->FindNonReservedHostById(
+            host_id);
+    EXPECT_TRUE(host);
+    if (commit && host) {
+      std::unique_ptr<NavigationSimulatorImpl> navigation =
+          NavigationSimulatorImpl::CreateFromPendingInFrame(
+              FrameTreeNode::GloballyFindByID(host->frame_tree_node_id()));
+      navigation->Commit();
+      EXPECT_TRUE(host->is_ready_for_activation());
+      static_cast<MockRenderProcessHost*>(
+          host->GetPrerenderedMainFrameHost()->GetProcess())
+          ->set_is_only_hosting_prerendered_frames_or_empty(true);
+    }
+    return host;
+  }
+
+  PrerenderHost* CreateCommittedPrerenderHost(const GURL& url) {
+    return CreatePrerenderHost(contents(), url, /*commit=*/true);
+  }
+
+ private:
+  test::ScopedPrerenderFeatureList prerender_feature_list_;
+  base::test::ScopedFeatureList prewarm_feature_list_;
+  std::unique_ptr<test::ScopedPrerenderWebContentsDelegate> prerender_delegate_;
+};
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_AdoptedOnMatchingNavigation) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
+      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  TestRenderFrameHost* initial_rfh = contents()->GetPrimaryMainFrame();
+  MockRenderProcessHost* initial_process = initial_rfh->GetProcess();
+  ASSERT_NE(initial_process, warm_process);
+
+  // Pre-create a RenderFrameHost in `warm_process` without starting a
+  // navigation, setting `speculative_frame_host()`, or adding a pending view.
+  EXPECT_EQ(warm_process->pending_views(), 0);
+  EXPECT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  EXPECT_EQ(manager->current_frame_host(), initial_rfh);
+  EXPECT_EQ(manager->speculative_frame_host(), nullptr);
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  EXPECT_EQ(prewarmed_rfh->GetProcess(), warm_process);
+  EXPECT_TRUE(prewarmed_rfh->IsRenderFrameLive());
+  EXPECT_TRUE(prewarmed_rfh->is_prewarmed_speculative_rfh());
+  EXPECT_EQ(warm_process->pending_views(), 0);
+
+  // `ForEachRenderFrameHostImplIncludingSpeculative` must visit
+  // `prewarmed_rfh`, while `ForEachRenderFrameHostImpl` (active/current only)
+  // must not.
+  RenderFrameHostImpl* prerender_rfh =
+      prerender_host->GetPrerenderedMainFrameHost();
+  std::vector<RenderFrameHostImpl*> non_speculative_rfhs;
+  contents()->ForEachRenderFrameHostImpl(
+      [&](RenderFrameHostImpl* rfh) { non_speculative_rfhs.push_back(rfh); });
+  EXPECT_THAT(non_speculative_rfhs,
+              testing::UnorderedElementsAre(initial_rfh, prerender_rfh));
+
+  std::vector<RenderFrameHostImpl*> all_rfhs;
+  contents()->ForEachRenderFrameHostImplIncludingSpeculative(
+      [&](RenderFrameHostImpl* rfh) { all_rfhs.push_back(rfh); });
+  EXPECT_THAT(all_rfhs, testing::UnorderedElementsAre(
+                            initial_rfh, prerender_rfh, prewarmed_rfh));
+
+  // `ExecutePageBroadcastMethod` must also visit `prewarmed_rfh`'s RVH while
+  // idle so page-level state stays in sync.
+  std::vector<RenderViewHostImpl*> visited_rvhs;
+  manager->ExecutePageBroadcastMethod(
+      [&](RenderViewHostImpl* rvh) { visited_rvhs.push_back(rvh); },
+      /*group_to_skip=*/nullptr);
+  EXPECT_THAT(visited_rvhs,
+              testing::UnorderedElementsAre(initial_rfh->render_view_host(),
+                                            prewarmed_rfh->render_view_host()));
+
+  // Navigating to the matching origin moves `prewarmed_speculative_rfh_` into
+  // `speculative_render_frame_host_`, adds the pending view, and avoids
+  // creating a new speculative RFH.
+  base::HistogramTester histogram_tester;
+  const GURL kTargetUrl = isolated_cross_site_url().Resolve("/page2.html");
+  auto navigation =
+      NavigationSimulatorImpl::CreateBrowserInitiated(kTargetUrl, contents());
+  navigation->Start();
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_EQ(manager->speculative_frame_host(), prewarmed_rfh);
+  EXPECT_FALSE(prewarmed_rfh->is_prewarmed_speculative_rfh());
+  EXPECT_EQ(warm_process->pending_views(), 1);
+  histogram_tester.ExpectTotalCount("Navigation.CreateSpeculativeRFH", 0);
+
+  navigation->Commit();
+  EXPECT_EQ(manager->current_frame_host(), prewarmed_rfh);
+  EXPECT_EQ(manager->current_frame_host()->GetProcess(), warm_process);
+  EXPECT_EQ(warm_process->pending_views(), 0);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_AllowedInCommittedUnassignedSiteInstance) {
+  // Simulate Android's `chrome-native://newtab`, which commits a navigation
+  // (`has_committed_any_navigation() == true`) while leaving the SiteInstance
+  // unassigned (`!HasSite()`) via an empty document scheme.
+  url::ScopedSchemeRegistryForTests scheme_registry;
+  url::AddEmptyDocumentScheme("chrome-native");
+  const GURL kNativeNtpUrl("chrome-native://newtab");
+  ASSERT_FALSE(SiteInstance::ShouldAssignSiteForURL(kNativeNtpUrl));
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), kNativeNtpUrl);
+  ASSERT_TRUE(
+      contents()->GetPrimaryMainFrame()->has_committed_any_navigation());
+  ASSERT_FALSE(contents()->GetPrimaryMainFrame()->GetSiteInstance()->HasSite());
+
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
+      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  EXPECT_EQ(prewarmed_rfh->GetProcess(), warm_process);
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), isolated_cross_site_url().Resolve("/search"));
+  EXPECT_EQ(manager->current_frame_host(), prewarmed_rfh);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_RetainedOnSameDocumentAndDiscardedOnCrossDocument) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  PrerenderHost* other_prerender_host =
+      CreateCommittedPrerenderHost(other_isolated_url());
+  ASSERT_TRUE(other_prerender_host);
+
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  // Same-document navigations retain `prewarmed_speculative_rfh_`.
+  NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank#fragment"), contents()->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_FALSE(prewarmed_deleted_observer.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), prewarmed_rfh);
+
+  // Any cross-document navigation (even reloading `about:blank`) discards
+  // `prewarmed_speculative_rfh_`.
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  EXPECT_TRUE(prewarmed_deleted_observer.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  // Same-site but cross-origin (subdomain) navigations must not adopt a
+  // prewarmed RFH created for a different origin.
+  std::unique_ptr<TestWebContents> subdomain_tab =
+      TestWebContents::Create(browser_context(), nullptr);
+  NavigationSimulator::NavigateAndCommitFromBrowser(subdomain_tab.get(),
+                                                    GURL(url::kAboutBlankURL));
+  RenderFrameHostManager* subdomain_manager =
+      subdomain_tab->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(subdomain_manager->CreateRenderFrameHostForPrewarmedProcess(
+      *prerender_host));
+  RenderFrameHostImpl* subdomain_prewarmed_rfh =
+      subdomain_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(subdomain_prewarmed_rfh);
+  RenderFrameDeletedObserver subdomain_deleted_observer(
+      subdomain_prewarmed_rfh);
+  auto subdomain_nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL("http://sub.isolated-cross-site.com/"), subdomain_tab.get());
+  subdomain_nav->Start();
+  EXPECT_TRUE(subdomain_deleted_observer.deleted());
+  EXPECT_EQ(subdomain_manager->prewarmed_speculative_frame_host(), nullptr);
+
+  // Navigating to a different isolated origin with a warm process creates a
+  // new speculative RFH and discards `prewarmed_speculative_rfh_`.
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* cross_site_prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(cross_site_prewarmed_rfh);
+  RenderFrameDeletedObserver cross_site_deleted_observer(
+      cross_site_prewarmed_rfh);
+  auto navigation = NavigationSimulatorImpl::CreateBrowserInitiated(
+      other_isolated_url(), contents());
+  navigation->Start();
+  EXPECT_TRUE(cross_site_deleted_observer.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_NE(manager->speculative_frame_host(), nullptr);
+}
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_CleanedUpOnRenderProcessGone) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
+      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  // Simulating a crash in `warm_process` must clean up
+  // `prewarmed_speculative_rfh_` without affecting `current_frame_host()`.
+  warm_process->SimulateCrash();
+  EXPECT_TRUE(prewarmed_deleted_observer.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_NE(manager->current_frame_host(), nullptr);
+}
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_WebUIRejected) {
+  // v1 prewarming is scoped to unassigned tabs (`!HasSite()`); `chrome://`
+  // WebUI tabs are rejected.
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("chrome://ntp"));
+  ASSERT_TRUE(contents()
+                  ->GetPrimaryMainFrame()
+                  ->GetSiteInstance()
+                  ->GetSiteInfo()
+                  .site_url()
+                  .SchemeIs(kChromeUIScheme));
+  PrerenderHost* webui_prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(webui_prerender_host);
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*webui_prerender_host));
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+}
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_PrerenderLifecycle) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+
+  // 1. Cancelling the source `PrerenderHost` immediately discards
+  // `prewarmed_speculative_rfh_`.
+  PrerenderHost* cancelled_host =
+      CreatePrerenderHost(contents(), isolated_cross_site_url());
+  ASSERT_TRUE(cancelled_host);
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*cancelled_host));
+  RenderFrameHostImpl* cancelled_prewarmed =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(cancelled_prewarmed);
+  RenderFrameDeletedObserver cancelled_deleted(cancelled_prewarmed);
+  contents()->GetPrerenderHostRegistry()->CancelHost(
+      cancelled_host->prerender_host_id(), PrerenderFinalStatus::kDestroyed);
+  EXPECT_TRUE(cancelled_deleted.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  // 2. Reusing the source `PrerenderHost` for a same-origin prerender keeps
+  // `prewarmed_speculative_rfh_` alive and re-binds its lifetime to the new
+  // host; reusing that new host for a same-site cross-origin prerender then
+  // discards `prewarmed_speculative_rfh_` immediately.
+  {
+    base::test::ScopedFeatureList enable_reuse(features::kPrerender2ReuseHost);
+    PrerenderHost* prewarm_host =
+        CreatePrerenderHost(contents(), isolated_cross_site_url(),
+                            /*commit=*/true, /*allow_reuse=*/true);
+    ASSERT_TRUE(prewarm_host);
+    ASSERT_TRUE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*prewarm_host));
+    RenderFrameHostImpl* reused_prewarmed =
+        manager->prewarmed_speculative_frame_host();
+    ASSERT_TRUE(reused_prewarmed);
+    RenderFrameDeletedObserver reused_deleted(reused_prewarmed);
+
+    PrerenderHost* search_host = CreatePrerenderHost(
+        contents(), isolated_cross_site_url().Resolve("/search?q=test"),
+        /*commit=*/true, /*allow_reuse=*/true);
+    ASSERT_TRUE(search_host);
+    EXPECT_TRUE(search_host->host_reused());
+    EXPECT_FALSE(reused_deleted.deleted());
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), reused_prewarmed);
+
+    // Reusing for a same-site cross-origin prerender discards immediately.
+    PrerenderHost* cross_origin_host = CreatePrerenderHost(
+        contents(), GURL("http://sub.isolated-cross-site.com/"),
+        /*commit=*/false, /*allow_reuse=*/false);
+    ASSERT_TRUE(cross_origin_host);
+    EXPECT_TRUE(cross_origin_host->host_reused());
+    EXPECT_TRUE(reused_deleted.deleted());
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+    contents()->GetPrerenderHostRegistry()->CancelHost(
+        cross_origin_host->prerender_host_id(),
+        PrerenderFinalStatus::kDestroyed);
+  }
+
+  // 3. Activating the source `PrerenderHost` immediately discards
+  // `prewarmed_speculative_rfh_` when speculative RFH creation is deferred
+  // until activation resolves.
+  {
+    base::test::ScopedFeatureList defer_speculative_rfh;
+    defer_speculative_rfh.InitAndEnableFeatureWithParameters(
+        features::kDeferSpeculativeRFHCreation,
+        {{"wait_until_final_response", "true"}});
+    PrerenderHost* activated_host =
+        CreatePrerenderHost(contents(), isolated_cross_site_url());
+    ASSERT_TRUE(activated_host);
+    ASSERT_TRUE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*activated_host));
+    RenderFrameHostImpl* activated_prewarmed =
+        manager->prewarmed_speculative_frame_host();
+    ASSERT_TRUE(activated_prewarmed);
+    RenderFrameDeletedObserver activated_deleted(activated_prewarmed);
+    auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+        isolated_cross_site_url(), contents());
+    nav->Commit();
+    EXPECT_TRUE(activated_deleted.deleted());
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+    EXPECT_NE(manager->current_frame_host(), activated_prewarmed);
+  }
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_SkippedOrDiscardedWithOpenerOrRelatedContents) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+
+  // 1. Rejected when the tab has an opener or shares its BrowsingInstance with
+  // another WebContents (e.g., an openee popup).
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  std::unique_ptr<TestWebContents> related_contents = TestWebContents::Create(
+      browser_context(), contents()->GetPrimaryMainFrame()->GetSiteInstance());
+  NavigationSimulator::NavigateAndCommitFromBrowser(related_contents.get(),
+                                                    GURL(url::kAboutBlankURL));
+  ASSERT_GT(contents()
+                ->GetPrimaryMainFrame()
+                ->GetSiteInstance()
+                ->GetRelatedActiveContentsCount(),
+            1u);
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  contents()->SetOpener(related_contents.get());
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  contents()->GetPrimaryFrameTree().root()->SetOpener(nullptr);
+  related_contents.reset();
+
+  // 2. When prewarmed on a standalone unassigned tab, creating a related
+  // WebContents in the same BrowsingInstance (e.g., `window.open()` /
+  // `Clone()`) immediately discards `prewarmed_speculative_rfh_` during
+  // `WebContentsImpl::Init()` before any navigation or proxy creation.
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  const SiteInstanceId prewarmed_si_id =
+      prewarmed_rfh->GetSiteInstance()->GetId();
+  RenderFrameDeletedObserver prewarmed_deleted(prewarmed_rfh);
+
+  std::unique_ptr<TestWebContents> popup_contents = TestWebContents::Create(
+      browser_context(), contents()->GetPrimaryMainFrame()->GetSiteInstance());
+  EXPECT_TRUE(prewarmed_deleted.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  // Subsequent navigation cannot reuse the discarded pre-bound SiteInstance.
+  auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      isolated_cross_site_url().Resolve("/search"), contents());
+  nav->Start();
+  ASSERT_NE(manager->speculative_frame_host(), nullptr);
+  EXPECT_NE(manager->speculative_frame_host()->GetSiteInstance()->GetId(),
+            prewarmed_si_id);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_RevalidatesWarmProcessBeforeReuse) {
+  // Two idle `!HasSite()` tabs prewarm against the same warm process under
+  // `kReusePrerenderingProcessForMainFrames`. Once Tab 1 adopts its prewarmed
+  // RFH and makes the process active/non-prerender-only, Tab 2 must discard
+  // its prewarmed RFH instead of adopting the busy process or reusing its
+  // pre-bound related `SiteInstance`.
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  std::unique_ptr<TestWebContents> tab2 =
+      TestWebContents::Create(browser_context(), nullptr);
+  NavigationSimulator::NavigateAndCommitFromBrowser(tab2.get(),
+                                                    GURL(url::kAboutBlankURL));
+
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
+      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  RenderFrameHostManager* tab1_manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  RenderFrameHostManager* tab2_manager =
+      tab2->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(
+      tab1_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  ASSERT_TRUE(
+      tab2_manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* tab1_prewarmed =
+      tab1_manager->prewarmed_speculative_frame_host();
+  RenderFrameHostImpl* tab2_prewarmed =
+      tab2_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(tab1_prewarmed);
+  ASSERT_TRUE(tab2_prewarmed);
+  ASSERT_EQ(tab1_prewarmed->GetProcess(), warm_process);
+  ASSERT_EQ(tab2_prewarmed->GetProcess(), warm_process);
+  const SiteInstanceId tab2_prewarmed_si_id =
+      tab2_prewarmed->GetSiteInstance()->GetId();
+  RenderFrameDeletedObserver tab2_deleted(tab2_prewarmed);
+
+  auto tab1_nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      isolated_cross_site_url().Resolve("/search"), contents());
+  tab1_nav->Start();
+  EXPECT_EQ(tab1_manager->speculative_frame_host(), tab1_prewarmed);
+  // Mirror real `RenderProcessHostImpl` transitioning out of prerender-only
+  // once Tab 1 promotes its prewarmed RFH to an active speculative RFH.
+  warm_process->set_is_only_hosting_prerendered_frames_or_empty(false);
+
+  auto tab2_nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      isolated_cross_site_url().Resolve("/search"), tab2.get());
+  tab2_nav->Start();
+  EXPECT_TRUE(tab2_deleted.deleted());
+  EXPECT_EQ(tab2_manager->prewarmed_speculative_frame_host(), nullptr);
+  tab2_nav->Commit();
+  EXPECT_NE(tab2_manager->current_frame_host()->GetProcess(), warm_process);
+  EXPECT_NE(tab2_manager->current_frame_host()->GetSiteInstance()->GetId(),
+            tab2_prewarmed_si_id);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_UnassignedWebUIAndAboutBlankOrigin) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+
+  // 1. If an initial unused `!HasSite()` frame commits `chrome://` WebUI via
+  // `use_current_rfh` (`starts_from_initial_rfh`), the related
+  // `prewarmed_speculative_rfh_` must be discarded, and re-prewarming on the
+  // committed WebUI page is rejected in v1.
+  std::unique_ptr<TestWebContents> initial_tab =
+      TestWebContents::Create(browser_context(), nullptr);
+  TestRenderFrameHost* initial_rfh = initial_tab->GetPrimaryMainFrame();
+  initial_rfh->InitializeRenderFrameIfNeeded();
+  ASSERT_TRUE(initial_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(initial_rfh->GetProcess()->IsUnused());
+  ASSERT_FALSE(initial_rfh->GetSiteInstance()->HasSite());
+  ASSERT_FALSE(initial_rfh->has_committed_any_navigation());
+  ASSERT_TRUE(initial_rfh->is_initial_empty_document());
+
+  RenderFrameHostManager* initial_manager =
+      initial_tab->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(initial_manager->CreateRenderFrameHostForPrewarmedProcess(
+      *prerender_host));
+  RenderFrameHostImpl* related_prewarmed =
+      initial_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(related_prewarmed);
+  ASSERT_TRUE(related_prewarmed->GetSiteInstance()->IsRelatedSiteInstance(
+      initial_rfh->GetSiteInstance()));
+  RenderFrameDeletedObserver related_deleted(related_prewarmed);
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(initial_tab.get(),
+                                                    GURL("chrome://ntp"));
+  EXPECT_EQ(initial_manager->current_frame_host(), initial_rfh);
+  EXPECT_TRUE(initial_rfh->GetSiteInstance()->HasSite());
+  EXPECT_TRUE(related_deleted.deleted());
+  EXPECT_EQ(initial_manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_FALSE(initial_manager->CreateRenderFrameHostForPrewarmedProcess(
+      *prerender_host));
+
+  // 2. An `about:blank` navigation carrying a non-opaque `UrlInfo::origin`
+  // assigns a site (`ShouldAssignSiteForUrlInfo() == true`) and must discard
+  // `prewarmed_speculative_rfh_` rather than keeping or adopting it.
+  for (const GURL& initiator_url :
+       {GURL("http://example.com/"), isolated_cross_site_url()}) {
+    std::unique_ptr<TestWebContents> blank_tab =
+        TestWebContents::Create(browser_context(), nullptr);
+    NavigationSimulator::NavigateAndCommitFromBrowser(
+        blank_tab.get(), GURL(url::kAboutBlankURL));
+    RenderFrameHostManager* blank_manager =
+        blank_tab->GetPrimaryFrameTree().root()->render_manager();
+    ASSERT_TRUE(blank_manager->CreateRenderFrameHostForPrewarmedProcess(
+        *prerender_host));
+    RenderFrameHostImpl* blank_prewarmed =
+        blank_manager->prewarmed_speculative_frame_host();
+    ASSERT_TRUE(blank_prewarmed);
+    const SiteInstanceId blank_prewarmed_si_id =
+        blank_prewarmed->GetSiteInstance()->GetId();
+    RenderFrameDeletedObserver blank_deleted(blank_prewarmed);
+
+    auto blank_nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+        GURL(url::kAboutBlankURL), blank_tab.get());
+    blank_nav->set_initiator_origin(url::Origin::Create(initiator_url));
+    blank_nav->Start();
+    EXPECT_TRUE(blank_deleted.deleted());
+    EXPECT_EQ(blank_manager->prewarmed_speculative_frame_host(), nullptr);
+    blank_nav->Commit();
+    EXPECT_NE(blank_manager->current_frame_host()->GetSiteInstance()->GetId(),
+              blank_prewarmed_si_id);
+  }
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_EligibilityGuardsAndReplacement) {
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+
+  // 1. Rejected before initial RenderFrame is live (`!IsRenderFrameLive()`).
+  std::unique_ptr<TestWebContents> host_tab =
+      TestWebContents::Create(browser_context(), nullptr);
+  test::ScopedPrerenderWebContentsDelegate host_tab_delegate(*host_tab);
+  NavigationSimulator::NavigateAndCommitFromBrowser(host_tab.get(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* committed_host =
+      CreatePrerenderHost(host_tab.get(), isolated_cross_site_url());
+  ASSERT_TRUE(committed_host);
+  ASSERT_FALSE(contents()->GetPrimaryMainFrame()->IsRenderFrameLive());
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  // 2. Rejected when the prerender has not finished committing yet
+  // (`!is_ready_for_activation()`).
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* uncommitted_host = CreatePrerenderHost(
+      host_tab.get(), other_isolated_url(), /*commit=*/false);
+  ASSERT_TRUE(uncommitted_host);
+  ASSERT_FALSE(uncommitted_host->is_ready_for_activation());
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*uncommitted_host));
+
+  // 3. Rejected when process reuse flags are disabled (`expected_reuse_policy`
+  // is `base::unexpected`).
+  {
+    base::test::ScopedFeatureList disable_reuse;
+    disable_reuse.InitWithFeatures(
+        {}, {features::kReusePrerenderingProcessForMainFrames,
+             features::kProcessPerSiteUpToMainFrameThreshold});
+    EXPECT_FALSE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+  }
+
+  // 4. Repeated call for the same prerender keeps the existing RFH; calling for
+  // a different prerender discards the stale RFH and returns false so a
+  // subsequent call can create a fresh one.
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+  RenderFrameHostImpl* first_prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(first_prewarmed_rfh);
+  EXPECT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), first_prewarmed_rfh);
+
+  // Commit `uncommitted_host` for `other_isolated_url()` and verify replacing.
+  {
+    std::unique_ptr<NavigationSimulatorImpl> nav =
+        NavigationSimulatorImpl::CreateFromPendingInFrame(
+            FrameTreeNode::GloballyFindByID(
+                uncommitted_host->frame_tree_node_id()));
+    nav->Commit();
+    ASSERT_TRUE(uncommitted_host->is_ready_for_activation());
+    static_cast<MockRenderProcessHost*>(
+        uncommitted_host->GetPrerenderedMainFrameHost()->GetProcess())
+        ->set_is_only_hosting_prerendered_frames_or_empty(true);
+  }
+  {
+    RenderFrameDeletedObserver first_deleted(first_prewarmed_rfh);
+    EXPECT_FALSE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*uncommitted_host));
+    EXPECT_TRUE(first_deleted.deleted());
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  }
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*uncommitted_host));
+  RenderFrameHostImpl* second_prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(second_prewarmed_rfh);
+  EXPECT_EQ(second_prewarmed_rfh->GetProcess(),
+            uncommitted_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  // 5. Rejected while a main-frame navigation is ongoing, and rejected once
+  // committed on a regular HTTP(S) page.
+  auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL("http://non-isolated.example/"), contents());
+  nav->Start();
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+  nav->Commit();
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*committed_host));
+}
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_WindowNameAndTabDiscard) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+
+  // Setting `window.name` dynamically discards `prewarmed_speculative_rfh_` and
+  // blocks pre-creation while `frame_name()` is non-empty.
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* named_prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(named_prewarmed_rfh);
+  RenderFrameDeletedObserver named_deleted(named_prewarmed_rfh);
+  contents()->GetPrimaryMainFrame()->DidChangeName("custom_window_name", "");
+  EXPECT_TRUE(named_deleted.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  EXPECT_FALSE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+
+  // Clearing `window.name` re-enables pre-creation, re-entrant discard from a
+  // `RenderFrameCreated` observer is honored, and `FrameTree::Discard()` cleans
+  // up `prewarmed_speculative_rfh_`.
+  contents()->GetPrimaryMainFrame()->DidChangeName("", "");
+  {
+    class ReentrantDiscardObserver : public WebContentsObserver {
+     public:
+      ReentrantDiscardObserver(WebContents* web_contents,
+                               RenderFrameHostManager* manager)
+          : WebContentsObserver(web_contents), manager_(manager) {}
+      void RenderFrameCreated(RenderFrameHost* rfh) override {
+        manager_->DiscardPrewarmedSpeculativeRFH();
+      }
+
+     private:
+      raw_ptr<RenderFrameHostManager> manager_;
+    };
+    ReentrantDiscardObserver reentrant_discard(contents(), manager);
+    EXPECT_FALSE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  }
+
+  // Starting a navigation re-entrantly inside `RenderFrameCreated()` triggers
+  // the `CHECK(!unexpected_navigation, base::NotFatalUntil::M163)` invariant
+  // (and discards the newly created prewarmed RFH when non-fatal).
+  {
+    class ReentrantNavigationObserver : public WebContentsObserver {
+     public:
+      ReentrantNavigationObserver(TestWebContents* web_contents, GURL nav_url)
+          : WebContentsObserver(web_contents),
+            web_contents_(web_contents),
+            nav_url_(std::move(nav_url)) {}
+      void RenderFrameCreated(RenderFrameHost* rfh) override {
+        if (started_) {
+          return;
+        }
+        started_ = true;
+        navigation_ = NavigationSimulatorImpl::CreateBrowserInitiated(
+            nav_url_, web_contents_);
+        navigation_->Start();
+      }
+
+     private:
+      raw_ptr<TestWebContents> web_contents_;
+      GURL nav_url_;
+      bool started_ = false;
+      std::unique_ptr<NavigationSimulatorImpl> navigation_;
+    };
+    EXPECT_CHECK_DEATH(
+        {
+          ReentrantNavigationObserver observer(contents(),
+                                               other_isolated_url());
+          manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host);
+        },
+        base::NotFatalUntil::M163, UNTIL_THEN({
+          ReentrantNavigationObserver observer(contents(),
+                                               other_isolated_url());
+          EXPECT_FALSE(manager->CreateRenderFrameHostForPrewarmedProcess(
+              *prerender_host));
+          EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+        }));
+  }
+
+  // Reset to a clean unassigned tab after the non-fatal `UNTIL_THEN` block
+  // started a navigation, then verify `FrameTree::Discard()`.
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* discard_prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(discard_prewarmed_rfh);
+  RenderFrameDeletedObserver discard_deleted(discard_prewarmed_rfh);
+  contents()->GetPrimaryFrameTree().Discard(base::DoNothing());
+  EXPECT_TRUE(discard_deleted.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_ReentrantDiscardInRenderFrameDeleted) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+
+  class ReentrantDeleteDiscardObserver : public WebContentsObserver {
+   public:
+    ReentrantDeleteDiscardObserver(WebContents* web_contents,
+                                   GlobalRenderFrameHostId target_rfh_id)
+        : WebContentsObserver(web_contents), target_rfh_id_(target_rfh_id) {}
+
+    void RenderFrameDeleted(RenderFrameHost* rfh) override {
+      if (rfh->GetGlobalId() != target_rfh_id_) {
+        return;
+      }
+      ++deleted_count_;
+      RenderFrameHostManager* manager = static_cast<RenderFrameHostImpl*>(rfh)
+                                            ->frame_tree_node()
+                                            ->render_manager();
+      EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+      manager->DiscardPrewarmedSpeculativeRFH();
+    }
+
+    int deleted_count() const { return deleted_count_; }
+
+   private:
+    GlobalRenderFrameHostId target_rfh_id_;
+    int deleted_count_ = 0;
+  };
+
+  // 1. Re-entrant `DiscardPrewarmedSpeculativeRFH()` during normal discard
+  // (`DiscardUnusedFrame()` -> `~RenderFrameHostImpl()`).
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* normal_rfh = manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(normal_rfh);
+  {
+    ReentrantDeleteDiscardObserver observer(contents(),
+                                            normal_rfh->GetGlobalId());
+    manager->DiscardPrewarmedSpeculativeRFH();
+    EXPECT_EQ(observer.deleted_count(), 1);
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  }
+
+  // 2. Re-entrant `DiscardPrewarmedSpeculativeRFH()` during WebContents
+  // shutdown (`DiscardPrewarmedSpeculativeRenderFrameHostForShutdown()`).
+  std::unique_ptr<TestWebContents> shutdown_tab =
+      TestWebContents::Create(browser_context(), nullptr);
+  NavigationSimulator::NavigateAndCommitFromBrowser(shutdown_tab.get(),
+                                                    GURL(url::kAboutBlankURL));
+  RenderFrameHostManager* shutdown_manager =
+      shutdown_tab->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(shutdown_manager->CreateRenderFrameHostForPrewarmedProcess(
+      *prerender_host));
+  RenderFrameHostImpl* shutdown_rfh =
+      shutdown_manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(shutdown_rfh);
+  ReentrantDeleteDiscardObserver shutdown_observer(shutdown_tab.get(),
+                                                   shutdown_rfh->GetGlobalId());
+  shutdown_tab.reset();
+  EXPECT_EQ(shutdown_observer.deleted_count(), 1);
+}
+
+TEST_P(RenderFrameHostManagerPrewarmTest,
+       CreateRenderFrameHostForPrewarmedProcess_BindsTargetProcessDirectly) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+
+  // Create two distinct warm locked processes for the same isolated origin in
+  // separate tabs (disabling reuse briefly during creation so each prerender
+  // starts in its own process).
+  std::unique_ptr<TestWebContents> tab1 =
+      TestWebContents::Create(browser_context(), nullptr);
+  test::ScopedPrerenderWebContentsDelegate delegate1(*tab1);
+  NavigationSimulator::NavigateAndCommitFromBrowser(tab1.get(),
+                                                    GURL(url::kAboutBlankURL));
+  std::unique_ptr<TestWebContents> tab2 =
+      TestWebContents::Create(browser_context(), nullptr);
+  test::ScopedPrerenderWebContentsDelegate delegate2(*tab2);
+  NavigationSimulator::NavigateAndCommitFromBrowser(tab2.get(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* host1 = nullptr;
+  PrerenderHost* host2 = nullptr;
+  {
+    base::test::ScopedFeatureList disable_reuse;
+    disable_reuse.InitWithFeatures(
+        {}, {features::kReusePrerenderingProcessForMainFrames,
+             features::kProcessPerSiteUpToMainFrameThreshold});
+    host1 = CreatePrerenderHost(tab1.get(), isolated_cross_site_url());
+    host2 = CreatePrerenderHost(tab2.get(), isolated_cross_site_url());
+  }
+  ASSERT_TRUE(host1);
+  ASSERT_TRUE(host2);
+
+  RenderProcessHost* process1 =
+      host1->GetPrerenderedMainFrameHost()->GetProcess();
+  RenderProcessHost* process2 =
+      host2->GetPrerenderedMainFrameHost()->GetProcess();
+  ASSERT_NE(process1, process2);
+
+  // Direct binding via `ReuseExistingProcessIfPossible(target_process)` must
+  // deterministically pick the requested host's process in both directions.
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(manager->CreateRenderFrameHostForPrewarmedProcess(*host1));
+  ASSERT_TRUE(manager->prewarmed_speculative_frame_host());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host()->GetProcess(),
+            process1);
+
+  EXPECT_FALSE(manager->CreateRenderFrameHostForPrewarmedProcess(*host2));
+  ASSERT_TRUE(manager->CreateRenderFrameHostForPrewarmedProcess(*host2));
+  ASSERT_TRUE(manager->prewarmed_speculative_frame_host());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host()->GetProcess(),
+            process2);
+}
+
+TEST_P(
+    RenderFrameHostManagerPrewarmTest,
+    CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH) {
+  base::test::ScopedFeatureList defer_speculative_rfh;
+  defer_speculative_rfh.InitAndEnableFeatureWithParameters(
+      features::kDeferSpeculativeRFHCreation,
+      {{"wait_until_final_response", "true"}});
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL(url::kAboutBlankURL));
+  PrerenderHost* prerender_host =
+      CreateCommittedPrerenderHost(isolated_cross_site_url());
+  ASSERT_TRUE(prerender_host);
+  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
+      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
+
+  // Server redirects are ineligible for adopting `prewarmed_speculative_rfh_`,
+  // so under `kDeferSpeculativeRFHCreation`, `OnRequestRedirected()` discards
+  // `prewarmed_speculative_rfh_` immediately instead of pinning its pre-bound
+  // SiteInstance in `NavigationRequest::speculative_site_instance_`.
+  RenderFrameHostManager* manager =
+      contents()->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  const SiteInstanceId prewarmed_si_id =
+      prewarmed_rfh->GetSiteInstance()->GetId();
+  RenderFrameDeletedObserver prewarmed_deleted(prewarmed_rfh);
+
+  auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL("http://redirect-start.example/"), contents());
+  nav->Start();
+  ASSERT_EQ(manager->prewarmed_speculative_frame_host(), prewarmed_rfh);
+  ASSERT_EQ(manager->speculative_frame_host(), nullptr);
+
+  nav->Redirect(isolated_cross_site_url().Resolve("/search"));
+  EXPECT_TRUE(prewarmed_deleted.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+
+  warm_process->set_is_only_hosting_prerendered_frames_or_empty(false);
+  nav->Commit();
+  EXPECT_NE(manager->current_frame_host()->GetProcess(), warm_process);
+  EXPECT_NE(manager->current_frame_host()->GetSiteInstance()->GetId(),
+            prewarmed_si_id);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         RenderFrameHostManagerPrewarmTest,
+                         testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 
 INSTANTIATE_TEST_SUITE_P(All,
                          RenderFrameHostManagerTest,

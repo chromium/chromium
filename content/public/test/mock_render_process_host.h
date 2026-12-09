@@ -309,6 +309,11 @@ class MockRenderProcessHost : public RenderProcessHost {
 
   bool IsOnlyHostingPrerenderedFramesOrEmpty() override;
   bool HasLoadingFrames() const override;
+  void set_is_only_hosting_prerendered_frames_or_empty(
+      bool is_only_hosting_prerendered_frames_or_empty) {
+    is_only_hosting_prerendered_frames_or_empty_ =
+        is_only_hosting_prerendered_frames_or_empty;
+  }
 
   // IPC::Listener via RenderProcessHost.
   void OnChannelConnected(int32_t peer_pid) override;
@@ -351,6 +356,8 @@ class MockRenderProcessHost : public RenderProcessHost {
     return foreground_service_worker_count_;
   }
 
+  int pending_views() const { return pending_view_count_; }
+
  private:
   // Stores IPC messages that would have been sent to the renderer.
   int bad_msg_count_;
@@ -373,6 +380,7 @@ class MockRenderProcessHost : public RenderProcessHost {
   base::Process::Priority priority_;
   bool are_v8_optimizations_disabled_ = false;
   bool is_for_top_chrome_web_ui_ = false;
+  bool is_only_hosting_prerendered_frames_or_empty_ = false;
   bool has_immersive_xr_session_ = false;
   bool is_ready_ = false;
   bool process_still_launching_ = false;

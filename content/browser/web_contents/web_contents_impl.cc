@@ -2168,6 +2168,13 @@ WebContentsImpl::GetOutermostMainFramesForViewChange() {
                                   ->speculative_frame_host()) {
     result.push_back(speculative_rfh);
   }
+  if (auto* prewarmed_speculative_rfh =
+          GetPrimaryFrameTree()
+              .root()
+              ->render_manager()
+              ->prewarmed_speculative_frame_host()) {
+    result.push_back(prewarmed_speculative_rfh);
+  }
 
   for (FrameTree* prerender_frame_tree :
        GetPrerenderHostRegistry()->GetPrerenderFrameTrees()) {
@@ -3540,6 +3547,7 @@ void WebContentsImpl::AttachInnerWebContentsImpl(
 
   RenderFrameHostManager* inner_render_manager =
       inner_web_contents_impl->GetRenderManager();
+  inner_render_manager->DiscardPrewarmedSpeculativeRFH();
   RenderFrameHostImpl* inner_main_frame =
       inner_render_manager->current_frame_host();
   auto* outer_render_manager =
@@ -3733,6 +3741,7 @@ void WebContentsImpl::SetSurfaceEmbedConnector(
   CHECK(connector);
   // Can't attach an inner WebContents into SurfaceEmbed.
   CHECK(!node_.outer_web_contents());
+  GetRenderManager()->DiscardPrewarmedSpeculativeRFH();
 
   // Replace view with a WebContentsViewChildFrame view for the WebContents
   // being embedded. The WebContentsViewChildFrame will connect visual to the
@@ -4352,6 +4361,13 @@ void WebContentsImpl::OnWebPreferencesChanged() {
         }
       }
     }
+    if (auto* prewarmed_rfh = primary_frame_tree_.root()
+                                  ->render_manager()
+                                  ->prewarmed_speculative_frame_host()) {
+      if (auto* rwh = prewarmed_rfh->GetRenderWidgetHost()) {
+        rwh->SetForceEnableZoom(force_enable_zoom_);
+      }
+    }
   }
 
   const bool enable_touchpad_overscroll_history_navigation_changed =
@@ -4364,6 +4380,14 @@ void WebContentsImpl::OnWebPreferencesChanged() {
       static_cast<RenderWidgetHostViewBase*>(rwhv)
           ->SetTouchpadOverscrollHistoryNavigation(
               enable_touchpad_overscroll_history_navigation_);
+    }
+    if (auto* prewarmed_rfh = primary_frame_tree_.root()
+                                  ->render_manager()
+                                  ->prewarmed_speculative_frame_host()) {
+      if (auto* rwhv = prewarmed_rfh->GetView()) {
+        rwhv->SetTouchpadOverscrollHistoryNavigation(
+            enable_touchpad_overscroll_history_navigation_);
+      }
     }
   }
 #endif
@@ -4638,6 +4662,34 @@ void WebContentsImpl::Init(const WebContents::CreateParams& params,
       params.main_frame_name, GetOpener(), primary_main_frame_policy,
       base::UnguessableToken::Create());
 
+  // If this WebContents joined an existing BrowsingInstance (e.g., via
+  // window.open() or Clone()), immediately discard any idle prewarmed
+  // speculative RFH on related tabs before opener/named-frame proxies are
+  // created for the new window. Collect WeakPtrs first so `GetAllWebContents()`
+  // is destroyed before `RenderFrameDeleted()` observers run.
+  if (base::FeatureList::IsEnabled(
+          features::kPrewarmNonPrerenderSpeculativeRFH) &&
+      site_instance->GetRelatedActiveContentsCount() > 1u) {
+    std::vector<base::WeakPtr<WebContentsImpl>> related_with_prewarm;
+    for (WebContentsImpl* web_contents : GetAllWebContents()) {
+      if (web_contents != this && web_contents->GetPrimaryMainFrame() &&
+          web_contents->GetRenderManager()
+              ->prewarmed_speculative_frame_host() &&
+          web_contents->GetPrimaryMainFrame()
+              ->GetSiteInstance()
+              ->IsRelatedSiteInstance(site_instance.get())) {
+        related_with_prewarm.push_back(
+            web_contents->weak_factory_.GetWeakPtr());
+      }
+    }
+    for (const base::WeakPtr<WebContentsImpl>& web_contents :
+         related_with_prewarm) {
+      if (web_contents) {
+        web_contents->GetRenderManager()->DiscardPrewarmedSpeculativeRFH();
+      }
+    }
+  }
+
   std::unique_ptr<WebContentsViewDelegate> delegate =
       GetContentClient()->browser()->GetWebContentsViewDelegate(this);
 
@@ -4813,9 +4865,15 @@ WebContentsImpl::GetRenderWidgetHostViewsInWebContentsTree() {
   // attached/detached.
   auto* speculative_main_frame =
       GetPrimaryFrameTree().root()->render_manager()->speculative_frame_host();
+  auto* prewarmed_speculative_main_frame =
+      GetPrimaryFrameTree()
+          .root()
+          ->render_manager()
+          ->prewarmed_speculative_frame_host();
   for (auto* main_frame : GetOutermostMainFramesForViewChange()) {
-    if (main_frame == speculative_main_frame) {
-      // Skip speculative main frame host as it will be handled by
+    if (main_frame == speculative_main_frame ||
+        main_frame == prewarmed_speculative_main_frame) {
+      // Skip speculative main frame hosts as they will be handled by
       // main_frame->ForEachRenderFrameHostImplIncludingSpeculative.
       continue;
     }

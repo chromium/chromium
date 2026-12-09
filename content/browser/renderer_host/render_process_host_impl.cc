@@ -3220,6 +3220,9 @@ void RenderProcessHostImpl::RegisterRenderFrameHost(
   rfh->SetPrerenderStateChangedCallback(base::BindRepeating(
       &RenderProcessHostImpl::OnRenderFrameHostPrerenderStateChanged,
       instance_weak_factory_.GetWeakPtr()));
+  rfh->SetPrewarmedSpeculativeStateChangedCallback(base::BindRepeating(
+      &RenderProcessHostImpl::OnRenderFrameHostPrewarmedSpeculativeStateChanged,
+      instance_weak_factory_.GetWeakPtr()));
 }
 
 void RenderProcessHostImpl::UnregisterRenderFrameHost(
@@ -3230,6 +3233,7 @@ void RenderProcessHostImpl::UnregisterRenderFrameHost(
   DCHECK(render_frame_host_id_set_.contains(render_frame_host_id));
   render_frame_host_id_set_.erase(render_frame_host_id);
   prerendering_frame_host_id_set_.erase(render_frame_host_id);
+  prewarmed_speculative_frame_host_id_set_.erase(render_frame_host_id);
   if (is_outermost_main_frame) {
     CHECK_NE(outermost_main_frame_count_, 0u);
     --outermost_main_frame_count_;
@@ -3252,9 +3256,23 @@ void RenderProcessHostImpl::OnRenderFrameHostPrerenderStateChanged(
     bool is_prerendering) {
   CHECK(render_frame_host_id_set_.contains(render_frame_host_id));
   if (is_prerendering) {
+    CHECK(!prewarmed_speculative_frame_host_id_set_.contains(
+        render_frame_host_id));
     prerendering_frame_host_id_set_.insert(render_frame_host_id);
   } else {
     prerendering_frame_host_id_set_.erase(render_frame_host_id);
+  }
+}
+
+void RenderProcessHostImpl::OnRenderFrameHostPrewarmedSpeculativeStateChanged(
+    const GlobalRenderFrameHostId& render_frame_host_id,
+    bool is_prewarmed_speculative) {
+  CHECK(render_frame_host_id_set_.contains(render_frame_host_id));
+  if (is_prewarmed_speculative) {
+    CHECK(!prerendering_frame_host_id_set_.contains(render_frame_host_id));
+    prewarmed_speculative_frame_host_id_set_.insert(render_frame_host_id);
+  } else {
+    prewarmed_speculative_frame_host_id_set_.erase(render_frame_host_id);
   }
 }
 
@@ -5278,6 +5296,29 @@ bool RenderProcessHostImpl::HasWarmLockedProcess(
 }
 
 // static
+bool RenderProcessHostImpl::IsReusableWarmLockedProcess(
+    RenderProcessHost* host,
+    const IsolationContext& isolation_context,
+    const SiteInfo& site_info,
+    ProcessReusePolicy process_reuse_policy) {
+  CHECK(host);
+  if (!ShouldTrackProcessForSite(site_info) ||
+      !SiteProcessCountTracker::IsLockedProcessEligibleForReuse(
+          host, isolation_context, site_info, process_reuse_policy)) {
+    return false;
+  }
+
+  for (SiteProcessCountTracker* tracker : GetWarmProcessTrackers(
+           host->GetBrowserContext(), process_reuse_policy)) {
+    if (tracker->Contains(site_info, host->GetID())) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// static
 bool RenderProcessHostImpl::ShouldDelayProcessShutdown() {
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   return true;
@@ -6697,12 +6738,16 @@ void RenderProcessHostImpl::GetBoundInterfacesForTesting(
 }
 
 bool RenderProcessHostImpl::IsOnlyHostingPrerenderedFramesOrEmpty() {
-  return prerendering_frame_host_id_set_.size() ==
+  return prerendering_frame_host_id_set_.size() +
+             prewarmed_speculative_frame_host_id_set_.size() ==
          render_frame_host_id_set_.size();
 }
 
 bool RenderProcessHostImpl::HasLoadingFrames() const {
   for (const auto& rfh_id : render_frame_host_id_set_) {
+    if (prewarmed_speculative_frame_host_id_set_.contains(rfh_id)) {
+      continue;
+    }
     RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(rfh_id);
     if (rfh && ((rfh->IsOutermostMainFrame() &&
                  !rfh->has_committed_any_navigation()) ||

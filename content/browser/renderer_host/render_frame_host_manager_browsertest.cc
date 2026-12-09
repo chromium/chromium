@@ -35,6 +35,8 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/preloading/prerender/prerender_host.h"
+#include "content/browser/preloading/prerender/prerender_host_registry.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -61,6 +63,9 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_discard_reason.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/preload_pipeline_info.h"
+#include "content/public/browser/preloading.h"
+#include "content/public/browser/prerender_handle.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
@@ -82,6 +87,7 @@
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/navigation_handle_observer.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_frame_navigation_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_navigation_throttle.h"
@@ -8254,6 +8260,263 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
   EXPECT_EQ(web_contents->GetPrimaryMainFrame()->GetRenderViewHost(),
             speculative_rvh2);
 }
+
+class PrewarmTestBrowserClient : public ContentBrowserTestContentBrowserClient {
+ public:
+  void set_allowed_reuse_path(std::string path) {
+    allowed_reuse_path_ = std::move(path);
+  }
+
+  bool ShouldReuseAnyExistingProcessForNewMainFrameSiteInstance(
+      content::BrowserContext* browser_context,
+      const GURL& site_instance_original_url) override {
+    return allowed_reuse_path_.empty() ||
+           site_instance_original_url.GetPath() == allowed_reuse_path_;
+  }
+
+ private:
+  std::string allowed_reuse_path_;
+};
+
+class RenderFrameHostManagerPrewarmBrowserTest
+    : public RenderFrameHostManagerTest {
+ public:
+  RenderFrameHostManagerPrewarmBrowserTest() {
+    prewarm_feature_list_.InitWithFeatures(
+        {features::kProcessPerSiteUpToMainFrameThreshold,
+         features::kPreferWarmRendererProcess,
+         features::kPrewarmNonPrerenderSpeculativeRFH},
+        {features::kReusePrerenderingProcessForMainFrames});
+  }
+
+  void SetUpOnMainThread() override {
+    RenderFrameHostManagerTest::SetUpOnMainThread();
+    test_client_ = std::make_unique<PrewarmTestBrowserClient>();
+  }
+
+  void TearDownOnMainThread() override {
+    test_client_.reset();
+    RenderFrameHostManagerTest::TearDownOnMainThread();
+  }
+
+ protected:
+  PrewarmTestBrowserClient* test_client() { return test_client_.get(); }
+
+  struct CommittedPrerender {
+    CommittedPrerender();
+    CommittedPrerender(CommittedPrerender&&);
+    CommittedPrerender& operator=(CommittedPrerender&&);
+    ~CommittedPrerender();
+
+    std::unique_ptr<PrerenderHandle> handle;
+    base::WeakPtr<PrerenderHost> host;
+  };
+
+  CommittedPrerender StartAndCommitPrerender(WebContentsImpl* web_contents,
+                                             const GURL& url) {
+    CommittedPrerender result;
+    result.handle = web_contents->StartPrerendering(
+        url, PreloadingTriggerType::kEmbedder, "EmbedderSuffixForTest",
+        net::HttpRequestHeaders(), /*no_vary_search_hint=*/std::nullopt,
+        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                  ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+        /*should_warm_up_compositor=*/false,
+        /*should_prepare_paint_tree=*/true,
+        PreloadingHoldbackStatus::kUnspecified,
+        PreloadPipelineInfo::Create(
+            /*planned_max_preloading_type=*/PreloadingType::kPrerender),
+        /*preloading_attempt=*/nullptr,
+        /*url_match_predicate=*/{},
+        /*prerender_navigation_handle_callback=*/{},
+        /*allow_reuse=*/false, /*navigation_ui_data=*/nullptr);
+    EXPECT_TRUE(result.handle);
+    test::PrerenderTestHelper::WaitForPrerenderLoadCompletion(*web_contents,
+                                                              url);
+    PrerenderHost* host =
+        web_contents->GetPrerenderHostRegistry()->FindNonReservedHostById(
+            result.handle->GetPrerenderHostId());
+    EXPECT_TRUE(host);
+    if (host) {
+      result.host = host->GetWeakPtr();
+    }
+    return result;
+  }
+
+ private:
+  base::test::ScopedFeatureList prewarm_feature_list_;
+  std::unique_ptr<PrewarmTestBrowserClient> test_client_;
+};
+
+RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender::
+    CommittedPrerender() = default;
+RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender::
+    CommittedPrerender(CommittedPrerender&&) = default;
+RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender&
+RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender::operator=(
+    CommittedPrerender&&) = default;
+RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender::
+    ~CommittedPrerender() = default;
+
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerPrewarmBrowserTest,
+                       CreateRenderFrameHostForPrewarmedProcess_Adopted) {
+  StartEmbeddedServer();
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           {"a.com"});
+
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  RenderFrameHostManager* manager =
+      web_contents->GetPrimaryFrameTree().root()->render_manager();
+  RenderFrameHostImpl* initial_rfh = manager->current_frame_host();
+
+  // Start and commit a prerender on a.com to obtain a warm locked renderer
+  // process.
+  const GURL kUrlA1 = embedded_test_server()->GetURL("a.com", "/title1.html");
+  CommittedPrerender prerender = StartAndCommitPrerender(web_contents, kUrlA1);
+  ASSERT_TRUE(prerender.host);
+  RenderProcessHost* warm_process =
+      prerender.host->GetPrerenderedMainFrameHost()->GetProcess();
+  ASSERT_TRUE(warm_process->GetProcessLock().IsLockedToSite());
+
+  // Pre-create a RenderFrameHost for a.com and verify it is stored in
+  // `prewarmed_speculative_rfh_` without touching `speculative_frame_host()`.
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender.host));
+  EXPECT_EQ(manager->current_frame_host(), initial_rfh);
+  EXPECT_EQ(manager->speculative_frame_host(), nullptr);
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  EXPECT_EQ(prewarmed_rfh->GetProcess(), warm_process);
+
+  // Navigate to a.com/title2.html and verify `prewarmed_rfh` is adopted as the
+  // speculative RFH and commits without creating a new speculative RFH.
+  base::HistogramTester histogram_tester;
+  const GURL kUrlA2 = embedded_test_server()->GetURL("a.com", "/title2.html");
+  EXPECT_TRUE(NavigateToURL(shell(), kUrlA2));
+  EXPECT_EQ(manager->current_frame_host(), prewarmed_rfh);
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+  histogram_tester.ExpectTotalCount("Navigation.CreateSpeculativeRFH", 0);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    RenderFrameHostManagerPrewarmBrowserTest,
+    CreateRenderFrameHostForPrewarmedProcess_UseCurrentRFHAndCrossSiteDiscard) {
+  StartEmbeddedServer();
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           {"a.com"});
+
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  RenderFrameHostManager* manager =
+      web_contents->GetPrimaryFrameTree().root()->render_manager();
+
+  const GURL kUrlA1 = embedded_test_server()->GetURL("a.com", "/title1.html");
+  CommittedPrerender prerender = StartAndCommitPrerender(web_contents, kUrlA1);
+  ASSERT_TRUE(prerender.host);
+  ASSERT_TRUE(prerender.host->GetPrerenderedMainFrameHost()
+                  ->GetProcess()
+                  ->GetProcessLock()
+                  .IsLockedToSite());
+
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender.host));
+  RenderFrameHostImpl* prewarmed_rfh =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(prewarmed_rfh);
+  RenderFrameDeletedObserver prewarmed_deleted_observer(prewarmed_rfh);
+
+  // Same-document navigation on about:blank (`use_current_rfh` is true) retains
+  // `prewarmed_rfh`.
+  EXPECT_TRUE(NavigateToURL(shell(), GURL("about:blank#fragment")));
+  EXPECT_FALSE(prewarmed_deleted_observer.deleted());
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), prewarmed_rfh);
+
+  // Navigating from about:blank to b.com discards `prewarmed_rfh` whether b.com
+  // reuses `current_frame_host()` (partial site isolation without
+  // RenderDocument swap) or creates a new speculative RFH.
+  const GURL kUrlB1 = embedded_test_server()->GetURL("b.com", "/title1.html");
+  EXPECT_TRUE(NavigateToURL(shell(), kUrlB1));
+  prewarmed_deleted_observer.WaitUntilDeleted();
+  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    RenderFrameHostManagerPrewarmBrowserTest,
+    CreateRenderFrameHostForPrewarmedProcess_UrlScopedReuseRejectsIneligiblePath) {
+  StartEmbeddedServer();
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           {"a.com"});
+  test_client()->set_allowed_reuse_path("/title1.html");
+
+  const GURL kPrerenderUrl =
+      embedded_test_server()->GetURL("a.com", "/title1.html?prewarm=1");
+  const GURL kEligibleUrl =
+      embedded_test_server()->GetURL("a.com", "/title1.html");
+  const GURL kIneligibleUrl =
+      embedded_test_server()->GetURL("a.com", "/title2.html");
+
+  // Navigating to a same-origin URL whose path is ineligible for process reuse
+  // must discard the prewarmed RFH rather than adopting the warm process or
+  // reusing its pre-bound SiteInstance.
+  {
+    Shell* test_shell = CreateBrowser();
+    ASSERT_TRUE(NavigateToURL(test_shell, GURL(url::kAboutBlankURL)));
+    WebContentsImpl* test_contents =
+        static_cast<WebContentsImpl*>(test_shell->web_contents());
+    CommittedPrerender prerender =
+        StartAndCommitPrerender(test_contents, kPrerenderUrl);
+    ASSERT_TRUE(prerender.host);
+    RenderProcessHost* warm_process =
+        prerender.host->GetPrerenderedMainFrameHost()->GetProcess();
+    ASSERT_TRUE(warm_process->GetProcessLock().IsLockedToSite());
+
+    RenderFrameHostManager* manager =
+        test_contents->GetPrimaryFrameTree().root()->render_manager();
+    ASSERT_TRUE(
+        manager->CreateRenderFrameHostForPrewarmedProcess(*prerender.host));
+    RenderFrameHostImpl* prewarmed_rfh =
+        manager->prewarmed_speculative_frame_host();
+    ASSERT_TRUE(prewarmed_rfh);
+    ASSERT_EQ(prewarmed_rfh->GetProcess(), warm_process);
+    const SiteInstanceId prewarmed_si_id =
+        prewarmed_rfh->GetSiteInstance()->GetId();
+    RenderFrameDeletedObserver prewarmed_deleted(prewarmed_rfh);
+
+    EXPECT_TRUE(NavigateToURL(test_shell, kIneligibleUrl));
+    prewarmed_deleted.WaitUntilDeleted();
+    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
+    EXPECT_NE(manager->current_frame_host()->GetProcess(), warm_process);
+    EXPECT_NE(manager->current_frame_host()->GetSiteInstance()->GetId(),
+              prewarmed_si_id);
+    test_shell->Close();
+  }
+
+  // Navigating to the eligible path still adopts `prewarmed_rfh`.
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  CommittedPrerender prerender =
+      StartAndCommitPrerender(web_contents, kPrerenderUrl);
+  ASSERT_TRUE(prerender.host);
+  RenderFrameHostManager* manager =
+      web_contents->GetPrimaryFrameTree().root()->render_manager();
+  ASSERT_TRUE(
+      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender.host));
+  RenderFrameHostImpl* eligible_prewarmed =
+      manager->prewarmed_speculative_frame_host();
+  ASSERT_TRUE(eligible_prewarmed);
+  RenderProcessHost* eligible_process = eligible_prewarmed->GetProcess();
+  EXPECT_TRUE(NavigateToURL(shell(), kEligibleUrl));
+  EXPECT_EQ(manager->current_frame_host(), eligible_prewarmed);
+  EXPECT_EQ(manager->current_frame_host()->GetProcess(), eligible_process);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         RenderFrameHostManagerPrewarmBrowserTest,
+                         testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 
 INSTANTIATE_TEST_SUITE_P(All,
                          RenderFrameHostManagerTest,

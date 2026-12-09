@@ -505,6 +505,9 @@ PrerenderHost::PrerenderHost(
   SetTriggeringOutcome(PreloadingTriggeringOutcome::kTriggeredButPending);
 
   if (reuse_host) {
+    for (auto& observer : reuse_host->observers_) {
+      observer.OnHostReused(*this);
+    }
     reuse_host->RecordFailedFinalStatusImpl(PrerenderCancellationReason(
         PrerenderFinalStatus::kPrerenderHostReused));
     if (reuse_host->frame_tree_delegate_->on_wait_loading_finished_) {

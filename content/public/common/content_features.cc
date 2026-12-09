@@ -954,6 +954,14 @@ BASE_FEATURE(kPrerenderActivationBeacon, base::FEATURE_DISABLED_BY_DEFAULT);
 // gestures (Select and Delete gestures).
 BASE_FEATURE(kPreviewHandwritingGesture, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Allows `RenderFrameHostManager::CreateRenderFrameHostForPrewarmedProcess()`
+// to pre-create an idle speculative RenderFrameHost in a prerender's warm
+// site-locked renderer process on unassigned tabs (e.g., Android native NTP /
+// about:blank) when invoked by the embedder, while keeping the primary main
+// frame in the initial process. See crbug.com/592806032.
+BASE_FEATURE(kPrewarmNonPrerenderSpeculativeRFH,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables exposure of ads APIs in the renderer: Attribution Reporting,
 // FLEDGE, Topics, along with a number of other features actively in development
 // within these APIs.

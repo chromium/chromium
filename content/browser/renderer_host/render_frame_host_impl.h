@@ -378,6 +378,11 @@ class CONTENT_EXPORT RenderFrameHostImpl
   using PrerenderStateChangedCallback =
       base::RepeatingCallback<void(const GlobalRenderFrameHostId&, bool)>;
 
+  // Called with the RenderFrameHostId and whether the RenderFrameHost is an
+  // idle prewarmed speculative RenderFrameHost.
+  using PrewarmedSpeculativeStateChangedCallback =
+      base::RepeatingCallback<void(const GlobalRenderFrameHostId&, bool)>;
+
   static RenderFrameHostImpl* From(RenderFrameHost* render_frame_host) {
     // It is assumed that all RenderFrameHosts are RenderFrameHostImpls.
     return static_cast<RenderFrameHostImpl*>(render_frame_host);
@@ -3211,6 +3216,20 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void SetPrerenderStateChangedCallback(
       PrerenderStateChangedCallback prerender_state_callback);
 
+  // Tracks whether this RFH is currently sitting idle in
+  // `RenderFrameHostManager::prewarmed_speculative_rfh_` (cleared when adopted
+  // for a navigation or discarded). The callback lets `RenderProcessHostImpl`
+  // exclude this idle RFH from `IsOnlyHostingPrerenderedFramesOrEmpty()` and
+  // `HasLoadingFrames()` so the warm process stays reusable (same reason as
+  // `SetPrerenderStateChangedCallback()`).
+  bool is_prewarmed_speculative_rfh() const {
+    return is_prewarmed_speculative_rfh_;
+  }
+  void SetIsPrewarmedSpeculativeRFH(bool is_prewarmed_speculative_rfh);
+  void SetPrewarmedSpeculativeStateChangedCallback(
+      PrewarmedSpeculativeStateChangedCallback
+          prewarmed_speculative_state_callback);
+
   // Used in tests. This bypasses normal lifecycle security checks around
   // setting a PolicyContainerHost and generating an InitiatorNavigationState.
   void SetPolicyContainerHostForTesting(
@@ -5578,7 +5597,11 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // ordering or cleanup ever changes.
   bool crash_report_attempted_ = false;
 
+  bool is_prewarmed_speculative_rfh_ = false;
+
   PrerenderStateChangedCallback prerender_state_callback_;
+  PrewarmedSpeculativeStateChangedCallback
+      prewarmed_speculative_state_callback_;
 
   base::OnceClosure on_process_before_unload_completed_for_testing_;
 

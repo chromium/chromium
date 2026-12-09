@@ -3444,16 +3444,20 @@ void RenderFrameHostImpl::ForEachRenderFrameHostImpl(
   // ForEachRenderFrameHostImplIncludingSpeculative from RenderFrameHostImpl or
   // possibly removing it entirely.
   if (include_speculative && frame_tree_node()->current_frame_host() == this) {
-    RenderFrameHostImpl* speculative_frame_host =
-        frame_tree_node()->render_manager()->speculative_frame_host();
-    if (speculative_frame_host) {
-      CHECK_EQ(speculative_frame_host->child_count(), 0U);
-      switch (on_frame(speculative_frame_host)) {
-        case FrameIterationAction::kContinue:
-        case FrameIterationAction::kSkipChildren:
-          break;
-        case FrameIterationAction::kStop:
-          return;
+    for (RenderFrameHostImpl* speculative_frame_host :
+         {frame_tree_node()->render_manager()->speculative_frame_host(),
+          frame_tree_node()
+              ->render_manager()
+              ->prewarmed_speculative_frame_host()}) {
+      if (speculative_frame_host) {
+        CHECK_EQ(speculative_frame_host->child_count(), 0U);
+        switch (on_frame(speculative_frame_host)) {
+          case FrameIterationAction::kContinue:
+          case FrameIterationAction::kSkipChildren:
+            break;
+          case FrameIterationAction::kStop:
+            return;
+        }
       }
     }
   }
@@ -4965,8 +4969,12 @@ void RenderFrameHostImpl::RenderProcessGone(
   if (lifecycle_state_ == LifecycleStateImpl::kSpeculative ||
       lifecycle_state_ == LifecycleStateImpl::kPendingCommit) {
     CHECK(owner_);  // See `owner_` invariants about `lifecycle_state_`.
-    owner_->GetRenderFrameHostManager()
-        .CleanupSpeculativeRfhForRenderProcessGone();
+    if (is_prewarmed_speculative_rfh_) {
+      owner_->GetRenderFrameHostManager().DiscardPrewarmedSpeculativeRFH();
+    } else {
+      owner_->GetRenderFrameHostManager()
+          .CleanupSpeculativeRfhForRenderProcessGone();
+    }
   }
 
   // Note: don't add any more code at this point in the function because
@@ -9021,6 +9029,13 @@ void RenderFrameHostImpl::DidChangeName(const std::string& name,
                "render_frame_host", this, "name", name);
 
   std::string old_name = browsing_context_state_->frame_name();
+  if (!name.empty()) {
+    // Discard any idle prewarmed speculative RFH so it does not keep a stale
+    // empty `window.name` (`SetFrameName()` only broadcasts to proxies, not to
+    // a pre-created local provisional frame) and so `window.name` clearing on
+    // a future BrowsingInstance swap stays accurate.
+    frame_tree_node_->render_manager()->DiscardPrewarmedSpeculativeRFH();
+  }
   browsing_context_state_->SetFrameName(name, unique_name);
   if (old_name.empty() && !name.empty()) {
     frame_tree_node_->render_manager()->CreateProxiesForNewNamedFrame(
@@ -21146,6 +21161,26 @@ void RenderFrameHostImpl::SetPrerenderStateChangedCallback(
     PrerenderStateChangedCallback prerender_state_callback) {
   CHECK(!prerender_state_callback_);
   prerender_state_callback_ = prerender_state_callback;
+}
+
+void RenderFrameHostImpl::SetIsPrewarmedSpeculativeRFH(
+    bool is_prewarmed_speculative_rfh) {
+  if (is_prewarmed_speculative_rfh_ == is_prewarmed_speculative_rfh) {
+    return;
+  }
+  is_prewarmed_speculative_rfh_ = is_prewarmed_speculative_rfh;
+  if (prewarmed_speculative_state_callback_) {
+    prewarmed_speculative_state_callback_.Run(GetGlobalId(),
+                                              is_prewarmed_speculative_rfh_);
+  }
+}
+
+void RenderFrameHostImpl::SetPrewarmedSpeculativeStateChangedCallback(
+    PrewarmedSpeculativeStateChangedCallback
+        prewarmed_speculative_state_callback) {
+  CHECK(!prewarmed_speculative_state_callback_);
+  prewarmed_speculative_state_callback_ =
+      std::move(prewarmed_speculative_state_callback);
 }
 
 }  // namespace content

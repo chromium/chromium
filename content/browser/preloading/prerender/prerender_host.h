@@ -154,6 +154,15 @@ class CONTENT_EXPORT PrerenderHost {
     virtual void OnWaitingForHeadersFinished(
         WaitingForHeadersFinishedReason reason) {}
 
+    // Called from PrerenderHost's constructor when this host's FrameTree is
+    // being reused by `new_host`, immediately before `OnFailed()` is called
+    // with `kPrerenderHostReused`. Observers that want to follow the reused
+    // prerender can switch their observation to `new_host`. Note that
+    // `new_host`'s `FrameTree` has not been transferred yet when this runs;
+    // only attributes (such as `GetInitialUrl()`), `prerender_host_id()`, and
+    // observer registration are valid on `new_host`.
+    virtual void OnHostReused(PrerenderHost& new_host) {}
+
     // Called from PrerenderHost::RecordFailedFinalStatusImpl when prerendering
     // fails. This is called even when prerendering is intentionally cancelled
     // by triggers (e.g., removing the speculation rules), but not called when

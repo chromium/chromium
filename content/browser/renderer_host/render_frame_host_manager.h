@@ -53,6 +53,7 @@ class NavigationEntry;
 class NavigationRequest;
 class NavigatorTest;
 class PageImpl;
+class PrerenderHost;
 class RenderFrameHostImpl;
 class RenderFrameHostManagerTest;
 class RenderFrameProxyHost;
@@ -390,6 +391,22 @@ class CONTENT_EXPORT RenderFrameHostManager {
     return speculative_render_frame_host_.get();
   }
 
+  // Returns the prewarmed speculative RenderFrameHost, or null if there is no
+  // prewarmed speculative one.
+  RenderFrameHostImpl* prewarmed_speculative_frame_host() const {
+    return prewarmed_speculative_rfh_.get();
+  }
+
+  // Pre-creates an idle speculative RenderFrameHost in `prerender_host`'s warm
+  // site-locked renderer process without starting a navigation or swapping
+  // `current_frame_host()`. Observes `prerender_host` (following same-origin
+  // host reuse) and automatically discards the prewarmed frame if the observed
+  // host is activated, cancelled, or destroyed.
+  bool CreateRenderFrameHostForPrewarmedProcess(PrerenderHost& prerender_host);
+
+  // Discards `prewarmed_speculative_rfh_` if one exists.
+  void DiscardPrewarmedSpeculativeRFH();
+
   // Instructs the various live views to stop. Called when the user directed the
   // page to stop loading.
   void Stop();
@@ -429,19 +446,6 @@ class CONTENT_EXPORT RenderFrameHostManager {
   void DidChangeOpener(
       const std::optional<blink::LocalFrameToken>& opener_frame_token,
       SiteInstanceGroup* source_site_instance_group);
-
-  // Creates and initializes a RenderFrameHost. |browsing_context_state| is the
-  // BrowsingContextState that will be stored in the speculative
-  // RenderFrameHost. `navigation_metrics_token` is a token identifying the
-  // navigation for which this speculative frame is being created; it allows
-  // metrics code and trace events to tie together different IPCs and events
-  // pertaining to a particular navigation. This token should be nullopt if this
-  // function is used for a non-navigation case, such as when attaching inner
-  // frame trees.
-  std::unique_ptr<RenderFrameHostImpl> CreateSpeculativeRenderFrame(
-      SiteInstanceImpl* instance,
-      const scoped_refptr<BrowsingContextState>& browsing_context_state,
-      const std::optional<base::UnguessableToken>& navigation_metrics_token);
 
   // Helper method to create and initialize a `RenderFrameProxyHost`.
   // `browsing_context_state` is the `BrowsingContextState` in which the newly
@@ -564,6 +568,11 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // send any IPC to the renderer to delete the corresponding RenderFrame. The
   // caller must ensure that the RenderFrame has been or will be cleaned up.
   void DiscardSpeculativeRenderFrameHostForShutdown();
+
+  // Used for FrameTreeNode teardown to discard `prewarmed_speculative_rfh_`
+  // without sending a `DeleteRenderFrame` IPC or re-initializing proxies on a
+  // shutting-down FrameTree.
+  void DiscardPrewarmedSpeculativeRenderFrameHostForShutdown();
 
   // Called when the client changes whether the frame's owner element in the
   // embedder document should be collapsed, that is, remove from the layout as
@@ -1088,6 +1097,26 @@ class CONTENT_EXPORT RenderFrameHostManager {
       const ProcessAllocationContext& process_allocation_context,
       const std::optional<base::UnguessableToken>& navigation_metrics_token);
 
+  enum class SpeculativeFrameType {
+    // Speculative frame created for an active navigation; increments
+    // `AddPendingView()` on the target `RenderProcessHost`.
+    kNavigation,
+    // Idle prewarmed speculative frame created ahead of navigation; skips
+    // `AddPendingView()` until adopted by a navigation and marks the frame as a
+    // prewarmed speculative RFH before renderer-side initialization.
+    kPrewarm,
+  };
+
+  // Creates and initializes a speculative or prewarmed `RenderFrameHost` and
+  // its renderer-side `RenderView`/`RenderFrame`. `navigation_metrics_token`
+  // identifies the navigation for metrics/tracing and is `std::nullopt` for
+  // non-navigation cases (such as prewarming).
+  std::unique_ptr<RenderFrameHostImpl> CreateSpeculativeRenderFrame(
+      SiteInstanceImpl* instance,
+      const scoped_refptr<BrowsingContextState>& browsing_context_state,
+      const std::optional<base::UnguessableToken>& navigation_metrics_token,
+      SpeculativeFrameType speculative_frame_type);
+
   // Initialization for RenderFrameHost uses the same sequence as InitRenderView
   // above.
   bool InitRenderFrame(
@@ -1211,6 +1240,23 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // another renderer process.
   void UpdateOpener(RenderFrameHostImpl* render_frame_host);
 
+  class PrewarmPrerenderObserver;
+
+  // Returns whether `render_frame_host_` is in a standalone unassigned
+  // primary main-frame state (e.g., Android native NTP / `about:blank`)
+  // eligible to host or adopt an idle prewarmed speculative RenderFrameHost.
+  bool IsCurrentFrameEligibleForPrewarm() const;
+
+  bool CanUsePrewarmedSpeculativeRFHForRequest(
+      NavigationRequest* request) const;
+
+  std::unique_ptr<RenderFrameHostImpl> DetachPrewarmedSpeculativeRFH();
+
+  std::unique_ptr<RenderFrameHostImpl>
+  UnsetPrewarmedSpeculativeRenderFrameHost();
+
+  void ResetPrewarmedPrerenderObserver();
+
   // For use in creating RenderFrameHosts.
   raw_ptr<FrameTreeNode> frame_tree_node_;
 
@@ -1235,6 +1281,36 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // the final URL's SiteInstance isn't compatible with the one used to create
   // it.
   std::unique_ptr<RenderFrameHostImpl> speculative_render_frame_host_;
+
+  // Tracks re-entrant `DiscardPrewarmedSpeculativeRFH()` calls while
+  // `CreateSpeculativeRenderFrame()` is still running (e.g., from a
+  // `WebContentsObserver::RenderFrameCreated()` callback) so a discard
+  // requested mid-creation is recorded and applied afterwards.
+  enum class PrewarmCreationState {
+    kIdle,
+    kCreating,
+    kDiscardRequested,
+  };
+
+  // An idle speculative RenderFrameHost pre-created in a prerender's warm
+  // locked renderer process by `CreateRenderFrameHostForPrewarmedProcess()`
+  // (guarded by `kPrewarmNonPrerenderSpeculativeRFH`), allowing a direct
+  // same-origin navigation to skip the latency of creating a RenderFrameHost.
+  // Unlike `speculative_render_frame_host_`, this is not tied to an ongoing
+  // navigation and is always mutually exclusive with
+  // `speculative_render_frame_host_`. `GetSiteInstanceForNavigationRequest()`
+  // reuses its `SiteInstance` when eligible, and `GetFrameHostForNavigation()`
+  // promotes it into `speculative_render_frame_host_` when a navigation
+  // matches its destination `SiteInstance` (or discards it otherwise).
+  std::unique_ptr<RenderFrameHostImpl> prewarmed_speculative_rfh_;
+  // The HTTP(S) origin `prewarmed_speculative_rfh_` was pre-created for; only
+  // direct navigations to this exact origin may adopt it.
+  url::Origin prewarmed_target_origin_;
+  // Observes the source `PrerenderHost` (following same-origin host reuse) so
+  // `prewarmed_speculative_rfh_` is discarded if the observed host is
+  // activated, cancelled, reused cross-origin, or destroyed.
+  std::unique_ptr<PrewarmPrerenderObserver> prewarmed_prerender_observer_;
+  PrewarmCreationState prewarm_creation_state_ = PrewarmCreationState::kIdle;
 
   // After being set in RestoreFromBackForwardCache() or ActivatePrerenderer(),
   // the stored page is immediately consumed in CommitPending().

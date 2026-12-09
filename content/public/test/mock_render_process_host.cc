@@ -790,7 +790,7 @@ base::ScopedClosureRunner MockRenderProcessHost::DelayProcessShutdown(
 void MockRenderProcessHost::StopTrackingProcessForShutdownDelay() {}
 
 bool MockRenderProcessHost::IsOnlyHostingPrerenderedFramesOrEmpty() {
-  return false;
+  return is_only_hosting_prerendered_frames_or_empty_;
 }
 
 bool MockRenderProcessHost::HasLoadingFrames() const {

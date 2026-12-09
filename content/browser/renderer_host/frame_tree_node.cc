@@ -387,6 +387,9 @@ FrameType FrameTreeNode::GetFrameType() const {
 void FrameTreeNode::SetOpener(FrameTreeNode* opener) {
   TRACE_EVENT("navigation", "FrameTreeNode::SetOpener",
               ChromeTrackEvent::kFrameTreeNodeInfo, opener);
+  if (opener) {
+    render_manager_.DiscardPrewarmedSpeculativeRFH();
+  }
   if (opener_) {
     opener_->RemoveObserver(opener_observer_.get());
     opener_observer_.reset();
@@ -445,6 +448,11 @@ void FrameTreeNode::SetFrameTree(FrameTree& frame_tree) {
       render_manager_.speculative_frame_host();
   if (speculative_frame_host)
     speculative_frame_host->SetFrameTree(frame_tree);
+  RenderFrameHostImpl* prewarmed_speculative_frame_host =
+      render_manager_.prewarmed_speculative_frame_host();
+  if (prewarmed_speculative_frame_host) {
+    prewarmed_speculative_frame_host->SetFrameTree(frame_tree);
+  }
 }
 
 void FrameTreeNode::SetPendingFramePolicy(blink::FramePolicy frame_policy) {

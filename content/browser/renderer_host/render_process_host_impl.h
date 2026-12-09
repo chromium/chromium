@@ -555,12 +555,21 @@ class CONTENT_EXPORT RenderProcessHostImpl
                                     SiteInstanceImpl* site_instance);
 
   // Returns true if there is at least one "warm" (pending, committed, or
-  // delayed shutdown) process that is locked to `site_info` and suitable
-  // for reuse in `isolation_context`.
+  // delayed shutdown) process that is locked to `site_info` and eligible for
+  // reuse in `isolation_context` under `process_reuse_policy`.
   static bool HasWarmLockedProcess(BrowserContext* browser_context,
                                    const IsolationContext& isolation_context,
                                    const SiteInfo& site_info,
                                    ProcessReusePolicy process_reuse_policy);
+
+  // Returns true if `host` is a tracked "warm" (pending, committed, or delayed
+  // shutdown) process that is locked to `site_info` and eligible for reuse in
+  // `isolation_context` under `process_reuse_policy`.
+  static bool IsReusableWarmLockedProcess(
+      RenderProcessHost* host,
+      const IsolationContext& isolation_context,
+      const SiteInfo& site_info,
+      ProcessReusePolicy process_reuse_policy);
 
   // Returns true if RenderProcessHost shutdown should be delayed by a few
   // seconds to allow the subframe's process to be potentially reused. This aims
@@ -1377,6 +1386,13 @@ class CONTENT_EXPORT RenderProcessHostImpl
       const GlobalRenderFrameHostId& render_frame_host_id,
       bool is_prerendering);
 
+  // The callback for handling the prewarmed speculative state change of each
+  // RFH in the process. Tracked so `IsOnlyHostingPrerenderedFramesOrEmpty()`
+  // and `HasLoadingFrames()` treat idle prewarmed speculative RFHs explicitly.
+  void OnRenderFrameHostPrewarmedSpeculativeStateChanged(
+      const GlobalRenderFrameHostId& render_frame_host_id,
+      bool is_prewarmed_speculative);
+
   bool ShouldPauseChannelUntilProcessLaunched();
 
   mojo::OutgoingInvitation mojo_invitation_;
@@ -1503,6 +1519,8 @@ class CONTENT_EXPORT RenderProcessHostImpl
   std::set<GlobalRenderFrameHostId> render_frame_host_id_set_;
 
   std::set<GlobalRenderFrameHostId> prerendering_frame_host_id_set_;
+
+  std::set<GlobalRenderFrameHostId> prewarmed_speculative_frame_host_id_set_;
 
   // The observers watching our lifetime.
   base::ObserverList<RenderProcessHostObserver> observers_;
