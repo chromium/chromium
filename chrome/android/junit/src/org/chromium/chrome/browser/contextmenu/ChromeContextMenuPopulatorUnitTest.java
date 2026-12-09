@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
@@ -75,7 +77,8 @@ import java.util.function.Predicate;
 public class ChromeContextMenuPopulatorUnitTest {
     private static final GURL IMAGE_URL = new GURL("https://www.example.com/image.png");
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabContextMenuItemDelegate mItemDelegate;
     @Mock private Tab mTab;
@@ -101,12 +104,9 @@ public class ChromeContextMenuPopulatorUnitTest {
         when(mProfileNatives.fromWebContents(mWebContents)).thenReturn(mProfile);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
-        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Consumer");
 
         when(mItemDelegate.getWebContents()).thenReturn(mWebContents);
-        when(mItemDelegate.getTab()).thenReturn(mTab);
-        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
-        when(mNativeDelegate.getRenderFrameHost()).thenReturn(mRenderFrameHost);
+        lenient().when(mItemDelegate.getTab()).thenReturn(mTab);
     }
 
     @After
@@ -199,6 +199,8 @@ public class ChromeContextMenuPopulatorUnitTest {
 
     @Test
     public void testAskGeminiLink_consumerProfileRecordsConsumerMetric() {
+        when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Consumer");
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
         ChromeContextMenuPopulator populator = createPopulator(createLinkParams());
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -220,6 +222,7 @@ public class ChromeContextMenuPopulatorUnitTest {
     @Test
     public void testAskGeminiLink_enterpriseProfileRecordsEnterpriseMetric() {
         when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
         ChromeContextMenuPopulator populator = createPopulator(createLinkParams());
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -264,6 +267,8 @@ public class ChromeContextMenuPopulatorUnitTest {
     @Test
     public void testAskGeminiImage_enterpriseProfileRecordsEnterpriseMetric() {
         when(mGlicMetricsJni.getMetricsInfix(mProfile)).thenReturn("Enterprise");
+        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+        when(mNativeDelegate.getRenderFrameHost()).thenReturn(mRenderFrameHost);
         ChromeContextMenuPopulator populator = createPopulator(createImageParams());
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
