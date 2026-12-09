@@ -327,9 +327,12 @@ suite('ComposeboxAutocomplete', () => {
       assertTrue(composeboxDropdown.hidden);
     });
 
-    test('dropdown does not show for typed suggest with context', async () => {
-      loadTimeData.overrideValues(
-          {composeboxShowZps: true, composeboxShowTypedSuggest: true});
+    test('dropdown shows for typed suggest with context', async () => {
+      loadTimeData.overrideValues({
+        composeboxShowZps: true,
+        composeboxShowTypedSuggest: true,
+        composeboxShowImageSuggest: true,
+      });
       element = createTestElement();
       await microtasksFinished();
 
@@ -358,9 +361,9 @@ suite('ComposeboxAutocomplete', () => {
 
       element.addFileContextForTesting({
         uuid: FAKE_TOKEN_STRING,
-        name: 'foo.jpg',
+        name: 'foo.pdf',
         status: 0,
-        type: 'image/jpeg',
+        type: 'application/pdf',
         inputType: InputType.kLensFile,
         isDeletable: true,
         objectUrl: null,
@@ -371,8 +374,113 @@ suite('ComposeboxAutocomplete', () => {
         supportsUnimodal: true,
       });
       await microtasksFinished();
-      assertTrue(composeboxDropdown.hidden);
+      assertFalse(composeboxDropdown.hidden);
     });
+
+    test(
+        'dropdown shows for typed suggest with image context when enabled',
+        async () => {
+          loadTimeData.overrideValues({
+            composeboxShowZps: true,
+            composeboxShowTypedSuggest: true,
+            composeboxShowImageSuggest: true,
+          });
+          element = createTestElement();
+          await microtasksFinished();
+
+          setInputValue(element.getInputElement().inputElement, 'Test');
+          element.getInputElement().inputElement.dispatchEvent(
+              new Event('input'));
+          await microtasksFinished();
+
+          const composeboxDropdown = element.$.matches;
+          const matches = [
+            createSearchMatch({
+              fillIntoEdit: 'hello world 1',
+              allowedToBeDefaultMatch: true,
+            }),
+            createSearchMatch({fillIntoEdit: 'hello world 2'}),
+            createSearchMatch({fillIntoEdit: 'hello world 3'}),
+            createSearchMatch({fillIntoEdit: 'hello world 4'}),
+          ];
+          searchboxCallbackRouterRemote.autocompleteResultChanged(
+              createAutocompleteResult({
+                queryId: element.activeQueryId,
+                matches,
+                input: 'Test',
+              }));
+          await microtasksFinished();
+          assertFalse(composeboxDropdown.hidden);
+
+          element.addFileContextForTesting({
+            uuid: FAKE_TOKEN_STRING,
+            name: 'foo.jpg',
+            status: 0,
+            type: 'image/jpeg',
+            inputType: InputType.kLensFile,
+            isDeletable: true,
+            objectUrl: null,
+            dataUrl: null,
+            url: null,
+            tabId: null,
+            iconName: null,
+            supportsUnimodal: true,
+          });
+          await microtasksFinished();
+          assertFalse(composeboxDropdown.hidden);
+        });
+
+    test(
+        'dropdown does not show for typed suggest with image context when ' +
+            'disabled',
+        async () => {
+          loadTimeData.overrideValues({
+            composeboxShowZps: true,
+            composeboxShowTypedSuggest: true,
+            composeboxShowImageSuggest: false,
+          });
+          element = createTestElement();
+          await microtasksFinished();
+
+          setInputValue(element.getInputElement().inputElement, 'Test');
+          element.getInputElement().inputElement.dispatchEvent(
+              new Event('input'));
+          await microtasksFinished();
+
+          const composeboxDropdown = element.$.matches;
+          const matches = [
+            createSearchMatch({
+              fillIntoEdit: 'hello world 1',
+              allowedToBeDefaultMatch: true,
+            }),
+            createSearchMatch({fillIntoEdit: 'hello world 2'}),
+          ];
+          searchboxCallbackRouterRemote.autocompleteResultChanged(
+              createAutocompleteResult({
+                queryId: element.activeQueryId,
+                matches,
+                input: 'Test',
+              }));
+          await microtasksFinished();
+          assertFalse(composeboxDropdown.hidden);
+
+          element.addFileContextForTesting({
+            uuid: FAKE_TOKEN_STRING,
+            name: 'foo.jpg',
+            status: 0,
+            type: 'image/jpeg',
+            inputType: InputType.kLensFile,
+            isDeletable: true,
+            objectUrl: null,
+            dataUrl: null,
+            url: null,
+            tabId: null,
+            iconName: null,
+            supportsUnimodal: true,
+          });
+          await microtasksFinished();
+          assertTrue(composeboxDropdown.hidden);
+        });
 
     test(
         'dropdown does not show for typed suggest with verbatim match only',

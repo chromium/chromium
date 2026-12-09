@@ -501,6 +501,7 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
 
   test('SuggestionsHiddenWhenDropdownNotShown', async () => {
     loadTimeData.overrideValues({
+      composeboxShowTypedSuggest: false,
       enableNativeZeroStateSuggestions: true,
     });
 
@@ -580,12 +581,10 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
     await contextualComposebox.updateComplete;
     await composebox.updateComplete;
 
-    // show-dropdown should be false because we have a file and
-    // showTypedSuggestWithContext is false.
+    // show-dropdown should be false because typed suggest is disabled.
     assertFalse(
         composebox.hasAttribute('show-dropdown'),
-        'Dropdown should hide when typing with' +
-            ' a file and showTypedSuggestWithContext is false');
+        'Dropdown should hide when typing and typed suggest is disabled');
 
     // The CSS rule should hide the suggestions container.
     assertEquals(

@@ -161,7 +161,6 @@ export const ComposeboxEmbedderMixin =
               reflect: true,
               type: Boolean,
             },
-            showTypedSuggestWithContext: {type: Boolean},
             showVoiceSearch: {type: Boolean},
             suggestionActivityEnabled: {type: Boolean},
             isOblongShape: {type: Boolean},
@@ -360,7 +359,6 @@ export const ComposeboxEmbedderMixin =
             loadTimeData.getBoolean('composeboxShowZps');
         accessor dropdownNeeded: boolean = true;
         accessor showFileCarousel: boolean = false;
-        accessor showTypedSuggestWithContext: boolean = false;
         accessor isOblongShape: boolean = false;
         accessor webuiOmniboxSimplificationEnabled: boolean = false;
         searchboxListenerIds: number[] = [];
@@ -3484,12 +3482,6 @@ export const ComposeboxEmbedderMixin =
           }
 
           if (this.showTypedSuggest && this.lastQueriedInput.trim()) {
-            // If context is present, but not enabled, continue to avoid showing
-            // the dropdown.
-            if (!this.showTypedSuggestWithContext &&
-                this.attachedContext.size > 0) {
-              return false;
-            }
             // Do not show the dropdown for multiline input or if only the
             // verbatim match is present (we always expect a verbatim match for
             // typed suggest, so we ensure the length of the matches is >1).
@@ -3545,7 +3537,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   recentTabId: number|null;
   attachmentFileTypes: string[];
   imageFileTypes: string[];
-  showTypedSuggestWithContext: boolean;
   queryZpsOnLoad: boolean;
   closeOnEscape: boolean;
   clearAllInputsWhenSubmittingQuery: boolean;
