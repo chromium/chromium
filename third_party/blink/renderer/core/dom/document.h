@@ -1376,8 +1376,8 @@ class CORE_EXPORT Document : public ContainerNode,
   const AtomicString& dir();
   void setDir(const AtomicString&);
 
-  String cookie(ExceptionState&) const;
-  void setCookie(const String&, ExceptionState&);
+  String cookie(ScriptState*, ExceptionState&) const;
+  void setCookie(ScriptState*, const String&, ExceptionState&);
   bool CookiesEnabled() const;
 
   void SetCookieManager(

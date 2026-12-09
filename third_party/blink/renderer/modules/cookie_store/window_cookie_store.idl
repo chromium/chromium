@@ -8,5 +8,5 @@
     ImplementedAs=GlobalCookieStore,
     SecureContext
 ] partial interface Window {
-    [SameObject] readonly attribute CookieStore cookieStore;
+    [SameObject, CallWith=ScriptState] readonly attribute CookieStore cookieStore;
 };

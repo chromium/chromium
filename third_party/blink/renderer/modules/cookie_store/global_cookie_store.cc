@@ -14,6 +14,8 @@
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/modules/cookie_store/cookie_store.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_global_scope.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
@@ -78,7 +80,13 @@ const char GlobalCookieStoreImpl<T>::kSupplementName[] =
 }  // namespace
 
 // static
-CookieStore* GlobalCookieStore::cookieStore(LocalDOMWindow& window) {
+CookieStore* GlobalCookieStore::cookieStore(ScriptState* script_state,
+                                            LocalDOMWindow& window) {
+  // Scripts in restricted isolated worlds don't get the CookieStore, so they
+  // can't call its methods or listen for its change events either.
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    return nullptr;
+  }
   return GlobalCookieStoreImpl<LocalDOMWindow>::From(window).GetCookieStore(
       window);
 }

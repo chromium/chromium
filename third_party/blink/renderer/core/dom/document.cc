@@ -7032,9 +7032,22 @@ void Document::WillChangeFrameOwnerProperties(
   GetStyleEngine().SetOwnerColorScheme(color_scheme, preferred_color_scheme);
 }
 
-String Document::cookie(ExceptionState& exception_state) const {
+namespace {
+
+constexpr char kCookiesDisabledInWorldMessage[] =
+    "Cookies are disabled in this isolated world.";
+
+}  // namespace
+
+String Document::cookie(ScriptState* script_state,
+                        ExceptionState& exception_state) const {
   if (!dom_window_ || !GetSettings()->GetCookieEnabled())
     return String();
+
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kCookiesDisabledInWorldMessage);
+    return String();
+  }
 
   CountUse(WebFeature::kCookieGet);
 
@@ -7062,9 +7075,16 @@ String Document::cookie(ExceptionState& exception_state) const {
   return cookie_jar_->Cookies();
 }
 
-void Document::setCookie(const String& value, ExceptionState& exception_state) {
+void Document::setCookie(ScriptState* script_state,
+                         const String& value,
+                         ExceptionState& exception_state) {
   if (!dom_window_ || !GetSettings()->GetCookieEnabled())
     return;
+
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kCookiesDisabledInWorldMessage);
+    return;
+  }
 
   UseCounter::Count(*this, WebFeature::kCookieSet);
 

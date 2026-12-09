@@ -2729,4 +2729,75 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, ResultNormalized) {
   EXPECT_THAT(parsed->GetDict().FindStr("tag"), Optional(Eq("body")));
 }
 
+// Scripts can't read or write the page's cookies with document.cookie, e.g. to
+// return them in the result.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, DocumentCookieBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  ASSERT_TRUE(content::ExecJs(web_contents(), "document.cookie = 'secret=1'"));
+  // Evaluates to the outcome of reading and of writing document.cookie.
+  static constexpr char kAccessCookies[] = R"(
+      (() => {
+        const outcomes = [];
+        try {
+          outcomes.push(document.cookie);
+        } catch (e) {
+          outcomes.push(e.name);
+        }
+        try {
+          document.cookie = 'written=1';
+          outcomes.push('written');
+        } catch (e) {
+          outcomes.push(e.name);
+        }
+        return outcomes.join();
+      })())";
+
+  auto result = RunExecuteJsTool(kAccessCookies);
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "\"SecurityError,SecurityError\"");
+
+  // The page itself can still access its cookies, and the script didn't write
+  // any.
+  EXPECT_EQ("secret=1", content::EvalJs(web_contents(), "document.cookie"));
+}
+
+// Nor can scripts use the Cookie Store API.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, CookieStoreBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  auto result = RunExecuteJsTool("window.cookieStore === null");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "true");
+
+  // The page itself can use the API.
+  EXPECT_EQ(true, content::EvalJs(web_contents(),
+                                  "window.cookieStore instanceof CookieStore"));
+}
+
+// Scripts access a same-origin frame's cookies through the frame's own instance
+// of the isolated world, which can't access cookies either.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest,
+                       SameOriginFrameCookiesBlocked) {
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetTestPageUrl("/iframe.html")));
+  // Evaluates to the outcome of reading the frame's document.cookie, and
+  // whether the frame's cookieStore is null.
+  static constexpr char kAccessFrameCookies[] = R"(
+      (() => {
+        const frame = document.getElementById('test').contentWindow;
+        const outcomes = [];
+        try {
+          outcomes.push(frame.document.cookie);
+        } catch (e) {
+          outcomes.push(e.name);
+        }
+        outcomes.push(frame.cookieStore === null);
+        return outcomes.join();
+      })())";
+
+  auto result = RunExecuteJsTool(kAccessFrameCookies);
+  ASSERT_TRUE(result);
+  EXPECT_EQ(GetResponse(*result), "\"SecurityError,true\"");
+}
+
 }  // namespace actor
