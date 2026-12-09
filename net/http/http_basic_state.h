@@ -36,6 +36,9 @@ class NET_EXPORT_PRIVATE HttpBasicState {
   HttpBasicState(const HttpBasicState&) = delete;
   HttpBasicState& operator=(const HttpBasicState&) = delete;
 
+  // If Initialize() was called and the connection was neither closed nor
+  // released, closes it, only allowing the socket to be reused if the full
+  // response was received on a reusable connection.
   ~HttpBasicState();
 
   // Initialize() must be called before using any of the other methods.

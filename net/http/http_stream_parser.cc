@@ -1220,7 +1220,8 @@ bool HttpStreamParser::CanReuseConnection() const {
     return false;
   }
 
-  return stream_socket_->IsConnected();
+  // `stream_socket_` is null after OnConnectionClose().
+  return stream_socket_ && stream_socket_->IsConnected();
 }
 
 void HttpStreamParser::OnConnectionClose() {

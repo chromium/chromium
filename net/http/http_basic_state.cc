@@ -33,7 +33,17 @@ HttpBasicState::HttpBasicState(std::unique_ptr<StreamSocketHandle> connection,
                         "not be NULL. See crbug.com/790776";
 }
 
-HttpBasicState::~HttpBasicState() = default;
+HttpBasicState::~HttpBasicState() {
+  // If the connection was used for a request but was neither closed nor
+  // released, close it here. Only allow reuse if the response was fully
+  // received and the connection is in a reusable state. Otherwise, the socket
+  // could be returned to the pool in the middle of a request or response, and
+  // the pool only checks if the socket is connected and has no unread data.
+  if (parser_ && connection_->socket()) {
+    Close(/*not_reusable=*/!CanReuseConnection() ||
+          !parser_->IsResponseBodyComplete());
+  }
+}
 
 void HttpBasicState::Initialize(const HttpRequestInfo* request_info,
                                 RequestPriority priority,
