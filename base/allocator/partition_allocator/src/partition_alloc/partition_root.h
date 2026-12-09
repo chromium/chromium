@@ -802,6 +802,9 @@ class alignas(internal::kPartitionCachelineSize)
 
   PA_NOINLINE void ReconfigureSchedulerLoopQuarantineForCurrentThread(
       const internal::SchedulerLoopQuarantineConfig& config);
+  // Activates the lazily configured SchedulerLoopQuarantine branch for the
+  // current thread, if any.
+  PA_NOINLINE void ActivateSchedulerLoopQuarantineForCurrentThread();
 
 #if PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
   PA_ALWAYS_INLINE std::ptrdiff_t MetadataOffset() const;

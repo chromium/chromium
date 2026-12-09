@@ -2054,6 +2054,16 @@ void PartitionRoot::ReconfigureSchedulerLoopQuarantineForCurrentThread(
       scheduler_loop_quarantine_root_, config);
 }
 
+void PartitionRoot::ActivateSchedulerLoopQuarantineForCurrentThread() {
+  internal::ThreadCache* thread_cache =
+      settings_.scheduler_loop_quarantine_thread_local_config.activate_lazily
+          ? this->EnsureThreadCache()
+          : this->GetThreadCache();
+  if (internal::ThreadCache::IsValid(thread_cache)) {
+    thread_cache->GetSchedulerLoopQuarantineBranch().Activate();
+  }
+}
+
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
 namespace {
 

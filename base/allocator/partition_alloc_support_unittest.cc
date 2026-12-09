@@ -5,20 +5,37 @@
 #include "base/allocator/partition_alloc_support.h"
 
 #include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdlib>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/allocator/partition_alloc_features.h"
+#include "base/base_switches.h"
 #include "base/callback_list.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/debug/alias.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/memory/sanitized_object.h"
 #include "base/memory_coordinator/memory_pressure_source.h"
+#include "base/process/launch.h"
+#include "base/process/process.h"
 #include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/gtest_util.h"
 #include "base/test/mock_callback.h"
+#include "base/test/multiprocess_test.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_timeouts.h"
+#include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "partition_alloc/address_pool_manager.h"
 #include "partition_alloc/buildflags.h"
@@ -28,6 +45,14 @@
 #include "partition_alloc/partition_alloc_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "testing/multiprocess_func_list.h"
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+#include "partition_alloc/partition_root.h"
+#include "partition_alloc/scheduler_loop_quarantine_support.h"
+#include "partition_alloc/shim/allocator_dispatch.h"
+#include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 #if BUILDFLAG(IS_IOS)
 #include "base/ios/ios_util.h"
@@ -558,5 +583,336 @@ TEST_F(PartitionAllocMemoryPressureTest, MonitorStartupAlreadyCritical) {
       kPoolHandle, addr, 92 * partition_alloc::internal::kSuperPageSize);
 }
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS) && BUILDFLAG(IS_POSIX)
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && !BUILDFLAG(IS_IOS) && \
+    !defined(ADDRESS_SANITIZER)
+namespace {
+
+constexpr char kRendererLazyQuarantineConfigJson[] =
+    R"({"*":{"amsc":{"enable-quarantine":true,)"
+    R"("branch-capacity-in-bytes":524288}},"renderer":{"main":{)"
+    R"("enable-quarantine":true,"activate-lazily":true}}})";
+
+constexpr char kRendererLazyDefaultQuarantineConfigJson[] =
+    R"({"renderer":{"*":{"enable-quarantine":true,"activate-lazily":true}}})";
+
+struct TestSanitizedObject {
+  SANITIZED_OBJECT();
+
+ public:
+  int value = 0x12345678;
+};
+
+// Allocates and frees via the standard malloc/free allocator shim so both the
+// AdvancedChecks dispatch and the current thread's SchedulerLoopQuarantine
+// branch are exercised.
+bool IsCurrentThreadShimQuarantineActive() {
+  partition_alloc::PartitionRoot* root =
+      allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  CHECK(root);
+  partition_alloc::internal::
+      ScopedSchedulerLoopQuarantineBranchAccessorForTesting branch_accessor(
+          root);
+  void* ptr = malloc(64);
+  debug::Alias(&ptr);
+  CHECK(ptr);
+  CHECK(!branch_accessor.IsQuarantined(ptr));
+  free(ptr);
+  return branch_accessor.IsQuarantined(ptr);
+}
+
+void InitQuarantineTestFeatures(test::ScopedFeatureList& feature_list,
+                                const char* enabled_processes,
+                                const char* config_json) {
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kPartitionAllocWithAdvancedChecks,
+        {{"enabled-processes", enabled_processes}}},
+       {features::kPartitionAllocSchedulerLoopQuarantine,
+        {{features::kPartitionAllocSchedulerLoopQuarantineConfig.name,
+          config_json}}}},
+      {});
+}
+
+void RunQuarantineChildTest(const char* child_main_name) {
+  Process child = SpawnMultiProcessTestChild(
+      child_main_name, GetMultiProcessTestChildBaseCommandLine(),
+      LaunchOptions());
+  ASSERT_TRUE(child.IsValid());
+  int exit_code = -1;
+  ASSERT_TRUE(WaitForMultiprocessTestChildExit(
+      child, TestTimeouts::action_max_timeout(), &exit_code));
+  EXPECT_EQ(0, exit_code);
+}
+
+}  // namespace
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectMainThreadChild) {
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-and-renderer",
+                             kRendererLazyQuarantineConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+  support->ReconfigureAfterTaskRunnerInit("renderer");
+
+  // Before activation: AdvancedChecks and `kMain` quarantine must remain
+  // disabled.
+  CHECK_EQ(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(!IsCurrentThreadShimQuarantineActive());
+
+  // AMSC (`SANITIZED_OBJECT()`) bypasses the shim dispatch and must remain
+  // active even before `ActivateMiracleObject()`.
+  partition_alloc::PartitionRoot* root =
+      allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  auto* sanitized = new TestSanitizedObject();
+  CHECK(sanitized);
+  delete sanitized;
+  CHECK(root->scheduler_loop_quarantine_for_sanitized_object_
+            .IsQuarantinedForTesting(sanitized));
+
+  // Activating on the main thread synchronously installs AdvancedChecks and
+  // activates `kMain`.
+  ActivateMiracleObject();
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(IsCurrentThreadShimQuarantineActive());
+
+  // Idempotent on repeat calls.
+  ActivateMiracleObject();
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectPerThreadChild) {
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-and-renderer",
+                             kRendererLazyDefaultQuarantineConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+
+  CHECK_EQ(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(!IsCurrentThreadShimQuarantineActive());
+
+  // Calling `ActivateMiracleObject()` on a worker thread synchronously installs
+  // AdvancedChecks and activates that worker thread's branch, leaving the main
+  // thread's lazy branch pending until activated on the main thread.
+  Thread worker_thread("WorkerInitiator");
+  CHECK(worker_thread.Start());
+  WaitableEvent worker_done;
+  worker_thread.task_runner()->PostTask(
+      FROM_HERE, BindOnce(
+                     [](const allocator_shim::AllocatorDispatch* initial,
+                        WaitableEvent* done) {
+                       CHECK(!IsCurrentThreadShimQuarantineActive());
+                       ActivateMiracleObject();
+                       CHECK_NE(allocator_shim::GetCustomDispatchForTesting(),
+                                initial);
+                       CHECK(IsCurrentThreadShimQuarantineActive());
+                       done->Signal();
+                     },
+                     initial_dispatch, &worker_done));
+  worker_done.Wait();
+  worker_thread.Stop();
+
+  // Main thread sees AdvancedChecks installed, but its own lazy branch stays
+  // disabled until `ActivateMiracleObject()` is called on the main thread.
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(!IsCurrentThreadShimQuarantineActive());
+
+  ActivateMiracleObject();
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectEagerChild) {
+  static constexpr char kConfigJson[] =
+      R"({"*":{"amsc":{"enable-quarantine":true,)"
+      R"("branch-capacity-in-bytes":524288}},"renderer":{"main":{)"
+      R"("enable-quarantine":true}}})";
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-and-renderer", kConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+
+  // Without `activate-lazily`, both AdvancedChecks and `kMain` quarantine are
+  // active eagerly right after `ReconfigureAfterFeatureListInit()`.
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectWithoutAdvancedChecksChild) {
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-only",
+                             kRendererLazyQuarantineConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+
+  // Without AdvancedChecks enabled for this process, `ActivateMiracleObject()`
+  // takes the lock-free fast path and does not install AdvancedChecks.
+  CHECK_EQ(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  ActivateMiracleObject();
+  CHECK_EQ(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectMixedEagerAndLazyChild) {
+  static constexpr char kConfigJson[] =
+      R"({"renderer":{"*":{"enable-quarantine":true},"main":{)"
+      R"("enable-quarantine":true,"activate-lazily":true}}})";
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-and-renderer", kConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+
+  // Because `*` is eager, AdvancedChecks is installed eagerly, while `kMain`
+  // (`activate-lazily: true`) must still start disabled until activation.
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(!IsCurrentThreadShimQuarantineActive());
+
+  ActivateMiracleObject();
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectConcurrentChild) {
+  CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-and-renderer",
+                             kRendererLazyDefaultQuarantineConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("renderer");
+  support->ReconfigureAfterFeatureListInit("renderer");
+
+  constexpr size_t kNumWorkers = 4;
+  std::vector<std::unique_ptr<Thread>> workers;
+  workers.reserve(kNumWorkers);
+  std::atomic<size_t> ready_count{0};
+  WaitableEvent all_ready;
+  WaitableEvent start_event(WaitableEvent::ResetPolicy::MANUAL,
+                            WaitableEvent::InitialState::NOT_SIGNALED);
+  std::atomic<size_t> done_count{0};
+  WaitableEvent all_done;
+
+  for (size_t i = 0; i < kNumWorkers; ++i) {
+    auto worker = std::make_unique<Thread>("ConcurrentWorker");
+    CHECK(worker->Start());
+    worker->task_runner()->PostTask(
+        FROM_HERE,
+        BindOnce(
+            [](const allocator_shim::AllocatorDispatch* initial,
+               std::atomic<size_t>* ready_count, WaitableEvent* all_ready,
+               WaitableEvent* start_event, std::atomic<size_t>* done_count,
+               WaitableEvent* all_done) {
+              if (ready_count->fetch_add(1, std::memory_order_acq_rel) + 1 ==
+                  kNumWorkers) {
+                all_ready->Signal();
+              }
+              start_event->Wait();
+              ActivateMiracleObject();
+              CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial);
+              CHECK(IsCurrentThreadShimQuarantineActive());
+              if (done_count->fetch_add(1, std::memory_order_acq_rel) + 1 ==
+                  kNumWorkers) {
+                all_done->Signal();
+              }
+            },
+            initial_dispatch, &ready_count, &all_ready, &start_event,
+            &done_count, &all_done));
+    workers.push_back(std::move(worker));
+  }
+
+  all_ready.Wait();
+  start_event.Signal();
+  ActivateMiracleObject();
+  all_done.Wait();
+  for (auto& worker : workers) {
+    worker->Stop();
+  }
+
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+TEST(PartitionAllocSupportTest,
+     IsSchedulerLoopQuarantineEnabled_HonorsCommandLineSwitch) {
+  test::ScopedCommandLine scoped_command_line;
+  test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kPartitionAllocWithAdvancedChecks,
+        {{"enabled-processes", "browser-only"}}}},
+      {features::kPartitionAllocSchedulerLoopQuarantine});
+
+  EXPECT_FALSE(IsSchedulerLoopQuarantineEnabled(""));
+
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      ::switches::kPartitionAllocSchedulerLoopQuarantine, "{}");
+  EXPECT_TRUE(IsSchedulerLoopQuarantineEnabled(""));
+  EXPECT_FALSE(IsSchedulerLoopQuarantineEnabled("renderer"));
+}
+
+TEST(PartitionAllocSupportTest, ActivateMiracleObject_MainThreadActivation) {
+  RunQuarantineChildTest("ActivateMiracleObjectMainThreadChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_PerThreadActivationOnWorkerAndMain) {
+  RunQuarantineChildTest("ActivateMiracleObjectPerThreadChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_WithoutActivateLazilyActivatesEagerly) {
+  RunQuarantineChildTest("ActivateMiracleObjectEagerChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_WithoutAdvancedChecksTakesFastPath) {
+  RunQuarantineChildTest("ActivateMiracleObjectWithoutAdvancedChecksChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_MixedEagerAndLazyDisablesMainUntilActivated) {
+  RunQuarantineChildTest("ActivateMiracleObjectMixedEagerAndLazyChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_ConcurrentMultiThreadedActivation) {
+  RunQuarantineChildTest("ActivateMiracleObjectConcurrentChild");
+}
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && !BUILDFLAG(IS_IOS) &&
+        // !defined(ADDRESS_SANITIZER)
 
 }  // namespace base::allocator

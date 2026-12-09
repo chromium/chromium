@@ -5,6 +5,7 @@
 #ifndef BASE_ALLOCATOR_PARTITION_ALLOC_SUPPORT_H_
 #define BASE_ALLOCATOR_PARTITION_ALLOC_SUPPORT_H_
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <string>
@@ -85,6 +86,16 @@ BASE_EXPORT bool IsSchedulerLoopQuarantineEnabled(
 // thread.
 BASE_EXPORT void ReconfigureSchedulerLoopQuarantineBranch(
     SchedulerLoopQuarantineBranchType branch_type);
+// Activates the current thread's thread-bound MiracleObject
+// SchedulerLoopQuarantine branch if it was configured with
+// `"activate-lazily": true`, and installs `PartitionAllocWithAdvancedChecks`
+// once if it was deferred during `ReconfigureAfterFeatureListInit()`.
+//
+// Must be called after `ReconfigureAfterFeatureListInit()`; calls made earlier
+// return immediately on the fast path. Idempotent and safe to call from any
+// thread (each call activates only the calling thread's branch plus the
+// process-wide `PartitionAllocWithAdvancedChecks` dispatch if deferred).
+BASE_EXPORT void ActivateMiracleObject();
 
 // Returns a "process type identifier" for the current process.
 // It is the process type (e.g. "renderer", "gpu-process") for non-utility
@@ -188,7 +199,11 @@ class BASE_EXPORT PartitionAllocSupport {
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
 
  private:
+  friend BASE_EXPORT void ActivateMiracleObject();
+
   PartitionAllocSupport();
+
+  void ActivateMiracleObjectInternal();
 
   base::Lock lock_;
   bool called_for_tests_ GUARDED_BY(lock_) = false;
@@ -197,6 +212,17 @@ class BASE_EXPORT PartitionAllocSupport {
   bool called_after_feature_list_init_ GUARDED_BY(lock_) = false;
   bool called_after_thread_pool_init_ GUARDED_BY(lock_) = false;
   std::string established_process_type_ GUARDED_BY(lock_) = "INVALID";
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  // Lock-free fast-path gate for `ActivateMiracleObject()`. Set to `true` when
+  // `ReconfigureAfterFeatureListInit()` configures at least one lazy
+  // thread-bound MiracleObject branch with AdvancedChecks enabled.
+  std::atomic<bool> has_lazy_miracle_object_{false};
+  // Set to `true` when `InstallPartitionAllocWithAdvancedChecks()` was deferred
+  // because all enabled MiracleObject branches are lazy; cleared under `lock_`
+  // once installed.
+  std::atomic<bool> deferred_advanced_checks_{false};
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 #if PA_CONFIG(THREAD_CACHE_SUPPORTED) && \
     PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)

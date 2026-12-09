@@ -99,6 +99,10 @@ struct SchedulerLoopQuarantineConfig {
   bool enable_task_controlled_purge = false;
   bool pause_in_between_tasks = false;
   bool exclude_non_ipc_tasks = false;
+  // When true (supported on thread-bound branches; silently ignored otherwise),
+  // the branch starts disabled on creation until `Activate()` is called on the
+  // owning thread.
+  bool activate_lazily = false;
   // Accepts allocations up to this bucket size. If the given number does not
   // match bucket size, it is rounded up to next bucket size.
   size_t max_quarantine_size = BucketIndexLookup::kMaxBucketSize;
@@ -311,6 +315,29 @@ class SchedulerLoopQuarantineBranch {
     }
   }
 
+  // Activates a lazily configured thread-bound branch on its owning thread.
+  // No-op if the branch was not configured with `activate_lazily = true` or has
+  // already been activated.
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE void Activate()
+    requires kThreadBound
+  {
+#if !PA_BUILDFLAG(IS_POSIX)
+    PA_DCHECK(thread_id_ == base::PlatformThread::CurrentId());
+#endif  // !PA_BUILDFLAG(IS_POSIX)
+    if (pending_lazy_activation_) {
+      pending_lazy_activation_ = false;
+      enable_quarantine_ = true;
+    }
+  }
+
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE bool IsPendingLazyActivationForTesting() const
+    requires kThreadBound
+  {
+    return pending_lazy_activation_;
+  }
+
   // Returns whether the next `OnTaskFinish()` call will purge this branch.
   PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
   PA_ALWAYS_INLINE bool WillPurgeOnTaskFinish()
@@ -318,7 +345,8 @@ class SchedulerLoopQuarantineBranch {
   {
     // Always thread-bound; no need to lock.
     FakeScopedGuard guard(lock_);
-    return (enable_task_controlled_purge_ || pause_in_between_tasks_ ||
+    return enable_quarantine_ &&
+           (enable_task_controlled_purge_ || pause_in_between_tasks_ ||
             exclude_non_ipc_tasks_) &&
            disallow_scanless_purge_ == 1;
   }
@@ -368,7 +396,7 @@ class SchedulerLoopQuarantineBranch {
 
     PA_CHECK(disallow_scanless_purge_ > 0);
     --disallow_scanless_purge_;
-    if (disallow_scanless_purge_ == 0) {
+    if (disallow_scanless_purge_ == 0 && enable_quarantine_) {
       // Now scanless purge is allowed. Purging at this timing is more
       // performance efficient.
       PurgeAllInternal();
@@ -438,6 +466,7 @@ class SchedulerLoopQuarantineBranch {
       random_ PA_GUARDED_BY(lock_);
 
   bool enable_quarantine_ = false;
+  bool pending_lazy_activation_ = false;
   bool leak_on_destruction_ = false;
   bool enable_task_controlled_purge_ = false;
   bool pause_in_between_tasks_ = false;

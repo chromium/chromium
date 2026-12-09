@@ -5,7 +5,7 @@
 #ifndef BASE_ALLOCATOR_SCHEDULER_LOOP_QUARANTINE_CONFIG_H_
 #define BASE_ALLOCATOR_SCHEDULER_LOOP_QUARANTINE_CONFIG_H_
 
-#include <string>
+#include <string_view>
 
 #include "base/base_export.h"
 #include "partition_alloc/scheduler_loop_quarantine_support.h"
@@ -30,6 +30,24 @@ enum class SchedulerLoopQuarantineBranchType {
   kVizCompositor,
   // Specialized configuration for the CompositorGpuThread.
   kCompositorGpu,
+  kMaxValue = kCompositorGpu,
+};
+
+// Summary of MiracleObject (non-AMSC) SchedulerLoopQuarantine branches
+// configured for a process.
+//
+// `"activate-lazily": true` is supported on thread-bound MiracleObject branches
+// (`"*"`, `"main"`, `"io"`, `"viz-compositor"`, `"compositor-gpu"`), which
+// start disabled until `ActivateMiracleObject()` is called on the owning
+// thread. It is silently ignored on non-thread-bound branches (`"global"`,
+// `"amsc"`).
+struct MiracleObjectActivationConfig {
+  // True if at least one non-AMSC branch has `enable-quarantine: true` and
+  // `activate-lazily: false`.
+  bool has_eager_branch = false;
+  // True if at least one non-AMSC branch has `enable-quarantine: true` and
+  // `activate-lazily: true`.
+  bool has_lazy_branch = false;
 };
 
 // Returns quarantine configuration for `process_type_identifier` and
@@ -38,6 +56,11 @@ BASE_EXPORT ::partition_alloc::internal::SchedulerLoopQuarantineConfig
 GetSchedulerLoopQuarantineConfiguration(
     std::string_view process_type_identifier,
     SchedulerLoopQuarantineBranchType branch_type);
+
+// Returns whether `process_type_identifier` has eager and/or lazy MiracleObject
+// branches (excluding `kSanitizedObject` / "amsc").
+BASE_EXPORT MiracleObjectActivationConfig
+GetMiracleObjectActivationConfig(std::string_view process_type_identifier);
 
 // Returns whether any branch for `process_type_identifier` has enabled
 // task-controlled purge or pause in between tasks.

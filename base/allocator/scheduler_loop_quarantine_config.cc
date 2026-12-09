@@ -5,6 +5,7 @@
 #include "base/allocator/scheduler_loop_quarantine_config.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string_view>
 #include <vector>
 
@@ -66,6 +67,7 @@ constexpr char kKeyLeakOnDestruction[] = "leak-on-destruction";
 constexpr char kKeyEnableTaskControlledPurge[] = "enable-task-controlled-purge";
 constexpr char kKeyPauseInBetweenTasks[] = "pause-in-between-tasks";
 constexpr char kKeyExcludeNonIpcTasks[] = "exclude-non-ipc-tasks";
+constexpr char kKeyActivateLazily[] = "activate-lazily";
 constexpr char kKeyBranchCapacityInBytes[] = "branch-capacity-in-bytes";
 constexpr char kKeyMaxQuarantineSize[] = "max-quarantine-size";
 constexpr char kKeyZapMax[] = "zap-max";
@@ -137,6 +139,29 @@ std::vector<Match> GetMatchingProcessConfigs(
             [](const Match& a, const Match& b) { return a.length > b.length; });
   return matches;
 }
+
+const DictValue* FindBranchConfigEntry(
+    const std::vector<Match>& matches,
+    SchedulerLoopQuarantineBranchType branch_type) {
+  std::string_view branch_type_str =
+      GetSchedulerLoopQuarantineBranchTypeStr(branch_type);
+  for (const auto& match : matches) {
+    const DictValue* config_process = match.dict;
+    const DictValue* config_entry = config_process->FindDict(branch_type_str);
+
+    // Falls back to thread-local default unless global nor AMSC.
+    if (!config_entry &&
+        branch_type != SchedulerLoopQuarantineBranchType::kGlobal &&
+        branch_type != SchedulerLoopQuarantineBranchType::kSanitizedObject) {
+      config_entry = config_process->FindDict(kBranchTypeThreadLocalDefaultStr);
+    }
+
+    if (config_entry) {
+      return config_entry;
+    }
+  }
+  return nullptr;
+}
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 }  // namespace
 
@@ -179,22 +204,7 @@ GetSchedulerLoopQuarantineConfiguration(
   }
   std::vector<Match> matches =
       GetMatchingProcessConfigs(*config_processes, process_type_identifier);
-  const DictValue* config_entry = nullptr;
-  for (const auto& match : matches) {
-    const DictValue* config_process = match.dict;
-    config_entry = config_process->FindDict(branch_type_str);
-
-    // Falls back to thread-local default unless global nor AMSC.
-    if (!config_entry &&
-        branch_type != SchedulerLoopQuarantineBranchType::kGlobal &&
-        branch_type != SchedulerLoopQuarantineBranchType::kSanitizedObject) {
-      config_entry = config_process->FindDict(kBranchTypeThreadLocalDefaultStr);
-    }
-
-    if (config_entry) {
-      break;
-    }
-  }
+  const DictValue* config_entry = FindBranchConfigEntry(matches, branch_type);
 
   if (!config_entry) {
     VLOG(1) << "No entry found for " << branch_name << ".";
@@ -213,6 +223,8 @@ GetSchedulerLoopQuarantineConfiguration(
           .value_or(config.pause_in_between_tasks);
   config.exclude_non_ipc_tasks = config_entry->FindBool(kKeyExcludeNonIpcTasks)
                                      .value_or(config.exclude_non_ipc_tasks);
+  config.activate_lazily = config_entry->FindBool(kKeyActivateLazily)
+                               .value_or(config.activate_lazily);
   config.branch_capacity_in_bytes =
       static_cast<size_t>(config_entry->FindInt(kKeyBranchCapacityInBytes)
                               .value_or(config.branch_capacity_in_bytes));
@@ -238,6 +250,50 @@ GetSchedulerLoopQuarantineConfiguration(
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
   return config;
+}
+
+MiracleObjectActivationConfig GetMiracleObjectActivationConfig(
+    std::string_view process_type_identifier) {
+  MiracleObjectActivationConfig result;
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  std::optional<DictValue> config_processes = GetConfigProcessesDict();
+  if (!config_processes) {
+    return result;
+  }
+  std::vector<Match> matches =
+      GetMatchingProcessConfigs(*config_processes, process_type_identifier);
+  constexpr SchedulerLoopQuarantineBranchType kMiracleObjectBranchTypes[] = {
+      SchedulerLoopQuarantineBranchType::kGlobal,
+      SchedulerLoopQuarantineBranchType::kThreadLocalDefault,
+      SchedulerLoopQuarantineBranchType::kMain,
+      SchedulerLoopQuarantineBranchType::kIO,
+      SchedulerLoopQuarantineBranchType::kVizCompositor,
+      SchedulerLoopQuarantineBranchType::kCompositorGpu,
+  };
+  // Includes all `SchedulerLoopQuarantineBranchType` values except
+  // `kSanitizedObject` ("amsc").
+  static_assert(
+      std::size(kMiracleObjectBranchTypes) ==
+      static_cast<size_t>(SchedulerLoopQuarantineBranchType::kMaxValue));
+  for (SchedulerLoopQuarantineBranchType branch_type :
+       kMiracleObjectBranchTypes) {
+    const DictValue* config_entry = FindBranchConfigEntry(matches, branch_type);
+    if (!config_entry ||
+        !config_entry->FindBool(kKeyEnableQuarantine).value_or(false)) {
+      continue;
+    }
+    // Non-thread-bound branches (`kGlobal`) silently ignore `activate-lazily`.
+    const bool activate_lazily =
+        branch_type != SchedulerLoopQuarantineBranchType::kGlobal &&
+        config_entry->FindBool(kKeyActivateLazily).value_or(false);
+    if (activate_lazily) {
+      result.has_lazy_branch = true;
+    } else {
+      result.has_eager_branch = true;
+    }
+  }
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  return result;
 }
 
 bool HasSchedulerLoopQuarantineTaskControl(

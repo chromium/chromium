@@ -93,7 +93,19 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   }
 
   root_ = &root;
-  enable_quarantine_ = config.enable_quarantine;
+  if constexpr (kThreadBound) {
+    if (config.enable_quarantine && config.activate_lazily) {
+      enable_quarantine_ = false;
+      pending_lazy_activation_ = true;
+    } else {
+      enable_quarantine_ = config.enable_quarantine;
+      pending_lazy_activation_ = false;
+    }
+  } else {
+    // `activate_lazily` is only supported on thread-bound branches; silently
+    // ignored here.
+    enable_quarantine_ = config.enable_quarantine;
+  }
   zap_max_ = config.zap_max;
   leak_on_destruction_ = config.leak_on_destruction;
   if constexpr (kHasCapacityLimit) {

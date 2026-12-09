@@ -901,6 +901,122 @@ TYPED_TEST(CapacityLimitedSchedulerLoopQuarantineTest,
   EXPECT_EQ(0u, branch->GetSlotsCapacityForTesting());
 }
 
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
+           ActivateLazilyDisablesBranchUntilActivated) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  PartitionRoot* allocator_root = this->GetPartitionRoot();
+
+  // Hold one object before switching to `activate_lazily = true` to verify
+  // that configuring a lazy branch purges any existing quarantined entries and
+  // leaves the branch disabled.
+  void* pre_lazy_ptr = allocator_root->Alloc(32);
+  this->Quarantine(pre_lazy_ptr);
+  ASSERT_TRUE(branch->IsQuarantinedForTesting(pre_lazy_ptr));
+
+  QuarantineConfig lazy_config = this->GetConfig();
+  lazy_config.enable_quarantine = true;
+  lazy_config.activate_lazily = true;
+  branch->Configure(*root, lazy_config);
+
+  EXPECT_FALSE(branch->IsQuarantineEnabledForTesting());
+  EXPECT_TRUE(branch->IsPendingLazyActivationForTesting());
+  EXPECT_FALSE(branch->IsActive());
+  EXPECT_FALSE(branch->IsQuarantinedForTesting(pre_lazy_ptr));
+  EXPECT_EQ(0u, this->GetStats().count);
+
+  void* ptr_while_lazy = allocator_root->Alloc(32);
+  this->Quarantine(ptr_while_lazy);
+  EXPECT_FALSE(branch->IsQuarantinedForTesting(ptr_while_lazy));
+  EXPECT_EQ(0u, this->GetStats().count);
+
+  // Calling `Activate()` enables the branch and resumes quarantining.
+  branch->Activate();
+
+  EXPECT_TRUE(branch->IsQuarantineEnabledForTesting());
+  EXPECT_FALSE(branch->IsPendingLazyActivationForTesting());
+  EXPECT_TRUE(branch->IsActive());
+
+  void* ptr_after_activate = allocator_root->Alloc(32);
+  this->Quarantine(ptr_after_activate);
+  EXPECT_TRUE(branch->IsQuarantinedForTesting(ptr_after_activate));
+  EXPECT_EQ(1u, this->GetStats().count);
+
+  // Idempotent on repeat calls.
+  branch->Activate();
+  EXPECT_TRUE(branch->IsActive());
+}
+
+TYPED_TEST(CapacityLimitedSchedulerLoopQuarantineTest,
+           ActivateLazilyIgnoredOnNonThreadBoundBranch) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  PartitionRoot* allocator_root = this->GetPartitionRoot();
+
+  QuarantineConfig lazy_config = this->GetConfig();
+  lazy_config.enable_quarantine = true;
+  lazy_config.activate_lazily = true;
+  branch->Configure(*root, lazy_config);
+
+  EXPECT_TRUE(branch->IsQuarantineEnabledForTesting());
+  EXPECT_TRUE(branch->IsActive());
+
+  void* ptr = allocator_root->Alloc(32);
+  this->Quarantine(ptr);
+  EXPECT_TRUE(branch->IsQuarantinedForTesting(ptr));
+}
+
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
+           ActivateLazilyPreservesTaskControlOnActivate) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  PartitionRoot* allocator_root = this->GetPartitionRoot();
+
+  QuarantineConfig lazy_config = this->GetConfig();
+  lazy_config.enable_quarantine = true;
+  lazy_config.enable_task_controlled_purge = true;
+  lazy_config.pause_in_between_tasks = true;
+  lazy_config.activate_lazily = true;
+  branch->Configure(*root, lazy_config);
+
+  EXPECT_FALSE(branch->IsQuarantineEnabledForTesting());
+  EXPECT_TRUE(branch->IsPendingLazyActivationForTesting());
+  EXPECT_FALSE(branch->IsActive());
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  EXPECT_EQ(1, branch->PausedCountForTesting());
+
+  // Task boundaries keep the branch inactive while lazy, while tracking task
+  // state so mid-task `Activate()` takes effect immediately.
+  branch->OnTaskStart();
+  EXPECT_FALSE(branch->IsActive());
+  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
+  EXPECT_EQ(0, branch->PausedCountForTesting());
+  void* ptr_before_activate = allocator_root->Alloc(32);
+  this->Quarantine(ptr_before_activate);
+  EXPECT_FALSE(branch->IsQuarantinedForTesting(ptr_before_activate));
+
+  // Activating mid-task activates quarantine immediately for the running task
+  // and applies task-controlled purge/pause on `OnTaskFinish()`.
+  branch->Activate();
+
+  EXPECT_TRUE(branch->IsQuarantineEnabledForTesting());
+  EXPECT_FALSE(branch->IsPendingLazyActivationForTesting());
+  EXPECT_TRUE(branch->IsActive());
+  EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
+  EXPECT_EQ(0, branch->PausedCountForTesting());
+
+  void* ptr_after_activate = allocator_root->Alloc(32);
+  this->Quarantine(ptr_after_activate);
+  EXPECT_TRUE(branch->IsQuarantinedForTesting(ptr_after_activate));
+  EXPECT_EQ(1u, this->GetStats().count);
+
+  branch->OnTaskFinish();
+  EXPECT_FALSE(branch->IsQuarantinedForTesting(ptr_after_activate));
+  EXPECT_EQ(0u, this->GetStats().count);
+  EXPECT_FALSE(branch->IsActive());
+  EXPECT_EQ(1, branch->PausedCountForTesting());
+}
+
 }  // namespace
 
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
