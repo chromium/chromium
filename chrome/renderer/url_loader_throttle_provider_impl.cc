@@ -307,11 +307,6 @@ void URLLoaderThrottleProviderImpl::SetOnline(bool is_online) {
     extension_throttle_manager_->SetOnline(is_online);
   }
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-  if (auto* observer = chrome_content_renderer_client_->GetChromeObserver()) {
-    observer->SetOnline(is_online);
-  }
-#endif
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

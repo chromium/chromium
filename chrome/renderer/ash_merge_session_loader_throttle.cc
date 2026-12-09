@@ -8,16 +8,12 @@
 
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/renderer/chrome_render_thread_observer.h"
 #include "components/google/core/common/google_util.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
-
-BASE_FEATURE(kAshMergeSessionThrottleSkipOffline,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 namespace {
 bool ShouldDelayUrl(const GURL& url) {
@@ -72,11 +68,8 @@ bool AshMergeSessionLoaderThrottle::MaybeDeferForMergeSession(
     return false;
   }
 
-  // Mirror browser-side ash::merge_session_throttling_utils::ShouldDelayUrl():
-  // defer only while merge session is running and the renderer is online, so
-  // offline requests fail fast instead of stalling up to 20s.
-  return chromeos_listener_->MaybeRunWhenMergeSessionFinished(
-      std::move(resume_callback));
+  chromeos_listener_->RunWhenMergeSessionFinished(std::move(resume_callback));
+  return true;
 }
 
 void AshMergeSessionLoaderThrottle::WillStartRequest(

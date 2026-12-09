@@ -5,17 +5,11 @@
 #ifndef CHROME_RENDERER_ASH_MERGE_SESSION_LOADER_THROTTLE_H_
 #define CHROME_RENDERER_ASH_MERGE_SESSION_LOADER_THROTTLE_H_
 
-#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/renderer/chrome_render_thread_observer.h"
 #include "chrome/renderer/chromeos_delayed_callback_group.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
-
-// Skips renderer-side merge-session XHR/fetch throttling when offline
-// (mirroring browser-side
-// `ash::merge_session_throttling_utils::ShouldDelayUrl`).
-BASE_DECLARE_FEATURE(kAshMergeSessionThrottleSkipOffline);
 
 // This is used to throttle XHR resource requests on Chrome OS while the
 // merge session is running (or a timeout).
