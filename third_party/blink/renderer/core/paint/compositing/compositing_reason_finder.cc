@@ -639,7 +639,8 @@ bool CompositingReasonFinder::RequiresCompositingForRootScroller(
   // actually have scrolling since CC has these assumptions baked in for the
   // viewport. Because this is only needed for CC, we can skip it if
   // compositing is not enabled.
-  if (!object.GetFrame()->GetSettings()->GetAcceleratedCompositingEnabled()) {
+  auto* page = object.GetFrame()->GetPage();
+  if (!(page && page->DoesComposite())) {
     return false;
   }
 

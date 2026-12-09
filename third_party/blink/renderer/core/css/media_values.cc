@@ -393,7 +393,7 @@ bool MediaValues::CalculateResizable(LocalFrame* frame) {
 }
 
 bool MediaValues::CalculateThreeDEnabled(LocalFrame* frame) {
-  return frame->GetPage()->GetSettings().GetAcceleratedCompositingEnabled();
+  return frame->GetPage()->DoesComposite();
 }
 
 mojom::blink::PointerType MediaValues::CalculatePrimaryPointerType(

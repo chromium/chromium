@@ -1165,9 +1165,9 @@ bool HTMLCanvasElement::PaintsIntoCanvasBuffer() const {
   DCHECK(context_);
   if (!context_->IsComposited())
     return true;
-  auto* settings = GetDocument().GetSettings();
-  if (settings && settings->GetAcceleratedCompositingEnabled())
+  if (auto* page = GetDocument().GetPage(); page && page->DoesComposite()) {
     return false;
+  }
 
   return true;
 }
@@ -1698,9 +1698,9 @@ bool HTMLCanvasElement::ShouldAccelerate() const {
   // The following is necessary for handling the special case of canvases in
   // the dev tools overlay, which run in a process that supports accelerated
   // 2d canvas but in a special compositing context that does not.
-  auto* settings = GetDocument().GetSettings();
-  if (settings && !settings->GetAcceleratedCompositingEnabled())
+  if (auto* page = GetDocument().GetPage(); page && !page->DoesComposite()) {
     return false;
+  }
 
   if (context_ &&
       context_->CreationAttributes().will_read_frequently ==

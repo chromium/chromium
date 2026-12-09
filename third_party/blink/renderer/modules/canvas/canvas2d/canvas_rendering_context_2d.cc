@@ -86,6 +86,7 @@
 #include "third_party/blink/renderer/core/layout/layout_replaced.h"
 #include "third_party/blink/renderer/core/layout/layout_theme.h"
 #include "third_party/blink/renderer/core/layout/map_coordinates_flags.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
 #include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
@@ -222,8 +223,8 @@ bool CanvasRenderingContext2D::IsComposited() const {
   // The following case is necessary for handling the special case of canvases
   // in the dev tools overlay.
   const HTMLCanvasElement* const element = canvas();
-  auto* settings = element->GetDocument().GetSettings();
-  if (settings && !settings->GetAcceleratedCompositingEnabled()) {
+  if (auto* page = element->GetDocument().GetPage();
+      page && !page->DoesComposite()) {
     return false;
   }
   if (IsHibernating()) {

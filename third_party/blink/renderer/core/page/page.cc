@@ -411,8 +411,9 @@ bool Page::DoesComposite() const {
 }
 
 ScrollingCoordinator* Page::GetScrollingCoordinator() {
-  if (!scrolling_coordinator_ && settings_->GetAcceleratedCompositingEnabled())
+  if (!scrolling_coordinator_ && DoesComposite()) {
     scrolling_coordinator_ = MakeGarbageCollected<ScrollingCoordinator>(this);
+  }
 
   return scrolling_coordinator_.Get();
 }

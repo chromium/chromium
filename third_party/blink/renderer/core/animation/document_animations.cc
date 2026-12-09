@@ -382,9 +382,9 @@ void DocumentAnimations::PrepareAnimationsForSVGImageReset(
 
 void DocumentAnimations::DetachCompositorTimelines() {
   if (!Platform::Current()->IsThreadedAnimationEnabled() ||
-      !document_->GetSettings()->GetAcceleratedCompositingEnabled() ||
-      !document_->GetPage())
+      !document_->GetPage() || !document_->GetPage()->DoesComposite()) {
     return;
+  }
 
   for (auto& timeline : timelines_) {
     cc::AnimationTimeline* compositor_timeline = timeline->CompositorTimeline();
@@ -401,8 +401,7 @@ void DocumentAnimations::DetachCompositorTimelines() {
 
 void DocumentAnimations::DetachCompositorTriggers() {
   if (!Platform::Current()->IsThreadedAnimationEnabled() ||
-      !document_->GetSettings()->GetAcceleratedCompositingEnabled() ||
-      !document_->GetPage()) {
+      !document_->GetPage() || !document_->GetPage()->DoesComposite()) {
     return;
   }
 

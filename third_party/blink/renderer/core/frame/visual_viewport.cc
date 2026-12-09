@@ -761,8 +761,9 @@ void VisualViewport::CreateLayers() {
   if (scroll_layer_)
     return;
 
-  if (!GetPage().GetSettings().GetAcceleratedCompositingEnabled())
+  if (!GetPage().DoesComposite()) {
     return;
+  }
 
   DCHECK(!scrollbar_layer_horizontal_);
   DCHECK(!scrollbar_layer_vertical_);

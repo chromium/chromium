@@ -3298,9 +3298,10 @@ void Document::LayoutUpdated() {
 }
 
 void Document::AttachCompositorTimeline(cc::AnimationTimeline* timeline) const {
-  if (!Platform::Current()->IsThreadedAnimationEnabled() ||
-      !GetSettings()->GetAcceleratedCompositingEnabled())
+  if (!Platform::Current()->IsThreadedAnimationEnabled() || !GetPage() ||
+      !GetPage()->DoesComposite()) {
     return;
+  }
 
   if (cc::AnimationHost* host =
           GetPage()->GetChromeClient().GetCompositorAnimationHost(
