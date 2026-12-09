@@ -12,6 +12,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
+#import "base/time/time.h"
 #import "ios/chrome/browser/shared/public/commands/file_upload_panel_commands.h"
 #import "ios/chrome/browser/web/model/choose_file/fake_choose_file_controller.h"
 #import "ios/chrome/browser/web/model/choose_file/last_tap_location_tab_helper.h"
@@ -22,6 +23,19 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
+#import "url/origin.h"
+
+namespace {
+
+// Duration beyond the fresh-tap window used to configure a stale fallback tap.
+constexpr base::TimeDelta kStaleTapAge = base::Seconds(5);
+
+url::Origin DefaultMainFrameOrigin() {
+  return url::Origin::Create(GURL("https://example.com"));
+}
+
+}  // namespace
 
 // Test suite for ChooseFileTabHelper.
 class ChooseFileTabHelperTest : public PlatformTest {
@@ -38,6 +52,59 @@ class ChooseFileTabHelperTest : public PlatformTest {
   void SetLastTap(CGPoint point, base::TimeTicks time) {
     LastTapLocationTabHelper::FromWebState(web_state_.get())
         ->SetLastTapForTesting(point, time);
+  }
+
+  // Stores a ChooseFileEvent with `event_origin`/`event_is_main_frame` and a
+  // stale fallback tap, invokes RunOpenPanel for
+  // `panel_origin`/`panel_is_main_frame`, and verifies that the active event
+  // keeps or discards the stored metadata, uses the expected screen location,
+  // records the initiating frame attributes, and logs the match histogram
+  // according to `expected_match`.
+  void ExpectOpenPanelMatch(const url::Origin& event_origin,
+                            bool event_is_main_frame,
+                            const url::Origin& panel_origin,
+                            bool panel_is_main_frame,
+                            bool expected_match) API_AVAILABLE(ios(18.4)) {
+    const CGPoint fallback_tap = CGPointMake(120, 240);
+    const CGPoint event_location = CGPointMake(42, 42);
+    SetLastTap(fallback_tap, base::TimeTicks::Now() - kStaleTapAge);
+
+    WKOpenPanelParameters* parameters =
+        OCMClassMock([WKOpenPanelParameters class]);
+    OCMStub([parameters allowsMultipleSelection]).andReturn(NO);
+    OCMStub([parameters allowsDirectories]).andReturn(NO);
+
+    base::HistogramTester histogram_tester;
+    tab_helper_->SetLastChooseFileEvent(
+        ChooseFileEvent::Builder()
+            .SetWebState(web_state_.get())
+            .SetCapture(ChooseFileCaptureType::kUser)
+            .SetAcceptMimeTypes({"image/*"})
+            .SetScreenLocation(event_location)
+            .SetFrameOrigin(event_origin)
+            .SetIsMainFrame(event_is_main_frame)
+            .Build());
+    tab_helper_->RunOpenPanel(parameters, panel_origin, panel_is_main_frame,
+                              base::DoNothing());
+    ASSERT_TRUE(tab_helper_->IsChoosingFiles());
+    const ChooseFileEvent& active_event = tab_helper_->GetChooseFileEvent();
+    EXPECT_EQ(expected_match ? ChooseFileCaptureType::kUser
+                             : ChooseFileCaptureType::kNone,
+              active_event.capture);
+    EXPECT_EQ(expected_match ? std::vector<std::string>{"image/*"}
+                             : std::vector<std::string>{},
+              active_event.accept_mime_types);
+    EXPECT_TRUE(
+        CGPointEqualToPoint(expected_match ? event_location : fallback_tap,
+                            active_event.screen_location));
+    EXPECT_EQ(panel_is_main_frame, active_event.is_main_frame);
+    if (panel_origin.opaque()) {
+      EXPECT_TRUE(active_event.frame_origin.opaque());
+    } else {
+      EXPECT_TRUE(active_event.frame_origin.IsSameOriginWith(panel_origin));
+    }
+    histogram_tester.ExpectUniqueSample("IOS.Web.FileInput.EventMatched",
+                                        expected_match, 1);
   }
 
  protected:
@@ -240,7 +307,8 @@ TEST_F(ChooseFileTabHelperTest, PendingNavigationIgnoresChooseFileEvent) {
   if (@available(iOS 18.4, *)) {
     id parameters = [OCMockObject mockForClass:[WKOpenPanelParameters class]];
     __block bool completion_called = false;
-    tab_helper_->RunOpenPanel(parameters, /*frame=*/nil,
+    tab_helper_->RunOpenPanel(parameters, url::Origin(),
+                              /*is_main_frame=*/false,
                               base::BindOnce(^(NSArray<NSURL*>* result_urls) {
                                 completion_called = true;
                                 EXPECT_NSEQ(nil, result_urls);
@@ -289,6 +357,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel) {
                                 .SetAllowMultipleFiles(true)
                                 .SetOnlyAllowDirectory(false)
                                 .SetWebState(web_state_.get())
+                                .SetFrameOrigin(DefaultMainFrameOrigin())
+                                .SetIsMainFrame(true)
                                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
     EXPECT_TRUE(tab_helper_->HasLastChooseFileEvent());
@@ -305,7 +375,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel) {
     tab_helper_->SetFileUploadPanelHandler(handler);
     OCMExpect([handler showFileUploadPanel]);
 
-    tab_helper_->RunOpenPanel(parameters, /*frame=*/nil,
+    tab_helper_->RunOpenPanel(parameters, DefaultMainFrameOrigin(),
+                              /*is_main_frame=*/true,
                               base::BindOnce(^(NSArray<NSURL*>* result_urls) {
                                 completion_called = true;
                                 EXPECT_NSEQ(file_urls, result_urls);
@@ -332,7 +403,9 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanelHistograms) {
     id parameters = [OCMockObject mockForClass:[WKOpenPanelParameters class]];
     [[[parameters stub] andReturnValue:@YES] allowsMultipleSelection];
     [[[parameters stub] andReturnValue:@NO] allowsDirectories];
-    tab_helper_->RunOpenPanel(parameters, nil, base::DoNothing());
+    const url::Origin main_origin = DefaultMainFrameOrigin();
+    tab_helper_->RunOpenPanel(parameters, main_origin, /*is_main_frame=*/true,
+                              base::DoNothing());
     histogram_tester.ExpectUniqueSample("IOS.Web.FileInput.EventMatched", false,
                                         1);
     histogram_tester.ExpectTotalCount(
@@ -345,9 +418,12 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanelHistograms) {
                                 .SetAllowMultipleFiles(true)
                                 .SetOnlyAllowDirectory(false)
                                 .SetWebState(web_state_.get())
+                                .SetFrameOrigin(main_origin)
+                                .SetIsMainFrame(true)
                                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
-    tab_helper_->RunOpenPanel(parameters, nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, main_origin, /*is_main_frame=*/true,
+                              base::DoNothing());
     histogram_tester.ExpectBucketCount("IOS.Web.FileInput.EventMatched", true,
                                        1);
     histogram_tester.ExpectTotalCount(
@@ -360,9 +436,12 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanelHistograms) {
                 .SetAllowMultipleFiles(false)
                 .SetOnlyAllowDirectory(false)
                 .SetWebState(web_state_.get())
+                .SetFrameOrigin(main_origin)
+                .SetIsMainFrame(true)
                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
-    tab_helper_->RunOpenPanel(parameters, nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, main_origin, /*is_main_frame=*/true,
+                              base::DoNothing());
     histogram_tester.ExpectBucketCount("IOS.Web.FileInput.EventMatched", true,
                                        2);
     histogram_tester.ExpectUniqueSample(
@@ -375,9 +454,12 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanelHistograms) {
                 .SetAllowMultipleFiles(true)
                 .SetOnlyAllowDirectory(true)
                 .SetWebState(web_state_.get())
+                .SetFrameOrigin(main_origin)
+                .SetIsMainFrame(true)
                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
-    tab_helper_->RunOpenPanel(parameters, nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, main_origin, /*is_main_frame=*/true,
+                              base::DoNothing());
     histogram_tester.ExpectBucketCount("IOS.Web.FileInput.EventMatched", true,
                                        3);
     histogram_tester.ExpectTotalCount(
@@ -401,6 +483,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_TapAnchoring) {
                                 .SetOnlyAllowDirectory(false)
                                 .SetWebState(web_state_.get())
                                 .SetScreenLocation(CGPointMake(999, 999))
+                                .SetFrameOrigin(DefaultMainFrameOrigin())
+                                .SetIsMainFrame(true)
                                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
 
@@ -412,7 +496,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_TapAnchoring) {
     tab_helper_->SetFileUploadPanelHandler(handler);
     OCMExpect([handler showFileUploadPanel]);
 
-    tab_helper_->RunOpenPanel(parameters, /*frame=*/nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, DefaultMainFrameOrigin(),
+                              /*is_main_frame=*/true, base::DoNothing());
     EXPECT_OCMOCK_VERIFY(handler);
 
     // Verify that the coordinates were overridden to the native tap point.
@@ -428,7 +513,7 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallback) {
   if (@available(iOS 18.4, *)) {
     // Set up a stale native tap location at (150, 250) 5 seconds ago.
     CGPoint tap_location = CGPointMake(150, 250);
-    SetLastTap(tap_location, base::TimeTicks::Now() - base::Seconds(5));
+    SetLastTap(tap_location, base::TimeTicks::Now() - kStaleTapAge);
 
     // Request coordinates at (300, 400) in the event.
     CGPoint requested_location = CGPointMake(300, 400);
@@ -437,6 +522,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallback) {
                                 .SetOnlyAllowDirectory(false)
                                 .SetWebState(web_state_.get())
                                 .SetScreenLocation(requested_location)
+                                .SetFrameOrigin(DefaultMainFrameOrigin())
+                                .SetIsMainFrame(true)
                                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
 
@@ -448,7 +535,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallback) {
     tab_helper_->SetFileUploadPanelHandler(handler);
     OCMExpect([handler showFileUploadPanel]);
 
-    tab_helper_->RunOpenPanel(parameters, /*frame=*/nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, DefaultMainFrameOrigin(),
+                              /*is_main_frame=*/true, base::DoNothing());
     EXPECT_OCMOCK_VERIFY(handler);
 
     // Verify that the coordinates were NOT overridden, keeping the requested
@@ -465,7 +553,7 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallbackToDefault) {
   if (@available(iOS 18.4, *)) {
     // Set up a stale native tap location at (150, 250) 5 seconds ago.
     CGPoint tap_location = CGPointMake(150, 250);
-    SetLastTap(tap_location, base::TimeTicks::Now() - base::Seconds(5));
+    SetLastTap(tap_location, base::TimeTicks::Now() - kStaleTapAge);
 
     // Build an event with CGPointZero coordinates.
     ChooseFileEvent event = ChooseFileEvent::Builder()
@@ -473,6 +561,8 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallbackToDefault) {
                                 .SetOnlyAllowDirectory(false)
                                 .SetWebState(web_state_.get())
                                 .SetScreenLocation(CGPointZero)
+                                .SetFrameOrigin(DefaultMainFrameOrigin())
+                                .SetIsMainFrame(true)
                                 .Build();
     tab_helper_->SetLastChooseFileEvent(event);
 
@@ -484,13 +574,54 @@ TEST_F(ChooseFileTabHelperTest, RunOpenPanel_StaleTapFallbackToDefault) {
     tab_helper_->SetFileUploadPanelHandler(handler);
     OCMExpect([handler showFileUploadPanel]);
 
-    tab_helper_->RunOpenPanel(parameters, /*frame=*/nil, base::DoNothing());
+    tab_helper_->RunOpenPanel(parameters, DefaultMainFrameOrigin(),
+                              /*is_main_frame=*/true, base::DoNothing());
     EXPECT_OCMOCK_VERIFY(handler);
 
     // Verify that the coordinates fallback to the native tap point.
     ASSERT_TRUE(tab_helper_->IsChoosingFiles());
     EXPECT_TRUE(CGPointEqualToPoint(
         tap_location, tab_helper_->GetChooseFileEvent().screen_location));
+  }
+}
+
+// Tests that RunOpenPanel matches stored events against the initiating frame's
+// origin and main-frame flag, discarding mismatched or opaque frames while
+// preserving the fallback tap location.
+TEST_F(ChooseFileTabHelperTest, RunOpenPanel_MatchesFrameOriginAndMainFrame) {
+  if (@available(iOS 18.4, *)) {
+    const url::Origin main_origin = DefaultMainFrameOrigin();
+
+    // Cross-origin and same-origin subframes do not match main-frame panels.
+    ExpectOpenPanelMatch(url::Origin::Create(GURL("https://other.test")),
+                         /*event_is_main_frame=*/false, main_origin,
+                         /*panel_is_main_frame=*/true,
+                         /*expected_match=*/false);
+    ExpectOpenPanelMatch(main_origin, /*event_is_main_frame=*/false,
+                         main_origin, /*panel_is_main_frame=*/true,
+                         /*expected_match=*/false);
+
+    // Opaque origins fail closed even when the same opaque origin is reused.
+    const url::Origin opaque;
+    ExpectOpenPanelMatch(opaque, /*event_is_main_frame=*/true, opaque,
+                         /*panel_is_main_frame=*/true,
+                         /*expected_match=*/false);
+
+    // Matching origin/port succeeds (including explicit default port);
+    // mismatched port fails.
+    ExpectOpenPanelMatch(main_origin, /*event_is_main_frame=*/true,
+                         url::Origin::Create(GURL("https://example.com:443")),
+                         /*panel_is_main_frame=*/true,
+                         /*expected_match=*/true);
+    const url::Origin subframe =
+        url::Origin::Create(GURL("https://sub.example.com:8443"));
+    ExpectOpenPanelMatch(subframe, /*event_is_main_frame=*/false, subframe,
+                         /*panel_is_main_frame=*/false,
+                         /*expected_match=*/true);
+    ExpectOpenPanelMatch(
+        subframe, /*event_is_main_frame=*/false,
+        url::Origin::Create(GURL("https://sub.example.com:8444")),
+        /*panel_is_main_frame=*/false, /*expected_match=*/false);
   }
 }
 

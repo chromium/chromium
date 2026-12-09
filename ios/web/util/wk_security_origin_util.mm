@@ -38,9 +38,13 @@ url::Origin OriginWithWKSecurityOrigin(WKSecurityOrigin* origin) {
   if (!origin) {
     return url::Origin();
   }
+  const NSInteger origin_port = origin.port;
+  if (!base::IsValueInRangeForNumericType<uint16_t>(origin_port)) {
+    return url::Origin();
+  }
   std::string scheme = base::SysNSStringToUTF8(origin.protocol);
   std::string host = base::SysNSStringToUTF8(origin.host);
-  uint16_t port = base::checked_cast<uint16_t>(origin.port);
+  uint16_t port = static_cast<uint16_t>(origin_port);
   if (port == 0) {
     // WKSecurityOrigin.port is 0 if the effective port of this origin is the
     // default for its scheme.

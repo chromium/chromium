@@ -148,4 +148,18 @@ TEST_F(WKSecurityOriginUtilTest, OriginWithChromeProtocol) {
   EXPECT_EQ(0, origin.port());
 }
 
+// Tests calling OriginWithWKSecurityOrigin with out-of-range ports.
+TEST_F(WKSecurityOriginUtilTest, OriginWithOutOfRangePort) {
+  for (NSInteger invalid_port : {-1, 70000}) {
+    WKSecurityOriginStub* wk_origin = [[WKSecurityOriginStub alloc] init];
+    wk_origin.protocol = @"https";
+    wk_origin.host = @"chromium.org";
+    wk_origin.port = invalid_port;
+
+    url::Origin origin(
+        OriginWithWKSecurityOrigin(static_cast<WKSecurityOrigin*>(wk_origin)));
+    EXPECT_TRUE(origin.opaque());
+  }
+}
+
 }  // namespace web

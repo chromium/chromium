@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/web/model/choose_file/last_tap_location_tab_helper.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
+#import "url/origin.h"
 
 ChooseFileTabHelper::ChooseFileTabHelper(web::WebState* web_state)
     : file_urls_ready_for_selection_([NSMutableDictionary dictionary]),
@@ -84,7 +85,8 @@ void ChooseFileTabHelper::SetFileUploadPanelHandler(
 
 void ChooseFileTabHelper::RunOpenPanel(
     WKOpenPanelParameters* parameters,
-    WKFrameInfo* frame,
+    const url::Origin& frame_origin,
+    bool is_main_frame,
     base::OnceCallback<void(NSArray<NSURL*>*)> completion)
     API_AVAILABLE(ios(18.4)) {
   web::WebState* web_state = observation_.GetSource();
@@ -99,6 +101,14 @@ void ChooseFileTabHelper::RunOpenPanel(
 
   std::optional<ChooseFileEvent> last_choose_file_event =
       ResetLastChooseFileEvent();
+  if (last_choose_file_event.has_value() &&
+      (last_choose_file_event->is_main_frame != is_main_frame ||
+       frame_origin.opaque() ||
+       !last_choose_file_event->frame_origin.IsSameOriginWith(frame_origin))) {
+    // Discard events that do not match the initiating frame so metadata from
+    // another frame is not reused for this open panel.
+    last_choose_file_event.reset();
+  }
   base::UmaHistogramBoolean("IOS.Web.FileInput.EventMatched",
                             last_choose_file_event.has_value());
 
@@ -144,6 +154,9 @@ void ChooseFileTabHelper::RunOpenPanel(
             .SetWebState(observation_.GetSource())
             .SetAllowMultipleFiles(parameters.allowsMultipleSelection)
             .SetOnlyAllowDirectory(parameters.allowsDirectories)
+            .SetScreenLocation(last_tap_point)
+            .SetFrameOrigin(frame_origin)
+            .SetIsMainFrame(is_main_frame)
             .Build();
   }
 

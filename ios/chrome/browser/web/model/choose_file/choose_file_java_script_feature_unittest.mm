@@ -588,7 +588,11 @@ class ChooseFileJavaScriptFeatureMessageTest : public PlatformTest {
     ChooseFileTabHelper::CreateForWebState(web_state_.get());
   }
 
-  std::optional<ChooseFileEvent> SendMessage(NSDictionary* overrides) {
+  std::optional<ChooseFileEvent> SendMessage(
+      NSDictionary* overrides,
+      bool is_main_frame = true,
+      const url::Origin& origin =
+          url::Origin::Create(GURL("https://example.com"))) {
     NSMutableDictionary* body = [@{
       @"acceptType" : @0,
       @"hasMultiple" : @NO,
@@ -597,10 +601,9 @@ class ChooseFileJavaScriptFeatureMessageTest : public PlatformTest {
       @"capture" : @0,
     } mutableCopy];
     [body addEntriesFromDictionary:overrides];
-    const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
     web::ScriptMessage message(web::ScriptMessageValue(body),
-                               /*is_user_interacting=*/true,
-                               /*is_main_frame=*/true, origin.GetURL(), origin);
+                               /*is_user_interacting=*/true, is_main_frame,
+                               origin.GetURL(), origin);
     feature_.ScriptMessageReceived(web_state_.get(), message);
     return ChooseFileTabHelper::FromWebState(web_state_.get())
         ->ResetLastChooseFileEvent();
@@ -675,4 +678,24 @@ TEST_F(ChooseFileJavaScriptFeatureMessageTest,
   expect_location(mouse_valid, CGPointZero);
   web_state_->SetWebViewProxy(nil);
   expect_location(mouse_valid, CGPointZero);
+}
+
+// Verifies that ScriptMessageReceived records sender frame origin and
+// main-frame state on ChooseFileEvent.
+TEST_F(ChooseFileJavaScriptFeatureMessageTest, RecordsFrameOriginAndMainFrame) {
+  const struct {
+    bool is_main_frame;
+    const char* url;
+  } cases[] = {
+      {true, "https://example.com"},
+      {false, "https://iframe.example.test:8443"},
+  };
+  for (const auto& test_case : cases) {
+    const url::Origin origin = url::Origin::Create(GURL(test_case.url));
+    std::optional<ChooseFileEvent> event =
+        SendMessage(@{}, test_case.is_main_frame, origin);
+    ASSERT_TRUE(event.has_value());
+    EXPECT_EQ(test_case.is_main_frame, event->is_main_frame);
+    EXPECT_TRUE(event->frame_origin.IsSameOriginWith(origin));
+  }
 }

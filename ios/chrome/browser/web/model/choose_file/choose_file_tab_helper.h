@@ -15,7 +15,10 @@
 class ChooseFileController;
 @protocol FileUploadPanelCommands;
 @class WKOpenPanelParameters;
-@class WKFrameInfo;
+
+namespace url {
+class Origin;
+}
 
 class ChooseFileTabHelper : public web::WebStateUserData<ChooseFileTabHelper>,
                             public web::WebStateObserver,
@@ -59,9 +62,10 @@ class ChooseFileTabHelper : public web::WebStateUserData<ChooseFileTabHelper>,
       id<FileUploadPanelCommands> file_upload_panel_handler);
   // Displays a file upload panel and calls `completion` with file URLs selected
   // by the user. `parameters` describe the file upload control which initiated
-  // the call from `frame`.
+  // the call from the frame identified by `frame_origin` and `is_main_frame`.
   void RunOpenPanel(WKOpenPanelParameters* parameters,
-                    WKFrameInfo* frame,
+                    const url::Origin& frame_origin,
+                    bool is_main_frame,
                     base::OnceCallback<void(NSArray<NSURL*>*)> completion)
       API_AVAILABLE(ios(18.4));
 

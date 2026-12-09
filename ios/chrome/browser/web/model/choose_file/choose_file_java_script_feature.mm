@@ -248,6 +248,8 @@ void ChooseFileJavaScriptFeature::ScriptMessageReceived(
           .SetWebState(web_state)
           .SetScreenLocation(screen_location)
           .SetCapture(static_cast<ChooseFileCaptureType>(capture_int))
+          .SetFrameOrigin(message.security_origin())
+          .SetIsMainFrame(message.is_main_frame())
           .Build();
   ChooseFileTabHelper* tab_helper =
       ChooseFileTabHelper::FromWebState(web_state);

@@ -21,6 +21,7 @@ source_set("choose_file") {
     "choose_file_util.h",
     "choose_file_util.mm",
   ]
+  public_deps = [ "//url" ]
   deps = [
     ":choose_file_file_utils",
     ":choose_file_js",

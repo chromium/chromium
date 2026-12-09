@@ -13,6 +13,7 @@
 #import "base/memory/weak_ptr.h"
 #import "base/time/time.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_util.h"
+#import "url/origin.h"
 
 namespace web {
 class WebState;
@@ -35,6 +36,8 @@ struct ChooseFileEvent {
     Builder& SetScreenLocation(CGPoint value);
     Builder& SetTime(base::Time value);
     Builder& SetCapture(ChooseFileCaptureType value);
+    Builder& SetFrameOrigin(url::Origin value);
+    Builder& SetIsMainFrame(bool value);
 
     ChooseFileEvent Build();
 
@@ -48,6 +51,8 @@ struct ChooseFileEvent {
     CGPoint screen_location_{};
     base::Time time_ = base::Time::Now();
     ChooseFileCaptureType capture_ = ChooseFileCaptureType::kNone;
+    url::Origin frame_origin_;
+    bool is_main_frame_ = false;
   };
 
   ChooseFileEvent(const ChooseFileEvent& event);
@@ -74,6 +79,10 @@ struct ChooseFileEvent {
   base::Time time;
   // The capture setting of the input.
   ChooseFileCaptureType capture;
+  // The security origin of the frame that triggered this event.
+  url::Origin frame_origin;
+  // Whether the frame that triggered this event is the main frame.
+  bool is_main_frame;
 
  private:
   ChooseFileEvent(bool allow_multiple_files,
@@ -84,7 +93,9 @@ struct ChooseFileEvent {
                   web::WebState* web_state,
                   CGPoint screen_location,
                   base::Time time,
-                  ChooseFileCaptureType capture);
+                  ChooseFileCaptureType capture,
+                  url::Origin frame_origin,
+                  bool is_main_frame);
 };
 
 #endif  // IOS_CHROME_BROWSER_WEB_MODEL_CHOOSE_FILE_CHOOSE_FILE_EVENT_H_

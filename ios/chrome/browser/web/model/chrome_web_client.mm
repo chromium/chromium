@@ -684,12 +684,14 @@ bool ChromeWebClient::CanRunOpenPanel(web::WebState* source) const
 void ChromeWebClient::RunOpenPanel(
     web::WebState* source,
     WKOpenPanelParameters* parameters,
-    WKFrameInfo* frame,
+    const url::Origin& frame_origin,
+    bool is_main_frame,
     base::OnceCallback<void(NSArray<NSURL*>*)> completion) const
     API_AVAILABLE(ios(18.4)) {
   ChooseFileTabHelper* tab_helper = ChooseFileTabHelper::FromWebState(source);
   CHECK(tab_helper);
-  tab_helper->RunOpenPanel(parameters, frame, std::move(completion));
+  tab_helper->RunOpenPanel(parameters, frame_origin, is_main_frame,
+                           std::move(completion));
 }
 
 web::JSErrorReportLoggingLevel ChromeWebClient::GetJSErrorReportLoggingLevel(
