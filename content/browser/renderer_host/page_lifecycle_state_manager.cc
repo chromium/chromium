@@ -298,7 +298,18 @@ void PageLifecycleStateManager::OnPageLifecycleStateChanged(
   // an acknowledgement from the renderer that these handlers have run, call
   // |MaybeEvictFromBackForwardCache| in case we need to start taking these
   // features into account.
+  //
+  // MaybeEvictFromBackForwardCache() and EnforceBackForwardCacheSizeLimit() can
+  // synchronously destroy `this` (e.g. by cancelling a navigation and
+  // discarding a speculative RenderFrameHost that holds the last reference to
+  // `render_view_host_impl_`), even though BFCache eviction itself normally
+  // destroys entries asynchronously, so check `weak_self` after each.
+  base::WeakPtr<PageLifecycleStateManager> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
   render_view_host_impl_->MaybeEvictFromBackForwardCache();
+  if (!weak_self) {
+    return;
+  }
 
   // A page that has not yet received an acknowledgement from renderer is not
   // counted against the cache size limit because it might still be ineligible
@@ -307,6 +318,9 @@ void PageLifecycleStateManager::OnPageLifecycleStateChanged(
   // is eligible for caching and we should reconsider the cache size limits
   // again.
   render_view_host_impl_->EnforceBackForwardCacheSizeLimit();
+  if (!weak_self) {
+    return;
+  }
 
   if (last_acknowledged_state_->is_in_back_forward_cache) {
     back_forward_cache_timeout_monitor_.Stop();
@@ -331,7 +345,7 @@ void PageLifecycleStateManager::OnBackForwardCacheTimeout() {
   // confident it won't be triggered.
   DCHECK(!last_acknowledged_state_->is_in_back_forward_cache);
   render_view_host_impl_->OnBackForwardCacheTimeout();
-  back_forward_cache_timeout_monitor_.Stop();
+  // Do not touch `this` after this call: it can synchronously destroy `this`.
 }
 
 void PageLifecycleStateManager::SetDelegateForTesting(
