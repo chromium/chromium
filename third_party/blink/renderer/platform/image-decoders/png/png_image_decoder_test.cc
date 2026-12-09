@@ -9,7 +9,6 @@
 #include <array>
 #include <memory>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/numerics/byte_conversions.h"
@@ -458,7 +457,7 @@ TEST(AnimatedPNGTests, ActlErrors) {
 
   // Store the acTL for more tests.
   char ac_tl[kAcTLSize];
-  UNSAFE_TODO(memcpy(ac_tl, data.data() + kOffsetActl, kAcTLSize));
+  base::span(ac_tl).copy_from(base::span(data).subspan(kOffsetActl, kAcTLSize));
 
   // Insert an extra acTL at a couple of different offsets.
   // Prior to the IDAT, this should result in a static image. After, this
@@ -588,7 +587,8 @@ TEST(AnimatedPNGTests, FrameOverflowX) {
       SharedBuffer::Create(base::span(data).first(kFctlOffset));
   const size_t kFctlSize = 38u;
   uint8_t fctl[kFctlSize];
-  UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
+  base::span(fctl).copy_from(
+      base::as_byte_span(data).subspan(kFctlOffset, kFctlSize));
 
   // Set the x_offset to a value that will overflow
   WriteUint32(4294967295, base::span(fctl).subspan<20, 4>());
@@ -622,7 +622,8 @@ TEST(AnimatedPNGTests, FrameOverflowY) {
       SharedBuffer::Create(base::span(data).first(kFctlOffset));
   const size_t kFctlSize = 38u;
   uint8_t fctl[kFctlSize];
-  UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
+  base::span(fctl).copy_from(
+      base::as_byte_span(data).subspan(kFctlOffset, kFctlSize));
 
   // Set the y_offset to a value that will overflow
   WriteUint32(4294967295, base::span(fctl).subspan<24, 4>());
@@ -655,7 +656,8 @@ TEST(AnimatedPNGTests, IdatSizeMismatch) {
       SharedBuffer::Create(base::span(data).first(kFctlOffset));
   const size_t kFctlSize = 38u;
   uint8_t fctl[kFctlSize];
-  UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
+  base::span(fctl).copy_from(
+      base::as_byte_span(data).subspan(kFctlOffset, kFctlSize));
   // Set the height to a smaller value, so it does not fill the image.
   WriteUint32(3, base::span(fctl).subspan<16, 4>());
   // Correct the crc
@@ -728,7 +730,8 @@ TEST(AnimatedPNGTests, VerifyFrameOutsideImageSizeFails) {
       SharedBuffer::Create(base::span(data).first(kOffsetThirdFctl));
   const size_t kFctlSize = 38u;
   uint8_t fctl[kFctlSize];
-  UNSAFE_TODO(memcpy(fctl, data.data() + kOffsetThirdFctl, kFctlSize));
+  base::span(fctl).copy_from(
+      base::as_byte_span(data).subspan(kOffsetThirdFctl, kFctlSize));
   // Modify offset and crc.
   WriteUint32(4, base::span(fctl).subspan<20, 4>());
   WriteUint32(4, base::span(fctl).subspan<24, 4>());
@@ -953,8 +956,8 @@ TEST(AnimatedPNGTests, MixedDataChunks) {
   const size_t kFcTLSize = 38u;
   const size_t kFdATSize = 31u;
   uint8_t fdat[kFdATSize];
-  UNSAFE_TODO(
-      memcpy(fdat, full_data.data() + kPostIDAT + kFcTLSize, kFdATSize));
+  base::span(fdat).copy_from(
+      base::as_byte_span(full_data).subspan(kPostIDAT + kFcTLSize, kFdATSize));
   // Modify the sequence number
   WriteUint32(1u, base::span(fdat).subspan<8, 4>());
   data->Append(fdat);
@@ -1134,7 +1137,8 @@ TEST(AnimatedPNGTests, SubsetFromIHDR) {
 
   const size_t kFcTLSize = 38u;
   uint8_t fc_tl[kFcTLSize];
-  UNSAFE_TODO(memcpy(fc_tl, original_data.data() + kFcTLOffset, kFcTLSize));
+  base::span(fc_tl).copy_from(
+      base::as_byte_span(original_data).subspan(kFcTLOffset, kFcTLSize));
   // Modify to have a subset frame (yOffset 1, height 34 out of 35).
   WriteUint32(34, base::span(fc_tl).subspan<16, 4>());
   WriteUint32(1, base::span(fc_tl).subspan<24, 4>());
