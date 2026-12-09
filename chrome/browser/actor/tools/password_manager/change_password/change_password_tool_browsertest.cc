@@ -11,13 +11,16 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
+#include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool_request.h"
 #include "chrome/browser/actor/tools/sensitive_data_taint.h"
@@ -34,6 +37,11 @@
 #include "components/actor/core/shared_types.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/origin_gating/core/client_tool.h"
+#include "components/origin_gating/core/origin_gating_checker.h"
+#include "components/origin_gating/core/task_policy_config.h"
+#include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/core/browser/password_change/mock_password_change_credentials_provider.h"
 #include "components/password_manager/core/browser/password_manager_switches.h"
 #include "components/password_manager/core/browser/password_string.h"
@@ -41,12 +49,14 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/base/schemeful_site.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 namespace {
@@ -58,6 +68,40 @@ using ::testing::Return;
 
 constexpr char kDefaultOldPassword[] = "provider_current_password";
 constexpr char kDefaultNewPassword[] = "provider_new_password";
+
+origin_gating::TaskPolicyConfig MakeTaskPolicyConfig(
+    origin_gating::TaskPolicyConfig::Location location) {
+  origin_gating::TaskPolicyConfig::LocationRules rules;
+  rules.emplace(std::move(location),
+                origin_gating::TaskPolicyConfig::Rule(
+                    /*navigation_sources=*/{},
+                    {origin_gating::TaskPolicyConfig::Rule::Resource::kSession},
+                    GetAllActorTools()));
+  return origin_gating::TaskPolicyConfig(
+      std::move(rules),
+      origin_gating::ClientTool(
+          optimization_guide::proto::RuleMetadata::CAPABILITY_NAVIGATE));
+}
+
+std::optional<DomNode> GetDomNodeInSubframe(
+    content::RenderFrameHost& main_frame,
+    content::RenderFrameHost& iframe,
+    std::string_view iframe_selector,
+    std::string_view selector) {
+  if (iframe.IsCrossProcessSubframe()) {
+    return GetDomNodeOnPage(iframe, selector);
+  }
+  std::optional<int> node_id = content::GetDOMNodeIdFromLocalSubframe(
+      main_frame, iframe_selector, selector);
+  std::optional<std::string> doc_id =
+      optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
+          iframe.GetGlobalFrameToken());
+  if (!node_id || !doc_id) {
+    return std::nullopt;
+  }
+  return DomNode{.node_id = *node_id,
+                 .document_identifier = std::move(*doc_id)};
+}
 
 class ChangePasswordToolBrowserTest : public ActorToolsTest {
  public:
@@ -86,6 +130,20 @@ class ChangePasswordToolBrowserTest : public ActorToolsTest {
     ON_CALL(*mock_password_change_service_,
             GetCredentialsProviderForActorSurface(_))
         .WillByDefault(Return(&credentials_provider_));
+    SetUpTaskPolicyConfig();
+  }
+
+  virtual void SetUpTaskPolicyConfig() {
+    AssignTaskPolicyConfig(
+        MakeTaskPolicyConfig(origin_gating::TaskPolicyConfig::Location(
+            net::SchemefulSite(GURL("https://example.com")))));
+  }
+
+  void AssignTaskPolicyConfig(origin_gating::TaskPolicyConfig config) {
+    origin_gating::TaskPolicyConfigSlot& slot =
+        execution_engine().GetOriginGatingChecker().task_policy_config_slot();
+    CHECK(!slot.has_value());
+    slot.Assign(std::move(config));
   }
 
   void TearDownOnMainThread() override {
@@ -863,6 +921,128 @@ IN_PROC_BROWSER_TEST_F(
             EvalJs(main_frame(),
                    "document.getElementById('confirm_password').value"));
   EXPECT_EQ("", EvalJs(main_frame(), "getStableEventLog()"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
+                       Invoke_SameSiteSubframeCoveredByContainer_Succeeds) {
+  const GURL main_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/simple_iframe.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_url));
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "accounts.example.com", "/actor/change_password.html");
+  ASSERT_TRUE(
+      content::NavigateIframeToURL(web_contents(), "iframe", iframe_url));
+  GetPageApc();
+
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_NE(iframe, nullptr);
+  std::optional<DomNode> new_password_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+  ASSERT_TRUE(new_password_node);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          /*confirm_button=*/std::nullopt);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_EQ(kDefaultNewPassword,
+            EvalJs(iframe, "document.getElementById('new_password').value"));
+}
+
+class ChangePasswordToolCustomContainerBrowserTest
+    : public ChangePasswordToolBrowserTest {
+ public:
+  void SetUpTaskPolicyConfig() override {}
+};
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolCustomContainerBrowserTest,
+                       Invoke_NoContainer_Blocked) {
+  EXPECT_CALL(*mock_password_change_service(),
+              GetCredentialsProviderForActorSurface(_))
+      .Times(0);
+
+  ASSERT_TRUE(NavigateAndCaptureApc());
+
+  std::optional<DomNode> current_password_node =
+      GetDomNodeOnPage(*main_frame(), "#current_password");
+  std::optional<DomNode> new_password_node =
+      GetDomNodeOnPage(*main_frame(), "#new_password");
+  std::optional<DomNode> confirm_button_node =
+      GetDomNodeOnPage(*main_frame(), "#submit");
+  ASSERT_TRUE(current_password_node);
+  ASSERT_TRUE(new_password_node);
+  ASSERT_TRUE(confirm_button_node);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          PageTarget(*current_password_node), PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          PageTarget(*confirm_button_node));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kUrlBlocked);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_EQ(result.Get()[0].tool_result.deprecated_action_result()->message,
+            "Target frame or origin is not covered by the task policy.");
+  EXPECT_EQ("", EvalJs(main_frame(),
+                       "document.getElementById('current_password').value"));
+  EXPECT_EQ("", EvalJs(main_frame(),
+                       "document.getElementById('new_password').value"));
+  EXPECT_EQ("", EvalJs(main_frame(), "getStableEventLog()"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolCustomContainerBrowserTest,
+                       Invoke_SubframeNotCoveredByContainer_Blocked) {
+  EXPECT_CALL(*mock_password_change_service(),
+              GetCredentialsProviderForActorSurface(_))
+      .Times(0);
+
+  const GURL main_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/simple_iframe.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_url));
+  // Assign a container covering only the exact main-frame origin so main-frame
+  // gating passes while the same-site subdomain iframe is outside the
+  // container.
+  AssignTaskPolicyConfig(
+      MakeTaskPolicyConfig(origin_gating::TaskPolicyConfig::Location(
+          main_frame()->GetLastCommittedOrigin())));
+
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "accounts.example.com", "/actor/change_password.html");
+  ASSERT_TRUE(
+      content::NavigateIframeToURL(web_contents(), "iframe", iframe_url));
+  GetPageApc();
+
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_NE(iframe, nullptr);
+  std::optional<DomNode> new_password_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+  ASSERT_TRUE(new_password_node);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          /*confirm_button=*/std::nullopt);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kUrlBlocked);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_EQ(result.Get()[0].tool_result.deprecated_action_result()->message,
+            "Target frame or origin is not covered by the task policy.");
+  EXPECT_EQ("",
+            EvalJs(iframe, "document.getElementById('new_password').value"));
 }
 
 }  // namespace

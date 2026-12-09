@@ -13,6 +13,10 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/types/expected.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_proto_conversion.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
@@ -21,18 +25,27 @@
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_util.h"
 #include "components/actor/core/shared_types.h"
+#include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom-shared.h"
 #include "components/autofill/content/browser/renderer_forms_from_browser_form.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/origin_gating/core/client_tool.h"
+#include "components/origin_gating/core/origin_gating_checker.h"
+#include "components/origin_gating/core/task_policy_config.h"
+#include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/core/browser/password_change/change_password_filling_helper.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
+#include "url/origin.h"
 
 namespace actor {
 
@@ -53,6 +66,42 @@ mojom::ActionResultPtr ToErrorResult(
   CHECK(!result.IsOk());
   return MakeResult(result.code, result.requires_page_stabilization,
                     result.message);
+}
+
+// Verifies that both `target_origin` and `main_frame_origin` are authorized for
+// `CAPABILITY_CHANGE_PASSWORD` by the task's container policy. Fails closed on
+// opaque origins (even when `disable-actor-safety-checks` is set) and when
+// the task or its `TaskPolicyConfig` is missing. Intermediate ancestor frames
+// between the target and primary main frame are validated separately by
+// `actor_login::IsValidFrameAndOriginToFill()` via
+// `ChangePasswordFillingHelper::ValidateDriverAndTargetFields()`.
+bool AreFrameOriginsAllowedByContainer(Profile& profile,
+                                       TaskId task_id,
+                                       const url::Origin& target_origin,
+                                       const url::Origin& main_frame_origin) {
+  if (target_origin.opaque() || main_frame_origin.opaque()) {
+    return false;
+  }
+  if (IsActorSafetyCheckDisabled()) {
+    return true;
+  }
+  ActorKeyedService* actor_service = ActorKeyedService::Get(&profile);
+  ActorTask* task = actor_service ? actor_service->GetTask(task_id) : nullptr;
+  if (!task) {
+    return false;
+  }
+  const origin_gating::TaskPolicyConfigSlot& config_slot =
+      task->GetExecutionEngine()
+          .GetOriginGatingChecker()
+          .task_policy_config_slot();
+  if (!config_slot.has_value()) {
+    return false;
+  }
+  const origin_gating::ClientTool tool(
+      optimization_guide::proto::RuleMetadata::CAPABILITY_CHANGE_PASSWORD);
+  return config_slot.value().IsActuationAllowed(target_origin, tool) &&
+         (target_origin.IsSameOriginWith(main_frame_origin) ||
+          config_slot.value().IsActuationAllowed(main_frame_origin, tool));
 }
 
 }  // namespace
@@ -161,10 +210,19 @@ mojom::ActionResultPtr ChangePasswordTool::TimeOfUseValidation(
         /*requires_page_stabilization=*/false,
         "Target frame or password manager driver is unavailable.");
   }
+  const url::Origin& main_frame_origin =
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  if (!AreFrameOriginsAllowedByContainer(
+          tool_delegate().GetProfile(), task_id(),
+          rfh->GetLastCommittedOrigin(), main_frame_origin)) {
+    return MakeResult(
+        mojom::ActionResultCode::kUrlBlocked,
+        /*requires_page_stabilization=*/false,
+        "Target frame or origin is not covered by the task policy.");
+  }
+
   password_manager::ChangePasswordActionResult validation_result =
-      filling_helper_.ValidateDriverAndTargetFields(
-          *driver,
-          web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+      filling_helper_.ValidateDriverAndTargetFields(*driver, main_frame_origin);
   if (!validation_result.IsOk()) {
     return ToErrorResult(validation_result);
   }
