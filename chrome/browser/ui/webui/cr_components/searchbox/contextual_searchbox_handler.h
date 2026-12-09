@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
@@ -32,6 +33,7 @@
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/footprints/public/drive_disclaimer_controller.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/contextual_tasks/public/contextual_task_context.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
@@ -50,9 +52,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
+#include "third_party/jni_zero/jni_zero.h"
+#else
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_result_handler.mojom.h"
-#include "components/contextual_search/footprints/public/drive_disclaimer_controller.h"
 #endif
 
 class BrowserWindowInterface;
@@ -629,30 +632,49 @@ class ContextualSearchboxHandler
   // Gets the `ActiveTaskContextProvider` to update tab underlines.
   contextual_tasks::ActiveTaskContextProvider* GetActiveTaskContextProvider();
 
-
   // Cleans up the drive picker controller and result handler receiver.
   // Declared virtual to allow subclasses (such as OmniboxEverywhereHandler) to
   // hook into the cleanup lifetime and coordinate widget focus/dismissal state.
   virtual void CleanupDrivePicker();
 
-#if !BUILDFLAG(IS_ANDROID)
+  // Updates `input_state_model_` with platform-specific Drive picker
+  // availability.
+  void UpdateDrivePickerAvailability();
+
+#if BUILDFLAG(IS_ANDROID)
+  // Callback invoked when the user finishes picking files in the Android Drive
+  // picker.
+  void OnDriveFilesPicked(const jni_zero::JavaRef<jobject>& j_files);
+  // Registers picked Drive files for upload and replies to the WebUI callback.
+  void ProcessPickedDriveFiles(
+      const std::vector<
+          contextual_search::ContextualSearchSessionHandle::DriveUploadParams>&
+          files);
+  void CancelAndroidDrivePicker();
+#else
   // Returns true if the user is signed in to the primary account with a valid
   // refresh token that is not in a persistent error state.
   bool IsSignedInWithValidCredentials() const;
   void OnDrivePickerDisconnected();
+#endif  // BUILDFLAG(IS_ANDROID)
   void UpdateDriveConsentPref(
       drive_picker::DriveDisclaimerController::DisclaimerStatus status);
+  // Starts the Drive picker flow (or bails out if restricted/unavailable).
   void ShowDrivePicker(
       drive_picker::DriveDisclaimerController::DisclaimerStatus status);
   drive_picker::DriveDisclaimerController* GetDriveDisclaimerController();
 
+  std::unique_ptr<drive_picker::DriveDisclaimerController>
+      drive_disclaimer_controller_;
+
+#if BUILDFLAG(IS_ANDROID)
+  // The Java `DrivePickerBridge` while the Android Drive picker flow is open.
+  jni_zero::ScopedJavaGlobalRef<jobject> drive_picker_bridge_;
+#else
   mojo::Receiver<drive_picker_host::mojom::DrivePickerResultHandler>
       drive_picker_result_handler_receiver_{this};
 
   std::unique_ptr<DrivePickerHostController> drive_picker_controller_;
-
-  std::unique_ptr<drive_picker::DriveDisclaimerController>
-      drive_disclaimer_controller_;
 
   // Keeps the AIM popup open while the Google Drive picker is active.
   std::unique_ptr<OmniboxPopupDeactivationBlocker>
@@ -662,8 +684,7 @@ class ContextualSearchboxHandler
   std::unique_ptr<ComposeboxDriveSignInPromoController>
       composebox_drive_signin_promo_controller_;
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_ANDROID)
 
   std::unique_ptr<ContextualSearchboxScreenshareController>
       screenshare_controller_;

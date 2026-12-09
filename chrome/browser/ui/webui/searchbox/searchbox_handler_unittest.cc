@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -48,6 +50,8 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/contextual_search/contextual_search_service.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/contextual_search/footprints/public/drive_disclaimer_controller.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/omnibox/browser/actions/tab_switch_action.h"
@@ -144,6 +148,14 @@ class RealboxHandlerPublic : public RealboxHandler {
   using SearchboxHandler::omnibox_controller;
   using SearchboxHandler::OpenMatch;
   using SearchboxHandler::SetAutocompleteControllerForTesting;
+#if BUILDFLAG(IS_ANDROID)
+  using ContextualSearchboxHandler::drive_upload_click_callback_;
+  using ContextualSearchboxHandler::GetValidInputState;
+  using ContextualSearchboxHandler::input_state_model_;
+  using ContextualSearchboxHandler::ProcessPickedDriveFiles;
+  using ContextualSearchboxHandler::ShowDrivePicker;
+  using ContextualSearchboxHandler::UpdateDrivePickerAvailability;
+#endif
 };
 
 class LensSearchboxHandlerPublic : public LensSearchboxHandler {
@@ -994,6 +1006,124 @@ TEST_F(RealboxHandlerTest, OnDriveUploadClicked) {
   auto response = future.Take();
   EXPECT_TRUE(response);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+struct AndroidDriveTestContext {
+  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+      session_handle;
+  raw_ptr<testing::NiceMock<
+      contextual_search::MockContextualSearchContextController>>
+      controller;
+  testing::NiceMock<MockSearchboxPage> page;
+  std::unique_ptr<RealboxHandlerPublic> handler;
+};
+
+std::unique_ptr<AndroidDriveTestContext> CreateAndroidDriveTestContext(
+    Profile* profile,
+    content::WebContents* web_contents) {
+  auto ctx = std::make_unique<AndroidDriveTestContext>();
+  auto mock_controller = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchContextController>>();
+  ctx->controller = mock_controller.get();
+  ctx->session_handle =
+      ContextualSearchServiceFactory::GetForProfile(profile)
+          ->CreateSessionForTesting(std::move(mock_controller),
+                                    /*metrics_recorder=*/nullptr);
+  ctx->handler = std::make_unique<RealboxHandlerPublic>(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      ctx->page.BindAndGetRemote(), profile, web_contents,
+      base::BindLambdaForTesting(
+          [session = ctx->session_handle.get()]() { return session; }));
+  ctx->handler->GetValidInputState();
+  return ctx;
+}
+}  // namespace
+
+TEST_F(RealboxHandlerTest, ShowDrivePicker_NullWindowAndStaleCallback) {
+  using DisclaimerStatus =
+      drive_picker::DriveDisclaimerController::DisclaimerStatus;
+
+  // Null `WindowAndroid` (default in unit tests) replies with an empty
+  // response.
+  base::test::TestFuture<searchbox::mojom::DriveUploadResponsePtr> future;
+  handler_->drive_upload_click_callback_ = future.GetCallback();
+  handler_->ShowDrivePicker(DisclaimerStatus::kAccepted);
+  auto response = future.Take();
+  ASSERT_TRUE(response);
+  EXPECT_TRUE(response->files.empty());
+  EXPECT_FALSE(handler_->IsDriveUploadPending());
+
+  // A stale callback arriving after cleanup is ignored safely.
+  handler_->ShowDrivePicker(DisclaimerStatus::kAccepted);
+  EXPECT_FALSE(handler_->IsDriveUploadPending());
+}
+
+TEST_F(RealboxHandlerTest, ProcessPickedDriveFiles_IconsLimitAndEmptyId) {
+  auto ctx = CreateAndroidDriveTestContext(profile(), web_contents_.get());
+  ctx->session_handle->CheckSearchContentSharingSettings(profile()->GetPrefs());
+  omnibox::InputState state;
+  state.max_total_inputs = 3;
+  ctx->handler->input_state_model_->set_state_for_testing(state);
+
+  using DriveUploadParams =
+      contextual_search::ContextualSearchSessionHandle::DriveUploadParams;
+  std::vector<DriveUploadParams> files;
+  files.push_back(
+      {.drive_id = "", .mime_type = "text/plain", .file_name = "empty"});
+  files.push_back({.drive_id = "id1",
+                   .mime_type = "application/pdf",
+                   .file_name = "doc.pdf"});
+  files.push_back(
+      {.drive_id = "id2", .mime_type = "text/..", .file_name = "dotdot"});
+  files.push_back(
+      {.drive_id = "id3", .mime_type = "text/plain#frag", .file_name = "frag"});
+  files.push_back(
+      {.drive_id = "id4", .mime_type = "text/plain", .file_name = "extra"});
+
+  EXPECT_CALL(*ctx->controller, StartFileUploadFlow).Times(3);
+  base::test::TestFuture<searchbox::mojom::DriveUploadResponsePtr> future;
+  ctx->handler->drive_upload_click_callback_ = future.GetCallback();
+  ctx->handler->ProcessPickedDriveFiles(files);
+
+  auto response = future.Take();
+  ASSERT_TRUE(response);
+  ASSERT_EQ(response->files.size(), 3u);
+  EXPECT_EQ(response->files[0]->icon_url,
+            GURL("https://drive-thirdparty.googleusercontent.com/32/type/"
+                 "application/pdf"));
+  EXPECT_EQ(response->files[1]->icon_url, std::nullopt);
+  EXPECT_EQ(response->files[2]->icon_url, std::nullopt);
+  EXPECT_EQ(response->error,
+            searchbox::mojom::DriveUploadError::kMaxFilesExceeded);
+}
+
+TEST_F(RealboxHandlerTest, UpdateDrivePickerAvailability) {
+  // Null `input_state_model_` is handled safely.
+  handler_->UpdateDrivePickerAvailability();
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kComposeboxDriveContextMenuOption);
+
+  auto ctx = CreateAndroidDriveTestContext(profile(), web_contents_.get());
+  omnibox::SearchboxConfig config;
+  config.mutable_rule_set()->add_allowed_input_types(omnibox::INPUT_TYPE_DRIVE);
+  config.add_input_type_configs()->set_input_type(omnibox::INPUT_TYPE_DRIVE);
+  ctx->handler->input_state_model_->UpdateConfig(config);
+  ctx->handler->input_state_model_->SetIdentityState(
+      /*is_signed_in=*/true, /*browser_identity_matches_aim_identity=*/true);
+  ctx->handler->input_state_model_->SetDrivePickerAvailable(true);
+  EXPECT_TRUE(std::ranges::contains(
+      ctx->handler->input_state_model_->GetInputState().allowed_input_types,
+      omnibox::INPUT_TYPE_DRIVE));
+
+  // Default test `DriveFilePickerClient::isAvailable()` returns false.
+  ctx->handler->UpdateDrivePickerAvailability();
+  EXPECT_FALSE(std::ranges::contains(
+      ctx->handler->input_state_model_->GetInputState().allowed_input_types,
+      omnibox::INPUT_TYPE_DRIVE));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(RealboxHandlerTest, AutocompleteController_Start) {
   // Stop observing the AutocompleteController instance which will be destroyed.

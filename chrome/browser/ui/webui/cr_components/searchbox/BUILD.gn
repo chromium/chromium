@@ -98,6 +98,7 @@ source_set("searchbox_impl") {
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
     "//components/contextual_search:prefs",
     "//components/contextual_search:public",
+    "//components/contextual_search/footprints/internal",
     "//components/contextual_search/footprints/public",
     "//components/contextual_tasks/public:query_contextualizer",
     "//components/favicon/content",
@@ -118,7 +119,12 @@ source_set("searchbox_impl") {
   if (enable_lens_overlay_backend) {
     deps += [ "//chrome/browser/ui/lens:backend_logic_public" ]
   }
-  if (!is_android) {
+  if (is_android) {
+    deps += [
+      "//chrome/browser/ui/android/omnibox:jni_headers",
+      "//ui/android",
+    ]
+  } else {
     sources += [ "cached_screen_session_store.cc" ]
     deps += [
       "//chrome/browser/new_tab_page",
@@ -131,7 +137,6 @@ source_set("searchbox_impl") {
       "//chrome/browser/ui/webui/drive_picker_host",
       "//chrome/browser/ui/webui/drive_picker_host:drive_picker_host_request",
       "//chrome/browser/ui/webui/omnibox_popup",
-      "//components/contextual_search/footprints/internal",
       "//ui/display",
     ]
   }
