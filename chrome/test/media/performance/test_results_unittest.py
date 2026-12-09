@@ -627,7 +627,9 @@ class ScriptWiringTest(unittest.TestCase):
         self.finalize_results.assert_called_once_with(CHROME_VERSION)
 
     def test_remoting_unreachable(self):
+        self.patch(remoting_test, 'setup_android_receiver')
         self.patch(remoting_test, 'install_chrome_on_android')
+        self.patch(remoting_test, 'configure_android_chrome')
         output = self.run_main_unreachable(
             remoting_test,
             '--receiver',
