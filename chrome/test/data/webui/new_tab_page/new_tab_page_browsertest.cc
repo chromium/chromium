@@ -294,6 +294,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, CalendarEventMetrics) {
           "runMochaSuite('NewTabPageModulesCalendarEventTest metrics')");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, CalendarTimeline) {
+  RunTest("new_tab_page/modules/calendar/calendar_timeline_test.js",
+          "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, GoogleCalendarModule) {
   RunTest("new_tab_page/modules/calendar/google_calendar_module_test.js",
           "mocha.run()");

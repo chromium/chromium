@@ -64,6 +64,9 @@ export {LensUploadDialogAction, LensUploadDialogElement, LensUploadDialogError} 
 export {microsoftAuthModuleDescriptor, MicrosoftAuthModuleElement} from './modules/authentication/microsoft_auth_module.js';
 export {CalendarElement} from './modules/calendar/calendar.js';
 export {CalendarEventElement} from './modules/calendar/calendar_event.js';
+export {CalendarTimelineElement} from './modules/calendar/calendar_timeline.js';
+export {computeTimelineLayout} from './modules/calendar/calendar_timeline_utils.js';
+export type {TimelineBlock, TimelineLayout, TimelineWindow} from './modules/calendar/calendar_timeline_utils.js';
 export {CalendarAction} from './modules/calendar/common.js';
 export {googleCalendarDescriptor, GoogleCalendarModuleElement} from './modules/calendar/google_calendar_module.js';
 export {GoogleCalendarProxyImpl} from './modules/calendar/google_calendar_proxy.js';

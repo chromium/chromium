@@ -151,6 +151,10 @@ a:focus-visible {
   }
 }
 
+:host-context([widget-platform-enabled]) #timeline {
+  flex-shrink: 0;
+}
+
 :host-context([widget-platform-enabled]) #eventsList {
   flex: 0 1 auto;
   min-height: 0;

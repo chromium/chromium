@@ -1,3 +1,9 @@
+${this.widgetPlatformEnabled_ ? html`
+  <ntp-calendar-timeline id="timeline"
+      .events="${this.events}"
+      .expandedEventIndex="${this.expandedEventIndex_}">
+  </ntp-calendar-timeline>
+` : ''}
 <div id="eventsList">
   ${this.events.map((item, index) => html`
     <ntp-calendar-event

@@ -2,13 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import './calendar_event.js';
+import './calendar_timeline.js';
 
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {CalendarEvent} from '../../calendar_data.mojom-webui.js';
-import {I18nMixinLit} from '../../i18n_setup.js';
+import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
 import {recordSmallCount} from '../../metrics_utils.js';
 import {WindowProxy} from '../../window_proxy.js';
 
@@ -54,8 +55,10 @@ export class CalendarElement extends CalendarElementBase {
   accessor events: CalendarEvent[] = [];
   accessor moduleName: string = '';
 
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
   private accessor doubleBookedIndices_: number[] = [];
-  private accessor expandedEventIndex_: number = -1;
+  protected accessor expandedEventIndex_: number = -1;
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
