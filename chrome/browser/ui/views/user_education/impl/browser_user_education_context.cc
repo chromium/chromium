@@ -11,6 +11,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_preconditions.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "components/user_education/common/feature_promo/feature_promo_precondition.h"
 #include "components/user_education/common/user_education_context.h"
 #include "components/user_education/common/user_education_features.h"
@@ -193,7 +194,7 @@ ui::TrackedElement* BrowserUserEducationContext::Filter(
     } else if (auto* const webui_el = element->AsA<ui::TrackedElementWebUI>()) {
       // Reject WebUI in different profiles. It is not necessary to look up the
       // View if it can be rejected here.
-      if (webui_el->handler()->web_contents()->GetBrowserContext() !=
+      if (webui::GetUserProfile(webui_el->handler()->web_contents()) !=
           profile.get()) {
         continue;
       }

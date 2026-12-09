@@ -157,6 +157,7 @@ source_set("impl") {
     "//chrome/browser/ui/webui/password_manager:password_manager_ui",
     "//chrome/browser/ui/webui/settings",
     "//chrome/browser/ui/webui/side_panel/customize_chrome:customize_chrome_ui",
+    "//chrome/browser/ui/webui/top_chrome",
     "//chrome/browser/user_education",
     "//chrome/browser/web_applications",
     "//components/compose/core/browser:features",
