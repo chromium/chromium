@@ -171,6 +171,7 @@ TEST_P(UserPermissionServiceImplTest, ShouldCollectConsent_ConsentGiven) {
 TEST_P(UserPermissionServiceImplTest,
        ShouldCollectConsent_PermanentConsentGiven) {
   SetPermanentUserConsentGiven();
+  EnableConsentFlowPolicy();
   EXPECT_FALSE(permission_service_->ShouldCollectConsent());
 }
 

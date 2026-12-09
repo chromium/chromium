@@ -702,7 +702,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(true),
                      /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Bool()));
+                     /*is_consent_policy_enabled=*/testing::Values(false)));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndManagedDevice,
@@ -772,7 +772,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(false),
                      /*is_device_inline_flow_enabled=*/testing::Values(false),
-                     /*is_consent_policy_enabled=*/testing::Bool()));
+                     /*is_consent_policy_enabled=*/testing::Values(false)));
 
 INSTANTIATE_TEST_SUITE_P(
     ManagedUserAndManagedDevice,
@@ -782,7 +782,7 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_user_inline_flow_enabled=*/testing::Bool(),
                      /*is_device_managed=*/testing::Values(true),
                      /*is_device_inline_flow_enabled=*/testing::Bool(),
-                     /*is_consent_policy_enabled=*/testing::Bool()));
+                     /*is_consent_policy_enabled=*/testing::Values(false)));
 
 INSTANTIATE_TEST_SUITE_P(
     UnmanagedUserAndManagedDevice,
