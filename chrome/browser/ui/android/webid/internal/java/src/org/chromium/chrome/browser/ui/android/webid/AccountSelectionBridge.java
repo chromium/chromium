@@ -344,6 +344,13 @@ class AccountSelectionBridge implements AccountSelectionComponent.Delegate {
     }
 
     @Override
+    public void onModalDialogAssociated(WebContents webContents) {
+        if (mNativeView != null) {
+            AccountSelectionBridgeJni.get().onModalDialogAssociated(mNativeView, webContents);
+        }
+    }
+
+    @Override
     public @Nullable WebContents getWebContents() {
         return mAccountSelectionComponent.getWebContents();
     }
@@ -384,5 +391,9 @@ class AccountSelectionBridge implements AccountSelectionComponent.Delegate {
                 @JniType("GURL") GURL url);
 
         void onNativeAppLoginFinished(JniPtr<NativeAccountSelectionViewAndroid> self);
+
+        void onModalDialogAssociated(
+                JniPtr<NativeAccountSelectionViewAndroid> self,
+                @JniType("content::WebContents*") WebContents webContents);
     }
 }

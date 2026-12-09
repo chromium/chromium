@@ -1588,7 +1588,10 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
   auto create_registry_async = [](base::WeakPtr<RequestHandler> weak_this,
                                   const GURL& idp_config_url,
                                   WebContents* web_contents) {
-    if (web_contents && weak_this) {
+    // Don't tie a pop-up in another `BrowserContext` to this request.
+    if (web_contents && weak_this &&
+        web_contents->GetBrowserContext() ==
+            weak_this->render_frame_host().GetBrowserContext()) {
       IdentityRegistry::CreateForWebContents(web_contents, weak_this,
                                              idp_config_url);
     }

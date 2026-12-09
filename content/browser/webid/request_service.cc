@@ -551,29 +551,15 @@ bool RequestService::SetupIdentityRegistryFromPopup() {
   }
   IdentityRequestDialogController* controller = GetOrCreateDialogController();
   CHECK(controller);
-  // Because ShowModalDialog does not return the web contents on Android, we
-  // need to set up the IdentityRegistry now.
-  WebContents* rp_web_contents = controller->GetRpWebContents();
-  // This can be null if resolve was called in a regular tab (as opposed to
-  // a CCT opened from ShowModalDialog).
-  if (!rp_web_contents) {
-    return false;
-  }
-  RequestHandler* rp_request_handler =
-      GetPageData(rp_web_contents->GetPrimaryPage())->PendingRequestHandler();
-  if (!rp_request_handler) {
-    return false;
-  }
-  WebContents* web_contents =
-      WebContents::FromRenderFrameHost(&render_frame_host());
-  if (rp_web_contents->GetBrowserContext() !=
-      web_contents->GetBrowserContext()) {
-    return false;
-  }
-  IdentityRegistry::CreateForWebContents(
-      web_contents, rp_request_handler->weak_ptr_factory_.GetWeakPtr(),
-      rp_request_handler->config_url_);
-  return true;
+  // `ShowModalDialog()` doesn't return the pop-up's WebContents on Android, so
+  // the `IdentityRegistry` is set up now instead. The first
+  // `GetRpWebContents()` call associates this pop-up with its opener, which
+  // runs the `on_shown_async` callback of the request that opened it. That
+  // callback creates the `IdentityRegistry` unless the request has ended or
+  // the pop-up is in another `BrowserContext`. It isn't run if this page isn't
+  // a pop-up opened by `ShowModalDialog()`.
+  controller->GetRpWebContents();
+  return GetIdentityRegistry() != nullptr;
 #else
   return false;
 #endif

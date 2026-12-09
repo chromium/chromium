@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/android/webid/account_selection_view_android.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
@@ -395,6 +396,7 @@ content::WebContents* AccountSelectionViewAndroid::ShowModalDialog(
     delegate_->OnDismiss(DismissReason::kOther);
     return nullptr;
   }
+  on_shown_async_ = std::move(on_shown_async);
   JNIEnv* env = AttachCurrentThread();
   return Java_AccountSelectionBridge_showModalDialog(env, java_object_internal_,
                                                      url);
@@ -478,6 +480,13 @@ void AccountSelectionViewAndroid::OnNativeAppError(const std::string& code,
 
 void AccountSelectionViewAndroid::OnNativeAppLoginFinished() {
   delegate_->OnNativeAppLoginFinished();
+}
+
+void AccountSelectionViewAndroid::OnModalDialogAssociated(
+    content::WebContents* web_contents) {
+  if (on_shown_async_) {
+    std::move(on_shown_async_).Run(web_contents);
+  }
 }
 
 bool AccountSelectionViewAndroid::MaybeCreateJavaObject(

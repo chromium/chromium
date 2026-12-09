@@ -399,8 +399,10 @@ class CONTENT_EXPORT IdentityRequestDialogController {
   // Show a modal dialog that loads content from the IdP.
   // `dismiss_callback` is called when the dialog is dismissed or closed without
   // completing. `on_shown_async` is called when the modal WebContents surface
-  // is created asynchronously. `native_result_callback` is called when a native
-  // application completes a continuation flow (with a token) or a login flow.
+  // is created asynchronously, or on Android, once the modal dialog is
+  // associated with the request that opened it (see `GetRpWebContents()`).
+  // `native_result_callback` is called when a native application completes a
+  // continuation flow (with a token) or a login flow.
   virtual WebContents* ShowModalDialog(
       const GURL& url,
       blink::mojom::RpMode rp_mode,
@@ -412,7 +414,10 @@ class CONTENT_EXPORT IdentityRequestDialogController {
   virtual void CloseModalDialog();
 
   // When called on an object corresponding to the popup opened by
-  // ShowModalDialog, returns the web contents for the original RP page.
+  // `ShowModalDialog()`, returns the web contents for the original RP page. On
+  // Android, the first such call also associates the popup with the request
+  // that opened it, which runs that request's `on_shown_async` callback with
+  // the popup's WebContents.
   virtual WebContents* GetRpWebContents();
 
   // Request the user's permission to register an origin as an identity

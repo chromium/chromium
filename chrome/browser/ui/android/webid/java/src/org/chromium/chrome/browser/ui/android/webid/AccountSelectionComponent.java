@@ -51,6 +51,13 @@ public interface AccountSelectionComponent {
         /** Called on the opener when a modal dialog that it opened has been closed. */
         void onModalDialogClosed();
 
+        /**
+         * Called on the opener when the latest modal dialog that it opened is associated with it.
+         *
+         * @param webContents The WebContents of the modal dialog.
+         */
+        void onModalDialogAssociated(WebContents webContents);
+
         /** Called when the accounts UI is displayed. */
         void onAccountsDisplayed();
 

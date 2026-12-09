@@ -420,6 +420,10 @@ public class AccountSelectionIntegrationTest extends AccountSelectionIntegration
                             customTabComponent.getWebContents(), Matchers.notNullValue());
                     Criteria.checkThat(
                             customTabComponent.getRpWebContents(), Matchers.notNullValue());
+                    // The opener gets the custom tab's WebContents, so that it can tie the
+                    // custom tab to the request that opened it.
+                    verify(mMockBridge)
+                            .onModalDialogAssociated(activity.getActivityTab().getWebContents());
                     mAccountSelection.closeModalDialog();
                 });
         verify(mCustomTabMockBridge, never()).getWebContents();

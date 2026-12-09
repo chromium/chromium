@@ -375,10 +375,153 @@ public class AccountSelectionCoordinatorTest {
         when(mMockDelegate.getWebContents()).thenReturn(rpWebContents);
 
         mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        int fedCmId = getNextLaunchedFedCmId();
+
+        WebContents popupWebContents = mock(WebContents.class);
+        AccountSelectionCoordinator popupCoordinator =
+                createPopupCoordinator(fedCmId, popupWebContents);
+
+        verify(mMockDelegate).setPopupComponent(popupCoordinator);
+        verify(mMockDelegate).onModalDialogAssociated(popupWebContents);
+        assertSame(rpWebContents, popupCoordinator.getRpWebContents());
+    }
+
+    /**
+     * Tests that a custom tab opened by an earlier `showModalDialog()` call can't be associated
+     * with the opener once a later call has opened another one.
+     */
+    @Test
+    @DisableFeatures({
+        ContentFeatures.FED_CM_NATIVE_ID_PS,
+        ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE
+    })
+    public void testOnlyLatestPopupCctAssociatesWithOpener() {
+        WebContents rpWebContents = mock(WebContents.class);
+        when(mMockDelegate.getWebContents()).thenReturn(rpWebContents);
+        assertTrue(
+                mCoordinator.showAccounts(
+                        mRpData,
+                        Arrays.asList(mNewAccount),
+                        Arrays.asList(mIdpData),
+                        /* newAccounts= */ Collections.emptyList()));
+
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        int earlierFedCmId = getNextLaunchedFedCmId();
+        // The user returns to the account chooser before another custom tab opens.
+        mCoordinator.onActivityResumed();
+        mCoordinator.showModalDialog(new GURL("https://idp.example/continue"));
+        int latestFedCmId = getNextLaunchedFedCmId();
+
+        AccountSelectionCoordinator earlierPopupCoordinator =
+                createPopupCoordinator(earlierFedCmId, mock(WebContents.class));
+        verify(mMockDelegate, never()).setPopupComponent(any());
+        verify(mMockDelegate, never()).onModalDialogAssociated(any());
+        assertNull(earlierPopupCoordinator.getRpWebContents());
+
+        WebContents latestPopupWebContents = mock(WebContents.class);
+        AccountSelectionCoordinator latestPopupCoordinator =
+                createPopupCoordinator(latestFedCmId, latestPopupWebContents);
+        verify(mMockDelegate).setPopupComponent(latestPopupCoordinator);
+        verify(mMockDelegate).onModalDialogAssociated(latestPopupWebContents);
+        assertSame(rpWebContents, latestPopupCoordinator.getRpWebContents());
+    }
+
+    /**
+     * Tests that a `showModalDialog()` call that doesn't open a custom tab, e.g. because it opens a
+     * native app instead, still stops the custom tab opened by an earlier call from being
+     * associated with the opener.
+     */
+    @Test
+    @DisableFeatures({
+        ContentFeatures.FED_CM_NATIVE_ID_PS,
+        ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE
+    })
+    public void testEarlierPopupCctDoesNotAssociateAfterShowModalDialogWithoutCustomTab() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        int earlierFedCmId = getNextLaunchedFedCmId();
+        // Without a context, `showModalDialog()` can't open a custom tab.
+        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<Context>(null));
+        mCoordinator.showModalDialog(new GURL("https://idp.example/continue"));
+        assertNull(shadowOf(mActivity).getNextStartedActivity());
+
+        createPopupCoordinator(earlierFedCmId, mock(WebContents.class));
+        verify(mMockDelegate, never()).setPopupComponent(any());
+        verify(mMockDelegate, never()).onModalDialogAssociated(any());
+    }
+
+    /**
+     * Tests that closing the opener, which happens when its request ends, stops the custom tab that
+     * it opened from being associated with it, and stops observing the activity state.
+     */
+    @Test
+    @DisableFeatures({
+        ContentFeatures.FED_CM_NATIVE_ID_PS,
+        ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE
+    })
+    public void testClosingOpenerStopsPopupCctFromAssociating() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        int fedCmId = getNextLaunchedFedCmId();
+
+        mCoordinator.close();
+
+        verify(mWindowAndroid).removeActivityStateObserver(mCoordinator);
+        createPopupCoordinator(fedCmId, mock(WebContents.class));
+        verify(mMockDelegate, never()).setPopupComponent(any());
+        verify(mMockDelegate, never()).onModalDialogAssociated(any());
+    }
+
+    /**
+     * Tests that closing the opener after the custom tab was closed doesn't stop observing the
+     * activity state a second time, which `WindowAndroid` doesn't allow.
+     */
+    @Test
+    @DisableFeatures({
+        ContentFeatures.FED_CM_NATIVE_ID_PS,
+        ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE
+    })
+    public void testClosingOpenerAfterPopupCctClosedStopsObservingOnce() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        mCoordinator.onModalDialogClosed();
+
+        mCoordinator.close();
+
+        verify(mWindowAndroid).removeActivityStateObserver(mCoordinator);
+    }
+
+    /**
+     * Tests that opening a second custom tab before the opener learns that the first one closed
+     * doesn't start observing the activity state a second time, which `WindowAndroid` doesn't
+     * allow.
+     */
+    @Test
+    @DisableFeatures({
+        ContentFeatures.FED_CM_NATIVE_ID_PS,
+        ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE
+    })
+    public void testSecondPopupCctStartsObservingOnce() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+        mCoordinator.showModalDialog(new GURL("https://idp.example/continue"));
+
+        verify(mWindowAndroid).addActivityStateObserver(mCoordinator);
+    }
+
+    /**
+     * Consumes the next activity that was started, which must be a custom tab opened by
+     * `showModalDialog()`, and returns its FedCM ID.
+     */
+    private int getNextLaunchedFedCmId() {
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         int fedCmId = launchedIntent.getIntExtra(IntentHandler.EXTRA_FEDCM_ID, -1);
         assertTrue(fedCmId != -1);
+        return fedCmId;
+    }
 
+    /**
+     * Creates the coordinator of the custom tab with {@code fedCmId}, as its page's first FedCM
+     * call does, for a tab whose WebContents is {@code popupWebContents}.
+     */
+    private AccountSelectionCoordinator createPopupCoordinator(
+            int fedCmId, WebContents popupWebContents) {
         TestCustomTabActivity popupCctActivity =
                 Robolectric.buildActivity(TestCustomTabActivity.class, new Intent()).get();
         BrowserServicesIntentDataProvider intentDataProvider =
@@ -392,17 +535,15 @@ public class AccountSelectionCoordinatorTest {
                 .thenReturn(new WeakReference<Activity>(popupCctActivity));
         when(popupWindowAndroid.getModalDialogManager()).thenReturn(mModalDialogManager);
 
-        AccountSelectionCoordinator popupCoordinator =
-                new AccountSelectionCoordinator(
-                        mTab,
-                        popupWindowAndroid,
-                        mBottomSheetController,
-                        RpMode.ACTIVE,
-                        /* canShowUi= */ true,
-                        mock(AccountSelectionComponent.Delegate.class));
-
-        verify(mMockDelegate).setPopupComponent(popupCoordinator);
-        assertSame(rpWebContents, popupCoordinator.getRpWebContents());
+        Tab popupTab = mock(Tab.class);
+        when(popupTab.getWebContents()).thenReturn(popupWebContents);
+        return new AccountSelectionCoordinator(
+                popupTab,
+                popupWindowAndroid,
+                mBottomSheetController,
+                RpMode.ACTIVE,
+                /* canShowUi= */ true,
+                mock(AccountSelectionComponent.Delegate.class));
     }
 
     @Test
