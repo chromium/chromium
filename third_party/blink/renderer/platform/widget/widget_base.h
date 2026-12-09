@@ -68,6 +68,15 @@ class WidgetBaseClient;
 class WidgetInputHandlerManager;
 class WidgetCompositor;
 
+enum class NavigationLowLatencyEvent {
+  // Arms low-latency deadlines up to the maximum navigation hold duration.
+  kCommitted,
+  // Arms low-latency deadlines for the capped post-load settle delay.
+  kRestored,
+  // Tightens an already-armed deadline to the capped post-load settle delay.
+  kStoppedLoading,
+};
+
 // This class is the foundational class for all widgets that blink creates.
 // (WebPagePopupImpl, WebFrameWidgetImpl) will contain an instance of this
 // class. For simplicity purposes this class will be a member of those classes.
@@ -232,6 +241,10 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
   cc::AnimationTimeline* ScrollAnimationTimeline() const;
   cc::LayerTreeHost* LayerTreeHost() const;
   scheduler::WidgetScheduler* WidgetScheduler();
+
+  // Arms or tightens Android page-load low-latency frame deadlines on the
+  // compositor.
+  void UpdateNavigationLowLatency(NavigationLowLatencyEvent event);
 
   // Returns if we should gather begin main frame metrics. If there is no
   // compositor thread this returns false.

@@ -153,6 +153,8 @@ VIZ_COMMON_EXPORT extern const base::FeatureParam<base::TimeDelta>
     kAndroidCustomFrameDeadlineMaxInteractionIdleDuration;
 VIZ_COMMON_EXPORT extern const base::FeatureParam<bool>
     kAndroidCustomFrameDeadlineEnableNavigationLowLatency;
+VIZ_COMMON_EXPORT extern const base::FeatureParam<base::TimeDelta>
+    kAndroidCustomFrameDeadlineNavigationPostLoadSettleDelay;
 #endif
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kUseDisplaySDRMaxLuminanceNits);
 #if BUILDFLAG(IS_OZONE)

@@ -6383,6 +6383,13 @@ void WebFrameWidgetImpl::UpdateNavigationStateForCompositor(
   PropagateHistorySequenceNumberToCompositor();
 }
 
+void WebFrameWidgetImpl::UpdateNavigationLowLatency(
+    NavigationLowLatencyEvent event) {
+  if (widget_base_ && ForTopMostMainFrame()) {
+    widget_base_->UpdateNavigationLowLatency(event);
+  }
+}
+
 void WebFrameWidgetImpl::PropagateHistorySequenceNumberToCompositor() {
   DocumentLoader* loader =
       local_root_->GetFrame()->Loader().GetDocumentLoader();

@@ -71,6 +71,7 @@
 #include "ui/gfx/presentation_feedback.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/viz/common/constants.h"
 #include "third_party/blink/renderer/platform/widget/compositing/android_webview/synchronous_layer_tree_frame_sink.h"
 #endif
 
@@ -428,6 +429,45 @@ cc::AnimationTimeline* WidgetBase::ScrollAnimationTimeline() const {
 
 scheduler::WidgetScheduler* WidgetBase::WidgetScheduler() {
   return widget_scheduler_.get();
+}
+
+void WidgetBase::UpdateNavigationLowLatency(NavigationLowLatencyEvent event) {
+#if BUILDFLAG(IS_ANDROID)
+  cc::LayerTreeHost* host = LayerTreeHost();
+  if (!host || host->GetSettings().using_synchronous_renderer_compositor ||
+      !base::FeatureList::IsEnabled(
+          ::features::kUseAndroidCustomFrameDeadlines) ||
+      !::features::kAndroidCustomFrameDeadlineEnableNavigationLowLatency
+           .Get()) {
+    return;
+  }
+  const base::TimeDelta max_hold =
+      viz::kAndroidCustomFrameDeadlineNavigationMaxHoldDuration;
+  base::TimeDelta duration;
+  bool tighten_only = false;
+  switch (event) {
+    case NavigationLowLatencyEvent::kCommitted:
+      duration = max_hold;
+      break;
+    case NavigationLowLatencyEvent::kRestored:
+      duration = std::min(
+          ::features::kAndroidCustomFrameDeadlineNavigationPostLoadSettleDelay
+              .Get(),
+          max_hold);
+      break;
+    case NavigationLowLatencyEvent::kStoppedLoading:
+      duration = std::min(
+          ::features::kAndroidCustomFrameDeadlineNavigationPostLoadSettleDelay
+              .Get(),
+          max_hold);
+      tighten_only = true;
+      break;
+  }
+  const base::TimeTicks until = duration.is_positive()
+                                    ? base::TimeTicks::Now() + duration
+                                    : base::TimeTicks();
+  host->SetLowLatencyUntil(until, tighten_only);
+#endif
 }
 
 void WidgetBase::ForceRedraw(

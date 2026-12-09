@@ -2775,6 +2775,10 @@ void WebViewImpl::SetPageLifecycleStateInternal(
       probe::DidRestoreFromBackForwardCache(local_frame);
 
       if (local_frame->IsOutermostMainFrame()) {
+        if (WebFrameWidgetImpl* widget = MainFrameImpl()->FrameWidgetImpl()) {
+          widget->UpdateNavigationLowLatency(
+              NavigationLowLatencyEvent::kRestored);
+        }
         Document* document = local_frame->GetDocument();
         if (auto* document_rules =
                 DocumentSpeculationRules::FromIfExists(*document)) {
@@ -3805,6 +3809,13 @@ void WebViewImpl::ActivatePrerenderedPage(
   Member<Document> main_frame_document;
   if (auto* local_frame = DynamicTo<LocalFrame>(GetPage()->MainFrame())) {
     main_frame_document = local_frame->GetDocument();
+    if (WebLocalFrameImpl* main_frame = MainFrameImpl()) {
+      if (WebFrameWidgetImpl* widget = main_frame->FrameWidgetImpl()) {
+        widget->UpdateNavigationLowLatency(
+            local_frame->IsLoading() ? NavigationLowLatencyEvent::kCommitted
+                                     : NavigationLowLatencyEvent::kRestored);
+      }
+    }
   }
   if (main_frame_document) {
     RecordPrerenderActivationSignalDelay(GetPage()->PrerenderMetricSuffix());

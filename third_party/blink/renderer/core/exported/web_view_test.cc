@@ -36,9 +36,11 @@
 #include <optional>
 #include <string>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -70,6 +72,7 @@
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/input/touch_event.mojom-blink.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
+#include "third_party/blink/public/mojom/page/page.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_drag_data.h"
@@ -158,6 +161,8 @@
 #include "third_party/blink/renderer/core/testing/fake_web_plugin.h"
 #include "third_party/blink/renderer/core/testing/mock_clipboard_host.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/core/testing/web_view_test_helper.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/event_timing.h"
@@ -195,6 +200,12 @@
 #include "third_party/blink/public/mojom/unhandled_tap_notifier/unhandled_tap_notifier.mojom-blink.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #endif  // BUILDFLAG(ENABLE_UNHANDLED_TAP)
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/containers/span.h"
+#include "cc/trees/layer_tree_settings.h"
+#include "third_party/blink/public/web/web_navigation_params.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 using blink::frame_test_helpers::LoadFrame;
 using blink::test::RunPendingTasks;
@@ -9358,5 +9369,432 @@ TEST_F(WebViewTest, MainFrameLayoutUpdatedDuringOnPageVisibilityChanged) {
                                /*is_initial_state=*/false);
   EXPECT_GE(observer.layout_updated_count(), 1);
 }
+
+class WebViewLowLatencySimTest : public SimTest {
+ protected:
+  WebViewLowLatencySimTest()
+      : SimTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void ActivatePrerenderedPageInTask() {
+    auto activation_params = mojom::blink::PrerenderPageActivationParams::New();
+    activation_params->was_user_activated =
+        mojom::blink::WasActivatedOption::kNo;
+    activation_params->activation_start = base::TimeTicks::Now();
+    base::RunLoop run_loop;
+    // `ActivatePrerenderedPage()` asserts it runs inside a non-delayed task.
+    scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&WebViewImpl::ActivatePrerenderedPage,
+                       base::Unretained(&WebView()),
+                       std::move(activation_params), run_loop.QuitClosure()));
+    run_loop.Run();
+  }
+};
+
+TEST_F(WebViewLowLatencySimTest, MainFrameNavigationDoesNotArmWhenDisabled) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>hello</p>");
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(WebViewLowLatencySimTest, PrerenderActivationDoesNotArmWhenDisabled) {
+  InitializePrerenderPageRoot();
+  SimRequest prerender_resource("https://example.com/prerender.html",
+                                "text/html");
+  LoadURL("https://example.com/prerender.html");
+  prerender_resource.Complete("<p>prerender</p>");
+
+  ActivatePrerenderedPageInTask();
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+#if BUILDFLAG(IS_ANDROID)
+class ScopedLowLatencyFeatureList {
+ protected:
+  explicit ScopedLowLatencyFeatureList(const char* enable_features) {
+    scoped_feature_list_.InitFromCommandLine(enable_features, "");
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class AndroidEnabledWebViewLowLatencySimTest
+    : private ScopedLowLatencyFeatureList,
+      public WebViewLowLatencySimTest {
+ protected:
+  AndroidEnabledWebViewLowLatencySimTest()
+      : ScopedLowLatencyFeatureList(
+            "UseAndroidCustomFrameDeadlines:enable_navigation_low_latency/"
+            "true/navigation_post_load_settle_delay/1s") {}
+};
+
+class AndroidZeroSettleDelayWebViewLowLatencySimTest
+    : private ScopedLowLatencyFeatureList,
+      public WebViewLowLatencySimTest {
+ protected:
+  AndroidZeroSettleDelayWebViewLowLatencySimTest()
+      : ScopedLowLatencyFeatureList(
+            "UseAndroidCustomFrameDeadlines:enable_navigation_low_latency/"
+            "true/navigation_post_load_settle_delay/0s") {}
+};
+
+class AndroidCappedSettleDelayWebViewLowLatencySimTest
+    : private ScopedLowLatencyFeatureList,
+      public WebViewLowLatencySimTest {
+ protected:
+  AndroidCappedSettleDelayWebViewLowLatencySimTest()
+      : ScopedLowLatencyFeatureList(
+            "UseAndroidCustomFrameDeadlines:enable_navigation_low_latency/"
+            "true/navigation_post_load_settle_delay/30s") {}
+};
+
+class AndroidDisabledWebViewLowLatencySimTest
+    : private ScopedLowLatencyFeatureList,
+      public WebViewLowLatencySimTest {
+ protected:
+  AndroidDisabledWebViewLowLatencySimTest()
+      : ScopedLowLatencyFeatureList(
+            "UseAndroidCustomFrameDeadlines:enable_navigation_low_latency/"
+            "false") {}
+};
+
+class SynchronousCompositorTestWebFrameWidget
+    : public frame_test_helpers::TestWebFrameWidget {
+ public:
+  using frame_test_helpers::TestWebFrameWidget::TestWebFrameWidget;
+
+  void InitializeCompositing(
+      const display::ScreenInfos& screen_infos,
+      const cc::LayerTreeSettings* settings,
+      CrossVariantMojoRemote<
+          viz::mojom::blink::CompositorFrameSinkInterfaceBase>
+          initial_frame_sink,
+      CrossVariantMojoReceiver<
+          viz::mojom::blink::CompositorFrameSinkClientInterfaceBase>
+          initial_frame_sink_client,
+      CrossVariantMojoReceiver<
+          mojom::blink::RenderInputRouterClientInterfaceBase>
+          initial_viz_rir_client) override {
+    cc::LayerTreeSettings sync_settings =
+        settings ? *settings : cc::LayerTreeSettings();
+    sync_settings.using_synchronous_renderer_compositor = true;
+    frame_test_helpers::TestWebFrameWidget::InitializeCompositing(
+        screen_infos, &sync_settings, std::move(initial_frame_sink),
+        std::move(initial_frame_sink_client),
+        std::move(initial_viz_rir_client));
+  }
+};
+
+class AndroidSyncCompositorWebViewLowLatencySimTest
+    : public AndroidEnabledWebViewLowLatencySimTest {
+ protected:
+  frame_test_helpers::TestWebFrameWidget* CreateWebFrameWidget(
+      base::PassKey<WebLocalFrame> pass_key,
+      CrossVariantMojoAssociatedRemote<
+          mojom::blink::FrameWidgetHostInterfaceBase> frame_widget_host,
+      CrossVariantMojoAssociatedReceiver<mojom::blink::FrameWidgetInterfaceBase>
+          frame_widget,
+      CrossVariantMojoAssociatedRemote<mojom::blink::WidgetHostInterfaceBase>
+          widget_host,
+      CrossVariantMojoAssociatedReceiver<mojom::blink::WidgetInterfaceBase>
+          widget,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      const viz::FrameSinkId& frame_sink_id,
+      bool hidden,
+      bool never_composited,
+      bool is_for_child_local_root,
+      bool is_for_nested_main_frame,
+      bool is_for_scalable_page) override {
+    return MakeGarbageCollected<SynchronousCompositorTestWebFrameWidget>(
+        std::move(pass_key), std::move(frame_widget_host),
+        std::move(frame_widget), std::move(widget_host), std::move(widget),
+        std::move(task_runner), frame_sink_id, hidden, never_composited,
+        is_for_child_local_root, is_for_nested_main_frame,
+        is_for_scalable_page);
+  }
+};
+
+class AndroidNestedMainFrameWebViewLowLatencySimTest
+    : public AndroidEnabledWebViewLowLatencySimTest {
+ protected:
+  frame_test_helpers::TestWebFrameWidget* CreateWebFrameWidget(
+      base::PassKey<WebLocalFrame> pass_key,
+      CrossVariantMojoAssociatedRemote<
+          mojom::blink::FrameWidgetHostInterfaceBase> frame_widget_host,
+      CrossVariantMojoAssociatedReceiver<mojom::blink::FrameWidgetInterfaceBase>
+          frame_widget,
+      CrossVariantMojoAssociatedRemote<mojom::blink::WidgetHostInterfaceBase>
+          widget_host,
+      CrossVariantMojoAssociatedReceiver<mojom::blink::WidgetInterfaceBase>
+          widget,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      const viz::FrameSinkId& frame_sink_id,
+      bool hidden,
+      bool never_composited,
+      bool is_for_child_local_root,
+      bool is_for_nested_main_frame,
+      bool is_for_scalable_page) override {
+    return AndroidEnabledWebViewLowLatencySimTest::CreateWebFrameWidget(
+        std::move(pass_key), std::move(frame_widget_host),
+        std::move(frame_widget), std::move(widget_host), std::move(widget),
+        std::move(task_runner), frame_sink_id, hidden, never_composited,
+        is_for_child_local_root, /*is_for_nested_main_frame=*/true,
+        is_for_scalable_page);
+  }
+};
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       AndroidNavigationArmsOnCommitAndTightensOnStopLoading) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  SimRequest child_resource("https://example.com/child.html", "text/html");
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Write("<iframe src='https://example.com/child.html'></iframe>");
+  const base::TimeTicks commit_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+  child_resource.Complete("<p>child</p>");
+  const base::TimeTicks after_subframe =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+  main_resource.Finish();
+  const base::TimeTicks settle_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+
+  EXPECT_EQ(commit_deadline, now + base::Seconds(10));
+  EXPECT_EQ(after_subframe, commit_deadline);
+  EXPECT_EQ(settle_deadline, now + base::Seconds(1));
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       StopLoadingDoesNotReArmWhenDisarmed) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_resource.Write("<p>partial</p>");
+  ASSERT_FALSE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+  Compositor().LayerTreeHost()->SetLowLatencyUntil(base::TimeTicks());
+
+  main_resource.Finish();
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(AndroidDisabledWebViewLowLatencySimTest,
+       AndroidNavigationDoesNotArmWhenDisabled) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>hello</p>");
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(AndroidSyncCompositorWebViewLowLatencySimTest,
+       SynchronousCompositorDoesNotArmLowLatency) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  ASSERT_TRUE(Compositor()
+                  .LayerTreeHost()
+                  ->GetSettings()
+                  .using_synchronous_renderer_compositor);
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>webview</p>");
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(AndroidNestedMainFrameWebViewLowLatencySimTest,
+       NestedMainFrameDoesNotArmLowLatency) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  ASSERT_FALSE(MainFrame().FrameWidgetImpl()->ForTopMostMainFrame());
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>nested</p>");
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       AndroidFailedLoadTightensToSettleDelay) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  const base::TimeTicks now = base::TimeTicks::Now();
+  LoadURL("https://example.com/main.html");
+  main_resource.Write("<p>partial</p>");
+  ASSERT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(10));
+
+  GetDocument().Loader()->StopLoading();
+  main_resource.Finish(/*body_loader_finished=*/true);
+
+  EXPECT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(1));
+}
+
+TEST_F(AndroidZeroSettleDelayWebViewLowLatencySimTest,
+       ZeroSettleDelayClearsOnStopLoading) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Write("<p>partial</p>");
+  const base::TimeTicks commit_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+  main_resource.Finish();
+  const base::TimeTicks settle_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+
+  EXPECT_EQ(commit_deadline, now + base::Seconds(10));
+  EXPECT_TRUE(settle_deadline.is_null());
+}
+
+TEST_F(AndroidZeroSettleDelayWebViewLowLatencySimTest,
+       ZeroSettleDelayDoesNotArmOnRestore) {
+  InitializePrerenderPageRoot();
+  SimRequest prerender_resource("https://example.com/prerender.html",
+                                "text/html");
+  LoadURL("https://example.com/prerender.html");
+  prerender_resource.Complete("<p>prerender</p>");
+
+  ActivatePrerenderedPageInTask();
+
+  EXPECT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+}
+
+TEST_F(AndroidCappedSettleDelayWebViewLowLatencySimTest,
+       SettleDelayExceedingMaxHoldIsCappedOnCommit) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  LoadURL("https://example.com/main.html");
+  main_resource.Write("<p>partial</p>");
+  const base::TimeTicks commit_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+  main_resource.Finish();
+  const base::TimeTicks settle_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+
+  EXPECT_EQ(commit_deadline, now + base::Seconds(10));
+  EXPECT_EQ(settle_deadline, commit_deadline);
+}
+
+TEST_F(AndroidCappedSettleDelayWebViewLowLatencySimTest,
+       SettleDelayExceedingMaxHoldIsCappedOnRestore) {
+  InitializePrerenderPageRoot();
+  SimRequest prerender_resource("https://example.com/prerender.html",
+                                "text/html");
+  LoadURL("https://example.com/prerender.html");
+  prerender_resource.Complete("<p>prerender</p>");
+  ASSERT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  ActivatePrerenderedPageInTask();
+
+  EXPECT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(10));
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest, ErrorPageCommitArmsLowLatency) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>ok</p>");
+  Compositor().LayerTreeHost()->SetLowLatencyUntil(base::TimeTicks());
+  auto error_params = WebNavigationParams::CreateWithHTMLStringForTesting(
+      base::span_from_cstring("<p>error</p>"),
+      KURL("chrome-error://chromewebdata/"));
+  error_params->unreachable_url = KURL("https://example.com/failed.html");
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  MainFrame().GetFrame()->Loader().CommitNavigation(std::move(error_params),
+                                                    nullptr);
+
+  EXPECT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(1));
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       BfcacheRestoreArmsSettleLowLatency) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete("<p>cached</p>");
+  auto store_state = mojom::blink::PageLifecycleState::New();
+  store_state->is_frozen = true;
+  store_state->visibility = mojom::blink::PageVisibilityState::kHidden;
+  store_state->is_in_back_forward_cache = true;
+  store_state->pagehide_dispatch =
+      mojom::blink::PagehideDispatch::kDispatchedPersisted;
+  WebView().SetPageLifecycleState(std::move(store_state),
+                                  /*page_restore_params=*/nullptr,
+                                  base::DoNothing());
+  Compositor().LayerTreeHost()->SetLowLatencyUntil(base::TimeTicks());
+  auto restore_state = mojom::blink::PageLifecycleState::New();
+  restore_state->is_frozen = false;
+  restore_state->visibility = mojom::blink::PageVisibilityState::kVisible;
+  restore_state->is_in_back_forward_cache = false;
+  restore_state->pagehide_dispatch =
+      mojom::blink::PagehideDispatch::kNotDispatched;
+  auto restore_params = mojom::blink::PageRestoreParams::New();
+  restore_params->navigation_start = base::TimeTicks::Now();
+  restore_params->current_history_list_length = 1;
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  WebView().SetPageLifecycleState(std::move(restore_state),
+                                  std::move(restore_params), base::DoNothing());
+
+  EXPECT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(1));
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       PrerenderActivationArmsSettleLowLatencyWhenLoaded) {
+  InitializePrerenderPageRoot();
+  SimRequest prerender_resource("https://example.com/prerender.html",
+                                "text/html");
+  LoadURL("https://example.com/prerender.html");
+  prerender_resource.Complete("<p>prerender</p>");
+  ASSERT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  ActivatePrerenderedPageInTask();
+
+  EXPECT_EQ(Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting(),
+            now + base::Seconds(1));
+}
+
+TEST_F(AndroidEnabledWebViewLowLatencySimTest,
+       PrerenderActivationArmsCommitLowLatencyWhileLoading) {
+  InitializePrerenderPageRoot();
+  SimRequest prerender_resource("https://example.com/prerender.html",
+                                "text/html");
+  LoadURL("https://example.com/prerender.html");
+  prerender_resource.Write("<p>partial</p>");
+  ASSERT_TRUE(
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting().is_null());
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  ActivatePrerenderedPageInTask();
+  const base::TimeTicks activate_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+  prerender_resource.Finish();
+  const base::TimeTicks settle_deadline =
+      Compositor().LayerTreeHost()->GetLowLatencyUntilForTesting();
+
+  EXPECT_EQ(activate_deadline, now + base::Seconds(10));
+  EXPECT_EQ(settle_deadline, now + base::Seconds(1));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace blink

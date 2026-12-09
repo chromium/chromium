@@ -123,6 +123,7 @@ class WebLocalFrameImpl;
 class WebPlugin;
 class WebViewImpl;
 class WidgetBase;
+enum class NavigationLowLatencyEvent;
 class WidgetEventHandler;
 class ScreenMetricsEmulator;
 
@@ -823,6 +824,10 @@ class CORE_EXPORT WebFrameWidgetImpl
   // `PropagateHistorySequenceNumberToCompositor()` call).
   void UpdateNavigationStateForCompositor(ukm::SourceId source_id,
                                           const KURL& url);
+
+  // Arms or tightens Android page-load low-latency frame deadlines on the
+  // compositor for top-most main frames.
+  void UpdateNavigationLowLatency(NavigationLowLatencyEvent event);
 
   // Propagates the HistoryItem's ItemSequenceNumber to the compositor. This is
   // used as part of a RenderFrameMetadata which is sent to the browser when the

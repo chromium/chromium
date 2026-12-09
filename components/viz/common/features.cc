@@ -362,6 +362,10 @@ const base::FeatureParam<bool>
     kAndroidCustomFrameDeadlineEnableNavigationLowLatency{
         &kUseAndroidCustomFrameDeadlines, "enable_navigation_low_latency",
         false};
+const base::FeatureParam<base::TimeDelta>
+    kAndroidCustomFrameDeadlineNavigationPostLoadSettleDelay{
+        &kUseAndroidCustomFrameDeadlines, "navigation_post_load_settle_delay",
+        base::Seconds(1)};
 #endif
 
 // When enabled, SDR maximum luminance nits of then current display will be used
