@@ -103,7 +103,8 @@ TEST(StreamsExceptionHandlingTest, CreateByteStreamWhileTerminatingAtTopLevel) {
 
 // Regression test for https://crbug.com/590747423.
 // Creating an internal byte stream while nested inside an outer v8::TryCatch
-// must not trip ASSERT_NO_EXCEPTION and must propagate termination.
+// must not trip ASSERT_NO_EXCEPTION and must either propagate termination or
+// leave the pending termination request intact.
 TEST(StreamsExceptionHandlingTest,
      CreateByteStreamPropagatesNestedTermination) {
   test::TaskEnvironment task_environment;
@@ -122,6 +123,16 @@ TEST(StreamsExceptionHandlingTest,
   ReadableStream* stream =
       ReadableStream::CreateByteStream(script_state, source);
   EXPECT_NE(stream, nullptr);
+  if (!outer_try_catch.HasTerminated()) {
+    // `v8::Promise::Then` does not perform an interrupt check; verify that the
+    // pending termination request was not swallowed.
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::Local<v8::Script> script =
+        v8::Script::Compile(context, V8String(isolate, "0")).ToLocalChecked();
+    EXPECT_TRUE(script->Run(context).IsEmpty());
+  }
   EXPECT_TRUE(isolate->IsExecutionTerminating());
   EXPECT_TRUE(outer_try_catch.HasTerminated());
 

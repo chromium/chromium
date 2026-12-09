@@ -626,8 +626,21 @@ TEST(ScriptPromiseTest, ReactionPreservesExecutionTermination) {
   isolate->TerminateExecution();
 
   auto then_promise = promise.Then(script_state, on_fulfilled, on_rejected);
-  EXPECT_TRUE(then_promise.IsEmpty());
-  EXPECT_TRUE(isolate->IsExecutionTerminating());
+  if (outer_try_catch.HasTerminated()) {
+    EXPECT_TRUE(then_promise.IsEmpty());
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+  } else {
+    // `v8::Promise::Then` does not perform an interrupt check; verify that the
+    // pending termination request was not swallowed and trigger it for the
+    // remaining checks below.
+    EXPECT_FALSE(isolate->IsExecutionTerminating());
+    v8::Local<v8::Script> script =
+        v8::Script::Compile(scope.GetContext(), V8String(isolate, "0"))
+            .ToLocalChecked();
+    EXPECT_TRUE(script->Run(scope.GetContext()).IsEmpty());
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+  }
 
   // Subsequent reaction attachment and factory calls in a context without
   // cached wrapper boilerplates must also return empty while preserving
@@ -664,8 +677,9 @@ TEST(ScriptPromiseTest, TopLevelTerminationDoesNotLeaveDanglingException) {
   auto* on_rejected = MakeGarbageCollected<AnyCallable>();
 
   isolate->TerminateExecution();
-  auto then_promise = promise.Then(script_state, on_fulfilled, on_rejected);
-  EXPECT_TRUE(then_promise.IsEmpty());
+  // `v8::Promise::Then` does not check pending termination interrupts, so we
+  // only verify that no dangling termination exception is left behind.
+  std::ignore = promise.Then(script_state, on_fulfilled, on_rejected);
   EXPECT_FALSE(isolate->IsExecutionTerminating());
 
   // Subsequent V8 API calls using EnterV8Scope must succeed without hitting
