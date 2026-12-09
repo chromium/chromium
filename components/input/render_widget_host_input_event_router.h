@@ -268,6 +268,14 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
   std::optional<gfx::PointF> GetMiddleClickTargetLocation(
       RenderWidgetHostViewInput* view) const;
 
+  // Ends any active or pending middle-click autoscroll and clears the cached
+  // middle-click target across the tab.
+  void StopAutoscroll();
+
+  // Ends any active or pending middle-click autoscroll belonging to `view` and
+  // clears its cached middle-click target. No-op when `view` is null.
+  void StopAutoscrollForView(RenderWidgetHostViewInput* view);
+
   RenderWidgetHostViewInput* GetLastMouseMoveTargetForTest();
   RenderWidgetHostViewInput* GetLastMouseMoveRootViewForTest();
 

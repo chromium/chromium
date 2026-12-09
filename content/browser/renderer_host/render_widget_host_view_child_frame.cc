@@ -289,7 +289,11 @@ void RenderWidgetHostViewChildFrame::Hide() {
     return;
   }
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   host()->WasHidden();
+  if (!weak_this) {
+    return;
+  }
 
   if (frame_connector_)
     frame_connector_->SetVisibilityForChildViews(false);

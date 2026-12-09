@@ -621,7 +621,11 @@ void RenderWidgetHostViewIOS::SetActive(bool active) {
         host()->Focus();
       }
     } else {
+      auto weak_this = weak_factory_.GetWeakPtr();
       host()->Blur();
+      if (!weak_this) {
+        return;
+      }
     }
   }
   // if (HasFocus())

@@ -147,6 +147,19 @@ class RenderWidgetTargeter final {
   std::optional<gfx::PointF> GetMiddleClickTargetLocation(
       RenderWidgetHostViewInput* view) const;
 
+  // Ends any active or pending middle-click autoscroll and clears the cached
+  // middle-click target across the tab.
+  void StopAutoscroll();
+
+  // Ends any active or pending middle-click autoscroll belonging to `view` and
+  // clears its cached middle-click target. No-op when `view` is null.
+  void StopAutoscrollForView(RenderWidgetHostViewInput* view);
+
+  // Returns true if `event` is a synthetic zero-delta wheel-end event that only
+  // finishes an earlier wheel scroll sequence.
+  COMPONENT_EXPORT(INPUT)
+  static bool IsWheelScrollEndEvent(const blink::WebInputEvent& event);
+
   bool is_auto_scroll_in_progress() const { return is_autoscroll_in_progress_; }
 
  private:
@@ -277,6 +290,10 @@ class RenderWidgetTargeter final {
   // dispatched.
   void CancelEndedAutoscroll(
       base::WeakPtr<RenderWidgetHostViewInput> ended_autoscroll_view);
+
+  // Shared implementation for `StopAutoscroll()` (`scoped_view == nullptr`) and
+  // `StopAutoscrollForView()` (non-null `scoped_view`).
+  void StopAutoscrollImpl(RenderWidgetHostViewInput* scoped_view);
 
   base::TimeDelta async_hit_test_timeout_delay() {
     return async_hit_test_timeout_delay_;

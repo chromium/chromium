@@ -1290,6 +1290,18 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // and it would stay in autoscroll until its next mouse press.
   void StopMiddleClickAutoscrollInRenderer();
 
+  // Stops autoscroll on the input event router (tab-wide when `tab_wide` is
+  // true, or scoped to `GetView()` otherwise) and cancels any active or
+  // pending autoscroll on `this` (for the unlocked root-view fallback). Returns
+  // false if `this` was synchronously destroyed.
+  [[nodiscard]] bool StopAutoscrollAndCancelIfNeeded(bool tab_wide);
+
+  // Stops autoscroll when `is_key_down` is true. When
+  // `cancel_unlocked_fallback` is true (e.g., when the keydown is consumed by
+  // the browser instead of forwarded), also cancels any unlocked root-view
+  // fallback on `this`.
+  void StopAutoscrollOnKeyDown(bool is_key_down, bool cancel_unlocked_fallback);
+
   // When the RenderWidget is destroyed and recreated, this resets states in the
   // browser to match the clean start for the renderer side.
   void ResetStateForCreatedRenderWidget(

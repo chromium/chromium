@@ -952,7 +952,11 @@ void RenderWidgetHostViewAndroid::LostFocus() {
   if (destroy_pending()) {
     return;
   }
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   host()->LostFocus();
+  if (!weak_this) {
+    return;
+  }
   LostFocusInternal();
 }
 

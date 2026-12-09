@@ -564,7 +564,11 @@ void RenderWidgetHostViewMac::Hide() {
   is_visible_ = false;
   ns_view_->SetVisible(is_visible_);
   browser_compositor_->SetViewVisible(is_visible_);
+  auto weak_this = weak_factory_.GetWeakPtr();
   WasOccluded();
+  if (!weak_this) {
+    return;
+  }
 
   if (base::FeatureList::IsEnabled(::features::kHideDelegatedFrameHostMac)) {
     browser_compositor_->GetDelegatedFrameHost()->WasHidden(
@@ -631,7 +635,11 @@ void RenderWidgetHostViewMac::WasOccluded() {
     return;
   }
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   host()->WasHidden();
+  if (!weak_this) {
+    return;
+  }
   browser_compositor_->SetRenderWidgetHostIsHidden(true);
 
   // Headless mode forces focus change propagation inside Focus(), since there
@@ -1845,7 +1853,11 @@ void RenderWidgetHostViewMac::SetActive(bool active) {
       if (HasFocus())
         host()->GotFocus();
     } else {
+      auto weak_this = weak_factory_.GetWeakPtr();
       host()->LostFocus();
+      if (!weak_this) {
+        return;
+      }
     }
   }
   // Always deactivate text input when becoming inactive, so that Secure Event

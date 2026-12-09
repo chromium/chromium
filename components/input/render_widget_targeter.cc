@@ -20,6 +20,7 @@
 #include "components/input/render_widget_host_view_input.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 #include "ui/events/blink/blink_event_util.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -54,6 +55,19 @@ bool IsMouseMiddleClick(const blink::WebInputEvent& event) {
 constexpr base::TimeDelta kAsyncHitTestTimeout = base::Seconds(5);
 
 }  // namespace
+
+// static
+bool RenderWidgetTargeter::IsWheelScrollEndEvent(
+    const blink::WebInputEvent& event) {
+  if (event.GetType() != blink::WebInputEvent::Type::kMouseWheel) {
+    return false;
+  }
+  const auto& wheel = static_cast<const blink::WebMouseWheelEvent&>(event);
+  const bool is_end =
+      wheel.phase == blink::WebMouseWheelEvent::kPhaseEnded ||
+      wheel.momentum_phase == blink::WebMouseWheelEvent::kPhaseEnded;
+  return is_end && wheel.delta_x == 0 && wheel.delta_y == 0;
+}
 
 RenderWidgetTargetResult::RenderWidgetTargetResult() = default;
 
@@ -220,11 +234,7 @@ bool RenderWidgetTargeter::ResolvePendingAutoscroll(
   const bool success = resolved_view &&
                        middle_click_result_.view == resolved_view &&
                        IsRegisteredTargetView(resolved_view) &&
-                       ((pending_view.get() == resolved_view) ||
-                        RenderWidgetHostViewInput::IsAncestorView(
-                            resolved_view, pending_view.get()) ||
-                        RenderWidgetHostViewInput::IsAncestorView(
-                            pending_view.get(), resolved_view));
+                       pending_view.get() == resolved_view;
   base::WeakPtr<RenderWidgetTargeter> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   base::WeakAutoReset<RenderWidgetTargeter, bool> prevent_nested_flush =
@@ -271,19 +281,47 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
   }
 
   if (request.IsWebInputEventRequest()) {
-    const auto event_type = request.GetEvent()->GetType();
+    const blink::WebInputEvent::Type event_type = request.GetEvent()->GetType();
+    const bool is_wheel_scroll_end = IsWheelScrollEndEvent(*request.GetEvent());
+    if (!blink::WebInputEvent::IsMouseEventType(event_type) &&
+        !is_wheel_scroll_end &&
+        (is_autoscroll_in_progress_ || middle_click_result_.view)) {
+      // Non-mouse input (touch, wheel, gesture) ends any active autoscroll and
+      // clears the cached middle click so the incoming event is hit-tested
+      // normally instead of bypassing hit-testing to the autoscrolling view.
+      base::WeakPtr<RenderWidgetTargeter> weak_this =
+          weak_ptr_factory_.GetWeakPtr();
+      StopAutoscroll();
+      if (!weak_this) {
+        return;
+      }
+      request_target = request.GetRootView();
+      if (!request_target || !request_target->GetViewRenderInputRouter()) {
+        FoundTarget(nullptr, std::nullopt, &request);
+        return;
+      }
+      if (request_in_flight_) {
+        if (is_flushing_) {
+          requests_.push_front(std::move(request));
+        } else {
+          requests_.push_back(std::move(request));
+        }
+        return;
+      }
+    }
     const bool is_mouse_down =
         event_type == blink::WebInputEvent::Type::kMouseDown;
     const bool is_touch_start =
         event_type == blink::WebInputEvent::Type::kTouchStart;
-    result = is_autoscroll_in_progress_
-                 ? middle_click_result_
-                 : delegate_->FindTargetSynchronously(request_target,
-                                                      *request.GetEvent());
+    const bool route_to_autoscroll =
+        is_autoscroll_in_progress_ && !is_wheel_scroll_end;
+    result = route_to_autoscroll ? middle_click_result_
+                                 : delegate_->FindTargetSynchronously(
+                                       request_target, *request.GetEvent());
     // `result.target_location` is utilized to update the position in widget for
     // an event. If we are in autoscroll mode, we used cached data. So we need
     // to update the target location of `result`.
-    if (is_autoscroll_in_progress_) {
+    if (route_to_autoscroll) {
       gfx::PointF transformed_point;
       bool success =
           request_target && result.view &&
@@ -463,6 +501,44 @@ std::optional<gfx::PointF> RenderWidgetTargeter::GetMiddleClickTargetLocation(
     return std::nullopt;
   }
   return middle_click_result_.target_location;
+}
+
+void RenderWidgetTargeter::StopAutoscroll() {
+  StopAutoscrollImpl(/*scoped_view=*/nullptr);
+}
+
+void RenderWidgetTargeter::StopAutoscrollForView(
+    RenderWidgetHostViewInput* view) {
+  if (!view) {
+    return;
+  }
+  StopAutoscrollImpl(view);
+}
+
+void RenderWidgetTargeter::StopAutoscrollImpl(
+    RenderWidgetHostViewInput* scoped_view) {
+  if (!scoped_view) {
+    middle_click_targeting_pending_ = false;
+  }
+  if (pending_autoscroll_view_ &&
+      (!scoped_view || pending_autoscroll_view_ == scoped_view)) {
+    if (!ResolvePendingAutoscroll(/*resolved_view=*/nullptr)) {
+      return;
+    }
+  }
+  if (!middle_click_result_.view ||
+      (scoped_view && middle_click_result_.view != scoped_view)) {
+    return;
+  }
+  base::WeakPtr<RenderWidgetHostViewInput> autoscroll_view;
+  if (is_autoscroll_in_progress_) {
+    autoscroll_view = middle_click_result_.view->GetInputWeakPtr();
+  }
+  is_autoscroll_in_progress_ = false;
+  middle_click_result_ = RenderWidgetTargetResult();
+  if (autoscroll_view) {
+    delegate_->CancelAutoscroll(autoscroll_view.get());
+  }
 }
 
 void RenderWidgetTargeter::CancelEndedAutoscroll(
@@ -663,7 +739,7 @@ void RenderWidgetTargeter::FoundFrameSinkId(
 
     base::WeakPtr<RenderWidgetHostViewInput> weak_final_view =
         final_view ? final_view->GetInputWeakPtr() : nullptr;
-    if (request.IsWebInputEventRequest() &&
+    if (middle_click_targeting_pending_ && request.IsWebInputEventRequest() &&
         IsMouseMiddleClick(*request.GetEvent())) {
       middle_click_targeting_pending_ = false;
       if (IsRegisteredTargetView(request.GetRootView())) {
@@ -709,7 +785,7 @@ void RenderWidgetTargeter::FoundTarget(
       is_middle_click && middle_click_targeting_pending_;
   if (is_middle_click) {
     middle_click_targeting_pending_ = false;
-    if (pending_autoscroll_view_ && flush_queue_on_dropped_request_) {
+    if (pending_autoscroll_view_) {
       if (!ResolvePendingAutoscroll(/*resolved_view=*/nullptr)) {
         return;
       }
@@ -803,10 +879,18 @@ void RenderWidgetTargeter::AsyncHitTestTimedOut(
     }
   }
 
+  if (request.IsWebInputEventRequest() &&
+      IsMouseMiddleClick(*request.GetEvent())) {
+    middle_click_targeting_pending_ = false;
+  }
+
   if (!request.GetRootView() ||
       !request.GetRootView()->GetViewRenderInputRouter()) {
     if (flush_queue_on_dropped_request_) {
       FoundTarget(nullptr, std::nullopt, &request);
+    } else if (request.IsWebInputEventRequest() &&
+               IsMouseMiddleClick(*request.GetEvent())) {
+      ResolvePendingAutoscroll(/*resolved_view=*/nullptr);
     }
     return;
   }
@@ -842,6 +926,11 @@ void RenderWidgetTargeter::OnInputTargetDisconnect(
   async_hit_test_timeout_.Stop();
   TargetingRequest request = std::move(request_in_flight_.value());
   request_in_flight_.reset();
+
+  if (request.IsWebInputEventRequest() &&
+      IsMouseMiddleClick(*request.GetEvent())) {
+    middle_click_targeting_pending_ = false;
+  }
 
   // Since we couldn't find the target frame among the child-frames
   // we process the event in the current frame (or its parent if the current

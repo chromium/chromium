@@ -335,7 +335,11 @@ void RenderWidgetHostViewAura::ApplyEventObserverForPopupExit(
     if (popup_parent_host_view_ && popup_parent_host_view_->host()) {
       popup_parent_host_view_->event_handler()
           ->set_focus_on_mouse_down_or_key_event(true);
+      auto weak_this = weak_ptr_factory_.GetWeakPtr();
       popup_parent_host_view_->host()->Blur();
+      if (!weak_this) {
+        return;
+      }
     }
     // Note: popup_parent_host_view_ may be NULL if the parent view was
     // destroyed.
@@ -874,7 +878,11 @@ void RenderWidgetHostViewAura::HideImpl() {
         visibility_ == Visibility::OCCLUDED);
 
   if (!host()->IsHidden()) {
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
     host()->WasHidden();
+    if (!weak_this) {
+      return;
+    }
     aura::WindowTreeHost* host = window_->GetHost();
       aura::Window* parent = window_->parent();
       aura::Window::OcclusionState parent_occl_state =
@@ -898,8 +906,6 @@ void RenderWidgetHostViewAura::HideImpl() {
         // global hidden window on the same lines as Windowed plugin windows.
         // This synchronously dispatches window messages and could potentially
         // delete `this`.
-        base::WeakPtr<RenderWidgetHostViewAura> weak_this(
-            weak_ptr_factory_.GetWeakPtr());
         legacy_render_widget_host_HWND_->UpdateParent(ui::GetHiddenWindow());
         if (!weak_this) {
           return;
@@ -3293,9 +3299,12 @@ void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
   }
 
   UpdateActiveState(false);
-  host()->LostFocus();
-
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  host()->LostFocus();
+  if (!weak_this) {
+    return;
+  }
+
   DetachFromInputMethod(false);
   if (!weak_this) {
     return;

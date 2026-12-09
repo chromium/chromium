@@ -8,7 +8,9 @@
 #include <memory>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -24,6 +26,7 @@
 #include "content/browser/renderer_host/agent_scheduling_group_host.h"
 #include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/frame_token_message_queue.h"
+#include "content/browser/renderer_host/input/mouse_wheel_phase_handler.h"
 #include "content/browser/renderer_host/input/touch_emulator_impl.h"
 #include "content/browser/renderer_host/render_widget_host_factory.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
@@ -292,6 +295,15 @@ class MockRootRenderWidgetHostView : public TestRenderWidgetHostView {
         .SetDisplayHitTestQuery(std::move(hit_test_map));
   }
 
+  MouseWheelPhaseHandler* GetMouseWheelPhaseHandler() override {
+    return mouse_wheel_phase_handler_.get();
+  }
+
+  MouseWheelPhaseHandler* EnableMouseWheelPhaseHandler() {
+    mouse_wheel_phase_handler_ = std::make_unique<MouseWheelPhaseHandler>(this);
+    return mouse_wheel_phase_handler_.get();
+  }
+
   void Reset() {
     last_gesture_seen_ = blink::WebInputEvent::Type::kUndefined;
     last_mouse_event_seen_ = blink::WebInputEvent::Type::kUndefined;
@@ -299,6 +311,7 @@ class MockRootRenderWidgetHostView : public TestRenderWidgetHostView {
   }
 
  private:
+  std::unique_ptr<MouseWheelPhaseHandler> mouse_wheel_phase_handler_;
   blink::WebInputEvent::Type last_gesture_seen_ =
       blink::WebInputEvent::Type::kUndefined;
   std::optional<blink::mojom::InputEventResultState> last_gesture_ack_result_;
@@ -5645,6 +5658,720 @@ TEST_F(RenderWidgetHostInputEventRouterTest,
 
   child.widget_host->AutoscrollEnd();
   rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Non-mouse input (mouse wheel, touch) ends an active autoscroll, clears any
+// armed middle-click target, and is hit-tested normally rather than being
+// routed to the autoscrolling view.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       WheelAndTouchEndAutoscrollAndHitTestNormally) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+
+  // Mouse wheel ends active autoscroll and routes to the hit-tested view.
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  blink::WebMouseWheelEvent wheel_event(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  wheel_event.delta_y = -10.0f;
+  wheel_event.phase = blink::WebMouseWheelEvent::kPhaseBegan;
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &wheel_event,
+                                 ui::LatencyInfo());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_EQ(view_root_.get(), wheel_target());
+
+  // TouchStart ends active autoscroll and routes to the hit-tested view.
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  blink::WebTouchEvent touch_start_event(
+      blink::WebInputEvent::Type::kTouchStart,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  touch_start_event.touches_length = 1;
+  touch_start_event.touches[0].state =
+      blink::WebTouchPoint::State::kStatePressed;
+  touch_start_event.unique_touch_event_id = 1;
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteTouchEvent(view_root_.get(), &touch_start_event,
+                            ui::LatencyInfo());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_EQ(view_root_.get(), touch_target());
+
+  // Non-mouse input also clears an armed middle-click before AutoscrollStart.
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &wheel_event,
+                                 ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// A key press ends an active autoscroll and clears the cached middle click.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       KeyDownEndsAutoscrollAndClearsMiddleClick) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  process_host_root_->Init();
+  input::NativeWebKeyboardEvent key_down(
+      blink::WebInputEvent::Type::kRawKeyDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  widget_host_root_->ForwardKeyboardEvent(key_down);
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  // The cached middle click was cleared, so the child cannot restart.
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Hiding the autoscrolling view or losing page focus ends autoscroll, while
+// hiding an unrelated child view does not.
+TEST_F(RenderWidgetHostInputEventRouterTest, WasHiddenAndBlurEndAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  ChildViewState other_child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+
+  auto bind_widget = [](RenderWidgetHostImpl* host) {
+    mojo::AssociatedRemote<blink::mojom::WidgetHost> widget_host;
+    mojo::AssociatedRemote<blink::mojom::Widget> widget;
+    auto widget_receiver = widget.BindNewEndpointAndPassDedicatedReceiver();
+    host->BindWidgetInterfaces(
+        widget_host.BindNewEndpointAndPassDedicatedReceiver(), widget.Unbind());
+  };
+  bind_widget(child.widget_host.get());
+  bind_widget(other_child.widget_host.get());
+
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  // Hiding an unrelated child does not cancel `child`'s autoscroll.
+  other_child.widget_host->WasHidden();
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  // Hiding the autoscrolling child ends its autoscroll.
+  child.widget_host->WasHidden();
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  // Losing page focus via Blur() ends autoscroll and clears the cached middle
+  // click.
+  child.widget_host->WasShown(/*record_tab_switch_time_request=*/std::nullopt);
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  widget_host_root_->Blur();
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(other_child.view.get());
+}
+
+// If an async hit test for a middle click times out while an autoscroll is
+// waiting on it, the pending autoscroll and pending targeting flag are cleared.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AsyncMiddleClickTimeoutCancelsPendingAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  targeter->set_async_hit_test_timeout_delay_for_testing(base::Milliseconds(5));
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  MockInputTargetClient::FrameSinkIdAtCallback saved_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        saved_callback = std::move(callback);
+      });
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_TRUE(targeter->is_request_in_flight_for_testing());
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !saved_callback.is_null(); }));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_EQ(std::nullopt,
+            rwhier()->GetMiddleClickTargetLocation(view_root_.get()));
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+
+  // Verify `middle_click_targeting_pending_` was cleared so a subsequent valid
+  // middle click allows `child` to autoscroll.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+  child.widget_host->AutoscrollEnd();
+
+  if (saved_callback) {
+    std::move(saved_callback).Run(viz::FrameSinkId(), gfx::PointF());
+  }
+  input_target_client_root_.reset();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// If the InputTargetClient disconnects during an async middle-click hit test,
+// the pending autoscroll and pending targeting flag are cleared.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AsyncMiddleClickDisconnectCancelsPendingAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_TRUE(targeter->is_request_in_flight_for_testing());
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  input_target_client_root_.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+  EXPECT_EQ(std::nullopt,
+            rwhier()->GetMiddleClickTargetLocation(view_root_.get()));
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+
+  // Verify `middle_click_targeting_pending_` was cleared so a subsequent valid
+  // middle click allows `child` to autoscroll.
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+  child.widget_host->AutoscrollEnd();
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// If StopAutoscroll() runs (e.g. on blur/hide/keydown) while an async middle-
+// click hit test is in flight, the reply must not re-arm the middle-click
+// target or allow the child to start autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       StopAutoscrollInvalidatesInFlightAsyncMiddleClick) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+
+  MockInputTargetClient::FrameSinkIdAtCallback saved_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        saved_callback = std::move(callback);
+      });
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !saved_callback.is_null(); }));
+
+  // Blurring the page invalidates the in-flight async middle click.
+  widget_host_root_->Blur();
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+
+  // Replying to the invalidated hit test must not re-arm middle_click_result_.
+  std::move(saved_callback).Run(child.view->GetFrameSinkId(), gfx::PointF());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+
+  EXPECT_EQ(input::RenderWidgetTargeter::AutoscrollStatus::kFailed,
+            rwhier()->SetAutoScrollInProgress(child.view.get(), true));
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+namespace {
+
+class WheelEndCounter : public RenderWidgetHost::InputEventObserver {
+ public:
+  // `host` must be non-null and outlive this counter.
+  explicit WheelEndCounter(RenderWidgetHostImpl* host)
+      : host_(CHECK_DEREF(host)) {
+    host_->AddInputEventObserver(this);
+  }
+  ~WheelEndCounter() override { host_->RemoveInputEventObserver(this); }
+
+  void OnInputEvent(const RenderWidgetHost& widget,
+                    const blink::WebInputEvent& event,
+                    InputEventSource source) override {
+    if (input::RenderWidgetTargeter::IsWheelScrollEndEvent(event)) {
+      ++count_;
+    }
+  }
+
+  int count() const { return count_; }
+
+ private:
+  const raw_ref<RenderWidgetHostImpl> host_;
+  int count_ = 0;
+};
+
+}  // namespace
+
+// When a wheel scroll sequence has a pending wheel-end timer, starting
+// autoscroll flushes the synthetic wheel-end to the latched wheel target
+// before locking routing, and does not cancel the autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       WheelEndOnAutoscrollStartRoutesToWheelTargetAndKeepsAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  child.process_host->Init();
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  MouseWheelPhaseHandler* phase_handler =
+      view_root_->EnableMouseWheelPhaseHandler();
+  auto* root_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get());
+
+  // Latch wheel scrolling to `child.view` with a pending wheel-end timer on
+  // the root view's MouseWheelPhaseHandler.
+  blink::WebMouseWheelEvent wheel_event(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  wheel_event.delta_y = -10.0f;
+  wheel_event.dispatch_type =
+      blink::WebInputEvent::DispatchType::kEventNonBlocking;
+  phase_handler->AddPhaseIfNeededAndScheduleEndEvent(
+      wheel_event, /*should_route_event=*/true, /*is_fling_capable=*/true);
+  ASSERT_TRUE(phase_handler->HasPendingWheelEndEvent());
+
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &wheel_event,
+                                 ui::LatencyInfo());
+  ASSERT_EQ(child.view.get(), wheel_target());
+
+  WheelEndCounter root_wheel_ends(widget_host_root_.get());
+  WheelEndCounter child_wheel_ends(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+
+  root_frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(phase_handler->HasPendingWheelEndEvent());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_EQ(nullptr, wheel_target());
+  EXPECT_EQ(0, root_wheel_ends.count());
+  EXPECT_EQ(1, child_wheel_ends.count());
+
+  widget_host_root_->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Same as above on the deferred path (async middle-click hit test resolving to
+// the root view).
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       WheelEndOnDeferredAutoscrollStartRoutesToWheelTarget) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  child.process_host->Init();
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  MouseWheelPhaseHandler* phase_handler =
+      view_root_->EnableMouseWheelPhaseHandler();
+  auto* root_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get());
+
+  blink::WebMouseWheelEvent wheel_event(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  wheel_event.delta_y = -10.0f;
+  wheel_event.dispatch_type =
+      blink::WebInputEvent::DispatchType::kEventNonBlocking;
+  phase_handler->AddPhaseIfNeededAndScheduleEndEvent(
+      wheel_event, /*should_route_event=*/true, /*is_fling_capable=*/true);
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &wheel_event,
+                                 ui::LatencyInfo());
+  ASSERT_EQ(child.view.get(), wheel_target());
+
+  WheelEndCounter root_wheel_ends(widget_host_root_.get());
+  WheelEndCounter child_wheel_ends(child.widget_host.get());
+
+  MockInputTargetClient::FrameSinkIdAtCallback saved_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        saved_callback = std::move(callback);
+      });
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(view_root_.get(), /*query_renderer=*/true);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !saved_callback.is_null(); }));
+
+  // Deferred AutoscrollStart does not flush the pending wheel-end until target
+  // resolution succeeds.
+  root_frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_TRUE(phase_handler->HasPendingWheelEndEvent());
+
+  std::move(saved_callback).Run(view_root_->GetFrameSinkId(), gfx::PointF());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+
+  EXPECT_FALSE(phase_handler->HasPendingWheelEndEvent());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_EQ(nullptr, wheel_target());
+  EXPECT_EQ(0, root_wheel_ends.count());
+  EXPECT_EQ(1, child_wheel_ends.count());
+
+  widget_host_root_->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// If the wheel-end timer fires after a middle click is targeted but before
+// AutoscrollStart arrives, the cached middle-click target is preserved.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       WheelEndBeforeAutoscrollStartPreservesMiddleClickTarget) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  MouseWheelPhaseHandler* phase_handler =
+      view_root_->EnableMouseWheelPhaseHandler();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseWheelEvent wheel_event(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  wheel_event.delta_y = -10.0f;
+  phase_handler->AddPhaseIfNeededAndScheduleEndEvent(
+      wheel_event, /*should_route_event=*/true, /*is_fling_capable=*/true);
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &wheel_event,
+                                 ui::LatencyInfo());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+
+  // Wheel-end timer fires before AutoscrollStart arrives.
+  phase_handler->DispatchPendingWheelEndEvent();
+
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  child.widget_host->AutoscrollEnd();
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// A deferred autoscroll from an ancestor of the resolved middle-click target
+// fails resolution instead of reporting success and failing immediately after.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       DeferredAutoscrollAncestorOfResolvedTargetFails) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* root_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get());
+
+  MockInputTargetClient::FrameSinkIdAtCallback saved_callback;
+  input_target_client_root_->forward_callback_ = base::BindLambdaForTesting(
+      [&](MockInputTargetClient::FrameSinkIdAtCallback callback) {
+        saved_callback = std::move(callback);
+      });
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/true);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !saved_callback.is_null(); }));
+
+  // Root (ancestor of `child`) speculatively starts autoscroll while hit test
+  // is in flight.
+  root_frame_widget_host->AutoscrollStart(gfx::PointF());
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+
+  // Hit test resolves to `child`, not `view_root_`.
+  std::move(saved_callback).Run(child.view->GetFrameSinkId(), gfx::PointF());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !targeter->is_request_in_flight_for_testing(); }));
+
+  EXPECT_EQ(false, view_root_->autoscroll_target_resolved_result());
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Non-viewport gesture events routed via RouteGestureEvent() end autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest, GestureEventEndsAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  blink::WebGestureEvent gesture_event =
+      blink::SyntheticWebGestureEventBuilder::Build(
+          blink::WebInputEvent::Type::kGestureScrollBegin,
+          blink::WebGestureDevice::kTouchscreen);
+  view_root_->SetHittestResult(view_root_.get(), false);
+  rwhier()->RouteGestureEvent(view_root_.get(), &gesture_event,
+                              ui::LatencyInfo());
+
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// Zero-delta momentum wheel-end events are exempted from stopping autoscroll,
+// whereas non-zero-delta wheel-end events end autoscroll.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       MomentumWheelEndExemptedAndNonZeroWheelEndStopsAutoscroll) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  // Zero-delta momentum_phase == kPhaseEnded must not end autoscroll.
+  blink::WebMouseWheelEvent momentum_end(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  momentum_end.momentum_phase = blink::WebMouseWheelEvent::kPhaseEnded;
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &momentum_end,
+                                 ui::LatencyInfo());
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  // Non-zero-delta kPhaseEnded is real user input and must end autoscroll.
+  blink::WebMouseWheelEvent non_zero_end(
+      blink::WebInputEvent::Type::kMouseWheel,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  non_zero_end.phase = blink::WebMouseWheelEvent::kPhaseEnded;
+  non_zero_end.delta_y = -10.0f;
+  rwhier()->RouteMouseWheelEvent(view_root_.get(), &non_zero_end,
+                                 ui::LatencyInfo());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// SetPageFocus(false) only stops autoscroll for that specific view.
+TEST_F(RenderWidgetHostInputEventRouterTest, SetPageFocusFalseIsViewScoped) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  ChildViewState other_child = MakeChildView(view_root_.get());
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(targeter->is_auto_scroll_in_progress());
+
+  other_child.widget_host->SetPageFocus(false);
+  EXPECT_TRUE(targeter->is_auto_scroll_in_progress());
+  EXPECT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  child.widget_host->SetPageFocus(false);
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(other_child.view.get());
+}
+
+// KeyUp leaves autoscroll active, while a browser-consumed KeyDown stops both
+// router-locked autoscroll and the unlocked root-view fallback.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       KeyPressListenerAndKeyUpAutoscrollBehavior) {
+  process_host_root_->Init();
+  input::RenderWidgetTargeter* targeter =
+      rwhier()->GetRenderWidgetTargeterForTests();
+  auto* root_frame_widget_host =
+      static_cast<blink::mojom::FrameWidgetHost*>(widget_host_root_.get());
+
+  // Start unlocked root-view fallback autoscroll (no middle-click routed).
+  root_frame_widget_host->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+  ASSERT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  // kKeyUp must leave autoscroll active.
+  input::NativeWebKeyboardEvent key_up(
+      blink::WebInputEvent::Type::kKeyUp, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  widget_host_root_->ForwardKeyboardEvent(key_up);
+  EXPECT_TRUE(widget_host_root_->IsAutoscrollInProgress());
+
+  // A keypress listener consuming kRawKeyDown must cancel the unlocked
+  // fallback.
+  auto consume_key = base::BindRepeating(
+      [](const input::NativeWebKeyboardEvent&) { return true; });
+  widget_host_root_->AddKeyPressEventCallback(consume_key);
+
+  input::NativeWebKeyboardEvent key_down(
+      blink::WebInputEvent::Type::kRawKeyDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  widget_host_root_->ForwardKeyboardEvent(key_down);
+  EXPECT_FALSE(widget_host_root_->IsAutoscrollInProgress());
+  EXPECT_FALSE(targeter->is_auto_scroll_in_progress());
+
+  widget_host_root_->RemoveKeyPressEventCallback(consume_key);
 }
 
 #endif  // defined(USE_AURA)

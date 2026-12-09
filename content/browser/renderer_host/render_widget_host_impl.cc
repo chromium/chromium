@@ -969,6 +969,16 @@ void RenderWidgetHostImpl::WasHidden() {
         blink::mojom::PointerLockResult::kWrongDocument);
   }
 
+  {
+    const bool is_outermost_primary_main_frame =
+        owner_delegate_ && owner_delegate_->IsMainFrameActive() &&
+        frame_tree_ && frame_tree_->is_primary() && view_ &&
+        !view_->IsRenderWidgetHostViewChildFrame();
+    if (!StopAutoscrollAndCancelIfNeeded(is_outermost_primary_main_frame)) {
+      return;
+    }
+  }
+
   TRACE_EVENT0("renderer_host", "RenderWidgetHostImpl::WasHidden");
   is_hidden_ = true;
 
@@ -1566,7 +1576,11 @@ void RenderWidgetHostImpl::GotFocus() {
 }
 
 void RenderWidgetHostImpl::LostFocus() {
+  base::WeakPtr<RenderWidgetHostImpl> weak_this = weak_factory_.GetWeakPtr();
   Blur();
+  if (!weak_this) {
+    return;
+  }
   if (owner_delegate_) {
     owner_delegate_->RenderWidgetLostFocus();
   }
@@ -1610,7 +1624,14 @@ void RenderWidgetHostImpl::Blur() {
       focused_widget->frame_tree() == frame_tree_) {
     return;
   }
-  focused_widget->SetPageFocus(false);
+  base::WeakPtr<RenderWidgetHostImpl> weak_focused =
+      focused_widget->GetWeakPtr();
+  if (!StopAutoscrollAndCancelIfNeeded(/*tab_wide=*/true)) {
+    return;
+  }
+  if (weak_focused) {
+    weak_focused->SetPageFocus(false);
+  }
 }
 
 void RenderWidgetHostImpl::FlushForTesting() {
@@ -1644,6 +1665,10 @@ void RenderWidgetHostImpl::SetPageFocus(bool focused) {
     if (auto* touch_emulator =
             GetTouchEmulator(/*create_if_necessary=*/false)) {
       touch_emulator->CancelTouch();
+    }
+
+    if (!StopAutoscrollAndCancelIfNeeded(/*tab_wide=*/false)) {
+      return;
     }
   } else if (keyboard_lock_allowed_) {
     LockKeyboard();
@@ -2025,20 +2050,26 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
     return;
   }
 
+  const ui::DomCode dom_code = static_cast<ui::DomCode>(key_event.dom_code);
+  const bool is_key_down =
+      key_event.GetType() == WebKeyboardEvent::Type::kRawKeyDown ||
+      key_event.GetType() == WebKeyboardEvent::Type::kKeyDown;
+  const auto weak_this = weak_factory_.GetWeakPtr();
+
   // Dismiss any active unbounded surface when the Escape key is pressed.
-  if (GetView() &&
-      (key_event.GetType() == WebInputEvent::Type::kRawKeyDown ||
-       key_event.GetType() == WebInputEvent::Type::kKeyDown) &&
+  if (GetView() && is_key_down &&
       key_event.windows_key_code == ui::VKEY_ESCAPE) {
     if (auto* root_view = GetView()->GetRootView()) {
       if (root_view->HasActiveUnboundedSurface()) {
         root_view->DismissUnboundedSurface();
+        if (weak_this) {
+          weak_this->StopAutoscrollOnKeyDown(is_key_down,
+                                             /*cancel_unlocked_fallback=*/true);
+        }
         return;
       }
     }
   }
-
-  const ui::DomCode dom_code = static_cast<ui::DomCode>(key_event.dom_code);
 
   // First, let keypress listeners take a shot at handling the event.  If a
   // listener handles the event, it should not be propagated to the renderer.
@@ -2047,6 +2078,7 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
     // Char and KeyUp events, which should be ignored.
     suppress_events_until_keydown_ = true;
     suppressed_keys_.insert(dom_code);
+    StopAutoscrollOnKeyDown(is_key_down, /*cancel_unlocked_fallback=*/true);
     return;
   }
 
@@ -2068,8 +2100,7 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
     return;
   }
 
-  if (key_event.GetType() == WebKeyboardEvent::Type::kRawKeyDown ||
-      key_event.GetType() == WebKeyboardEvent::Type::kKeyDown) {
+  if (is_key_down) {
     suppress_events_until_keydown_ = false;
   }
 
@@ -2085,16 +2116,23 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
       suppressed_keys_.insert(dom_code);
     }
 
-    const auto weak_this = weak_factory_.GetWeakPtr();
     // Tab switching/closing accelerators aren't sent to the renderer to avoid
     // a hung/malicious renderer from interfering.
     switch (delegate_->PreHandleKeyboardEvent(key_event)) {
       case KeyboardEventProcessingResult::HANDLED:
         DismissUnboundedSurfaceOnKeyDown(weak_this, key_event);
+        if (weak_this) {
+          weak_this->StopAutoscrollOnKeyDown(is_key_down,
+                                             /*cancel_unlocked_fallback=*/true);
+        }
         return;
 #if defined(USE_AURA)
       case KeyboardEventProcessingResult::HANDLED_DONT_UPDATE_EVENT:
         DismissUnboundedSurfaceOnKeyDown(weak_this, key_event);
+        if (weak_this) {
+          weak_this->StopAutoscrollOnKeyDown(is_key_down,
+                                             /*cancel_unlocked_fallback=*/true);
+        }
         if (update_event) {
           *update_event = false;
         }
@@ -2160,6 +2198,11 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
         base::BindOnce(&RenderWidgetHostImpl::OnKeyboardEventAck,
                        weak_factory_.GetWeakPtr()),
         dispatch_callback.callback);
+  }
+
+  if (weak_this) {
+    weak_this->StopAutoscrollOnKeyDown(is_key_down,
+                                       /*cancel_unlocked_fallback=*/false);
   }
 }
 
@@ -3744,10 +3787,13 @@ void RenderWidgetHostImpl::AutoscrollStart(const gfx::PointF& position) {
     return;
   }
 
-  GetView()->OnAutoscrollStart();
   sent_autoscroll_scroll_begin_ = false;
   autoscroll_in_progress_ = true;
   autoscroll_start_position_ = start_position;
+  // End any wheel scroll sequence. The synthetic wheel-end event is exempted
+  // from autoscroll routing and still finishes on the latched wheel target.
+  // This can synchronously destroy `this` via its ack path.
+  GetView()->OnAutoscrollStart();
 }
 
 void RenderWidgetHostImpl::AutoscrollFling(const gfx::Vector2dF& velocity) {
@@ -3851,6 +3897,42 @@ void RenderWidgetHostImpl::StopMiddleClickAutoscrollInRenderer() {
   }
 }
 
+bool RenderWidgetHostImpl::StopAutoscrollAndCancelIfNeeded(bool tab_wide) {
+  base::WeakPtr<RenderWidgetHostImpl> weak_this = weak_factory_.GetWeakPtr();
+  if (auto* router = GetInputEventRouter()) {
+    if (tab_wide) {
+      router->StopAutoscroll();
+    } else if (auto* view = GetView()) {
+      router->StopAutoscrollForView(view);
+    }
+    if (!weak_this) {
+      return false;
+    }
+  }
+  if (autoscroll_in_progress_ || autoscroll_targeting_pending_) {
+    CancelAutoscroll();
+    if (!weak_this) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void RenderWidgetHostImpl::StopAutoscrollOnKeyDown(
+    bool is_key_down,
+    bool cancel_unlocked_fallback) {
+  if (!is_key_down) {
+    return;
+  }
+  if (cancel_unlocked_fallback) {
+    std::ignore = StopAutoscrollAndCancelIfNeeded(/*tab_wide=*/true);
+    return;
+  }
+  if (auto* router = GetInputEventRouter()) {
+    router->StopAutoscroll();
+  }
+}
+
 void RenderWidgetHostImpl::OnAutoscrollTargetResolved(bool success) {
   if (!autoscroll_targeting_pending_) {
     return;
@@ -3863,7 +3945,11 @@ void RenderWidgetHostImpl::OnAutoscrollTargetResolved(bool success) {
     return;
   }
 
+  base::WeakPtr<RenderWidgetHostImpl> weak_this = weak_factory_.GetWeakPtr();
   AutoscrollStart(autoscroll_start_position_);
+  if (!weak_this) {
+    return;
+  }
 
   if (pending_autoscroll_fling_velocity_) {
     gfx::Vector2dF velocity = *pending_autoscroll_fling_velocity_;

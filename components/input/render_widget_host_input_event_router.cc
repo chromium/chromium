@@ -886,12 +886,18 @@ void RenderWidgetHostInputEventRouter::DispatchMouseWheelEvent(
       wheel_target_ = target;
     } else {
       if (wheel_target_) {
-        // If middle click autoscroll is in progress, browser routes all input
-        // events to single renderer. So if autoscroll is in progress, route
-        // mouse wheel events to the |target| instead of |wheel_target_|.
+        // Non-end mouse wheel events stop autoscroll before reaching
+        // `DispatchMouseWheelEvent()`. Only synthetic zero-delta wheel-end
+        // events (e.g. queued during an async hit test or flushed on autoscroll
+        // start) reach here while autoscroll is in progress, and they must
+        // still finish on `wheel_target_` instead of `target`.
+        const bool is_wheel_scroll_end =
+            RenderWidgetTargeter::IsWheelScrollEndEvent(mouse_wheel_event);
         DCHECK(!target || event_targeter_->is_auto_scroll_in_progress());
-        if (!event_targeter_->is_auto_scroll_in_progress())
+        if (!event_targeter_->is_auto_scroll_in_progress() ||
+            is_wheel_scroll_end) {
           target = wheel_target_;
+        }
       } else if ((mouse_wheel_event.phase ==
                       blink::WebMouseWheelEvent::kPhaseEnded ||
                   mouse_wheel_event.momentum_phase ==
@@ -2419,6 +2425,15 @@ std::optional<gfx::PointF>
 RenderWidgetHostInputEventRouter::GetMiddleClickTargetLocation(
     RenderWidgetHostViewInput* view) const {
   return event_targeter_->GetMiddleClickTargetLocation(view);
+}
+
+void RenderWidgetHostInputEventRouter::StopAutoscroll() {
+  event_targeter_->StopAutoscroll();
+}
+
+void RenderWidgetHostInputEventRouter::StopAutoscrollForView(
+    RenderWidgetHostViewInput* view) {
+  event_targeter_->StopAutoscrollForView(view);
 }
 
 void RenderWidgetHostInputEventRouter::CancelAutoscroll(
