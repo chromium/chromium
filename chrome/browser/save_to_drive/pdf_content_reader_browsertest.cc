@@ -110,6 +110,8 @@ IN_PROC_BROWSER_TEST_P(PDFContentReaderBrowserTest, ReadInChunks) {
   }
 }
 
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PDFContentReaderBrowserTest);
+INSTANTIATE_TEST_SUITE_P(All,
+                         PDFContentReaderBrowserTest,
+                         testing::Values(true));
 
 }  // namespace save_to_drive

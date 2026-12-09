@@ -200,6 +200,10 @@ IN_PROC_BROWSER_TEST_F(PrintPreviewPdfViewerTest, PageIndicator) {
   RunTestCase("PageIndicator");
 }
 
+IN_PROC_BROWSER_TEST_F(PrintPreviewPdfViewerTest, ScriptingMessageOrigin) {
+  RunTestCase("ScriptingMessageOrigin");
+}
+
 class PrintPreviewPdfZoomToolbarTest : public PrintPreviewBrowserTest {
  protected:
   void RunTestCase(const std::string& testCase) {

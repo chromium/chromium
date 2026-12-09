@@ -219,6 +219,8 @@ IN_PROC_BROWSER_TEST_P(SaveToDriveEventDispatcherBrowserTest,
   EXPECT_FALSE(captured_progress->file_metadata.has_value());
 }
 
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(SaveToDriveEventDispatcherBrowserTest);
+INSTANTIATE_TEST_SUITE_P(All,
+                         SaveToDriveEventDispatcherBrowserTest,
+                         testing::Values(true));
 
 }  // namespace save_to_drive
