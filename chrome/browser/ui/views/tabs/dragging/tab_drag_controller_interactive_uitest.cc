@@ -530,6 +530,11 @@ void ResizeUsingMouseEmulation(BrowserWindowInterface* browser,
 
   // Resize the window, if needed.
   if (width_difference != 0 || height_difference != 0) {
+    // Disable immediate latching during the resize so Wayland commits the
+    // updated window geometry atomically with the resized buffer, and wait for
+    // the resize frame to latch before computing grab handle coordinates and
+    // moving the window.
+    auto waiter = ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser);
     // We use the container bounds because they don't include window
     // decorations.
     auto bottom_right = browser->GetTabStripModel()
@@ -546,6 +551,10 @@ void ResizeUsingMouseEmulation(BrowserWindowInterface* browser,
     ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
         ui_controls::MouseButton::LEFT, ui_controls::MouseButtonState::UP,
         window));
+    waiter.Wait();
+    BrowserView::GetBrowserViewForBrowser(browser)
+        ->GetWidget()
+        ->LayoutRootViewIfNecessary();
   }
 
   // Move the window.
@@ -569,7 +578,6 @@ void ResizeUsingMouseEmulation(BrowserWindowInterface* browser,
   }
   auto drag_threshold_move_target =
       grab_coordinates + gfx::Vector2d(threshold, threshold);
-  ui_controls::ForceUseScreenCoordinatesOnce();
   ASSERT_TRUE(
       ui_test_utils::SendMouseMoveSync(drag_threshold_move_target, window));
 
