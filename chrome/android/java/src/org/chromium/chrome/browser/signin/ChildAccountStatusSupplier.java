@@ -39,14 +39,15 @@ public class ChildAccountStatusSupplier implements OneshotSupplier<Boolean> {
      * Creates ChildAccountStatusSupplier and starts fetching the child account status.
      *
      * @param accountManagerFacade {@link AccountManagerFacade} instance to use for getting accounts
-     * @param appRestrictionInfo instance of {@link AppRestrictionSupplier} that can be used to
-     *     check app restrictions (see class-level JavaDoc).
+     * @param appRestrictionSupplier supplier of whether Chrome has app restrictions (see
+     *     class-level JavaDoc).
      */
     public ChildAccountStatusSupplier(
-            AccountManagerFacade accountManagerFacade, AppRestrictionSupplier appRestrictionInfo) {
+            AccountManagerFacade accountManagerFacade,
+            OneshotSupplier<Boolean> appRestrictionSupplier) {
         mChildAccountStatusStartTime = SystemClock.elapsedRealtime();
 
-        appRestrictionInfo.onAvailable(this::onAppRestrictionDetected);
+        appRestrictionSupplier.onAvailable(this::onAppRestrictionDetected);
 
         accountManagerFacade
                 .getAccounts()
