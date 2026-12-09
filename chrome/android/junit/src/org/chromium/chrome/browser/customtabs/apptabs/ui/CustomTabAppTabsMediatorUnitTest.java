@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,24 +33,6 @@ public class CustomTabAppTabsMediatorUnitTest {
     @Mock private CustomTabAppTabsMediator.Delegate mDelegate;
     @Mock private Tab mTab;
 
-    @Before
-    public void setUp() {
-        when(mModel.getCount()).thenReturn(1);
-    }
-
-    @Test
-    public void testEmptyModel_showsEmptyState() {
-        when(mModel.getCount()).thenReturn(0);
-        new CustomTabAppTabsMediator(mModel, mDelegate);
-        verify(mDelegate).setEmptyStateVisible(true);
-    }
-
-    @Test
-    public void testNonEmptyModel_hidesEmptyState() {
-        new CustomTabAppTabsMediator(mModel, mDelegate);
-        verify(mDelegate).setEmptyStateVisible(false);
-    }
-
     @Test
     public void testTabCardClicked_validTab_picksOnce() {
         when(mModel.getTabById(TAB_ID)).thenReturn(mTab);
@@ -60,7 +41,6 @@ public class CustomTabAppTabsMediatorUnitTest {
         mediator.onTabCardClicked(TAB_ID);
         mediator.onBackOrCloseRequested();
 
-        verify(mDelegate).setEmptyStateVisible(false);
         verify(mDelegate).onTabPicked(TAB_ID);
         verifyNoMoreInteractions(mDelegate);
     }
@@ -92,7 +72,6 @@ public class CustomTabAppTabsMediatorUnitTest {
         mediator.onBackOrCloseRequested();
         mediator.onTabCardClicked(TAB_ID);
 
-        verify(mDelegate).setEmptyStateVisible(false);
         verify(mDelegate).onDismissed();
         verifyNoMoreInteractions(mDelegate);
     }

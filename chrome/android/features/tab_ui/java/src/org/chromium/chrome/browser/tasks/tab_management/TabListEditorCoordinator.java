@@ -340,6 +340,9 @@ public class TabListEditorCoordinator {
     private @TabActionState int mTabActionState;
     private boolean mNeedsCleanUp;
     private @Nullable EdgeToEdgePadAdjuster mEdgeToEdgePadAdjuster;
+    private @StringRes int mEmptyHeadingStringResId = R.string.tabpicker_no_tabs_empty_state_header;
+    private @StringRes int mEmptySubheadingStringResId =
+            R.string.tabpicker_no_tabs_empty_state_description;
 
     /**
      * @param activity The Android activity to use.
@@ -560,6 +563,21 @@ public class TabListEditorCoordinator {
                 containerContentDescription, backButtonContentDescription);
     }
 
+    /**
+     * Overrides the heading and subheading of the empty state shown when the list has no items.
+     * Must be called before the first {@link TabListEditorController#show}, which creates the empty
+     * state view.
+     *
+     * @param headingResId The string resource for the empty state heading.
+     * @param subheadingResId The string resource for the empty state subheading.
+     */
+    public void overrideEmptyStateStrings(
+            @StringRes int headingResId, @StringRes int subheadingResId) {
+        assert mTabListCoordinator == null : "Must be called before the TabListEditor is shown.";
+        mEmptyHeadingStringResId = headingResId;
+        mEmptySubheadingStringResId = subheadingResId;
+    }
+
     /** Shows the loading UI in the layout. */
     public void showLoadingUi() {
         if (mTabListCoordinator != null) {
@@ -676,10 +694,8 @@ public class TabListEditorCoordinator {
                         /* onModelTokenChange= */ null,
                         /* emptyViewParent= */ emptyViewParent,
                         /* emptyImageResId= */ emptyImageResId,
-                        /* emptyHeadingStringResId= */ R.string
-                                .tabpicker_no_tabs_empty_state_header,
-                        /* emptySubheadingStringResId= */ R.string
-                                .tabpicker_no_tabs_empty_state_description,
+                        /* emptyHeadingStringResId= */ mEmptyHeadingStringResId,
+                        /* emptySubheadingStringResId= */ mEmptySubheadingStringResId,
                         /* onTabGroupCreation= */ null,
                         /* allowDragAndDrop= */ false,
                         /* tabSwitcherDragHandler= */ null,

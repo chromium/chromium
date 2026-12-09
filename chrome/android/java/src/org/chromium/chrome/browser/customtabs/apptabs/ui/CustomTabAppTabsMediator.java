@@ -15,11 +15,8 @@ import org.chromium.chrome.browser.tab.TabId;
  */
 @NullMarked
 public class CustomTabAppTabsMediator {
-    /** Receives the mediator's UI and navigation decisions. */
+    /** Receives the user's choice in the switcher. */
     public interface Delegate {
-        /** Shows or hides the empty state shown when there are no app tabs. */
-        void setEmptyStateVisible(boolean visible);
-
         /** Called once when the user picks a valid tab. */
         void onTabPicked(@TabId int tabId);
 
@@ -33,12 +30,11 @@ public class CustomTabAppTabsMediator {
 
     /**
      * @param model The app tab snapshot shown in the switcher. Owned by the caller.
-     * @param delegate Receives the mediator's decisions.
+     * @param delegate Receives the user's choice.
      */
     public CustomTabAppTabsMediator(CustomTabAppTabModel model, Delegate delegate) {
         mModel = model;
         mDelegate = delegate;
-        mDelegate.setEmptyStateVisible(model.getCount() == 0);
     }
 
     /**
