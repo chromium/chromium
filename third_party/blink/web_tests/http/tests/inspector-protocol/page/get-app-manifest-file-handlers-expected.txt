@@ -1,0 +1,20 @@
+Tests that Page.getAppManifest includes file handlers.
+Manifest errors: [
+]
+File handlers: [
+    [0] : {
+        accepts : [
+            [0] : {
+                accepts : [
+                    [0] : .txt
+                    [1] : .text
+                ]
+                name : text/plain
+            }
+        ]
+        action : http://127.0.0.1:8000/open-text
+        launchType : kMultipleClients
+        name : Text files
+    }
+]
+

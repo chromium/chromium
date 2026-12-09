@@ -380,6 +380,7 @@ void GotManifest(std::optional<std::string> manifest_id,
               .SetLaunchType(base::ToString(input_file_handler.launch_type))
               .Build());
     }
+    manifest.SetFileHandlers(std::move(file_handlers));
   }
   if (!input_manifest->icons().empty()) {
     manifest.SetIcons(convert_icons(input_manifest->icons()));

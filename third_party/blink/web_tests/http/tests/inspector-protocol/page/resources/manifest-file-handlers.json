@@ -1,0 +1,12 @@
+{
+  "name": "File handler test",
+  "start_url": "/",
+  "file_handlers": [
+    {
+      "action": "/open-text",
+      "name": "Text files",
+      "launch_type": "multiple-clients",
+      "accept": {"text/plain": [".txt", ".text"]}
+    }
+  ]
+}
