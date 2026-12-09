@@ -934,23 +934,21 @@ TEST_F(SaveUpdateBubbleControllerTest,
                                pending_password().username_value,
                                pending_password().password_value))
       .WillOnce([this] { controller()->OnBubbleClosing(); });
-  // `OnBubbleClosing()` logs dismissal metrics via `ReportInteractions()`,
-  // which queries `GetRecoverableErrorBlockingSaving()` once before resetting
-  // `delegate_`. `OnErrorResolutionClicked()` must not query it before saving
-  // or after `delegate_` is reset.
-  EXPECT_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
-      .WillOnce(
-          Return(password_manager::ActionableError::kTrustedVaultKeyNeeded));
+  // `ReportInteractions()` uses the error snapshotted on construction, and
+  // `OnErrorResolutionClicked()` must not query
+  // `GetRecoverableErrorBlockingSaving()` before saving or after `delegate_` is
+  // reset.
+  EXPECT_CALL(*delegate(), GetRecoverableErrorBlockingSaving()).Times(0);
   controller()->OnErrorResolutionClicked();
 }
 
 TEST_F(SaveUpdateBubbleControllerTest,
        LogSaveUIDismissalReasonWhenBlockedByTrustedVaultError) {
   base::HistogramTester histogram_tester;
-  PretendPasswordWaiting();
-  EXPECT_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
-      .WillRepeatedly(
+  ON_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+      .WillByDefault(
           Return(password_manager::ActionableError::kTrustedVaultKeyNeeded));
+  PretendPasswordWaiting();
   EXPECT_CALL(*mock_smart_bubble_stats_store(), AddSiteStats).Times(0);
   EXPECT_CALL(*delegate(), OnNoInteraction()).Times(0);
 
@@ -981,10 +979,10 @@ TEST_F(SaveUpdateBubbleControllerTest,
 TEST_F(SaveUpdateBubbleControllerTest,
        LogSaveUIDismissalReasonWhenBlockedByPassphraseError) {
   base::HistogramTester histogram_tester;
-  PretendPasswordWaiting();
-  EXPECT_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
-      .WillRepeatedly(
+  ON_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+      .WillByDefault(
           Return(password_manager::ActionableError::kNeedsPassphrase));
+  PretendPasswordWaiting();
   EXPECT_CALL(*mock_smart_bubble_stats_store(), AddSiteStats).Times(0);
   EXPECT_CALL(*delegate(), OnNoInteraction()).Times(0);
 
@@ -996,3 +994,130 @@ TEST_F(SaveUpdateBubbleControllerTest,
       static_cast<int>(password_manager::metrics_util::CLICKED_RESOLVE_ERROR),
       1);
 }
+
+namespace {
+
+struct RecoverableErrorDismissalTestParam {
+  const char* test_name;
+  password_manager::ActionableError triggering_error;
+  const char* expected_histogram;
+  const char* unexpected_histogram;
+};
+
+}  // namespace
+
+class SaveUpdateBubbleControllerRecoverableErrorTest
+    : public SaveUpdateBubbleControllerTest,
+      public testing::WithParamInterface<RecoverableErrorDismissalTestParam> {};
+
+TEST_P(SaveUpdateBubbleControllerRecoverableErrorTest,
+       LogsClickedNeverAfterDelegateClearsBlockingError) {
+  base::HistogramTester histogram_tester;
+  std::optional<password_manager::ActionableError> current_error =
+      GetParam().triggering_error;
+  ON_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+      .WillByDefault([&current_error]() { return current_error; });
+  PretendPasswordWaiting();
+
+  EXPECT_CALL(*delegate(), NeverSavePassword()).WillOnce([&current_error]() {
+    current_error = std::nullopt;
+  });
+  controller()->OnNeverForThisSiteClicked();
+  ASSERT_EQ(controller()->GetRecoverableErrorBlockingSaving(), std::nullopt);
+  DestroyModelAndVerifyControllerExpectations();
+
+  histogram_tester.ExpectUniqueSample(
+      GetParam().expected_histogram,
+      static_cast<int>(password_manager::metrics_util::CLICKED_NEVER), 1);
+  histogram_tester.ExpectTotalCount(GetParam().unexpected_histogram, 0);
+  histogram_tester.ExpectUniqueSample(
+      kUIDismissalReasonSaveMetric,
+      static_cast<int>(password_manager::metrics_util::CLICKED_NEVER), 1);
+}
+
+TEST_P(SaveUpdateBubbleControllerRecoverableErrorTest,
+       LogsNoDirectInteractionAfterDelegateClearsBlockingError) {
+  base::HistogramTester histogram_tester;
+  std::optional<password_manager::ActionableError> current_error =
+      GetParam().triggering_error;
+  ON_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+      .WillByDefault([&current_error]() { return current_error; });
+  PretendPasswordWaiting();
+
+  // Simulate a delegate state transition (e.g. `OnPasskeySaved()`,
+  // `OnKeychainError()`, or `OnChooseCredentials()`) clearing the error before
+  // the bubble closes without direct user interaction.
+  current_error = std::nullopt;
+  ASSERT_EQ(controller()->GetRecoverableErrorBlockingSaving(), std::nullopt);
+  EXPECT_CALL(*delegate(), OnNoInteraction());
+  DestroyModelAndVerifyControllerExpectations();
+
+  histogram_tester.ExpectUniqueSample(
+      GetParam().expected_histogram,
+      static_cast<int>(password_manager::metrics_util::NO_DIRECT_INTERACTION),
+      1);
+  histogram_tester.ExpectTotalCount(GetParam().unexpected_histogram, 0);
+  histogram_tester.ExpectUniqueSample(
+      kUIDismissalReasonSaveMetric,
+      static_cast<int>(password_manager::metrics_util::NO_DIRECT_INTERACTION),
+      1);
+}
+
+TEST_P(SaveUpdateBubbleControllerRecoverableErrorTest,
+       OnErrorResolutionClickedUsesLiveErrorLookupWhenErrorClears) {
+  base::HistogramTester histogram_tester;
+  std::optional<password_manager::ActionableError> current_error =
+      GetParam().triggering_error;
+  ON_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+      .WillByDefault([&current_error]() { return current_error; });
+  PretendPasswordWaiting();
+
+  EXPECT_CALL(*delegate(), StartErrorResolutionFlow(_)).Times(0);
+  {
+    testing::InSequence sequence;
+    EXPECT_CALL(*delegate(), SavePasswordAfterErrorResolution(
+                                 pending_password().username_value,
+                                 pending_password().password_value))
+        .WillOnce([&current_error]() { current_error = std::nullopt; });
+    EXPECT_CALL(*delegate(), GetRecoverableErrorBlockingSaving())
+        .WillOnce([&current_error]() { return current_error; });
+    controller()->OnErrorResolutionClicked();
+  }
+  DestroyModelAndVerifyControllerExpectations();
+
+  histogram_tester.ExpectUniqueSample(
+      GetParam().expected_histogram,
+      static_cast<int>(password_manager::metrics_util::CLICKED_RESOLVE_ERROR),
+      1);
+  histogram_tester.ExpectTotalCount(GetParam().unexpected_histogram, 0);
+  histogram_tester.ExpectUniqueSample(
+      kUIDismissalReasonSaveMetric,
+      static_cast<int>(password_manager::metrics_util::CLICKED_RESOLVE_ERROR),
+      1);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SaveUpdateBubbleControllerRecoverableErrorTest,
+    testing::Values(
+        RecoverableErrorDismissalTestParam{
+            .test_name = "TrustedVaultError",
+            .triggering_error =
+                password_manager::ActionableError::kTrustedVaultKeyNeeded,
+            .expected_histogram =
+                "PasswordManager.SaveUIDismissalReason.TrustedVaultError",
+            .unexpected_histogram =
+                "PasswordManager.SaveUIDismissalReason.PassphraseRequiredError",
+        },
+        RecoverableErrorDismissalTestParam{
+            .test_name = "PassphraseRequiredError",
+            .triggering_error =
+                password_manager::ActionableError::kNeedsPassphrase,
+            .expected_histogram =
+                "PasswordManager.SaveUIDismissalReason.PassphraseRequiredError",
+            .unexpected_histogram =
+                "PasswordManager.SaveUIDismissalReason.TrustedVaultError",
+        }),
+    [](const testing::TestParamInfo<RecoverableErrorDismissalTestParam>& info) {
+      return info.param.test_name;
+    });

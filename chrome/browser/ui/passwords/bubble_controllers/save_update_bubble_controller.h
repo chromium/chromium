@@ -93,6 +93,13 @@ class SaveUpdateBubbleController
 
   std::u16string original_username_;
 
+  // Recoverable error blocking password saving when the bubble was created,
+  // snapshotted like `state_`, `origin_`, and `pending_password_` so dismissal
+  // metrics remain accurate after delegate state resets or background error
+  // changes before close.
+  const std::optional<password_manager::ActionableError>
+      initial_recoverable_error_blocking_saving_;
+
   base::WeakPtrFactory<SaveUpdateBubbleController> weak_ptr_factory_{this};
 };
 

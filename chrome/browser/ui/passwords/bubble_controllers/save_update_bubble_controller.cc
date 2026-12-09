@@ -105,7 +105,9 @@ SaveUpdateBubbleController::SaveUpdateBubbleController(
           delegate,
           display_reason,
           ComputeDisplayDisposition(display_reason, delegate->GetState())),
-      clock_(base::DefaultClock::GetInstance()) {
+      clock_(base::DefaultClock::GetInstance()),
+      initial_recoverable_error_blocking_saving_(
+          delegate_->GetRecoverableErrorBlockingSaving()) {
   existing_credentials_ = DeepCopyForms(delegate_->GetCurrentForms());
   original_username_ = GetPendingPassword().username_value;
   // The condition for the password reauth:
@@ -321,9 +323,9 @@ void SaveUpdateBubbleController::ReportInteractions() {
         profile && PasswordCounterFactory::GetForProfile(profile) &&
         PasswordCounterFactory::GetForProfile(profile)
                 ->autofillable_passwords() == 0;
-    metrics_util::LogSaveUIDismissalReason(GetDismissalReason(), user_state,
-                                           log_adoption_metric,
-                                           GetRecoverableErrorBlockingSaving());
+    metrics_util::LogSaveUIDismissalReason(
+        GetDismissalReason(), user_state, log_adoption_metric,
+        initial_recoverable_error_blocking_saving_);
   }
 
   // Update the delegate so that it can send votes to the server.
