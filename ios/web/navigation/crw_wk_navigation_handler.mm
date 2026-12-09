@@ -1817,7 +1817,11 @@ NSError* SanitizeNavigationError(
      forceBlockUniversalLinks:(BOOL)forceBlockUniversalLinks {
   if (policyDecision.ShouldAllowNavigation()) {
     GURL requestURL = net::GURLWithNSURL(action.request.URL);
-    if (web::GetWebClient()->IsAppSpecificURL(requestURL)) {
+    // The WebUI is bound to this WebState's main frame. Subframe navigations
+    // and new-window navigations (where `targetFrame` is nil) must not replace
+    // the WebUI controller and Mojo bindings of the already-loaded main frame.
+    if (action.targetFrame.mainFrame &&
+        web::GetWebClient()->IsAppSpecificURL(requestURL)) {
       [self.delegate navigationHandler:self createWebUIForURL:requestURL];
     }
     if ([[action.request HTTPMethod] isEqualToString:@"POST"]) {
