@@ -176,8 +176,10 @@ size_t TCPWritableStreamWrapper::WriteDataSynchronously(
 
   switch (result) {
     case MOJO_RESULT_OK:
-    case MOJO_RESULT_SHOULD_WAIT:
       return actually_written_bytes;
+
+    case MOJO_RESULT_SHOULD_WAIT:
+      return 0;
 
     case MOJO_RESULT_FAILED_PRECONDITION:
       // Will be handled by |close_watcher_|.
