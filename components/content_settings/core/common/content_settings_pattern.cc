@@ -800,41 +800,38 @@ ContentSettingsPattern::Relation ContentSettingsPattern::Compare(
     return DISJOINT_ORDER_PRE;
   }
 
-  // If either host, port or scheme are disjoint return immediately.
-  Relation host_relation = CompareHost(parts_, other.parts_);
-  if (host_relation == DISJOINT_ORDER_PRE ||
-      host_relation == DISJOINT_ORDER_POST) {
-    return host_relation;
+  // Compare the 4 parts in a fixed precedence order (host, port, scheme, path).
+  // `order` records the first non-`IDENTITY` relation so `Compare()` places
+  // patterns into consistent left/right subtrees (strict weak ordering).
+  // Disjointness is tracked separately: if any part is disjoint, the two
+  // patterns have no overlap and must return `DISJOINT_ORDER_PRE` or
+  // `DISJOINT_ORDER_POST` rather than `PREDECESSOR` or `SUCCESSOR`, while still
+  // taking the direction from `order` (the first differing part) instead of the
+  // disjoint part so transitivity is preserved.
+  constexpr auto kComparators = std::to_array({
+      &CompareHost,
+      &ComparePort,
+      &CompareScheme,
+      &ComparePath,
+  });
+
+  Relation order = IDENTITY;
+  bool is_disjoint = false;
+  for (auto comparator : kComparators) {
+    Relation relation = comparator(parts_, other.parts_);
+    if (order == IDENTITY) {
+      order = relation;
+    }
+    if (relation == DISJOINT_ORDER_PRE || relation == DISJOINT_ORDER_POST) {
+      is_disjoint = true;
+      break;
+    }
   }
 
-  Relation port_relation = ComparePort(parts_, other.parts_);
-  if (port_relation == DISJOINT_ORDER_PRE ||
-      port_relation == DISJOINT_ORDER_POST) {
-    return port_relation;
+  if (is_disjoint) {
+    return order > IDENTITY ? DISJOINT_ORDER_PRE : DISJOINT_ORDER_POST;
   }
-
-  Relation scheme_relation = CompareScheme(parts_, other.parts_);
-  if (scheme_relation == DISJOINT_ORDER_PRE ||
-      scheme_relation == DISJOINT_ORDER_POST) {
-    return scheme_relation;
-  }
-
-  Relation path_relation = ComparePath(parts_, other.parts_);
-  if (path_relation == DISJOINT_ORDER_PRE ||
-      path_relation == DISJOINT_ORDER_POST) {
-    return path_relation;
-  }
-
-  if (host_relation != IDENTITY) {
-    return host_relation;
-  }
-  if (port_relation != IDENTITY) {
-    return port_relation;
-  }
-  if (scheme_relation != IDENTITY) {
-    return scheme_relation;
-  }
-  return path_relation;
+  return order;
 }
 
 // static

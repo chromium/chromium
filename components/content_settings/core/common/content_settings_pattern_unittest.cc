@@ -4,6 +4,9 @@
 
 #include "components/content_settings/core/common/content_settings_pattern.h"
 
+#include <set>
+#include <vector>
+
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -867,15 +870,27 @@ TEST(ContentSettingsPatternTest, Compare) {
             Pattern("https://www.google.com:80")
                 .Compare(Pattern("http://www.google.com:80")));
 
-  EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE,
+  // Disjoint patterns preserve the precedence order of the first differing
+  // component (host > port > scheme) so that `Compare()` defines a strict weak
+  // ordering.
+  EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST,
             Pattern("http://[*.]google.com:90")
                 .Compare(Pattern("http://mail.google.com:80")));
   EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE,
+            Pattern("http://mail.google.com:80")
+                .Compare(Pattern("http://[*.]google.com:90")));
+  EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST,
             Pattern("https://[*.]google.com:80")
                 .Compare(Pattern("http://mail.google.com:80")));
   EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE,
+            Pattern("http://mail.google.com:80")
+                .Compare(Pattern("https://[*.]google.com:80")));
+  EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST,
             Pattern("https://mail.google.com:*")
                 .Compare(Pattern("http://mail.google.com:80")));
+  EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE,
+            Pattern("http://mail.google.com:80")
+                .Compare(Pattern("https://mail.google.com:*")));
 
   // Test patterns with different precedences.
   EXPECT_EQ(ContentSettingsPattern::PREDECESSOR,
@@ -911,6 +926,166 @@ TEST(ContentSettingsPatternTest, Compare) {
   EXPECT_EQ(ContentSettingsPattern::SUCCESSOR,
             Pattern("https://mail.google.com:*")
                 .Compare(Pattern("*://mail.google.com:80")));
+}
+
+TEST(ContentSettingsPatternTest, CompareStrictWeakOrdering) {
+  // Regression checks for triples that previously formed cycles
+  // (`a > b > c > a`) because disjoint lower-precedence components overrode
+  // the order of higher-precedence components.
+  {
+    // Host vs port.
+    ContentSettingsPattern a = Pattern("http://mail.google.com:80");
+    ContentSettingsPattern b = Pattern("http://mail.google.com:*");
+    ContentSettingsPattern c = Pattern("http://[*.]google.com:90");
+    EXPECT_GT(a, b);
+    EXPECT_GT(b, c);
+    EXPECT_GT(a, c);
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE, a.Compare(c));
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST, c.Compare(a));
+  }
+  {
+    // Host vs scheme.
+    ContentSettingsPattern a = Pattern("http://mail.google.com:80");
+    ContentSettingsPattern b = Pattern("*://mail.google.com:80");
+    ContentSettingsPattern c = Pattern("https://[*.]google.com:80");
+    EXPECT_GT(a, b);
+    EXPECT_GT(b, c);
+    EXPECT_GT(a, c);
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE, a.Compare(c));
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST, c.Compare(a));
+  }
+  {
+    // Port vs scheme on the same host.
+    ContentSettingsPattern a = Pattern("http://mail.google.com:80");
+    ContentSettingsPattern b = Pattern("*://mail.google.com:80");
+    ContentSettingsPattern c = Pattern("https://mail.google.com:*");
+    EXPECT_GT(a, b);
+    EXPECT_GT(b, c);
+    EXPECT_GT(a, c);
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE, a.Compare(c));
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST, c.Compare(a));
+  }
+  {
+    // Same host bucket with wildcard vs exact host and disjoint ports.
+    ContentSettingsPattern a = Pattern("http://google.com:80");
+    ContentSettingsPattern b = Pattern("http://google.com:*");
+    ContentSettingsPattern c = Pattern("http://[*.]google.com:90");
+    EXPECT_GT(a, b);
+    EXPECT_GT(b, c);
+    EXPECT_GT(a, c);
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE, a.Compare(c));
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST, c.Compare(a));
+  }
+  {
+    // File scheme vs wildcard host with specific port.
+    ContentSettingsPattern a = Pattern("file:///tmp/test.html");
+    ContentSettingsPattern b = Pattern("http://example.com:*");
+    ContentSettingsPattern c = Pattern("*://*:80");
+    EXPECT_GT(a, b);
+    EXPECT_GT(b, c);
+    EXPECT_GT(a, c);
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_PRE, a.Compare(c));
+    EXPECT_EQ(ContentSettingsPattern::DISJOINT_ORDER_POST, c.Compare(a));
+  }
+
+  // Verify reflexivity, antisymmetry, transitivity, and equivalence
+  // substitutivity across a broad corpus of patterns.
+  std::vector<ContentSettingsPattern> patterns = {
+      ContentSettingsPattern(),
+      Pattern("invalid://example.com"),
+      ContentSettingsPattern::Wildcard(),
+      Pattern("*"),
+      Pattern("http://*"),
+      Pattern("https://*"),
+      Pattern("*:80"),
+      Pattern("*:90"),
+      Pattern("http://*:80"),
+      Pattern("https://*:90"),
+      Pattern("file:///*"),
+      Pattern("file:///tmp/a.html"),
+      Pattern("file:///tmp/b.html"),
+      Pattern("chrome://test/"),
+      Pattern("devtools://devtools/"),
+      Pattern("chrome-extension://peoadpeiejnhkmpaakpnompolbglelel/"),
+      Pattern("127.0.0.1"),
+      Pattern("http://127.0.0.1:80"),
+      Pattern("[::1]"),
+      Pattern("https://[::1]:443"),
+      Pattern("http://."),
+      Pattern("http://a..b"),
+      Pattern("youtube.com"),
+      Pattern("[*.]youtube.com"),
+      Pattern("a.mail.google.com"),
+  };
+
+  for (const char* scheme : {"*", "http", "https"}) {
+    for (const char* host : {"google.com", "[*.]google.com", "mail.google.com",
+                             "[*.]mail.google.com"}) {
+      for (const char* port : {"*", "80", "90"}) {
+        patterns.push_back(
+            Pattern(std::string(scheme) + "://" + host + ":" + port));
+      }
+    }
+  }
+
+  auto inverse_relation = [](ContentSettingsPattern::Relation r) {
+    switch (r) {
+      case ContentSettingsPattern::DISJOINT_ORDER_POST:
+        return ContentSettingsPattern::DISJOINT_ORDER_PRE;
+      case ContentSettingsPattern::SUCCESSOR:
+        return ContentSettingsPattern::PREDECESSOR;
+      case ContentSettingsPattern::IDENTITY:
+        return ContentSettingsPattern::IDENTITY;
+      case ContentSettingsPattern::PREDECESSOR:
+        return ContentSettingsPattern::SUCCESSOR;
+      case ContentSettingsPattern::DISJOINT_ORDER_PRE:
+        return ContentSettingsPattern::DISJOINT_ORDER_POST;
+    }
+  };
+
+  for (size_t i = 0; i < patterns.size(); ++i) {
+    // Reflexivity / irreflexivity.
+    EXPECT_EQ(ContentSettingsPattern::IDENTITY,
+              patterns[i].Compare(patterns[i]))
+        << patterns[i].ToString();
+    EXPECT_FALSE(patterns[i] < patterns[i]) << patterns[i].ToString();
+
+    for (size_t j = 0; j < patterns.size(); ++j) {
+      ContentSettingsPattern::Relation rij = patterns[i].Compare(patterns[j]);
+      ContentSettingsPattern::Relation rji = patterns[j].Compare(patterns[i]);
+      // Antisymmetry.
+      ASSERT_EQ(inverse_relation(rij), rji)
+          << patterns[i].ToString() << " vs " << patterns[j].ToString();
+
+      for (size_t k = 0; k < patterns.size(); ++k) {
+        ContentSettingsPattern::Relation rjk = patterns[j].Compare(patterns[k]);
+        ContentSettingsPattern::Relation rik = patterns[i].Compare(patterns[k]);
+        // Transitivity of strict ordering.
+        if (patterns[i] < patterns[j] && patterns[j] < patterns[k]) {
+          ASSERT_TRUE(patterns[i] < patterns[k])
+              << patterns[i].ToString() << " < " << patterns[j].ToString()
+              << " < " << patterns[k].ToString();
+        }
+        // Equivalence substitutivity.
+        if (rij == ContentSettingsPattern::IDENTITY) {
+          ASSERT_EQ(rjk, rik)
+              << patterns[i].ToString() << " == " << patterns[j].ToString()
+              << " vs " << patterns[k].ToString();
+        }
+      }
+    }
+  }
+
+  // Verify ordered associative container integrity in both insertion orders.
+  std::set<ContentSettingsPattern> forward_set(patterns.begin(),
+                                               patterns.end());
+  std::set<ContentSettingsPattern> reverse_set(patterns.rbegin(),
+                                               patterns.rend());
+  EXPECT_EQ(forward_set.size(), reverse_set.size());
+  for (const auto& pattern : patterns) {
+    EXPECT_TRUE(forward_set.contains(pattern)) << pattern.ToString();
+    EXPECT_TRUE(reverse_set.contains(pattern)) << pattern.ToString();
+  }
 }
 
 TEST(ContentSettingsPatternTest, CompareSubdomains) {
