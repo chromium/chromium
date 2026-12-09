@@ -1256,8 +1256,10 @@ void NativeWidgetMac::OnDidChangeFocus(View* focused_before,
       input_method->GetTextInputClient();
   // Sanity check: For a top level widget, when focus moves away from the widget
   // (i.e. |focused_now| is nil), then the textInputClient will be cleared.
-  CHECK(!!focused_now || !new_text_input_client || !GetWidget()->is_top_level(),
-        base::NotFatalUntil::M163);
+  // TODO(crbug.com/594952655): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!!focused_now || !new_text_input_client ||
+         !GetWidget()->is_top_level());
   if (ns_window_host_) {
     ns_window_host_->text_input_host()->SetTextInputClient(
         new_text_input_client);
