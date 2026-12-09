@@ -204,13 +204,23 @@ void IndigoImageReplacementManager::ResetState() {
   }
 }
 
+bool IndigoImageReplacementManager::HasTargetReplacement() const {
+  if (primary_receiver_id_) {
+    return true;
+  }
+  // Only mirrors can be targets once the primary is gone.
+  return !receivers_.empty() &&
+         base::FeatureList::IsEnabled(
+             features::kIndigoToolbarFollowsReplacedImage);
+}
+
 bool IndigoImageReplacementManager::RegenerateImage() {
-  if (!primary_receiver_id_.has_value() ||
-      !receivers_.HasReceiver(*primary_receiver_id_) ||
+  if (!HasTargetReplacement() ||
       (state_ != State::kGenerating && state_ != State::kImageReady)) {
     return false;
   }
 
+  CHECK(active_invocation_id_.has_value());
   CHECK(!primary_original_image_webp_bytes_.empty());
 
   // Invalidate previous cached generated image so subsequent
@@ -381,8 +391,9 @@ IndigoImageReplacementManager::GetIndigoPageActionController() {
 }
 
 void IndigoImageReplacementManager::GenerateReplacementImage() {
-  CHECK(primary_receiver_id_.has_value());
+  CHECK(active_invocation_id_.has_value());
   CHECK(!primary_original_image_webp_bytes_.empty());
+  CHECK(HasTargetReplacement());
 
   CancelActiveRequest();
   photo_changed_since_last_generate_ = false;
@@ -407,8 +418,8 @@ void IndigoImageReplacementManager::GenerateReplacementImage() {
 
 void IndigoImageReplacementManager::OnReplacementImageGenerated(
     base::expected<GeneratedImage, GenerateImageError> result) {
-  CHECK(primary_receiver_id_.has_value());
-  CHECK(receivers_.HasReceiver(*primary_receiver_id_));
+  CHECK(active_invocation_id_.has_value());
+  CHECK(HasTargetReplacement());
   CHECK_EQ(state_, State::kGenerating);
 
   cancel_active_request_.Reset();
@@ -477,15 +488,27 @@ void IndigoImageReplacementManager::OnReplacementDisconnected(bool is_primary) {
   if (is_primary) {
     primary_receiver_id_ = std::nullopt;
   }
-  // If the primary replacement is disconnected prior to receiving the generated
-  // image, we reset all replacements.
-  if (is_primary &&
-      (state_ == State::kWaitingForPrimary || state_ == State::kGenerating)) {
-    DVLOG(1) << "Primary image replacement disconnected before receiving "
-                "generated image";
-    Reset(ResetType::kResetReplacementsAndContentScript);
-    ShowErrorToast(IndigoTransformationResult::kPrimaryImageDisconnected);
+
+  switch (state_) {
+    case State::kIdle:
+    case State::kImageReady:
+      return;
+    case State::kWaitingForPrimary:
+      // Only the primary can supply the original image bytes.
+      if (!is_primary) {
+        return;
+      }
+      break;
+    case State::kGenerating:
+      if (HasTargetReplacement()) {
+        return;
+      }
+      break;
   }
+
+  DVLOG(1) << "Image replacement disconnected before receiving generated image";
+  Reset(ResetType::kResetReplacementsAndContentScript);
+  ShowErrorToast(IndigoTransformationResult::kPrimaryImageDisconnected);
 }
 
 void IndigoImageReplacementManager::ReportBadMessage(std::string_view error) {

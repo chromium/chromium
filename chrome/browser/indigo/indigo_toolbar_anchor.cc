@@ -71,8 +71,8 @@ const viz::TrackedElementRect* SelectToolbarAnchor(
   }
   // Every replacement shows the same photo, so any large visible copy works.
   if (!primary) {
-    // TODO(b/556246330): Once the primary is removed, Regenerate and
-    // the size checks don't apply to this copy; consider promoting it.
+    // TODO(b/556246330): Once the primary is removed, the size checks don't
+    // apply to this copy; consider promoting it.
     return FindLargestVisibleCopy(rects, device_scale_factor, tracked_ids,
                                   /*must_intersect=*/nullptr);
   }

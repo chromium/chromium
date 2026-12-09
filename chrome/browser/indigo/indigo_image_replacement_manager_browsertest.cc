@@ -178,6 +178,11 @@ const std::vector<uint8_t> kImageBytes = {
     0xff, 0x20, 0xb9, 0x61, 0x75, 0xc8, 0xd7, 0xff, 0x20, 0x3f, 0xe4, 0x07,
     0xfc, 0x80, 0xff, 0xf8, 0xf2, 0x00, 0x00, 0x00};
 
+constexpr char kSecondImageUrl[] =
+    "data:image/"
+    "png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+    "YPjfDwAEhQGA6R1ykwAAAABJRU5ErkJggg==";
+
 GURL GetComponentExtensionUrl() {
   return extensions::Extension::GetResourceURL(
       extensions::Extension::GetBaseURLFromExtensionId(
@@ -325,6 +330,8 @@ class MockImageReplacement : public blink::mojom::ImageReplacement {
 
   void Disconnect() { host_remote_.reset(); }
 
+  size_t frame_index() const { return frame_index_; }
+
   // Waits until the host has handled ReplacementFrameAttached().
   void FlushHost() { host_remote_.FlushForTesting(); }
 
@@ -396,7 +403,7 @@ class IndigoImageReplacementManagerBrowserTest : public InProcessBrowserTest {
            {features::kIndigoDeleteUrl.name, fake_api_.GetDeleteUrl().spec()},
            {features::kIndigoSkipEnterpriseCheck.name, "true"}}},
          {features::kIndigoContextMenuCopy, {}}},
-        {});
+        {features::kIndigoToolbarFollowsReplacedImage});
 
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     script_path_ = temp_dir_.GetPath().AppendASCII("test_script.js");
@@ -1499,6 +1506,13 @@ class IndigoImageReplacementManagerToolbarFollowsBrowserTest
 
   // Registers a primary and `mirror_count` mirrors, then completes generation.
   void SetUpReplacements(size_t mirror_count) {
+    ASSERT_NO_FATAL_FAILURE(RegisterReplacements(mirror_count));
+    CompleteGeneration(*manager_);
+  }
+
+  // Registers a primary and `mirror_count` mirrors.
+  void RegisterReplacements(size_t mirror_count,
+                            bool defer_primary_attach = false) {
     ASSERT_TRUE(ui_test_utils::NavigateToURL(
         browser(), embedded_test_server()->GetURL("/empty.html")));
     content::WebContents* web_contents =
@@ -1511,8 +1525,13 @@ class IndigoImageReplacementManagerToolbarFollowsBrowserTest
     ASSERT_TRUE(controller_);
 
     for (size_t i = 0; i <= mirror_count; ++i) {
+      // A deferred primary creates no subframe.
+      size_t frame_index = defer_primary_attach && i > 0 ? i - 1 : i;
       MockImageReplacement& replacement = *replacements_.emplace_back(
-          std::make_unique<MockImageReplacement>(web_contents, i));
+          std::make_unique<MockImageReplacement>(web_contents, frame_index));
+      if (i == 0 && defer_primary_attach) {
+        replacement.set_defer_attach(true);
+      }
       mojo::AssociatedReceiver<blink::mojom::ImageReplacement>& receiver =
           *receivers_.emplace_back(
               std::make_unique<
@@ -1524,17 +1543,53 @@ class IndigoImageReplacementManagerToolbarFollowsBrowserTest
       replacement.WaitForStartReplacement();
       replacement.FlushHost();
     }
-    CompleteGeneration(*manager_);
   }
 
   IndigoImageReplacementManager& manager() { return *manager_; }
   IndigoPageActionController& controller() { return *controller_; }
   MockImageReplacement& primary() { return *replacements_[0]; }
+  MockImageReplacement& mirror(size_t index) {
+    return *replacements_[index + 1];
+  }
+  content::RenderFrameHost* MirrorFrame(size_t index) {
+    return content::ChildFrameAt(browser()
+                                     ->GetTabStripModel()
+                                     ->GetActiveWebContents()
+                                     ->GetPrimaryMainFrame(),
+                                 mirror(index).frame_index());
+  }
   base::Token primary_id() const {
     return replacements_[0]->tracked_element_id();
   }
   base::Token mirror_id(size_t index) const {
     return replacements_[index + 1]->tracked_element_id();
+  }
+
+  // The frame drops a regenerate that starts while it's still loading the
+  // first image, so wait until it shows that image.
+  void WaitForMirrorToShowGeneratedImage(size_t index) {
+    mirror(index).WaitForRenderReplacement();
+    ASSERT_TRUE(WaitUntilReplacementImageSrcMatches(
+        MirrorFrame(index), manager().generated_image_url().spec()));
+  }
+
+  void DisconnectPrimary() {
+    primary().Disconnect();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return !manager().GetPrimaryTrackedElementId(); }));
+  }
+
+  bool IsShowingToast() const {
+    ToastController* toast_controller = ToastController::MaybeGetForWebContents(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    return toast_controller && toast_controller->IsShowingToast();
+  }
+
+  bool IsShowingErrorToast() const {
+    return IsShowingToast() &&
+           ToastController::MaybeGetForWebContents(
+               browser()->GetTabStripModel()->GetActiveWebContents())
+                   ->GetCurrentToastId() == ToastId::kIndigoInvokeError;
   }
 
   // Sends `rects` to the controller and returns the toolbar's tracked bounds.
@@ -2095,6 +2150,235 @@ IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerBrowserTest,
 
   EXPECT_EQ(user_action_tester.GetActionCount("Indigo.Transformation.Success"),
             2);
+}
+
+// Flag off: the mirrors can't be regenerated without the primary.
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerBrowserTest,
+                       RegenerateFailsAfterPrimaryIsLost) {
+  GURL test_url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  IndigoImageReplacementManager* manager =
+      IndigoImageReplacementManager::GetOrCreateForPage(
+          web_contents->GetPrimaryPage());
+  ASSERT_TRUE(manager);
+
+  MockImageReplacement primary(web_contents, 0);
+  mojo::AssociatedReceiver<blink::mojom::ImageReplacement> primary_receiver(
+      &primary);
+  manager->RegisterImageReplacement(
+      primary_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      /*is_primary=*/true);
+  primary.WaitForStartReplacement();
+
+  MockImageReplacement mirror(web_contents, 1);
+  mojo::AssociatedReceiver<blink::mojom::ImageReplacement> mirror_receiver(
+      &mirror);
+  manager->RegisterImageReplacement(
+      mirror_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      /*is_primary=*/false);
+  mirror.WaitForStartReplacement();
+  mirror.FlushHost();
+  CompleteGeneration(*manager);
+
+  primary.Disconnect();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !manager->GetPrimaryTrackedElementId(); }));
+  EXPECT_FALSE(manager->RegenerateImage());
+  // No request went out, so the generated image wasn't cleared.
+  EXPECT_FALSE(manager->generated_image_url().is_empty());
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerBrowserTest,
+                       RegenerateResetsWhenPrimaryIsLostMidRegenerate) {
+  GURL test_url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  IndigoImageReplacementManager* manager =
+      IndigoImageReplacementManager::GetOrCreateForPage(
+          web_contents->GetPrimaryPage());
+  ASSERT_TRUE(manager);
+
+  MockImageReplacement primary(web_contents, 0);
+  mojo::AssociatedReceiver<blink::mojom::ImageReplacement> primary_receiver(
+      &primary);
+  manager->RegisterImageReplacement(
+      primary_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      /*is_primary=*/true);
+  primary.WaitForStartReplacement();
+
+  MockImageReplacement mirror(web_contents, 1);
+  mojo::AssociatedReceiver<blink::mojom::ImageReplacement> mirror_receiver(
+      &mirror);
+  manager->RegisterImageReplacement(
+      mirror_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      /*is_primary=*/false);
+  mirror.WaitForStartReplacement();
+  mirror.FlushHost();
+  CompleteGeneration(*manager);
+  mirror.WaitForRenderReplacement();
+  ASSERT_TRUE(WaitUntilReplacementImageSrcMatches(
+      content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 1),
+      manager->generated_image_url().spec()));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(manager->RegenerateImage());
+  fake_api_.WaitForGenerateRequest(1);
+  primary.Disconnect();
+  mirror.WaitForDisconnect();
+
+  ToastController* const toast_controller =
+      ToastController::MaybeGetForWebContents(web_contents);
+  ASSERT_TRUE(toast_controller);
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(), ToastId::kIndigoInvokeError);
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kPrimaryImageDisconnected, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateUpdatesMirrorAfterPrimaryIsLost) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/2));
+  ASSERT_NO_FATAL_FAILURE(WaitForMirrorToShowGeneratedImage(0));
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+
+  ASSERT_TRUE(manager().RegenerateImage());
+  fake_api_.WaitForGenerateRequest(1);
+  EXPECT_TRUE(fake_api_.RequestHasValidProductImage(kImageBytes, 1));
+  // Losing one of several mirrors doesn't reset.
+  mirror(1).Disconnect();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !manager().GetTrackedReplacementIds().contains(mirror_id(1));
+  }));
+  fake_api_.SendSuccessResponse(GURL(kSecondImageUrl), 1);
+
+  EXPECT_TRUE(
+      WaitUntilReplacementImageSrcMatches(MirrorFrame(0), kSecondImageUrl));
+  EXPECT_EQ(manager().generated_image_url(), GURL(kSecondImageUrl));
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateFailsWithNoReplacementsLeft) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/1));
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+  mirror(0).Disconnect();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return manager().GetTrackedReplacementIds().empty(); }));
+
+  EXPECT_TRUE(manager().active_invocation_id());
+  EXPECT_FALSE(manager().RegenerateImage());
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateContinuesWhenPrimaryIsLostMidRegenerate) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/1));
+  ASSERT_NO_FATAL_FAILURE(WaitForMirrorToShowGeneratedImage(0));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(manager().RegenerateImage());
+  fake_api_.WaitForGenerateRequest(1);
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+  ASSERT_TRUE(manager().active_invocation_id());
+  EXPECT_FALSE(IsShowingToast());
+
+  fake_api_.SendSuccessResponse(GURL(kSecondImageUrl), 1);
+  EXPECT_TRUE(
+      WaitUntilReplacementImageSrcMatches(MirrorFrame(0), kSecondImageUrl));
+  EXPECT_EQ(manager().generated_image_url(), GURL(kSecondImageUrl));
+  histogram_tester.ExpectUniqueSample("Indigo.Transformation.Result",
+                                      IndigoTransformationResult::kSuccess, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateResetsWhenOnlyPrimaryIsLostMidRegenerate) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/0));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(manager().RegenerateImage());
+  fake_api_.WaitForGenerateRequest(1);
+  primary().Disconnect();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return !manager().active_invocation_id(); }));
+  EXPECT_TRUE(IsShowingErrorToast());
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kPrimaryImageDisconnected, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateResetsWhenLastMirrorIsLostMidRegenerate) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/1));
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(manager().RegenerateImage());
+  fake_api_.WaitForGenerateRequest(1);
+  mirror(0).Disconnect();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return !manager().active_invocation_id(); }));
+  EXPECT_TRUE(IsShowingErrorToast());
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kPrimaryImageDisconnected, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       InitialGenerationContinuesWhenPrimaryIsLostAfterAttach) {
+  base::HistogramTester histogram_tester;
+  ASSERT_NO_FATAL_FAILURE(RegisterReplacements(/*mirror_count=*/1));
+  fake_api_.WaitForGenerateRequest();
+
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+  ASSERT_TRUE(manager().active_invocation_id());
+  EXPECT_FALSE(IsShowingToast());
+
+  fake_api_.SendSuccessResponse(GURL(kSecondImageUrl));
+  mirror(0).WaitForRenderReplacement();
+  EXPECT_TRUE(
+      WaitUntilReplacementImageSrcMatches(MirrorFrame(0), kSecondImageUrl));
+  histogram_tester.ExpectUniqueSample("Indigo.Transformation.Result",
+                                      IndigoTransformationResult::kSuccess, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+    InitialGenerationResetsWhenPrimaryDisconnectsBeforeAttach) {
+  base::HistogramTester histogram_tester;
+  ASSERT_NO_FATAL_FAILURE(RegisterReplacements(/*mirror_count=*/1,
+                                               /*defer_primary_attach=*/true));
+
+  primary().Disconnect();
+  mirror(0).WaitForDisconnect();
+  EXPECT_FALSE(manager().active_invocation_id());
+  EXPECT_TRUE(IsShowingErrorToast());
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kPrimaryImageDisconnected, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerToolbarFollowsBrowserTest,
+                       RegenerateErrorAfterPrimaryIsLostResets) {
+  ASSERT_NO_FATAL_FAILURE(SetUpReplacements(/*mirror_count=*/1));
+  ASSERT_NO_FATAL_FAILURE(DisconnectPrimary());
+  base::HistogramTester histogram_tester;
+
+  controller().OnRegenerate(/*toolbar=*/nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.TriggerSource",
+      IndigoTransformationTriggerSource::kRegenerate, 1);
+  fake_api_.WaitForGenerateRequest(1);
+  fake_api_.SendErrorResponse(1);
+
+  mirror(0).WaitForDisconnect();
+  EXPECT_TRUE(IsShowingErrorToast());
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kGenerateImageError, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(IndigoImageReplacementManagerBrowserTest,

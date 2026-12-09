@@ -55,12 +55,14 @@ using InvocationId = base::IdType32<class InvocationIdTag>;
 // one "primary" ImageReplacement registered at any given time.
 //
 // All non-primary image replacements are ignored (and dropped) until the first
-// primary image replacement is registered. If the primary image replacement is
-// disconnected prior to the generated image being available, all replacements
-// are reset and the manager goes back to waiting for the next primary image
-// replacement. When a subsequent primary replacement is registered, the
-// previous primary replacement and all non-primary replacements are
-// disconnected before processing the new primary replacement.
+// primary image replacement is registered. If the primary disconnects before
+// sending its original image, or no target replacement remains while a
+// generation is in flight, all replacements are reset and the manager goes
+// back to waiting for the next primary image replacement. Only the primary is
+// a target, unless `kIndigoToolbarFollowsReplacedImage` is enabled, in which
+// case any live replacement is. When a subsequent primary replacement is
+// registered, the previous replacements are disconnected before processing
+// the new primary replacement.
 class IndigoImageReplacementManager
     : public content::PageUserData<IndigoImageReplacementManager>,
       public blink::mojom::ImageReplacementHost {
@@ -135,6 +137,10 @@ class IndigoImageReplacementManager
   explicit IndigoImageReplacementManager(content::Page& page);
 
   IndigoPageActionController* GetIndigoPageActionController();
+
+  // Returns whether a live replacement can receive a generated image: the
+  // primary, or with `kIndigoToolbarFollowsReplacedImage` any replacement.
+  bool HasTargetReplacement() const;
   void GenerateReplacementImage();
   void OnReplacementImageGenerated(
       base::expected<GeneratedImage, GenerateImageError> result);
