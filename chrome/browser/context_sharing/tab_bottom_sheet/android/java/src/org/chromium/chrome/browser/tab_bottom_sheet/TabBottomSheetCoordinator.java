@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.context_sharing.R;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.widget.RoundedCornerOutlineProvider;
@@ -172,25 +173,30 @@ public class TabBottomSheetCoordinator {
         assert mSheetContent != null : "TabBottomSheetContent must not be null";
 
         mPendingExpansion = startsExpanded;
-        if (mBottomSheetController.requestShowContent(mSheetContent, animate)) {
-            onSheetContentShown(animate, startsExpanded);
-            registerSystemObservers();
-            mIsShowingTabBottomSheet = true;
-            return true;
-        } else {
-            mPendingExpansion = false;
-            // This happens when either.
-            // 1) If the sheet content is null.
-            // 2) The bottom sheet is null.
-            // 3) If its being shown, or is in queue but not currently shown.
-            // 4) If a sheet of higher priority came up.
-            // Remove the content from BottomSheetController's queue before
-            // cleanupSheetResources() destroys and nulls mSheetContent.
-            mBottomSheetController.hideContent(
-                    mSheetContent, /* animate= */ false, StateChangeReason.NONE);
-            cleanupSheetResources();
-            return false;
+        @ShowContentResult
+        int result = mBottomSheetController.requestShowContentWithResult(mSheetContent, animate);
+        switch (result) {
+            case ShowContentResult.SHOWN -> {
+                onSheetContentShown(animate, startsExpanded);
+                registerSystemObservers();
+                mIsShowingTabBottomSheet = true;
+                return true;
+            }
+            case ShowContentResult.QUEUED -> {
+                // TabBottomSheetCoordinator does not wait in the queue; retract mSheetContent from
+                // BottomSheetController's queue before cleanupSheetResources() destroys and nulls
+                // it.
+                mBottomSheetController.hideContent(
+                        mSheetContent, /* animate= */ false, StateChangeReason.NONE);
+            }
+            case ShowContentResult.FAILED -> {
+                // Content was neither shown nor queued, so no hideContent() retraction is needed.
+            }
+            default -> throw new IllegalStateException("Unexpected ShowContentResult: " + result);
         }
+        mPendingExpansion = false;
+        cleanupSheetResources();
+        return false;
     }
 
     /**

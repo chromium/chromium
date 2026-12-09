@@ -66,6 +66,7 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.browser_ui.widget.TouchEventProvider;
@@ -198,13 +199,14 @@ public class TabBottomSheetManagerTest {
     @Test
     @SmallTest
     @SuppressWarnings("unchecked") // mock(OneshotSupplier.class) returns raw OneshotSupplier.
-    public void testTryToShowBottomSheet_Failed_HideContentCalled() {
+    public void testTryToShowBottomSheet_Queued_HideContentCalled() {
         BottomSheetController mockBottomSheetController = mock(BottomSheetController.class);
         OneshotSupplier<LayoutStateProvider> mockLayoutStateProviderSupplier =
                 mock(OneshotSupplier.class);
         TouchEventProvider mockTouchEventProvider = mock(TouchEventProvider.class);
 
-        when(mockBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
+        when(mockBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -242,8 +244,9 @@ public class TabBottomSheetManagerTest {
         OneshotSupplier<LayoutStateProvider> mockLayoutStateProviderSupplier =
                 mock(OneshotSupplier.class);
         TouchEventProvider mockTouchEventProvider = mock(TouchEventProvider.class);
-        // requestShowContent returns true to simulate successful display
-        when(mockBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        // requestShowContentWithResult returns SHOWN to simulate successful display
+        when(mockBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -270,7 +273,7 @@ public class TabBottomSheetManagerTest {
 
                     // Verify it requested show.
                     verify(mockBottomSheetController, times(1))
-                            .requestShowContent(any(), anyBoolean());
+                            .requestShowContentWithResult(any(), anyBoolean());
                     verify(mockBottomSheetController, never())
                             .hideContent(any(), anyBoolean(), anyInt());
 
@@ -628,7 +631,8 @@ public class TabBottomSheetManagerTest {
         // Request showing the other content. This will suppress the Tab Bottom Sheet.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(otherContent, /* animate= */ false);
+                    mBottomSheetController.requestShowContentWithResult(
+                            otherContent, /* animate= */ false);
                 });
 
         // Verify the Tab Bottom Sheet is suppressed and no longer showing.
