@@ -343,17 +343,12 @@ void AffiliationServiceImpl::GetPSLExtensions(
 void AffiliationServiceImpl::UpdateAffiliationsAndBranding(
     const std::vector<FacetURI>& facets,
     base::OnceClosure callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(backend_);
   auto callback_in_main_sequence =
       base::BindOnce(base::IgnoreResult(&base::TaskRunner::PostTask),
                      base::SequencedTaskRunner::GetCurrentDefault(), FROM_HERE,
                      std::move(callback));
-  backend_task_runner_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&AffiliationBackend::UpdateAffiliationsAndBranding,
-                     base::Unretained(backend_.get()), facets,
-                     std::move(callback_in_main_sequence)));
+  PostToBackend(&AffiliationBackend::UpdateAffiliationsAndBranding, facets,
+                std::move(callback_in_main_sequence));
 }
 
 void AffiliationServiceImpl::RegisterSource(

@@ -673,6 +673,22 @@ TEST_F(AffiliationServiceImplTestWithFetcherFactory,
   RunUntilIdle();
 }
 
+TEST_F(AffiliationServiceImplTestWithFetcherFactory,
+       UpdateAffiliationsAndBrandingAfterShutdown) {
+  DestroyService();
+  background_task_runner()->RunUntilIdle();
+
+  base::MockOnceClosure completion_callback;
+  EXPECT_CALL(completion_callback, Run).Times(0);
+
+  service()->UpdateAffiliationsAndBranding(
+      {FacetURI::FromCanonicalSpec(kTestFacetURIAlpha1)},
+      completion_callback.Get());
+
+  EXPECT_FALSE(background_task_runner()->HasPendingTask());
+  RunUntilIdle();
+}
+
 TEST_F(AffiliationServiceImplTest, FetchChangePasswordURLForAndroidApp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kFetchChangePasswordPatterns);
