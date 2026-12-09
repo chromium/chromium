@@ -441,7 +441,7 @@ class CaptionBubbleLabel : public views::Label {
   // `GetRequiredLines()` and `GetTextIndexOfLine()` wrap against the current
   // maximum width before layout runs.
   void RefreshDisplayWidth() {
-    if (base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable) &&
+    if (base::FeatureList::IsEnabled(media::kLiveCaptionScrollable) &&
         GetMaximumWidth() > 0) {
       std::ignore = GetHeightForWidth(GetMaximumWidth());
     }
@@ -468,7 +468,7 @@ class CaptionBubbleLabel : public views::Label {
   // full-bounds requests so focusing the label does not jump the scroll
   // position back to the top.
   void ScrollRectToVisible(const gfx::Rect& rect) override {
-    if (base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable) &&
+    if (base::FeatureList::IsEnabled(media::kLiveCaptionScrollable) &&
         rect == GetLocalBounds()) {
       return;
     }
@@ -480,7 +480,7 @@ class CaptionBubbleLabel : public views::Label {
   // Resolve virtual caption line targets to their line bounds so screen readers
   // can scroll individual lines into view.
   bool HandleAccessibleAction(const ui::AXActionData& action_data) override {
-    if (base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable) &&
+    if (base::FeatureList::IsEnabled(media::kLiveCaptionScrollable) &&
         action_data.action == ax::mojom::Action::kScrollToMakeVisible) {
       if (views::AXVirtualView* virtual_view =
               views::AXVirtualView::GetFromId(action_data.target_node_id);
@@ -1186,21 +1186,39 @@ void CaptionBubble::UpdateScrollControlsVisibility() {
       show_jump_to_bottom ? 1.0f : controls_animation_.GetCurrentValue());
 }
 
-void CaptionBubble::OnContentsScrolled() {
+void CaptionBubble::UpdateScrollPausedState(bool record_metrics) {
   if (!IsScrollabilityEnabled() || !model_ || !scrollable_->GetVisible()) {
     return;
   }
-  is_scroll_paused_ = scrollable_->vertical_scroll_bar()->GetVisible() &&
+  const bool was_scroll_paused = is_scroll_paused_;
+  const bool scrollbar_visible =
+      scrollable_->vertical_scroll_bar()->GetVisible();
+  is_scroll_paused_ = scrollbar_visible &&
                       scrollable_->CurrentOffset().y() <
                           scrollable_->vertical_scroll_bar()->GetMaxPosition();
+  if (record_metrics) {
+    if (!was_scroll_paused && is_scroll_paused_) {
+      base::UmaHistogramEnumeration(
+          "Accessibility.LiveCaption.ScrollInteraction",
+          ScrollInteraction::kScrolledAwayFromBottom);
+    } else if (was_scroll_paused && !is_scroll_paused_ && scrollbar_visible) {
+      base::UmaHistogramEnumeration(
+          "Accessibility.LiveCaption.ScrollInteraction",
+          ScrollInteraction::kReturnedToBottomByScroll);
+    }
+  }
   UpdateScrollControlsVisibility();
+}
+
+void CaptionBubble::OnContentsScrolled() {
+  UpdateScrollPausedState(/*record_metrics=*/true);
 }
 
 void CaptionBubble::OnScrollViewLayoutComplete() {
   const float old_y = scrollable_->CurrentOffset().y();
   MaybeScrollToBottom();
   if (scrollable_->CurrentOffset().y() == old_y) {
-    OnContentsScrolled();
+    UpdateScrollPausedState(/*record_metrics=*/false);
   }
 }
 
@@ -1359,10 +1377,15 @@ void CaptionBubble::CaptionSettingsButtonPressed() {
 }
 
 void CaptionBubble::JumpToBottomButtonPressed() {
+  // Clear `is_scroll_paused_` before `ScrollByAmount()`, which synchronously
+  // runs `OnContentsScrolled()`, so `kReturnedToBottomByScroll` is not also
+  // recorded.
   is_scroll_paused_ = false;
+  base::UmaHistogramEnumeration("Accessibility.LiveCaption.ScrollInteraction",
+                                ScrollInteraction::kJumpToBottomClicked);
   scrollable_->vertical_scroll_bar()->ScrollByAmount(
       views::ScrollBar::ScrollAmount::kEnd);
-  OnContentsScrolled();
+  UpdateScrollPausedState(/*record_metrics=*/false);
 }
 
 void CaptionBubble::SetModel(CaptionBubbleModel* model) {
@@ -2114,7 +2137,7 @@ void CaptionBubble::UpdateAccessibleName() {
 }
 
 bool CaptionBubble::IsScrollabilityEnabled() const {
-  return base::FeatureList::IsEnabled(captions::kLiveCaptionScrollable);
+  return base::FeatureList::IsEnabled(media::kLiveCaptionScrollable);
 }
 
 BEGIN_METADATA(CaptionBubble)

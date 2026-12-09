@@ -11009,6 +11009,7 @@ from previous Chrome versions.
   <int value="-1196621423" label="TipsSelfService:disabled"/>
   <int value="-1196557993" label="DefaultBrowserPromoFre:disabled"/>
   <int value="-1195749534" label="Sparky:disabled"/>
+  <int value="-1195377543" label="LiveCaptionScrollable:disabled"/>
   <int value="-1195194959" label="XGEOVisibleNetworks:disabled"/>
   <int value="-1195034892" label="ContinuousSearch:disabled"/>
   <int value="-1194747282" label="kNearbySharingSelfShare:enabled"/>
@@ -14826,6 +14827,7 @@ from previous Chrome versions.
       label="ExperimentalAccessibilityDictationMoreCommands:enabled"/>
   <int value="-78986793" label="HideGuestModeForSupervisedUsers:disabled"/>
   <int value="-78721378" label="Windows11MicaTitlebar:disabled"/>
+  <int value="-78650755" label="LiveCaptionScrollable:enabled"/>
   <int value="-78308597" label="DesktopPartialTranslate:enabled"/>
   <int value="-78035185" label="custom_summary"/>
   <int value="-77872983" label="BookmarkAppsMac:disabled"/>

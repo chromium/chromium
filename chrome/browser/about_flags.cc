@@ -7828,6 +7828,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kHeadlessCaptionEarlyStartDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(media::kHeadlessCaptionEarlyStart)},
 
+    {"live-caption-scrollable", flag_descriptions::kLiveCaptionScrollableName,
+     flag_descriptions::kLiveCaptionScrollableDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(media::kLiveCaptionScrollable)},
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_CHROMEOS)
     {"enable-input-protection", flag_descriptions::kEnableInputProtectionName,

@@ -8,9 +8,12 @@
 
 #include "media/base/media_switches.h"
 
+#include <stddef.h>
+
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
@@ -761,6 +764,18 @@ BASE_FEATURE(kLiveCaptionLogFlickerRate, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enable or disable Live Caption from the right click menu.
 BASE_FEATURE(kLiveCaptionRightClick, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Enables scrollability in Live Caption. Owner: evliu@google.com,
+// see crbug.com/413733359.
+BASE_FEATURE(kLiveCaptionScrollable, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Maximum number of lines retained in the Live Caption bubble when
+// scrollability is enabled.
+BASE_FEATURE_PARAM(size_t,
+                   kLiveCaptionScrollableMaxLines,
+                   &kLiveCaptionScrollable,
+                   "live_caption_scrollable_max_lines",
+                   250);
 
 // Enable speech recognition model LLM integration for Live Caption.
 BASE_FEATURE(kLiveCaptionSpeechRecognitionSmallExpertModel,

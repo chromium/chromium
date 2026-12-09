@@ -2072,6 +2072,16 @@ Unknown properties are collapsed to zero. -->
   <int value="1" label="Bubble expanded"/>
 </enum>
 
+<!-- LINT.IfChange(LiveCaptionScrollInteraction) -->
+
+<enum name="LiveCaptionScrollInteraction">
+  <int value="0" label="Scrolled away from bottom"/>
+  <int value="1" label="Returned to bottom by scroll"/>
+  <int value="2" label="Jump to bottom clicked"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/live_caption/views/caption_bubble.h:LiveCaptionScrollInteraction) -->
+
 <!-- LINT.IfChange(LiveCaptionSessionEvent) -->
 
 <enum name="LiveCaptionSessionEvent">

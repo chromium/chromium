@@ -6733,6 +6733,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "live-caption-scrollable",
+    "owners": [ "evliu@google.com", "chrome-media-ux@google.com" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "load-all-tabs-at-startup",
     "owners": [
       "ckitagawa@chromium.org",

@@ -7,20 +7,11 @@
 
 #include <string>
 
-#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/metrics/field_trial_params.h"
 #include "base/types/id_type.h"
 
 namespace captions {
-
-// This feature enables scrollability in Live Caption.
-BASE_DECLARE_FEATURE(kLiveCaptionScrollable);
-
-// This parameter sets maximum number of lines in the text,
-// if scrollability is enabled.
-BASE_DECLARE_FEATURE_PARAM(size_t, kLiveCaptionScrollableMaxLines);
 
 class CaptionBubble;
 class CaptionBubbleContext;

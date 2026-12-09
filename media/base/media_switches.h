@@ -7,6 +7,8 @@
 #ifndef MEDIA_BASE_MEDIA_SWITCHES_H_
 #define MEDIA_BASE_MEDIA_SWITCHES_H_
 
+#include <stddef.h>
+
 #include <string>
 
 #include "base/feature_list.h"
@@ -226,6 +228,8 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionAutomaticLanguageDownload);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionExperimentalLanguages);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionLogFlickerRate);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionRightClick);
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionScrollable);
+MEDIA_EXPORT BASE_DECLARE_FEATURE_PARAM(size_t, kLiveCaptionScrollableMaxLines);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(
     kLiveCaptionSpeechRecognitionSmallExpertModel);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kLiveCaptionUseGreedyTextStabilizer);

@@ -2088,6 +2088,17 @@ recorded in the same way, even if they fit the naming pattern. -->
   <summary>Records when a user pins or unpins the Live Caption bubble.</summary>
 </histogram>
 
+<histogram name="Accessibility.LiveCaption.ScrollInteraction"
+    enum="LiveCaptionScrollInteraction" expires_after="2027-12-01">
+  <owner>evliu@google.com</owner>
+  <owner>chrome-media-ux@google.com</owner>
+  <summary>
+    Records user scroll interactions within the scrollable Live Caption bubble,
+    specifically scrolling away from the bottom (pausing auto-scroll), manually
+    scrolling back to the bottom, and clicking the jump-to-bottom button.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.LiveCaption.Session2"
     enum="LiveCaptionSessionEvent" expires_after="2027-04-20">
   <owner>evliu@google.com</owner>

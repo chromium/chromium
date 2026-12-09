@@ -6863,6 +6863,11 @@ inline constexpr char kLensOverlayVirtualFocusNavigationDescription[] =
     "Enables virtual focus keyboard navigation within the Lens Overlay "
     "searchbox.";
 
+inline constexpr char kLiveCaptionScrollableName[] = "Scrollable Live Caption";
+inline constexpr char kLiveCaptionScrollableDescription[] =
+    "Allows scrolling through recent Live Caption history in the caption "
+    "bubble.";
+
 inline constexpr char kOmniboxEverywhereNewWindowForAllQueriesName[] =
     "Omnibox Everywhere New Window For All Queries";
 inline constexpr char kOmniboxEverywhereNewWindowForAllQueriesDescription[] =

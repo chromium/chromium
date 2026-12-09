@@ -14,6 +14,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/live_caption/caption_bubble_context.h"
@@ -25,6 +26,7 @@
 #include "components/live_caption/views/translation_view_wrapper.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "media/base/media_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_action_data.h"
@@ -91,7 +93,7 @@ class CaptionBubbleTest : public views::ViewsTestBase {
       : views::ViewsTestBase(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kLiveCaptionScrollable, scrollable_params);
+        media::kLiveCaptionScrollable, scrollable_params);
     // The caption bubble is a top-level widget with no parent.
     set_native_widget_type(NativeWidgetType::kDesktop);
   }
@@ -551,7 +553,7 @@ class CaptionBubbleTruncationTest : public CaptionBubbleTest {
 
 TEST_F(CaptionBubbleTruncationTest,
        TruncatesMultibyteUtf8AndPreservesScrollAnchor) {
-  ASSERT_EQ(30u, kLiveCaptionScrollableMaxLines.Get());
+  ASSERT_EQ(30u, media::kLiveCaptionScrollableMaxLines.Get());
   views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
   ASSERT_TRUE(scroll_view);
   views::MdTextButton* jump_to_bottom =
@@ -566,11 +568,11 @@ TEST_F(CaptionBubbleTruncationTest,
     cjk_chunk += "日本語";
   }
   for (int i = 0;
-       i < 100 &&
-       bubble_->GetLabelForTesting()
-               ->GetViewAccessibility()
-               .virtual_children()
-               .size() < kLiveCaptionScrollableMaxLines.Get() - size_t{2};
+       i < 100 && bubble_->GetLabelForTesting()
+                          ->GetViewAccessibility()
+                          .virtual_children()
+                          .size() <
+                      media::kLiveCaptionScrollableMaxLines.Get() - size_t{2};
        ++i) {
     AddLine(cjk_chunk);
   }
@@ -602,7 +604,7 @@ TEST_F(CaptionBubbleTruncationTest,
                   ->GetViewAccessibility()
                   .virtual_children()
                   .size(),
-              kLiveCaptionScrollableMaxLines.Get());
+              media::kLiveCaptionScrollableMaxLines.Get());
     EXPECT_TRUE(jump_to_bottom->GetVisible());
     const int height_after =
         bubble_->GetLabelForTesting()->GetPreferredSize({}).height();
@@ -679,6 +681,177 @@ TEST_F(CaptionBubbleTest, AccessibleScrollToMakeVisibleScrollsVirtualLine) {
   views::test::RunScheduledLayout(widget_);
   EXPECT_EQ(0, scroll_view->CurrentOffset().y());
   EXPECT_TRUE(bubble_->GetJumpToBottomButtonForTesting()->GetVisible());
+}
+
+TEST_F(CaptionBubbleTest, ScrollInteractionHistogramManualScroll) {
+  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
+  ASSERT_TRUE(scroll_bar);
+
+  base::HistogramTester histogram_tester;
+  AddOverflowingLines("Histogram scroll line");
+
+  // Auto-scrolling while tailing live captions must not emit interactions.
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.LiveCaption.ScrollInteraction", 0);
+
+  const int max_pos = scroll_bar->GetMaxPosition();
+  const int line_height = bubble_->GetLabelForTesting()->GetLineHeight();
+  ASSERT_GT(max_pos, 2 * line_height);
+
+  // Scrolling away from the bottom records `kScrolledAwayFromBottom` once.
+  scroll_view->ScrollToOffset(gfx::PointF(0, max_pos - line_height));
+  views::test::RunScheduledLayout(widget_);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kScrolledAwayFromBottom, 1);
+
+  // Scrolling further up while already paused must not duplicate the sample.
+  scroll_view->ScrollToOffset(gfx::PointF(0, max_pos - 2 * line_height));
+  views::test::RunScheduledLayout(widget_);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kScrolledAwayFromBottom, 1);
+
+  // Manually scrolling back to the bottom records `kReturnedToBottomByScroll`.
+  scroll_view->ScrollToOffset(gfx::PointF(0, max_pos));
+  views::test::RunScheduledLayout(widget_);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kReturnedToBottomByScroll, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.LiveCaption.ScrollInteraction", 2);
+}
+
+TEST_F(CaptionBubbleTest, ScrollInteractionHistogramJumpToBottom) {
+  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  views::MdTextButton* jump_to_bottom =
+      bubble_->GetJumpToBottomButtonForTesting();
+  ASSERT_TRUE(jump_to_bottom);
+
+  AddOverflowingLines("Histogram scroll line");
+
+  base::HistogramTester histogram_tester;
+  // Scrolling up and clicking Jump to bottom records `kJumpToBottomClicked`
+  // without also recording `kReturnedToBottomByScroll`.
+  scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+  views::test::RunScheduledLayout(widget_);
+  ASSERT_TRUE(jump_to_bottom->GetVisible());
+  views::test::ButtonTestApi(jump_to_bottom)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  views::test::RunScheduledLayout(widget_);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kScrolledAwayFromBottom, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kJumpToBottomClicked, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kReturnedToBottomByScroll, 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.LiveCaption.ScrollInteraction", 2);
+}
+
+TEST_F(CaptionBubbleTest, ScrollInteractionHistogramShrinkingPartialText) {
+  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
+  ASSERT_TRUE(scroll_bar);
+  views::MdTextButton* jump_to_bottom =
+      bubble_->GetJumpToBottomButtonForTesting();
+  ASSERT_TRUE(jump_to_bottom);
+
+  AddOverflowingLines("Histogram scroll line");
+  const int max_pos = scroll_bar->GetMaxPosition();
+  const int line_height = bubble_->GetLabelForTesting()->GetLineHeight();
+
+  // Shrinking partial text while paused near the bottom clamps the scroll
+  // offset to the new bottom while the scrollbar stays visible, and must not
+  // emit `kReturnedToBottomByScroll`.
+  base::HistogramTester histogram_tester;
+  model_->SetPartialText(
+      "Temporary partial text wrapping across multiple lines "
+      "Temporary partial text wrapping across multiple lines "
+      "Temporary partial text wrapping across multiple lines "
+      "Temporary partial text wrapping across multiple lines ");
+  views::test::RunScheduledLayout(widget_);
+  const int max_pos_with_partial = scroll_bar->GetMaxPosition();
+  ASSERT_GE(max_pos_with_partial, max_pos + line_height);
+  scroll_view->ScrollToOffset(
+      gfx::PointF(0, max_pos_with_partial - line_height));
+  views::test::RunScheduledLayout(widget_);
+  ASSERT_TRUE(jump_to_bottom->GetVisible());
+  model_->SetPartialText("");
+  views::test::RunScheduledLayout(widget_);
+  EXPECT_TRUE(scroll_bar->GetVisible());
+  EXPECT_FALSE(jump_to_bottom->GetVisible());
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kScrolledAwayFromBottom, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kReturnedToBottomByScroll, 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.LiveCaption.ScrollInteraction", 1);
+}
+
+TEST_F(CaptionBubbleTest, ScrollInteractionHistogramClearText) {
+  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
+  ASSERT_TRUE(scroll_view);
+  views::ScrollBar* scroll_bar = scroll_view->vertical_scroll_bar();
+  ASSERT_TRUE(scroll_bar);
+  views::MdTextButton* jump_to_bottom =
+      bubble_->GetJumpToBottomButtonForTesting();
+  ASSERT_TRUE(jump_to_bottom);
+
+  AddOverflowingLines("Histogram scroll line");
+
+  // Clearing text while paused resets scroll state and hides the scrollbar
+  // without emitting `kReturnedToBottomByScroll`.
+  base::HistogramTester histogram_tester;
+  scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+  views::test::RunScheduledLayout(widget_);
+  ASSERT_TRUE(jump_to_bottom->GetVisible());
+  model_->ClearText();
+  views::test::RunScheduledLayout(widget_);
+  EXPECT_FALSE(scroll_bar->GetVisible());
+  EXPECT_FALSE(jump_to_bottom->GetVisible());
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kScrolledAwayFromBottom, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.LiveCaption.ScrollInteraction",
+      ScrollInteraction::kReturnedToBottomByScroll, 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.LiveCaption.ScrollInteraction", 1);
+}
+
+TEST_F(CaptionBubbleTest, TruncatesAtDefault250Lines) {
+  EXPECT_EQ(250u, media::kLiveCaptionScrollableMaxLines.Get());
+  views::Label* label = bubble_->GetLabelForTesting();
+  ASSERT_TRUE(label);
+
+  std::string text;
+  for (int i = 0; i < 260; ++i) {
+    if (i > 0) {
+      text += '\n';
+    }
+    text += base::StringPrintf("Trunc line %03d", i);
+  }
+  AddLine(text);
+  SyncWidgetSizeAndLayout();
+
+  EXPECT_EQ(label->GetRequiredLines(), 250u);
+  EXPECT_EQ(label->GetViewAccessibility().virtual_children().size(), 250u);
+  EXPECT_EQ(std::u16string::npos, label->GetText().find(u"Trunc line 009"));
+  EXPECT_NE(std::u16string::npos, label->GetText().find(u"Trunc line 010"));
+  EXPECT_NE(std::u16string::npos, label->GetText().find(u"Trunc line 259"));
 }
 
 }  // namespace

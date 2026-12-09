@@ -21,7 +21,7 @@ namespace {
 // 8 lines in its expanded size, so the maximum number of lines before
 // truncating is 9.
 // For scrollable caption bubble the number of lines in text is limited by
-// `kLiveCaptionScrollableMaxLines` feature parameter (see below).
+// `media::kLiveCaptionScrollableMaxLines`.
 constexpr int kMaxLines = 9;
 
 // Returns the length of the longest common prefix between two strings.
@@ -41,14 +41,6 @@ int GetLongestCommonPrefixLength(const std::string& str1,
 }  // namespace
 
 namespace captions {
-
-BASE_FEATURE(kLiveCaptionScrollable, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE_PARAM(size_t,
-                   kLiveCaptionScrollableMaxLines,
-                   &kLiveCaptionScrollable,
-                   "live_caption_scrollable_max_lines",
-                   250);
 
 CaptionBubbleModel::CaptionBubbleModel(CaptionBubbleContext* context,
                                        OnCaptionBubbleClosedCallback callback)
@@ -182,9 +174,10 @@ void CaptionBubbleModel::CommitPartialText() {
   if (!observer_)
     return;
 
-  const size_t max_lines = base::FeatureList::IsEnabled(kLiveCaptionScrollable)
-                               ? kLiveCaptionScrollableMaxLines.Get()
-                               : kMaxLines;
+  const size_t max_lines =
+      base::FeatureList::IsEnabled(media::kLiveCaptionScrollable)
+          ? media::kLiveCaptionScrollableMaxLines.Get()
+          : kMaxLines;
 
   // Truncate the final text to max_lines lines long. This time, alert the
   // observer that the text has changed.

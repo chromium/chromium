@@ -59,6 +59,18 @@ enum class SessionEvent {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:LiveCaptionSessionEvent)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused. These should be the same as
+// LiveCaptionScrollInteraction in enums.xml.
+// LINT.IfChange(LiveCaptionScrollInteraction)
+enum class ScrollInteraction {
+  kScrolledAwayFromBottom = 0,
+  kReturnedToBottomByScroll = 1,
+  kJumpToBottomClicked = 2,
+  kMaxValue = kJumpToBottomClicked,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:LiveCaptionScrollInteraction)
+
 #if BUILDFLAG(IS_CHROMEOS)
 // Used by ash window manager to place the caption bubble in the correct
 // container.
@@ -256,6 +268,10 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   // button, expand/collapse buttons, scrollbar opacity, and trailing fade
   // gradient mask) based on the current scroll and error state.
   void UpdateScrollControlsVisibility();
+  // Updates `is_scroll_paused_` and scroll controls based on the current scroll
+  // position. Records scroll interaction UMA only when `record_metrics` is
+  // true (i.e. in response to a scroll event rather than layout clamping).
+  void UpdateScrollPausedState(bool record_metrics);
   // Called when `scrollable_`'s scroll offset changes.
   void OnContentsScrolled();
   // Called after `scrollable_` completes a layout pass to auto-scroll to the

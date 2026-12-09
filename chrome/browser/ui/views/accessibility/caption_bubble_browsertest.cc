@@ -41,6 +41,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "media/base/media_switches.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/test/ui_controls.h"
@@ -53,8 +54,7 @@ constexpr char kEnglishLanguage[] = "en-US";
 class CaptionBubbleBrowserTest : public UiBrowserTest {
  protected:
   CaptionBubbleBrowserTest() {
-    scoped_feature_list_.InitWithFeatures({captions::kLiveCaptionScrollable},
-                                          {});
+    scoped_feature_list_.InitWithFeatures({media::kLiveCaptionScrollable}, {});
   }
 
   void SetUpOnMainThread() override {

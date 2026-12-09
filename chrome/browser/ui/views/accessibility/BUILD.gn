@@ -138,6 +138,7 @@ if (!is_android) {
       "//components/prefs",
       "//components/prefs:test_support",
       "//content/test:test_support",
+      "//media",
       "//testing/gmock",
       "//testing/gtest",
       "//ui/base:test_support",
@@ -200,6 +201,7 @@ if (!is_android) {
         "//components/on_device_translation/buildflags",
         "//components/soda",
         "//content/test:test_support",
+        "//media",
         "//ui/views:test_support",
         "//url",
       ]

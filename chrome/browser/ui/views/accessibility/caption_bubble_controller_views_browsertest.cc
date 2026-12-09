@@ -164,12 +164,12 @@ class CaptionBubbleControllerViewsTest
           "9";  // Same size as non-scrollable.
       scoped_feature_list_.InitWithFeaturesAndParameters(
           {{media::kFeatureManagementLiveTranslateCrOS, {}},
-           {kLiveCaptionScrollable, params}},
+           {media::kLiveCaptionScrollable, params}},
           {});
     } else {
       scoped_feature_list_.InitWithFeatures(
           {media::kFeatureManagementLiveTranslateCrOS},
-          {captions::kLiveCaptionScrollable});
+          {media::kLiveCaptionScrollable});
     }
   }
 
