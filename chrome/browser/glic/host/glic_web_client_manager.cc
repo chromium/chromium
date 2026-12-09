@@ -289,49 +289,6 @@ class GlicWebClientManager::Metrics {
   std::optional<bool> pending_disconnect_had_web_client_;
 };
 
-PrimaryMainFrameNavigationTracker::PrimaryMainFrameNavigationTracker() =
-    default;
-
-PrimaryMainFrameNavigationTracker::~PrimaryMainFrameNavigationTracker() =
-    default;
-
-void PrimaryMainFrameNavigationTracker::ObservePrimaryContents(
-    content::WebContents* web_contents) {
-  in_flight_ids_.clear();
-  Observe(web_contents);
-}
-
-// static
-bool PrimaryMainFrameNavigationTracker::IsTracked(
-    const content::NavigationHandle* navigation_handle) {
-  return navigation_handle && navigation_handle->IsInPrimaryMainFrame() &&
-         !navigation_handle->IsSameDocument();
-}
-
-void PrimaryMainFrameNavigationTracker::DidStartNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!IsTracked(navigation_handle)) {
-    return;
-  }
-  in_flight_ids_.insert(navigation_handle->GetNavigationId());
-  OnPrimaryNavigationStarted(navigation_handle);
-}
-
-void PrimaryMainFrameNavigationTracker::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (!IsTracked(navigation_handle)) {
-    return;
-  }
-  in_flight_ids_.erase(navigation_handle->GetNavigationId());
-  OnPrimaryNavigationFinished(navigation_handle);
-}
-
-void PrimaryMainFrameNavigationTracker::PrimaryMainFrameRenderProcessGone(
-    base::TerminationStatus status) {
-  in_flight_ids_.clear();
-  OnPrimaryRenderProcessGone(status);
-}
-
 GlicWebClientManager::GlicWebClientManager()
     : metrics_(std::make_unique<Metrics>()),
       guest_presentation_tracker_(

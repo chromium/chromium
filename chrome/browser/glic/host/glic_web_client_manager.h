@@ -18,7 +18,7 @@
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
-#include "content/public/browser/navigation_handle.h"
+#include "chrome/browser/glic/host/primary_main_frame_navigation_tracker.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "net/base/net_errors.h"
@@ -29,6 +29,7 @@ class WebInputEvent;
 }  // namespace blink
 
 namespace content {
+class NavigationHandle;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -52,40 +53,6 @@ enum class GlicWebClientLifecycleEvent {
   kMaxValue = kDisconnectedOnProcessGone,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicWebClientLifecycleEvent)
-
-// Tracks in-flight cross-document primary-main-frame navigations on an observed
-// `WebContents`, updating `HasInFlightNavigation()` before subclass hooks run.
-class PrimaryMainFrameNavigationTracker : public content::WebContentsObserver {
- public:
-  PrimaryMainFrameNavigationTracker(const PrimaryMainFrameNavigationTracker&) =
-      delete;
-  PrimaryMainFrameNavigationTracker& operator=(
-      const PrimaryMainFrameNavigationTracker&) = delete;
-
-  bool HasInFlightNavigation() const { return !in_flight_ids_.empty(); }
-
- protected:
-  PrimaryMainFrameNavigationTracker();
-  ~PrimaryMainFrameNavigationTracker() override;
-
-  void ObservePrimaryContents(content::WebContents* web_contents);
-
-  virtual void OnPrimaryNavigationStarted(
-      content::NavigationHandle* navigation_handle) {}
-  virtual void OnPrimaryNavigationFinished(
-      content::NavigationHandle* navigation_handle) {}
-  virtual void OnPrimaryRenderProcessGone(base::TerminationStatus status) {}
-
- private:
-  static bool IsTracked(const content::NavigationHandle* navigation_handle);
-
-  // content::WebContentsObserver:
-  void DidStartNavigation(content::NavigationHandle* navigation_handle) final;
-  void DidFinishNavigation(content::NavigationHandle* navigation_handle) final;
-  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) final;
-
-  base::flat_set<int64_t> in_flight_ids_;
-};
 
 // Manages the Glic web client and observes the guest frame (WebContents).
 // Owned by GlicWebContentsManagerImpl.
