@@ -4,6 +4,8 @@
 
 #include "net/base/scheme_host_port_matcher_rule.h"
 
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -404,10 +406,11 @@ TEST(SchemeHostPortMatcherRuleTest, SchemeHostPortMatcherIPBlockRule_IPv6) {
   // Test that an IPv4 literal matches an IPv4 mapped IPv6 CIDR rule.
   // This is the IPv4 mapped equivalent to 192.168.1.1/16.
   rule = std::make_unique<SchemeHostPortMatcherIPBlockRule>(
-      "::ffff:192.168.1.1/112", "",
+      "",
       IPAddress(0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0xff, 0xff,
                 192, 168, 1, 1),
       112);
+  EXPECT_EQ("::ffff:c0a8:101/112", rule->ToString());
   EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
             rule->Evaluate(GURL("http://[::ffff:192.168.1.3]")));
   EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
@@ -418,7 +421,7 @@ TEST(SchemeHostPortMatcherRuleTest, SchemeHostPortMatcherIPBlockRule_IPv6) {
   // Test using an IP range that is close to IPv4 mapped, but not
   // quite. Should not result in matches.
   rule = std::make_unique<SchemeHostPortMatcherIPBlockRule>(
-      "::fffe:192.168.1.1/112", "",
+      "",
       IPAddress(0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0xff, 0xfe,
                 192, 168, 1, 1),
       112);
@@ -430,6 +433,176 @@ TEST(SchemeHostPortMatcherRuleTest, SchemeHostPortMatcherIPBlockRule_IPv6) {
             rule->Evaluate(GURL("http://192.168.11.11")));
   EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
             rule->Evaluate(GURL("http://10.10.1.1")));
+}
+
+TEST(SchemeHostPortMatcherRuleTest,
+     SchemeHostPortMatcherIPBlockRule_IPv6Canonicalized) {
+  std::unique_ptr<SchemeHostPortMatcherRule> rule =
+      SchemeHostPortMatcherRule::FromUntrimmedRawString("FE80:0::/10");
+
+  EXPECT_EQ("fe80::/10", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("http://[fe80::1]")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("http://[fec0::1]")));
+}
+
+TEST(SchemeHostPortMatcherRuleTest,
+     SchemeHostPortMatcherIPBlockRule_SchemeRestriction) {
+  base::test::ScopedFeatureList feature_list(features::kIPBlockRuleSchemeFixes);
+
+  std::unique_ptr<SchemeHostPortMatcherRule> rule =
+      SchemeHostPortMatcherRule::FromUntrimmedRawString(
+          "http://192.168.1.1/16");
+
+  EXPECT_EQ("http://192.168.1.1/16", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("http://192.168.4.4")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("https://192.168.4.4")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("http://192.169.1.1")));
+
+  rule = SchemeHostPortMatcherRule::FromUntrimmedRawString("https://a:b::/32");
+
+  EXPECT_EQ("https://a:b::/32", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("https://[a:b:c::1]")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("http://[a:b:c::1]")));
+
+  // Uppercase schemes are lowercased.
+  rule = SchemeHostPortMatcherRule::FromUntrimmedRawString(
+      "HTTP://192.168.1.1/16");
+
+  EXPECT_EQ("http://192.168.1.1/16", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("http://192.168.4.4")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("https://192.168.4.4")));
+}
+
+// With kIPBlockRuleSchemeFixes disabled, ToString() omits the scheme, though
+// the rule itself still enforces the scheme restriction. Also, uppercase
+// schemes aren't lowercased, so rules with them never match.
+TEST(SchemeHostPortMatcherRuleTest,
+     SchemeHostPortMatcherIPBlockRule_SchemeRestrictionFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kIPBlockRuleSchemeFixes);
+
+  std::unique_ptr<SchemeHostPortMatcherRule> rule =
+      SchemeHostPortMatcherRule::FromUntrimmedRawString(
+          "http://192.168.1.1/16");
+
+  EXPECT_EQ("192.168.1.1/16", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("http://192.168.4.4")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("https://192.168.4.4")));
+
+  rule = SchemeHostPortMatcherRule::FromUntrimmedRawString("https://a:b::/32");
+
+  EXPECT_EQ("a:b::/32", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kInclude,
+            rule->Evaluate(GURL("https://[a:b:c::1]")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("http://[a:b:c::1]")));
+
+  rule = SchemeHostPortMatcherRule::FromUntrimmedRawString(
+      "HTTP://192.168.1.1/16");
+
+  EXPECT_EQ("192.168.1.1/16", rule->ToString());
+
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("http://192.168.4.4")));
+  EXPECT_EQ(SchemeHostPortMatcherResult::kNoMatch,
+            rule->Evaluate(GURL("https://192.168.4.4")));
+}
+
+// Checks that parsing the output of ToString() results in an equivalent rule.
+TEST(SchemeHostPortMatcherRuleTest, ToStringRoundTrip) {
+  base::test::ScopedFeatureList feature_list(features::kIPBlockRuleSchemeFixes);
+
+  const char* const kRules[] = {
+      // Hostname pattern rules.
+      "www.google.com",
+      "WWW.Google.com",
+      ".google.com",
+      "*.google.com:80",
+      "http://www.google.com",
+      "https://*.google.com:443",
+      "HTTP://www.google.com",
+      "*",
+      "www.google.com:0",
+      ":80",
+      "http://:80",
+      // IP host rules.
+      "192.168.1.1",
+      "192.168.1.1:33",
+      "http://192.168.1.1",
+      "[3ffe:2a00:100:7031::1]",
+      "[3FFE:2a00:100:7031:0::1]",
+      "https://[3ffe:2a00:100:7031::1]:33",
+      "HTTPS://[3ffe:2a00:100:7031::1]",
+      "192.168.1.1:0",
+      "[::ffff:192.168.1.1]",
+      // IP block rules.
+      "192.168.1.1/16",
+      "http://192.168.1.1/16",
+      "HTTP://192.168.1.1/16",
+      "a:b:c:d::/48",
+      "FE80:0::/10",
+      "https://a:b:c:d::/48",
+      "::ffff:192.168.1.1/112",
+      "0.0.0.0/0",
+      "192.168.1.1/32",
+      "::/0",
+      "::1/128",
+      "a:://192.168.1.1/16",
+  };
+
+  const char* const kUrls[] = {
+      "http://www.google.com",
+      "https://www.google.com",
+      "ftp://www.google.com",
+      "http://foo.google.com:80",
+      "https://foo.google.com:443",
+      "http://192.168.1.1",
+      "https://192.168.1.1",
+      "http://192.168.4.4:33",
+      "http://[3ffe:2a00:100:7031::1]",
+      "https://[3ffe:2a00:100:7031::1]:33",
+      "http://[a:b:c:d::1]",
+      "https://[a:b:c:d::1]",
+      "http://[fe80::1]",
+      "http://[::ffff:192.168.1.3]",
+  };
+
+  for (const char* raw_rule : kRules) {
+    SCOPED_TRACE(raw_rule);
+    std::unique_ptr<SchemeHostPortMatcherRule> rule =
+        SchemeHostPortMatcherRule::FromUntrimmedRawString(raw_rule);
+    ASSERT_TRUE(rule);
+
+    std::unique_ptr<SchemeHostPortMatcherRule> round_tripped_rule =
+        SchemeHostPortMatcherRule::FromUntrimmedRawString(rule->ToString());
+    ASSERT_TRUE(round_tripped_rule);
+    EXPECT_EQ(rule->ToString(), round_tripped_rule->ToString());
+    EXPECT_EQ(rule->IsHostnamePatternRule(),
+              round_tripped_rule->IsHostnamePatternRule());
+
+    for (const char* url : kUrls) {
+      SCOPED_TRACE(url);
+      EXPECT_EQ(rule->Evaluate(GURL(url)),
+                round_tripped_rule->Evaluate(GURL(url)));
+    }
+  }
 }
 
 TEST(SchemeHostPortMatcherRuleTest, ParseWildcardAtStart) {

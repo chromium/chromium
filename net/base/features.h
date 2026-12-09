@@ -1298,6 +1298,19 @@ NET_EXPORT BASE_DECLARE_FEATURE(kWebSocketExtensionParserInRust);
 // verified safe.
 NET_EXPORT BASE_DECLARE_FEATURE(kCookieIgnoreMaxAgeWithLeadingPlus);
 
+// If enabled, fixes two bugs with scheme restrictions in
+// `SchemeHostPortMatcherIPBlockRule` (e.g., "http://10.0.0.0/8"):
+// * The scheme is lowercased, so rules with uppercase schemes match URLs with
+//   that scheme. When disabled, such rules never match any URL.
+// * `ToString()` includes the scheme. When disabled, the scheme is omitted, so
+//   rules lose their scheme restriction when serialized and then re-parsed
+//   (e.g., when sent over Mojo), and match URLs of all schemes.
+// Disabled by default while the change is announced, since some consumers may
+// depend on the old behavior.
+// TODO(crbug.com/593249508): Enable by default, and then remove the
+// `base::Feature` once it has been verified safe.
+NET_EXPORT BASE_DECLARE_FEATURE(kIPBlockRuleSchemeFixes);
+
 // When enabled, P-384 is preferred above other elliptic curve cryptography
 // (ECC) groups for key exchange in TLS, and a P-384 key share is sent in the
 // initial TLS 1.3 ClientHello.

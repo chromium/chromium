@@ -4,11 +4,14 @@
 
 #include "net/base/scheme_host_port_matcher_rule.h"
 
+#include "base/feature_list.h"
 #include "base/strings/pattern.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/memory_usage_estimator.h"
+#include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/parse_number.h"
 #include "net/base/url_util.h"
@@ -58,7 +61,7 @@ SchemeHostPortMatcherRule::FromUntrimmedRawString(
       return nullptr;
 
     return std::make_unique<SchemeHostPortMatcherIPBlockRule>(
-        std::string(raw), scheme, ip_prefix, prefix_length_in_bits);
+        scheme, ip_prefix, prefix_length_in_bits);
   }
 
   // Check if we have an <ip-address>[:port] input. We need to treat this
@@ -217,12 +220,13 @@ size_t SchemeHostPortMatcherIPHostRule::EstimateMemoryUsage() const {
 #endif  // !BUILDFLAG(CRONET_BUILD)
 
 SchemeHostPortMatcherIPBlockRule::SchemeHostPortMatcherIPBlockRule(
-    const std::string& description,
     const std::string& optional_scheme,
     const IPAddress& ip_prefix,
     size_t prefix_length_in_bits)
-    : description_(description),
-      optional_scheme_(optional_scheme),
+    : optional_scheme_(
+          base::FeatureList::IsEnabled(features::kIPBlockRuleSchemeFixes)
+              ? base::ToLowerASCII(optional_scheme)
+              : optional_scheme),
       ip_prefix_(ip_prefix),
       prefix_length_in_bits_(prefix_length_in_bits) {}
 
@@ -248,13 +252,21 @@ SchemeHostPortMatcherResult SchemeHostPortMatcherIPBlockRule::Evaluate(
 }
 
 std::string SchemeHostPortMatcherIPBlockRule::ToString() const {
-  return description_;
+  // IPv6 prefixes are intentionally not bracketed, since
+  // FromUntrimmedRawString() doesn't accept bracketed CIDR blocks.
+  std::string str;
+  if (!optional_scheme_.empty() &&
+      base::FeatureList::IsEnabled(features::kIPBlockRuleSchemeFixes)) {
+    base::StrAppend(&str, {optional_scheme_, "://"});
+  }
+  base::StrAppend(&str, {ip_prefix_.ToString(), "/",
+                         base::NumberToString(prefix_length_in_bits_)});
+  return str;
 }
 
 #if !BUILDFLAG(CRONET_BUILD)
 size_t SchemeHostPortMatcherIPBlockRule::EstimateMemoryUsage() const {
-  return base::trace_event::EstimateMemoryUsage(description_) +
-         base::trace_event::EstimateMemoryUsage(optional_scheme_) +
+  return base::trace_event::EstimateMemoryUsage(optional_scheme_) +
          base::trace_event::EstimateMemoryUsage(ip_prefix_);
 }
 #endif  // !BUILDFLAG(CRONET_BUILD)

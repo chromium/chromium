@@ -38,8 +38,11 @@ class NET_EXPORT SchemeHostPortMatcherRule {
 
   // Evaluates the rule against |url|.
   virtual SchemeHostPortMatcherResult Evaluate(const GURL& url) const = 0;
-  // Returns a string representation of this rule. The returned string will not
-  // match any distinguishable rule of any type.
+  // Returns a string representation of this rule. For rules created by
+  // FromUntrimmedRawString(), passing the returned string to
+  // FromUntrimmedRawString() creates an equivalent rule. Note that this is
+  // not true of SchemeHostPortMatcherIPBlockRules with scheme restrictions
+  // when `features::kIPBlockRuleSchemeFixes` is disabled.
   virtual std::string ToString() const = 0;
   // Returns true if |this| is an instance of
   // SchemeHostPortMatcherHostnamePatternRule.
@@ -146,15 +149,15 @@ class NET_EXPORT SchemeHostPortMatcherIPHostRule
 // within a certain numeric range.
 //
 // For example:
-//   127.0.0.1/8.
+//   127.0.0.1/8
 //   FE80::/10
+//   http://127.0.0.1/8
 //   but not http://127.0.0.1:7/8 or http://[FE80::]/10 (IPv6 with brackets).
 class NET_EXPORT SchemeHostPortMatcherIPBlockRule
     : public SchemeHostPortMatcherRule {
  public:
-  // |ip_prefix| + |prefix_length| define the IP block to match.
-  SchemeHostPortMatcherIPBlockRule(const std::string& description,
-                                   const std::string& optional_scheme,
+  // `ip_prefix` + `prefix_length_in_bits` define the IP block to match.
+  SchemeHostPortMatcherIPBlockRule(const std::string& optional_scheme,
                                    const IPAddress& ip_prefix,
                                    size_t prefix_length_in_bits);
   SchemeHostPortMatcherIPBlockRule(const SchemeHostPortMatcherIPBlockRule&) =
@@ -177,7 +180,6 @@ class NET_EXPORT SchemeHostPortMatcherIPBlockRule
 #endif  // !BUILDFLAG(CRONET_BUILD)
 
  private:
-  const std::string description_;
   const std::string optional_scheme_;
   const IPAddress ip_prefix_;
   const size_t prefix_length_in_bits_;
