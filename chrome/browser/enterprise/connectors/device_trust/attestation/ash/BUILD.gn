@@ -21,9 +21,9 @@ source_set("ash") {
   deps = [
     "//chrome/browser/ash/attestation",
     "//chrome/browser/profiles:profile",
+    "//chromeos/ash/components/dbus/attestation:attestation_proto",
     "//chromeos/ash/components/dbus/constants",
     "//chromeos/ash/components/install_attributes",
-    "//components/device_signals/core/common",
   ]
 
   public_deps = [
@@ -58,10 +58,12 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/dbus/attestation",
+    "//chromeos/ash/components/dbus/attestation:attestation_proto",
     "//chromeos/ash/components/dbus/constants",
     "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/components/install_attributes:test_support",
     "//components/account_id:test_support",
+    "//components/device_signals/core/common",
     "//components/enterprise/isolated_mode:test_support",
     "//components/user_manager:test_support",
     "//content/test:test_support",

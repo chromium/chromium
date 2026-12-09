@@ -128,6 +128,7 @@ source_set("unit_tests") {
     ":test_support",
     "//base",
     "//base/test:test_support",
+    "//components/device_signals/core/common",
     "//components/enterprise/device_trust",
     "//components/enterprise/device_trust/core/attestation:test_support",
     "//components/enterprise/device_trust/core/signals:test_support",

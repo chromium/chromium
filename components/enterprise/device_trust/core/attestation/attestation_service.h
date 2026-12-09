@@ -10,7 +10,6 @@
 
 #include "base/functional/callback.h"
 #include "base/values.h"
-#include "components/enterprise/device_trust/core/attestation/signals_type.h"
 #include "components/enterprise/device_trust/core/common_types.h"
 
 namespace enterprise_connectors {

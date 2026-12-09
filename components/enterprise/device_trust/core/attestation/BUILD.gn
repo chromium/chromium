@@ -26,9 +26,7 @@ source_set("attestation") {
   ]
 
   public_deps = [
-    ":types",
     "//base",
-    "//components/device_signals/core/common",
     "//components/enterprise/device_trust/core",
     "//components/enterprise/device_trust/core/attestation/proto:attestation_ca_proto",
     "//components/enterprise/device_trust/core/attestation/proto:google_key_proto",
@@ -51,19 +49,6 @@ source_set("attestation") {
   }
 }
 
-source_set("types") {
-  configs += [ "//components/enterprise:extra_warnings" ]
-
-  public = [ "signals_type.h" ]
-
-  if (is_chromeos) {
-    public_deps =
-        [ "//chromeos/ash/components/dbus/attestation:attestation_proto" ]
-  } else {
-    public_deps = [ "//components/enterprise/device_trust/core/attestation/proto:attestation_ca_proto" ]
-  }
-}
-
 source_set("test_support") {
   testonly = true
   configs += [ "//components/enterprise:extra_warnings" ]
@@ -74,7 +59,6 @@ source_set("test_support") {
 
   public_deps = [
     ":attestation",
-    ":types",
     "//components/enterprise/device_trust/core",
     "//testing/gmock",
   ]
@@ -89,6 +73,7 @@ source_set("unit_tests") {
     ":test_support",
     "//base",
     "//base/test:test_support",
+    "//components/device_signals/core/common",
     "//components/enterprise:test_support",
     "//components/enterprise/browser/identifiers",
     "//components/enterprise/device_trust/core:test_support",

@@ -13,8 +13,6 @@
 #include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/enterprise/device_trust/core/attestation/attestation_service.h"
-#include "components/enterprise/device_trust/core/attestation/attestation_utils.h"
-#include "components/enterprise/device_trust/core/attestation/signals_type.h"
 #include "components/enterprise/device_trust/core/common_types.h"
 #include "components/enterprise/device_trust/core/device_trust_connector_service.h"
 #include "components/enterprise/device_trust/core/metrics_utils.h"
