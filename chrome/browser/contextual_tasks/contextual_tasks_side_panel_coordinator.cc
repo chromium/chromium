@@ -291,35 +291,51 @@ void RecordCacheItemSessionEndMetrics(
     return;
   }
 
-  if (cache_item.entry_source ==
-      contextual_tasks::ContextualTasksPanelController::EntrySource::
-          kAioToCobr) {
-    base::TimeDelta duration =
-        base::TimeTicks::Now() - cache_item.open_time_ticks;
-    base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.AioToCobr",
-                                duration);
-  } else if (cache_item.entry_source ==
-             contextual_tasks::ContextualTasksPanelController::EntrySource::
-                 kAbaOnRamp) {
-    base::TimeDelta duration =
-        base::TimeTicks::Now() - cache_item.open_time_ticks;
-    base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.AbaOnRamp",
-                                duration);
-  } else if (cache_item.entry_source ==
-             contextual_tasks::ContextualTasksPanelController::EntrySource::
-                 kEphemeralToolbarButton) {
-    base::TimeDelta duration =
-        base::TimeTicks::Now() - cache_item.open_time_ticks;
-    base::UmaHistogramLongTimes(
-        "ContextualTasks.Session.Duration.EphemeralToolbarButton", duration);
-  } else if (contextual_tasks::IsContextualTasksPinningV2Enabled() &&
-             cache_item.entry_source ==
-                 contextual_tasks::ContextualTasksPanelController::EntrySource::
-                     kPermanentToolbarButton) {
-    base::TimeDelta duration =
-        base::TimeTicks::Now() - cache_item.open_time_ticks;
-    base::UmaHistogramLongTimes(
-        "ContextualTasks.Session.Duration.PermanentToolbarButton", duration);
+  const base::TimeDelta duration =
+      base::TimeTicks::Now() - cache_item.open_time_ticks;
+  base::UmaHistogramLongTimes("ContextualTasks.Session.Duration", duration);
+
+  using EntrySource =
+      contextual_tasks::ContextualTasksPanelController::EntrySource;
+  switch (cache_item.entry_source) {
+    case EntrySource::kAioToCobr:
+      base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.AioToCobr",
+                                  duration);
+      break;
+    case EntrySource::kAbaOnRamp:
+      base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.AbaOnRamp",
+                                  duration);
+      break;
+    case EntrySource::kEphemeralToolbarButton:
+      base::UmaHistogramLongTimes(
+          "ContextualTasks.Session.Duration.EphemeralToolbarButton", duration);
+      break;
+    case EntrySource::kPermanentToolbarButton:
+      if (contextual_tasks::IsContextualTasksPinningV2Enabled()) {
+        base::UmaHistogramLongTimes(
+            "ContextualTasks.Session.Duration.PermanentToolbarButton",
+            duration);
+      } else {
+        base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.Other",
+                                    duration);
+      }
+      break;
+    case EntrySource::kLensOverlay:
+      base::UmaHistogramLongTimes(
+          "ContextualTasks.Session.Duration.LensOverlay", duration);
+      break;
+    case EntrySource::kAiModeLinkClick:
+      base::UmaHistogramLongTimes(
+          "ContextualTasks.Session.Duration.AiModeLinkClick", duration);
+      break;
+    case EntrySource::kAskGoogle:
+      base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.AskGoogle",
+                                  duration);
+      break;
+    case EntrySource::kOther:
+      base::UmaHistogramLongTimes("ContextualTasks.Session.Duration.Other",
+                                  duration);
+      break;
   }
   cache_item.open_time_ticks = base::TimeTicks();
 }
@@ -419,7 +435,9 @@ ContextualTasksSidePanelCoordinator::WebContentsCacheItem::WebContentsCacheItem(
       is_open(open),
       has_open_session(open),
       last_active_time_ticks(base::TimeTicks::Now()),
-      open_time_ticks(base::TimeTicks::Now()),
+      // Only start timing an open session if the panel starts open, so closed
+      // cache items do not record session duration on cleanup or teardown.
+      open_time_ticks(open ? base::TimeTicks::Now() : base::TimeTicks()),
       web_contents_observer(
           web_contents ? std::make_unique<SidePanelWebContentsObserver>(
                              web_contents.get(),
@@ -863,10 +881,9 @@ void ContextualTasksSidePanelCoordinator::Show(
 
 void ContextualTasksSidePanelCoordinator::Close() {
   const bool scoped_to_tab = ShouldScopeSidePanelStateToTab();
-  const std::optional<ContextualTask> current_task =
-      scoped_to_tab ? GetCurrentTask() : std::nullopt;
+  const std::optional<ContextualTask> current_task = GetCurrentTask();
   const bool is_open_on_other_tab =
-      current_task.has_value() &&
+      scoped_to_tab && current_task.has_value() &&
       IsPanelOpenOnOtherTabOfTask(current_task->GetTaskId());
 
   if (content::WebContents* active_web_contents = GetActiveWebContents()) {
@@ -925,32 +942,29 @@ void ContextualTasksSidePanelCoordinator::Close() {
 
   NotifyActiveTaskContextProvider();
 
-  // When scoped to the tab, only end the current task's session if no other tab
-  // of the task still shows the panel, leaving other tasks' open panels intact.
-  if (scoped_to_tab) {
-    if (!current_task) {
-      RecordSessionEndMetrics();
-    } else if (!is_open_on_other_tab) {
-      if (auto it =
-              task_id_to_web_contents_cache_.find(current_task->GetTaskId());
-          it != task_id_to_web_contents_cache_.end() && it->second) {
-        RecordCacheItemSessionEndMetrics(*it->second);
-      }
-      const bool any_panel_still_open =
-          !tasks_pending_panel_rebuild_.empty() ||
-          std::ranges::any_of(task_id_to_web_contents_cache_,
-                              [](const auto& entry) {
-                                return entry.second && entry.second->is_open;
-                              });
-      if (!any_panel_still_open) {
-        if (in_cobrowsing_session_) {
-          base::UmaHistogramBoolean("ContextualTasks.Session.Completed", true);
-        }
-        in_cobrowsing_session_ = false;
-      }
-    }
-  } else {
+  // Only end the current task's session (unless another tab of the task still
+  // shows the panel when scoped to the tab), leaving other tasks' open panels
+  // intact.
+  if (!current_task) {
     RecordSessionEndMetrics();
+  } else if (!is_open_on_other_tab) {
+    if (auto it =
+            task_id_to_web_contents_cache_.find(current_task->GetTaskId());
+        it != task_id_to_web_contents_cache_.end() && it->second) {
+      RecordCacheItemSessionEndMetrics(*it->second);
+    }
+    const bool any_panel_still_open =
+        !tasks_pending_panel_rebuild_.empty() ||
+        std::ranges::any_of(task_id_to_web_contents_cache_,
+                            [](const auto& entry) {
+                              return entry.second && entry.second->is_open;
+                            });
+    if (!any_panel_still_open) {
+      if (in_cobrowsing_session_) {
+        base::UmaHistogramBoolean("ContextualTasks.Session.Completed", true);
+      }
+      in_cobrowsing_session_ = false;
+    }
   }
 
   if (scoped_to_tab) {
@@ -1621,6 +1635,7 @@ ContextualTasksSidePanelCoordinator::DetachWebContentsForTask(
     // Clear the WebContents delegate since `ContextualTasksWebView` will no
     // longer be a valid delegate when WebContents is moved to a tab.
     web_contents->SetDelegate(nullptr);
+    RecordCacheItemSessionEndMetrics(*it->second);
     task_id_to_web_contents_cache_.erase(it);
     return web_contents;
   }
@@ -2317,7 +2332,24 @@ void ContextualTasksSidePanelCoordinator::OnActiveTabChanged(
   // crbug.com/477278769: Do not open panel if glic panel is already open on tab
   // changed.
   if (contextual_tasks_panel_host_->IsPanelSuppressed()) {
+    std::optional<ContextualTask> current_task = GetCurrentTask();
+    bool was_open = false;
+    if (current_task) {
+      if (auto it =
+              task_id_to_web_contents_cache_.find(current_task->GetTaskId());
+          it != task_id_to_web_contents_cache_.end() && it->second) {
+        was_open = it->second->is_open;
+      }
+    }
     UpdateOpenState(/*is_open=*/false);
+    if (was_open && current_task) {
+      if (auto it =
+              task_id_to_web_contents_cache_.find(current_task->GetTaskId());
+          it != task_id_to_web_contents_cache_.end() && it->second &&
+          !it->second->is_open) {
+        RecordCacheItemSessionEndMetrics(*it->second);
+      }
+    }
   }
 
   MaybeRebuildPanelForActiveTab(tab);
