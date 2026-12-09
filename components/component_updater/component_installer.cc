@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -84,6 +85,10 @@ bool ComponentInstallerPolicy::AllowUpdatesOnMeteredConnections() const {
 bool ComponentInstallerPolicy::AllowUpdates() const {
   return true;
 }
+
+void ComponentInstallerPolicy::OnVersionDirectoryDeleteResult(
+    VersionDirectoryDeleteReason reason,
+    base::File::Error error) const {}
 
 ComponentInstaller::RegistrationInfo::RegistrationInfo()
     : version(kNullVersion) {}
@@ -477,7 +482,13 @@ void ComponentInstaller::DeleteUnselectedComponentVersions(
     // Delete any component version directory that was not selected.
     if (version.IsValid() &&
         !(selected_version && version == *selected_version)) {
-      base::DeletePathRecursively(path);
+      const bool deleted = base::DeletePathRecursively(path);
+      const base::File::Error error =
+          deleted ? base::File::FILE_OK : base::File::GetLastFileError();
+      installer_policy_->OnVersionDirectoryDeleteResult(
+          ComponentInstallerPolicy::VersionDirectoryDeleteReason::
+              kUnselectedVersion,
+          error);
     }
   }
 }
@@ -566,9 +577,15 @@ void ComponentInstaller::UninstallOnTaskRunner() {
       continue;
     }
 
-    if (!base::DeletePathRecursively(path)) {
+    const bool deleted = base::DeletePathRecursively(path);
+    const base::File::Error error =
+        deleted ? base::File::FILE_OK : base::File::GetLastFileError();
+    if (!deleted) {
       DVLOG(0) << "Couldn't delete " << path.value();
     }
+    installer_policy_->OnVersionDirectoryDeleteResult(
+        ComponentInstallerPolicy::VersionDirectoryDeleteReason::kUninstall,
+        error);
   }
 
   // Delete the base directory if it's empty now.

@@ -1998,6 +1998,25 @@ chromium-metrics-reviews@google.com.
   <token key="LogAiDataRequestFeature" variants="LogAiDataRequestFeature"/>
 </histogram>
 
+<histogram
+    name="OptimizationGuide.OnDeviceModel.ComponentDirectoryDeleteResult.{Operation}"
+    enum="PlatformFileError" expires_after="2027-06-01">
+  <owner>zekunjiang@google.com</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the negated base::File::Error (0 for OK) when component updater
+    attempts to delete an on-device model component version directory during
+    {Operation}. Recorded once per deletion attempt.
+  </summary>
+  <token key="Operation">
+    <variant name="DeleteUnselected"
+        summary="deleting unselected component version directories on
+                 registration"/>
+    <variant name="Uninstall"
+        summary="deleting component version directories during uninstallation"/>
+  </token>
+</histogram>
+
 <histogram name="OptimizationGuide.OnDeviceModel.DetectedVram" units="MB"
     expires_after="2027-04-14">
   <owner>zekunjiang@google.com</owner>

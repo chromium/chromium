@@ -11,6 +11,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -28,6 +30,7 @@
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
@@ -294,6 +297,24 @@ class ManifestAssetInstallerPolicy final : public ComponentInstallerPolicy {
         base::BindOnce(&optimization_guide::ManifestAssetManagerDelegate::
                            AssetManager::OnAssetUninstalled,
                        asset_manager_, public_key_hex_));
+  }
+
+  void OnVersionDirectoryDeleteResult(VersionDirectoryDeleteReason reason,
+                                      base::File::Error error) const override {
+    std::string_view operation;
+    switch (reason) {
+      case VersionDirectoryDeleteReason::kUnselectedVersion:
+        operation = "DeleteUnselected";
+        break;
+      case VersionDirectoryDeleteReason::kUninstall:
+        operation = "Uninstall";
+        break;
+    }
+    base::UmaHistogramExactLinear(
+        base::StrCat({"OptimizationGuide.OnDeviceModel."
+                      "ComponentDirectoryDeleteResult.",
+                      operation}),
+        -error, -base::File::FILE_ERROR_MAX);
   }
 
   base::FilePath GetRelativeInstallDir() const override {

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -135,6 +136,20 @@ class ComponentInstallerPolicy {
   // Returns true if the component is allowed to update.
   // Defaults to |true|.
   virtual bool AllowUpdates() const;
+
+  // Reason a component version directory was deleted on disk.
+  enum class VersionDirectoryDeleteReason {
+    kUnselectedVersion,
+    kUninstall,
+  };
+
+  // Called on the installer's blocking task runner after attempting to delete a
+  // version directory on disk during registration cleanup or uninstallation.
+  // `error` is `base::File::FILE_OK` on success, or the error captured
+  // immediately via `base::File::GetLastFileError()` on failure.
+  virtual void OnVersionDirectoryDeleteResult(
+      VersionDirectoryDeleteReason reason,
+      base::File::Error error) const;
 };
 
 // Defines the installer for Chrome components. The behavior of this class is
