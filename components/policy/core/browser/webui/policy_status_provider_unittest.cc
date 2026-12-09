@@ -8,9 +8,13 @@
 #include <string>
 #include <utility>
 
+#include "base/test/icu_test_util.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/policy/resources/webui/mojom/policy.mojom.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -35,6 +39,8 @@ class TestPolicyStatusProvider : public PolicyStatusProvider {
   ~TestPolicyStatusProvider() override = default;
 
   void TriggerNotifyStatusChange() { NotifyStatusChange(); }
+
+  using PolicyStatusProvider::UpdateLastReportTimestamp;
 };
 
 TEST(PolicyStatusProviderTest, DefaultStatus) {
@@ -116,6 +122,42 @@ TEST(PolicyStatusProviderTest, PopulateStatusFromPolicyDataPopulated) {
   EXPECT_EQ(status->location, kTestLocation);
   EXPECT_EQ(status->directory_api_id, kTestDirectoryApiId);
   EXPECT_EQ(status->gaia_id, kTestGaiaId);
+}
+
+TEST(PolicyStatusProviderTest, LastReportTimestampIncludesTimeZone) {
+  constexpr char kReportTimestampPref[] = "test.report_timestamp";
+  const base::test::ScopedRestoreDefaultTimezone time_zone(
+      "America/Los_Angeles");
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterTimePref(kReportTimestampPref, base::Time());
+
+  constexpr struct {
+    const char* utc_timestamp;
+    const char* expected_timestamp;
+  } kCases[] = {
+      {"2026-01-15 12:00:00", "2026-01-15 04:00 PST"},
+      {"2026-07-15 12:00:00", "2026-07-15 05:00 PDT"},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.utc_timestamp);
+    base::Time report_time;
+    ASSERT_TRUE(
+        base::Time::FromUTCString(test_case.utc_timestamp, &report_time));
+    prefs.SetTime(kReportTimestampPref, report_time);
+
+    base::DictValue status;
+    TestPolicyStatusProvider::UpdateLastReportTimestamp(status, &prefs,
+                                                        kReportTimestampPref);
+    EXPECT_THAT(status.FindStr("lastCloudReportSentTimestamp"),
+                testing::Optional(test_case.expected_timestamp));
+
+    auto status_mojo = policy::mojom::Status::New();
+    TestPolicyStatusProvider::UpdateLastReportTimestamp(status_mojo, &prefs,
+                                                        kReportTimestampPref);
+    EXPECT_THAT(status_mojo->last_cloud_report_sent_timestamp,
+                testing::Optional(test_case.expected_timestamp));
+  }
 }
 
 }  // namespace

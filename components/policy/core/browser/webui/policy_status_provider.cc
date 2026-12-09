@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,7 +18,9 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/time_formatting.h"
+#include "base/i18n/timezone.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -43,6 +46,23 @@ namespace em = enterprise_management;
 namespace policy {
 
 namespace {
+
+std::string FormatLastReportTimestamp(base::Time report_time) {
+  const auto time_zone = base::i18n::TimeZone::Default();
+  base::TimeDelta raw_offset;
+  base::TimeDelta dst_offset;
+  time_zone.GetOffset(report_time, /*is_local=*/false, raw_offset, dst_offset);
+
+  base::Time::Exploded exploded;
+  (report_time + raw_offset + dst_offset).UTCExplode(&exploded);
+  const std::string zone_name = base::UTF16ToUTF8(
+      time_zone.GetDisplayName(base::i18n::GetKnownLanguageTag("en-US"),
+                               {.is_day_light = !dst_offset.is_zero(),
+                                .style = base::i18n::TimeZone::kShort}));
+  return base::StringPrintf("%04d-%02d-%02d %02d:%02d %s", exploded.year,
+                            exploded.month, exploded.day_of_month,
+                            exploded.hour, exploded.minute, zone_name.c_str());
+}
 
 // Formats the association state indicated by |data|. If |data| is NULL, the
 // state is considered to be UNMANAGED.
@@ -309,12 +329,8 @@ void PolicyStatusProvider::UpdateLastReportTimestamp(
   if (prefs->HasPrefPath(report_timestamp_pref_path)) {
     base::Time last_report_timestamp =
         prefs->GetTime(report_timestamp_pref_path);
-    base::Time::Exploded exploded;
-    last_report_timestamp.LocalExplode(&exploded);
     status.Set("lastCloudReportSentTimestamp",
-               base::StringPrintf("%04d-%02d-%02d %02d:%02d", exploded.year,
-                                  exploded.month, exploded.day_of_month,
-                                  exploded.hour, exploded.minute));
+               FormatLastReportTimestamp(last_report_timestamp));
     status.Set("timeSinceLastCloudReportSent",
                GetTimeSinceLastActionString(last_report_timestamp));
   }
@@ -328,12 +344,8 @@ void PolicyStatusProvider::UpdateLastReportTimestamp(
   if (prefs->HasPrefPath(report_timestamp_pref_path)) {
     base::Time last_report_timestamp =
         prefs->GetTime(report_timestamp_pref_path);
-    base::Time::Exploded exploded;
-    last_report_timestamp.LocalExplode(&exploded);
     status->last_cloud_report_sent_timestamp =
-        base::StringPrintf("%04d-%02d-%02d %02d:%02d", exploded.year,
-                           exploded.month, exploded.day_of_month, exploded.hour,
-                           exploded.minute);
+        FormatLastReportTimestamp(last_report_timestamp);
     status->time_since_last_cloud_report_sent =
         base::UTF16ToUTF8(GetTimeSinceLastActionString(last_report_timestamp));
   }
