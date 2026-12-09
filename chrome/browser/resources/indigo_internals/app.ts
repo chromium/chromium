@@ -90,9 +90,9 @@ export class IndigoInternalsAppElement extends CrLitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.listenerIds_.forEach(
-        id => browserProxyFactory.getInstance().callbackRouter.removeListener(
-            id));
+    this.listenerIds_.forEach(id => {
+      browserProxyFactory.getInstance().callbackRouter.removeListener(id);
+    });
     this.listenerIds_ = [];
   }
 

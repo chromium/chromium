@@ -37,10 +37,9 @@ export class BookmarksRouter implements StoreObserver<BookmarksPageState> {
     const router = CrRouter.getInstance();
     router.setDwellTime(200);
     this.onQueryParamsChanged_(router.getQueryParams());
-    this.tracker_.add(
-        router, 'cr-router-query-params-changed',
-        (e: Event) => this.onQueryParamsChanged_(
-            (e as CustomEvent<URLSearchParams>).detail));
+    this.tracker_.add(router, 'cr-router-query-params-changed', (e: Event) => {
+      this.onQueryParamsChanged_((e as CustomEvent<URLSearchParams>).detail);
+    });
   }
 
   teardown() {

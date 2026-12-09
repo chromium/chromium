@@ -138,12 +138,13 @@ export class ActivityLogStreamItemElement extends CrLitElement {
     // serializer on the C++ side escapes certain characters such as '<' and
     // parsing un-escapes these characters.
     // See EscapeSpecialCodePoint in base/json/string_escape.cc.
-    return parsedArgs.map(
-        (arg, i) => ({
-          arg: JSON.stringify(arg).replace(
-              ARG_URL_PLACEHOLDER_REGEX, `"${this.data.argUrl}"`),
-          index: i + 1,
-        }));
+    return parsedArgs.map((arg, i) => {
+      return {
+        arg: JSON.stringify(arg).replace(
+            ARG_URL_PLACEHOLDER_REGEX, `"${this.data.argUrl}"`),
+        index: i + 1,
+      };
+    });
   }
 
   protected onExpandClick_() {

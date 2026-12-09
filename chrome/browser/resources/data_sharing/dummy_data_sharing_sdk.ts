@@ -24,34 +24,36 @@ window.data_sharing_sdk = {
 };
 
 const groupMemberMapFunction =
-    (param: ReadGroupParams): DataSharingSdkGroupData => ({
-      groupId: param.groupId,
-      displayName: 'GROUP_NAME',
-      members: [
-        {
-          focusObfuscatedGaiaId: 'GAIA_ID',
-          displayName: 'MEMBER_NAME',
-          email: 'test@gmail.com',
-          role: 'member',
-          avatarUrl: 'http://example.com',
-          givenName: 'MEMBER_NAME',
-          createdAtTimeMs: 0,
-          lastUpdatedAtTimeMs: 0,
-        },
-      ],
-      formerMembers: [
-        {
-          focusObfuscatedGaiaId: 'GAIA_ID2',
-          displayName: 'MEMBER_NAME2',
-          email: 'test2@gmail.com',
-          role: 'former_member',
-          avatarUrl: 'http://example2.com',
-          givenName: 'MEMBER_NAME2',
-          createdAtTimeMs: 0,
-          lastUpdatedAtTimeMs: 0,
-        },
-      ],
-    });
+    (param: ReadGroupParams): DataSharingSdkGroupData => {
+      return {
+        groupId: param.groupId,
+        displayName: 'GROUP_NAME',
+        members: [
+          {
+            focusObfuscatedGaiaId: 'GAIA_ID',
+            displayName: 'MEMBER_NAME',
+            email: 'test@gmail.com',
+            role: 'member',
+            avatarUrl: 'http://example.com',
+            givenName: 'MEMBER_NAME',
+            createdAtTimeMs: 0,
+            lastUpdatedAtTimeMs: 0,
+          },
+        ],
+        formerMembers: [
+          {
+            focusObfuscatedGaiaId: 'GAIA_ID2',
+            displayName: 'MEMBER_NAME2',
+            email: 'test2@gmail.com',
+            role: 'former_member',
+            avatarUrl: 'http://example2.com',
+            givenName: 'MEMBER_NAME2',
+            createdAtTimeMs: 0,
+            lastUpdatedAtTimeMs: 0,
+          },
+        ],
+      };
+    };
 
 export class DataSharingSdkImpl implements DataSharingSdk {
   createGroup(

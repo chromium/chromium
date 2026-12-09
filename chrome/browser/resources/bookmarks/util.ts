@@ -146,14 +146,14 @@ export function toMojoNode(node: BookmarkNode): MojoBookmarkNode {
 }
 
 function hasBothLocalAndAccountBookmarksBar(nodes: MojoFolder[]): boolean {
-  return nodes.some(
-             child => child.permanentFolderType ===
-                     PermanentFolderType.kBookmarkBar &&
-                 child.isSynced) &&
-      nodes.some(
-          child =>
-              child.permanentFolderType === PermanentFolderType.kBookmarkBar &&
-              !child.isSynced);
+  return nodes.some(child => {
+    return child.permanentFolderType === PermanentFolderType.kBookmarkBar &&
+        child.isSynced;
+  }) &&
+      nodes.some(child => {
+        return child.permanentFolderType === PermanentFolderType.kBookmarkBar &&
+            !child.isSynced;
+      });
 }
 
 export function buildAccountHeadingNode(): BookmarkNode {

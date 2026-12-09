@@ -232,9 +232,10 @@ export function createTranslationMap(): TranslationMap {
       /** Invite flow */
       [DynamicMessageKey.GET_MEMBERSHIP_PREVIEW_OWNER_LABEL]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'shareGroupShareAs', params.loggedInUser.name),
+          ) => {
+        return loadTimeData.getStringF(
+            'shareGroupShareAs', params.loggedInUser.name);
+      },
       /** Join flow */
       [DynamicMessageKey.GET_MEMBERSHIP_PREVIEW_INVITEE_LABEL]: (
           params: DynamicMessageParams,
@@ -242,65 +243,75 @@ export function createTranslationMap(): TranslationMap {
           loadTimeData.getStringF('joinGroupJoinAs', params.loggedInUser.name),
       [DynamicMessageKey.GET_GROUP_PREVIEW_MEMBER_DESCRIPTION]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              params.group.members.length <= 1 ? 'memberCountSingular' :
-                                                 'memberCountPlural',
-              params.group.members.length),
+          ) => {
+        return loadTimeData.getStringF(
+            params.group.members.length <= 1 ? 'memberCountSingular' :
+                                               'memberCountPlural',
+            params.group.members.length);
+      },
       [DynamicMessageKey.GET_GROUP_PREVIEW_TAB_DESCRIPTION]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              params.payload.mediaCount <= 1 ? 'tabCountSingular' :
-                                               'tabCountPlural',
-              params.payload.mediaCount),
+          ) => {
+        return loadTimeData.getStringF(
+            params.payload.mediaCount <= 1 ? 'tabCountSingular' :
+                                             'tabCountPlural',
+            params.payload.mediaCount);
+      },
       [DynamicMessageKey.GET_GROUP_PREVIEW_ARIA_LABEL]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'getGroupPreviewAriaLabel', params.group.name) +
-          ' ' +
-          loadTimeData.getStringF(
-              params.group.members.length <= 1 ? 'memberCountSingular' :
-                                                 'memberCountPlural',
-              params.group.members.length) +
-          ' ' +
-          loadTimeData.getStringF(
-              params.payload.mediaCount <= 1 ? 'tabCountSingular' :
-                                               'tabCountPlural',
-              params.payload.mediaCount),
+          ) => {
+        return loadTimeData.getStringF(
+                   'getGroupPreviewAriaLabel', params.group.name) +
+            ' ' +
+            loadTimeData.getStringF(
+                params.group.members.length <= 1 ? 'memberCountSingular' :
+                                                   'memberCountPlural',
+                params.group.members.length) +
+            ' ' +
+            loadTimeData.getStringF(
+                params.payload.mediaCount <= 1 ? 'tabCountSingular' :
+                                                 'tabCountPlural',
+                params.payload.mediaCount);
+      },
       /** Manage flow */
-      [DynamicMessageKey.GET_STOP_SHARING_DIALOG_CONTENT]: () =>
-          loadTimeData.getStringF(
-              'ownerStopSharingDialogBody', getTabGroupName()),
+      [DynamicMessageKey.GET_STOP_SHARING_DIALOG_CONTENT]: () => {
+        return loadTimeData.getStringF(
+            'ownerStopSharingDialogBody', getTabGroupName());
+      },
       [DynamicMessageKey.GET_REMOVE_DIALOG_TITLE]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'ownerRemoveMemberDialogTitle', params.displayedUser!.name!),
+          ) => {
+        return loadTimeData.getStringF(
+            'ownerRemoveMemberDialogTitle', params.displayedUser!.name!);
+      },
       [DynamicMessageKey.GET_REMOVE_DIALOG_CONTENT]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'ownerRemoveMemberDialogBody', params.displayedUser!.name!,
-              params.displayedUser!.email!, getTabGroupName()),
+          ) => {
+        return loadTimeData.getStringF(
+            'ownerRemoveMemberDialogBody', params.displayedUser!.name!,
+            params.displayedUser!.email!, getTabGroupName());
+      },
       [DynamicMessageKey.GET_LEAVE_GROUP_DIALOG_CONTENT]: () =>
           loadTimeData.getStringF('leaveDialogBody', getTabGroupName()),
       [DynamicMessageKey.GET_BLOCK_DIALOG_TITLE]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'blockDialogTitle', params.displayedUser!.name!),
+          ) => {
+        return loadTimeData.getStringF(
+            'blockDialogTitle', params.displayedUser!.name!);
+      },
       [DynamicMessageKey.GET_BLOCK_DIALOG_CONTENT]: (
           params: DynamicMessageParams,
-          ) =>
-          loadTimeData.getStringF(
-              'blockDialogBody', params.displayedUser!.name!,
-              params.displayedUser!.email!, getTabGroupName()),
+          ) => {
+        return loadTimeData.getStringF(
+            'blockDialogBody', params.displayedUser!.name!,
+            params.displayedUser!.email!, getTabGroupName());
+      },
       [DynamicMessageKey.GET_BLOCK_AND_LEAVE_DIALOG_CONTENT]:
-          (params: DynamicMessageParams) => loadTimeData.getStringF(
-              'blockLeaveDialogBody', getTabGroupName(),
-              params.displayedUser!.name!, params.displayedUser!.email!),
+          (params: DynamicMessageParams) => {
+            return loadTimeData.getStringF(
+                'blockLeaveDialogBody', getTabGroupName(),
+                params.displayedUser!.name!, params.displayedUser!.email!);
+          },
       /** Chrome Specific Content */
       [DynamicMessageKey.GET_INVITE_FLOW_HEADER]: () =>
           loadTimeData.getStringF('shareGroupTitle', getTabGroupName()),
@@ -315,9 +326,11 @@ export function createTranslationMap(): TranslationMap {
                 getGroupOwnerName(params), otherMemberCount);
           },
       [DynamicMessageKey.GET_JOIN_FLOW_DESCRIPTION_CONTENT]:
-          (params: DynamicMessageParams) => loadTimeData.getStringF(
-              'previewDialogBody', getGroupOwnerName(params),
-              getGroupOwnerEmail(params)),
+          (params: DynamicMessageParams) => {
+            return loadTimeData.getStringF(
+                'previewDialogBody', getGroupOwnerName(params),
+                getGroupOwnerEmail(params));
+          },
       [DynamicMessageKey.GET_MANAGE_FLOW_HEADER]: () =>
           loadTimeData.getStringF('manageGroupTitle', getTabGroupName()),
       [DynamicMessageKey.GET_CLOSE_FLOW_DESCRIPTION_FIRST_PARAGRAPH]:
@@ -337,9 +350,10 @@ export function createTranslationMap(): TranslationMap {
               return '';
             }
           },
-      [DynamicMessageKey.GET_DELETE_FLOW_DESCRIPTION_CONTENT]: () =>
-          loadTimeData.getStringF(
-              'deleteFlowDescriptionContent', getTabGroupName()),
+      [DynamicMessageKey.GET_DELETE_FLOW_DESCRIPTION_CONTENT]: () => {
+        return loadTimeData.getStringF(
+            'deleteFlowDescriptionContent', getTabGroupName());
+      },
     },
   };
 }

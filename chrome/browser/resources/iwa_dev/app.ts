@@ -238,9 +238,10 @@ export class IwaDevAppElement extends CrLitElement {
   }>) {
     this.browserProxy_.handler.parseUpdateManifestFromUrl(e.detail.url)
         .then((success: UpdateManifest) => e.detail.callback({success}))
-        .catch(
-            err => e.detail.callback(
-                {error: (err as {message?: string})?.message || String(err)}));
+        .catch(err => {
+          e.detail.callback(
+              {error: (err as {message?: string})?.message || String(err)});
+        });
   }
 
   protected async onRequestInstallFromUpdateManifest_(e: CustomEvent<{

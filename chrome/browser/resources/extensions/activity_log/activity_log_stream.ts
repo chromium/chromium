@@ -54,16 +54,18 @@ function processActivityForStream(
   const other = activity.other;
   const webRequestInfo = other && other.webRequest;
 
-  return streamItemNames.map(name => ({
-                               args,
-                               argUrl: activity.argUrl!,
-                               activityType,
-                               name,
-                               pageUrl: activity.pageUrl,
-                               timestamp,
-                               webRequestInfo,
-                               expanded: false,
-                             }));
+  return streamItemNames.map(name => {
+    return {
+      args,
+      argUrl: activity.argUrl!,
+      activityType,
+      name,
+      pageUrl: activity.pageUrl,
+      timestamp,
+      webRequestInfo,
+      expanded: false,
+    };
+  });
 }
 
 export class ActivityLogStreamElement extends CrLitElement {

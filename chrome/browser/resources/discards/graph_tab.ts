@@ -75,9 +75,9 @@ export class GraphTabElement extends CrLitElement {
   protected onRequestNodeDescriptions_(event: CustomEvent<bigint[]>) {
     // Forward the request through the mojoms and bounce the reply back.
     this.graphDump_!.requestNodeDescriptions(event.detail)
-        .then(
-            (descriptions) => this.graph_!.nodeDescriptions(
-                descriptions.nodeDescriptionsJson));
+        .then((descriptions) => {
+          this.graph_!.nodeDescriptions(descriptions.nodeDescriptionsJson);
+        });
   }
 }
 

@@ -432,9 +432,10 @@ export class Service implements ServiceInterface {
           chrome.metricsPrivate.recordUserAction('Options_UpdateExtensions');
           return new Promise<void>((resolve, reject) => {
             const loadLocalExtensions = async () => {
-              const unpackedExtensions = extensions.filter(
-                  (ext) => ext.location ===
-                      chrome.developerPrivate.Location.UNPACKED);
+              const unpackedExtensions = extensions.filter((ext) => {
+                return ext.location ===
+                    chrome.developerPrivate.Location.UNPACKED;
+              });
 
               for (const extension of unpackedExtensions) {
                 try {

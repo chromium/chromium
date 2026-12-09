@@ -144,14 +144,15 @@ export class MemoryBanksElement extends CrLitElement {
             }),
         callbackRouter.onMemoryBankEntryUpdated.addListener(
             (id: bigint, annotations: MemoryBankEntryAnnotations) => {
-              this.entries = this.entries.map(
-                  existing => existing.id === id ? {
-                    ...existing,
-                    collection: annotations.collection,
-                    note: annotations.note,
-                    tags: annotations.tags ?? [],
-                  } :
-                                                   existing);
+              this.entries = this.entries.map(existing => {
+                return existing.id === id ? {
+                  ...existing,
+                  collection: annotations.collection,
+                  note: annotations.note,
+                  tags: annotations.tags ?? [],
+                } :
+                                            existing;
+              });
             }),
         callbackRouter.onMemoryBankEntriesDeleted.addListener(
             (ids: bigint[]) => {
@@ -172,9 +173,9 @@ export class MemoryBanksElement extends CrLitElement {
     }
     this.cancelSemanticSearch_();
     document.removeEventListener('pointerdown', this.onDocumentPointerDown_);
-    this.listenerIds_.forEach(
-        id => browserProxyFactory.getInstance().callbackRouter.removeListener(
-            id));
+    this.listenerIds_.forEach(id => {
+      browserProxyFactory.getInstance().callbackRouter.removeListener(id);
+    });
     this.listenerIds_ = [];
   }
 
@@ -298,10 +299,11 @@ export class MemoryBanksElement extends CrLitElement {
     }
 
     if (this.isTagFilterActive_()) {
-      entries = entries.filter(
-          entry => !entry.tags || entry.tags.length === 0 ?
-              this.selectedTags_.has('') :
-              entry.tags.some(tag => this.selectedTags_.has(tag)));
+      entries = entries.filter(entry => {
+        return !entry.tags || entry.tags.length === 0 ?
+            this.selectedTags_.has('') :
+            entry.tags.some(tag => this.selectedTags_.has(tag));
+      });
     }
 
     return {
@@ -540,9 +542,10 @@ export class MemoryBanksElement extends CrLitElement {
     if (!this.activeFilterMenu_) {
       return;
     }
-    const isInsideChipWrapper = e.composedPath().some(
-        el => el instanceof HTMLElement &&
-            el.classList.contains('filter-chip-wrapper'));
+    const isInsideChipWrapper = e.composedPath().some(el => {
+      return el instanceof HTMLElement &&
+          el.classList.contains('filter-chip-wrapper');
+    });
     if (!isInsideChipWrapper) {
       this.activeFilterMenu_ = null;
     }

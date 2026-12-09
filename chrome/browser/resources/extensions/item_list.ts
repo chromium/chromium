@@ -211,8 +211,10 @@ export class ExtensionsItemListElement extends ExtensionsItemListElementBase {
       return null;
     }
 
-    return i => [i.name, i.id].some(
-               s => s.toLowerCase().includes(formattedFilter));
+    return i => {
+      return [i.name, i.id].some(
+          s => s.toLowerCase().includes(formattedFilter));
+    };
   }
 
   /**
@@ -232,10 +234,10 @@ export class ExtensionsItemListElement extends ExtensionsItemListElementBase {
    * in the review panel.
    */
   private computeUnsafeExtensions_(): chrome.developerPrivate.ExtensionInfo[] {
-    return this.extensions.filter(
-        extension =>
-            !!(extension.safetyCheckText &&
-               extension.safetyCheckText.panelString));
+    return this.extensions.filter(extension => {
+      return !!(
+          extension.safetyCheckText && extension.safetyCheckText.panelString);
+    });
   }
 
   /**

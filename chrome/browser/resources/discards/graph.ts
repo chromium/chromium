@@ -800,12 +800,11 @@ export class Graph implements GraphChangeStreamInterface {
     // from the source and target nodes to the link strength. This lets
     // different node types balance link forces with other forces that act on
     // them.
-    simulation.force(
-        'link',
-        linkForce.strength(
-            (l, i, n) => defaultStrength(l, i, n) *
-                (l.source as GraphNode).linkStrengthScalingFactor *
-                (l.target as GraphNode).linkStrengthScalingFactor));
+    simulation.force('link', linkForce.strength((l, i, n) => {
+      return defaultStrength(l, i, n) *
+          (l.source as GraphNode).linkStrengthScalingFactor *
+          (l.target as GraphNode).linkStrengthScalingFactor;
+    }));
 
     // Sets the repulsion force between nodes (positive number is attraction,
     // negative number is repulsion).

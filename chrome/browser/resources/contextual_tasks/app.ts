@@ -1549,15 +1549,16 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     } :
                                             null;
 
-    const scaledOccluders =
-        this.occluders_.map(occluder => ({
-                              top: occluder.top * scale,
-                              left: occluder.left * scale,
-                              width: occluder.width * scale,
-                              height: occluder.height * scale,
-                              right: occluder.right * scale,
-                              bottom: occluder.bottom * scale,
-                            }));
+    const scaledOccluders = this.occluders_.map(occluder => {
+      return {
+        top: occluder.top * scale,
+        left: occluder.left * scale,
+        width: occluder.width * scale,
+        height: occluder.height * scale,
+        right: occluder.right * scale,
+        bottom: occluder.bottom * scale,
+      };
+    });
 
     // If occluders are present, set the clip path and a z-index that ensures
     // the thread frame is above the occluders.

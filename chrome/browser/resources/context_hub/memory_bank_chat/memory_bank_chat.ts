@@ -320,9 +320,10 @@ export class MemoryBankChatElement extends CrLitElement {
   private findUnattachedChips_(query: string, limit?: number):
       AttachedContextChip[] {
     const parsed = parseSearchQuery(closeDanglingQuote(query));
-    const matches = this.availableEntries_.filter(
-        entry => !this.attachedChips_.has(entry.id) &&
-            matchesMemoryBankEntry(entry, parsed));
+    const matches = this.availableEntries_.filter(entry => {
+      return !this.attachedChips_.has(entry.id) &&
+          matchesMemoryBankEntry(entry, parsed);
+    });
     const limited = limit === undefined ? matches : matches.slice(0, limit);
     return limited.map(toChip);
   }
@@ -375,12 +376,14 @@ export class MemoryBankChatElement extends CrLitElement {
     // literal text 'title:'.
     const filter = query.endsWith(':') ? '' : query;
     return this.findUnattachedChips_(filter, MAX_SUGGESTED_ENTRIES)
-        .map(chip => ({
-               kind: 'individual-entry',
-               label: chip.title,
-               mentionText: `@${chip.title} `,
-               chips: [chip],
-             }));
+        .map(chip => {
+          return {
+            kind: 'individual-entry',
+            label: chip.title,
+            mentionText: `@${chip.title} `,
+            chips: [chip],
+          };
+        });
   }
 
   /** Replaces the '@' mention being typed at the end of the input. */

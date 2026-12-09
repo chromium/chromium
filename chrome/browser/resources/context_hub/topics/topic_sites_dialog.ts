@@ -75,13 +75,14 @@ export class TopicSitesDialogElement extends CrLitElement {
     if (changedProperties.has('topic')) {
       const visits = this.topic?.visits || [];
       const sites = this.topic ? getTopicSites(this.topic) : [];
-      this.sites_ =
-          sites.map(site => ({
-                      ...site,
-                      domain: getDisplayDomain(site.url),
-                      visitTimes: visits.filter(visit => visit.url === site.url)
-                                      .map(visit => visit.visitTime),
-                    }));
+      this.sites_ = sites.map(site => {
+        return {
+          ...site,
+          domain: getDisplayDomain(site.url),
+          visitTimes: visits.filter(visit => visit.url === site.url)
+                          .map(visit => visit.visitTime),
+        };
+      });
     }
   }
 

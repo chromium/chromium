@@ -541,27 +541,29 @@ export class GlicBrowserHostActor implements ActorClientInterface,
         return;
       }
       const requestWithCallback: SelectAutofillSuggestionsDialogRequest = {
-        formFillingRequests: request.formFillingRequests.map(
-            formFillingRequest => ({
-              requestedData: Number(formFillingRequest.requestedData),
-              formattedRequestOrigin:
-                  formFillingRequest.formattedRequestOrigin ?? undefined,
-              sectionLabel: formFillingRequest.sectionLabel ?? undefined,
-              suggestions: formFillingRequest.suggestions.map(suggestion => {
-                const icon = suggestion.icon ?
-                    bitmapN32ToRGBAImage(suggestion.icon) :
-                    undefined;
-                const getIcon = icon ?
-                    () => Promise.resolve(rgbaImageToBlob(icon)) :
-                    undefined;
-                return {
-                  id: suggestion.id,
-                  title: suggestion.title,
-                  details: suggestion.details,
-                  getIcon,
-                };
-              }),
-            })),
+        formFillingRequests:
+            request.formFillingRequests.map(formFillingRequest => {
+              return {
+                requestedData: Number(formFillingRequest.requestedData),
+                formattedRequestOrigin:
+                    formFillingRequest.formattedRequestOrigin ?? undefined,
+                sectionLabel: formFillingRequest.sectionLabel ?? undefined,
+                suggestions: formFillingRequest.suggestions.map(suggestion => {
+                  const icon = suggestion.icon ?
+                      bitmapN32ToRGBAImage(suggestion.icon) :
+                      undefined;
+                  const getIcon = icon ?
+                      () => Promise.resolve(rgbaImageToBlob(icon)) :
+                      undefined;
+                  return {
+                    id: suggestion.id,
+                    title: suggestion.title,
+                    details: suggestion.details,
+                    getIcon,
+                  };
+                }),
+              };
+            }),
         onDialogClosed: (result) => {
           resolve({
             response: {

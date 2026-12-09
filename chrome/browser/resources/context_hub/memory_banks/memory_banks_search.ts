@@ -408,22 +408,24 @@ export function computeSuggestions(
         return [];
     }
 
-    return findMatches(candidates, cleanValue, MAX_SUGGESTIONS)
-        .map(match => ({
-               query: `${base}${qualifier}:${quoteIfSpaced(match)} `,
-               label: `${qualifier}:${match}`,
-               description: `Filter by ${qualifier} "${match}"`,
-             }));
+    return findMatches(candidates, cleanValue, MAX_SUGGESTIONS).map(match => {
+      return {
+        query: `${base}${qualifier}:${quoteIfSpaced(match)} `,
+        label: `${qualifier}:${match}`,
+        description: `Filter by ${qualifier} "${match}"`,
+      };
+    });
   }
 
   // Suggest matching qualifier prefixes (or all if token is empty).
   const lower = token.toLowerCase();
-  return QUALIFIERS.filter(q => q.prefix.startsWith(lower))
-      .map(q => ({
-             query: `${base}${q.prefix}`,
-             label: q.prefix,
-             description: q.description,
-           }));
+  return QUALIFIERS.filter(q => q.prefix.startsWith(lower)).map(q => {
+    return {
+      query: `${base}${q.prefix}`,
+      label: q.prefix,
+      description: q.description,
+    };
+  });
 }
 
 /**

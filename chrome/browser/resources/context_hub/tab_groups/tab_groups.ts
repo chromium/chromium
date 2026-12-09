@@ -211,10 +211,12 @@ export class TabGroupsElement extends CrLitElement {
               .handler.getExistingTabGroupsAndChats();
 
       if (groups && groups.length > 0) {
-        this.groups_ = groups.map(group => ({
-                                    label: group.label,
-                                    tabs: group.tabs,
-                                  }));
+        this.groups_ = groups.map(group => {
+          return {
+            label: group.label,
+            tabs: group.tabs,
+          };
+        });
         this.ungroupedTabs_ = ungroupedTabs;
         this.isGrouped_ = true;
       }
@@ -320,10 +322,12 @@ export class TabGroupsElement extends CrLitElement {
               command);
 
       const suggestions = groups
-                              .map(group => ({
-                                     label: group.label,
-                                     tabs: group.tabs,
-                                   }))
+                              .map(group => {
+                                return {
+                                  label: group.label,
+                                  tabs: group.tabs,
+                                };
+                              })
                               .filter(group => group.tabs.length > 0);
       const responseText = llmResponse?.content.trim() || '';
 
@@ -861,12 +865,12 @@ export class TabGroupsElement extends CrLitElement {
     }
 
     const exportedData = JSON.stringify({
-      groups: activeGroups.map(
-          g => ({
-            label: g.label,
-            tabs:
-                g.tabs.map(t => ({title: t.title, url: this.cleanUrl_(t.url)})),
-          })),
+      groups: activeGroups.map(g => {
+        return {
+          label: g.label,
+          tabs: g.tabs.map(t => ({title: t.title, url: this.cleanUrl_(t.url)})),
+        };
+      }),
       ungrouped: this.ungroupedTabs_.map(
           t => ({title: t.title, url: this.cleanUrl_(t.url)})),
     });

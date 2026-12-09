@@ -127,14 +127,14 @@ export class DragInfo {
 
     this.dragData = {
       sameProfile: newDragData.sameProfile,
-      elements:
-          (newDragData.elements ||
-           []).map(x => ({
-                     id: toStoreId(x.id),
-                     parentId: x.parentId === undefined ? undefined :
-                                                          toStoreId(x.parentId),
-                     url: x.url,
-                   })),
+      elements: (newDragData.elements || []).map(x => {
+        return {
+          id: toStoreId(x.id),
+          parentId: x.parentId === undefined ? undefined :
+                                               toStoreId(x.parentId),
+          url: x.url,
+        };
+      }),
     };
   }
 

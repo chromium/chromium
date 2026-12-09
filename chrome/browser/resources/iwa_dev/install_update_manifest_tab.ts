@@ -101,16 +101,19 @@ export class IwaDevInstallUpdateManifestTabElement extends
       this.versionOptions_ =
           [...result.success.versions]
               .sort((a, b) => this.compareVersions_(b.version, a.version))
-              .map((item, index) => ({
-                     value: item.version,
-                     label: `${item.version}${index === 0 ? ' (Latest)' : ''}`,
-                     src: item.src,
-                   }));
-      this.channelOptions_ = (result.success.channels ||
-                              []).map(item => ({
-                                        value: item.channel,
-                                        label: item.displayName || item.channel,
-                                      }));
+              .map((item, index) => {
+                return {
+                  value: item.version,
+                  label: `${item.version}${index === 0 ? ' (Latest)' : ''}`,
+                  src: item.src,
+                };
+              });
+      this.channelOptions_ = (result.success.channels || []).map(item => {
+        return {
+          value: item.channel,
+          label: item.displayName || item.channel,
+        };
+      });
       this.selectedVersion_ = this.versionOptions_[0]!.value;
       this.selectedChannel_ = this.channelOptions_[0]?.value || '';
       this.isManifestFetched_ = true;

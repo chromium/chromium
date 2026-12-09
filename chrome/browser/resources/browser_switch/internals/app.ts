@@ -117,10 +117,12 @@ export class AppElement extends AppElementBase {
 
     for (const [rulesetName, ruleset] of Object.entries(rulesets)) {
       for (const [listName, rules] of Object.entries(ruleset as RuleSet)) {
-        listNameToProperty[listName]!.push(...rules.map((rule: string) => ({
-                                                          rulesetName,
-                                                          rule,
-                                                        })));
+        listNameToProperty[listName]!.push(...rules.map((rule: string) => {
+          return {
+            rulesetName,
+            rule,
+          };
+        }));
       }
     }
   }
@@ -224,13 +226,14 @@ export class AppElement extends AppElementBase {
    */
   updateXmlTable(rulesetSources: RulesetSources) {
     this.xmlSiteLists_ =
-        Object.entries(rulesetSources)
-            .map(([prefName, url]) => ({
-                   // Hacky name guessing
-                   policyName: 'BrowserSwitcher' +
-                       snakeCaseToUpperCamelCase(prefName.split('.')[1]!),
-                   url: url || this.i18n('notConfigured'),
-                 }));
+        Object.entries(rulesetSources).map(([prefName, url]) => {
+          return {
+            // Hacky name guessing
+            policyName: 'BrowserSwitcher' +
+                snakeCaseToUpperCamelCase(prefName.split('.')[1]!),
+            url: url || this.i18n('notConfigured'),
+          };
+        });
   }
 
   /**

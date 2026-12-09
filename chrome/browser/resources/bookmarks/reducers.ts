@@ -215,12 +215,14 @@ function createBookmark(nodes: NodeMap, action: CreateBookmarkAction): NodeMap {
     const rootChildren = newNodes[ROOT_NODE_ID]!.children || [];
     const rootChildNodes =
         rootChildren.map(id => newNodes[id]!).filter(Boolean);
-    const hasAccountBar = rootChildNodes.some(
-        n => n.permanentFolderType === PermanentFolderType.kBookmarkBar &&
-            n.isSynced);
-    const hasLocalBar = rootChildNodes.some(
-        n => n.permanentFolderType === PermanentFolderType.kBookmarkBar &&
-            !n.isSynced);
+    const hasAccountBar = rootChildNodes.some(n => {
+      return n.permanentFolderType === PermanentFolderType.kBookmarkBar &&
+          n.isSynced;
+    });
+    const hasLocalBar = rootChildNodes.some(n => {
+      return n.permanentFolderType === PermanentFolderType.kBookmarkBar &&
+          !n.isSynced;
+    });
 
     if (hasAccountBar && hasLocalBar) {
       const accountHeading = buildAccountHeadingNode();

@@ -302,10 +302,12 @@ export interface TopicQuery {
 // Glic side panel and rated by fishfood raters.
 export function getTopicQueries(topic: TopicItem): TopicQuery[] {
   return topic.continuationQueries
-      .map((query, index) => ({
-             index,
-             text: query.title.trim() || query.prompt.trim(),
-           }))
+      .map((query, index) => {
+        return {
+          index,
+          text: query.title.trim() || query.prompt.trim(),
+        };
+      })
       .filter(query => !!query.text)
       .slice(0, MAX_SUGGESTED_PROMPTS);
 }

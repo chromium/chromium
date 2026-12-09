@@ -646,9 +646,10 @@ export class MemoryTabElement extends MemoryTabElementBase {
                 }
               }
 
-              dynamicRows.sort(
-                  (a, b) => b.currentVal - a.currentVal ||
-                      a.row.label.localeCompare(b.row.label));
+              dynamicRows.sort((a, b) => {
+                return b.currentVal - a.currentVal ||
+                    a.row.label.localeCompare(b.row.label);
+              });
               for (const item of dynamicRows) {
                 subMetrics.push(item.row);
               }

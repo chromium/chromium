@@ -152,14 +152,15 @@ export class MemoryBanksPaletteElement extends CrLitElement {
             }),
         callbackRouter.onMemoryBankEntryUpdated.addListener(
             (id: bigint, annotations: MemoryBankEntryAnnotations) => {
-              this.entries = this.entries.map(
-                  existing => existing.id === id ? {
-                    ...existing,
-                    collection: annotations.collection,
-                    note: annotations.note,
-                    tags: annotations.tags ?? [],
-                  } :
-                                                   existing);
+              this.entries = this.entries.map(existing => {
+                return existing.id === id ? {
+                  ...existing,
+                  collection: annotations.collection,
+                  note: annotations.note,
+                  tags: annotations.tags ?? [],
+                } :
+                                            existing;
+              });
               this.fetchCollectionsAndTags();
             }),
         callbackRouter.onMemoryBankEntriesDeleted.addListener(
@@ -258,14 +259,16 @@ export class MemoryBanksPaletteElement extends CrLitElement {
 
   private updateCachedEntryStructures() {
     // Sort collections alphabetically (A-Z).
-    this.sortedCollections = [...this.collections].sort(
-        (a, b) => a.localeCompare(
-            b, undefined, {sensitivity: 'base', numeric: true}));
+    this.sortedCollections = [...this.collections].sort((a, b) => {
+      return a.localeCompare(
+          b, undefined, {sensitivity: 'base', numeric: true});
+    });
 
     // Sort tags alphabetically (A-Z).
-    this.sortedTags = [...this.tags].sort(
-        (a, b) => a.localeCompare(
-            b, undefined, {sensitivity: 'base', numeric: true}));
+    this.sortedTags = [...this.tags].sort((a, b) => {
+      return a.localeCompare(
+          b, undefined, {sensitivity: 'base', numeric: true});
+    });
 
     // Sort entries newest first (descending timestamp).
     this.sortedEntries = [...this.entries].sort((a, b) => {

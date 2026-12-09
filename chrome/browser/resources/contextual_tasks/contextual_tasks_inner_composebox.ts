@@ -428,9 +428,10 @@ export class
     // Prevent re-suggesting tabs that are already restored in the conversation
     // thread to avoid displaying duplicate tab coins.
     if (this.contextManagementInComposeboxEnabled &&
-        this.aimThreadRestoredTabs.some(
-            t => (tab.tabId && t.tabId === tab.tabId) ||
-                (!!tab.url && t.url === tab.url))) {
+        this.aimThreadRestoredTabs.some(t => {
+          return (tab.tabId && t.tabId === tab.tabId) ||
+              (!!tab.url && t.url === tab.url);
+        })) {
       return;
     }
 

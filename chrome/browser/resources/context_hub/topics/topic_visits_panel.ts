@@ -65,11 +65,13 @@ export class TopicVisitsPanelElement extends CrLitElement {
     super.willUpdate(changedProperties);
     if (changedProperties.has('topic')) {
       this.visits_ = (this.topic?.visits || [])
-                         .map(visit => ({
-                                ...visit,
-                                domain: getDisplayDomain(visit.url),
-                                time: formatTopicTime(visit.visitTime),
-                              }))
+                         .map(visit => {
+                           return {
+                             ...visit,
+                             domain: getDisplayDomain(visit.url),
+                             time: formatTopicTime(visit.visitTime),
+                           };
+                         })
                          .sort((a, b) => {
                            const diff = b.visitTime.internalValue -
                                a.visitTime.internalValue;

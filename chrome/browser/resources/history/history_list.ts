@@ -539,9 +539,12 @@ export class HistoryListElement extends HistoryListElementBase {
   }
 
   private deleteItems_(items: HistoryEntry[]): Promise<void> {
-    const removalList = items.flatMap(
-        item => Object.entries(item.allTimestamps)
-                    .map(([url, timestamps]) => ({url, timestamps})));
+    const removalList = items.flatMap(item => {
+      return Object.entries(item.allTimestamps).map(([
+                                                      url,
+                                                      timestamps,
+                                                    ]) => ({url, timestamps}));
+    });
 
     this.pendingDelete = true;
     return BrowserProxyImpl.getInstance().handler.removeVisits(removalList);

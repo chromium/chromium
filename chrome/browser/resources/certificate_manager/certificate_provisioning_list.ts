@@ -101,9 +101,10 @@ export class CertificateProvisioningListElement extends
     super.connectedCallback();
     this.addWebUiListener(
         'certificate-provisioning-processes-changed',
-        (certProvisioningProcesses: CertificateProvisioningProcess[]) =>
-            this.onCertificateProvisioningProcessesChanged_(
-                certProvisioningProcesses));
+        (certProvisioningProcesses: CertificateProvisioningProcess[]) => {
+          this.onCertificateProvisioningProcessesChanged_(
+              certProvisioningProcesses);
+        });
     CertificateProvisioningBrowserProxyImpl.getInstance()
         .refreshCertificateProvisioningProcesses();
   }

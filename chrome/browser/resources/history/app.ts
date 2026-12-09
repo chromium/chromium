@@ -333,10 +333,9 @@ export class HistoryAppElement extends HistoryAppElementBase {
     // <if expr="not is_chromeos">
     BrowserProxyImpl.getInstance()
         .handler.shouldShowHistoryPageHistorySyncPromo()
-        .then(
-            ({shouldShow}) =>
-                this.handleShouldShowHistoryPageHistorySyncPromoChanged_(
-                    shouldShow));
+        .then(({shouldShow}) => {
+          this.handleShouldShowHistoryPageHistorySyncPromoChanged_(shouldShow);
+        });
     // </if>
   }
 
