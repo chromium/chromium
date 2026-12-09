@@ -10,13 +10,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -29,7 +29,9 @@ import java.lang.reflect.Modifier;
 public class TabAttributesTest {
     private static final String ATTR1 = "attr1";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Tab mTab;
 
     private final UserDataHost mUserDataHost = new UserDataHost();
@@ -37,13 +39,9 @@ public class TabAttributesTest {
     // User-defined class used for attribute type.
     private static class TestObject {}
 
-    @Before
-    public void setUp() {
-        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-    }
-
     @Test
     public void testBasicGetAndSetOperation() {
+        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
         // |get| for an uninitialized attribute returns null.
         assertNull(TabAttributes.from(mTab).get(ATTR1));
 
@@ -61,6 +59,7 @@ public class TabAttributesTest {
 
     @Test
     public void testGetWithDefaultReturnsNullForAttributeExplicitlySetToNull() {
+        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
         TestObject defaultValue = new TestObject();
 
         // The attribute is not set by default, therefore default value is returned.
