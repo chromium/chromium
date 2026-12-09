@@ -4424,10 +4424,11 @@ void StyleEngine::UpdateStyleAndLayoutTree() {
 
 void StyleEngine::ViewportDefiningElementDidChange() {
   // Guarded by if-test in UpdateStyleAndLayoutTree().
-  DCHECK(GetDocument().documentElement());
+  Element* document_element = GetDocument().documentElement();
+  DCHECK(document_element);
 
   // No need to update a layout object which will be destroyed.
-  if (GetDocument().documentElement()->NeedsReattachLayoutTree()) {
+  if (document_element->NeedsReattachLayoutTree()) {
     return;
   }
   HTMLBodyElement* body = GetDocument().FirstBodyElement();
@@ -4443,7 +4444,15 @@ void StyleEngine::ViewportDefiningElementDidChange() {
       // When that changes, the ::scroll-marker pseudo-elements inside it move
       // between its ::scroll-marker-group and the root's. The body style did
       // not change, so reattach it to detach the markers from their old group.
-      body->SetNeedsReattachLayoutTree();
+      if (document_element->SkippedContainerStyleRecalc()) {
+        document_element->GetContainerQueryData()
+            ->NotifyReattachLayoutTreeWasBlocked();
+      } else if (document_element->ChildStyleRecalcBlockedByDisplayLock()) {
+        body->DetachLayoutTree();
+        body->SetStyleChangeOnInsertion();
+      } else {
+        body->SetNeedsReattachLayoutTree();
+      }
       return;
     }
     // When the overflow style for documentElement changes to or from visible,
