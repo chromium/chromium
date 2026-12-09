@@ -8,6 +8,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -68,7 +69,6 @@ public class BookmarkBarItemsProviderTest {
     @Mock private BookmarkItem mLocalFolderItem1;
     @Mock private BookmarkItem mLocalFolderItem2;
     @Mock private ScopedBookmarkModelObservation mLocalFolderObservation;
-    @Mock private ScopedBookmarkModelObservation.Observer mLocalFolderObserver;
     @Mock private BookmarkModel mModel;
     @Mock private BookmarkItem mNewItem1;
     @Mock private BookmarkItem mNewItem2;
@@ -76,13 +76,13 @@ public class BookmarkBarItemsProviderTest {
     @Mock private ScopedBookmarkModelObservationFactory mObservationFactory;
 
     private ScopedBookmarkModelObservation.Observer mAccountFolderObserver;
+    private ScopedBookmarkModelObservation.Observer mLocalFolderObserver;
     private List<BookmarkItem> mAccountFolderItems;
     private List<BookmarkItem> mLocalFolderItems;
     private BookmarkModelObserver mModelObserver;
     private BookmarkBarItemsProvider mProvider;
 
     @Before
-    @SuppressWarnings("DirectInvocationOnMock")
     public void setUp() {
         mAccountFolderItems = List.of(mAccountFolderItem1, mAccountFolderItem2);
         mLocalFolderItems = List.of(mLocalFolderItem1, mLocalFolderItem2);
@@ -254,7 +254,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemAddedToLocalFolder() {
         final int index = 10;
         final int startIndex = mAccountFolderItems.size();
@@ -273,7 +272,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemMovedWithinLocalFolder() {
         final int index = 10;
         final int oldIndex = 27;
@@ -292,7 +290,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemRemovedFromLocalFolder() {
         final int index = 10;
         final int startIndex = mAccountFolderItems.size();
@@ -310,7 +307,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemUpdatedWithinLocalFolder() {
         final int index = 10;
         final int startIndex = mAccountFolderItems.size();
@@ -327,7 +323,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToEmptyLocalFolder() {
         final int startIndex = mAccountFolderItems.size();
         mLocalFolderObserver.onBookmarkItemsChanged(LOCAL, Collections.emptyList());
@@ -348,7 +343,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToPopulateLocalFolder() {
         final int startIndex = mAccountFolderItems.size();
         final var localFolderItems = mLocalFolderItems;
@@ -372,7 +366,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToSwapLocalFolder() {
         final int startIndex = mAccountFolderItems.size();
         final int oldSize = mLocalFolderItems.size();
@@ -384,28 +377,25 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedWithIdenticalAccountFolderItems() {
         mAccountFolderObserver.onBookmarkItemsChanged(ACCOUNT, mAccountFolderItems);
         verifyNoMoreInteractions(mObserver);
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedWithIdenticalLocalFolderItems() {
         mLocalFolderObserver.onBookmarkItemsChanged(LOCAL, mLocalFolderItems);
         verifyNoMoreInteractions(mObserver);
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToUpdateSingleItemInAccountFolder() {
         BookmarkId id1 = new BookmarkId(1, 0);
         BookmarkId id2 = new BookmarkId(2, 0);
         when(mAccountFolderItem1.getId()).thenReturn(id1);
         when(mAccountFolderItem2.getId()).thenReturn(id2);
 
-        BookmarkItem updatedItem2 = org.mockito.Mockito.mock(BookmarkItem.class);
+        BookmarkItem updatedItem2 = mock(BookmarkItem.class);
         when(updatedItem2.getId()).thenReturn(id2);
         when(updatedItem2.getTitle()).thenReturn("New Title");
 
@@ -416,7 +406,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToInsertSingleItemInAccountFolder() {
         BookmarkId id1 = new BookmarkId(1, 0);
         BookmarkId id2 = new BookmarkId(2, 0);
@@ -432,7 +421,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToDeleteSingleItemInAccountFolder() {
         BookmarkId id1 = new BookmarkId(1, 0);
         BookmarkId id2 = new BookmarkId(2, 0);
@@ -445,7 +433,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToReorderItemsInAccountFolder() {
         BookmarkId id1 = new BookmarkId(1, 0);
         BookmarkId id2 = new BookmarkId(2, 0);
@@ -459,7 +446,6 @@ public class BookmarkBarItemsProviderTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnBookmarkItemsChangedToReorderMultipleItemsInAccountFolder() {
         BookmarkId id1 = new BookmarkId(1, 0);
         BookmarkId id2 = new BookmarkId(2, 0);

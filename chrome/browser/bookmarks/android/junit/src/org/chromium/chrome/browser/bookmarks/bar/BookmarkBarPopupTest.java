@@ -13,7 +13,9 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.Pair;
@@ -32,7 +34,6 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
@@ -56,6 +57,7 @@ public class BookmarkBarPopupTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private AnchoredPopupWindow mAnchoredPopupWindow;
+    @Mock private ModelListAdapter mMockAdapter;
     @Mock private BasicListMenu mMockListMenu;
     @Mock private ChromePopupWindow mMockPopupWindow;
     @Captor private ArgumentCaptor<Drawable> mDrawableCaptor;
@@ -104,10 +106,9 @@ public class BookmarkBarPopupTest {
 
     @Test
     public void testConfigurePopupWindowSize_measuredWidthLessThanMax() {
-        mPopup.setPopupWindowForTesting(mAnchoredPopupWindow);
         setupMockListMenuWithContent();
 
-        android.content.res.Resources resources = mActivity.getResources();
+        Resources resources = mActivity.getResources();
         int maxWidthPx = resources.getDimensionPixelSize(R.dimen.bookmarks_bar_popup_max_width);
         int widthPixels = resources.getDisplayMetrics().widthPixels;
         int expectedFinalWidth = Math.min(maxWidthPx, widthPixels);
@@ -125,10 +126,9 @@ public class BookmarkBarPopupTest {
 
     @Test
     public void testConfigurePopupWindowSize_measuredWidthGreaterThanMax() {
-        mPopup.setPopupWindowForTesting(mAnchoredPopupWindow);
         setupMockListMenuWithContent();
 
-        android.content.res.Resources resources = mActivity.getResources();
+        Resources resources = mActivity.getResources();
         int maxWidthPx = resources.getDimensionPixelSize(R.dimen.bookmarks_bar_popup_max_width);
         int widthPixels = resources.getDisplayMetrics().widthPixels;
         int expectedFinalWidth = Math.min(maxWidthPx, widthPixels);
@@ -146,10 +146,9 @@ public class BookmarkBarPopupTest {
 
     @Test
     public void testConfigurePopupWindowSize_measuredLessThanMin() {
-        mPopup.setPopupWindowForTesting(mAnchoredPopupWindow);
         setupMockListMenuWithContent();
 
-        android.content.res.Resources resources = mActivity.getResources();
+        Resources resources = mActivity.getResources();
         int minInteractTargetSizePx =
                 resources.getDimensionPixelSize(R.dimen.min_touch_target_size);
         int marginPx = (int) Math.ceil(resources.getDisplayMetrics().density);
@@ -167,9 +166,8 @@ public class BookmarkBarPopupTest {
     }
 
     private void setupMockListMenuWithContent() {
-        ModelListAdapter mockAdapter = Mockito.mock(ModelListAdapter.class);
-        when(mockAdapter.getCount()).thenReturn(1);
-        when(mMockListMenu.getContentAdapter()).thenReturn(mockAdapter);
+        when(mMockAdapter.getCount()).thenReturn(1);
+        when(mMockListMenu.getContentAdapter()).thenReturn(mMockAdapter);
 
         ViewGroup contentParent = new LinearLayout(mActivity);
         ListView menuList = new ListView(mActivity);
@@ -223,7 +221,7 @@ public class BookmarkBarPopupTest {
         try {
             mPopup.showAtOffset(
                     mAnchorView,
-                    new android.graphics.Point(10, 20),
+                    new Point(10, 20),
                     new ModelList(),
                     /* isIncognito= */ false,
                     /* dismissAllCallback= */ () -> {},

@@ -55,6 +55,7 @@ public class BookmarkBarPopupCoordinatorTest {
 
     @Mock private ChromePopupWindow mMockPopupWindow;
     @Captor private ArgumentCaptor<Drawable> mDrawableCaptor;
+    @Captor private ArgumentCaptor<PopupWindow.OnDismissListener> mDismissListenerCaptor;
 
     private Activity mActivity;
     private BookmarkBar mBookmarkBarView;
@@ -107,14 +108,11 @@ public class BookmarkBarPopupCoordinatorTest {
         // Verify anchorView is selected when popup is shown.
         assertTrue(mAnchorView.isSelected());
 
-        ArgumentCaptor<PopupWindow.OnDismissListener> dismissListenerCaptor =
-                ArgumentCaptor.forClass(PopupWindow.OnDismissListener.class);
-
         // Verify that the dismiss listener is registered on the popup window.
-        verify(mMockPopupWindow).setOnDismissListener(dismissListenerCaptor.capture());
+        verify(mMockPopupWindow).setOnDismissListener(mDismissListenerCaptor.capture());
 
         // Trigger the dismiss listener.
-        dismissListenerCaptor.getValue().onDismiss();
+        mDismissListenerCaptor.getValue().onDismiss();
 
         // Verify anchorView is deselected when popup is dismissed.
         assertFalse(mAnchorView.isSelected());
@@ -145,14 +143,11 @@ public class BookmarkBarPopupCoordinatorTest {
 
         assertTrue(subitemView.isSelected());
 
-        ArgumentCaptor<PopupWindow.OnDismissListener> dismissListenerCaptor =
-                ArgumentCaptor.forClass(PopupWindow.OnDismissListener.class);
-
         verify(mMockPopupWindow, atLeastOnce())
-                .setOnDismissListener(dismissListenerCaptor.capture());
+                .setOnDismissListener(mDismissListenerCaptor.capture());
 
         // Trigger the dismiss listener for context menu.
-        dismissListenerCaptor.getValue().onDismiss();
+        mDismissListenerCaptor.getValue().onDismiss();
 
         assertFalse(subitemView.isSelected());
     }
