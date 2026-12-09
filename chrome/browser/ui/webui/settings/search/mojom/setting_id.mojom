@@ -23,12 +23,11 @@ enum SettingId {
   kShowSavedTabGroups = 108,
   kAutoPinNewTabGroups = 109,
   kSidePanelPosition = 110,
-  kTabHoverCard = 111,
-  kShowWindowDecorations = 112,
-  kFontSize = 113,
-  kCustomizeFonts = 114,
-  kPageZoom = 115,
-  kSplitViewDragAndDrop = 116,
+  kShowWindowDecorations = 111,
+  kFontSize = 112,
+  kCustomizeFonts = 113,
+  kPageZoom = 114,
+  kSplitViewDragAndDrop = 115,
 
   // People section (200-299).
   kHome = 200,
@@ -103,6 +102,19 @@ enum SettingId {
   kSecurityKeysReset = 413,
   kManageCertificates = 414,
   kAdvancedProtectionProgram = 415,
+
+  // Performance section (500-599).
+  kPerformance = 500,
+  kPerformanceIssueAlerts = 501,
+  kInactiveTabsAppearance = 502,
+  kAlwaysKeepSitesActive = 503,
+  kShowTabPreviewImages = 504,
+  kShowTabMemoryUsage = 505,
+  kMemorySaver = 506,
+  kEnergySaver = 507,
+  kOpenChromeOsEnergySaver = 508,
+  kPreloadPages = 509,
+  kOverrideCpuPerformanceTier = 510,
 
   // Site settings section (600-699).
   kSiteSettings = 600,

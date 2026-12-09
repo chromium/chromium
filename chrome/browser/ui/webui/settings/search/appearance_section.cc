@@ -8,7 +8,6 @@
 #include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
@@ -109,11 +108,6 @@ void AppearanceSection::RegisterSearchItems() {
                        ? IDS_SETTINGS_BOOKMARKS_BAR
                        : IDS_SETTINGS_SHOW_BOOKMARKS_BAR,
                    IDS_SETTINGS_TAG_SHOW_BOOKMARKS_BAR);
-    // Mirrors loadTimeData "showHoverCardImagesOption".
-    appearance.Add(SettingId::kTabHoverCard,
-                   base::FeatureList::IsEnabled(features::kTabHoverCardImages)
-                       ? IDS_SETTINGS_HOVER_CARD_TITLE
-                       : IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE_STANDALONE);
     appearance.Add(SettingId::kPageZoom, IDS_SETTINGS_PAGE_ZOOM_LABEL,
                    IDS_SETTINGS_TAG_PAGE_ZOOM);
   }

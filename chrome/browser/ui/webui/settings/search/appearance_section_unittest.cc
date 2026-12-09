@@ -15,7 +15,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
@@ -114,14 +113,14 @@ TEST_F(AppearanceSectionTest, RegistersAppearanceItems) {
   RegisterItems();
 
   std::vector<SettingId> expected = {
-      SettingId::kAppearance,         SettingId::kThemes,
-      SettingId::kCustomizeToolbar,   SettingId::kColorSchemeMode,
-      SettingId::kShowHomeButton,     SettingId::kShowBookmarksBar,
-      SettingId::kTabStripPosition,   SettingId::kShowTabSearchButton,
-      SettingId::kShowSavedTabGroups, SettingId::kAutoPinNewTabGroups,
-      SettingId::kSidePanelPosition,  SettingId::kTabHoverCard,
-      SettingId::kFontSize,           SettingId::kCustomizeFonts,
-      SettingId::kPageZoom,           SettingId::kSplitViewDragAndDrop};
+      SettingId::kAppearance,          SettingId::kThemes,
+      SettingId::kCustomizeToolbar,    SettingId::kColorSchemeMode,
+      SettingId::kShowHomeButton,      SettingId::kShowBookmarksBar,
+      SettingId::kTabStripPosition,    SettingId::kShowTabSearchButton,
+      SettingId::kShowSavedTabGroups,  SettingId::kAutoPinNewTabGroups,
+      SettingId::kSidePanelPosition,   SettingId::kFontSize,
+      SettingId::kCustomizeFonts,      SettingId::kPageZoom,
+      SettingId::kSplitViewDragAndDrop};
 #if BUILDFLAG(IS_LINUX)
   // Depends on the Ozone backend running the test, so mirror the platform
   // property rather than force one branch.
@@ -238,20 +237,6 @@ TEST_F(AppearanceSectionTest, BookmarksBarTitle) {
             GetItem(SettingId::kShowBookmarksBar).GetTitle());
 }
 
-TEST_F(AppearanceSectionTest, HoverCardTitle) {
-  base::test::ScopedFeatureList feature_list{features::kTabHoverCardImages};
-  RegisterItems();
-  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_HOVER_CARD_TITLE),
-            GetItem(SettingId::kTabHoverCard).GetTitle());
-
-  feature_list.Reset();
-  feature_list.InitAndDisableFeature(features::kTabHoverCardImages);
-  RegisterItems();
-  EXPECT_EQ(l10n_util::GetStringUTF16(
-                IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE_STANDALONE),
-            GetItem(SettingId::kTabHoverCard).GetTitle());
-}
-
 #if BUILDFLAG(IS_CHROMEOS)
 // ChromeOS guests get the Appearance page without some of its controls.
 TEST_F(AppearanceSectionTest, GuestHidesControls) {
@@ -262,8 +247,7 @@ TEST_F(AppearanceSectionTest, GuestHidesControls) {
   EXPECT_THAT(
       GetIds(),
       Not(Contains(AnyOf(SettingId::kThemes, SettingId::kShowHomeButton,
-                         SettingId::kShowBookmarksBar, SettingId::kTabHoverCard,
-                         SettingId::kPageZoom))));
+                         SettingId::kShowBookmarksBar, SettingId::kPageZoom))));
 }
 #else
 // Desktop guests don't get the Appearance page at all.
