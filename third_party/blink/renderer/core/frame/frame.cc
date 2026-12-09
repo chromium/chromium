@@ -260,6 +260,25 @@ bool Frame::HasCrossOriginAncestorFrame() const {
   return false;
 }
 
+bool Frame::HasInsecureContextInAncestors() const {
+  for (const Frame* parent = Tree().Parent(); parent;
+       parent = parent->Tree().Parent()) {
+    if (!parent->GetSecurityContext()
+             ->GetSecurityOrigin()
+             ->IsPotentiallyTrustworthy()) {
+      return true;
+    }
+    // Stop the walk at a secure-context root; see
+    // `ContentBrowserClient::IsSecureContextRoot()` for details. Check the
+    // root's own origin trustworthiness first so an untrustworthy root cannot
+    // exempt its descendants.
+    if (parent->GetSecurityContext()->IsSecureContextRoot()) {
+      return false;
+    }
+  }
+  return false;
+}
+
 HTMLFrameOwnerElement* Frame::DeprecatedLocalOwner() const {
   return DynamicTo<HTMLFrameOwnerElement>(owner_.Get());
 }

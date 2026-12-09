@@ -604,4 +604,47 @@ TEST_F(LocalDOMWindowWithSubframeTest, OutgoingReferrerUrlSrcdoc) {
             child_window->OutgoingReferrerUrl());
 }
 
+TEST_F(LocalDOMWindowWithSubframeTest,
+       UntrustworthySecureContextRootMakesAncestorsInsecure) {
+  ScopedDataUrlSubframeSecureContextForTest data_url_secure(true);
+
+  NavigateTo(KURL("http://example.com/parent.html"));
+  GetFrame().DomWindow()->GetSecurityContext().SetIsSecureContextRoot(true);
+  ASSERT_FALSE(
+      GetFrame().DomWindow()->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+
+  SetBodyInnerHTML(R"HTML(<iframe id="child"></iframe>)HTML");
+  LocalFrame& child = ChildFrame();
+
+  auto commit_child = [&](const KURL& url) {
+    auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(url);
+    MockPolicyContainerHost mock_policy_container_host;
+    params->policy_container = std::make_unique<blink::WebPolicyContainer>(
+        blink::WebPolicyContainerPolicies(),
+        mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
+    params->initiator_state_token = InitiatorStateToken();
+    child.Loader().CommitNavigation(std::move(params), /*extra_data=*/nullptr);
+    test::RunPendingTasks();
+  };
+
+  // An https: child under an untrustworthy secure-context root must not be a
+  // secure context.
+  commit_child(KURL("https://secure.example/child.html"));
+  LocalDOMWindow* https_child_window = child.DomWindow();
+  ASSERT_NE(https_child_window, nullptr);
+  ASSERT_TRUE(
+      https_child_window->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  EXPECT_FALSE(https_child_window->IsSecureContext());
+
+  // A data: child under an untrustworthy secure-context root must not have its
+  // opaque origin marked potentially trustworthy.
+  commit_child(KURL("data:text/html,hello"));
+  LocalDOMWindow* data_child_window = child.DomWindow();
+  ASSERT_NE(data_child_window, nullptr);
+  ASSERT_TRUE(data_child_window->GetSecurityOrigin()->IsOpaque());
+  EXPECT_FALSE(
+      data_child_window->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  EXPECT_FALSE(data_child_window->IsSecureContext());
+}
+
 }  // namespace blink

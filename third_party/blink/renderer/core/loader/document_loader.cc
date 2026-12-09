@@ -362,25 +362,6 @@ ConvertPermissionStatusHashMapToFlatMap(
   return flat_map;
 }
 
-// Returns true if any ancestor of `frame` is not potentially trustworthy,
-// stopping at secure-context roots. This mirrors
-// `LocalDOMWindow::HasInsecureContextInAncestors()`, which can't be used while
-// computing the origin of a new document because its window isn't set up yet.
-bool HasInsecureContextInAncestors(const LocalFrame& frame) {
-  for (const Frame* parent = frame.Tree().Parent(); parent;
-       parent = parent->Tree().Parent()) {
-    if (parent->GetSecurityContext()->IsSecureContextRoot()) {
-      return false;
-    }
-    if (!parent->GetSecurityContext()
-             ->GetSecurityOrigin()
-             ->IsPotentiallyTrustworthy()) {
-      return true;
-    }
-  }
-  return false;
-}
-
 }  // namespace
 
 struct SameSizeAsDocumentLoader
@@ -2748,7 +2729,7 @@ scoped_refptr<SecurityOrigin> DocumentLoader::CalculateOrigin(
                .data_url_subframe_secure_context_enabled =
                    RuntimeEnabledFeatures::
                        DataUrlSubframeSecureContextEnabled()},
-              [&] { return !HasInsecureContextInAncestors(*frame_); })) {
+              [&] { return !frame_->HasInsecureContextInAncestors(); })) {
         origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
       }
     } else {
@@ -2756,7 +2737,7 @@ scoped_refptr<SecurityOrigin> DocumentLoader::CalculateOrigin(
       if (SecurityOrigin::Create(url)->IsPotentiallyTrustworthy()) {
         origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);
       } else if (url.ProtocolIsData() && frame_->Tree().Parent() &&
-                 !HasInsecureContextInAncestors(*frame_) &&
+                 !frame_->HasInsecureContextInAncestors() &&
                  RuntimeEnabledFeatures::
                      DataUrlSubframeSecureContextEnabled()) {
         origin->SetOpaqueOriginIsPotentiallyTrustworthy(true);

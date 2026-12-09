@@ -184,6 +184,11 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   // the outermost main frame.
   bool HasCrossOriginAncestorFrame() const;
 
+  // Returns true if any ancestor of this frame is not potentially trustworthy,
+  // stopping at secure-context roots (see
+  // `ContentBrowserClient::IsSecureContextRoot()`).
+  bool HasInsecureContextInAncestors() const;
+
   FrameOwner* Owner() const;
   void SetOwner(FrameOwner*);
   HTMLFrameOwnerElement* DeprecatedLocalOwner() const;

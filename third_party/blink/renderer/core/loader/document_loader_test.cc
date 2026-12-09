@@ -51,6 +51,7 @@
 #include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
 #include "third_party/blink/renderer/platform/network/blink_schemeful_site.h"
 #include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_loader_mock_factory.h"
@@ -1428,6 +1429,51 @@ TEST(DocumentLoaderDidCommitDocumentReplacementTest,
   local_frame_host.FlushForTesting();
   EXPECT_EQ(local_frame_host.count(), 1);
   EXPECT_EQ(web_frame_client.count(), 1);
+}
+
+TEST_F(DocumentLoaderSimTest, TrustworthySecureContextRootStopsAncestorWalk) {
+  ScopedDataUrlSubframeSecureContextForTest data_url_secure(true);
+
+  SimRequest top_request("http://insecure.example/top.html", "text/html");
+  SimRequest mid_request("https://root.example/mid.html", "text/html");
+
+  LoadURL("http://insecure.example/top.html");
+  top_request.Complete(
+      R"HTML(<iframe id="mid" src="https://root.example/mid.html"></iframe>)HTML");
+  mid_request.Complete("<body></body>");
+  test::RunPendingTasks();
+
+  LocalFrame* mid_frame = To<LocalFrame>(MainFrame().GetFrame()->FirstChild());
+  ASSERT_NE(mid_frame, nullptr);
+  ASSERT_TRUE(
+      mid_frame->DomWindow()->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  mid_frame->DomWindow()->GetSecurityContext().SetIsSecureContextRoot(true);
+
+  mid_frame->GetDocument()->body()->SetInnerHTMLWithoutTrustedTypes(
+      R"HTML(<iframe id="leaf"></iframe>)HTML");
+  LocalFrame* leaf_frame = To<LocalFrame>(mid_frame->FirstChild());
+  ASSERT_NE(leaf_frame, nullptr);
+
+  auto commit_leaf = [&](const KURL& url) {
+    auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(url);
+    MockPolicyContainerHost mock_policy_container_host;
+    params->policy_container = std::make_unique<blink::WebPolicyContainer>(
+        blink::WebPolicyContainerPolicies(),
+        mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
+    params->initiator_state_token = InitiatorStateToken();
+    leaf_frame->Loader().CommitNavigation(std::move(params),
+                                          /*extra_data=*/nullptr);
+    test::RunPendingTasks();
+  };
+
+  commit_leaf(KURL("https://leaf.example/leaf.html"));
+  EXPECT_TRUE(leaf_frame->DomWindow()->IsSecureContext());
+
+  commit_leaf(KURL("data:text/html,hello"));
+  ASSERT_TRUE(leaf_frame->DomWindow()->GetSecurityOrigin()->IsOpaque());
+  EXPECT_TRUE(
+      leaf_frame->DomWindow()->GetSecurityOrigin()->IsPotentiallyTrustworthy());
+  EXPECT_TRUE(leaf_frame->DomWindow()->IsSecureContext());
 }
 
 }  // namespace
