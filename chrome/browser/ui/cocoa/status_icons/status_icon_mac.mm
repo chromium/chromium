@@ -54,8 +54,8 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
 // Handles right mouse-down events.
 - (void)handleRightMouseDown:(NSEvent*)event;
 
-// Target/action handler for menu-less status items (including AXPress /
-// performClick:).
+// Target/action handler for menu-less status items and lazy secondary-click
+// status items (including AXPress / performClick:).
 - (void)handleClick:(id)sender;
 @end
 
@@ -71,8 +71,9 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
     return;
   }
 
-  // Keep `item.menu` populated even when `open_menu_with_secondary_click()` is
-  // true so macOS `Ctrl+F8` ("Move focus to status menus", which checks
+  // On macOS <= 26 (when `!ShouldUseLazySecondaryClickMenu()`), keep
+  // `item.menu` populated even when `open_menu_with_secondary_click()` is true
+  // so macOS `Ctrl+F8` ("Move focus to status menus", which checks
   // `-[NSStatusItem _participatesInNavigationLoop]` -> `item.menu != nil`) and
   // VoiceOver `AXPress` (`Ctrl+Option+Space`) work natively like other status
   // bar extras. Because AppKit opens `item.menu` inside `-[NSControl
@@ -80,6 +81,8 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
   // `NSStatusBarButton` to dispatch plain left-clicks directly when
   // `open_menu_with_secondary_click()` is enabled while forwarding
   // Control-clicks (and standard menu items) to the original `mouseDown:`.
+  // On macOS 27+, `item.menu` stays nil for secondary-click status items and
+  // clicks route through `handleClick:` and `handleRightMouseDown:`.
   Method mouse_down_method =
       class_getInstanceMethod([NSStatusBarButton class], @selector(mouseDown:));
   g_orig_mouse_down = reinterpret_cast<void (*)(id, SEL, NSEvent*)>(
@@ -219,32 +222,36 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
     return;
   }
 
-  if (_statusIcon->HasStatusIconMenu() &&
-      _statusIcon->open_menu_with_secondary_click() &&
-      !(event.modifierFlags & NSEventModifierFlagControl)) {
-    _statusIcon->DispatchClickEvent();
-    return;
-  }
+  if (!_statusIcon->ShouldUseLazySecondaryClickMenu() &&
+      _statusIcon->HasStatusIconMenu()) {
+    if (_statusIcon->open_menu_with_secondary_click() &&
+        !(event.modifierFlags & NSEventModifierFlagControl)) {
+      _statusIcon->DispatchClickEvent();
+      return;
+    }
 
-  if (_statusIcon->HasStatusIconMenu() &&
-      _statusIcon->MaybeRunOpenMenuForTesting()) {
-    return;
+    if (_statusIcon->MaybeRunOpenMenuForTesting()) {
+      return;
+    }
   }
 
   g_orig_mouse_down(button, @selector(mouseDown:), event);
 }
 
 - (void)handleRightMouseDown:(NSEvent*)event {
-  if (!_statusIcon) {
+  if (!_statusIcon || !_statusIcon->HasStatusIconMenu()) {
     return;
   }
 
-  if (_statusIcon->HasStatusIconMenu()) {
-    if (_statusIcon->MaybeRunOpenMenuForTesting()) {
-      return;
-    }
-    [_button performClick:nil];
+  if (_statusIcon->ShouldUseLazySecondaryClickMenu()) {
+    _statusIcon->CreateAndOpenMenu();
+    return;
   }
+
+  if (_statusIcon->MaybeRunOpenMenuForTesting()) {
+    return;
+  }
+  [_button performClick:nil];
 }
 
 - (void)handleClick:(id)sender {
@@ -254,6 +261,27 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
     // If there is no menu at all, dispatch the click (covers both mouse clicks
     // and VoiceOver AXPress / performClick:).
     _statusIcon->DispatchClickEvent();
+    return;
+  }
+
+  if (_statusIcon->ShouldUseLazySecondaryClickMenu()) {
+    // On macOS 27+, `item_.menu` stays nil for secondary-click status icons
+    // because `NSSceneStatusItem` bypasses `-[NSStatusBarButton mouseDown:]`
+    // when `item_.menu` is set (b/592288911). Open the menu on right-click or
+    // Control-click and dispatch the primary action for plain left-clicks as
+    // well as non-mouse accessibility activations (such as VoiceOver AXPress).
+    NSEvent* event = NSApp.currentEvent;
+    const BOOL is_secondary_click =
+        event && (event.type == NSEventTypeRightMouseDown ||
+                  event.type == NSEventTypeRightMouseUp ||
+                  ((event.type == NSEventTypeLeftMouseDown ||
+                    event.type == NSEventTypeLeftMouseUp) &&
+                   (event.modifierFlags & NSEventModifierFlagControl)));
+    if (is_secondary_click) {
+      _statusIcon->CreateAndOpenMenu();
+    } else {
+      _statusIcon->DispatchClickEvent();
+    }
   }
 }
 
@@ -331,7 +359,40 @@ void StatusIconMac::DisplayBalloon(
 
 void StatusIconMac::SetOpenMenuWithSecondaryClick(
     bool open_menu_with_secondary_click) {
+  const bool was_lazy = ShouldUseLazySecondaryClickMenu();
   open_menu_with_secondary_click_ = open_menu_with_secondary_click;
+  UpdateSecondaryClickMode(was_lazy);
+}
+
+bool StatusIconMac::ShouldUseLazySecondaryClickMenu() const {
+  if (!open_menu_with_secondary_click_) {
+    return false;
+  }
+  if (lazy_secondary_click_menu_for_testing_.has_value()) {
+    return *lazy_secondary_click_menu_for_testing_;
+  }
+  // TODO(b/592288911): Investigate native macOS 27 `NSSceneStatusItem`
+  // support so keyboard status-menu navigation (`Fn+Ctrl+F8`) and plain
+  // left-clicks both work without relying on `-[NSStatusBarButton mouseDown:]`.
+  if (@available(macOS 27, *)) {
+    return true;
+  }
+  return false;
+}
+
+void StatusIconMac::CreateAndOpenMenu() {
+  if (!menu_model_) {
+    return;
+  }
+  if (MaybeRunOpenMenuForTesting()) {
+    return;
+  }
+  CreateMenu(menu_model_);
+  base::WeakPtr<StatusIconMac> weak_this = weak_factory_.GetWeakPtr();
+  [item().button performClick:nil];
+  if (weak_this && item_) {
+    item_.menu = nil;
+  }
 }
 
 void StatusIconMac::SetImageTemplate(bool is_template) {
@@ -378,6 +439,19 @@ void StatusIconMac::FlushDeferredMenuRebuild() {
   }
 }
 
+void StatusIconMac::UpdateSecondaryClickMode(bool was_lazy) {
+  const bool is_lazy = ShouldUseLazySecondaryClickMenu();
+  if (is_lazy) {
+    [item().button
+        sendActionOn:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown)];
+  } else if (was_lazy && item_) {
+    [item_.button sendActionOn:NSEventMaskLeftMouseUp];
+  }
+  if (was_lazy != is_lazy && menu_model_) {
+    UpdatePlatformContextMenu(menu_model_);
+  }
+}
+
 bool StatusIconMac::MaybeRunOpenMenuForTesting() {
   if (!open_menu_for_testing_) {
     return false;
@@ -390,15 +464,23 @@ void StatusIconMac::SetOpenMenuForTesting(base::RepeatingClosure callback) {
   open_menu_for_testing_ = std::move(callback);
 }
 
+void StatusIconMac::SetLazySecondaryClickMenuForTesting(bool use_lazy) {
+  const bool was_lazy = ShouldUseLazySecondaryClickMenu();
+  lazy_secondary_click_menu_for_testing_ = use_lazy;
+  UpdateSecondaryClickMode(was_lazy);
+}
+
 bool StatusIconMac::HasStatusIconMenu() {
-  return menu_ != nil;
+  return ShouldUseLazySecondaryClickMenu() ? menu_model_ != nullptr
+                                           : menu_ != nil;
 }
 
 void StatusIconMac::UpdatePlatformContextMenu(StatusIconMenuModel* model) {
   observation_.Reset();
   menu_needs_rebuild_ = false;
   weak_factory_.InvalidateWeakPtrs();
-  if (!model) {
+  menu_model_ = model;
+  if (!model || ShouldUseLazySecondaryClickMenu()) {
     if (item_) {
       [[StatusItemController controllerForButton:item_.button]
           setObservedMenu:nil];
@@ -421,6 +503,8 @@ void StatusIconMac::CreateMenu(ui::MenuModel* model) {
                                             delegate:nil];
   NSStatusItem* status_item = item();
   status_item.menu = menu_.menu;
-  [[StatusItemController controllerForButton:status_item.button]
-      setObservedMenu:menu_.menu];
+  if (observation_.IsObserving()) {
+    [[StatusItemController controllerForButton:status_item.button]
+        setObservedMenu:menu_.menu];
+  }
 }

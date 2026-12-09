@@ -7,6 +7,8 @@
 #include <memory>
 #include <vector>
 
+#include "base/apple/scoped_objc_class_swizzler.h"
+#include "base/check.h"
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/bind.h"
@@ -25,6 +27,50 @@
 #import "ui/menus/cocoa/menu_controller.h"
 
 class SkBitmap;
+
+namespace {
+
+class ScopedMockCurrentEvent;
+ScopedMockCurrentEvent* g_active_mock_current_event = nullptr;
+
+}  // namespace
+
+@interface NSApplication (StatusIconMacTest)
+- (NSEvent*)statusIconMacTest_currentEvent;
+@end
+
+namespace {
+
+class ScopedMockCurrentEvent {
+ public:
+  explicit ScopedMockCurrentEvent(NSEvent* event)
+      : event_(event),
+        swizzler_([NSApplication class],
+                  @selector(currentEvent),
+                  @selector(statusIconMacTest_currentEvent)) {
+    CHECK(!g_active_mock_current_event);
+    g_active_mock_current_event = this;
+  }
+
+  ~ScopedMockCurrentEvent() { g_active_mock_current_event = nullptr; }
+
+  NSEvent* event() const { return event_; }
+
+ private:
+  NSEvent* __strong event_;
+  base::apple::ScopedObjCClassSwizzler swizzler_;
+};
+
+}  // namespace
+
+@implementation NSApplication (StatusIconMacTest)
+- (NSEvent*)statusIconMacTest_currentEvent {
+  if (g_active_mock_current_event) {
+    return g_active_mock_current_event->event();
+  }
+  return [self statusIconMacTest_currentEvent];
+}
+@end
 
 class MockStatusIconObserver : public StatusIconObserver {
  public:
@@ -80,10 +126,10 @@ TEST_F(StatusIconMacTest, MenuToolTip) {
 }
 
 TEST_F(StatusIconMacTest, SecondaryClickMenuNoToolTip) {
-  // Create a status item with a secondary click menu and set a tool tip. Verify
-  // `item.menu` stays populated (so VoiceOver and Ctrl+F8 can open it), the
-  // tool tip is not inserted as a menu item, and both `toolTip` and
-  // `accessibilityLabel` are populated.
+  // Create a status item with an eager secondary click menu and set a tool tip.
+  // Verify `item.menu` stays populated (so VoiceOver and Ctrl+F8 can open it on
+  // macOS <= 26), the tool tip is not inserted as a menu item, and both
+  // `toolTip` and `accessibilityLabel` are populated.
   const char16_t menu_title[] = u"Menu Title";
   const char16_t tool_tip[] = u"Tool tip";
   std::unique_ptr<StatusIconMenuModel> model =
@@ -92,6 +138,7 @@ TEST_F(StatusIconMacTest, SecondaryClickMenuNoToolTip) {
 
   std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
   icon->SetToolTip(tool_tip);
+  icon->SetLazySecondaryClickMenuForTesting(false);
   icon->SetOpenMenuWithSecondaryClick(true);
   icon->SetContextMenu(std::move(model));
   ASSERT_EQ(1, icon->GetItemForTesting().menu.numberOfItems);
@@ -112,6 +159,7 @@ TEST_F(StatusIconMacTest, SecondaryClickMouseRouting) {
   std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
   MockStatusIconObserver observer;
   icon->AddObserver(&observer);
+  icon->SetLazySecondaryClickMenuForTesting(false);
   icon->SetOpenMenuWithSecondaryClick(true);
   icon->SetContextMenu(std::move(model));
 
@@ -205,6 +253,7 @@ TEST_F(StatusIconMacTest, SetContextMenuNullClearsItemMenu) {
   model->AddItem(0, u"Menu Title");
 
   std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
+  icon->SetLazySecondaryClickMenuForTesting(false);
   icon->SetOpenMenuWithSecondaryClick(true);
   icon->SetContextMenu(std::move(model));
   ASSERT_NE(nil, icon->GetItemForTesting().menu);
@@ -222,6 +271,7 @@ TEST_F(StatusIconMacTest, SecondaryClickMenuUpdatesOnModelStateChange) {
   StatusIconMenuModel* raw_model = model.get();
 
   std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
+  icon->SetLazySecondaryClickMenuForTesting(false);
   icon->SetOpenMenuWithSecondaryClick(true);
   icon->SetContextMenu(std::move(model));
   ASSERT_EQ(1, icon->GetItemForTesting().menu.numberOfItems);
@@ -255,6 +305,7 @@ TEST_F(StatusIconMacTest, ModelChangeWhileMenuOpenDefersRebuildUntilClosed) {
   StatusIconMenuModel* raw_model = model.get();
 
   std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
+  icon->SetLazySecondaryClickMenuForTesting(false);
   icon->SetOpenMenuWithSecondaryClick(true);
   icon->SetContextMenu(std::move(model));
 
@@ -290,6 +341,140 @@ TEST_F(StatusIconMacTest, ModelChangeWhileMenuOpenDefersRebuildUntilClosed) {
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return icon->GetItemForTesting().menu != initial_menu; }));
   EXPECT_EQ(2, icon->GetItemForTesting().menu.numberOfItems);
+}
+
+TEST_F(StatusIconMacTest, LazySecondaryClickMenuDefaultMatchesOsVersion) {
+  std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
+  EXPECT_FALSE(icon->ShouldUseLazySecondaryClickMenu());
+
+  icon->SetOpenMenuWithSecondaryClick(true);
+  if (@available(macOS 27, *)) {
+    EXPECT_TRUE(icon->ShouldUseLazySecondaryClickMenu());
+  } else {
+    EXPECT_FALSE(icon->ShouldUseLazySecondaryClickMenu());
+  }
+}
+
+TEST_F(StatusIconMacTest, LazySecondaryClickMenuRoutingAndAccessibilityPress) {
+  // Regression test for b/592288911 (macOS 27+ lazy secondary-click menu mode).
+  const char16_t tool_tip[] = u"Tool tip";
+  std::unique_ptr<StatusIconMenuModel> model =
+      std::make_unique<StatusIconMenuModel>(nullptr);
+  model->AddItem(0, u"Menu Title");
+  StatusIconMenuModel* raw_model = model.get();
+
+  std::unique_ptr<StatusIconMac> icon = std::make_unique<StatusIconMac>();
+  MockStatusIconObserver observer;
+  icon->AddObserver(&observer);
+  icon->SetToolTip(tool_tip);
+  icon->SetLazySecondaryClickMenuForTesting(true);
+  icon->SetOpenMenuWithSecondaryClick(true);
+  icon->SetContextMenu(std::move(model));
+
+  size_t open_menu_count = 0;
+  icon->SetOpenMenuForTesting(
+      base::BindLambdaForTesting([&] { ++open_menu_count; }));
+
+  NSStatusBarButton* button = icon->GetItemForTesting().button;
+  EXPECT_EQ(nil, icon->GetItemForTesting().menu);
+  EXPECT_TRUE(icon->HasStatusIconMenu());
+  EXPECT_NSEQ(base::SysUTF16ToNSString(tool_tip), button.toolTip);
+  EXPECT_NSEQ(base::SysUTF16ToNSString(tool_tip), button.accessibilityLabel);
+
+  // Model updates while in lazy mode must not repopulate `item.menu`.
+  raw_model->ChangeLabelForCommandId(0, u"Updated Menu Title");
+  EXPECT_EQ(nil, icon->GetItemForTesting().menu);
+
+  // Plain left-click triggers the primary action without opening the menu.
+  NSEvent* left_mouse_down =
+      [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                         location:NSZeroPoint
+                    modifierFlags:0
+                        timestamp:0
+                     windowNumber:0
+                          context:nil
+                      eventNumber:0
+                       clickCount:1
+                         pressure:1.0];
+  {
+    ScopedMockCurrentEvent current_event(left_mouse_down);
+    EXPECT_CALL(observer, OnStatusIconClicked()).Times(1);
+    [button performClick:nil];
+    testing::Mock::VerifyAndClearExpectations(&observer);
+  }
+  EXPECT_EQ(0u, open_menu_count);
+
+  // Non-mouse accessibility activation (VoiceOver AXPress) dispatches the
+  // primary action instead of being dropped.
+  {
+    ScopedMockCurrentEvent current_event(nil);
+    EXPECT_CALL(observer, OnStatusIconClicked()).Times(1);
+    [button accessibilityPerformPress];
+    testing::Mock::VerifyAndClearExpectations(&observer);
+  }
+  EXPECT_EQ(0u, open_menu_count);
+
+  // Control+left-click opens the menu without dispatching a primary click.
+  NSEvent* ctrl_left_mouse_down =
+      [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                         location:NSZeroPoint
+                    modifierFlags:NSEventModifierFlagControl
+                        timestamp:0
+                     windowNumber:0
+                          context:nil
+                      eventNumber:0
+                       clickCount:1
+                         pressure:1.0];
+  {
+    ScopedMockCurrentEvent current_event(ctrl_left_mouse_down);
+    EXPECT_CALL(observer, OnStatusIconClicked()).Times(0);
+    [button performClick:nil];
+    testing::Mock::VerifyAndClearExpectations(&observer);
+  }
+  EXPECT_EQ(1u, open_menu_count);
+
+  // Right-click opens the menu without dispatching a primary click, both via
+  // `rightMouseDown:` and via target/action (`sendActionOn:` with
+  // `NSEventMaskRightMouseDown`).
+  NSEvent* right_mouse_down =
+      [NSEvent mouseEventWithType:NSEventTypeRightMouseDown
+                         location:NSZeroPoint
+                    modifierFlags:0
+                        timestamp:0
+                     windowNumber:0
+                          context:nil
+                      eventNumber:0
+                       clickCount:1
+                         pressure:1.0];
+  EXPECT_CALL(observer, OnStatusIconClicked()).Times(0);
+  [button rightMouseDown:right_mouse_down];
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(2u, open_menu_count);
+
+  {
+    ScopedMockCurrentEvent current_event(right_mouse_down);
+    EXPECT_CALL(observer, OnStatusIconClicked()).Times(0);
+    [button performClick:nil];
+    testing::Mock::VerifyAndClearExpectations(&observer);
+  }
+  EXPECT_EQ(3u, open_menu_count);
+
+  // Toggling secondary-click mode off attaches `item.menu` eagerly again.
+  icon->SetOpenMenuWithSecondaryClick(false);
+  EXPECT_NE(nil, icon->GetItemForTesting().menu);
+  EXPECT_EQ(1, icon->GetItemForTesting().menu.numberOfItems);
+
+  // Toggling it back on clears `item.menu` again while keeping the menu model,
+  // and subsequent model updates do not repopulate `item.menu`.
+  icon->SetOpenMenuWithSecondaryClick(true);
+  EXPECT_EQ(nil, icon->GetItemForTesting().menu);
+  EXPECT_TRUE(icon->HasStatusIconMenu());
+  raw_model->ChangeLabelForCommandId(0, u"Updated Menu Title Again");
+  EXPECT_EQ(nil, icon->GetItemForTesting().menu);
+
+  icon->SetContextMenu(nullptr);
+  EXPECT_FALSE(icon->HasStatusIconMenu());
+  icon->RemoveObserver(&observer);
 }
 
 // Regression test for crbug.com/494614152.
