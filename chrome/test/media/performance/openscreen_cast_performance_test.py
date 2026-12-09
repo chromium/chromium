@@ -30,6 +30,7 @@ from selenium.webdriver.support import expected_conditions as ec
 import common
 import cros_updater
 import perf_config
+import remote_transport
 import test_results
 
 # Must follow common, which puts these modules on sys.path.
@@ -855,7 +856,19 @@ def _run_tests(reporter):
     logging.info("Should run 60fps VP8 tests: %s", run_60fps_vp8_tests)
 
     if args.sender_os == 'cros' and not args.skip_cros_update:
-        cros_updater.ensure_latest_canary(args)
+        # A failed update should not block the run: testing the image that is
+        # already on the DUT is still useful, and the sender version is
+        # recorded with the results.
+        try:
+            cros_updater.ensure_latest_canary(args)
+        except remote_transport.RemoteDeviceError:
+            raise
+        except Exception:
+            logging.exception(
+                "ChromeOS Canary update failed for '%s'; testing the "
+                "current image.",
+                args.sender,
+            )
 
     # Configure Perfetto tracing on the ADB receiver.
     try:

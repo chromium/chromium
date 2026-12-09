@@ -33,7 +33,11 @@ def _find_gsutil_cmd():
         'gsutil',
     )
     if os.path.exists(candidate):
-        return [sys.executable, candidate]
+        # gsutil vendors its own dependencies. Pass -S so it does not import
+        # the harness venv's site-packages: Crossbench's venv pins an old
+        # pyOpenSSL that fails to import against its newer cryptography,
+        # which crashes oauth2client before gsutil can run.
+        return [sys.executable, '-S', candidate]
     return ['gsutil']
 
 

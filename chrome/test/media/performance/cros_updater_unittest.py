@@ -13,6 +13,7 @@ from perf_test_fakes import completed, make_args
 import common
 import cros_updater
 import openscreen_cast_performance_test as cast_test
+import senders
 
 _CROS_HOST = 'lin-152-e504--cros'
 _LSB_TEMPLATE = (
@@ -66,6 +67,12 @@ class ParseHelpersTest(unittest.TestCase):
         )
         with self.assertRaises(RuntimeError):
             cros_updater.parse_latest_build('16886.0.0')
+
+    def test_find_gsutil_cmd_skips_site_packages(self):
+        with mock.patch('os.path.exists', return_value=True):
+            cmd = cros_updater._find_gsutil_cmd()
+        self.assertEqual(cmd[1], '-S')
+        self.assertTrue(cmd[2].endswith('gsutil'))
 
 
 class EnsureLatestCanaryTest(fakes.SenderTestCase):
@@ -330,6 +337,38 @@ class EnsureLatestCanaryTest(fakes.SenderTestCase):
         with self.assertRaisesRegex(RuntimeError, 'AccessDeniedException: 403'):
             cros_updater.ensure_latest_canary(_cros_args())
 
+    def test_flash_with_testing_rsa_preserves_fallback_for_new_senders(self):
+        self.ssh.responses['cat /etc/lsb-release'] = [
+            completed(
+                stdout=_LSB_TEMPLATE.format(board='dedede', version='16521.0.0')
+            ),
+            completed(
+                stdout=_LSB_TEMPLATE.format(board='dedede', version='16886.0.0')
+            ),
+        ]
+        self.ssh.responses['rootdev -s'] = completed(stdout='/dev/mmcblk0p3\n')
+        orig_dispatch = self.run.side_effect
+
+        def dispatch_with_fallback(argv, **kwargs):
+            if (
+                argv[0] == 'ssh'
+                and argv[-1] == 'echo ok'
+                and 'PubkeyAcceptedAlgorithms=+ssh-rsa' in argv
+            ):
+                return completed(stdout='ok\n')
+            if argv[0] == 'ssh' and argv[-1] == 'echo ok':
+                return completed(returncode=255, stderr='Permission denied')
+            return orig_dispatch(argv, **kwargs)
+
+        self.run.side_effect = dispatch_with_fallback
+        with self.assertLogs(level='WARNING'):
+            flashed = cros_updater.ensure_latest_canary(_cros_args())
+
+        self.assertTrue(flashed)
+        fresh = senders.make_sender(_cros_args())
+        fresh.verify_connectivity()
+        self.assertTrue(fresh.transport.using_testing_rsa)
+
 
 class CastPerfEntryPointTest(fakes.SenderTestCase):
     def _run_main(self, argv):
@@ -380,6 +419,31 @@ class CastPerfEntryPointTest(fakes.SenderTestCase):
                 ['prog', '--sender', fakes.MAC_HOST, '--sender-os', 'mac']
             )
             update.assert_not_called()
+
+    def test_cros_update_failure_still_runs_tests(self):
+        with mock.patch(
+            'cros_updater.ensure_latest_canary',
+            side_effect=RuntimeError('gsutil cat failed'),
+        ):
+            with self.assertLogs(level='ERROR') as logs:
+                self._run_main(
+                    ['prog', '--sender', _CROS_HOST, '--sender-os', 'cros']
+                )
+        self.assertTrue(
+            any('Canary update failed' in line for line in logs.output)
+        )
+        cast_test.setup_test_environment.assert_called()
+
+    def test_cros_update_infra_error_is_not_swallowed(self):
+        with mock.patch(
+            'cros_updater.ensure_latest_canary',
+            side_effect=common.SenderUnreachableError('No route to host'),
+        ):
+            with self.assertRaises(common.SenderUnreachableError):
+                self._run_main(
+                    ['prog', '--sender', _CROS_HOST, '--sender-os', 'cros']
+                )
+        cast_test.setup_test_environment.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -556,6 +556,11 @@ class SshTransport(Transport):
                 reason,
             )
 
+        # Keep the process-wide testing_rsa cache in sync when an existing
+        # transport already switched keys and re-verifies after a cache reset.
+        if self.using_testing_rsa:
+            _testing_rsa_hosts.add(self._cache_key)
+
 
 def _format_os_error(error):
     """Formats an OSError with its errno when present."""
