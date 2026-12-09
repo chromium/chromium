@@ -741,7 +741,7 @@ void TabStripSceneLayer::UpdateGlicButtonInternal(
 
   // 2. Icon
   float icon_x_pos;
-  float icon_y_offset = (background_size.height() - icon_size.height()) / 2;
+  float icon_y_offset = (background_size.height() - icon_size.height()) / 2.0f;
 
   ui::Resource* text_resource = nullptr;
   if (text_texture_id != 0 && text_layer) {
@@ -770,7 +770,8 @@ void TabStripSceneLayer::UpdateGlicButtonInternal(
       text_layer->SetUIResourceId(text_resource->ui_resource()->id());
       text_layer->SetBounds(text_size);
 
-      float text_y_offset = (background_size.height() - text_size.height()) / 2;
+      float text_y_offset =
+          (background_size.height() - text_size.height()) / 2.0f;
       float text_x_pos =
           l10n_util::IsLayoutRtl()
               ? (button_width - button_start_padding - icon_size.width() -

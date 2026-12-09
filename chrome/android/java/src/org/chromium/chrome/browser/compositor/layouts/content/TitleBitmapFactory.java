@@ -59,7 +59,7 @@ public class TitleBitmapFactory {
     private final float mGroupTextYOffset;
 
     private final TextPaint mButtonTextPaint;
-    private final int mButtonTextHeight;
+    private final float mButtonTextHeight;
     private final float mButtonTextYOffset;
 
     /**
@@ -139,8 +139,7 @@ public class TitleBitmapFactory {
         enforceMaxTextHeight(mButtonTextPaint, maxButtonTextHeight);
 
         FontMetrics buttonTextFontMetrics = mButtonTextPaint.getFontMetrics();
-        mButtonTextHeight =
-                (int) Math.ceil(buttonTextFontMetrics.bottom - buttonTextFontMetrics.top);
+        mButtonTextHeight = buttonTextFontMetrics.bottom - buttonTextFontMetrics.top;
         mButtonTextYOffset = -buttonTextFontMetrics.top;
 
         // Favicon properties
