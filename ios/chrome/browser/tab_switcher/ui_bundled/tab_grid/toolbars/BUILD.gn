@@ -89,10 +89,13 @@ source_set("unit_tests") {
   sources = [ "tab_grid_toolbars_view_controllers_unittest.mm" ]
   deps = [
     ":toolbars_ui",
+    "//base",
     "//base/test:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/keyboard/ui_bundled",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid:tab_grid_ui_constants",
     "//testing/gtest",
+    "//third_party/ocmock",
     "//ui/base",
   ]
 }

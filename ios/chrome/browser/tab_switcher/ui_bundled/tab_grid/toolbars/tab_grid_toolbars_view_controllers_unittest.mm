@@ -2,14 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "base/apple/foundation_util.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 
 class TabGridToolbarsViewControllersTest : public PlatformTest {
@@ -147,4 +152,35 @@ TEST_F(TabGridToolbarsViewControllersTest, TopToolbarButtonVisibility) {
   EXPECT_TRUE(search_bar.hidden);
   EXPECT_FALSE(select_all_button.hidden);
   EXPECT_TRUE(overflow_button.hidden);
+}
+
+// Tests that the top toolbar's overflow menu is rebuilt for a new buttons
+// delegate, as its actions go to the delegate it was made with.
+TEST_F(TabGridToolbarsViewControllersTest,
+       TopToolbarOverflowMenuFollowsDelegate) {
+  UIButton* overflow_menu_button = nil;
+  for (UIView* element in top_toolbar_.accessibilityElements) {
+    if ([element.accessibilityIdentifier
+            isEqualToString:kTabGridOverflowMenuButtonIdentifier]) {
+      overflow_menu_button = base::apple::ObjCCastStrict<UIButton>(element);
+    }
+  }
+  ASSERT_NE(nil, overflow_menu_button);
+  UIMenu* menu = overflow_menu_button.menu;
+  ASSERT_NE(nil, menu);
+
+  // Held strongly, as `buttonsDelegate` is weak.
+  id<TabGridToolbarsGridDelegate> delegate =
+      OCMProtocolMock(@protocol(TabGridToolbarsGridDelegate));
+  top_toolbar_.buttonsDelegate = delegate;
+  UIMenu* new_menu = overflow_menu_button.menu;
+  ASSERT_NE(menu, new_menu);
+  ASSERT_EQ(menu.children.count, new_menu.children.count);
+
+  // The first action creates a tab group, and goes to the new delegate.
+  UIAction* create_group_action =
+      base::apple::ObjCCastStrict<UIAction>(new_menu.children.firstObject);
+  OCMExpect([delegate createNewTabGroupButtonTapped:nil]);
+  [create_group_action performWithSender:nil target:nil];
+  EXPECT_OCMOCK_VERIFY((id)delegate);
 }
