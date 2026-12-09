@@ -15,6 +15,8 @@ import {browserProxyFactory} from './actor_overlay.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 
+const CURSOR_CHIP_EDGE_MARGIN_PX = 6;
+
 export interface ActorOverlayAppElement {
   $: {magicCursor: HTMLDivElement, cursorImage: HTMLDivElement};
 }
@@ -183,29 +185,46 @@ export class ActorOverlayAppElement extends CrLitElement {
         !!this.cursorChipText_;
   }
 
-  // Moves #cursorChip left of or above the cursor when the chip would go past
-  // the overlay's right or bottom edge and the other side of the cursor has
-  // more room.
+  // Keeps #cursorChip inside the overlay margins. Near the right edge, moves
+  // it below the cursor, or left in the bottom-right corner. Clamps it
+  // vertically whenever it sits beside the cursor.
   private updateCursorChipPosition_(cursorX: number, cursorY: number) {
     const chip = this.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     if (!chip) {
       return;
     }
-    // Measure how far the chip would go past each overlay edge on both sides of
-    // the cursor tip. Zero or less means that it fits. Offset values ignore the
-    // #magicCursor transform, so a glide in progress doesn't change them.
-    chip.classList.add('left-of-cursor', 'above-cursor');
-    const leftOverflow = -(cursorX + chip.offsetLeft);
-    const topOverflow = -(cursorY + chip.offsetTop);
-    chip.classList.remove('left-of-cursor', 'above-cursor');
+    // setCursorTransform() draws #magicCursor at rounded coordinates.
+    const cursorLeft = Math.round(cursorX);
+    const cursorTop = Math.round(cursorY);
+    chip.classList.remove('below-cursor', 'left-of-cursor');
+    chip.style.left = '';
+    chip.style.top = '';
+    const rightLimit = window.innerWidth - CURSOR_CHIP_EDGE_MARGIN_PX;
+    const bottomLimit = window.innerHeight - CURSOR_CHIP_EDGE_MARGIN_PX;
+    // offsetLeft/offsetTop ignore #magicCursor's transform during a glide.
     const rightOverflow =
-        cursorX + chip.offsetLeft + chip.offsetWidth - window.innerWidth;
-    const bottomOverflow =
-        cursorY + chip.offsetTop + chip.offsetHeight - window.innerHeight;
-    chip.classList.toggle(
-        'left-of-cursor', rightOverflow > 0 && leftOverflow < rightOverflow);
-    chip.classList.toggle(
-        'above-cursor', bottomOverflow > 0 && topOverflow < bottomOverflow);
+        cursorLeft + chip.offsetLeft + chip.offsetWidth - rightLimit;
+
+    if (rightOverflow > 0) {
+      chip.classList.add('below-cursor');
+      if (cursorTop + chip.offsetTop + chip.offsetHeight <= bottomLimit) {
+        const chipLeft = Math.max(0, rightLimit - chip.offsetWidth);
+        chip.style.left = `${chipLeft - cursorLeft}px`;
+        return;
+      }
+      chip.classList.replace('below-cursor', 'left-of-cursor');
+      const leftOverflow =
+          CURSOR_CHIP_EDGE_MARGIN_PX - (cursorLeft + chip.offsetLeft);
+      chip.classList.toggle('left-of-cursor', leftOverflow < rightOverflow);
+    }
+
+    const maxTop = Math.max(0, bottomLimit - chip.offsetHeight);
+    const chipTop = cursorTop + chip.offsetTop;
+    const clampedTop =
+        Math.min(Math.max(chipTop, CURSOR_CHIP_EDGE_MARGIN_PX), maxTop);
+    if (clampedTop !== chipTop) {
+      chip.style.top = `${clampedTop - cursorTop}px`;
+    }
   }
 
   // Reveals #cursorChip with a one-shot fade-in when the first move ends.
@@ -305,8 +324,7 @@ export class ActorOverlayAppElement extends CrLitElement {
     const scale = window.devicePixelRatio;
     const targetX = point.x / scale;
     const targetY = point.y / scale;
-    // Pick the chip side for the target before the glide, so the chip switches
-    // sides when the glide starts, not after the cursor arrives.
+    // Update chip placement before the glide starts.
     this.updateCursorChipPosition_(targetX, targetY);
 
     const prefersReducedMotion =

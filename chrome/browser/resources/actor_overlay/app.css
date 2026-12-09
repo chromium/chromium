@@ -74,6 +74,8 @@
 }
 
 #magicCursor {
+  align-items: center;
+  display: flex;
   opacity: 0;
   position: fixed;
   pointer-events: none;
@@ -141,17 +143,15 @@
 #cursorChip {
   left: 32px;
   position: absolute;
-  top: -4px;
+}
+
+#cursorChip.below-cursor {
+  top: 32px;
 }
 
 #cursorChip.left-of-cursor {
   left: auto;
   right: 32px;
-}
-
-#cursorChip.above-cursor {
-  bottom: 100%;
-  top: auto;
 }
 
 :host(.is-resizing) #cursorChip,
