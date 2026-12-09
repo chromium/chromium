@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TTC_CORE_TTC_INTERACTIVE_BROWSER_TEST_BASE_H_
 
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 
 class Profile;
@@ -36,6 +37,7 @@ class TtcInteractiveBrowserTestBase : public InteractiveBrowserTest {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  ScopedNullOutputVolumeMonitor null_volume_monitor_;
 };
 
 }  // namespace ttc

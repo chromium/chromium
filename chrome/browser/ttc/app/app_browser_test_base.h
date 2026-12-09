@@ -17,6 +17,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ttc/core/states.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/optimization_guide/proto/features/streaming/ttc.pb.h"
@@ -142,6 +143,7 @@ class AppBrowserTestBase : public PlatformBrowserTest {
       std::unique_ptr<AudioController> audio_controller);
 
   base::test::ScopedFeatureList scoped_feature_list_;
+  ScopedNullOutputVolumeMonitor null_output_volume_monitor_;
 
   std::unique_ptr<media::MockAudioManager> audio_manager_;
 

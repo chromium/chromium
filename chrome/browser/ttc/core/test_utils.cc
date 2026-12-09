@@ -4,10 +4,14 @@
 
 #include "chrome/browser/ttc/core/test_utils.h"
 
+#include <memory>
+
+#include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_timeouts.h"
+#include "chrome/browser/ttc/core/output_volume_monitor.h"
 
 namespace ttc {
 
@@ -60,6 +64,17 @@ void FakeSessionViewDelegate::AnswerHotlConfirmationAsync(bool approved) {}
 SessionJournal& FakeSessionViewDelegate::GetJournal() {
   NOTREACHED();
 }
+
+struct ScopedNullOutputVolumeMonitor::Impl {
+  OutputVolumeMonitor::ScopedFactoryForTesting factory{base::BindRepeating(
+      [](OutputVolumeMonitor::StateChangedCallback)
+          -> std::unique_ptr<OutputVolumeMonitor> { return nullptr; })};
+};
+
+ScopedNullOutputVolumeMonitor::ScopedNullOutputVolumeMonitor()
+    : impl_(std::make_unique<Impl>()) {}
+
+ScopedNullOutputVolumeMonitor::~ScopedNullOutputVolumeMonitor() = default;
 
 void TinyWait() {
   base::RunLoop run_loop;

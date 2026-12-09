@@ -114,6 +114,7 @@ if (!is_android) {
       "//base",
       "//base/test:test_support",
       "//chrome/browser/optimization_guide:test_support",
+      "//chrome/browser/ttc/core:test_support",
       "//chrome/test:test_support",
       "//components/ttc/app",
       "//content/public/browser",

@@ -395,7 +395,10 @@ source_set("test_support") {
     "//testing/gmock",
     "//url",
   ]
-  deps = [ "//base/test:test_support" ]
+  deps = [
+    ":impl",
+    "//base/test:test_support",
+  ]
 }
 
 source_set("unit_tests") {

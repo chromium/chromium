@@ -565,9 +565,7 @@ class SessionViewImplSpeakerVolumeBrowserTest
     const StateChangedCallback callback_;
   };
 
-  SessionViewImplSpeakerVolumeBrowserTest() {
-    feature_list_.InitAndEnableFeature(kTtcSpeakerVolumeWarning);
-  }
+  SessionViewImplSpeakerVolumeBrowserTest() = default;
 
  protected:
   StepBuilder SetSpeakerMuted(bool muted) {
@@ -590,7 +588,6 @@ class SessionViewImplSpeakerVolumeBrowserTest
                                                      std::move(callback));
   }
 
-  base::test::ScopedFeatureList feature_list_;
   // The session's monitor, while there is a session.
   raw_ptr<FakeOutputVolumeMonitor> monitor_ = nullptr;
   OutputVolumeMonitor::ScopedFactoryForTesting factory_{base::BindRepeating(

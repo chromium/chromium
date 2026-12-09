@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/ttc/app/public/tool_types.h"
 
@@ -76,6 +77,7 @@ class TtcCoreBrowserTestBase : public PlatformBrowserTest {
       std::unique_ptr<AudioController> audio_controller);
 
   base::test::ScopedFeatureList scoped_feature_list_;
+  ScopedNullOutputVolumeMonitor null_volume_monitor_;
 };
 
 }  // namespace ttc

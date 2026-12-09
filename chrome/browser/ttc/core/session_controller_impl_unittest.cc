@@ -175,6 +175,7 @@ class TtcSessionControllerImplTest : public testing::Test {
   base::test::ScopedPowerMonitorTestSource power_monitor_source_;
   TestingProfile profile_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  ScopedNullOutputVolumeMonitor null_volume_monitor_;
   raw_ptr<TtcKeyedService> service_ = nullptr;
   raw_ptr<MockConversation, DisableDanglingPtrDetection> mock_conversation_ =
       nullptr;
@@ -1013,9 +1014,7 @@ class TtcSessionControllerImplSpeakerVolumeTest
     const StateChangedCallback callback_;
   };
 
-  TtcSessionControllerImplSpeakerVolumeTest() {
-    feature_list_.InitAndEnableFeature(kTtcSpeakerVolumeWarning);
-  }
+  TtcSessionControllerImplSpeakerVolumeTest() = default;
 
  protected:
   std::unique_ptr<OutputVolumeMonitor> CreateMonitor(
@@ -1033,7 +1032,6 @@ class TtcSessionControllerImplSpeakerVolumeTest
     monitor_->SetState(state);
   }
 
-  base::test::ScopedFeatureList feature_list_;
   // What the monitor reports when a session creates it.
   std::optional<OutputVolumeState> initial_state_ = kAudible;
   // Whether the platform can read the volume, i.e. `Create()` returns one.
