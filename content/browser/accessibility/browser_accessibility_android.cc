@@ -2479,7 +2479,11 @@ void BrowserAccessibilityAndroid::GetWordBoundaries(
   }
 
   std::u16string text = GetTextContentUTF16();
-  if (text.empty() || concatenated_text == text) {
+  if (text.empty()) {
+    return;
+  }
+
+  if (concatenated_text == text) {
     // Great - this node is just the concatenation of its children, so
     // we can get the word boundaries recursively.
     for (auto it = InternalChildrenBegin(); it != InternalChildrenEnd(); ++it) {
@@ -2498,8 +2502,8 @@ void BrowserAccessibilityAndroid::GetWordBoundaries(
     }
     while (iter.Advance()) {
       if (iter.IsWord()) {
-        word_starts->push_back(iter.prev());
-        word_ends->push_back(iter.pos());
+        word_starts->push_back(offset + iter.prev());
+        word_ends->push_back(offset + iter.pos());
       }
     }
   }
