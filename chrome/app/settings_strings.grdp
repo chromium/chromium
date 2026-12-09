@@ -4218,6 +4218,12 @@
   <message name="IDS_SETTINGS_AGENTS_SETTING_SUBLABEL" translateable="false" desc="Sublabel for the Agents settings entry.">
     Manage permissions for AI agents
   </message>
+  <message name="IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_LABEL" translateable="false" desc="Label for the toggle that auto-approves agent permission requests.">
+    Auto-approve agent permissions
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_SUBLABEL" translateable="false" desc="Sublabel for the toggle that auto-approves agent permission requests.">
+    Allow agents to perform tasks without asking for permission each time
+  </message>
 
   <!-- Dictation Settings Page -->
   <!-- TODO(b/510738735): Make these translatable when finalized. -->

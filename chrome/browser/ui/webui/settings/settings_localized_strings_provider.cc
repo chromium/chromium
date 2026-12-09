@@ -444,6 +444,10 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
       // Agents settings.
       {"agentsSettingLabel", IDS_SETTINGS_AGENTS_SETTING_LABEL},
       {"agentsSettingSublabel", IDS_SETTINGS_AGENTS_SETTING_SUBLABEL},
+      {"agentsAutoApprovePermissionsLabel",
+       IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_LABEL},
+      {"agentsAutoApprovePermissionsSublabel",
+       IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_SUBLABEL},
 
       // Skills settings.
       {"skillsGalleryHeader", IDS_SETTINGS_SKILLS_GALLERY_HEADER},

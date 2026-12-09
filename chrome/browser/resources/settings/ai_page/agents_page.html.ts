@@ -10,6 +10,12 @@ export function getHtml(this: SettingsAgentsPageElement) {
   return html`<!--_html_template_start_-->
 <settings-subpage page-title="$i18n{agentsSettingLabel}"
     route-path="${this.routePath}">
+  <settings-toggle-button id="autoApprovePermissionsToggle"
+      .checked="${this.autoApprovePermissions_}"
+      label="$i18n{agentsAutoApprovePermissionsLabel}"
+      sub-label="$i18n{agentsAutoApprovePermissionsSublabel}"
+      @change="${this.onAutoApprovePermissionsChange_}">
+  </settings-toggle-button>
 </settings-subpage>
 <!--_html_template_end_-->`;
 }
