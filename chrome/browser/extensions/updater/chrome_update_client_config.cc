@@ -422,4 +422,8 @@ bool ChromeUpdateClientConfig::IsConnectionMetered() const {
   return impl_.IsConnectionMetered();
 }
 
+bool ChromeUpdateClientConfig::IsVisiblePageLoading() const {
+  return false;
+}
+
 }  // namespace extensions

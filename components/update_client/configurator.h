@@ -161,6 +161,10 @@ class Configurator : public base::RefCountedThreadSafe<Configurator> {
 
   virtual bool IsConnectionMetered() const = 0;
 
+  // Returns true if a visible or focused page is loading. Returns false if no
+  // such page is loading or if the embedder can't detect page loads.
+  virtual bool IsVisiblePageLoading() const = 0;
+
  protected:
   friend class base::RefCountedThreadSafe<Configurator>;
 

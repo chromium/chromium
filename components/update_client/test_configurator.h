@@ -122,6 +122,7 @@ class TestConfigurator : public Configurator {
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
   void SetOnDemandTime(base::TimeDelta seconds);
   void SetInitialDelay(base::TimeDelta seconds);
@@ -135,6 +136,7 @@ class TestConfigurator : public Configurator {
   void SetIsMachineExternallyManaged(
       std::optional<bool> is_machine_externally_managed);
   void SetIsNetworkConnectionMetered(bool is_network_connection_metered);
+  void SetIsVisiblePageLoading(bool is_visible_page_loading);
   void SetUpdaterStateProvider(UpdaterStateProvider update_state_provider);
   void SetProdId(const std::string& prod_id);
   network::TestURLLoaderFactory* test_url_loader_factory() {
@@ -166,6 +168,7 @@ class TestConfigurator : public Configurator {
   UpdaterStateProvider updater_state_provider_;
   std::optional<bool> is_machine_externally_managed_;
   bool is_network_connection_metered_;
+  bool is_visible_page_loading_ = false;
   base::ScopedTempDir crx_cache_root_temp_dir_;
   scoped_refptr<CrxCache> crx_cache_;
   std::string prod_id_ = "fake_prodid";

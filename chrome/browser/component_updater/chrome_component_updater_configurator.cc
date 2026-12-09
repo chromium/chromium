@@ -47,6 +47,12 @@
 #include "content/public/browser/browser_thread.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include <atomic>
+
+#include "components/performance_manager/scenario_api/performance_scenarios.h"  // nogncheck
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "base/enterprise_util.h"
 #include "chrome/installer/util/google_update_settings.h"
@@ -100,6 +106,7 @@ class ChromeConfigurator : public update_client::Configurator {
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
  private:
   friend class base::RefCountedThreadSafe<ChromeConfigurator>;
@@ -335,6 +342,25 @@ std::vector<std::string> ChromeConfigurator::GetRequiredComponents() const {
 bool ChromeConfigurator::IsConnectionMetered() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return configurator_impl_.IsConnectionMetered();
+}
+
+bool ChromeConfigurator::IsVisiblePageLoading() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+#if BUILDFLAG(IS_ANDROID)
+  // `LoadingScenario` stays set while a loaded page is still busy
+  // (`PageNode::LoadingState::kLoadedBusy`), so this can return true for up
+  // to a minute after a page finishes loading.
+  const performance_scenarios::LoadingScenario scenario =
+      performance_scenarios::GetLoadingScenario(
+          performance_scenarios::ScenarioScope::kGlobal)
+          ->load(std::memory_order_relaxed);
+  return scenario ==
+             performance_scenarios::LoadingScenario::kFocusedPageLoading ||
+         scenario ==
+             performance_scenarios::LoadingScenario::kVisiblePageLoading;
+#else
+  return false;
+#endif
 }
 
 }  // namespace

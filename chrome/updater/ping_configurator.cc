@@ -80,6 +80,7 @@ class PingConfigurator : public update_client::Configurator {
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
  private:
   friend class base::RefCountedThreadSafe<PingConfigurator>;
@@ -258,6 +259,11 @@ std::vector<std::string> PingConfigurator::GetRequiredComponents() const {
 #endif
 
 bool PingConfigurator::IsConnectionMetered() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  NOTREACHED();
+}
+
+bool PingConfigurator::IsVisiblePageLoading() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   NOTREACHED();
 }

@@ -96,6 +96,7 @@ class Configurator : public update_client::Configurator {
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
   scoped_refptr<PersistedData> GetUpdaterPersistedData() const;
   scoped_refptr<UpdaterEventLogger> GetEventLogger() const;

@@ -247,6 +247,16 @@ bool TestConfigurator::IsConnectionMetered() const {
   return is_network_connection_metered_;
 }
 
+bool TestConfigurator::IsVisiblePageLoading() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return is_visible_page_loading_;
+}
+
+void TestConfigurator::SetIsVisiblePageLoading(bool is_visible_page_loading) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_visible_page_loading_ = is_visible_page_loading;
+}
+
 void TestConfigurator::SetOnDemandTime(base::TimeDelta time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ondemand_time_ = time;

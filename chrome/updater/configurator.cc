@@ -319,4 +319,9 @@ bool Configurator::IsConnectionMetered() const {
   return false;
 }
 
+bool Configurator::IsVisiblePageLoading() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return false;
+}
+
 }  // namespace updater

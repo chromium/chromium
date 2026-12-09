@@ -87,6 +87,7 @@ class ActivityReporterConfigurator final : public update_client::Configurator {
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
  private:
   friend class base::RefCountedThreadSafe<ActivityReporterConfigurator>;

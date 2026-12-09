@@ -12,6 +12,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/component_updater/component_updater_command_line_config_policy.h"
 #include "components/component_updater/component_updater_switches.h"
 #include "components/component_updater/component_updater_url_constants.h"
@@ -22,6 +23,11 @@
 #include "components/update_client/update_query_params.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "components/performance_manager/scenario_api/performance_scenario_test_support.h"  // nogncheck
+#include "components/performance_manager/scenario_api/performance_scenarios.h"  // nogncheck
+#endif
 
 namespace component_updater {
 
@@ -157,5 +163,48 @@ TEST_F(ChromeComponentUpdaterConfiguratorTest, TestProdId) {
                    update_client::UpdateQueryParams::ProdId::CHROME),
                config->GetProdId().c_str());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ChromeComponentUpdaterConfiguratorTest,
+       IsVisiblePageLoadingMatchesGlobalLoadingScenario) {
+  base::CommandLine cmdline(*base::CommandLine::ForCurrentProcess());
+  const auto config(
+      MakeChromeComponentUpdaterConfigurator(&cmdline, pref_service()));
+  EXPECT_FALSE(config->IsVisiblePageLoading());
+
+  auto scenario_helper =
+      performance_scenarios::PerformanceScenarioTestHelper::Create();
+  ASSERT_TRUE(scenario_helper);
+
+  scenario_helper->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  EXPECT_FALSE(config->IsVisiblePageLoading());
+
+  scenario_helper->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kBackgroundPageLoading);
+  EXPECT_FALSE(config->IsVisiblePageLoading());
+
+  scenario_helper->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kVisiblePageLoading);
+  EXPECT_TRUE(config->IsVisiblePageLoading());
+
+  scenario_helper->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  EXPECT_TRUE(config->IsVisiblePageLoading());
+}
+#else
+TEST_F(ChromeComponentUpdaterConfiguratorTest,
+       IsVisiblePageLoadingReturnsFalseOffAndroid) {
+  base::CommandLine cmdline(*base::CommandLine::ForCurrentProcess());
+  const auto config(
+      MakeChromeComponentUpdaterConfigurator(&cmdline, pref_service()));
+
+  EXPECT_FALSE(config->IsVisiblePageLoading());
+}
+#endif
 
 }  // namespace component_updater

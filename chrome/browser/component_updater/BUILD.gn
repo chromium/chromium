@@ -216,6 +216,10 @@ source_set("impl") {
     }
   }
 
+  if (is_android) {
+    deps += [ "//components/performance_manager/scenario_api" ]
+  }
+
   if (!is_android) {
     sources += [
       "autofill_custom_form_control_scripts_component_installer.cc",
@@ -394,6 +398,13 @@ source_set("unit_tests") {
         "//components/search",
       ]
     }
+  }
+
+  if (is_android) {
+    deps += [
+      "//components/performance_manager/scenario_api",
+      "//components/performance_manager/scenario_api:test_support",
+    ]
   }
 
   if (!is_android) {

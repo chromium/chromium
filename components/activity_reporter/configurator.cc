@@ -282,4 +282,9 @@ bool ActivityReporterConfigurator::IsConnectionMetered() const {
   return false;
 }
 
+bool ActivityReporterConfigurator::IsVisiblePageLoading() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return false;
+}
+
 }  // namespace activity_reporter

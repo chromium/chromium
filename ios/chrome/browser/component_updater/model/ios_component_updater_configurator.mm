@@ -77,6 +77,7 @@ class IOSConfigurator : public update_client::Configurator {
   scoped_refptr<update_client::CrxCache> GetCrxCache() const override;
   std::optional<base::FilePath> GetDownloadCacheRoot() const override;
   bool IsConnectionMetered() const override;
+  bool IsVisiblePageLoading() const override;
 
  private:
   friend class base::RefCountedThreadSafe<IOSConfigurator>;
@@ -255,6 +256,10 @@ std::optional<base::FilePath> IOSConfigurator::GetDownloadCacheRoot() const {
 
 bool IOSConfigurator::IsConnectionMetered() const {
   return configurator_impl_.IsConnectionMetered();
+}
+
+bool IOSConfigurator::IsVisiblePageLoading() const {
+  return false;
 }
 
 }  // namespace
