@@ -4527,7 +4527,8 @@ error::Error GLES2DecoderPassthroughImpl::DoCopyTextureCHROMIUM(
     GLboolean unpack_flip_y,
     GLboolean unpack_premultiply_alpha,
     GLboolean unpack_unmultiply_alpha) {
-  if (!CheckSharedImageTextureReadAccess(source_id, "glCopyTextureCHROMIUM")) {
+  if (!CheckSharedImageTextureReadAccess(source_id, "glCopyTextureCHROMIUM") ||
+      !CheckSharedImageTextureWriteUsage(dest_id, "glCopyTextureCHROMIUM")) {
     return error::kNoError;
   }
   gl::ScopedEnableTextureRectangleInShaderCompiler enable(
@@ -4559,7 +4560,8 @@ error::Error GLES2DecoderPassthroughImpl::DoCopySubTextureCHROMIUM(
     GLboolean unpack_premultiply_alpha,
     GLboolean unpack_unmultiply_alpha) {
   if (!CheckSharedImageTextureReadAccess(source_id,
-                                         "glCopySubTextureCHROMIUM")) {
+                                         "glCopySubTextureCHROMIUM") ||
+      !CheckSharedImageTextureWriteUsage(dest_id, "glCopySubTextureCHROMIUM")) {
     return error::kNoError;
   }
   gl::ScopedEnableTextureRectangleInShaderCompiler enable(
@@ -5074,6 +5076,13 @@ GLES2DecoderPassthroughImpl::DoFramebufferTexturePixelLocalStorageANGLE(
     GLbitfield usage) {
   if (IsEmulatedFramebufferBound(GL_DRAW_FRAMEBUFFER)) {
     InsertError(GL_INVALID_OPERATION, kPLSDefaultFramebufferBound);
+    return error::kNoError;
+  }
+  if (backingtexture != 0 &&
+      resources_->texture_shared_image_map.contains(backingtexture)) {
+    InsertError(GL_INVALID_OPERATION,
+                "glFramebufferTexturePixelLocalStorageANGLE: shared image "
+                "textures cannot be bound to pixel local storage");
     return error::kNoError;
   }
   api()->glFramebufferTexturePixelLocalStorageANGLEFn(

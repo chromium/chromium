@@ -6,9 +6,11 @@
 
 #include <vector>
 
+#include "base/debug/dump_without_crashing.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "gpu/command_buffer/service/texture_manager.h"
+#include "gpu/vulkan/vulkan_image.h"
 #include "gpu/vulkan/vulkan_util.h"
 #include "ui/gl/gl_bindings.h"
 
@@ -104,6 +106,19 @@ bool ExternalVkImageGLRepresentationShared::BeginAccess(GLenum mode) {
          mode == GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM);
   const bool readonly =
       (mode != GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM);
+
+  if (!readonly) {
+    if (!backing_impl()->usage().Has(SHARED_IMAGE_USAGE_GLES2_WRITE) ||
+        !(backing_impl()->image()->usage() &
+          VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+      DLOG(ERROR) << "BeginAccess called with READWRITE mode on an "
+                     "ExternalVkImageBacking without GLES2_WRITE or color "
+                     "attachment usage.";
+      // TODO(crbug.com/586662561): Use DwC to see if any real world usecases
+      // trigger this violation before permanently restricting it.
+      base::debug::DumpWithoutCrashing();
+    }
+  }
 
   DCHECK(begin_access_semaphores_.empty());
   if (!backing_impl()->BeginAccess(readonly, &begin_access_semaphores_,

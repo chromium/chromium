@@ -5,6 +5,7 @@
 #include "gpu/command_buffer/service/shared_image/external_vk_image_backing_factory.h"
 
 #include "base/check.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -284,6 +285,32 @@ bool ExternalVkImageBackingFactory::IsSupported(
     base::span<const uint8_t> pixel_data) {
   if (!IsFormatSupported(format, gmb_type, usage)) {
     return false;
+  }
+
+  if (!format.PrefersExternalSampler()) {
+    constexpr SharedImageUsageSet kUsagesNeedingColorAttachment =
+        SHARED_IMAGE_USAGE_GLES2_WRITE | SHARED_IMAGE_USAGE_RASTER_WRITE |
+        SHARED_IMAGE_USAGE_DISPLAY_WRITE | SHARED_IMAGE_USAGE_WEBGPU_WRITE;
+    if (usage.HasAny(kUsagesNeedingColorAttachment)) {
+      if (format.is_single_plane() && !HasVkFormat(format)) {
+        // TODO(crbug.com/586662561): Use DwC to see if any real world usecases
+        // trigger this violation before permanently restricting it.
+        base::debug::DumpWithoutCrashing();
+      } else {
+        for (int plane = 0; plane < format.NumberOfPlanes(); ++plane) {
+          VkFormat vk_format = ToVkFormat(format, plane);
+          auto it = image_usage_cache_.find(vk_format);
+          if (it == image_usage_cache_.end() ||
+              !(it->second & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+            // TODO(crbug.com/586662561): Use DwC to see if any real world
+            // usecases trigger this violation before permanently restricting
+            // it.
+            base::debug::DumpWithoutCrashing();
+            break;
+          }
+        }
+      }
+    }
   }
 
   if (gmb_type == gfx::EMPTY_BUFFER &&

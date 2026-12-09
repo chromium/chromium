@@ -11,6 +11,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -23,6 +24,7 @@
 #include "gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.h"
 #include "gpu/command_buffer/service/shared_image/external_vk_image_skia_representation.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_test_base.h"
@@ -31,6 +33,8 @@
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_test_config.h"
 #include "gpu/vulkan/init/vulkan_factory.h"
+#include "gpu/vulkan/vulkan_command_pool.h"
+#include "gpu/vulkan/vulkan_fence_helper.h"
 #include "gpu/vulkan/vulkan_function_pointers.h"
 #include "gpu/vulkan/vulkan_image.h"
 #include "gpu/vulkan/vulkan_implementation.h"
@@ -1091,6 +1095,64 @@ TEST_F(ExternalVkImageBackingFactoryTest, InteropRejectsFormatWithoutGLImport) {
       GrContextType::kGL, /*pixel_data=*/{}));
 }
 #endif  // BUILDFLAG(USE_WEBGPU_ON_VULKAN_VIA_GL_INTEROP)
+
+TEST_F(ExternalVkImageBackingFactoryTest,
+       WriteUsageWithoutColorAttachmentSupportTriggersDwC) {
+  static int dump_count = 0;
+  dump_count = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction([] { ++dump_count; });
+  base::ScopedClosureRunner reset_dwc(base::BindOnce(
+      [] { base::debug::SetDumpWithoutCrashingFunction(nullptr); }));
+
+  const gfx::Size size(16, 16);
+  const auto color_space = gfx::ColorSpace::CreateSRGB();
+
+  // Verify ExternalVkImageBacking::Create allows read-only usage when the
+  // format's cached Vulkan usage flags lack
+  // VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT.
+  base::flat_map<VkFormat, VkImageUsageFlags> no_color_attachment_cache;
+  no_color_attachment_cache[VK_FORMAT_R8G8B8A8_UNORM] =
+      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+      VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+  auto command_pool = context_state_->vk_context_provider()
+                          ->GetDeviceQueue()
+                          ->CreateCommandPool();
+  ASSERT_TRUE(command_pool);
+
+  auto read_backing = ExternalVkImageBacking::Create(
+      context_state_, /*enable_webgpu_on_vk_via_gl_interop=*/false,
+      command_pool.get(), Mailbox::Generate(),
+      {viz::SinglePlaneFormat::kRGBA_8888, size, color_space,
+       kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
+       SHARED_IMAGE_USAGE_GLES2_READ, "TestNoColorAttachmentRead"},
+      no_color_attachment_cache, /*pixel_data=*/{});
+  ASSERT_TRUE(read_backing);
+  EXPECT_EQ(
+      read_backing->image()->usage() & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0u);
+  EXPECT_EQ(dump_count, 0);
+  read_backing.reset();
+
+  // Verify ExternalVkImageBacking::Create triggers DwC for GLES2_WRITE when
+  // cached Vulkan usage flags lack VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT.
+  auto write_backing = ExternalVkImageBacking::Create(
+      context_state_, /*enable_webgpu_on_vk_via_gl_interop=*/false,
+      command_pool.get(), Mailbox::Generate(),
+      {viz::SinglePlaneFormat::kRGBA_8888, size, color_space,
+       kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
+       SHARED_IMAGE_USAGE_GLES2_WRITE, "TestNoColorAttachmentWrite"},
+      no_color_attachment_cache, /*pixel_data=*/{});
+  // TODO(crbug.com/586662561): Add a failure check here once we restrict the
+  // usage permanently.
+  EXPECT_EQ(dump_count, 1);
+  write_backing.reset();
+
+  context_state_->vk_context_provider()
+      ->GetDeviceQueue()
+      ->GetFenceHelper()
+      ->EnqueueVulkanObjectCleanupForSubmittedWork(std::move(command_pool));
+}
 
 }  // anonymous namespace
 }  // namespace gpu

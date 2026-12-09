@@ -862,6 +862,12 @@ void PassthroughResources::SharedImageData::EnsureClear(
     return;
   }
 
+  if (!representation_->usage().Has(SHARED_IMAGE_USAGE_GLES2_WRITE)) {
+    // TODO(crbug.com/586662561): Use DwC to see if any real world usecases
+    // trigger this violation before permanently restricting it.
+    base::debug::DumpWithoutCrashing();
+  }
+
   bool all_layers_cleared = true;
   {
     // Allow uncleared access as we're going to clear the image.
@@ -3321,23 +3327,58 @@ bool GLES2DecoderPassthroughImpl::CheckSharedImageAttachment(
     GLenum attachment,
     GLuint texture_client_id,
     const char* function_name) {
-  // Invalid attachment points are left for GL to reject.
-  const bool is_depth_or_stencil = attachment == GL_DEPTH_ATTACHMENT ||
-                                   attachment == GL_STENCIL_ATTACHMENT ||
-                                   attachment == GL_DEPTH_STENCIL_ATTACHMENT;
-  if (!is_depth_or_stencil || texture_client_id == 0 ||
-      !base::FeatureList::IsEnabled(
-          kRestrictSharedImageAttachmentsToColorAttachments)) {
+  if (texture_client_id == 0) {
     return true;
   }
   // Every import of a shared image has its own entry, so checking the client
   // id also covers aliased imports.
-  if (resources_->texture_shared_image_map.contains(texture_client_id)) {
-    InsertError(GL_INVALID_OPERATION,
-                base::StrCat({function_name,
-                              ": shared image textures can only be attached to "
-                              "color attachments"}));
-    return false;
+  auto it = resources_->texture_shared_image_map.find(texture_client_id);
+  if (it == resources_->texture_shared_image_map.end()) {
+    return true;
+  }
+
+  // Invalid attachment points are left for GL to reject.
+  const bool is_depth_or_stencil = attachment == GL_DEPTH_ATTACHMENT ||
+                                   attachment == GL_STENCIL_ATTACHMENT ||
+                                   attachment == GL_DEPTH_STENCIL_ATTACHMENT;
+  if (is_depth_or_stencil) {
+    if (base::FeatureList::IsEnabled(
+            kRestrictSharedImageAttachmentsToColorAttachments)) {
+      InsertError(GL_INVALID_OPERATION,
+                  base::StrCat({function_name,
+                                ": shared image textures can only be attached "
+                                "to color attachments"}));
+      return false;
+    }
+    return true;
+  }
+
+  const bool is_color =
+      attachment >= GL_COLOR_ATTACHMENT0 && attachment <= GL_COLOR_ATTACHMENT31;
+  if (is_color && !it->second.representation()->usage().Has(
+                      SHARED_IMAGE_USAGE_GLES2_WRITE)) {
+    // TODO(crbug.com/586662561): Use DwC to see if any real world usecases
+    // trigger this violation before permanently restricting it.
+    base::debug::DumpWithoutCrashing();
+  }
+  return true;
+}
+
+bool GLES2DecoderPassthroughImpl::CheckSharedImageTextureWriteUsage(
+    GLuint texture_client_id,
+    const char* function_name) {
+  if (texture_client_id == 0) {
+    return true;
+  }
+  auto it = resources_->texture_shared_image_map.find(texture_client_id);
+  if (it == resources_->texture_shared_image_map.end()) {
+    return true;
+  }
+  if (!it->second.representation()->usage().Has(
+          SHARED_IMAGE_USAGE_GLES2_WRITE)) {
+    // TODO(crbug.com/586662561): Use DwC to see if any real world usecases
+    // trigger this violation before permanently restricting it.
+    base::debug::DumpWithoutCrashing();
   }
   return true;
 }
