@@ -1212,12 +1212,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksToolbarThemeBrowserTest,
 }
 #endif
 
-// TODO(crbug.com/565086795): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Utils DISABLED_Utils
-#else
-#define MAYBE_Utils Utils
-#endif
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, ClipPath) {
   RunTest("contextual_tasks/utils/clip_path_test.js", "mocha.run();");
 }
@@ -1226,6 +1220,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, WindowManager) {
   RunTest("contextual_tasks/window_manager_test.js", "mocha.run();");
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Utils) {
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, Utils) {
   RunTest("contextual_tasks/utils_test.js", "mocha.run();");
 }
