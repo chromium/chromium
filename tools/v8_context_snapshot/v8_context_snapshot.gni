@@ -33,12 +33,16 @@ declare_args() {
   # TODO(crbug.com/40539769): Enable the feature on more environments.
   # Disable in mac, win and linux cross builds from a different host OS since
   # building Blink twice is slow (and the host toolchain targets the host OS).
+  # Check target_os rather than is_* (which checks current_os) so
+  # v8_snapshot_toolchain matches the target's setting in cross builds.
   use_v8_context_snapshot =
       include_both_v8_snapshots ||
-      (!is_chromeos && !is_android && !is_castos && !is_fuchsia &&
+      (target_os != "chromeos" && target_os != "android" && !is_castos &&
+       target_os != "fuchsia" &&
        !(host_toolchain == default_toolchain && is_msan) &&
-       !(is_win && host_os != "win") && !(is_mac && host_os != "mac") &&
-       !(is_linux && host_os != "linux"))
+       !(target_os == "win" && host_os != "win") &&
+       !(target_os == "mac" && host_os != "mac") &&
+       !(target_os == "linux" && host_os != "linux"))
 }
 
 # Apply the secondary abi overrides. Must occur outside of declare_args in
