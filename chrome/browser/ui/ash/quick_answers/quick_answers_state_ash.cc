@@ -249,7 +249,9 @@ void QuickAnswersStateAsh::OnApplicationLocaleReady() {
   std::optional<base::i18n::LanguageTag> matched =
       locale_tag ? ui_l10n::GetPlatformLanguageMatcher().Match(*locale_tag)
                  : std::nullopt;
-  CHECK(matched, base::NotFatalUntil::M162);
+  // TODO(crbug.com/587867540): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(matched);
 
   if (matched && resolved_application_locale_ == matched->tag_string()) {
     return;
