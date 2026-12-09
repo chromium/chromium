@@ -65,6 +65,8 @@ class WaylandToplevelWindow : public WaylandWindow,
   void SetActiveBubble(WaylandBubble* bubble);
   bool IsInBubbleAncestry(const WaylandWindow* window) const;
 
+  bool use_unadjusted_movement() const { return use_unadjusted_movement_; }
+
   // WaylandWindow overrides:
   void SetBoundsInDIP(const gfx::Rect& bounds_dip) override;
   void UpdateWindowScale(bool update_bounds) override;
@@ -160,6 +162,7 @@ class WaylandToplevelWindow : public WaylandWindow,
       bool allow_system_drag) override;
   bool SupportsPointerLock() override;
   void LockPointer(bool enabled) override;
+  void SetUseUnadjustedMovement(bool enabled) override;
   void SetAppmenu(const std::string& service_name,
                   const std::string& object_path) override;
   void UnsetAppmenu() override;
@@ -411,6 +414,9 @@ class WaylandToplevelWindow : public WaylandWindow,
 
   // Current modal status.
   bool system_modal_ = false;
+
+  // Whether this window requested unadjusted relative pointer movement.
+  bool use_unadjusted_movement_ = false;
 
   // The desk index for the window.
   // If |workspace_| is -1, window is visible on all workspaces.

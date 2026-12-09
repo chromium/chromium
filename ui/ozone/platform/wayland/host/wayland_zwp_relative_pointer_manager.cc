@@ -62,6 +62,9 @@ WaylandZwpRelativePointerManager::WaylandZwpRelativePointerManager(
 WaylandZwpRelativePointerManager::~WaylandZwpRelativePointerManager() = default;
 
 void WaylandZwpRelativePointerManager::EnableRelativePointer() {
+  if (!connection_->seat() || !connection_->seat()->pointer()) {
+    return;
+  }
   relative_pointer_.reset(zwp_relative_pointer_manager_v1_get_relative_pointer(
       obj_.get(), connection_->seat()->pointer()->wl_object()));
 
@@ -98,7 +101,7 @@ void WaylandZwpRelativePointerManager::OnRelativeMotion(
       static_cast<float>(wl_fixed_to_double(dy_unaccel))};
 
   self->delegate_->OnRelativePointerMotion(
-      delta, wl::EventMillisecondsToTimeTicks(utime_lo));
+      delta, delta_unaccel, wl::EventMillisecondsToTimeTicks(utime_lo));
 }
 
 }  // namespace ui

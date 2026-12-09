@@ -5,6 +5,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_event_source.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -44,6 +45,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_cursor_position.h"
 #include "ui/ozone/platform/wayland/host/wayland_keyboard.h"
 #include "ui/ozone/platform/wayland/host/wayland_tablet_tool.h"
+#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_drag_controller.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
@@ -461,6 +463,16 @@ void WaylandEventSource::OnPointerMotionEvent(
     base::TimeTicks timestamp,
     wl::EventDispatchPolicy dispatch_policy,
     bool is_synthesized) {
+  DispatchPointerMotionEvent(location, timestamp, dispatch_policy,
+                             is_synthesized, std::nullopt);
+}
+
+void WaylandEventSource::DispatchPointerMotionEvent(
+    const gfx::PointF& location,
+    base::TimeTicks timestamp,
+    wl::EventDispatchPolicy dispatch_policy,
+    bool is_synthesized,
+    std::optional<gfx::Vector2dF> unadjusted_movement) {
   pointer_location_ = location;
 
   // Non-synthesized motion events deliberately exclude `tablet_tool_buttons_`.
@@ -478,6 +490,9 @@ void WaylandEventSource::OnPointerMotionEvent(
   }
   MouseEvent event(EventType::kMouseMoved, pointer_location_, pointer_location_,
                    timestamp, flags, 0);
+  if (unadjusted_movement) {
+    MouseEvent::DispatcherApi(&event).set_movement(*unadjusted_movement);
+  }
   auto* target = window_manager_->GetCurrentPointerFocusedWindow();
 
   // A window may be deleted when the event arrived from the server.
@@ -1063,15 +1078,43 @@ void WaylandEventSource::SetRelativePointerMotionEnabled(bool enabled) {
   } else {
     relative_pointer_location_.reset();
   }
+  unadjusted_movement_widget_ = gfx::kNullAcceleratedWidget;
+  unadjusted_movement_remainder_ = gfx::Vector2dF();
 }
 
-void WaylandEventSource::OnRelativePointerMotion(const gfx::Vector2dF& delta,
-                                                 base::TimeTicks timestamp) {
+void WaylandEventSource::OnRelativePointerMotion(
+    const gfx::Vector2dF& delta,
+    const gfx::Vector2dF& delta_unaccel,
+    base::TimeTicks timestamp) {
   CHECK(relative_pointer_location_.has_value(), base::NotFatalUntil::M163);
+  auto* target = window_manager_->GetCurrentPointerFocusedWindow();
+  auto* toplevel =
+      target ? target->GetRootParentWindow()->AsWaylandToplevelWindow()
+             : nullptr;
+  if (toplevel && toplevel->use_unadjusted_movement()) {
+    if (unadjusted_movement_widget_ != toplevel->GetWidget()) {
+      unadjusted_movement_widget_ = toplevel->GetWidget();
+      unadjusted_movement_remainder_ = gfx::Vector2dF();
+    }
+    unadjusted_movement_remainder_ += delta_unaccel;
+    const float dx = std::trunc(unadjusted_movement_remainder_.x());
+    const float dy = std::trunc(unadjusted_movement_remainder_.y());
+    unadjusted_movement_remainder_.Subtract({dx, dy});
+    if (dx == 0.0f && dy == 0.0f) {
+      return;
+    }
+    DispatchPointerMotionEvent(*relative_pointer_location_, timestamp,
+                               wl::EventDispatchPolicy::kImmediate,
+                               /*is_synthesized=*/false,
+                               gfx::Vector2dF(dx, dy));
+    return;
+  }
+  unadjusted_movement_widget_ = gfx::kNullAcceleratedWidget;
+  unadjusted_movement_remainder_ = gfx::Vector2dF();
   relative_pointer_location_ = *relative_pointer_location_ + delta;
   OnPointerMotionEvent(*relative_pointer_location_, timestamp,
                        wl::EventDispatchPolicy::kImmediate,
-                       /*is_sythesized=*/false);
+                       /*is_synthesized=*/false);
 }
 
 bool WaylandEventSource::IsPointerButtonPressed(EventFlags button) const {
@@ -1139,6 +1182,10 @@ void WaylandEventSource::OnWindowRemoved(WaylandWindow* window) {
   if (window->GetWidget() == last_mouse_click_widget_) {
     last_mouse_click_widget_ = gfx::kNullAcceleratedWidget;
     last_mouse_click_event_.reset();
+  }
+  if (window->GetWidget() == unadjusted_movement_widget_) {
+    unadjusted_movement_widget_ = gfx::kNullAcceleratedWidget;
+    unadjusted_movement_remainder_ = gfx::Vector2dF();
   }
 
   // A window can be `swallowed` by another window during tab-dragging, which

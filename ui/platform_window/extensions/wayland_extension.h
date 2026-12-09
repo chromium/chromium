@@ -63,6 +63,10 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) WaylandToplevelExtension {
   virtual bool SupportsPointerLock() = 0;
   virtual void LockPointer(bool enabled) = 0;
 
+  // Enables or disables unadjusted (unaccelerated) relative pointer movement.
+  // Should only be called when `SupportsPointerLock()` returns true.
+  virtual void SetUseUnadjustedMovement(bool enabled) = 0;
+
   // Associates a dbus appmenu that has the specified service name and the
   // object path with this toplevel. The dbus appmenu implements the
   // com.canonical.dbusmenu interface.

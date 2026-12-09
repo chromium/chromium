@@ -20,6 +20,7 @@
 #include "ui/aura/env.h"
 #include "ui/aura/env_input_state_controller.h"
 #include "ui/aura/null_window_targeter.h"
+#include "ui/aura/scoped_enable_unadjusted_mouse_events.h"
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_delegate.h"
@@ -93,6 +94,26 @@ class SwapWithNewSizeObserverHelper : public ui::CompositorObserver {
   base::ScopedObservation<ui::Compositor, ui::CompositorObserver>
       compositor_observation_{this};
   const HelperCallback callback_;
+};
+
+class ScopedEnableUnadjustedMouseEventsWayland
+    : public aura::ScopedEnableUnadjustedMouseEvents {
+ public:
+  explicit ScopedEnableUnadjustedMouseEventsWayland(
+      base::OnceClosure on_destroy)
+      : on_destroy_(std::move(on_destroy)) {}
+
+  ScopedEnableUnadjustedMouseEventsWayland(
+      const ScopedEnableUnadjustedMouseEventsWayland&) = delete;
+  ScopedEnableUnadjustedMouseEventsWayland& operator=(
+      const ScopedEnableUnadjustedMouseEventsWayland&) = delete;
+
+  ~ScopedEnableUnadjustedMouseEventsWayland() override {
+    std::move(on_destroy_).Run();
+  }
+
+ private:
+  base::OnceClosure on_destroy_;
 };
 
 }  // namespace
@@ -630,7 +651,35 @@ void DesktopWindowTreeHostLinux::AddAdditionalInitProperties(
       linux_ui_theme && linux_ui_theme->PreferDarkTheme();
 }
 
+std::unique_ptr<aura::ScopedEnableUnadjustedMouseEvents>
+DesktopWindowTreeHostLinux::RequestUnadjustedMovement() {
+  if (!SupportsMouseLock()) {
+    return nullptr;
+  }
+  if (++unadjusted_movement_counter_ == 1) {
+    auto* wayland_extension =
+        ui::GetWaylandToplevelExtension(*platform_window());
+    wayland_extension->SetUseUnadjustedMovement(true);
+  }
+  return std::make_unique<ScopedEnableUnadjustedMouseEventsWayland>(
+      base::BindOnce(&DesktopWindowTreeHostLinux::DisableUnadjustedMovement,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void DesktopWindowTreeHostLinux::DisableUnadjustedMovement() {
+  CHECK_GT(unadjusted_movement_counter_, 0u);
+  if (--unadjusted_movement_counter_ == 0 && platform_window()) {
+    if (auto* wayland_extension =
+            ui::GetWaylandToplevelExtension(*platform_window())) {
+      wayland_extension->SetUseUnadjustedMovement(false);
+    }
+  }
+}
+
 bool DesktopWindowTreeHostLinux::SupportsMouseLock() {
+  if (!platform_window()) {
+    return false;
+  }
   auto* wayland_extension = ui::GetWaylandToplevelExtension(*platform_window());
   if (!wayland_extension) {
     return false;
@@ -652,9 +701,11 @@ void DesktopWindowTreeHostLinux::LockMouse(aura::Window* window) {
 void DesktopWindowTreeHostLinux::UnlockMouse(aura::Window* window) {
   DesktopWindowTreeHostPlatform::UnlockMouse(window);
 
-  if (SupportsMouseLock()) {
-    auto* wayland_extension =
-        ui::GetWaylandToplevelExtension(*platform_window());
+  if (!platform_window()) {
+    return;
+  }
+  if (auto* wayland_extension =
+          ui::GetWaylandToplevelExtension(*platform_window())) {
     wayland_extension->LockPointer(false /*enabled*/);
   }
 }

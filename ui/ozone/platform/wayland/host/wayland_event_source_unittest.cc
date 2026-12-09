@@ -19,6 +19,7 @@
 #include "ui/ozone/platform/wayland/test/test_touch.h"
 #include "ui/ozone/platform/wayland/test/wayland_test.h"
 #include "ui/ozone/test/mock_platform_window_delegate.h"
+#include "ui/platform_window/extensions/wayland_extension.h"
 
 using ::testing::_;
 using ::testing::Values;
@@ -948,5 +949,168 @@ INSTANTIATE_TEST_SUITE_P(
                      .dispatch_touch_events_on_frame_event = false},
         FeatureState{.dispatch_mouse_events_on_frame_event = true,
                      .dispatch_touch_events_on_frame_event = true}));
+
+class WaylandEventSourcePointerLockTest : public WaylandTestSimple {
+ public:
+  WaylandEventSourcePointerLockTest()
+      : WaylandTestSimple(wl::ServerConfig{.supports_pointer_lock = true}) {}
+};
+
+TEST_F(WaylandEventSourcePointerLockTest, UnadjustedRelativePointerMotion) {
+  auto* wayland_extension = GetWaylandToplevelExtension(*window_);
+  ASSERT_TRUE(wayland_extension);
+  EXPECT_FALSE(wayland_extension->SupportsPointerLock());
+
+  window_->SetLatchImmediately(true);
+  PostToServerAndWait([surface_id = window_->root_surface()->get_surface_id()](
+                          wl::TestWaylandServerThread* server) {
+    wl_seat_send_capabilities(server->seat()->resource(),
+                              WL_SEAT_CAPABILITY_POINTER);
+    auto* mock_surface = server->GetObject<wl::MockSurface>(surface_id);
+    ASSERT_TRUE(mock_surface && mock_surface->fractional_scale());
+    mock_surface->fractional_scale()->SendPreferredScale(2.0f);
+  });
+  ASSERT_TRUE(wayland_extension->SupportsPointerLock());
+  ASSERT_EQ(2.0f, window_->applied_state().window_scale);
+
+  EXPECT_CALL(delegate_, DispatchEvent(_)).Times(testing::AnyNumber());
+  PostToServerAndWait([surface_id = window_->root_surface()->get_surface_id()](
+                          wl::TestWaylandServerThread* server) {
+    auto* surface = server->GetObject<wl::MockSurface>(surface_id)->resource();
+    auto* pointer = server->seat()->pointer()->resource();
+    wl_pointer_send_enter(pointer, server->GetNextSerial(), surface,
+                          wl_fixed_from_int(50), wl_fixed_from_int(50));
+    wl_pointer_send_frame(pointer);
+  });
+  testing::Mock::VerifyAndClearExpectations(&delegate_);
+
+  wayland_extension->SetUseUnadjustedMovement(true);
+  wayland_extension->LockPointer(true);
+  SyncDisplay();
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    ASSERT_TRUE(server->zwp_pointer_constraints()->locked_pointer());
+    server->zwp_pointer_constraints()->locked_pointer()->SendLocked();
+  });
+  SyncDisplay();
+
+  std::vector<gfx::Vector2dF> movements;
+  std::vector<gfx::PointF> locations;
+  std::vector<bool> unadjusted_flags;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    if (event->type() == EventType::kMouseMoved) {
+      auto* mouse = event->AsMouseEvent();
+      unadjusted_flags.push_back((mouse->flags() & EF_UNADJUSTED_MOUSE) != 0);
+      movements.push_back(mouse->movement());
+      locations.push_back(mouse->location_f());
+    }
+  });
+
+  // Sub-pixel unaccelerated deltas accumulate without emitting a 0,0 move.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* rel = server->zwp_relative_pointer_manager()->relative_pointer();
+    ASSERT_TRUE(rel);
+    rel->SendRelativeMotion(0, server->GetNextTime(), 10.0, 20.0, 0.4, -0.6);
+  });
+  EXPECT_TRUE(movements.empty());
+
+  // Accumulated remainder crosses 1.0 in both axes; movement stays unscaled
+  // despite window_scale == 2.0, while location stays anchored at (50,50)*2.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* rel = server->zwp_relative_pointer_manager()->relative_pointer();
+    rel->SendRelativeMotion(0, server->GetNextTime(), 10.0, 20.0, 0.8, -0.7);
+    rel->SendRelativeMotion(0, server->GetNextTime(), 10.0, 20.0, 2.0, 0.0);
+  });
+  EXPECT_THAT(unadjusted_flags, ::testing::ElementsAre(true, true));
+  EXPECT_THAT(movements, ::testing::ElementsAre(gfx::Vector2dF(1.0f, -1.0f),
+                                                gfx::Vector2dF(2.0f, 0.0f)));
+  EXPECT_THAT(locations, ::testing::ElementsAre(gfx::PointF(100.0f, 100.0f),
+                                                gfx::PointF(100.0f, 100.0f)));
+
+  // Switching back to adjusted mode uses accelerated delta and updates
+  // location from the anchored pointer position.
+  movements.clear();
+  locations.clear();
+  unadjusted_flags.clear();
+  wayland_extension->SetUseUnadjustedMovement(false);
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* rel = server->zwp_relative_pointer_manager()->relative_pointer();
+    rel->SendRelativeMotion(0, server->GetNextTime(), 5.0, -3.0, 100.0, 100.0);
+  });
+  EXPECT_THAT(unadjusted_flags, ::testing::ElementsAre(false));
+  EXPECT_THAT(locations, ::testing::ElementsAre(gfx::PointF(110.0f, 94.0f)));
+
+  wayland_extension->LockPointer(false);
+  SyncDisplay();
+}
+
+TEST_F(WaylandEventSourcePointerLockTest, UnadjustedMovementIsolatedPerWindow) {
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl_seat_send_capabilities(server->seat()->resource(),
+                              WL_SEAT_CAPABILITY_POINTER);
+  });
+
+  MockWaylandPlatformWindowDelegate other_delegate(connection_.get());
+  auto other_window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, kDefaultBounds, &other_delegate);
+  GetWaylandToplevelExtension(*other_window)->SetUseUnadjustedMovement(true);
+
+  EXPECT_CALL(delegate_, DispatchEvent(_)).Times(testing::AnyNumber());
+  PostToServerAndWait([surface_id = window_->root_surface()->get_surface_id()](
+                          wl::TestWaylandServerThread* server) {
+    auto* surface = server->GetObject<wl::MockSurface>(surface_id)->resource();
+    auto* pointer = server->seat()->pointer()->resource();
+    wl_pointer_send_enter(pointer, server->GetNextSerial(), surface,
+                          wl_fixed_from_int(20), wl_fixed_from_int(20));
+    wl_pointer_send_frame(pointer);
+  });
+  testing::Mock::VerifyAndClearExpectations(&delegate_);
+
+  auto* wayland_extension = GetWaylandToplevelExtension(*window_);
+  wayland_extension->LockPointer(true);
+  SyncDisplay();
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    ASSERT_TRUE(server->zwp_pointer_constraints()->locked_pointer());
+    server->zwp_pointer_constraints()->locked_pointer()->SendLocked();
+  });
+  SyncDisplay();
+
+  // `other_window` having unadjusted movement enabled must not affect `window_`
+  // while `window_` is in adjusted mode.
+  bool received_move = false;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillOnce([&](Event* event) {
+    ASSERT_EQ(EventType::kMouseMoved, event->type());
+    EXPECT_FALSE(event->flags() & EF_UNADJUSTED_MOUSE);
+    EXPECT_EQ(gfx::PointF(24.0f, 26.0f), event->AsMouseEvent()->location_f());
+    received_move = true;
+  });
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* rel = server->zwp_relative_pointer_manager()->relative_pointer();
+    ASSERT_TRUE(rel);
+    rel->SendRelativeMotion(0, server->GetNextTime(), 4.0, 6.0, 50.0, 50.0);
+  });
+  EXPECT_TRUE(received_move);
+
+  // Enabling unadjusted movement on `window_` and then destroying
+  // `other_window` must not disable unadjusted movement on `window_`.
+  wayland_extension->SetUseUnadjustedMovement(true);
+  other_window.reset();
+  received_move = false;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillOnce([&](Event* event) {
+    ASSERT_EQ(EventType::kMouseMoved, event->type());
+    EXPECT_TRUE(event->flags() & EF_UNADJUSTED_MOUSE);
+    EXPECT_EQ(gfx::Vector2dF(7.0f, -3.0f), event->AsMouseEvent()->movement());
+    received_move = true;
+  });
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* rel = server->zwp_relative_pointer_manager()->relative_pointer();
+    ASSERT_TRUE(rel);
+    rel->SendRelativeMotion(0, server->GetNextTime(), 1.0, 1.0, 7.0, -3.0);
+  });
+  EXPECT_TRUE(received_move);
+
+  wayland_extension->LockPointer(false);
+  SyncDisplay();
+}
 
 }  // namespace ui

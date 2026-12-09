@@ -32,6 +32,9 @@
 #ifdef USE_AURA
 #include "content/browser/renderer_host/render_widget_host_view_aura.h"
 #include "content/browser/web_contents/web_contents_view_aura.h"
+#include "ui/aura/scoped_enable_unadjusted_mouse_events.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_tree_host.h"
 #endif  // USE_AURA
 #if BUILDFLAG(IS_ANDROID)
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
@@ -118,6 +121,18 @@ void InstallCreateHooksForPointerLockBrowserTests() {
         return new MockPointerLockRenderWidgetHostView(host);
       });
 }
+
+#if BUILDFLAG(IS_LINUX)
+namespace {
+// Returns whether the window hosting `web_contents` supports unadjusted
+// movement. On Linux this depends on the Ozone platform at runtime.
+bool SupportsUnadjustedMovement(WebContents* web_contents) {
+  return !!web_contents->GetNativeView()
+               ->GetHost()
+               ->RequestUnadjustedMovement();
+}
+}  // namespace
+#endif  // BUILDFLAG(IS_LINUX)
 #endif  // USE_AURA
 #if BUILDFLAG(IS_ANDROID)
 class MockPointerLockRenderWidgetHostView : public RenderWidgetHostViewAndroid {
@@ -1116,6 +1131,11 @@ IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest, DISABLED_UnadjustedMovement) {
 // This was prompted by this bug: https://crbug.com/1062702
 IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest,
                        MAYBE_ChangeUnadjustedMovementFailure) {
+#if BUILDFLAG(IS_LINUX)
+  if (SupportsUnadjustedMovement(web_contents())) {
+    GTEST_SKIP() << "Unadjusted movement is supported on this platform.";
+  }
+#endif
   GURL main_url(embedded_test_server()->GetURL(
       "a.com", "/cross_site_iframe_factory.html?a(b)"));
   EXPECT_TRUE(NavigateToURL(shell(), main_url));
@@ -1157,13 +1177,18 @@ IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest,
 #endif
 
 #if defined(USE_AURA)
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
 // Tests that a subsequent request to RequestPointerLock with different
 // options inside a Child view gets piped to the proper places and updates
-// the option(this option is only supported on Windows).
+// the option (this option is only supported on Windows and Linux Wayland).
 // This was prompted by this bug: https://crbug.com/1062702
 IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest,
                        ChangeUnadjustedMovementSuccess) {
+#if BUILDFLAG(IS_LINUX)
+  if (!SupportsUnadjustedMovement(web_contents())) {
+    GTEST_SKIP() << "Unadjusted movement is not supported on this platform.";
+  }
+#endif
   GURL main_url(embedded_test_server()->GetURL(
       "a.com", "/cross_site_iframe_factory.html?a(b)"));
   EXPECT_TRUE(NavigateToURL(shell(), main_url));
@@ -1200,6 +1225,6 @@ IN_PROC_BROWSER_TEST_F(PointerLockBrowserTest,
                   ->GetIsPointerLockedUnadjustedMovementForTesting());
   EXPECT_EQ(child_view->host(), web_contents()->GetPointerLockWidget());
 }
-#endif  // WIN_OS
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
 #endif  // USE_AURA
 }  // namespace content

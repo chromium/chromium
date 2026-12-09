@@ -38,6 +38,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_output.h"
 #include "ui/ozone/platform/wayland/host/wayland_output_manager.h"
 #include "ui/ozone/platform/wayland/host/wayland_popup.h"
+#include "ui/ozone/platform/wayland/host/wayland_seat.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_drag_controller.h"
 #include "ui/ozone/platform/wayland/host/wayland_zwp_pointer_constraints.h"
@@ -1370,15 +1371,23 @@ void WaylandToplevelWindow::StartWindowDraggingSessionIfNeeded(
 
 bool WaylandToplevelWindow::SupportsPointerLock() {
   return !!connection()->zwp_pointer_constraints() &&
-         !!connection()->zwp_relative_pointer_manager();
+         !!connection()->zwp_relative_pointer_manager() &&
+         connection()->seat() && connection()->seat()->pointer();
 }
 void WaylandToplevelWindow::LockPointer(bool enabled) {
   auto* pointer_constraints = connection()->zwp_pointer_constraints();
+  if (!pointer_constraints || !connection()->zwp_relative_pointer_manager()) {
+    return;
+  }
   if (enabled) {
     pointer_constraints->LockPointer(root_surface());
   } else {
     pointer_constraints->UnlockPointer();
   }
+}
+
+void WaylandToplevelWindow::SetUseUnadjustedMovement(bool enabled) {
+  use_unadjusted_movement_ = enabled;
 }
 
 void WaylandToplevelWindow::SetAppmenu(const std::string& service_name,

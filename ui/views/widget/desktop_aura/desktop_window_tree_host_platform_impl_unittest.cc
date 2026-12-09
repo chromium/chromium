@@ -32,6 +32,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "ui/aura/scoped_enable_unadjusted_mouse_events.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/platform_window/extensions/wayland_extension.h"
 #include "ui/platform_window/stub/stub_window.h"
@@ -758,6 +759,113 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest,
       ->ActivateWindow(parent_widget->GetNativeWindow());
   EXPECT_EQ(2, parent_stub->within_toplevel_count());
   parent_widget->CloseNow();
+}
+
+TEST_F(DesktopWindowTreeHostPlatformImplTest, RequestUnadjustedMovement) {
+  class TestWaylandToplevelStubWindow : public ui::StubWindow,
+                                        public ui::WaylandToplevelExtension {
+   public:
+    TestWaylandToplevelStubWindow(ui::PlatformWindowDelegate* delegate,
+                                  gfx::AcceleratedWidget widget)
+        : ui::StubWindow(gfx::Rect(100, 100, 100, 100)) {
+      SetWaylandToplevelExtension(this, this);
+      InitDelegateWithWidget(delegate, widget);
+    }
+
+    void set_supports_pointer_lock(bool supported) {
+      supports_pointer_lock_ = supported;
+    }
+    const std::vector<bool>& unadjusted_calls() const {
+      return unadjusted_calls_;
+    }
+
+    // ui::WaylandToplevelExtension:
+    void StartWindowDraggingSessionIfNeeded(ui::mojom::DragEventSource,
+                                            bool) override {}
+    bool SupportsPointerLock() override { return supports_pointer_lock_; }
+    void LockPointer(bool) override {}
+    void SetUseUnadjustedMovement(bool enabled) override {
+      unadjusted_calls_.push_back(enabled);
+    }
+    void SetAppmenu(const std::string&, const std::string&) override {}
+    void UnsetAppmenu() override {}
+
+    base::WeakPtr<TestWaylandToplevelStubWindow> AsWeakPtr() {
+      return weak_factory_.GetWeakPtr();
+    }
+
+   private:
+    bool supports_pointer_lock_ = false;
+    std::vector<bool> unadjusted_calls_;
+    base::WeakPtrFactory<TestWaylandToplevelStubWindow> weak_factory_{this};
+  };
+
+  class ScopedFactory : public aura::WindowTreeHostPlatform::
+                            PlatformWindowFactoryDelegateForTesting {
+   public:
+    ScopedFactory() {
+      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+          this);
+    }
+    ~ScopedFactory() override {
+      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+          nullptr);
+    }
+    std::unique_ptr<ui::PlatformWindow> Create(
+        aura::WindowTreeHostPlatform* host) override {
+      auto stub =
+          std::make_unique<TestWaylandToplevelStubWindow>(host, ++next_widget_);
+      last_stub_ = stub->AsWeakPtr();
+      return stub;
+    }
+    TestWaylandToplevelStubWindow* last_stub() const {
+      return last_stub_.get();
+    }
+
+   private:
+    gfx::AcceleratedWidget next_widget_ = gfx::kNullAcceleratedWidget;
+    base::WeakPtr<TestWaylandToplevelStubWindow> last_stub_;
+  } factory;
+
+  auto widget = std::make_unique<Widget>();
+  Widget::InitParams params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  auto* native_widget = new DesktopNativeWidgetAura(widget.get());
+  params.native_widget = native_widget;
+  auto* host = new DesktopWindowTreeHostLinux(widget.get(), native_widget);
+  params.desktop_window_tree_host = host;
+  widget->Init(std::move(params));
+  TestWaylandToplevelStubWindow* stub = factory.last_stub();
+  ASSERT_TRUE(stub);
+
+  aura::WindowTreeHost* window_tree_host = host;
+
+  // Unsupported when compositor lacks pointer lock.
+  EXPECT_EQ(nullptr, window_tree_host->RequestUnadjustedMovement());
+  EXPECT_TRUE(stub->unadjusted_calls().empty());
+
+  // Overlapping scoped handles refcount enabling on 0->1 and disabling on 1->0.
+  stub->set_supports_pointer_lock(true);
+  {
+    auto first = window_tree_host->RequestUnadjustedMovement();
+    ASSERT_NE(nullptr, first);
+    EXPECT_EQ(std::vector<bool>({true}), stub->unadjusted_calls());
+
+    auto second = window_tree_host->RequestUnadjustedMovement();
+    ASSERT_NE(nullptr, second);
+    EXPECT_EQ(std::vector<bool>({true}), stub->unadjusted_calls());
+
+    first.reset();
+    EXPECT_EQ(std::vector<bool>({true}), stub->unadjusted_calls());
+  }
+  EXPECT_EQ(std::vector<bool>({true, false}), stub->unadjusted_calls());
+
+  // Destroying the host before the scoped handle must not UAF.
+  auto scoped = window_tree_host->RequestUnadjustedMovement();
+  ASSERT_NE(nullptr, scoped);
+  widget->CloseNow();
+  widget.reset();
+  scoped.reset();
 }
 #endif  // BUILDFLAG(IS_LINUX)
 

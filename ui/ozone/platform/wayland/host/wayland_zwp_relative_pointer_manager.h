@@ -68,6 +68,7 @@ class WaylandZwpRelativePointerManager::Delegate {
  public:
   virtual void SetRelativePointerMotionEnabled(bool enabled) = 0;
   virtual void OnRelativePointerMotion(const gfx::Vector2dF& delta,
+                                       const gfx::Vector2dF& delta_unaccel,
                                        base::TimeTicks timestamp) = 0;
 };
 

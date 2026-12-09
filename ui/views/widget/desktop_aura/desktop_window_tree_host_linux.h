@@ -126,9 +126,13 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
                            CaptionHoldHandsOffMoveAfterThreshold);
 
   // WindowTreeHost:
+  std::unique_ptr<aura::ScopedEnableUnadjustedMouseEvents>
+  RequestUnadjustedMovement() override;
   bool SupportsMouseLock() override;
   void LockMouse(aura::Window* window) override;
   void UnlockMouse(aura::Window* window) override;
+
+  void DisableUnadjustedMovement();
 
   // Called back by compositor_observer_ if the latter is set.
   virtual void OnCompleteSwapWithNewSize(const gfx::Size& size);
@@ -169,6 +173,8 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
 
   base::ScopedObservation<wm::ActivationClient, wm::ActivationChangeObserver>
       activation_observation_{this};
+
+  uint32_t unadjusted_movement_counter_ = 0;
 
   // The display and the native X window hosting the root window.
   base::WeakPtrFactory<DesktopWindowTreeHostLinux> weak_factory_{this};

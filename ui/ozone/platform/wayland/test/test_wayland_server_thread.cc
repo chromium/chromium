@@ -196,6 +196,12 @@ bool TestWaylandServerThread::Start() {
   if (config_.supports_gtk_shell && !gtk_shell1_.Initialize(display_.get())) {
     return false;
   }
+  if (config_.supports_pointer_lock) {
+    if (!zwp_pointer_constraints_.Initialize(display_.get()) ||
+        !zwp_relative_pointer_manager_.Initialize(display_.get())) {
+      return false;
+    }
+  }
 
   client_ = wl_client_create(display_.get(), server_fd.release());
   if (!client_)

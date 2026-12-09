@@ -58,6 +58,9 @@ WaylandZwpPointerConstraints::WaylandZwpPointerConstraints(
 WaylandZwpPointerConstraints::~WaylandZwpPointerConstraints() = default;
 
 void WaylandZwpPointerConstraints::LockPointer(WaylandSurface* surface) {
+  if (!connection_->seat() || !connection_->seat()->pointer()) {
+    return;
+  }
   locked_pointer_.reset(zwp_pointer_constraints_v1_lock_pointer(
       obj_.get(), surface->surface(),
       connection_->seat()->pointer()->wl_object(), nullptr,
