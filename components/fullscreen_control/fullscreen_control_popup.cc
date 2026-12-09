@@ -4,11 +4,14 @@
 
 #include "components/fullscreen_control/fullscreen_control_popup.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "base/functional/bind.h"
 #include "components/fullscreen_control/fullscreen_control_view.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -112,6 +115,13 @@ FullscreenControlPopup::FullscreenControlPopup(
       animation_(std::make_unique<gfx::SlideAnimation>(this)),
       on_visibility_changed_(on_visibility_changed) {
   DCHECK(on_visibility_changed_);
+  // The popup never extends past the top of the parent (see
+  // AnimationProgressed()), so the part of the slide that would be above the
+  // parent is done by translating `control_view_` and clipping it to the
+  // popup.
+  control_view_->SetPaintToLayer();
+  control_view_->layer()->SetFillsBoundsOpaquely(false);
+  popup_->GetLayer()->SetMasksToBounds(true);
   animation_->Reset(0);
 }
 
@@ -122,8 +132,15 @@ void FullscreenControlPopup::AnimationProgressed(
   popup_->SetOpacity(opacity);
 
   int initial_offset = -control_view_->GetPreferredSize({}).height();
-  popup_->SetBounds(CalculateBounds(
-      animation_->CurrentValueBetween(initial_offset, kFinalOffset)));
+  int y_offset = animation_->CurrentValueBetween(initial_offset, kFinalOffset);
+  // Keep the popup inside the parent. Anything above the parent's top edge is
+  // either off screen or on another display stacked above it, where it must
+  // not appear (on Wayland the popup is a subsurface, which the compositor
+  // does not clip to the parent).
+  int popup_offset = std::max(y_offset, 0);
+  popup_->SetBounds(CalculateBounds(popup_offset));
+  control_view_->layer()->SetTransform(
+      gfx::Transform::MakeTranslation(0, y_offset - popup_offset));
 }
 
 void FullscreenControlPopup::AnimationEnded(const gfx::Animation* animation) {

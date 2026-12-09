@@ -12,6 +12,7 @@
 #include "base/run_loop.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
+#include "components/fullscreen_control/fullscreen_control_view.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -65,6 +66,11 @@ class FullscreenControlPopupTest : public views::test::WidgetTest {
     return popup_->GetPopupWidget()->GetClientAreaBoundsInScreen();
   }
 
+  // The bounds of the button as drawn, including the slide transform.
+  gfx::Rect GetControlViewBounds() const {
+    return popup_->control_view()->GetBoundsInScreen();
+  }
+
   std::unique_ptr<FullscreenControlPopup> popup_;
 
  private:
@@ -81,9 +87,10 @@ TEST_F(FullscreenControlPopupTest, ShowPopupAnimated) {
   EXPECT_TRUE(popup_->IsAnimating());
   EXPECT_TRUE(popup_->IsVisible());
 
-  // The popup should be above the parent bounds when the animation is just
-  // started.
-  EXPECT_GT(GetParentBounds().y(), GetPopupBounds().y());
+  // The button should be above the parent bounds when the animation is just
+  // started, but the popup itself should stay inside the parent.
+  EXPECT_GE(GetParentBounds().y(), GetControlViewBounds().bottom());
+  EXPECT_TRUE(GetParentBounds().Contains(GetPopupBounds()));
 
   CompleteAnimation();
 
@@ -92,6 +99,7 @@ TEST_F(FullscreenControlPopupTest, ShowPopupAnimated) {
   int final_bottom =
       FullscreenControlPopup::GetButtonBottomOffset() + GetParentBounds().y();
   EXPECT_EQ(final_bottom, GetPopupBounds().bottom());
+  EXPECT_EQ(GetPopupBounds(), GetControlViewBounds());
 }
 
 TEST_F(FullscreenControlPopupTest, HidePopupWhileStillShowing) {
@@ -103,18 +111,18 @@ TEST_F(FullscreenControlPopupTest, HidePopupWhileStillShowing) {
   EXPECT_TRUE(popup_->IsVisible());
 
   // The popup is partially shown.
-  EXPECT_LT(GetParentBounds().y(), GetPopupBounds().bottom());
+  EXPECT_LT(GetParentBounds().y(), GetControlViewBounds().bottom());
 
   popup_->Hide(true);
   EXPECT_TRUE(popup_->IsAnimating());
   EXPECT_TRUE(popup_->IsVisible());
-  EXPECT_LT(GetParentBounds().y(), GetPopupBounds().bottom());
+  EXPECT_LT(GetParentBounds().y(), GetControlViewBounds().bottom());
 
   CompleteAnimation();
 
   EXPECT_FALSE(popup_->IsAnimating());
   EXPECT_FALSE(popup_->IsVisible());
-  EXPECT_GT(GetParentBounds().y(), GetPopupBounds().y());
+  EXPECT_GE(GetParentBounds().y(), GetControlViewBounds().bottom());
 }
 
 TEST_F(FullscreenControlPopupTest, HidePopupWithoutAnimation) {
@@ -124,5 +132,26 @@ TEST_F(FullscreenControlPopupTest, HidePopupWithoutAnimation) {
 
   popup_->Hide(false);
   EXPECT_FALSE(popup_->IsAnimating());
+  EXPECT_FALSE(popup_->IsVisible());
+}
+
+// The popup must never extend beyond the top of the parent, e.g. onto a
+// display stacked above it (https://crbug.com/435768061).
+TEST_F(FullscreenControlPopupTest, PopupStaysWithinParentBounds) {
+  popup_->Show(GetParentBounds());
+  for (int ms = 0; ms <= 300; ms += 25) {
+    RunAnimationFor(base::Milliseconds(ms));
+    EXPECT_TRUE(GetParentBounds().Contains(GetPopupBounds()))
+        << "Show, " << ms << "ms: " << GetPopupBounds().ToString();
+  }
+  CompleteAnimation();
+
+  popup_->Hide(true);
+  for (int ms = 0; ms < 150; ms += 25) {
+    RunAnimationFor(base::Milliseconds(ms));
+    EXPECT_TRUE(GetParentBounds().Contains(GetPopupBounds()))
+        << "Hide, " << ms << "ms: " << GetPopupBounds().ToString();
+  }
+  CompleteAnimation();
   EXPECT_FALSE(popup_->IsVisible());
 }
