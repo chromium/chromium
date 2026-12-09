@@ -151,7 +151,6 @@ source_set("unit_tests") {
     "//ios/chrome/app/strings",
     "//ios/chrome/app/test:test_support",
     "//ios/chrome/browser/authentication/add_account_signin/coordinator",
-    "//ios/chrome/browser/authentication/signin/fullscreen_promo/public:features",
     "//ios/chrome/browser/authentication/ui_bundled:continuation",
     "//ios/chrome/browser/authentication/ui_bundled/fullscreen_signin/coordinator",
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",

@@ -33,7 +33,6 @@
 #import "ios/chrome/app/change_profile_commands.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/test/fake_change_profile_commands.h"
-#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -306,34 +305,6 @@ TEST_F(SigninUtilsTest, TestWillDisplayTwoMajorVersions) {
 // Show the sign-in upgrade on version 1.0.
 // Show the sign-in upgrade on version 3.0.
 // Move to version 5.0.
-// Expected: should not show the sign-in upgrade when the fullscreen sign-in
-// promo manager migration is disabled.
-TEST_F(SigninUtilsTest, TestWillShowTwoTimesOnlyLegacy) {
-  // Disable the fullscreen sign-in promo manager migration.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureState(kFullscreenSigninPromoManagerMigration,
-                                    false);
-  FakeSystemIdentity* fake_identity1 = [FakeSystemIdentity fakeIdentity1];
-  fake_system_identity_manager()->AddIdentity(fake_identity1);
-  FakeSystemIdentity* fake_identity2 = [FakeSystemIdentity fakeIdentity2];
-  fake_system_identity_manager()->AddIdentity(fake_identity2);
-  const base::Version version_1_0("1.0");
-  const base::Version version_3_0("3.0");
-  const base::Version version_5_0("5.0");
-  signin::RecordFullscreenSigninPromoStarted(
-      identity_manager_, account_manager_service_, version_1_0);
-  signin::RecordFullscreenSigninPromoStarted(
-      identity_manager_, account_manager_service_, version_3_0);
-  EXPECT_FALSE(signin::ShouldPresentUserSigninUpgrade(profile_, version_5_0));
-  EXPECT_FALSE(
-      GetLocalState()
-          ->GetTime(prefs::kSigninStartupPromoLastShownTimeWithRandomOffset)
-          .is_null());
-}
-
-// Show the sign-in upgrade on version 1.0.
-// Show the sign-in upgrade on version 3.0.
-// Move to version 5.0.
 // Expected: should not show the sign-in upgrade.
 TEST_F(SigninUtilsTest, TestWillShowTwoTimesOnly) {
   FakeSystemIdentity* fake_identity1 = [FakeSystemIdentity fakeIdentity1];
@@ -386,36 +357,6 @@ TEST_F(SigninUtilsTest, TestWillShowForNewAccountAdded) {
   FakeSystemIdentity* fake_identity = [FakeSystemIdentity fakeIdentity1];
   fake_system_identity_manager()->AddIdentity(fake_identity);
   EXPECT_TRUE(signin::ShouldPresentUserSigninUpgrade(profile_, version_5_0));
-  EXPECT_FALSE(
-      GetLocalState()
-          ->GetTime(prefs::kSigninStartupPromoLastShownTimeWithRandomOffset)
-          .is_null());
-}
-
-// Add new account.
-// Show the sign-in upgrade on version 1.0.
-// Show the sign-in upgrade on version 3.0.
-// Move to version 5.0.
-// Remove previous account.
-// Expected: should not show the sign-in upgrade when the fullscreen sign-in
-// promo manager migration is disabled.
-TEST_F(SigninUtilsTest, TestWillNotShowWithAccountRemovedLegacy) {
-  // Disable the fullscreen sign-in promo manager migration.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureState(kFullscreenSigninPromoManagerMigration,
-                                    false);
-  const base::Version version_1_0("1.0");
-  const base::Version version_3_0("3.0");
-  const base::Version version_5_0("5.0");
-  FakeSystemIdentity* fake_identity = [FakeSystemIdentity fakeIdentity1];
-  fake_system_identity_manager()->AddIdentity(fake_identity);
-  signin::RecordFullscreenSigninPromoStarted(
-      identity_manager_, account_manager_service_, version_1_0);
-  signin::RecordFullscreenSigninPromoStarted(
-      identity_manager_, account_manager_service_, version_3_0);
-  fake_system_identity_manager()->ForgetIdentity(fake_identity,
-                                                 base::DoNothing());
-  EXPECT_FALSE(signin::ShouldPresentUserSigninUpgrade(profile_, version_5_0));
   EXPECT_FALSE(
       GetLocalState()
           ->GetTime(prefs::kSigninStartupPromoLastShownTimeWithRandomOffset)

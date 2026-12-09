@@ -9,7 +9,6 @@
 #import "base/apple/foundation_util.h"
 #import "base/time/time.h"
 #import "components/feature_engagement/public/event_constants.h"
-#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
@@ -48,8 +47,7 @@ void EventExporter::ExportEvents(ExportEventsCallback callback) {
 
   // Migrate the sign-in fullscreen promo display events.
   // TODO(crbug.com/396111171): Post migration clean up.
-  if (IsFullscreenSigninPromoManagerMigrationEnabled() &&
-      !signin::IsFullscreenSigninPromoManagerMigrationDone()) {
+  if (!signin::IsFullscreenSigninPromoManagerMigrationDone()) {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     NSInteger count = [defaults integerForKey:kSigninPromoViewDisplayCountKey];
     for (NSInteger i = 0; i < count; ++i) {

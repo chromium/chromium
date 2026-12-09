@@ -26,7 +26,6 @@
 #import "ios/chrome/browser/app_store_rating/model/features.h"
 #import "ios/chrome/browser/authentication/account_switching_promo/coordinator/account_switching_promo_display_handler.h"
 #import "ios/chrome/browser/authentication/signin/fullscreen_promo/coordinator/fullscreen_signin_promo_display_handler.h"
-#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_display_handler.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_off_cycle_promo_display_handler.h"
@@ -592,10 +591,8 @@
   }
 
   // Sign-in fullscreen promo handler.
-  if (IsFullscreenSigninPromoManagerMigrationEnabled()) {
-    _displayHandlerPromos[promos_manager::Promo::FullscreenSignin] =
-        [[FullscreenSigninPromoDisplayHandler alloc] init];
-  }
+  _displayHandlerPromos[promos_manager::Promo::FullscreenSignin] =
+      [[FullscreenSigninPromoDisplayHandler alloc] init];
 
   // Smart account switching startup promo handler.
   if (base::FeatureList::IsEnabled(

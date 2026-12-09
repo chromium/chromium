@@ -8,7 +8,4 @@ specific_include_rules = {
   "signin_utils\\.mm": [
     "+ios/chrome/browser/promos_manager/model/constants.h",
   ],
-  "signin_utils_unittest\\.mm": [
-    "+ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h",
-  ],
 }

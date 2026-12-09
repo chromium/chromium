@@ -32,7 +32,6 @@
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/url_formatter/url_formatter.h"
-#import "components/version_info/version_info.h"
 #import "components/web_resource/web_resource_pref_names.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/actor_request.h"
@@ -51,12 +50,9 @@
 #import "ios/chrome/browser/app_store_rating/model/features.h"
 #import "ios/chrome/browser/authentication/age_mismatch_signout/coordinator/signin_account_capabilities_scene_agent.h"
 #import "ios/chrome/browser/authentication/signin/fullscreen_promo/model/fullscreen_signin_promo_scene_agent.h"
-#import "ios/chrome/browser/authentication/signin/fullscreen_promo/public/features.h"
 #import "ios/chrome/browser/authentication/ui_bundled/change_profile/change_profile_authentication_continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/change_profile/change_profile_signout_continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/deeplink_signin/cross_device_signin_scene_agent.h"
-#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
-#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_view_controller.h"
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remove_mask.h"
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover.h"
@@ -1751,10 +1747,6 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 
   if (level == SceneActivationLevelForegroundActive &&
       profileInitStage == ProfileInitStage::kFinal) {
-    if (!IsFullscreenSigninPromoManagerMigrationEnabled()) {
-      [self tryPresentFullscreenSigninPromo];
-    }
-
     if ([self handleExternalIntents]) {
       // handleExternalIntents may change profile, don't execute code below if
       // profile was changed.
@@ -2027,50 +2019,6 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   });
 }
 
-// Returns YES if the fullscreen sign-in promo should be presented.
-- (BOOL)shouldPresentFullscreenSigninPromo {
-  if (![self.mainCoordinator isTabAvailableToPresentViewController]) {
-    return NO;
-  }
-  if (!signin::ShouldPresentUserSigninUpgrade(self.profile,
-                                              version_info::GetVersion())) {
-    return NO;
-  }
-  // Don't show the promo in Incognito mode.
-  if (self.currentInterface == self.incognitoInterface) {
-    return NO;
-  }
-  // Don't show promos if the app was launched from a URL.
-  if ([self hasExternalIntent]) {
-    return NO;
-  }
-  // Don't show the promo if the window is not active.
-  if (self.sceneState.activationLevel < SceneActivationLevelForegroundActive) {
-    return NO;
-  }
-  // Don't show the promo if already presented.
-  if (self.sceneState.profileState.appState
-          .fullscreenSigninPromoPresentedOnce) {
-    return NO;
-  }
-  return YES;
-}
-
-// Presents the fullscreen sign-in  promo.
-- (void)tryPresentFullscreenSigninPromo {
-  // It is possible during a slow asynchronous call that the user changes their
-  // state so as to no longer be eligible for sign-in promos. Return early in
-  // this case.
-  if (![self shouldPresentFullscreenSigninPromo]) {
-    return;
-  }
-  self.sceneState.profileState.appState.fullscreenSigninPromoPresentedOnce =
-      YES;
-  id<SceneSignInCommands> sceneSignInHandler = HandlerForProtocol(
-      self.mainInterface.browser->GetCommandDispatcher(), SceneSignInCommands);
-  [sceneSignInHandler showFullscreenSigninPromoWithCompletion:nil];
-}
-
 - (BOOL)canHandleIntents {
   if (self.sceneState.activationLevel < SceneActivationLevelForegroundActive) {
     return NO;
@@ -2256,20 +2204,18 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   [sceneState addAgent:[[CredentialProviderPromoSceneAgent alloc]
                            initWithPromosManager:promosManager]];
 
-  if (IsFullscreenSigninPromoManagerMigrationEnabled()) {
-    AuthenticationService* authService =
-        AuthenticationServiceFactory::GetForProfile(profile);
-    PrefService* prefService = profile->GetPrefs();
-    [sceneState
-        addAgent:
-            [[FullscreenSigninPromoSceneAgent alloc]
-                initWithPromosManager:promosManager
-                          authService:authService
-                      identityManager:IdentityManagerFactory::GetForProfile(
-                                          profile)
-                          syncService:SyncServiceFactory::GetForProfile(profile)
-                          prefService:prefService]];
-  }
+  AuthenticationService* authService =
+      AuthenticationServiceFactory::GetForProfile(profile);
+  PrefService* prefService = profile->GetPrefs();
+  [sceneState
+      addAgent:[[FullscreenSigninPromoSceneAgent alloc]
+                   initWithPromosManager:promosManager
+                             authService:authService
+                         identityManager:IdentityManagerFactory::GetForProfile(
+                                             profile)
+                             syncService:SyncServiceFactory::GetForProfile(
+                                             profile)
+                             prefService:prefService]];
 
   if (base::FeatureList::IsEnabled(switches::kCrossDeviceSignin)) {
     id<SceneSignInCommands> sceneSignInHandler =
