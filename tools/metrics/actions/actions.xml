@@ -43548,15 +43548,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="WebAppDetailedInstallShown">
-  <owner>dmurph@chromium.org</owner>
-  <owner>pwa-team@google.com</owner>
-  <description>
-    The user was shown the detailed installation dialog for a web app (with
-    screenshots, etc).
-  </description>
-</action>
-
 <action name="WebAppDialogOpenedApp">
   <owner>ksukh@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
@@ -43592,29 +43583,12 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="WebAppDiyInstallShown">
-  <owner>dibyapal@chromium.org</owner>
-  <owner>pwa-team@google.com</owner>
-  <description>
-    The user was shown the DIY install dialog for a web app that is not
-    installable.
-  </description>
-</action>
-
 <action name="WebAppInstallDialogShowInFinderClicked">
   <owner>ksukh@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <description>
     The user clicks the &quot;Show in Finder&quot; button in the PWA install
     success dialog on macOS.
-  </description>
-</action>
-
-<action name="WebAppInstallShown">
-  <owner>dmurph@gchromium.org</owner>
-  <owner>pwa-team@google.com</owner>
-  <description>
-    The user was shown the installation dialog for a web app.
   </description>
 </action>
 
