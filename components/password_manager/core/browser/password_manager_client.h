@@ -638,7 +638,11 @@ class PasswordManagerClient {
   virtual UndoPasswordChangeController* GetUndoPasswordChangeController();
 
   // Returns true if an actor task is actively actuating on the tab/web state.
-  virtual bool IsActorTaskActive();
+  virtual bool IsActorTaskActive() const;
+
+  // Returns true if an actor task is associated with the tab/web state,
+  // including when paused or interrupted.
+  virtual bool HasActorTaskOnTab() const;
 
   // Notifies the client that a password fill event occurred.
   virtual void OnPasswordFilled(PasswordManagerDriver* driver);

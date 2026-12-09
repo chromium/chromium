@@ -160,8 +160,11 @@ void CredentialManagerImpl::Get(CredentialMediationRequirement mediation,
         .LogRequestCredential(GetOrigin(), mediation, federations);
   }
 
-  // Return an empty credential if there is an active actor task.
-  if (client_->IsActorTaskActive()) {
+  // Return an empty credential if an actor task has this tab.
+  // TODO(crbug.com/568994442): On Android in 3P autofill mode,
+  // ThirdPartyCredentialManagerImpl::Get() does not check HasActorTaskOnTab()
+  // yet. Gate it too if Android actor tasks are in scope.
+  if (client_->HasActorTaskOnTab()) {
     std::move(callback).Run(CredentialManagerError::SUCCESS, CredentialInfo());
     LogCredentialManagerGetResult(
         metrics_util::CredentialManagerGetResult::kNone, mediation);
@@ -253,7 +256,8 @@ void CredentialManagerImpl::SendPasswordForm(
     SendCredentialCallback send_callback,
     CredentialMediationRequirement mediation,
     const PasswordForm* form) {
-  if (form && client_->IsFillingEnabled(GetOrigin())) {
+  if (form && client_->IsFillingEnabled(GetOrigin()) &&
+      !client_->HasActorTaskOnTab()) {
     PasswordStoreInterface* store = form->IsUsingAccountStore()
                                         ? GetAccountPasswordStore()
                                         : GetProfilePasswordStore();
@@ -357,7 +361,8 @@ void CredentialManagerImpl::OnReauthCompleted(
     PasswordForm form,
     bool auth_succeeded) {
   authenticator_.reset();
-  if (!auth_succeeded || !client_->IsFillingEnabled(GetOrigin())) {
+  if (!auth_succeeded || !client_->IsFillingEnabled(GetOrigin()) ||
+      client_->HasActorTaskOnTab()) {
     if (form.IsFederatedCredential()) {
       metrics_util::LogCredentialManagerFederatedCredentialGet(
           metrics_util::CredentialManagerFederatedCredentialGet::kReauthFailed);

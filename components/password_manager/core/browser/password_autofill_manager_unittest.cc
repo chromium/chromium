@@ -289,7 +289,7 @@ class TestPasswordManagerClient : public StubPasswordManagerClient {
       (override));
 #endif
 #if !BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(bool, IsActorTaskActive, (), (override));
+  MOCK_METHOD(bool, IsActorTaskActive, (), (const, override));
 #endif  // !BUILDFLAG(IS_ANDROID)
 
  private:

@@ -127,7 +127,8 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
               GetDeviceAuthenticator,
               (),
               (override));
-  MOCK_METHOD(bool, IsActorTaskActive, (), (override));
+  MOCK_METHOD(bool, IsActorTaskActive, (), (const, override));
+  MOCK_METHOD(bool, HasActorTaskOnTab, (), (const, override));
   MOCK_METHOD(bool,
               IsReauthBeforeFillingRequired,
               (device_reauth::DeviceAuthAvailabilityChecker*),
@@ -1838,7 +1839,7 @@ TEST_P(CredentialManagerImplTest, CredentialManagerRequestWhenActorIsActive) {
   std::vector<GURL> federations;
   EXPECT_CALL(*client_, PromptUserToChooseCredentialsPtr).Times(0);
   EXPECT_CALL(*client_, NotifyUserAutoSigninPtr).Times(0);
-  ON_CALL(*client_, IsActorTaskActive()).WillByDefault(Return(true));
+  ON_CALL(*client_, HasActorTaskOnTab()).WillByDefault(Return(true));
 
   bool call = false;
   CredentialManagerError error;
@@ -1852,6 +1853,61 @@ TEST_P(CredentialManagerImplTest, CredentialManagerRequestWhenActorIsActive) {
   EXPECT_EQ(CredentialType::CREDENTIAL_TYPE_EMPTY, credential->type);
 }
 
+// Tests that `Get()` returns an empty credential if an actor task attaches to
+// the tab while the async password store lookup is in flight.
+TEST_P(CredentialManagerImplTest,
+       CredentialManagerRequestBlockedWhenActorAttachesMidLookup) {
+  store_->AddLogin(password_manager::FromPasswordForm(form_));
+
+  std::vector<GURL> federations;
+  EXPECT_CALL(*client_, PromptUserToChooseCredentialsPtr).Times(0);
+  EXPECT_CALL(*client_, NotifyUserAutoSigninPtr).Times(0);
+  ON_CALL(*client_, HasActorTaskOnTab()).WillByDefault(Return(false));
+
+  bool call = false;
+  CredentialManagerError error;
+  std::optional<CredentialInfo> credential;
+  CallGet(CredentialMediationRequirement::kOptional, true, federations,
+          base::BindOnce(&GetCredentialCallback, &call, &error, &credential));
+  // Actor attaches to the tab before the async store lookup completes.
+  ON_CALL(*client_, HasActorTaskOnTab()).WillByDefault(Return(true));
+  RunAllPendingTasks();
+
+  EXPECT_TRUE(call);
+  EXPECT_EQ(CredentialManagerError::SUCCESS, error);
+  EXPECT_EQ(CredentialType::CREDENTIAL_TYPE_EMPTY, credential->type);
+}
+
+// Tests that `Get()` returns an empty credential and leaves `skip_zero_click`
+// unchanged if an actor task attaches while the account chooser is showing.
+TEST_P(CredentialManagerImplTest,
+       CredentialManagerRequestBlockedWhenActorAttachesDuringChooser) {
+  form_.skip_zero_click = true;
+  store_->AddLogin(password_manager::FromPasswordForm(form_));
+
+  bool has_actor_task = false;
+  ON_CALL(*client_, HasActorTaskOnTab())
+      .WillByDefault(testing::ReturnPointee(&has_actor_task));
+  EXPECT_CALL(*client_, PromptUserToChooseCredentialsPtr).WillOnce([&] {
+    has_actor_task = true;
+    return true;
+  });
+
+  bool call = false;
+  CredentialManagerError error;
+  std::optional<CredentialInfo> credential;
+  CallGet(CredentialMediationRequirement::kOptional, true, /*federations=*/{},
+          base::BindOnce(&GetCredentialCallback, &call, &error, &credential));
+  RunAllPendingTasks();
+
+  EXPECT_TRUE(call);
+  EXPECT_EQ(CredentialManagerError::SUCCESS, error);
+  EXPECT_EQ(CredentialType::CREDENTIAL_TYPE_EMPTY, credential->type);
+  TestPasswordStore::PasswordMap passwords = GetAllLoginsSync(store_.get());
+  ASSERT_EQ(1U, passwords[form_.signon_realm].size());
+  EXPECT_TRUE(passwords[form_.signon_realm][0].skip_zero_click);
+}
+
 TEST_P(CredentialManagerImplTest,
        CredentialManagerSucceedsWhenActorIsNotActive) {
   store_->AddLogin(password_manager::FromPasswordForm(form_));
@@ -1859,7 +1915,7 @@ TEST_P(CredentialManagerImplTest,
   std::vector<GURL> federations;
   EXPECT_CALL(*client_, PromptUserToChooseCredentialsPtr).Times(0);
   EXPECT_CALL(*client_, NotifyUserAutoSigninPtr).Times(1);
-  ON_CALL(*client_, IsActorTaskActive()).WillByDefault(Return(false));
+  ON_CALL(*client_, HasActorTaskOnTab()).WillByDefault(Return(false));
 
   bool call = false;
   CredentialManagerError error;
@@ -2397,7 +2453,7 @@ TEST_P(CredentialManagerImplTest,
 
 TEST_P(CredentialManagerImplTest,
        FederatedCredentialGetNotLoggedWhenActorTaskActive) {
-  ON_CALL(*client_, IsActorTaskActive()).WillByDefault(Return(true));
+  ON_CALL(*client_, HasActorTaskOnTab()).WillByDefault(Return(true));
   base::HistogramTester histogram_tester;
 
   ExpectCredentialType(CredentialMediationRequirement::kOptional,
@@ -2989,6 +3045,50 @@ TEST_P(CredentialManagerImplReauthTest,
                     device_reauth::MockDeviceAuthenticator::AuthenticateCallback
                         callback) {
         filling_enabled = false;
+        std::move(callback).Run(true);
+      });
+  int call_count = 0;
+  ON_CALL(*client_, GetDeviceAuthenticator).WillByDefault([&] {
+    return (IsRefactorEnabled() || ++call_count == 2)
+               ? std::move(mock_authenticator)
+               : nullptr;
+  });
+
+  bool called = false;
+  CredentialManagerError error;
+  std::optional<CredentialInfo> credential;
+  CallGet(CredentialMediationRequirement::kOptional, /*include_passwords=*/true,
+          /*federations=*/{},
+          base::BindOnce(&GetCredentialCallback, &called, &error, &credential));
+  RunAllPendingTasks();
+
+  ASSERT_TRUE(called);
+  EXPECT_EQ(CredentialManagerError::SUCCESS, error);
+  EXPECT_EQ(CredentialType::CREDENTIAL_TYPE_EMPTY, credential->type);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.CredentialManager.FederatedCredentialGet", 0);
+}
+
+// Tests that `Get()` returns an empty credential when an actor task attaches
+// while device re-authentication is in progress.
+TEST_P(CredentialManagerImplReauthTest, GetEmptyWhenActorAttachesDuringReauth) {
+  base::HistogramTester histogram_tester;
+  ON_CALL(*client_, IsReauthBeforeFillingRequired).WillByDefault(Return(true));
+  ON_CALL(*client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  store_->AddLogin(FromPasswordForm(form_));
+
+  bool has_actor_task = false;
+  ON_CALL(*client_, HasActorTaskOnTab())
+      .WillByDefault(testing::ReturnPointee(&has_actor_task));
+
+  auto mock_authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*mock_authenticator, AuthenticateWithMessage)
+      .WillOnce([&](const std::u16string&,
+                    device_reauth::MockDeviceAuthenticator::AuthenticateCallback
+                        callback) {
+        has_actor_task = true;
         std::move(callback).Run(true);
       });
   int call_count = 0;

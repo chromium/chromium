@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_password_manager_client.h"
 
 #import <memory>
+#import <optional>
 #import <utility>
 
 #import "base/feature_list.h"
@@ -91,6 +92,20 @@ inline constexpr char kPasswordBreachEntryTrigger[] = "PASSWORD_ENTRY";
 
 // Threshold within which a login submission is associated with Touch to Fill.
 constexpr base::TimeDelta kTouchToFillSubmissionTimeout = base::Minutes(1);
+
+// Returns the actor control state for `web_state`, or std::nullopt if
+// unavailable.
+std::optional<actor::ActorControlState> GetActorControlState(
+    web::WebState* web_state) {
+  if (!web_state) {
+    return std::nullopt;
+  }
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
+  if (!actor_tab_helper) {
+    return std::nullopt;
+  }
+  return actor_tab_helper->GetControlState();
+}
 
 }  // namespace
 
@@ -302,14 +317,16 @@ bool IOSChromePasswordManagerClient::IsPasswordChangeOngoing() {
   return false;
 }
 
-bool IOSChromePasswordManagerClient::IsActorTaskActive() {
-  web::WebState* web_state = bridge_.webState;
-  if (!web_state) {
-    return false;
-  }
-  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
-  return actor_tab_helper && actor_tab_helper->GetControlState() ==
-                                 actor::ActorControlState::kActorControlled;
+bool IOSChromePasswordManagerClient::IsActorTaskActive() const {
+  return GetActorControlState(bridge_.webState) ==
+         actor::ActorControlState::kActorControlled;
+}
+
+bool IOSChromePasswordManagerClient::HasActorTaskOnTab() const {
+  std::optional<actor::ActorControlState> control_state =
+      GetActorControlState(bridge_.webState);
+  return control_state.has_value() &&
+         control_state != actor::ActorControlState::kInactive;
 }
 
 void IOSChromePasswordManagerClient::MaybeReportEnterpriseLoginEvent(

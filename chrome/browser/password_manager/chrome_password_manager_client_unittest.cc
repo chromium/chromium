@@ -29,6 +29,14 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_keyed_service_factory.h"
+#include "chrome/browser/actor/actor_keyed_service_fake.h"
+#include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/enterprise_policy_checker.h"
+#include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
 #include "chrome/browser/autofill/mock_manual_filling_view.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/keyboard_accessory/test_utils/android/mock_address_accessory_controller.h"
@@ -41,9 +49,12 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_controller_impl.h"
+#include "chrome/common/actor_webui.mojom.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/autofill/content/browser/autofill_test_util.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
@@ -94,6 +105,8 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -131,24 +144,12 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/constants.h"
 #endif
+
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_keyed_service_factory.h"
-#include "chrome/browser/actor/actor_keyed_service_fake.h"
-#include "chrome/browser/actor/actor_surface_registry.h"
-#include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/actor/enterprise_policy_checker.h"
-#include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
 #include "chrome/browser/enterprise/connectors/reporting/reporting_event_router_factory.h"
-#include "chrome/common/actor_webui.mojom.h"
-#include "components/actor/core/task_id.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/enterprise/common/proto/synced/browser_events.pb.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/reporting_event_router.h"
-#include "components/tabs/public/mock_tab_interface.h"
-#include "components/tabs/public/tab_interface.h"
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
@@ -3529,3 +3530,72 @@ TEST_F(ChromePasswordManagerClientEnterpriseLoginTest,
   ReportLogin();
 }
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+
+class ChromePasswordManagerClientActorTaskTest
+    : public ChromePasswordManagerClientTest {
+ public:
+  void SetUp() override {
+    ChromePasswordManagerClientTest::SetUp();
+
+    actor::ActorKeyedServiceFactory::GetInstance()->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<actor::ActorKeyedServiceFake>(
+              Profile::FromBrowserContext(context));
+        }));
+
+    ON_CALL(mock_tab_, GetProfile).WillByDefault(Return(profile()));
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                         &mock_tab_);
+    actor::ActorKeyedService::Get(profile())->GetSurfaceRegistry().OnTabCreated(
+        mock_tab_);
+  }
+
+  actor::TaskId StartActorTask() {
+    actor::ActorKeyedService* actor_service =
+        actor::ActorKeyedService::Get(profile());
+    actor::TaskId task_id = actor_service->CreateTaskForTesting(
+        actor::ui::NewMockUiEventDispatcher(),
+        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                              /*id=*/std::nullopt),
+        &policy_checker_);
+    actor_service->GetTask(task_id)->AddTab(
+        mock_tab_.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    return task_id;
+  }
+
+ private:
+  actor::MockPolicyChecker policy_checker_{
+      actor::EnterprisePolicyChecker::UrlBlockReason::kNotBlocked};
+  tabs::MockTabInterface mock_tab_;
+};
+
+// Tests that `HasActorTaskOnTab()` remains true while an actor task is
+// interrupted or paused, and returns false once the task is stopped.
+TEST_F(ChromePasswordManagerClientActorTaskTest,
+       HasActorTaskOnTabPersistsWhileInterruptedOrPaused) {
+  EXPECT_FALSE(GetClient()->IsActorTaskActive());
+  EXPECT_FALSE(GetClient()->HasActorTaskOnTab());
+
+  actor::TaskId task_id = StartActorTask();
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(profile());
+  actor::ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_TRUE(GetClient()->IsActorTaskActive());
+  EXPECT_TRUE(GetClient()->HasActorTaskOnTab());
+
+  task->Interrupt(/*retain_user_control=*/true);
+  EXPECT_FALSE(GetClient()->IsActorTaskActive());
+  EXPECT_TRUE(GetClient()->HasActorTaskOnTab());
+
+  task->Pause(/*from_actor=*/false);
+  EXPECT_FALSE(GetClient()->IsActorTaskActive());
+  EXPECT_TRUE(GetClient()->HasActorTaskOnTab());
+
+  actor_service->StopTask(task_id,
+                          actor::ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_FALSE(GetClient()->IsActorTaskActive());
+  EXPECT_FALSE(GetClient()->HasActorTaskOnTab());
+}

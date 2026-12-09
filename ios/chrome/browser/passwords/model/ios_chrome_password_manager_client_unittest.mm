@@ -584,6 +584,29 @@ TEST_F(IOSChromePasswordManagerClientTest, TestIsActorTaskActive) {
   EXPECT_FALSE(client->IsActorTaskActive());
 }
 
+// Tests that `HasActorTaskOnTab` is true whenever an actor task is attached to
+// the tab (both actor-controlled and user-controlled/paused states).
+TEST_F(IOSChromePasswordManagerClientTest, TestHasActorTaskOnTab) {
+  PasswordManagerClient* client = passwordController_.passwordManagerClient;
+  EXPECT_FALSE(client->HasActorTaskOnTab());
+
+  ActorTabHelper::CreateForWebState(web_state());
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state());
+  ASSERT_TRUE(actor_tab_helper);
+
+  actor_tab_helper->SetControlState(ActorControlState::kInactive);
+  EXPECT_FALSE(client->HasActorTaskOnTab());
+
+  actor_tab_helper->SetControlState(ActorControlState::kActorControlled);
+  EXPECT_TRUE(client->HasActorTaskOnTab());
+
+  actor_tab_helper->SetControlState(ActorControlState::kUserControlled);
+  EXPECT_TRUE(client->HasActorTaskOnTab());
+
+  actor_tab_helper->SetControlState(ActorControlState::kInactive);
+  EXPECT_FALSE(client->HasActorTaskOnTab());
+}
+
 // Tests that `GetPageLanguage()` returns an empty language when no translate
 // client is attached to the WebState.
 TEST_F(IOSChromePasswordManagerClientTest,

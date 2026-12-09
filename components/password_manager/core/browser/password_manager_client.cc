@@ -237,7 +237,11 @@ PasswordManagerClient::GetUndoPasswordChangeController() {
   return nullptr;
 }
 
-bool PasswordManagerClient::IsActorTaskActive() {
+bool PasswordManagerClient::IsActorTaskActive() const {
+  return false;
+}
+
+bool PasswordManagerClient::HasActorTaskOnTab() const {
   return false;
 }
 

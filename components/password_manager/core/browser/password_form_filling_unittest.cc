@@ -100,7 +100,7 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
               (const, override));
   MOCK_METHOD(bool, IsPasswordChangeOngoing, (), (override));
 #if !BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(bool, IsActorTaskActive, (), (override));
+  MOCK_METHOD(bool, IsActorTaskActive, (), (const, override));
 #endif
   MOCK_METHOD(const GURL&, GetLastCommittedURL, (), (const, override));
   MOCK_METHOD(PasswordStoreInterface*,

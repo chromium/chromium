@@ -70,6 +70,7 @@
 #include "chrome/browser/ui/webauthn/authenticator_request_window.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/content/browser/renderer_data_validation.h"
 #include "components/autofill/content/browser/renderer_forms_from_browser_form.h"
@@ -2022,7 +2023,7 @@ ChromePasswordManagerClient::GetUndoPasswordChangeController() {
   return &undo_password_change_controller_;
 }
 
-bool ChromePasswordManagerClient::IsActorTaskActive() {
+bool ChromePasswordManagerClient::IsActorTaskActive() const {
   actor::ActorKeyedService* actor_service =
       actor::ActorKeyedService::Get(GetProfile());
   if (!actor_service) {
@@ -2031,6 +2032,14 @@ bool ChromePasswordManagerClient::IsActorTaskActive() {
 
   return actor_service->GetActingActorTaskForWebContents(web_contents()) !=
          nullptr;
+}
+
+bool ChromePasswordManagerClient::HasActorTaskOnTab() const {
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(GetProfile());
+  return actor_service && actor_service->GetActiveTasksCount() > 0 &&
+         actor_service->GetTaskFromActorSurface(
+             actor::ActorSurfaceHandle::From(web_contents())) != nullptr;
 }
 
 ChromePasswordManagerClient::ChromePasswordManagerClient(
