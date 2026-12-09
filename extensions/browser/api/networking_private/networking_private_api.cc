@@ -48,6 +48,8 @@ const char* const kPrivatePropertyPathsForGet[] = {
     "Cellular.APN",
     "Cellular.APNList",
     "Cellular.CustomAPNList",
+    "Cellular.LastConnectedAttachApnProperty",
+    "Cellular.LastConnectedDefaultApnProperty",
     "Cellular.LastGoodAPN",
     "Cellular.EID",
     "Cellular.ESN",

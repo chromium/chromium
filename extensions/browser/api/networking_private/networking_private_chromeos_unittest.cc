@@ -10,6 +10,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -28,6 +29,7 @@
 #include "components/account_id/account_id_literal.h"
 #include "components/onc/onc_constants.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "components/user_manager/test_helper.h"
 #include "components/user_manager/user.h"
@@ -262,6 +264,12 @@ class NetworkingPrivateApiTest : public ApiUnitTest {
     service_test()->SetServiceProperty(kCellularServicePath,
                                        shill::kCellularApnProperty, apn);
     service_test()->SetServiceProperty(
+        kCellularServicePath, shill::kCellularLastConnectedAttachApnProperty,
+        apn);
+    service_test()->SetServiceProperty(
+        kCellularServicePath, shill::kCellularLastConnectedDefaultApnProperty,
+        apn);
+    service_test()->SetServiceProperty(
         kCellularServicePath, shill::kCellularLastGoodApnProperty, apn);
 
     profile_test()->AddService(kUserProfilePath, kCellularServicePath);
@@ -370,6 +378,9 @@ class NetworkingPrivateApiTest : public ApiUnitTest {
   }
   ash::ShillProfileClient::TestInterface* profile_test() {
     return network_handler_test_helper_.profile_test();
+  }
+  ash::NetworkHandlerTestHelper& network_handler_test_helper() {
+    return network_handler_test_helper_;
   }
 
  private:
@@ -1215,6 +1226,8 @@ TEST_F(NetworkingPrivateApiTest, GetCellularPropertiesFromWebUi) {
                    .Set("APNList",
                         base::ListValue().Append(expected_apn.Clone()))
                    .Set("APN", expected_apn.Clone())
+                   .Set("LastConnectedAttachApnProperty", expected_apn.Clone())
+                   .Set("LastConnectedDefaultApnProperty", expected_apn.Clone())
                    .Set("LastGoodAPN", expected_apn.Clone()))
           .Set("ConnectionState", "Connected")
           .Set("GUID", "cellular_guid")
@@ -1227,6 +1240,50 @@ TEST_F(NetworkingPrivateApiTest, GetCellularPropertiesFromWebUi) {
           .Set("Type", "Cellular");
 
   EXPECT_EQ(base::Value(std::move(expected_result)), *result);
+}
+
+// Verifies that getManagedProperties() also strips LastConnected*ApnProperty
+// dictionaries for callers without networkingPrivate access, while preserving
+// them for privileged WebUI callers.
+TEST_F(NetworkingPrivateApiTest,
+       GetCellularManagedPropertiesFiltersLastConnectedApns) {
+  TestingPrefServiceSimple device_prefs;
+  PrefProxyConfigTrackerImpl::RegisterPrefs(device_prefs.registry());
+  network_handler_test_helper().RegisterPrefs(/*user_registry=*/nullptr,
+                                              device_prefs.registry());
+  network_handler_test_helper().InitializePrefs(/*user_prefs=*/nullptr,
+                                                &device_prefs);
+  base::ScopedClosureRunner shutdown_prefs(base::BindOnce(
+      []() { ash::NetworkHandler::Get()->ShutdownPrefServices(); }));
+
+  SetUpCellular();
+
+  std::optional<base::Value> restricted_result = RunFunctionAndReturnValue(
+      base::MakeRefCounted<NetworkingPrivateGetManagedPropertiesFunction>(),
+      base::StringPrintf(R"(["%s"])", kCellularGuid));
+  ASSERT_TRUE(restricted_result);
+  ASSERT_TRUE(restricted_result->is_dict());
+  EXPECT_TRUE(restricted_result->GetDict().FindDict("Cellular"));
+  EXPECT_TRUE(
+      restricted_result->GetDict().FindStringByDottedPath("Cellular.Family"));
+  EXPECT_FALSE(restricted_result->GetDict().FindByDottedPath(
+      "Cellular.LastConnectedAttachApnProperty"));
+  EXPECT_FALSE(restricted_result->GetDict().FindByDottedPath(
+      "Cellular.LastConnectedDefaultApnProperty"));
+
+  scoped_refptr<NetworkingPrivateGetManagedPropertiesFunction> get_managed =
+      base::MakeRefCounted<NetworkingPrivateGetManagedPropertiesFunction>();
+  get_managed->set_source_context_type(mojom::ContextType::kWebUi);
+  get_managed->set_source_url(GURL("chrome://os-settings/networkDetail"));
+
+  std::optional<base::Value> webui_result = RunFunctionAndReturnValue(
+      get_managed, base::StringPrintf(R"(["%s"])", kCellularGuid));
+  ASSERT_TRUE(webui_result);
+  ASSERT_TRUE(webui_result->is_dict());
+  EXPECT_TRUE(webui_result->GetDict().FindDictByDottedPath(
+      "Cellular.LastConnectedAttachApnProperty"));
+  EXPECT_TRUE(webui_result->GetDict().FindDictByDottedPath(
+      "Cellular.LastConnectedDefaultApnProperty"));
 }
 
 // Verifies that getNetworks() correctly filters sensitive properties (like
