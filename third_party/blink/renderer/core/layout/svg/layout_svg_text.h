@@ -34,6 +34,9 @@ class LayoutSVGText final : public LayoutSVGBlock {
  private:
   // LayoutObject override:
   SVGLayoutResult UpdateSVGLayout(const SVGLayoutInfo&) override;
+  // Update `bounding_box_`, `decorated_bounds_` and `visual_bounds_` after
+  // layout. Returns true if any of them changed.
+  bool UpdateCachedBounds(const gfx::RectF& old_object_bounds);
   // Update LayoutObject state after layout has completed. Returns true if
   // boundaries needs to be propagated (because of a change to the transform).
   bool UpdateAfterSVGLayout(const SVGLayoutInfo&, bool bounds_changed);
@@ -79,8 +82,10 @@ class LayoutSVGText final : public LayoutSVGBlock {
   void UpdateTransformAffectsVectorEffect();
   void InvalidateDescendantObjectBoundingBoxes();
 
-  // bounding_box_* are mutable for on-demand computation in a const method.
+  // `bounding_box_` is mutable for on-demand computation in a const method.
   mutable gfx::RectF bounding_box_;
+  gfx::RectF decorated_bounds_;
+  gfx::RectF visual_bounds_;
   mutable bool needs_update_bounding_box_ : 1 = true;
 
   bool needs_text_metrics_update_ : 1 = true;
