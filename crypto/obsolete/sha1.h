@@ -49,6 +49,12 @@ namespace ash::message_center_utils {
 std::string Sha1ForGroupParentNotificationId(std::string_view data);
 }  // namespace ash::message_center_utils
 
+namespace ash::parent_access {
+std::array<uint8_t, crypto::obsolete::kSha1Size> HmacSha1ForParentAccessCode(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data);
+}  // namespace ash::parent_access
+
 namespace ash::quick_start {
 std::string GetHashedAuthToken(std::string_view authentication_token);
 }  // namespace ash::quick_start
@@ -240,6 +246,10 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string
   ash::message_center_utils::Sha1ForGroupParentNotificationId(
       std::string_view data);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  ash::parent_access::HmacSha1ForParentAccessCode(
+      base::span<const uint8_t> key,
+      base::span<const uint8_t> data);
   friend std::string ash::quick_start::GetHashedAuthToken(
       std::string_view authentication_token);
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/child_accounts/parent_access_code/authenticator.h"
 
+#include <array>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -13,8 +14,7 @@
 #include "base/logging.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/strings/stringprintf.h"
-#include "crypto/hash.h"
-#include "crypto/hmac.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace ash {
 namespace parent_access {
@@ -33,6 +33,12 @@ constexpr char kCodeValidityDictKey[] = "access_code_ttl";
 constexpr char kClockDriftDictKey[] = "clock_drift_tolerance";
 
 }  // namespace
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> HmacSha1ForParentAccessCode(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data) {
+  return crypto::obsolete::Sha1::SignHmac(key, data);
+}
 
 // static
 std::optional<AccessCodeConfig> AccessCodeConfig::FromDictionary(
@@ -133,7 +139,7 @@ std::optional<AccessCode> Authenticator::Generate(base::Time timestamp) const {
           // NOTE: This will convert negative numbers to large positive ones.
           static_cast<uint64_t>(adjusted_timestamp));
 
-  auto digest = crypto::hmac::SignSha1(
+  auto digest = HmacSha1ForParentAccessCode(
       base::as_byte_span(config_.shared_secret()), big_endian_timestamp);
 
   // Read 4 bytes in Big-endian order starting from |offset|.
