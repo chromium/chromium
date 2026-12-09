@@ -29,6 +29,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/new_tab_button.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
@@ -973,6 +974,52 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewRTLInteractiveUiTest,
                         &views::View::GetEnabled, true),
       CheckViewProperty(TabScrollButtonContainer::kEndScrollButton,
                         &views::View::GetEnabled, false));
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
+                       HoverCardDismissedWhenHoveringScrollButtons) {
+  AddTabsUntilScrollable();
+
+  constexpr char kFirstTabName[] = "FirstTab";
+  RunTestSequence(
+      EnsurePresent(kTabStripRegionElementId),
+      EnsurePresent(kNewTabButtonElementId),
+      WaitForShow(TabScrollButtonContainer::kTabScrollButtonContainer),
+      MoveMouseTo(kNewTabButtonElementId),
+      NameDescendantViewByType<TabView>(kTabStripRegionElementId, kFirstTabName,
+                                        0),
+      MoveMouseTo(kFirstTabName),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      MoveMouseTo(TabScrollButtonContainer::kStartScrollButton),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      MoveMouseTo(kFirstTabName),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      MoveMouseTo(TabScrollButtonContainer::kEndScrollButton),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId));
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
+                       HoverCardDismissedWhenFocusingScrollButtons) {
+  AddTabsUntilScrollable();
+
+  constexpr char kFirstTabName[] = "FirstTab";
+  RunTestSequence(
+      EnsurePresent(kTabStripRegionElementId),
+      WaitForShow(TabScrollButtonContainer::kTabScrollButtonContainer),
+      NameDescendantViewByType<TabView>(kTabStripRegionElementId, kFirstTabName,
+                                        0),
+      WithView(kFirstTabName,
+               [](views::View* view) {
+                 view->GetFocusManager()->SetFocusedView(view);
+                 EXPECT_TRUE(view->HasFocus());
+               }),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      WithView(TabScrollButtonContainer::kEndScrollButton,
+               [](views::View* view) {
+                 view->GetFocusManager()->SetFocusedView(view);
+                 EXPECT_TRUE(view->HasFocus());
+               }),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId));
 }
 
 // Verify tab strip draggable bounds extend across the available region space to

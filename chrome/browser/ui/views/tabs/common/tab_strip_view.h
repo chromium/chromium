@@ -14,10 +14,12 @@
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget_observer.h"
 
 class HorizontalTabStripOverflowIndicatorView;
+enum class HoverCardUpdateType;
 class PrefService;
 class RootTabCollectionNode;
 class TabCollectionNode;
@@ -40,7 +42,8 @@ class Separator;
 // scrolling to the active tab view when the active tab changes.
 // Layout is managed by `TabStripViewLayout`.
 class TabStripView final : public views::View,
-                           public views::WidgetObserver {
+                           public views::WidgetObserver,
+                           public views::FocusChangeListener {
   METADATA_HEADER(TabStripView, views::View)
 
  public:
@@ -93,6 +96,10 @@ class TabStripView final : public views::View,
   void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
   void OnWidgetBoundsChanged(views::Widget* widget,
                              const gfx::Rect& new_bounds) override;
+
+  // views::FocusChangeListener:
+  void OnDidChangeFocus(views::View* focused_before,
+                        views::View* focused_now) override;
 
   void OnChildrenAdded(const tabs::TabCollectionNodes& handles);
   void OnChildrenRemoved();
@@ -184,7 +191,7 @@ class TabStripView final : public views::View,
   void OnContentsScrolled();
   void ScheduleHoverStateRefreshAfterScroll();
   void RefreshHoverStateAfterScroll();
-  void HideHoverCardOnScroll();
+  void HideHoverCard(HoverCardUpdateType update_type);
   void OnScrollButtonsVisibilityChanged();
   bool ShouldHideSeparators() const;
   void UpdateSeparatorVisibility();

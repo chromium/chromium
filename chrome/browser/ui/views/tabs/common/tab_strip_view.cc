@@ -281,6 +281,11 @@ TabStripView::TabStripView(RootTabCollectionNode* collection_node)
         tab_scroll_button_container_->AddVisibleChangedCallback(
             base::BindRepeating(&TabStripView::OnScrollButtonsVisibilityChanged,
                                 base::Unretained(this))));
+    callback_subscriptions_.emplace_back(
+        tab_scroll_button_container_->RegisterOnMouseEnteredCallback(
+            base::BindRepeating(&TabStripView::HideHoverCard,
+                                base::Unretained(this),
+                                HoverCardUpdateType::kHover)));
     if (PrefService* prefs = GetPrefs()) {
       pref_change_registrar_.Init(prefs);
       pref_change_registrar_.Add(
@@ -336,6 +341,11 @@ views::View::Views TabStripView::GetChildrenInZOrder() {
 void TabStripView::AddedToWidget() {
   views::Widget* const widget = GetWidget();
   widget_observation_.Observe(widget);
+  if (tab_scroll_button_container_) {
+    if (views::FocusManager* focus_manager = GetFocusManager()) {
+      focus_manager->AddFocusChangeListener(this);
+    }
+  }
   if (widget->IsVisible()) {
     is_first_window_presentation_ = false;
   }
@@ -343,6 +353,11 @@ void TabStripView::AddedToWidget() {
 
 void TabStripView::RemovedFromWidget() {
   scroll_hover_refresh_timer_.Stop();
+  if (tab_scroll_button_container_) {
+    if (views::FocusManager* focus_manager = GetFocusManager()) {
+      focus_manager->RemoveFocusChangeListener(this);
+    }
+  }
   widget_observation_.Reset();
 }
 
@@ -353,11 +368,7 @@ void TabStripView::OnMouseEntered(const ui::MouseEvent& event) {
 
 void TabStripView::OnMouseExited(const ui::MouseEvent& event) {
   scroll_hover_refresh_timer_.Stop();
-  if (TabHoverCardController* hover_card_controller =
-          collection_node_->GetController()->GetHoverCardController()) {
-    hover_card_controller->UpdateHoverCard(nullptr,
-                                           HoverCardUpdateType::kHover);
-  }
+  HideHoverCard(HoverCardUpdateType::kHover);
 }
 
 void TabStripView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
@@ -388,12 +399,7 @@ void TabStripView::OnWidgetActivationChanged(views::Widget* widget,
     }
   }
 
-  if (TabHoverCardController* hover_card_controller =
-          collection_node_->GetController()->GetHoverCardController();
-      hover_card_controller) {
-    hover_card_controller->UpdateHoverCard(nullptr,
-                                           HoverCardUpdateType::kEvent);
-  }
+  HideHoverCard(HoverCardUpdateType::kEvent);
 }
 
 void TabStripView::OnWidgetVisibilityChanged(views::Widget* widget,
@@ -409,6 +415,14 @@ void TabStripView::OnWidgetBoundsChanged(views::Widget* widget,
                                          const gfx::Rect& new_bounds) {
   SynthesizeMouseMoveWithoutHoverCardUpdate(widget,
                                             collection_node_->GetController());
+}
+
+void TabStripView::OnDidChangeFocus(views::View* focused_before,
+                                    views::View* focused_now) {
+  if (focused_now && tab_scroll_button_container_ &&
+      tab_scroll_button_container_->Contains(focused_now)) {
+    HideHoverCard(HoverCardUpdateType::kFocus);
+  }
 }
 
 void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
@@ -1221,7 +1235,7 @@ void TabStripView::UpdateScrollViewLayers() {
 
 void TabStripView::OnContentsScrolled() {
   UpdateScrollViewLayers();
-  HideHoverCardOnScroll();
+  HideHoverCard(HoverCardUpdateType::kAnimating);
   ScheduleHoverStateRefreshAfterScroll();
 }
 
@@ -1244,11 +1258,10 @@ void TabStripView::RefreshHoverStateAfterScroll() {
   }
 }
 
-void TabStripView::HideHoverCardOnScroll() {
+void TabStripView::HideHoverCard(HoverCardUpdateType update_type) {
   if (TabHoverCardController* hover_card_controller =
           collection_node_->GetController()->GetHoverCardController()) {
-    hover_card_controller->UpdateHoverCard(nullptr,
-                                           HoverCardUpdateType::kAnimating);
+    hover_card_controller->UpdateHoverCard(nullptr, update_type);
   }
 }
 

@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
@@ -143,6 +145,7 @@ TabScrollButtonContainer::TabScrollButtonContainer(
     BrowserWindowInterface* browser_window_interface)
     : browser_window_interface_(browser_window_interface) {
   set_context_menu_controller(this);
+  SetNotifyEnterExitOnChild(true);
   SetProperty(views::kElementIdentifierKey, kTabScrollButtonContainer);
 
   std::unique_ptr<views::BoxLayout> box_layout =
@@ -207,77 +210,6 @@ TabScrollButtonContainer::TabScrollButtonContainer(
 
 TabScrollButtonContainer::~TabScrollButtonContainer() = default;
 
-void TabScrollButtonContainer::ShowContextMenuForViewImpl(
-    views::View* source,
-    const gfx::Point& point,
-    ui::mojom::MenuSourceType source_type) {
-  context_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
-
-  context_menu_model_->AddItemWithIcon(
-      IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN,
-      l10n_util::GetStringUTF16(IDS_TAB_SCROLL_UNPIN_BUTTONS),
-      ui::ImageModel::FromVectorIcon(kKeepOffIcon, ui::kColorIcon,
-                                     ui::SimpleMenuModel::kDefaultIconSize));
-  context_menu_model_->SetElementIdentifierAt(
-      context_menu_model_
-          ->GetIndexOfCommandId(IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN)
-          .value(),
-      kUnpinMenuItem);
-
-  int32_t menu_runner_flags =
-      views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU;
-  context_menu_runner_ = std::make_unique<views::MenuRunner>(
-      context_menu_model_.get(), menu_runner_flags);
-  context_menu_runner_->RunMenuAt(
-      source->GetWidget(), nullptr, gfx::Rect(point, gfx::Size()),
-      views::MenuAnchorPosition::kTopLeft, source_type);
-}
-
-void TabScrollButtonContainer::VisibilityChanged(views::View* starting_from,
-                                                 bool is_visible) {
-  if (starting_from != this) {
-    return;
-  }
-
-  if (is_visible) {
-    if (!IsDrawn()) {
-      // Setting visibility to true clears inherited invisibility on descendants
-      // even when an ancestor is hidden, which can leave the scroll buttons
-      // focusable despite invisible ancestors. Re-apply inherited invisibility
-      // until the container is actually drawn.
-      GetViewAccessibility().UpdateInvisibleByInheritanceRecursive(
-          this, /*invisible_by_inheritance=*/true);
-      return;
-    }
-    UpdateButtonStates();
-    base::RecordAction(
-        base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Visible"));
-  } else {
-    base::RecordAction(
-        base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Hidden"));
-  }
-}
-
-void TabScrollButtonContainer::ExecuteCommand(int command_id, int event_flags) {
-  if (command_id == IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN) {
-    if (actions::ActionItem* toggle_scroll_pin_action =
-            GetToggleScrollPinAction()) {
-      base::RecordAction(
-          base::UserMetricsAction("TabScrollButton.ContextMenu.Unpinned"));
-      toggle_scroll_pin_action->InvokeAction();
-    }
-  }
-}
-
-actions::ActionItem* TabScrollButtonContainer::GetToggleScrollPinAction() {
-  if (const BrowserActions* browser_actions =
-          BrowserActions::From(browser_window_interface_)) {
-    return actions::ActionManager::Get().FindAction(
-        kActionTabScrollTogglePin, browser_actions->root_action_item());
-  }
-  return nullptr;
-}
-
 bool TabScrollButtonContainer::IsPositionInWindowCaption(const gfx::Point& p) {
   return !start_scroll_button_->HitTestPoint(
              ConvertPointToTarget(this, start_scroll_button_, p)) &&
@@ -329,6 +261,78 @@ void TabScrollButtonContainer::UpdateButtonStates() {
                                           : can_scroll_to_start);
   end_scroll_button_->SetEnabled(is_rtl ? can_scroll_to_start
                                         : can_scroll_to_end);
+}
+
+base::CallbackListSubscription
+TabScrollButtonContainer::RegisterOnMouseEnteredCallback(
+    base::RepeatingClosure callback) {
+  return on_mouse_entered_callback_list_.Add(std::move(callback));
+}
+
+void TabScrollButtonContainer::VisibilityChanged(views::View* starting_from,
+                                                 bool is_visible) {
+  if (starting_from != this) {
+    return;
+  }
+
+  if (is_visible) {
+    if (!IsDrawn()) {
+      // Setting visibility to true clears inherited invisibility on descendants
+      // even when an ancestor is hidden, which can leave the scroll buttons
+      // focusable despite invisible ancestors. Re-apply inherited invisibility
+      // until the container is actually drawn.
+      GetViewAccessibility().UpdateInvisibleByInheritanceRecursive(
+          this, /*invisible_by_inheritance=*/true);
+      return;
+    }
+    UpdateButtonStates();
+    base::RecordAction(
+        base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Visible"));
+  } else {
+    base::RecordAction(
+        base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Hidden"));
+  }
+}
+
+void TabScrollButtonContainer::OnMouseEntered(const ui::MouseEvent& event) {
+  on_mouse_entered_callback_list_.Notify();
+}
+
+void TabScrollButtonContainer::ShowContextMenuForViewImpl(
+    views::View* source,
+    const gfx::Point& point,
+    ui::mojom::MenuSourceType source_type) {
+  context_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
+
+  context_menu_model_->AddItemWithIcon(
+      IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN,
+      l10n_util::GetStringUTF16(IDS_TAB_SCROLL_UNPIN_BUTTONS),
+      ui::ImageModel::FromVectorIcon(kKeepOffIcon, ui::kColorIcon,
+                                     ui::SimpleMenuModel::kDefaultIconSize));
+  context_menu_model_->SetElementIdentifierAt(
+      context_menu_model_
+          ->GetIndexOfCommandId(IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN)
+          .value(),
+      kUnpinMenuItem);
+
+  int32_t menu_runner_flags =
+      views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU;
+  context_menu_runner_ = std::make_unique<views::MenuRunner>(
+      context_menu_model_.get(), menu_runner_flags);
+  context_menu_runner_->RunMenuAt(
+      source->GetWidget(), nullptr, gfx::Rect(point, gfx::Size()),
+      views::MenuAnchorPosition::kTopLeft, source_type);
+}
+
+void TabScrollButtonContainer::ExecuteCommand(int command_id, int event_flags) {
+  if (command_id == IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN) {
+    if (actions::ActionItem* toggle_scroll_pin_action =
+            GetToggleScrollPinAction()) {
+      base::RecordAction(
+          base::UserMetricsAction("TabScrollButton.ContextMenu.Unpinned"));
+      toggle_scroll_pin_action->InvokeAction();
+    }
+  }
 }
 
 void TabScrollButtonContainer::BeginScrollAnimation(bool scroll_to_start) {
@@ -401,6 +405,15 @@ void TabScrollButtonContainer::AnimationCanceled(
   }
   animation_params_ = std::nullopt;
   UpdateButtonStates();
+}
+
+actions::ActionItem* TabScrollButtonContainer::GetToggleScrollPinAction() {
+  if (const BrowserActions* browser_actions =
+          BrowserActions::From(browser_window_interface_)) {
+    return actions::ActionManager::Get().FindAction(
+        kActionTabScrollTogglePin, browser_actions->root_action_item());
+  }
+  return nullptr;
 }
 
 BEGIN_METADATA(TabScrollButtonContainer)
