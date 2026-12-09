@@ -186,7 +186,14 @@ bool CompositeEditCommand::Apply() {
   GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
 
   LocalFrame* frame = GetDocument().GetFrame();
-  DCHECK(frame);
+  if (RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled()) {
+    if (!frame || frame->GetDocument() != &GetDocument() ||
+        !frame->GetEditor().IsExecutingCommandDocumentCurrent(GetDocument())) {
+      return false;
+    }
+  } else {
+    DCHECK(frame);
+  }
   // directional is stored at the top level command, so that before and after
   // executing command same directional will be there.
   SetSelectionIsDirectional(frame->Selection().IsDirectional());
