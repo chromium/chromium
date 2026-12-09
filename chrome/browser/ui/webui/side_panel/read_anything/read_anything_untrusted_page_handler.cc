@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
@@ -101,9 +100,7 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/browser/pdf_document_helper.h"
-#include "components/pdf/common/pdf_util.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
-#include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -336,17 +333,12 @@ bool IsFullPagePdf(content::WebContents* contents) {
   return contents && contents->GetContentsMimeType() == pdf::kPDFMimeType;
 }
 
-bool IsPdfContents(content::WebContents* contents, bool has_pdf_observer) {
-  if (!contents) {
-    return false;
-  }
-  // With OOPIF PDF, embedded PDFs also attach a `MimeHandlerStreamManager`, so
-  // also check that the tab itself is a PDF.
-  return chrome_pdf::features::IsOopifPdfEnabled()
-             ? IsFullPagePdf(contents) &&
-                   !!extensions::mime_handler::MimeHandlerStreamManager::
-                        FromWebContents(contents)
-             : has_pdf_observer;
+bool IsPdfContents(content::WebContents* contents) {
+  // Embedded PDFs also attach a `MimeHandlerStreamManager`, so also check that
+  // the tab itself is a PDF.
+  return IsFullPagePdf(contents) &&
+         extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+             contents);
 }
 
 // Returns the frame hosting the PDF's contents, or nullptr if `contents` is
@@ -354,19 +346,14 @@ bool IsPdfContents(content::WebContents* contents, bool has_pdf_observer) {
 // `PdfAccessibilityTree` serializes the PDF's accessibility nodes into, so its
 // tree is the one holding the PDF text.
 //
-// With OOPIF PDF the content frame is a child of the PDF extension host, which
-// is itself a child of the primary main frame; without it, the extension frame
-// is the primary main frame of the guest contents. Either way the content
-// frame is the child of the embedder host. This mirrors the resolution used by
-// printing (printing::GetRenderFrameHostToUse) and Mahi
-// (mahi::GetPDFRenderFrameHost).
+// The content frame is a child of the PDF extension host, which is itself a
+// child of the primary main frame. This mirrors the resolution used by printing
+// (printing::GetRenderFrameHostToUse) and Mahi (mahi::GetPDFRenderFrameHost).
 content::RenderFrameHost* FindPdfContentFrame(content::WebContents* contents) {
-  content::RenderFrameHost* embedder_host =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
-          : contents->GetPrimaryMainFrame();
-  return embedder_host ? pdf_frame_util::FindPdfChildFrame(embedder_host)
-                       : nullptr;
+  content::RenderFrameHost* extension_host =
+      pdf_frame_util::FindFullPagePdfExtensionHost(contents);
+  return extension_host ? pdf_frame_util::FindPdfChildFrame(extension_host)
+                        : nullptr;
 }
 
 // Returns whether `rfh` is a subframe of the primary page that the primary main
@@ -587,7 +574,6 @@ ReadAnythingUntrustedPageHandler::ReadAnythingUntrustedPageHandler(
   // the AXTree when it is re-serialized.
   main_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
       weak_factory_.GetSafeRef(), tab_->GetContents(), kReadAnythingAXMode);
-  SetUpPdfObserver();
   OnActiveAXTreeIDChanged();
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -611,7 +597,6 @@ ReadAnythingUntrustedPageHandler::~ReadAnythingUntrustedPageHandler() {
 #endif
   translate_observer_.Reset();
   main_observer_.reset();
-  pdf_observer_.reset();
   LogTextStyle();
 
   if (read_anything_controller_) {
@@ -633,7 +618,6 @@ void ReadAnythingUntrustedPageHandler::PrimaryPageChanged() {
       ListenToThisPagePlaybackMetricState::kInactive) {
     RecordListenToThisPagePlaybackMetric(/*successful_playback=*/false);
   }
-  SetUpPdfObserver();
   OnActiveAXTreeIDChanged();
 }
 
@@ -660,7 +644,6 @@ bool ReadAnythingUntrustedPageHandler::CheckForPdfContentFrame() {
   // The PDF content frame may not exist yet when PrimaryPageChanged() runs.
   // If it has since appeared, notify the page of the PDF tree.
   if (!is_pdf_with_frame_) {
-    SetUpPdfObserver();
     CheckIfActiveAXTreeChangedToPdf();
   }
   return is_pdf_with_frame_;
@@ -668,18 +651,6 @@ bool ReadAnythingUntrustedPageHandler::CheckForPdfContentFrame() {
 
 void ReadAnythingUntrustedPageHandler::DidUpdateAudioMutingState(bool muted) {
   page_->OnTabMuteStateChange(muted);
-}
-
-bool ReadAnythingUntrustedPageHandler::AreInnerContentsPdfContent(
-    std::vector<content::WebContents*> inner_contents) {
-#if BUILDFLAG(ENABLE_PDF)
-  return inner_contents.size() == 1 &&
-         IsPdfExtensionOrigin(inner_contents[0]
-                                  ->GetPrimaryMainFrame()
-                                  ->GetLastCommittedOrigin());
-#else
-  return false;
-#endif
 }
 
 bool ReadAnythingUntrustedPageHandler::IsGoogleDocs(const GURL& url) const {
@@ -971,11 +942,6 @@ void ReadAnythingUntrustedPageHandler::OnCopy() {
 }
 
 content::WebContents* ReadAnythingUntrustedPageHandler::GetWebContents() const {
-  // Target the PDF observer's WebContents if available instead of the outer
-  // container frame.
-  if (pdf_observer_ != nullptr) {
-    return pdf_observer_->web_contents();
-  }
   if (main_observer_ != nullptr) {
     return main_observer_->web_contents();
   }
@@ -996,17 +962,14 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
     return false;
   }
 
-  if (!IsPdfContents(contents, !!pdf_observer_)) {
-    // `contents` is the main observed contents here.
+  if (!IsPdfContents(contents)) {
     content::RenderFrameHost* main_frame = contents->GetPrimaryMainFrame();
     return rfh == main_frame || IsSameOriginSubframe(rfh, main_frame) ||
            IsWhatsNewEmbeddedContentFrame(rfh, main_frame);
   }
 
   content::RenderFrameHost* pdf_rfh =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
-          : pdf_frame_util::FindPdfChildFrame(contents->GetPrimaryMainFrame());
+      pdf_frame_util::FindFullPagePdfExtensionHost(contents);
   if (!pdf_rfh) {
     return false;
   }
@@ -1014,11 +977,10 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
     return true;
   }
 
-  // For OOPIF PDFs, `pdf_rfh` is the extension host, while PDF content lives
+  // `pdf_rfh` is the extension host, while PDF content lives
   // in its child frame. Accept both so requests targeting either the extension
   // host or the content frame succeed.
-  return chrome_pdf::features::IsOopifPdfEnabled() &&
-         rfh == pdf_frame_util::FindPdfChildFrame(pdf_rfh);
+  return rfh == pdf_frame_util::FindPdfChildFrame(pdf_rfh);
 }
 
 bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
@@ -1030,7 +992,7 @@ bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
   }
 
   content::WebContents* contents = GetWebContents();
-  return IsPdfContents(contents, !!pdf_observer_) ||
+  return IsPdfContents(contents) ||
          rfh->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
 }
 
@@ -1185,7 +1147,7 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
                std::to_underlying(
                    read_anything_controller_->GetWebUiOwner().value()))
           .Set("distillation_state", std::to_underlying(distillation_state_))
-          .Set("is_pdf", IsPdfContents(GetWebContents(), !!pdf_observer_))
+          .Set("is_pdf", IsPdfContents(GetWebContents()))
           .Set("font_name",
                prefs->GetString(prefs::kAccessibilityReadAnythingFontName))
           .Set("font_scale",
@@ -1876,7 +1838,6 @@ void ReadAnythingUntrustedPageHandler::OnTabDiscarded(
   translate_observer_.Reset();
   main_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
       weak_factory_.GetSafeRef(), new_contents, kReadAnythingAXMode);
-  SetUpPdfObserver();
   OnActiveAXTreeIDChanged();
 }
 
@@ -1908,49 +1869,10 @@ void ReadAnythingUntrustedPageHandler::OnScreenAIServiceInitialized(
   }
 }
 
-void ReadAnythingUntrustedPageHandler::SetUpPdfObserver() {
-#if BUILDFLAG(ENABLE_PDF)
-  content::WebContents* main_contents = main_observer_->web_contents();
-  // TODO(crbug.com/340272378): When removing this feature flag, delete
-  // `pdf_observer_` and integrate ReadAnythingWebContentsObserver with
-  // ReadAnythingUntrustedPageHandler.
-  content::WebContents* pdf_contents = nullptr;
-  // Only adopt the PDF guest when the tab itself is a full-page PDF. An
-  // embedded PDF on an HTML page is not distilled as a PDF.
-  if (!chrome_pdf::features::IsOopifPdfEnabled() &&
-      IsFullPagePdf(main_contents)) {
-    std::vector<content::WebContents*> inner_contents =
-        main_contents ? main_contents->GetInnerWebContents()
-                      : std::vector<content::WebContents*>();
-    // Check if this is a pdf.
-    if (AreInnerContentsPdfContent(inner_contents)) {
-      pdf_contents = inner_contents[0];
-    }
-  }
-
-  // Constructing the observer resets accessibility on the contents, which
-  // generates another round of accessibility events. CheckForPdfContentFrame()
-  // can run several times before a PDF content frame is found, so only recreate
-  // the observer when the contents to observe changes. Without PDF contents,
-  // still reset the observer: a destroyed guest's observer has null contents
-  // too, and keeping it would hide the tab's contents.
-  if (pdf_contents && pdf_observer_ &&
-      pdf_observer_->web_contents() == pdf_contents) {
-    return;
-  }
-
-  pdf_observer_.reset();
-  if (pdf_contents) {
-    pdf_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
-        weak_factory_.GetSafeRef(), pdf_contents, kReadAnythingAXMode);
-  }
-#endif  // BUILDFLAG(ENABLE_PDF)
-}
-
 void ReadAnythingUntrustedPageHandler::CheckIfActiveAXTreeChangedToPdf() {
 #if BUILDFLAG(ENABLE_PDF)
   content::WebContents* contents = GetWebContents();
-  if (!IsPdfContents(contents, !!pdf_observer_)) {
+  if (!IsPdfContents(contents)) {
     return;
   }
 
@@ -1990,8 +1912,7 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
 
   content::WebContents* contents = GetWebContents();
   if (!contents) {
-    VLOG(1) << "Sending unknown tree because no contents. Used pdf: "
-            << !!pdf_observer_;
+    VLOG(1) << "Sending unknown tree because no contents";
     page_->OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(), ukm::kInvalidSourceId,
                                    /*is_pdf=*/false);
     return;
@@ -1999,22 +1920,19 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
 
   // Observe the new contents to get the page language once it's
   // determined, and observe the tab's translation state so the page knows
-  // whether the content it displays is translated. Translation state is
-  // observed on the tab's contents rather than pdf_observer_'s, because the
-  // translation of the content displayed in reading mode (including PDFs) is
-  // driven by the tab's ContentTranslateDriver. See OnTranslationRequested().
-  // The tab's contents exists here: either it's `contents`, or it contains
-  // `contents` as the PDF's inner contents.
-  translate_observer_.Observe(
-      /*tab_contents=*/CHECK_DEREF(main_observer_->web_contents()),
-      /*web_contents=*/*contents);
+  // whether the content it displays is translated, including for PDFs, whose
+  // translation is driven by the tab's ContentTranslateDriver. See
+  // OnTranslationRequested().
+  // TODO(crbug.com/467160838): Collapse Observe() to take one WebContents.
+  translate_observer_.Observe(/*tab_contents=*/*contents,
+                              /*web_contents=*/*contents);
 
 #if BUILDFLAG(ENABLE_PDF)
   CheckIfActiveAXTreeChangedToPdf();
   // If the current page is a pdf, either OnActiveAXTreeIDChanged was already
   // sent above with the pdf frame's tree id, or the pdf frame has not loaded
   // yet and OnActiveAXTreeIDChanged will be called once the pdf frame commits.
-  if (IsPdfContents(contents, !!pdf_observer_)) {
+  if (IsPdfContents(contents)) {
     return;
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
@@ -2068,8 +1986,7 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
 bool ReadAnythingUntrustedPageHandler::MaybeStartReadabilityDistillation(
     content::WebContents* content) {
   if (!content || !features::IsReadAnythingWithReadabilityEnabled() ||
-      IsPdfContents(content, !!pdf_observer_) ||
-      IsGoogleDocs(content->GetLastCommittedURL())) {
+      IsPdfContents(content) || IsGoogleDocs(content->GetLastCommittedURL())) {
     return false;
   }
 

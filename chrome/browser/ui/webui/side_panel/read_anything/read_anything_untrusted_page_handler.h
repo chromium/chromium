@@ -119,8 +119,8 @@ enum class ListenToThisPagePlaybackMetricState {
 ///////////////////////////////////////////////////////////////////////////////
 // ReadAnythingWebContentsObserver
 //
-//  This class allows the ReadAnythingUntrustedPageHandler to observe multiple
-//  web contents at once.
+//  This class allows the ReadAnythingUntrustedPageHandler to observe the tab's
+//  web contents.
 //
 class ReadAnythingWebContentsObserver : public content::WebContentsObserver {
  public:
@@ -422,8 +422,7 @@ class ReadAnythingUntrustedPageHandler :
 
   // Returns the tab's ContentTranslateDriver if PDF translation is available,
   // or null otherwise. PDF translations are tracked on the tab's driver, which
-  // is attached to the tab's contents rather than to the inner contents hosting
-  // the PDF.
+  // is attached to the tab's contents.
   translate::ContentTranslateDriver* GetPdfTranslateDriver();
 
   // Triggers the tab's pending PDF translation, if any. A PDF translation
@@ -437,7 +436,6 @@ class ReadAnythingUntrustedPageHandler :
   // translate::kEnableTranslatePdf is enabled.
   void SendTranslationFailed();
 
-  void SetUpPdfObserver();
   void CheckIfActiveAXTreeChangedToPdf();
 
   // Called when reading_mode_hidden_ack_timer_ times out without hearing back
@@ -463,8 +461,6 @@ class ReadAnythingUntrustedPageHandler :
   // Returns false if the target tree has no action handler.
   bool PerformActionInTargetTree(const ui::AXActionData& data);
 
-  bool AreInnerContentsPdfContent(
-      std::vector<content::WebContents*> inner_contents);
   bool IsGoogleDocs(const GURL& url) const;
 
   content::WebContents* GetWebContents() const;
@@ -536,10 +532,6 @@ class ReadAnythingUntrustedPageHandler :
 
   std::unique_ptr<ReadAnythingWebContentsObserver> main_observer_;
 
-  // This observer is used when the current page is a pdf. It observes a child
-  // (iframe) of the main web contents since that is where the pdf contents is
-  // contained.
-  std::unique_ptr<ReadAnythingWebContentsObserver> pdf_observer_;
 
   // Private implementation for web_distiller::ViewRequestDelegate, not part of
   // the public API.

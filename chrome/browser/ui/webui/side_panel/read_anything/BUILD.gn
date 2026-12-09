@@ -65,7 +65,6 @@ source_set("read_anything") {
     "//components/language/core/common",
     "//components/language_detection/core",
     "//components/pdf/common:constants",
-    "//components/pdf/common:util",
     "//components/tabs:public",
     "//components/user_education/webui",
     "//components/user_education/webui:mojo_bindings",
