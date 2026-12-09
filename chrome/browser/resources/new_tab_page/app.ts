@@ -2040,16 +2040,15 @@ export class AppElement extends AppElementBase {
 
   protected showBrowseWidgets_(): boolean {
     return this.widgetPlatformEnabled_ && this.modulesEnabled_ &&
+        this.modulesLoadedStatus_ !==
+        ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
         !this.focusModeEnabled_ && !this.browseWidgetsDismissed_;
   }
 
   protected showBrowseWidgetsHeading_(): boolean {
     // TODO(b/590111805): Also gate on <ntp-onboarding-banner> once it is wired
     // into app.html, as it displays the same heading string.
-    const noModulesShown = this.modulesLoadedStatus_ !==
-            ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
-        !this.modulesShownToUser;
-    return noModulesShown && !this.showIndividualPromos_();
+    return !this.modulesShownToUser && !this.showIndividualPromos_();
   }
 
   protected onBrowseWidgetsClick_() {

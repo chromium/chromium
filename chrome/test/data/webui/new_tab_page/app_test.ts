@@ -7572,6 +7572,12 @@ suite('NewTabPageAppTest', () => {
           }
         });
 
+    async function dispatchModulesLoaded(count: number = 0) {
+      const modules = app.shadowRoot.querySelector('#modules');
+      assertTrue(!!modules);
+      modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: count}));
+      await microtasksFinished();
+    }
     test(
         'browse widgets is not rendered when widgetPlatformEnabled is false',
         async () => {
@@ -7580,6 +7586,7 @@ suite('NewTabPageAppTest', () => {
             modulesEnabled: true,
           });
           await recreateApp();
+          await dispatchModulesLoaded();
 
           assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
         });
@@ -7598,8 +7605,7 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
-        'browse widgets renders inside #modules and unhides #modules when ' +
-            'modulesEnabled is true',
+        'browse widgets stays hidden until modules load and unhides #modules',
         async () => {
           loadTimeData.overrideValues({
             widgetPlatformEnabled: true,
@@ -7609,15 +7615,14 @@ suite('NewTabPageAppTest', () => {
 
           const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
           assertTrue(!!modules);
+          assertFalse(!!modules.querySelector('ntp-browse-widgets'));
+          assertStyle(modules, 'display', 'none');
+
+          await dispatchModulesLoaded(0);
+
           let browseWidgets =
               modules.querySelector<BrowseWidgetsElement>('ntp-browse-widgets');
           assertTrue(!!browseWidgets);
-          assertNotStyle(modules, 'display', 'none');
-
-          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
-          await microtasksFinished();
-
-          assertTrue(!!modules.querySelector('ntp-browse-widgets'));
           assertNotStyle(modules, 'display', 'none');
 
           browseWidgets.$.closeButton.click();
@@ -7642,14 +7647,17 @@ suite('NewTabPageAppTest', () => {
       });
       await recreateApp();
 
-      const modules = app.shadowRoot.querySelector('#modules');
+      const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
       assertTrue(!!modules);
+      assertFalse(!!modules.querySelector('ntp-browse-widgets'));
+      assertStyle(modules, 'display', 'none');
+
       modules.dispatchEvent(new CustomEvent(
           'modules-shown-to-user-changed', {detail: {value: true}}));
-      modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
-      await microtasksFinished();
+      await dispatchModulesLoaded(1);
 
       assertTrue(!!modules.querySelector('ntp-browse-widgets'));
+      assertNotStyle(modules, 'display', 'none');
     });
 
     test('focus mode hides browse widgets and restores it', async () => {
@@ -7658,6 +7666,7 @@ suite('NewTabPageAppTest', () => {
         modulesEnabled: true,
       });
       await recreateApp();
+      await dispatchModulesLoaded();
 
       assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
 
@@ -7685,6 +7694,7 @@ suite('NewTabPageAppTest', () => {
             modulesEnabled: true,
           });
           await recreateApp();
+          await dispatchModulesLoaded();
 
           const browseWidgets =
               app.shadowRoot.querySelector<BrowseWidgetsElement>(
@@ -7711,6 +7721,7 @@ suite('NewTabPageAppTest', () => {
             modulesEnabled: true,
           });
           await recreateApp();
+          await dispatchModulesLoaded();
 
           const browseWidgets =
               app.shadowRoot.querySelector<BrowseWidgetsElement>(
@@ -7745,6 +7756,7 @@ suite('NewTabPageAppTest', () => {
             modulesEnabled: true,
           });
           await recreateApp();
+          await dispatchModulesLoaded();
 
           const browseWidgets =
               app.shadowRoot.querySelector('ntp-browse-widgets');
@@ -7773,20 +7785,17 @@ suite('NewTabPageAppTest', () => {
 
           const modules = app.shadowRoot.querySelector('#modules');
           assertTrue(!!modules);
+          assertFalse(!!modules.querySelector('ntp-browse-widgets'));
+
+          await dispatchModulesLoaded(0);
           const browseWidgets =
               modules.querySelector<BrowseWidgetsElement>('ntp-browse-widgets');
           assertTrue(!!browseWidgets);
-          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
-
-          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
-          await microtasksFinished();
-
           assertTrue(!!browseWidgets.shadowRoot.querySelector('#heading'));
 
           modules.dispatchEvent(new CustomEvent(
               'modules-shown-to-user-changed', {detail: {value: true}}));
-          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
-          await microtasksFinished();
+          await dispatchModulesLoaded(1);
 
           assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
 
