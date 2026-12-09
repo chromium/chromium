@@ -1672,6 +1672,30 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
+// Tests that a request dispatched immediately after an external stop (before
+// the posted stop runs) gets `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       ExternalStop_Idle_ImmediateFollowUp_ReturnsTaskWentAway) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  actor_service_->StopTask(task_id,
+                           actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            future.Get().resultCode);
+}
+
 // Tests that starting a new chat stops the task of the previous conversation
 // and rejects its follow-up requests with `kTaskWentAway`.
 TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
@@ -1868,15 +1892,17 @@ TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {
   base::test::TestFuture<GeminiActuationResponse*> concurrent_future;
   [handler dispatchActuationRequest:concurrent_request
                     completionBlock:GetCompletionBlock(concurrent_future)];
-  // Queue the stop behind both acts, so that it runs before the first act's
-  // tool finishes.
-  actor_service_->StopTask(task_id,
-                           actor::ActorTaskStoppedReason::kStoppedByUser);
 
   GeminiActuationResponse* concurrent_response = concurrent_future.Get();
   ASSERT_NE(nil, concurrent_response);
   EXPECT_EQ(actor::mojom::ActionResultCode::kExecutionEngineExistingAction,
             concurrent_response.resultCode);
+  EXPECT_FALSE(actions_future.IsReady());
+
+  // Stop the task after the concurrent request is rejected so the first act
+  // finishes cleanly.
+  actor_service_->StopTask(task_id,
+                           actor::ActorTaskStoppedReason::kStoppedByUser);
 
   GeminiActuationResponse* actions_response = actions_future.Get();
   ASSERT_NE(nil, actions_response);

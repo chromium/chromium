@@ -807,8 +807,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // is destroyed, so that its teardown does not reset the new task's
 // `ActorTabHelper` control state. `completionBlock` gets NO if the handler is
 // deallocated or disconnected first.
-// TODO(crbug.com/593071081): Remove once `ActorService::CreateTask()` waits for
-// stopped tasks to be torn down.
+// TODO(crbug.com/593608788): Remove once `ActorService::CreateTask()` is
+// enqueued.
 - (void)replaceTaskWithID:(actor::ActorTaskId)priorTaskID
                forRequest:(GeminiCreateTaskRequest*)request
           completionBlock:(void (^)(GeminiCreateTaskResponse*))completionBlock {

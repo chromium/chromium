@@ -9,9 +9,11 @@
 #import <memory>
 #import <optional>
 #import <string>
+#import <variant>
 #import <vector>
 
 #import "base/callback_list.h"
+#import "base/containers/circular_deque.h"
 #import "base/functional/callback.h"
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
@@ -52,10 +54,14 @@ struct ActorTaskOptions;
 // Ordering model. Callers observe a single timeline, and may call any method
 // from anywhere on the service's sequence, including from observer and
 // delegate callbacks:
-// - Commands (`PerformActions`, `PauseTask`, `ResumeTask`, `InterruptTask`,
-//   `StopTask`, `StopTaskControllingWebState`) are enqueued and return
-//   immediately. They run in call order, each as its own task, so task logic
-//   never runs on the caller's stack.
+// - Commands (`PerformActions`, `PauseTask`, `ResumeTask`, `InterruptTask`)
+//   are enqueued per task and return immediately. They run in call order,
+//   each as its own task, so task logic never runs on the caller's stack.
+// - `StopTask` and `StopTaskControllingWebState` preempt queued commands:
+//   they synchronously mark matching tasks stopping (dropping queued
+//   pause/resume, cancelling queued requests with `kTaskWentAway`, hiding them
+//   from active-task getters, and ignoring new registrations while still
+//   allowing teardown clearing), then asynchronously stop them.
 // - Task setup (`CreateTask`, `AddControlledWebState`) applies immediately, so
 //   that the task is usable as soon as the call returns.
 // - Replies and notifications are posted, in the order of the effects that
@@ -150,20 +156,20 @@ class ActorService : public KeyedService {
                      InterruptRequest request,
                      InterventionResultCallback<InterruptTaskResult> callback);
 
-  // Enqueues a stop of a task. The task remains active, e.g. for getters,
-  // until the command runs. `callback` runs after the task has stopped and
-  // been destroyed (or after any queued stops finish if the task is already
-  // gone). A stop still queued at `Shutdown()` never runs: the task is then
-  // destroyed without `ActorTask::Stop()` nor a stop notification. `callback`
-  // is destroyed without running if the service shuts down first.
-  // TODO(crbug.com/593071081): Remove `callback` once `CreateTask()` waits for
-  // stopped tasks to be torn down.
+  // Stops `task_id`, preempting queued commands: synchronously marks it
+  // stopping and cancels queued commands, then asynchronously stops the task.
+  // Dropped on `Shutdown()` without a stop notification. `callback` runs
+  // asynchronously after the task has stopped and been destroyed (or on the
+  // next turn if the task is already gone), and is destroyed without running if
+  // the service shuts down first.
+  // TODO(crbug.com/593608788): Remove `callback` once `CreateTask()` is
+  // enqueued.
   void StopTask(ActorTaskId task_id,
                 ActorTaskStoppedReason reason,
                 base::OnceClosure callback = {});
 
-  // Enqueues a stop, with `reason`, of the active task controlling
-  // `web_state`. The task is resolved immediately, so `web_state` may be
+  // Stops, with `reason`, the active task controlling `web_state`, preempting
+  // queued commands. The task is resolved immediately, so `web_state` may be
   // destroyed before the stop runs. No-op if `web_state` is null or if no
   // active task controls it.
   void StopTaskControllingWebState(web::WebState* web_state,
@@ -176,8 +182,7 @@ class ActorService : public KeyedService {
   }
 
   // Registers `observer` for updates of the task identified by `task_id` only.
-  // Returns false if there is no active task with `task_id`. A stop enqueued
-  // before this call is still delivered to `observer`.
+  // Returns false if `task_id` is unknown or already stopping.
   bool AddTaskUpdatesObserver(ActorTaskId task_id,
                               id<ActorTaskUpdatesObserver> observer);
 
@@ -194,8 +199,8 @@ class ActorService : public KeyedService {
   // delivered to `observer`.
   void RemoveTaskLifecycleObserver(id<ActorTaskLifecycleObserver> observer);
 
-  // Returns the execution state of the most recently created active task, or
-  // `std::nullopt` if there are no active tasks.
+  // Returns the execution state of the most recently created active (not
+  // stopping) task, or `std::nullopt` if there are no active tasks.
   std::optional<ActorTaskState> GetActiveTaskState() const;
 
   // Adds a WebState to the set of controlled WebStates for the given task.
@@ -215,6 +220,66 @@ class ActorService : public KeyedService {
  private:
   friend class ActorServiceTest;
 
+  // Status passed to reply-bearing commands so cancelled entries can answer
+  // callers with `kTaskWentAway` without executing.
+  enum class CommandStatus {
+    kActive,
+    kCancelled,
+  };
+
+  // Controls whether `FindTask()` includes tasks already marked stopping.
+  enum class TaskFilter {
+    kActiveOnly,
+    kIncludeStopping,
+  };
+
+  using ReplyCommand = base::OnceCallback<void(CommandStatus)>;
+  using QueuedCommand = std::variant<base::OnceClosure, ReplyCommand>;
+
+  // Holds a task alongside its per-task FIFO command queue and stopping state.
+  class TaskEntry {
+   public:
+    explicit TaskEntry(std::unique_ptr<ActorTask> task);
+    TaskEntry(TaskEntry&&) noexcept;
+    TaskEntry& operator=(TaskEntry&&);
+    ~TaskEntry();
+
+    ActorTask* task() { return task_.get(); }
+    const ActorTask* task() const { return task_.get(); }
+    bool is_stopping() const { return stopping_; }
+
+    // Enqueues a command if not currently stopping; returns whether it was
+    // enqueued.
+    bool EnqueueActive(base::OnceClosure command);
+
+    // Enqueues a reply-bearing command (or stores it as cancelled if currently
+    // stopping). Returns whether `RunNextCommand()` should be scheduled.
+    bool EnqueueReply(ReplyCommand command);
+
+    // Pops and runs the next queued command; no-op if currently stopping.
+    // Requires a non-empty queue otherwise.
+    void RunNextCommand();
+
+    // Marks the task stopping, dropping queued non-reply commands and storing
+    // reply-bearing ones as cancelled. Returns true on the first call.
+    bool MarkStopping();
+
+    // Returns all cancelled reply commands in FIFO order. Requires
+    // `MarkStopping()` to have been called.
+    base::circular_deque<ReplyCommand> TakeCancelledReplies();
+
+   private:
+    // Owned task instance; never null while active.
+    std::unique_ptr<ActorTask> task_;
+    // Whether a stop has been requested for `task_`.
+    bool stopping_ = false;
+    // FIFO queue of commands awaiting execution while not stopping.
+    base::circular_deque<QueuedCommand> pending_commands_;
+    // FIFO queue of reply-bearing commands cancelled by `MarkStopping()` or
+    // enqueued while stopping; drained on `TakeCancelledReplies()`.
+    base::circular_deque<ReplyCommand> cancelled_replies_;
+  };
+
   // Actor tool factory.
   std::unique_ptr<ActorToolFactory> tool_factory_;
 
@@ -229,23 +294,35 @@ class ActorService : public KeyedService {
       task_policy_subscriptions_;
 
   // Map of active tasks, keyed by their task ID.
-  std::map<ActorTaskId, std::unique_ptr<ActorTask>> active_tasks_;
+  std::map<ActorTaskId, TaskEntry> active_tasks_;
 
   // Stopped tasks awaiting asynchronous destruction.
-  std::map<ActorTaskId, std::unique_ptr<ActorTask>> pending_delete_tasks_;
+  std::map<ActorTaskId, TaskEntry> pending_delete_tasks_;
 
   // Observers notified of task start and stop, held weakly.
   __strong PostedObserverList<id<ActorTaskLifecycleObserver>>*
       lifecycle_observers_;
 
-  // Posts `method` with `args` as a command from `location`. Commands run in
-  // call order, each as its own task, so that task logic never runs on a
-  // caller's stack. Bound to `weak_this_`, so commands still queued at
-  // `Shutdown()`, or enqueued after it, never run.
-  template <typename Method, typename... Args>
-  void EnqueueCommand(const base::Location& location,
-                      Method method,
-                      Args&&... args);
+  // Enqueues an active-only command (e.g. `PauseTask`, `ResumeTask`) for
+  // `task_id`. Dropped immediately if `task_id` is unknown or already stopping.
+  void EnqueueActiveCommand(
+      ActorTaskId task_id,
+      base::OnceClosure command,
+      const base::Location& location = base::Location::Current());
+
+  // Enqueues a reply-bearing command for `task_id`. Posts a cancelled reply
+  // immediately if unknown, or queues it behind earlier replies if stopping.
+  void EnqueueReplyCommand(
+      ActorTaskId task_id,
+      ReplyCommand command,
+      const base::Location& location = base::Location::Current());
+
+  // Posts `RunNextCommand()` for `task_id`.
+  void PostRunNextCommand(ActorTaskId task_id, const base::Location& location);
+
+  // Executes the next queued command for `task_id`, if the task is still active
+  // and not stopping.
+  void RunNextCommand(ActorTaskId task_id);
 
   // Posts `reply`, a caller's callback bound to its result, so that callers
   // are never re-entered from within the service. Bound to `weak_this_`, so
@@ -262,16 +339,25 @@ class ActorService : public KeyedService {
       std::vector<optimization_guide::proto::Action> actions,
       std::string task_update,
       const absl::flat_hash_set<url::Origin>& added_writable_mainframe_origins,
-      PerformActionsCallback callback);
-  void DoInterruptTask(
-      ActorTaskId task_id,
-      InterruptRequest request,
-      InterventionResultCallback<InterruptTaskResult> callback);
+      PerformActionsCallback callback,
+      CommandStatus status);
+  void DoInterruptTask(ActorTaskId task_id,
+                       InterruptRequest request,
+                       InterventionResultCallback<InterruptTaskResult> callback,
+                       CommandStatus status);
   void DoPauseTask(ActorTaskId task_id);
   void DoResumeTask(ActorTaskId task_id);
   void DoStopTask(ActorTaskId task_id,
                   ActorTaskStoppedReason reason,
                   base::OnceClosure callback);
+
+  // Synchronously marks `entry` stopping, cancels its queued commands, and
+  // posts `DoStopTask`. If `entry` is already stopping, chains `callback` (if
+  // any) to run after the pending stop.
+  void CancelAndStopTask(ActorTaskId task_id,
+                         TaskEntry& entry,
+                         ActorTaskStoppedReason reason,
+                         base::OnceClosure callback);
 
   // Delivers `result` from an `ActorTask` operation to `callback`, overriding
   // the result with `kTaskWentAway` if the task stopped after posting the
@@ -284,8 +370,10 @@ class ActorService : public KeyedService {
   // Returns whether `Shutdown()` ran.
   bool IsShutDown() const { return !weak_this_; }
 
-  // Returns the active task identified by `task_id`, or nullptr.
-  ActorTask* FindActiveTask(ActorTaskId task_id);
+  // Returns the task identified by `task_id`, or nullptr if not found (or if
+  // stopping and `filter` is `kActiveOnly`).
+  ActorTask* FindTask(ActorTaskId task_id,
+                      TaskFilter filter = TaskFilter::kActiveOnly);
 
   // Posts the lifecycle stop of `task` to lifecycle observers.
   void NotifyTaskStopped(const ActorTask& task);

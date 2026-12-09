@@ -174,6 +174,77 @@ TaskSourceInfo TestSource() {
   return TaskSourceInfo(TaskSourceInfo::Client::kTest, /*id=*/std::nullopt);
 }
 
+// Collects labelled async replies until `expected_count` have arrived.
+class ReplyOrderRecorder {
+ public:
+  explicit ReplyOrderRecorder(size_t expected_count)
+      : expected_count_(expected_count) {}
+
+  // Returns a callback that records a reply label.
+  base::RepeatingCallback<void(std::string)> Callback() {
+    return base::BindRepeating(&ReplyOrderRecorder::Record,
+                               base::Unretained(this));
+  }
+
+  // Waits until `expected_count_` replies have been recorded.
+  bool Wait() { return done_.Wait(); }
+
+  // Returns the recorded labels in arrival order.
+  const std::vector<std::string>& order() const { return order_; }
+
+ private:
+  void Record(std::string label) {
+    order_.push_back(std::move(label));
+    if (order_.size() == expected_count_) {
+      done_.SetValue();
+    }
+  }
+
+  size_t expected_count_;
+  std::vector<std::string> order_;
+  base::test::TestFuture<void> done_;
+};
+
+// Returns a `PerformActions` callback that records `label` before asserting
+// that the request failed with `kTaskWentAway`.
+PerformActionsCallback MakeTaskWentAwayActCallback(
+    base::RepeatingCallback<void(std::string)> record,
+    std::string label) {
+  return base::BindOnce(
+      [](base::RepeatingCallback<void(std::string)> record, std::string label,
+         PerformActionsResult result) {
+        record.Run(std::move(label));
+        ASSERT_EQ(1u, result.action_results.size());
+        EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+                  result.action_results[0].tool_result.code());
+      },
+      std::move(record), std::move(label));
+}
+
+// Returns an `InterruptTask` callback that records `label` before asserting
+// that the request failed with `kTaskWentAway`.
+InterventionResultCallback<InterruptTaskResult>
+MakeTaskWentAwayInterruptCallback(
+    base::RepeatingCallback<void(std::string)> record,
+    std::string label) {
+  return base::BindOnce(
+      [](base::RepeatingCallback<void(std::string)> record, std::string label,
+         InterventionResult<InterruptTaskResult> result) {
+        record.Run(std::move(label));
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(InterventionError::kTaskWentAway, result.error());
+      },
+      std::move(record), std::move(label));
+}
+
+// Builds a minimal confirmation interrupt titled `title`.
+ConfirmationInterrupt MakeConfirmationInterrupt(std::string title) {
+  ConfirmationInterrupt request;
+  request.title = std::move(title);
+  request.button_text = kTestButtonText;
+  return request;
+}
+
 class ObservingFakeWebState : public web::FakeWebState {
  public:
   void AddObserver(web::WebStateObserver* observer) override {
@@ -307,7 +378,8 @@ class ActorServiceTest : public PlatformTest {
   void SwapTask(ActorService* service,
                 ActorTaskId task_id,
                 std::unique_ptr<ActorTask> task) {
-    service->active_tasks_[task_id] = std::move(task);
+    service->active_tasks_.insert_or_assign(
+        task_id, ActorService::TaskEntry(std::move(task)));
   }
 
   // Returns the hook `ActorService::CreateTask` gives to the task `task_id`.
@@ -326,7 +398,7 @@ class ActorServiceTest : public PlatformTest {
 
   ActorTask* GetTask(ActorService* service, ActorTaskId task_id) {
     auto it = service->active_tasks_.find(task_id);
-    return it != service->active_tasks_.end() ? it->second.get() : nullptr;
+    return it != service->active_tasks_.end() ? it->second.task() : nullptr;
   }
 
   AggregatedJournal* GetJournal(ActorService* service) {
@@ -358,8 +430,8 @@ class ActorServiceTest : public PlatformTest {
 
   // Returns whether any active task has a tab observation in progress.
   bool HasPendingObservation(ActorService* service) {
-    for (const auto& [task_id, task] : service->active_tasks_) {
-      if (task->HasPendingObservation()) {
+    for (const auto& [task_id, entry] : service->active_tasks_) {
+      if (entry.task()->HasPendingObservation()) {
         return true;
       }
     }
@@ -749,26 +821,28 @@ TEST_F(ActorServiceTest, PerformActions_NoLoading_InstantCompletion) {
 TEST_F(ActorServiceTest, PerformActions_LogsActionsToJournal) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
+  RecordingJournalObserver journal_observer(*GetJournal(service));
 
-  ActorTaskId invalid_task_id = ActorTaskId(999);
+  ActorTaskId task_id = CreateTask(service);
 
   optimization_guide::proto::Action action;
   action.mutable_wait()->set_wait_time_ms(0);
   std::vector<optimization_guide::proto::Action> actions = {action};
 
   base::test::TestFuture<PerformActionsResult> future;
-  service->PerformActions(invalid_task_id, actions, "Update",
+  service->PerformActions(task_id, actions, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
   PerformActionsResult result = future.Take();
   ASSERT_EQ(1u, result.action_results.size());
-  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+  EXPECT_EQ(mojom::ActionResultCode::kOk,
             result.action_results[0].tool_result.code());
 
-  EXPECT_TRUE(HasJournalEntry(*GetJournal(service), "PerformActions"));
-  EXPECT_TRUE(HasJournalEntryWithDetail(
-      *GetJournal(service), "PerformActions", "proto_type",
-      "chrome_intelligence_proto_features.Actions"));
+  std::vector<const mojom::JournalEntry*> entries =
+      journal_observer.EntriesNamed("PerformActions");
+  ASSERT_EQ(1u, entries.size());
+  EXPECT_EQ("chrome_intelligence_proto_features.Actions",
+            FindJournalDetail(*entries[0], "proto_type"));
 }
 
 // Tests that `PerformActionsFinished` is logged with the code of the first
@@ -1028,11 +1102,21 @@ TEST_F(ActorServiceTest, StopTaskControllingWebState) {
   service->AddControlledWebState(controlling_task_id, controlled_web_state_ptr);
   ActorTaskId other_task_id = CreateTask(service);
   service->AddControlledWebState(other_task_id, other_web_state_ptr);
+  ASSERT_EQ(2u, service->GetWeakTaskBackgroundWorkers().size());
 
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(controlling_task_id, {MakeSuccessfulActorAction()},
+                          "Update", /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
   service->StopTaskControllingWebState(controlled_web_state_ptr,
                                        ActorTaskStoppedReason::kStoppedByUser);
-  // The stop is enqueued, so the task is still active until it runs.
+  // Marked stopping synchronously; `ActorTask::Stop()` runs asynchronously.
   EXPECT_NE(nullptr, GetTask(service, controlling_task_id));
+  EXPECT_EQ(1u, service->GetWeakTaskBackgroundWorkers().size());
+
+  ASSERT_EQ(1u, act_future.Get().action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            act_future.Get().action_results[0].tool_result.code());
 
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !HasTask(service, controlling_task_id); }));
@@ -1361,8 +1445,8 @@ TEST_F(ActorServiceTest, TaskLifecycleObserverStopsTaskFromStart) {
 }
 
 // Tests that a task stopped right after its creation is reported as started
-// before it is reported as stopped, and that its start notification runs ahead
-// of the queued stop, so it can still add task-scoped update observers.
+// before it is reported as stopped, and rejects adding task-scoped observers
+// once stopping.
 TEST_F(ActorServiceTest, TaskLifecycleStartDeliveredBeforeStop) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1373,7 +1457,7 @@ TEST_F(ActorServiceTest, TaskLifecycleStartDeliveredBeforeStop) {
 
   FakeActorServiceTaskUpdatesObserver* updates_observer =
       [[FakeActorServiceTaskUpdatesObserver alloc] init];
-  __block bool add_updates_observer_result = false;
+  __block bool add_updates_observer_result = true;
   observer.onStart = ^(ActorTaskId started_task_id) {
     add_updates_observer_result =
         service->AddTaskUpdatesObserver(started_task_id, updates_observer);
@@ -1385,14 +1469,13 @@ TEST_F(ActorServiceTest, TaskLifecycleStartDeliveredBeforeStop) {
   EXPECT_EQ(1, observer.stoppedCount);
   EXPECT_EQ(1, observer.startedCountAtStop);
   EXPECT_EQ(1, observer.startedCount);
-  EXPECT_TRUE(add_updates_observer_result);
+  EXPECT_FALSE(add_updates_observer_result);
 
   service->RemoveTaskLifecycleObserver(observer);
 }
 
-// Tests that a task-scoped observer added after a stop was enqueued, but before
-// it ran, receives the registration snapshot and then the stop.
-TEST_F(ActorServiceTest, TaskScopedObserverAddedAfterStopReceivesStop) {
+// Tests that a task-scoped observer cannot be added once a stop is enqueued.
+TEST_F(ActorServiceTest, TaskScopedObserverRejectedAfterStop) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -1401,14 +1484,11 @@ TEST_F(ActorServiceTest, TaskScopedObserverAddedAfterStopReceivesStop) {
 
   FakeActorServiceTaskUpdatesObserver* observer =
       [[FakeActorServiceTaskUpdatesObserver alloc] init];
-  EXPECT_TRUE(service->AddTaskUpdatesObserver(task_id, observer));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !observer.states.empty() &&
-           observer.states.back() == ActorTaskState::kCancelled &&
-           !HasTask(service, task_id);
-  }));
-  EXPECT_EQ(1, observer.registeredCount);
-  EXPECT_FALSE(HasTask(service, task_id));
+  EXPECT_FALSE(service->AddTaskUpdatesObserver(task_id, observer));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+  EXPECT_EQ(0, observer.registeredCount);
+  EXPECT_TRUE([observer states].empty());
 }
 
 // Tests that actions enqueued after a stop are rejected with `kTaskWentAway`.
@@ -1425,7 +1505,7 @@ TEST_F(ActorServiceTest, PerformActionsAfterStopTaskRepliesTaskWentAway) {
             result.action_results[0].tool_result.code());
 }
 
-// Tests that commands run in call order: the act runs before the stop.
+// Tests that non-stop commands run in FIFO call order.
 TEST_F(ActorServiceTest, CommandsRunInCallOrder) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1436,30 +1516,354 @@ TEST_F(ActorServiceTest, CommandsRunInCallOrder) {
   ASSERT_TRUE(service->AddTaskUpdatesObserver(task_id, observer));
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return observer.registeredCount == 1; }));
-  const size_t base_count = observer.states.size();
+  const size_t base_count = [observer states].size();
 
   base::test::TestFuture<PerformActionsResult> future;
   service->PerformActions(task_id, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
-  ASSERT_TRUE(future.Wait());
-  // The act's completion runs after the stop, so it replies `kTaskWentAway`.
-  ASSERT_EQ(1u, future.Get().action_results.size());
-  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
-            future.Get().action_results[0].tool_result.code());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return observer.states.size() >= base_count + 3; }));
+  service->PauseTask(task_id);
+  service->ResumeTask(task_id);
 
-  // An empty act completes within its command, so it transitions to `kActing`
-  // then `kReflecting` before the stop transitions to `kCancelled`. A stop
-  // running first would transition to `kCancelled` only.
+  ASSERT_TRUE(future.Wait());
+  EXPECT_TRUE(future.Get().action_results.empty());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return [observer states].size() >= base_count + 4; }));
+
   const std::vector<ActorTaskState> expected_states = {
       ActorTaskState::kActing, ActorTaskState::kReflecting,
+      ActorTaskState::kPausedByUser, ActorTaskState::kReflecting};
+  const std::vector<ActorTaskState>& states = [observer states];
+  EXPECT_EQ(expected_states, std::vector<ActorTaskState>(
+                                 states.begin() + base_count, states.end()));
+}
+
+// Tests that `StopTask` preemptively cancels a queued `PerformActions` so it
+// replies `kTaskWentAway` without executing actions or logging
+// `PerformActions`.
+TEST_F(ActorServiceTest, StopTaskCancelsQueuedPerformActionsWithoutExecuting) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  RecordingJournalObserver journal_observer(*GetJournal(service));
+
+  ActorTaskId task_id = CreateTask(service);
+  FakeActorServiceTaskUpdatesObserver* observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  ASSERT_TRUE(service->AddTaskUpdatesObserver(task_id, observer));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.registeredCount == 1; }));
+  const size_t base_count = [observer states].size();
+
+  base::test::TestFuture<PerformActionsResult> future;
+  service->PerformActions(task_id, {MakeSuccessfulActorAction()}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          future.GetCallback());
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
+  EXPECT_TRUE(result.page_contexts.empty());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const std::vector<ActorTaskState>& states = [observer states];
+    return !states.empty() && states.back() == ActorTaskState::kCancelled &&
+           !HasTask(service, task_id);
+  }));
+
+  const std::vector<ActorTaskState> expected_states = {
       ActorTaskState::kCancelled};
-  EXPECT_EQ(expected_states,
-            std::vector<ActorTaskState>(observer.states.begin() + base_count,
-                                        observer.states.end()));
+  const std::vector<ActorTaskState>& states = [observer states];
+  EXPECT_EQ(expected_states, std::vector<ActorTaskState>(
+                                 states.begin() + base_count, states.end()));
+  EXPECT_TRUE(journal_observer.EntriesNamed("PerformActions").empty());
+}
+
+// Tests that `StopTask` preemptively cancels a queued `InterruptTask` so it
+// replies `kTaskWentAway` without prompting the intervention delegate.
+TEST_F(ActorServiceTest, StopTaskCancelsQueuedInterruptWithoutPrompting) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service->SetTaskInterventionDelegate(task_id, delegate);
+
+  InterruptFuture future;
+  RequestConfirmation(service, task_id, "Please confirm", future);
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(InterventionError::kTaskWentAway, future.Get().error());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
+}
+
+// Tests that `StopTask()` cancels queued `PauseTask()` and `ResumeTask()`
+// commands so observers never see a `kPausedByUser` transition.
+TEST_F(ActorServiceTest, StopTaskCancelsQueuedPauseAndResume) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  FakeActorServiceTaskUpdatesObserver* observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  ASSERT_TRUE(service->AddTaskUpdatesObserver(task_id, observer));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.registeredCount == 1; }));
+
+  service->PauseTask(task_id);
+  service->ResumeTask(task_id);
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  // Pause/resume enqueued after `StopTask()` are also dropped.
+  service->PauseTask(task_id);
+  service->ResumeTask(task_id);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+  EXPECT_THAT([observer states],
+              testing::ElementsAre(ActorTaskState::kCancelled));
+}
+
+// Tests that `PerformActions` and `InterruptTask` calls issued before and
+// after `StopTask()` receive their `kTaskWentAway` replies in FIFO call order.
+TEST_F(ActorServiceTest, StopTaskPreservesReplyOrderAcrossBeforeAndAfterCalls) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  {
+    ActorTaskId task_id = CreateTask(service);
+    ReplyOrderRecorder recorder(/*expected_count=*/2);
+    base::RepeatingCallback<void(std::string)> record = recorder.Callback();
+
+    service->PerformActions(task_id, {}, "Before",
+                            /*added_writable_mainframe_origins=*/{},
+                            MakeTaskWentAwayActCallback(record, "before"));
+    service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+    service->PerformActions(task_id, {}, "After",
+                            /*added_writable_mainframe_origins=*/{},
+                            MakeTaskWentAwayActCallback(record, "after"));
+
+    ASSERT_TRUE(recorder.Wait());
+    EXPECT_EQ(recorder.order(), (std::vector<std::string>{"before", "after"}));
+  }
+
+  {
+    ActorTaskId task_id = CreateTask(service);
+    ReplyOrderRecorder recorder(/*expected_count=*/2);
+    base::RepeatingCallback<void(std::string)> record = recorder.Callback();
+
+    service->InterruptTask(task_id, MakeConfirmationInterrupt("Before"),
+                           MakeTaskWentAwayInterruptCallback(record, "before"));
+    service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+    service->InterruptTask(task_id, MakeConfirmationInterrupt("After"),
+                           MakeTaskWentAwayInterruptCallback(record, "after"));
+
+    ASSERT_TRUE(recorder.Wait());
+    EXPECT_EQ(recorder.order(), (std::vector<std::string>{"before", "after"}));
+  }
+}
+
+// Tests that when `StopTask()` preempts an in-flight operation with queued
+// requests ahead of it and follow-up requests after it, all `kTaskWentAway`
+// replies are delivered in strict FIFO call order.
+TEST_F(ActorServiceTest,
+       StopTaskPreservesReplyOrderAcrossInFlightQueuedAndAfterCalls) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  web::FakeWebState web_state;
+  web_state.SetLoading(true);
+  service->AddControlledWebState(task_id, &web_state);
+
+  ReplyOrderRecorder recorder(/*expected_count=*/5);
+  base::RepeatingCallback<void(std::string)> record = recorder.Callback();
+
+  // Start an in-flight `PerformActions` blocked on page load.
+  service->PerformActions(task_id, {}, "InFlight",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "in_flight"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kActing;
+  }));
+
+  // Queue follow-up act and interrupt commands before stopping.
+  service->PerformActions(task_id, {}, "QueuedAct",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "queued_act"));
+  service->InterruptTask(
+      task_id, MakeConfirmationInterrupt("QueuedInterrupt"),
+      MakeTaskWentAwayInterruptCallback(record, "queued_interrupt"));
+
+  // Stop the task, then issue post-stop act and interrupt calls before
+  // `DoStopTask()` runs.
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+
+  service->PerformActions(task_id, {}, "AfterAct",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "after_act"));
+  service->InterruptTask(
+      task_id, MakeConfirmationInterrupt("AfterInterrupt"),
+      MakeTaskWentAwayInterruptCallback(record, "after_interrupt"));
+
+  ASSERT_TRUE(recorder.Wait());
+  EXPECT_EQ(recorder.order(), (std::vector<std::string>{
+                                  "in_flight", "queued_act", "queued_interrupt",
+                                  "after_act", "after_interrupt"}));
+}
+
+// Tests that `StopTask()` overrides an already-posted
+// `kExecutionEngineExistingAction` rejection with `kTaskWentAway`.
+TEST_F(ActorServiceTest, StopTaskOverridesPostedExistingActionRejection) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  web::FakeWebState web_state;
+  web_state.SetLoading(true);
+  service->AddControlledWebState(task_id, &web_state);
+
+  base::test::TestFuture<PerformActionsResult> first_future;
+  service->PerformActions(task_id, {}, "First",
+                          /*added_writable_mainframe_origins=*/{},
+                          first_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kActing;
+  }));
+
+  base::test::TestFuture<PerformActionsResult> second_future;
+  service->PerformActions(task_id, {}, "Second",
+                          /*added_writable_mainframe_origins=*/{},
+                          second_future.GetCallback());
+  // Run `DoPerformActions` for the second request so its rejection is posted
+  // to `DeliverTaskReply`, then stop before that reply runs.
+  RunAlreadyPostedTasks();
+  ASSERT_FALSE(second_future.IsReady());
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+
+  ASSERT_EQ(1u, second_future.Get().action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            second_future.Get().action_results[0].tool_result.code());
+  ASSERT_EQ(1u, first_future.Get().action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            first_future.Get().action_results[0].tool_result.code());
+}
+
+// Tests that `GetWeakTaskBackgroundWorkers()` excludes a stopping task
+// synchronously as soon as `StopTask()` returns.
+TEST_F(ActorServiceTest,
+       GetWeakTaskBackgroundWorkersExcludesStoppingTaskImmediately) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId first_task_id = CreateTask(service, "First");
+  ActorTaskId second_task_id = CreateTask(service, "Second");
+  ASSERT_EQ(2u, service->GetWeakTaskBackgroundWorkers().size());
+
+  service->StopTask(first_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  std::vector<base::WeakPtr<ActorTaskBackgroundWorker>> workers =
+      service->GetWeakTaskBackgroundWorkers();
+  ASSERT_EQ(1u, workers.size());
+  ASSERT_TRUE(workers[0]);
+  EXPECT_EQ(second_task_id, workers[0]->task_id());
+
+  service->StopTask(second_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_TRUE(service->GetWeakTaskBackgroundWorkers().empty());
+}
+
+// Tests that `GetActiveTaskState()` immediately falls back to an older active
+// task when the most recently created task is marked stopping.
+TEST_F(ActorServiceTest, GetActiveTaskStateSkipsStoppingTask) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId first_task_id = CreateTask(service, "First");
+  service->PauseTask(first_task_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kPausedByUser;
+  }));
+
+  ActorTaskId second_task_id = CreateTask(service, "Second");
+  ASSERT_EQ(ActorTaskState::kInit, service->GetActiveTaskState());
+
+  service->StopTask(second_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_EQ(ActorTaskState::kPausedByUser, service->GetActiveTaskState());
+}
+
+// Tests that clearing the intervention delegate or navigation confirmation
+// callback still takes effect on a stopping task before `DoStopTask()` runs,
+// while non-null registrations are ignored.
+TEST_F(ActorServiceTest,
+       ClearingDelegateAndNavigationCallbackAppliesWhileTaskIsStopping) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  web::FakeWebState web_state;
+  web_state.SetLoading(true);
+  service->AddControlledWebState(task_id, &web_state);
+
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service->SetTaskInterventionDelegate(task_id, delegate);
+
+  bool origin_critic_called = false;
+  NavigationConfirmationCallback nav_callback = base::BindLambdaForTesting(
+      [&](const url::Origin& origin,
+          NavigationConfirmationDecisionCallback decision_callback) {
+        origin_critic_called = true;
+        std::move(decision_callback).Run(true);
+      });
+  service->SetNavigationConfirmationCallback(task_id, nav_callback);
+
+  // Drive the task into `kActing` so navigation confirmations would be
+  // accepted if the delegate/callback remained attached.
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {}, "Acting",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kActing;
+  }));
+
+  ActorTask* raw_task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, raw_task);
+
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  ASSERT_EQ(std::nullopt, service->GetActiveTaskState());
+
+  // Clearing delegate and callback must apply immediately even while stopping.
+  service->SetTaskInterventionDelegate(task_id, nil);
+  service->SetNavigationConfirmationCallback(task_id, {});
+
+  // Non-null re-registrations while stopping must be ignored.
+  service->SetTaskInterventionDelegate(task_id, delegate);
+  service->SetNavigationConfirmationCallback(task_id, nav_callback);
+
+  base::test::TestFuture<bool> user_decision;
+  raw_task->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      user_decision.GetCallback());
+  ASSERT_TRUE(user_decision.IsReady());
+  EXPECT_FALSE(user_decision.Get());
+  EXPECT_FALSE(delegate.requestNavigationConfirmationCalled);
+
+  base::test::TestFuture<bool> model_decision;
+  raw_task->ConfirmNavigationToOrigin(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      model_decision.GetCallback());
+  ASSERT_TRUE(model_decision.IsReady());
+  EXPECT_FALSE(model_decision.Get());
+  EXPECT_FALSE(origin_critic_called);
+
+  const PerformActionsResult& act_result = act_future.Get();
+  ASSERT_EQ(1u, act_result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            act_result.action_results[0].tool_result.code());
 }
 
 // Tests that a stop queued behind an interrupt ends the task, replies
@@ -1516,11 +1920,9 @@ TEST_F(ActorServiceTest, CommandsIssuedFromReplyRunInCallOrder) {
             future.Get().action_results[0].tool_result.code());
 }
 
-// Tests that a command for an unknown task replies after two hops: the queued
-// command, then its posted reply. This is internal structure, not the public
-// contract, that the `ShutdownDropsPosted*` tests rely on to call `Shutdown()`
-// between the two.
-TEST_F(ActorServiceTest, CommandForUnknownTaskRepliesAfterTwoHops) {
+// Tests that a command for an unknown task replies asynchronously with
+// `kTaskWentAway`.
+TEST_F(ActorServiceTest, CommandForUnknownTaskRepliesAsynchronously) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -1528,7 +1930,6 @@ TEST_F(ActorServiceTest, CommandForUnknownTaskRepliesAfterTwoHops) {
   service->PerformActions(kUnknownTaskId, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
-  RunAlreadyPostedTasks();
   EXPECT_FALSE(future.IsReady());
   RunAlreadyPostedTasks();
 
@@ -1543,12 +1944,32 @@ TEST_F(ActorServiceTest, ShutdownDropsQueuedCommands) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
+  ActorTaskId task_id = CreateTask(service);
   base::test::TestFuture<PerformActionsResult> future;
-  service->PerformActions(kUnknownTaskId, {}, "Update",
+  service->PerformActions(task_id, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
   service->Shutdown();
   // Drain the sequence: dropped work has no observable effect to wait on.
+  FlushCurrentSequence();
+
+  EXPECT_FALSE(future.IsReady());
+}
+
+// Tests that `Shutdown()` drops replies cancelled by `StopTask()` before the
+// stop completes.
+TEST_F(ActorServiceTest, ShutdownDropsCancelledRepliesAfterStop) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  base::test::TestFuture<PerformActionsResult> future;
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          future.GetCallback());
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  service->Shutdown();
+  // Drain the sequence to verify the cancelled reply never runs.
   FlushCurrentSequence();
 
   EXPECT_FALSE(future.IsReady());
@@ -1611,8 +2032,7 @@ TEST_F(ActorServiceTest, ShutdownDropsPostedReplies) {
   service->PerformActions(kUnknownTaskId, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
-  // Run the command, which posts its reply.
-  RunAlreadyPostedTasks();
+  ASSERT_FALSE(future.IsReady());
   service->Shutdown();
   // Drain the sequence: dropped work has no observable effect to wait on.
   FlushCurrentSequence();
@@ -2695,11 +3115,10 @@ TEST_F(ActorServiceTest, SharedPolicyCheckerDisablingStopsAllAssociatedTasks) {
   EXPECT_EQ(ActorTaskStoppedReason::kBrowserFailure, second_stop_reason);
 }
 
-// Tests that `PerformActions()` rejects with
-// `kActionsBlockedByEnterprisePolicy` when a live task's policy checker
-// disallows actuation before the queued command runs.
+// Tests that `PerformActions()` is cancelled with `kTaskWentAway` when a live
+// task's policy checker disallows actuation before the queued command runs.
 TEST_F(ActorServiceTest,
-       PerformActionsRejectedWhenPolicyCheckerDisallowsActuation) {
+       PerformActionsCancelledWhenPolicyCheckerDisallowsActuation) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -2716,7 +3135,7 @@ TEST_F(ActorServiceTest,
 
   PerformActionsResult result = future.Take();
   ASSERT_EQ(1u, result.action_results.size());
-  EXPECT_EQ(mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy,
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             result.action_results[0].tool_result.code());
 }
 
