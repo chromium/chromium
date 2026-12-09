@@ -26,6 +26,8 @@ source_set("test_support") {
     "glic_test_tab_added_waiter.h",
     "glic_test_util.cc",
     "glic_test_util.h",
+    "initiator_capturing_navigation_observer.cc",
+    "initiator_capturing_navigation_observer.h",
     "mock_glic_instance.cc",
     "mock_glic_instance.h",
     "mock_glic_instance_coordinator.cc",
@@ -109,6 +111,7 @@ source_set("test_support") {
     "//chrome/browser/glic/public:provider",
     "//chrome/test/base:platform_browser_test",
     "//components/metrics:content",
+    "//content/test:test_support",
     "//net:test_support",
     "//ui/base:test_support",
   ]

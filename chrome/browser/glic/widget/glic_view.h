@@ -71,11 +71,12 @@ class GlicView : public views::WebView,
   void DraggableRegionsChanged(
       const std::vector<blink::mojom::DraggableRegionPtr>& regions,
       content::WebContents* contents) override;
-  bool HandleWindowCreation(
-      content::RenderFrameHost* opener,
-      const GURL& target_url,
-      ui::mojom::WindowOpenDisposition disposition,
-      const blink::mojom::WindowFeatures& features) override;
+  bool HandleWindowCreation(content::RenderFrameHost* opener,
+                            const GURL& target_url,
+                            ui::mojom::WindowOpenDisposition disposition,
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin) override;
 
   // views::WebView:
   void SetWebContents(content::WebContents* web_contents) override;

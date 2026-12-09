@@ -538,14 +538,17 @@ class TestGlicViewForWindowCreation : public GlicView {
  public:
   using GlicView::GlicView;
 
-  bool HandleWindowCreation(
-      content::RenderFrameHost* opener,
-      const GURL& target_url,
-      ui::mojom::WindowOpenDisposition disposition,
-      const blink::mojom::WindowFeatures& features) override {
+  bool HandleWindowCreation(content::RenderFrameHost* opener,
+                            const GURL& target_url,
+                            ui::mojom::WindowOpenDisposition disposition,
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin) override {
     last_opener_ = opener;
     last_url_ = target_url;
     last_disposition_ = disposition;
+    last_user_gesture_ = user_gesture;
+    last_initiator_origin_ = initiator_origin;
     window_creation_called_ = true;
     return true;
   }
@@ -554,6 +557,8 @@ class TestGlicViewForWindowCreation : public GlicView {
   GURL last_url_;
   ui::mojom::WindowOpenDisposition last_disposition_ =
       ui::mojom::WindowOpenDisposition::kUnknown;
+  bool last_user_gesture_ = false;
+  url::Origin last_initiator_origin_;
   bool window_creation_called_ = false;
 };
 
@@ -565,17 +570,24 @@ TEST_F(GlicViewNoWebviewTest, HandleWindowCreation_ForwardsFromPwc) {
   ASSERT_EQ(pwc()->embedder_delegate(), test_view.get());
 
   content::RenderFrameHost* rfh = pwc()->web_contents()->GetPrimaryMainFrame();
+  content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
   GURL target_url("https://example.com");
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example"));
   blink::mojom::WindowFeatures features;
 
   EXPECT_TRUE(pwc()->HandleWindowCreation(
       rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      features));
+      features, /*user_gesture=*/true, initiator_origin));
   EXPECT_TRUE(test_view->window_creation_called_);
   EXPECT_EQ(test_view->last_opener_, rfh);
   EXPECT_EQ(test_view->last_url_, target_url);
   EXPECT_EQ(test_view->last_disposition_,
             ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  EXPECT_TRUE(test_view->last_user_gesture_);
+  EXPECT_EQ(test_view->last_initiator_origin_, initiator_origin);
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
 }
 
 TEST_F(GlicViewNoWebviewTest, SetWebContents_InformsSize) {

@@ -28,6 +28,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 // JNI headers must be included after standard headers.
 #include "chrome/browser/glic/android/jni_headers/GlicUiCoordinator_jni.h"
@@ -190,6 +191,8 @@ void GlicExperimentalOptInUIHostAndroid::OpenLinkInNewTab(const GURL& url) {
       std::make_unique<NavigateParams>(profile_, url, ui::PAGE_TRANSITION_LINK);
   params->disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
   params->opened_by_another_window = true;
+  params->is_renderer_initiated = true;
+  params->initiator_origin = url::Origin();
   glic::NavigateAsync(std::move(params), base::DoNothing());
 }
 

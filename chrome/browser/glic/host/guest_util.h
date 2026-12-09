@@ -118,13 +118,19 @@ GURL GetLocalizedGuestURL(const GURL& guest_url);
 bool IsGlicGuest(const content::WebContents* web_contents);
 
 // Handles off-PWC window creation requested by a Glic guest (e.g. from
-// window.open or target=_blank links). Opens the URL in a new tab or popup.
-// Returns true if handled.
+// window.open or target=_blank links). Opens the URL in a new tab or popup as
+// a renderer-initiated navigation attributed to `initiator_origin` (and
+// `opener` when matching `opener->GetLastCommittedOrigin()`), requiring
+// `user_gesture`. Callers are responsible for verifying and consuming
+// browser-side user activation (as `PrivilegedWebContents` does on both the
+// `CanCreateWindow` and `OpenURLFromTab` paths). Returns true if handled.
 bool MaybeHandleGlicWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
     ui::mojom::WindowOpenDisposition disposition,
-    const blink::mojom::WindowFeatures& window_features);
+    const blink::mojom::WindowFeatures& window_features,
+    bool user_gesture,
+    const url::Origin& initiator_origin);
 
 // Returns true if `web_contents` contains the Glic overlay WebUI.
 bool IsGlicOverlay(const content::WebContents* web_contents);

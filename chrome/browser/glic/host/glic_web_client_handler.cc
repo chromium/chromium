@@ -31,7 +31,6 @@
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
-#include "chrome/browser/glic/common/glic_navigation.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_manager.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -87,7 +86,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/optimization_guide/core/model_quality/model_quality_util.h"
 #include "components/policy/core/common/management/management_service.h"
@@ -112,9 +110,6 @@
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/base_window.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
-#include "ui/base/page_transition_types.h"
-#include "ui/display/screen.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/unguessable_token.h"
@@ -496,34 +491,6 @@ class GlicWebClientHandler
     host().instance_delegate().OnConversationStatusChanged(
         std::move(status),
         Host::InstanceDelegate::ConversationStatusSource::kExplicit);
-  }
-
-  void OpenLinkInPopup(const ::GURL& url,
-                       int32_t popup_width,
-                       int32_t popup_height) override {
-    if (!url.SchemeIsHTTPOrHTTPS()) {
-      return;
-    }
-
-    content::WebContents* parent_web_contents = host_->active_web_contents();
-    if (!parent_web_contents) {
-      return;
-    }
-    gfx::NativeView native_view = parent_web_contents->GetContentNativeView();
-    const display::Display& display =
-        display::Screen::Get()->GetDisplayNearestView(native_view);
-    const gfx::Rect work_area = display.work_area();
-
-    // Calculate the center coordinates.
-    const int x = work_area.x() + (work_area.width() - popup_width) / 2;
-    const int y = work_area.y() + (work_area.height() - popup_height) / 2;
-
-    std::unique_ptr<NavigateParams> params = std::make_unique<NavigateParams>(
-        profile_, url, ui::PAGE_TRANSITION_LINK);
-    params->disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
-    params->opened_by_another_window = true;
-    params->window_features.bounds = gfx::Rect(x, y, popup_width, popup_height);
-    glic::NavigateAsync(std::move(params), base::DoNothing());
   }
 
   void ReportApiRequestCount(int32_t request_type_id,

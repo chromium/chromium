@@ -758,9 +758,12 @@ bool GlicSidePanelUi::HandleWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
     ui::mojom::WindowOpenDisposition disposition,
-    const blink::mojom::WindowFeatures& features) {
+    const blink::mojom::WindowFeatures& features,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
   return MaybeHandleGlicWindowCreation(opener, target_url, disposition,
-                                       features);
+                                       features, user_gesture,
+                                       initiator_origin);
 }
 
 void GlicSidePanelUi::FocusIfOpen() {

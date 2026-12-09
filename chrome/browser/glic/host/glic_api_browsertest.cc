@@ -71,6 +71,7 @@
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
+#include "chrome/browser/glic/test_support/initiator_capturing_navigation_observer.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/permissions/system/mock_platform_handle.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
@@ -131,8 +132,11 @@
 #include "components/version_info/version_info.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -3872,8 +3876,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testDialogResponseCallOrder) {
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testPopupOpens) {
   ASSERT_OK(OpenGlicForActiveTab());
+  content::RenderFrameHost* guest_rfh = FindGlicGuestMainFrame();
+  ASSERT_TRUE(guest_rfh);
   EXPECT_EQ(GetPopupCount(), 0);
-  content::TestNavigationObserver observer(GURL("https://www.chromium.org"));
+  InitiatorCapturingNavigationObserver observer(
+      GURL("https://www.chromium.org"));
   observer.WatchExistingWebContents();
   observer.StartWatchingNewWebContents();
   BrowserCreatedWaiter popup_waiter;
@@ -3883,29 +3890,85 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testPopupOpens) {
   EXPECT_EQ(popup->GetType(), BrowserWindowInterface::TYPE_POPUP);
   observer.Wait();
   EXPECT_EQ(GetPopupCount(), 1);
+  EXPECT_TRUE(observer.last_is_renderer_initiated());
+  EXPECT_EQ(observer.last_initiator_origin(),
+            guest_rfh->GetLastCommittedOrigin());
+  EXPECT_EQ(observer.last_initiator_frame_token(), guest_rfh->GetFrameToken());
+  EXPECT_EQ(observer.last_initiator_process_id(),
+            guest_rfh->GetProcess()->GetID());
+  EXPECT_TRUE(observer.last_has_initiator_navigation_state());
+  content::WebContents* new_contents = observer.last_navigated_web_contents();
+  ASSERT_TRUE(new_contents);
+  EXPECT_FALSE(new_contents->HasOpener());
+  EXPECT_FALSE(guest_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+      new_contents->GetPrimaryMainFrame()->GetSiteInstance()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testWindowOpenOpensTab) {
   ASSERT_OK(OpenGlicForActiveTab());
+  content::RenderFrameHost* guest_rfh = FindGlicGuestMainFrame();
+  ASSERT_TRUE(guest_rfh);
   EXPECT_EQ(GetTabListInterface()->GetTabCount(), 1);
+  InitiatorCapturingNavigationObserver observer(
+      GURL("https://www.chromium.org"));
+  observer.WatchExistingWebContents();
+  observer.StartWatchingNewWebContents();
   ExecuteJsTest();
+  observer.Wait();
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return GetTabListInterface()->GetTabCount() == 2; }));
   EXPECT_EQ(
       GetTabListInterface()->GetActiveTab()->GetContents()->GetVisibleURL(),
       GURL("https://www.chromium.org"));
+  EXPECT_TRUE(observer.last_is_renderer_initiated());
+  EXPECT_EQ(observer.last_initiator_origin(),
+            guest_rfh->GetLastCommittedOrigin());
+  EXPECT_EQ(observer.last_initiator_frame_token(), guest_rfh->GetFrameToken());
+  EXPECT_EQ(observer.last_initiator_process_id(),
+            guest_rfh->GetProcess()->GetID());
+  EXPECT_TRUE(observer.last_has_initiator_navigation_state());
+  content::WebContents* new_contents = observer.last_navigated_web_contents();
+  ASSERT_TRUE(new_contents);
+  EXPECT_FALSE(new_contents->HasOpener());
+  EXPECT_FALSE(guest_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+      new_contents->GetPrimaryMainFrame()->GetSiteInstance()));
 }
 
 #if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCtrlClickLinkOpensTab) {
   ASSERT_OK(OpenGlicForActiveTab());
+  content::RenderFrameHost* guest_rfh = FindGlicGuestMainFrame();
+  ASSERT_TRUE(guest_rfh);
   EXPECT_EQ(GetTabListInterface()->GetTabCount(), 1);
+  // Ctrl+Click in the main frame consumes transient user activation in Blink's
+  // `FrameLoader::StartNavigation()` before sending `FrameHost::OpenURL`, so
+  // `PrivilegedWebContents::OpenURLFromTab()` falls back to a real
+  // browser-side user interaction (which synthetic `dispatchEvent(new
+  // MouseEvent(...))` inside `ExecuteJsTest()` does not produce).
+  SimulateGuestUserInteraction();
+  InitiatorCapturingNavigationObserver observer(
+      GURL("https://www.chromium.org"));
+  observer.WatchExistingWebContents();
+  observer.StartWatchingNewWebContents();
   ExecuteJsTest();
+  observer.Wait();
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return GetTabListInterface()->GetTabCount() == 2; }));
   EXPECT_EQ(
       GetTabListInterface()->GetActiveTab()->GetContents()->GetVisibleURL(),
       GURL("https://www.chromium.org"));
+  EXPECT_TRUE(observer.last_is_renderer_initiated());
+  EXPECT_EQ(observer.last_initiator_origin(),
+            guest_rfh->GetLastCommittedOrigin());
+  EXPECT_EQ(observer.last_initiator_frame_token(), guest_rfh->GetFrameToken());
+  EXPECT_EQ(observer.last_initiator_process_id(),
+            guest_rfh->GetProcess()->GetID());
+  EXPECT_TRUE(observer.last_has_initiator_navigation_state());
+  content::WebContents* new_contents = observer.last_navigated_web_contents();
+  ASSERT_TRUE(new_contents);
+  EXPECT_FALSE(new_contents->HasOpener());
+  EXPECT_FALSE(guest_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+      new_contents->GetPrimaryMainFrame()->GetSiteInstance()));
 }
 #endif
 

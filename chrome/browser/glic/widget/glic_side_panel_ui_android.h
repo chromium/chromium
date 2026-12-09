@@ -44,6 +44,10 @@ struct DropData;
 class WeakDocumentPtr;
 }  // namespace content
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace input {
 struct NativeWebKeyboardEvent;
 }
@@ -124,11 +128,12 @@ class GlicSidePanelUi
   void RunFileChooser(content::RenderFrameHost* render_frame_host,
                       scoped_refptr<content::FileSelectListener> listener,
                       const blink::mojom::FileChooserParams& params) override;
-  bool HandleWindowCreation(
-      content::RenderFrameHost* opener,
-      const GURL& target_url,
-      ui::mojom::WindowOpenDisposition disposition,
-      const blink::mojom::WindowFeatures& features) override;
+  bool HandleWindowCreation(content::RenderFrameHost* opener,
+                            const GURL& target_url,
+                            ui::mojom::WindowOpenDisposition disposition,
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin) override;
 
   // BrowserCollectionObserver
   void OnBrowserActivated(BrowserWindowInterface* browser) override;

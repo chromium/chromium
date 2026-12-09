@@ -9,6 +9,8 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/pwc/pwc_component_policy.h"
 #include "chrome/browser/pwc/pwc_permission_delegate.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -149,12 +151,17 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
         content::WebContents* contents);
     // Gives the embedder the opportunity to handle an off-PWC window creation
     // request (such as window.open() or target=_blank link navigation) before
-    // related window creation is denied. Returns true if handled.
+    // related window creation is denied. `user_gesture` has been validated
+    // against browser-side user activation by PrivilegedWebContents (except for
+    // browser context-menu opens), and activation is consumed if this returns
+    // true. Returns true if handled.
     virtual bool HandleWindowCreation(
         content::RenderFrameHost* opener,
         const GURL& target_url,
         ui::mojom::WindowOpenDisposition disposition,
-        const blink::mojom::WindowFeatures& features);
+        const blink::mojom::WindowFeatures& features,
+        bool user_gesture,
+        const url::Origin& initiator_origin);
   };
 
   void SetEmbedderDelegate(EmbedderDelegate* delegate) {
@@ -163,12 +170,15 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
   EmbedderDelegate* embedder_delegate() const { return embedder_delegate_; }
 
   // Gives the embedder the opportunity to handle an off-PWC window creation
-  // request (such as window.open() or target=_blank link navigation) before
-  // related window creation is denied. Returns true if handled.
+  // request from CanCreateWindow before related window creation is denied.
+  // Verifies real transient user activation on `opener` and consumes it if the
+  // embedder handles the request. Returns true if handled.
   bool HandleWindowCreation(content::RenderFrameHost* opener,
                             const GURL& target_url,
                             ui::mojom::WindowOpenDisposition disposition,
-                            const blink::mojom::WindowFeatures& features);
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin);
 
   // Optional permission delegate for handling and overriding component-specific
   // permission requests (e.g. microphone, geolocation). See
@@ -265,6 +275,8 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
 
   bool IsPrimaryMainFrame(content::RenderFrameHost* render_frame_host) const;
   bool IsPrimaryMainFrame(int render_process_id, int render_frame_id) const;
+  bool HasUnconsumedUserActivation(content::RenderFrameHost* rfh) const;
+  void ConsumeUserActivation(content::RenderFrameHost* rfh);
 
   const PwcComponentPolicy policy_;
   std::unique_ptr<content::WebContents> web_contents_;
@@ -273,6 +285,8 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
   raw_ptr<EmbedderDelegate> embedder_delegate_ = nullptr;
   std::unique_ptr<PwcPermissionDelegate> permission_delegate_;
   std::optional<double> override_zoom_level_;
+  base::TimeTicks last_consumed_interaction_time_;
+  base::WeakPtrFactory<PrivilegedWebContents> weak_ptr_factory_{this};
 };
 
 }  // namespace pwc

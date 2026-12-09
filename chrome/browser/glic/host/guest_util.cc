@@ -113,6 +113,7 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/printing_init.h"
@@ -268,8 +269,10 @@ bool MaybeHandleGlicWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
     ui::mojom::WindowOpenDisposition disposition,
-    const blink::mojom::WindowFeatures& window_features) {
-  if (!opener) {
+    const blink::mojom::WindowFeatures& window_features,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
+  if (!opener || !user_gesture) {
     return false;
   }
   content::WebContents* web_contents =
@@ -282,6 +285,19 @@ bool MaybeHandleGlicWindowCreation(
   }
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
+
+  std::unique_ptr<NavigateParams> params = std::make_unique<NavigateParams>(
+      profile, target_url, ui::PAGE_TRANSITION_LINK);
+  params->is_renderer_initiated = true;
+  params->initiator_origin = initiator_origin;
+  if (initiator_origin == opener->GetLastCommittedOrigin()) {
+    params->initiator_frame_token = opener->GetFrameToken();
+    params->initiator_process_id = opener->GetProcess()->GetDeprecatedID();
+    params->initiator_navigation_state =
+        opener->GetCurrentInitiatorNavigationState();
+  }
+  params->user_gesture = user_gesture;
+  params->original_user_gesture = user_gesture;
 
   bool is_popup =
       (disposition == ui::mojom::WindowOpenDisposition::kNewPopup) ||
@@ -309,8 +325,6 @@ bool MaybeHandleGlicWindowCreation(
       y = work_area.y() + (work_area.height() - popup_height) / 2;
     }
 
-    std::unique_ptr<NavigateParams> params = std::make_unique<NavigateParams>(
-        profile, target_url, ui::PAGE_TRANSITION_LINK);
     params->disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
     params->opened_by_another_window = true;
     params->window_features.bounds = gfx::Rect(x, y, popup_width, popup_height);
@@ -319,8 +333,6 @@ bool MaybeHandleGlicWindowCreation(
   }
 
   // TODO(b/568778823): Make non-popups use createTab.
-  std::unique_ptr<NavigateParams> params = std::make_unique<NavigateParams>(
-      profile, target_url, ui::PAGE_TRANSITION_LINK);
   params->disposition =
       (disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab)
           ? ui::mojom::WindowOpenDisposition::kNewBackgroundTab

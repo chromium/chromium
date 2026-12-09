@@ -4657,7 +4657,7 @@ bool ChromeContentBrowserClient::CanCreateWindow(
     if (auto* privileged =
             pwc::PrivilegedWebContents::FromWebContents(web_contents)) {
       privileged->HandleWindowCreation(opener, target_url, disposition,
-                                       features);
+                                       features, user_gesture, source_origin);
     }
     return false;
   }

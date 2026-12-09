@@ -18,6 +18,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -25,6 +26,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
@@ -39,11 +41,15 @@
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_tab_added_waiter.h"
+#include "chrome/browser/glic/test_support/initiator_capturing_navigation_observer.h"
 #include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/browser_created_waiter.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/metrics/structured/buildflags/buildflags.h"
 #include "components/metrics/structured/structured_events.h"
@@ -53,7 +59,10 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
@@ -70,9 +79,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/widget/glic_floating_ui.h"
@@ -3100,4 +3112,440 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   manager->OnAwaitingResponseChanged(false);
   EXPECT_FALSE(guest->IsBeingCaptured());
 }
+
+class GlicWindowCreationBrowserTest
+    : public GlicWebContentsManagerImplBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        &GlicWindowCreationBrowserTest::HandleRequest, base::Unretained(this)));
+    GlicWebContentsManagerImplBrowserTest::SetUpOnMainThread();
+  }
+
+ protected:
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    if (request.relative_url == "/window-creation/set-cookies") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->AddCustomHeader(
+          "Set-Cookie", "strict_cookie=1; Path=/; Secure; SameSite=Strict");
+      response->AddCustomHeader("Set-Cookie",
+                                "lax_cookie=1; Path=/; Secure; SameSite=Lax");
+      response->set_content("<html><body>cookies set</body></html>");
+      return response;
+    }
+    if (request.relative_url == "/window-creation/iframe") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->set_content("<html><body>canvas iframe</body></html>");
+      return response;
+    }
+    if (base::StartsWith(request.relative_url, "/window-creation/target")) {
+      {
+        base::AutoLock auto_lock(lock_);
+        auto find_header = [&](std::string_view name) {
+          auto it = request.headers.find(std::string(name));
+          return it != request.headers.end() ? it->second : std::string();
+        };
+        last_cookie_header_ = find_header("Cookie");
+        last_sec_fetch_site_ = find_header("Sec-Fetch-Site");
+        last_sec_fetch_user_ = find_header("Sec-Fetch-User");
+      }
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->set_content("<html><body>target</body></html>");
+      return response;
+    }
+    return nullptr;
+  }
+
+  void ClearCapturedHeaders() {
+    base::AutoLock auto_lock(lock_);
+    last_cookie_header_.clear();
+    last_sec_fetch_site_.clear();
+    last_sec_fetch_user_.clear();
+  }
+
+  std::string last_cookie_header() {
+    base::AutoLock auto_lock(lock_);
+    return last_cookie_header_;
+  }
+  std::string last_sec_fetch_site() {
+    base::AutoLock auto_lock(lock_);
+    return last_sec_fetch_site_;
+  }
+  std::string last_sec_fetch_user() {
+    base::AutoLock auto_lock(lock_);
+    return last_sec_fetch_user_;
+  }
+
+  int GetPopupCount() {
+    int popup_count = 0;
+    ProfileBrowserCollection::GetForProfile(GetProfile())
+        ->ForEach([&popup_count](BrowserWindowInterface* browser) {
+          if (browser->GetType() == BrowserWindowInterface::TYPE_POPUP) {
+            popup_count++;
+          }
+          return true;
+        });
+    return popup_count;
+  }
+
+  void SetSameSiteCookiesForOrigin(std::string_view hostname) {
+    const GURL set_cookies_url = embedded_https_test_server().GetURL(
+        hostname, "/window-creation/set-cookies");
+    ASSERT_TRUE(content::NavigateToURL(
+        GetTabListInterface()->GetActiveTab()->GetContents(), set_cookies_url));
+  }
+
+ private:
+  base::Lock lock_;
+  std::string last_cookie_header_ GUARDED_BY(lock_);
+  std::string last_sec_fetch_site_ GUARDED_BY(lock_);
+  std::string last_sec_fetch_user_ GUARDED_BY(lock_);
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
+                       MaybeHandleGlicWindowCreation_PreservesInitiator) {
+  SetSameSiteCookiesForOrigin("127.0.0.1");
+  SetSameSiteCookiesForOrigin("b.com");
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  content::RenderFrameHost* guest_rfh = instance->host().GetGuestMainFrame();
+  ASSERT_NE(guest_rfh, nullptr);
+  ASSERT_FALSE(guest_rfh->GetLastCommittedOrigin().opaque());
+
+  blink::mojom::WindowFeatures default_features;
+  const GURL cross_site_tab_url =
+      embedded_https_test_server().GetURL("b.com", "/window-creation/target?1");
+
+  // Rejects null opener, missing user_gesture, non-Glic opener, invalid URL,
+  // and non-HTTP(S) URL.
+  const url::Origin guest_origin = guest_rfh->GetLastCommittedOrigin();
+  EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
+      nullptr, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
+      default_features, /*user_gesture=*/true, guest_origin));
+  EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
+      guest_rfh, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
+      default_features, /*user_gesture=*/false, guest_origin));
+  content::RenderFrameHost* non_glic_rfh = GetTabListInterface()
+                                               ->GetActiveTab()
+                                               ->GetContents()
+                                               ->GetPrimaryMainFrame();
+  ASSERT_NE(non_glic_rfh, nullptr);
+  EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
+      non_glic_rfh, cross_site_tab_url,
+      WindowOpenDisposition::kNewForegroundTab, default_features,
+      /*user_gesture=*/true, non_glic_rfh->GetLastCommittedOrigin()));
+  EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
+      guest_rfh, GURL(), WindowOpenDisposition::kNewForegroundTab,
+      default_features, /*user_gesture=*/true, guest_origin));
+  EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
+      guest_rfh, GURL("chrome://settings"),
+      WindowOpenDisposition::kNewForegroundTab, default_features,
+      /*user_gesture=*/true, guest_origin));
+
+  // Cross-site new tab from guest: Sec-Fetch-Site=cross-site, no
+  // SameSite=Strict cookies, initiator matches guest_rfh.
+  {
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(cross_site_tab_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
+        guest_rfh, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
+        default_features, /*user_gesture=*/true, guest_origin));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(), guest_origin);
+    EXPECT_EQ(observer.last_initiator_frame_token(),
+              guest_rfh->GetFrameToken());
+    EXPECT_EQ(observer.last_initiator_process_id(),
+              guest_rfh->GetProcess()->GetID());
+    EXPECT_TRUE(observer.last_has_initiator_navigation_state());
+    content::WebContents* new_contents = observer.last_navigated_web_contents();
+    ASSERT_NE(new_contents, nullptr);
+    EXPECT_FALSE(new_contents->HasOpener());
+    EXPECT_FALSE(guest_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+        new_contents->GetPrimaryMainFrame()->GetSiteInstance()));
+
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_sec_fetch_user(), "?1");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+
+  // Cross-site popup from guest: Sec-Fetch-Site=cross-site, no SameSite=Strict.
+  {
+    const GURL popup_url = embedded_https_test_server().GetURL(
+        "b.com", "/window-creation/target?popup");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(popup_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+    BrowserCreatedWaiter popup_waiter;
+
+    blink::mojom::WindowFeatures popup_features;
+    popup_features.is_popup = true;
+    popup_features.has_width = true;
+    popup_features.has_height = true;
+    popup_features.bounds = gfx::Rect(0, 0, 400, 400);
+    EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
+        guest_rfh, popup_url, WindowOpenDisposition::kNewPopup, popup_features,
+        /*user_gesture=*/true, guest_origin));
+    BrowserWindowInterface* popup = popup_waiter.Wait();
+    ASSERT_TRUE(popup);
+    EXPECT_EQ(popup->GetType(), BrowserWindowInterface::TYPE_POPUP);
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(), guest_origin);
+    content::WebContents* popup_contents =
+        observer.last_navigated_web_contents();
+    ASSERT_NE(popup_contents, nullptr);
+    EXPECT_FALSE(popup_contents->HasOpener());
+    EXPECT_FALSE(guest_rfh->GetSiteInstance()->IsRelatedSiteInstance(
+        popup_contents->GetPrimaryMainFrame()->GetSiteInstance()));
+
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_sec_fetch_user(), "?1");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+
+  // Same-origin new tab from guest: Sec-Fetch-Site=same-origin and
+  // SameSite=Strict IS sent.
+  {
+    const GURL same_origin_url = embedded_https_test_server().GetURL(
+        "127.0.0.1", "/window-creation/target?same_origin");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(same_origin_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
+        guest_rfh, same_origin_url, WindowOpenDisposition::kNewForegroundTab,
+        default_features, /*user_gesture=*/true, guest_origin));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(), guest_origin);
+    EXPECT_EQ(last_sec_fetch_site(), "same-origin");
+    EXPECT_NE(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+  }
+
+  // Explicit opaque initiator_origin prevents attributing the navigation to
+  // guest_rfh.
+  {
+    const GURL guest_origin_url = embedded_https_test_server().GetURL(
+        "127.0.0.1", "/window-creation/target?opaque");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(guest_origin_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
+        guest_rfh, guest_origin_url, WindowOpenDisposition::kNewForegroundTab,
+        default_features, /*user_gesture=*/true, url::Origin()));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    ASSERT_TRUE(observer.last_initiator_origin().has_value());
+    EXPECT_TRUE(observer.last_initiator_origin()->opaque());
+    EXPECT_FALSE(observer.last_has_initiator_navigation_state());
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+}
+
+// Android does not support detached floating Glic windows.
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(
+    GlicWindowCreationBrowserTest,
+    WindowOpenFromGuestAndCanvasSubframe_EnforcesInitiatorAndUserGesture) {
+  SetSameSiteCookiesForOrigin("127.0.0.1");
+  SetSameSiteCookiesForOrigin("b.com");
+
+  // Use a detached floating Glic window so opening foreground tabs does not
+  // hide the side panel and detach GlicView from the guest WebContents.
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
+                       OpenGlicForActiveTabAndDetach());
+  ASSERT_OK(WaitForGlicClient(instance));
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_NE(guest_contents, nullptr);
+  content::RenderFrameHost* guest_rfh = instance->host().GetGuestMainFrame();
+  ASSERT_NE(guest_rfh, nullptr);
+
+  // 1. Guest main frame window.open() (cross-site) with user gesture.
+  {
+    const GURL target_url = embedded_https_test_server().GetURL(
+        "b.com", "/window-creation/target?guest_open");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(target_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    EXPECT_EQ(false, content::EvalJs(guest_rfh,
+                                     content::JsReplace(
+                                         R"js(!!window.open($1, '_blank'))js",
+                                         target_url)));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(),
+              guest_rfh->GetLastCommittedOrigin());
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_sec_fetch_user(), "?1");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+
+  // 2. Embed a cross-origin iframe (simulating a Canvas subframe) inside the
+  // guest and verify its window.open() targeting the guest's own origin is
+  // attributed to the iframe's origin (cross-site), not the guest's or browser.
+  const GURL iframe_url =
+      embedded_https_test_server().GetURL("b.com", "/window-creation/iframe");
+  ASSERT_TRUE(content::ExecJs(guest_rfh, content::JsReplace(R"js(
+          new Promise((resolve, reject) => {
+            const f = document.createElement('iframe');
+            f.src = $1;
+            f.onload = () => resolve(true);
+            f.onerror = () => reject('iframe load failed');
+            document.body.appendChild(f);
+          })
+      )js",
+                                                            iframe_url)));
+  content::RenderFrameHost* canvas_rfh = content::ChildFrameAt(guest_rfh, 0);
+  ASSERT_NE(canvas_rfh, nullptr);
+  ASSERT_EQ(canvas_rfh->GetLastCommittedOrigin(),
+            url::Origin::Create(iframe_url));
+
+  {
+    const GURL guest_origin_target = embedded_https_test_server().GetURL(
+        "127.0.0.1", "/window-creation/target?from_canvas");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(guest_origin_target);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    EXPECT_EQ(false, content::EvalJs(canvas_rfh,
+                                     content::JsReplace(
+                                         R"js(!!window.open($1, '_blank'))js",
+                                         guest_origin_target)));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(),
+              canvas_rfh->GetLastCommittedOrigin());
+    EXPECT_EQ(observer.last_initiator_frame_token(),
+              canvas_rfh->GetFrameToken());
+    EXPECT_EQ(observer.last_initiator_process_id(),
+              canvas_rfh->GetProcess()->GetID());
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+
+  // 2b. <a target="_blank" rel="noopener"> from the Canvas iframe
+  // (OpenURLFromTab path) is also attributed to the iframe's origin, not the
+  // guest's or browser.
+  {
+    const GURL guest_origin_link_target = embedded_https_test_server().GetURL(
+        "127.0.0.1", "/window-creation/target?from_canvas_link");
+    ClearCapturedHeaders();
+    InitiatorCapturingNavigationObserver observer(guest_origin_link_target);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    ASSERT_TRUE(content::ExecJs(canvas_rfh,
+                                content::JsReplace(R"js(
+            const a = document.createElement('a');
+            a.href = $1;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+        )js",
+                                                   guest_origin_link_target)));
+    observer.Wait();
+
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_TRUE(observer.last_is_renderer_initiated());
+    EXPECT_EQ(observer.last_initiator_origin(),
+              canvas_rfh->GetLastCommittedOrigin());
+    EXPECT_FALSE(canvas_rfh->HasTransientUserActivation());
+    EXPECT_EQ(last_sec_fetch_site(), "cross-site");
+    EXPECT_EQ(last_cookie_header().find("strict_cookie=1"), std::string::npos);
+    EXPECT_NE(last_cookie_header().find("lax_cookie=1"), std::string::npos);
+  }
+
+  // 2c. A single user gesture can only spawn one window: a second window.open()
+  // in the same activation is blocked.
+  {
+    const int tab_count_before = GetTabListInterface()->GetTabCount();
+    const GURL first_url = embedded_https_test_server().GetURL(
+        "b.com", "/window-creation/target?first_of_two");
+    const GURL second_url = embedded_https_test_server().GetURL(
+        "b.com", "/window-creation/target?second_blocked");
+    InitiatorCapturingNavigationObserver observer(first_url);
+    observer.WatchExistingWebContents();
+    observer.StartWatchingNewWebContents();
+
+    ASSERT_TRUE(
+        content::ExecJs(canvas_rfh, content::JsReplace(R"js(
+            window.open($1, '_blank');
+            window.open($2, '_blank');
+        )js",
+                                                       first_url, second_url)));
+    observer.Wait();
+    EXPECT_FALSE(canvas_rfh->HasTransientUserActivation());
+    EXPECT_EQ(GetTabListInterface()->GetTabCount(), tab_count_before + 1);
+  }
+
+  // 3. window.open() without user gesture from guest or Canvas iframe is
+  // blocked and does not open any tab or popup.
+  {
+    const int tab_count_before = GetTabListInterface()->GetTabCount();
+    const int popup_count_before = GetPopupCount();
+    const GURL blocked_url = embedded_https_test_server().GetURL(
+        "b.com", "/window-creation/target?blocked");
+
+    EXPECT_EQ(false, content::EvalJs(
+                         canvas_rfh,
+                         content::JsReplace(
+                             R"js(!!window.open($1, '_blank'))js", blocked_url),
+                         content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    EXPECT_EQ(
+        false,
+        content::EvalJs(
+            canvas_rfh,
+            content::JsReplace(
+                R"js(!!window.open($1, 'popup', 'width=400,height=400'))js",
+                blocked_url),
+            content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    EXPECT_EQ(false, content::EvalJs(
+                         guest_rfh,
+                         content::JsReplace(
+                             R"js(!!window.open($1, '_blank'))js", blocked_url),
+                         content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    EXPECT_EQ(GetTabListInterface()->GetTabCount(), tab_count_before);
+    EXPECT_EQ(GetPopupCount(), popup_count_before);
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace glic

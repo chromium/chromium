@@ -4,6 +4,7 @@
 
 #include "chrome/browser/pwc/privileged_web_contents.h"
 
+#include <tuple>
 #include <utility>
 
 #include "base/check.h"
@@ -20,6 +21,7 @@
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
@@ -279,7 +281,9 @@ bool PrivilegedWebContents::EmbedderDelegate::HandleWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
     ui::mojom::WindowOpenDisposition disposition,
-    const blink::mojom::WindowFeatures& features) {
+    const blink::mojom::WindowFeatures& features,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
   return false;
 }
 
@@ -297,16 +301,48 @@ content::WebContents* PrivilegedWebContents::OpenURLFromTab(
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
-  if (source != web_contents_.get()) {
+  if (source != web_contents_.get() || !embedder_delegate_) {
     return nullptr;
   }
-  content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(
-      params.source_render_process_id, params.source_render_frame_id);
-  if (!rfh) {
-    rfh = web_contents_->GetPrimaryMainFrame();
+  content::RenderFrameHost* rfh = nullptr;
+  if (params.initiator_frame_token.has_value()) {
+    rfh = content::RenderFrameHost::FromFrameToken(
+        content::GlobalRenderFrameHostToken(
+            params.initiator_process_id, params.initiator_frame_token.value()));
+  } else {
+    rfh = content::RenderFrameHost::FromID(params.source_render_process_id,
+                                           params.source_render_frame_id);
   }
+  if (!rfh ||
+      content::WebContents::FromRenderFrameHost(rfh) != web_contents_.get()) {
+    return nullptr;
+  }
+
+  // Sanitize `user_gesture` unless the navigation was created by the browser
+  // for a context menu command (`FrameHost::OpenURL` does not validate or
+  // consume renderer-supplied `user_gesture`).
+  const bool requires_activation_check =
+      params.is_renderer_initiated || !params.started_from_context_menu;
+  bool user_gesture = params.user_gesture;
+  if (requires_activation_check && user_gesture &&
+      !HasUnconsumedUserActivation(rfh)) {
+    user_gesture = false;
+  }
+
+  const url::Origin initiator_origin =
+      params.initiator_origin.value_or(rfh->GetLastCommittedOrigin());
+  const content::GlobalRenderFrameHostId rfh_id = rfh->GetGlobalId();
+  base::WeakPtr<PrivilegedWebContents> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   blink::mojom::WindowFeatures features;
-  HandleWindowCreation(rfh, params.url, params.disposition, features);
+  if (embedder_delegate_->HandleWindowCreation(
+          rfh, params.url, params.disposition, features, user_gesture,
+          initiator_origin) &&
+      weak_this && requires_activation_check && user_gesture) {
+    if (auto* live_rfh = content::RenderFrameHost::FromID(rfh_id)) {
+      ConsumeUserActivation(live_rfh);
+    }
+  }
   return nullptr;
 }
 
@@ -477,12 +513,74 @@ bool PrivilegedWebContents::HandleWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
     ui::mojom::WindowOpenDisposition disposition,
-    const blink::mojom::WindowFeatures& features) {
-  if (embedder_delegate_) {
-    return embedder_delegate_->HandleWindowCreation(opener, target_url,
-                                                    disposition, features);
+    const blink::mojom::WindowFeatures& features,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
+  if (!embedder_delegate_ || !opener ||
+      content::WebContents::FromRenderFrameHost(opener) !=
+          web_contents_.get()) {
+    return false;
   }
-  return false;
+  // Require real transient user activation on the `CanCreateWindow` path so
+  // repeat opens cannot slip through when `user_gesture` was granted via
+  // `transient_allow_popup_` or `popup_delegation_token_` (which
+  // `ConsumeTransientUserActivation()` does not clear). Consume activation
+  // only if the embedder handles the request so rejected calls (e.g. invalid
+  // or non-HTTP(S) URLs) do not burn activation.
+  const bool verified_user_gesture =
+      user_gesture && opener->HasTransientUserActivation();
+  const content::GlobalRenderFrameHostId opener_id = opener->GetGlobalId();
+  base::WeakPtr<PrivilegedWebContents> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  if (!embedder_delegate_->HandleWindowCreation(opener, target_url, disposition,
+                                                features, verified_user_gesture,
+                                                initiator_origin)) {
+    return false;
+  }
+  if (weak_this && verified_user_gesture) {
+    if (auto* live_opener = content::RenderFrameHost::FromID(opener_id)) {
+      ConsumeUserActivation(live_opener);
+    }
+  }
+  return true;
+}
+
+bool PrivilegedWebContents::HasUnconsumedUserActivation(
+    content::RenderFrameHost* rfh) const {
+  if (!rfh) {
+    return false;
+  }
+  if (rfh->HasTransientUserActivation()) {
+    return true;
+  }
+  // Only fall back to WebContents-level recent interaction for the primary main
+  // frame, where Blink's `FrameLoader::StartNavigation()` can consume transient
+  // activation before sending `FrameHost::OpenURL`. Restricting this to the
+  // primary main frame prevents a cross-origin subframe from reusing a
+  // main-frame user click without its own transient activation.
+  if (!IsPrimaryMainFrame(rfh) || !web_contents_->HasRecentInteraction()) {
+    return false;
+  }
+  return web_contents_->GetLastInteractionTimeTicks() >
+         last_consumed_interaction_time_;
+}
+
+void PrivilegedWebContents::ConsumeUserActivation(
+    content::RenderFrameHost* rfh) {
+  if (!rfh) {
+    return;
+  }
+  const base::TimeTicks interaction_time =
+      web_contents_->HasRecentInteraction()
+          ? web_contents_->GetLastInteractionTimeTicks()
+          : base::TimeTicks();
+  // `ConsumeTransientUserActivation()` returns `[[nodiscard]] bool`, which may
+  // already be false on the `OpenURLFromTab()` primary-main-frame fallback
+  // path after Blink's `FrameLoader::StartNavigation()` consumes activation.
+  std::ignore = rfh->ConsumeTransientUserActivation();
+  if (interaction_time > last_consumed_interaction_time_) {
+    last_consumed_interaction_time_ = interaction_time;
+  }
 }
 
 bool PrivilegedWebContents::IsPrimaryMainFrame(

@@ -29,6 +29,7 @@
 #include "content/public/browser/preloading_trigger_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -37,6 +38,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
@@ -240,14 +242,17 @@ class TestEmbedderDelegate : public PrivilegedWebContents::EmbedderDelegate {
     last_draggable_regions_size_ = regions.size();
   }
 
-  bool HandleWindowCreation(
-      content::RenderFrameHost* opener,
-      const GURL& target_url,
-      ui::mojom::WindowOpenDisposition disposition,
-      const blink::mojom::WindowFeatures& features) override {
+  bool HandleWindowCreation(content::RenderFrameHost* opener,
+                            const GURL& target_url,
+                            ui::mojom::WindowOpenDisposition disposition,
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin) override {
     last_window_creation_opener_ = opener;
     last_window_creation_url_ = target_url;
     last_window_creation_disposition_ = disposition;
+    last_window_creation_user_gesture_ = user_gesture;
+    last_window_creation_initiator_origin_ = initiator_origin;
     window_creation_count_++;
     return handle_window_creation_return_value_;
   }
@@ -301,6 +306,8 @@ class TestEmbedderDelegate : public PrivilegedWebContents::EmbedderDelegate {
   GURL last_window_creation_url_;
   ui::mojom::WindowOpenDisposition last_window_creation_disposition_ =
       ui::mojom::WindowOpenDisposition::kUnknown;
+  bool last_window_creation_user_gesture_ = false;
+  url::Origin last_window_creation_initiator_origin_;
   int window_creation_count_ = 0;
   bool handle_window_creation_return_value_ = true;
 };
@@ -901,7 +908,8 @@ TEST_F(PrivilegedWebContentsTest, DefaultEmbedderDelegateMethods) {
   blink::mojom::WindowFeatures window_features;
   EXPECT_FALSE(default_delegate.HandleWindowCreation(
       main_rfh(), GURL("https://example.com"),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab, window_features));
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, window_features,
+      /*user_gesture=*/true, url::Origin()));
 }
 
 TEST_F(PrivilegedWebContentsTest, ForwardsCanDragEnterToEmbedderDelegate) {
@@ -1015,51 +1023,90 @@ TEST_F(PrivilegedWebContentsTest,
   TestEmbedderDelegate delegate;
   content::RenderFrameHost* rfh = pwc->web_contents()->GetPrimaryMainFrame();
   GURL target_url("https://example.com");
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example"));
   blink::mojom::WindowFeatures features;
 
-  // 1. When no embedder delegate is set, returns false.
+  // 1. When no embedder delegate is set, returns false without consuming
+  // activation.
+  content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
   EXPECT_FALSE(pwc->HandleWindowCreation(
       rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      features));
+      features, /*user_gesture=*/true, initiator_origin));
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
 
   pwc->SetEmbedderDelegate(&delegate);
 
-  // 2. Delegate handles and returns true.
+  // 2. When delegate returns false (e.g. rejected URL), activation is NOT
+  // consumed.
+  delegate.handle_window_creation_return_value_ = false;
+  EXPECT_FALSE(pwc->HandleWindowCreation(
+      rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      features, /*user_gesture=*/true, initiator_origin));
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_, initiator_origin);
+  EXPECT_EQ(delegate.window_creation_count_, 1);
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  // 3. Delegate handles and returns true: forwards and consumes transient
+  // user activation.
   delegate.handle_window_creation_return_value_ = true;
   EXPECT_TRUE(pwc->HandleWindowCreation(
       rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      features));
+      features, /*user_gesture=*/true, initiator_origin));
   EXPECT_EQ(delegate.last_window_creation_opener_, rfh);
   EXPECT_EQ(delegate.last_window_creation_url_, target_url);
   EXPECT_EQ(delegate.last_window_creation_disposition_,
             ui::mojom::WindowOpenDisposition::kNewForegroundTab);
-  EXPECT_EQ(delegate.window_creation_count_, 1);
-
-  // 3. Delegate returns false.
-  delegate.handle_window_creation_return_value_ = false;
-  EXPECT_FALSE(pwc->HandleWindowCreation(
-      rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      features));
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_, initiator_origin);
   EXPECT_EQ(delegate.window_creation_count_, 2);
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
 
-  // 4. Clearing the delegate stops forwarding and returns false.
+  // 4. Without transient user activation (e.g. granted only via
+  // transient_allow_popup_ or popup_delegation_token_), `user_gesture` is
+  // sanitized to false.
+  EXPECT_TRUE(pwc->HandleWindowCreation(
+      rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      features, /*user_gesture=*/true, initiator_origin));
+  EXPECT_FALSE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.window_creation_count_, 3);
+
+  // 5. Opener from a different WebContents is rejected.
+  content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+  EXPECT_FALSE(pwc->HandleWindowCreation(
+      main_rfh(), target_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, features,
+      /*user_gesture=*/true, initiator_origin));
+  EXPECT_EQ(delegate.window_creation_count_, 3);
+  EXPECT_TRUE(main_rfh()->HasTransientUserActivation());
+
+  // 6. Clearing the delegate stops forwarding and returns false.
   pwc->SetEmbedderDelegate(nullptr);
   EXPECT_FALSE(pwc->HandleWindowCreation(
       rfh, target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      features));
-  EXPECT_EQ(delegate.window_creation_count_, 2);
+      features, /*user_gesture=*/true, initiator_origin));
+  EXPECT_EQ(delegate.window_creation_count_, 3);
 }
 
 TEST_F(PrivilegedWebContentsTest, OpenURLFromTab_ForwardsToEmbedderDelegate) {
   std::unique_ptr<PrivilegedWebContents> pwc = PrivilegedWebContents::Create(
       PrivilegedComponent::kTestComponent, profile(), MakeTestDelegate());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      pwc->web_contents(), GURL("https://pwc-test.example.com"));
   TestEmbedderDelegate delegate;
+  delegate.handle_window_creation_return_value_ = true;
   pwc->SetEmbedderDelegate(&delegate);
   content::RenderFrameHost* rfh = pwc->web_contents()->GetPrimaryMainFrame();
   GURL target_url("https://example.com");
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example"));
 
-  // 1. Off-PWC disposition (e.g. NEW_BACKGROUND_TAB) forwards to embedder
-  // delegate.
+  // 1. Valid source frame with transient activation forwards `user_gesture =
+  // true` and consumes activation when handled.
+  content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
   content::OpenURLParams params(
       target_url, content::Referrer(),
       ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
@@ -1067,6 +1114,8 @@ TEST_F(PrivilegedWebContentsTest, OpenURLFromTab_ForwardsToEmbedderDelegate) {
       /*is_renderer_initiated=*/true);
   params.source_render_process_id = rfh->GetProcess()->GetDeprecatedID();
   params.source_render_frame_id = rfh->GetRoutingID();
+  params.user_gesture = true;
+  params.initiator_origin = initiator_origin;
 
   EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
                 pwc->web_contents(), params, /*navigation_handle_callback=*/{}),
@@ -1076,43 +1125,238 @@ TEST_F(PrivilegedWebContentsTest, OpenURLFromTab_ForwardsToEmbedderDelegate) {
   EXPECT_EQ(delegate.last_window_creation_url_, target_url);
   EXPECT_EQ(delegate.last_window_creation_disposition_,
             ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_, initiator_origin);
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
 
-  // 2. Dispositions (including NEW_WINDOW, CURRENT_TAB, etc.) are forwarded
-  // directly to the embedder delegate so the embedder can decide how to handle.
-  content::OpenURLParams new_window_params(
+  // 2. Spoofed `user_gesture = true` without browser-side activation or recent
+  // interaction is sanitized to false. Omitted `initiator_origin` resolves once
+  // to the frame's last committed origin.
+  content::OpenURLParams spoofed_params(
       target_url, content::Referrer(),
       ui::mojom::WindowOpenDisposition::kNewWindow, ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
-  new_window_params.source_render_process_id =
+  spoofed_params.source_render_process_id =
       rfh->GetProcess()->GetDeprecatedID();
-  new_window_params.source_render_frame_id = rfh->GetRoutingID();
+  spoofed_params.source_render_frame_id = rfh->GetRoutingID();
+  spoofed_params.user_gesture = true;
   EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
-                pwc->web_contents(), new_window_params,
+                pwc->web_contents(), spoofed_params,
                 /*navigation_handle_callback=*/{}),
             nullptr);
   EXPECT_EQ(delegate.window_creation_count_, 2);
   EXPECT_EQ(delegate.last_window_creation_disposition_,
             ui::mojom::WindowOpenDisposition::kNewWindow);
+  EXPECT_FALSE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_,
+            rfh->GetLastCommittedOrigin());
 
-  // 3. When source frame ID is not found, falls back to the primary main frame.
-  content::OpenURLParams fallback_rfh_params(
+  // 3. Preserves gesture when Blink consumed transient activation before
+  // sending OpenURL (e.g. Ctrl+Click in main frame), and rejects a replay
+  // without a new user interaction.
+  content::RenderFrameHostTester::For(rfh)->InitializeRenderFrameIfNeeded();
+  // Flush post-navigation paint-holding so ForwardMouseEvent() dispatches
+  // immediately in unit tests without a real compositor frame.
+  pwc->web_contents()->WasHidden();
+  pwc->web_contents()->WasShown();
+  blink::WebMouseEvent mouse_down(blink::WebInputEvent::Type::kMouseDown,
+                                  blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks::Now());
+  mouse_down.button = blink::WebMouseEvent::Button::kLeft;
+  mouse_down.SetPositionInWidget(1, 1);
+  mouse_down.click_count = 1;
+  rfh->GetRenderWidgetHost()->ForwardMouseEvent(mouse_down);
+  ASSERT_TRUE(pwc->web_contents()->HasRecentInteraction());
+  content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+  ASSERT_TRUE(rfh->ConsumeTransientUserActivation());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), params, /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 3);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+
+  // Second request for the same interaction has its gesture stripped.
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), params, /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 4);
+  EXPECT_FALSE(delegate.last_window_creation_user_gesture_);
+
+  // 4. Context-menu opens preserve `user_gesture = true` without requiring
+  // transient activation.
+  content::OpenURLParams context_menu_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          target_url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+          ui::PAGE_TRANSITION_LINK, content::Referrer(),
+          /*started_from_context_menu=*/true);
+  context_menu_params.initiator_frame_token = rfh->GetFrameToken();
+  context_menu_params.initiator_process_id =
+      rfh->GetProcess()->GetDeprecatedID();
+  context_menu_params.initiator_origin = initiator_origin;
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), context_menu_params,
+                /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 5);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_, initiator_origin);
+
+  // 5. Prefers `initiator_frame_token` / `initiator_process_id` over
+  // `source_render_frame_id` when resolving the initiating frame.
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(rfh)->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://subframe.example"), subframe);
+  ASSERT_NE(subframe, nullptr);
+  content::RenderFrameHostTester::For(subframe)->SimulateUserActivation();
+  content::OpenURLParams subframe_params(
+      target_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  subframe_params.source_render_process_id =
+      rfh->GetProcess()->GetDeprecatedID();
+  subframe_params.source_render_frame_id = rfh->GetRoutingID();
+  subframe_params.initiator_frame_token = subframe->GetFrameToken();
+  subframe_params.initiator_process_id =
+      subframe->GetProcess()->GetDeprecatedID();
+  subframe_params.user_gesture = true;
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), subframe_params,
+                /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 6);
+  EXPECT_EQ(delegate.last_window_creation_opener_, subframe);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_EQ(delegate.last_window_creation_initiator_origin_,
+            subframe->GetLastCommittedOrigin());
+
+  // 6. When embedder rejects (returns false), activation is NOT consumed.
+  delegate.handle_window_creation_return_value_ = false;
+  content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), params, /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 7);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+  delegate.handle_window_creation_return_value_ = true;
+
+  // 7. Missing / destroyed source frame returns nullptr without forwarding or
+  // aliasing the primary main frame.
+  content::OpenURLParams missing_rfh_params(
       target_url, content::Referrer(),
       ui::mojom::WindowOpenDisposition::kNewPopup, ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
+  missing_rfh_params.user_gesture = true;
+  missing_rfh_params.initiator_origin = initiator_origin;
   EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
-                pwc->web_contents(), fallback_rfh_params,
+                pwc->web_contents(), missing_rfh_params,
                 /*navigation_handle_callback=*/{}),
             nullptr);
-  EXPECT_EQ(delegate.window_creation_count_, 3);
-  EXPECT_EQ(delegate.last_window_creation_opener_, rfh);
-  EXPECT_EQ(delegate.last_window_creation_disposition_,
-            ui::mojom::WindowOpenDisposition::kNewPopup);
+  EXPECT_EQ(delegate.window_creation_count_, 7);
 
-  // 4. Different WebContents source is rejected.
+  // 8. Cross-WebContents initiator frame is rejected.
+  content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+  content::OpenURLParams cross_wc_params(
+      target_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  cross_wc_params.initiator_frame_token = main_rfh()->GetFrameToken();
+  cross_wc_params.initiator_process_id =
+      main_rfh()->GetProcess()->GetDeprecatedID();
+  cross_wc_params.user_gesture = true;
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), cross_wc_params,
+                /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 7);
+  EXPECT_TRUE(main_rfh()->HasTransientUserActivation());
+
+  // 9. Different WebContents source is rejected.
   EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
                 web_contents(), params, /*navigation_handle_callback=*/{}),
             nullptr);
-  EXPECT_EQ(delegate.window_creation_count_, 3);
+  EXPECT_EQ(delegate.window_creation_count_, 7);
+}
+
+TEST_F(PrivilegedWebContentsTest,
+       OpenURLFromTab_SubframeCannotReuseMainFrameInteraction) {
+  std::unique_ptr<PrivilegedWebContents> pwc = PrivilegedWebContents::Create(
+      PrivilegedComponent::kTestComponent, profile(), MakeTestDelegate());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      pwc->web_contents(), GURL("https://pwc-test.example.com"));
+  TestEmbedderDelegate delegate;
+  delegate.handle_window_creation_return_value_ = true;
+  pwc->SetEmbedderDelegate(&delegate);
+
+  content::RenderFrameHost* main_frame =
+      pwc->web_contents()->GetPrimaryMainFrame();
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_frame)->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://subframe.example"), subframe);
+  ASSERT_NE(subframe, nullptr);
+
+  // Trigger a WebContents-level user interaction on the primary main frame,
+  // with no transient user activation on the subframe.
+  content::RenderFrameHostTester::For(main_frame)
+      ->InitializeRenderFrameIfNeeded();
+  pwc->web_contents()->WasHidden();
+  pwc->web_contents()->WasShown();
+  blink::WebMouseEvent mouse_down(blink::WebInputEvent::Type::kMouseDown,
+                                  blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks::Now());
+  mouse_down.button = blink::WebMouseEvent::Button::kLeft;
+  mouse_down.SetPositionInWidget(1, 1);
+  mouse_down.click_count = 1;
+  main_frame->GetRenderWidgetHost()->ForwardMouseEvent(mouse_down);
+  ASSERT_TRUE(pwc->web_contents()->HasRecentInteraction());
+  ASSERT_FALSE(subframe->HasTransientUserActivation());
+  ASSERT_FALSE(main_frame->HasTransientUserActivation());
+
+  // A subframe must not be able to ride on the WebContents-level recent
+  // interaction without its own transient user activation.
+  const GURL target_url("https://example.com");
+  content::OpenURLParams subframe_params(
+      target_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  subframe_params.initiator_frame_token = subframe->GetFrameToken();
+  subframe_params.initiator_process_id =
+      subframe->GetProcess()->GetDeprecatedID();
+  subframe_params.user_gesture = true;
+
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), subframe_params,
+                /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 1);
+  EXPECT_EQ(delegate.last_window_creation_opener_, subframe);
+  EXPECT_FALSE(delegate.last_window_creation_user_gesture_);
+
+  // The primary main frame can still consume that unconsumed recent
+  // interaction.
+  content::OpenURLParams main_frame_params(
+      target_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  main_frame_params.initiator_frame_token = main_frame->GetFrameToken();
+  main_frame_params.initiator_process_id =
+      main_frame->GetProcess()->GetDeprecatedID();
+  main_frame_params.user_gesture = true;
+
+  EXPECT_EQ(pwc->web_contents()->GetDelegate()->OpenURLFromTab(
+                pwc->web_contents(), main_frame_params,
+                /*navigation_handle_callback=*/{}),
+            nullptr);
+  EXPECT_EQ(delegate.window_creation_count_, 2);
+  EXPECT_EQ(delegate.last_window_creation_opener_, main_frame);
+  EXPECT_TRUE(delegate.last_window_creation_user_gesture_);
 }
 
 TEST_F(PrivilegedWebContentsTest, PermissionDelegateDefaultsToNull) {
