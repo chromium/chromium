@@ -70,4 +70,5 @@ source_set("eg_test_support+eg2") {
     "//ios/testing/earl_grey:eg_test_support+eg2",
   ]
   public_deps = [ "//third_party/omnibox_proto" ]
+  frameworks = [ "UIKit.framework" ]
 }
