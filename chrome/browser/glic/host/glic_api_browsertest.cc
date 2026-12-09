@@ -5712,10 +5712,12 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
 
   // Add favicon to the webcontents.
   const char* script =
-      "var link = document.createElement('link');"
-      "link.rel = 'icon';"
-      "link.href= '../../../glic/youtube_favicon_16x16.png';"
-      "document.head.appendChild(link);";
+      R"js(
+        var link = document.createElement('link');
+        link.rel = 'icon';
+        link.href = '../../../glic/youtube_favicon_16x16.png';
+        document.head.appendChild(link);
+      )js";
   ASSERT_TRUE(content::ExecJs(tab0->GetContents(), script));
 
   ContinueJsTest({.instance = tab1_instance});

@@ -444,27 +444,32 @@ class GlicInitializationBenchmark
       // Wait for deferred Gemini Web islands (e.g. islands-B4mbu8EI.js) to
       // finish loading and hydrating in the warming pool so we measure a
       // genuinely warmed container rather than racing async script load.
-      (void)content::EvalJs(
-          guest_wc,
-          "new Promise(resolve => {"
-          "  let lastCount = 0;"
-          "  let stableTicks = 0;"
-          "  const start = performance.now();"
-          "  const check = () => {"
-          "    const count = document.querySelectorAll('*').length;"
-          "    if (count >= 220 && count === lastCount) {"
-          "      stableTicks++;"
-          "      if (stableTicks >= 3) { resolve(count); return; }"
-          "    } else {"
-          "      stableTicks = 0;"
-          "      lastCount = count;"
-          "    }"
-          "    if (performance.now() - start > 3000) { resolve(count); "
-          "return; }"
-          "    setTimeout(check, 150);"
-          "  };"
-          "  setTimeout(check, 150);"
-          "})");
+      (void)content::EvalJs(guest_wc, R"js(
+        new Promise(resolve => {
+          let lastCount = 0;
+          let stableTicks = 0;
+          const start = performance.now();
+          const check = () => {
+            const count = document.querySelectorAll('*').length;
+            if (count >= 220 && count === lastCount) {
+              stableTicks++;
+              if (stableTicks >= 3) {
+                resolve(count);
+                return;
+              }
+            } else {
+              stableTicks = 0;
+              lastCount = count;
+            }
+            if (performance.now() - start > 3000) {
+              resolve(count);
+              return;
+            }
+            setTimeout(check, 150);
+          };
+          setTimeout(check, 150);
+        })
+      )js");
     }
     *warmed_viewport = QueryViewportAndDomInfo(guest_wc);
   }

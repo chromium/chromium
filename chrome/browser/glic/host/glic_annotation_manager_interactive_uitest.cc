@@ -1653,7 +1653,7 @@ class MAYBE_GlicAnnotationManagerTestForPDF
 
   auto InjectEmbeddedPDF(const GURL& pdf_url) {
     return Do([this, pdf_url = GURL(pdf_url)]() {
-      constexpr char kAddIFrame[] = R"({
+      constexpr char kAddIFrame[] = R"js({
           (()=>{
               return new Promise((resolve) => {
                 const frame = document.createElement('embed');
@@ -1663,7 +1663,7 @@ class MAYBE_GlicAnnotationManagerTestForPDF
                 document.body.appendChild(frame);
               });
           })();
-        })";
+        })js";
       content::WebContents* web_contents =
           browser()->tab_strip_model()->GetActiveWebContents();
       ASSERT_TRUE(web_contents);

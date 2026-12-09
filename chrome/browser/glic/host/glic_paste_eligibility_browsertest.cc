@@ -116,14 +116,14 @@ class GlicPasteEligibilityBrowserTest : public GlicBrowserTest {
   }
 
   void InstallBlockedNoticesRecorder(content::WebContents* glic_guest) {
-    ASSERT_TRUE(content::ExecJs(glic_guest, R"(
+    ASSERT_TRUE(content::ExecJs(glic_guest, R"js(
       (async () => {
         window.__capturedBlockedNotices = [];
         await window.client.getInitialized();
         window.client.browser.getDataTransferActionsBlockedNotices().subscribe(
             notice => window.__capturedBlockedNotices.push(notice));
       })()
-    )"));
+    )js"));
   }
 
   base::ListValue GetCapturedBlockedNotices(content::WebContents* glic_guest) {
@@ -384,7 +384,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     GlicPasteEligibilityBrowserTest,
     InlineImageSelectionCopyPreservesEligibilityDespiteTrailingEmptyTextWrite) {
-  constexpr char kSelectInlineImageJs[] = R"(
+  constexpr char kSelectInlineImageJs[] = R"js(
     (async () => {
       let box = document.getElementById('img-box');
       if (!box) {
@@ -404,7 +404,7 @@ IN_PROC_BROWSER_TEST_F(
       selection.selectAllChildren(box);
       return selection.rangeCount === 1 && !selection.isCollapsed;
     })()
-  )";
+  )js";
 
   const GURL eligible_url =
       embedded_test_server()->GetURL("eligible.example.com", "/title1.html");
@@ -664,10 +664,10 @@ IN_PROC_BROWSER_TEST_F(
 
   // Copy rich HTML + plain text from the ineligible tab via Blink's real copy
   // pipeline so the clipboard contains multiple formats under a single seqno.
-  ASSERT_TRUE(content::ExecJs(source_contents, R"(
+  ASSERT_TRUE(content::ExecJs(source_contents, R"js(
     document.body.innerHTML = '<b>blocked html</b> plain text';
     window.getSelection().selectAllChildren(document.body);
-  )"));
+  )js"));
   source_contents->Copy();
   ASSERT_TRUE(base::test::RunUntil([&]() {
     auto* clipboard = ui::Clipboard::GetForCurrentThread();
@@ -690,21 +690,21 @@ IN_PROC_BROWSER_TEST_F(
   if (content::WebContents* outer_contents =
           glic_guest->GetOuterWebContents()) {
     outer_contents->Focus();
-    ASSERT_TRUE(content::ExecJs(outer_contents, R"(
+    ASSERT_TRUE(content::ExecJs(outer_contents, R"js(
       const webview = document.getElementById('guestFrame');
       if (webview) {
         webview.focus();
         webview.shadowRoot?.querySelector('iframe')?.focus();
       }
-    )"));
+    )js"));
   }
-  ASSERT_TRUE(content::ExecJs(glic_guest, R"(
+  ASSERT_TRUE(content::ExecJs(glic_guest, R"js(
     const target = document.createElement('div');
     target.id = 'paste_target';
     target.contentEditable = 'true';
     document.body.appendChild(target);
     target.focus();
-  )"));
+  )js"));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return glic_guest->GetFocusedFrame() == glic_guest->GetPrimaryMainFrame();
   }));

@@ -119,14 +119,14 @@ IN_PROC_BROWSER_TEST_F(GlicGuestNavigationThrottleBrowserTest,
 
   // Embed an off-allowlist cross-origin subframe in the guest.
   ASSERT_TRUE(
-      content::ExecJs(guest_contents, content::JsReplace(R"(
+      content::ExecJs(guest_contents, content::JsReplace(R"js(
     new Promise((resolve) => {
       const f = document.createElement('iframe');
       f.src = $1;
       f.onload = () => resolve(true);
       document.body.appendChild(f);
     })
-  )",
+  )js",
                                                          subframe_url)));
 
   content::RenderFrameHost* subframe =
