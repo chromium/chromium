@@ -3586,6 +3586,13 @@ test("content_unittests") {
     ]
   }
 
+  if (enable_screen_ai_service) {
+    sources += [
+      "../renderer/accessibility/annotations/ax_canvas_annotator_unittest.cc",
+    ]
+    deps += [ "//services/screen_ai/public/mojom" ]
+  }
+
   # Screen capture unit tests.
   if (enable_screen_capture) {
     sources += [

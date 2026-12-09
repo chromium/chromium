@@ -20,6 +20,8 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_mode.h"
 
+class SkBitmap;
+
 namespace blink {
 
 class WebAXContext;
@@ -59,6 +61,13 @@ class CONTENT_EXPORT AXCanvasAnnotator : public AXAnnotator {
   ax::mojom::Action GetAXActionToEnableAnnotations() override;
   void AddDebuggingAttributes(
       const std::vector<ui::AXTreeUpdate>& updates) override;
+
+  // Converts `bitmap` to tightly packed N32 (Opaque or Premul, converting
+  // non-sRGB-gamma color spaces to sRGB) and downsamples it to
+  // `kMaxCanvasDimension` if needed. Requires `!bitmap.drawsNothing()` and an
+  // allocated pixel buffer; returns `std::nullopt` on failure.
+  static std::optional<SkBitmap> ConvertToBitmapN32AndResizeForTesting(
+      SkBitmap bitmap);
 
  private:
   struct CanvasAnnotationInfo {
