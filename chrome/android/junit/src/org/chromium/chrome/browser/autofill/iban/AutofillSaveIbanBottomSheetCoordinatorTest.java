@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -35,6 +36,7 @@ import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.autofill.payments.AutofillSaveIbanUiInfo;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 
 import java.util.Collections;
 
@@ -82,17 +84,25 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
                         mTabModel);
     }
 
+    private void stubShowContentShown() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
+    }
+
     @Test
     public void testRequestShowContent() {
+        stubShowContentShown();
         mCoordinator.requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true));
     }
 
     @Test
     public void testDestroy() {
+        stubShowContentShown();
         mCoordinator.requestShowContent();
         mCoordinator.destroy(BottomSheetController.StateChangeReason.NONE);
 
@@ -157,6 +167,7 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
 
     @Test
     public void testClickAccept_savesEmptyNicknameIfNoneEntered() {
+        stubShowContentShown();
         mCoordinator.requestShowContent();
 
         mCoordinator.getAutofillSaveIbanBottomSheetViewForTesting().mAcceptButton.performClick();
@@ -172,6 +183,7 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
     @Test
     public void testClickAccept_savesCorrectNickname() {
         String expectedNickname = "My IBAN";
+        stubShowContentShown();
         mCoordinator.requestShowContent();
         mCoordinator
                 .getAutofillSaveIbanBottomSheetViewForTesting()
@@ -190,6 +202,7 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
 
     @Test
     public void testClickCancel() {
+        stubShowContentShown();
         mCoordinator.requestShowContent();
         mCoordinator.getAutofillSaveIbanBottomSheetViewForTesting().mCancelButton.performClick();
 
@@ -205,6 +218,7 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
     public void testOpenLegalMessageLink() {
         final String urlString = "https://example.test";
 
+        stubShowContentShown();
         mCoordinator.requestShowContent();
         mCoordinator.openLegalMessageLink(urlString);
 

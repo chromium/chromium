@@ -18,6 +18,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.components.autofill.SaveIbanPromptOffer;
 import org.chromium.components.autofill.SaveIbanPromptResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 
@@ -85,13 +86,24 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 
     /** Requests to show the bottom sheet content. */
     void requestShowContent() {
-        if (mAutofillSheetUiController.requestShowContent(
-                mBottomSheetContent, /* animate= */ true)) {
+        @ShowContentResult
+        int showResult =
+                mAutofillSheetUiController.requestShowContentWithResult(
+                        mBottomSheetContent, /* animate= */ true);
+        if (showResult == ShowContentResult.SHOWN) {
             logSaveIbanPromptOffer(SaveIbanPromptOffer.SHOWN, mIsServerSave);
-        } else {
-            mDelegate.onUiIgnored();
-            logSaveIbanPromptResult(SaveIbanPromptResult.UNKNOWN, mIsServerSave);
+            return;
         }
+        mFinished = true;
+        if (showResult == ShowContentResult.QUEUED) {
+            // Retract the queued sheet so it does not remain in the controller's queue after
+            // native is notified that the UI was ignored.
+            mAutofillSheetUiController.hideContent(
+                    mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
+        }
+        removeObservers();
+        mDelegate.onUiIgnored();
+        logSaveIbanPromptResult(SaveIbanPromptResult.UNKNOWN, mIsServerSave);
     }
 
     public void onAccepted(String userProvidedNickname) {
@@ -121,6 +133,10 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
     void hide(@StateChangeReason int hideReason) {
         mAutofillSheetUiController.hideContent(
                 mBottomSheetContent, /* animate= */ true, hideReason);
+        removeObservers();
+    }
+
+    private void removeObservers() {
         mAutofillSheetUiController.removeObserver(this);
         mLayoutStateProvider.removeObserver(this);
         mTabModel.removeObserver(this);

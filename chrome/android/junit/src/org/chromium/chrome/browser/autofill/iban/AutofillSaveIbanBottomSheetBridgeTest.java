@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 
@@ -33,6 +34,7 @@ import org.chromium.chrome.browser.layouts.ManagedLayoutManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.autofill.payments.AutofillSaveIbanUiInfo;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -91,17 +93,25 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
         mWindow.destroy();
     }
 
+    private void stubShowContentShown() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
+    }
+
     @Test
     public void testRequestShowContent() {
+        stubShowContentShown();
         mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true));
     }
 
     @Test
     public void testHide() {
+        stubShowContentShown();
         mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO);
         mAutofillSaveIbanBottomSheetBridge.hide();
 
@@ -114,6 +124,7 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
 
     @Test
     public void testDestroy() {
+        stubShowContentShown();
         mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO);
         mAutofillSaveIbanBottomSheetBridge.destroy();
 
@@ -133,6 +144,7 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
 
     @Test
     public void testDestroy_whenDestroyed() {
+        stubShowContentShown();
         mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO);
 
         mAutofillSaveIbanBottomSheetBridge.destroy();

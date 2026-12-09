@@ -5,14 +5,20 @@
 package org.chromium.chrome.browser.autofill.iban;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -25,6 +31,8 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.autofill.SaveIbanPromptOffer;
 import org.chromium.components.autofill.SaveIbanPromptResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public final class AutofillSaveIbanBottomSheetMediatorTest {
@@ -59,32 +67,77 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
                                 + ".Upload.FirstShow",
                         SaveIbanPromptOffer.SHOWN);
 
-        when(mUiController.requestShowContent(
+        when(mUiController.requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
-                .thenReturn(true);
+                .thenReturn(ShowContentResult.SHOWN);
 
         mMediator.requestShowContent();
 
-        verify(mUiController).requestShowContent(mBottomSheetContent, /* animate= */ true);
+        verify(mUiController)
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mUiController, never()).removeObserver(mMediator);
+        verify(mLayoutStateProvider, never()).removeObserver(mMediator);
+        verify(mTabModel, never()).removeObserver(mMediator);
+        verify(mDelegate, never()).onUiIgnored();
         promptOfferHistogramWatcher.assertExpected();
     }
 
     @Test
-    public void testRequestShowContent_showsContent_ignored() {
-        HistogramWatcher promptOfferHistogramWatcher =
+    public void testRequestShowContent_queued_retractsAndIgnores() {
+        HistogramWatcher promptResultHistogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         AutofillSaveIbanBottomSheetMediator.SAVE_IBAN_PROMPT_RESULT_HISTOGRAM
                                 + ".Upload.FirstShow",
                         SaveIbanPromptResult.UNKNOWN);
 
-        when(mUiController.requestShowContent(
+        when(mUiController.requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
-                .thenReturn(false);
+                .thenReturn(ShowContentResult.QUEUED);
 
         mMediator.requestShowContent();
 
-        verify(mUiController).requestShowContent(mBottomSheetContent, /* animate= */ true);
-        promptOfferHistogramWatcher.assertExpected();
+        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel, mDelegate);
+        inOrder.verify(mUiController)
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mUiController)
+                .hideContent(mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
+        inOrder.verify(mUiController).removeObserver(mMediator);
+        inOrder.verify(mLayoutStateProvider).removeObserver(mMediator);
+        inOrder.verify(mTabModel).removeObserver(mMediator);
+        inOrder.verify(mDelegate).onUiIgnored();
+        promptResultHistogramWatcher.assertExpected();
+
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testRequestShowContent_failed_ignoresWithoutHiding() {
+        HistogramWatcher promptResultHistogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        AutofillSaveIbanBottomSheetMediator.SAVE_IBAN_PROMPT_RESULT_HISTOGRAM
+                                + ".Upload.FirstShow",
+                        SaveIbanPromptResult.UNKNOWN);
+
+        when(mUiController.requestShowContentWithResult(
+                        any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mMediator.requestShowContent();
+
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel, mDelegate);
+        inOrder.verify(mUiController)
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mUiController).removeObserver(mMediator);
+        inOrder.verify(mLayoutStateProvider).removeObserver(mMediator);
+        inOrder.verify(mTabModel).removeObserver(mMediator);
+        inOrder.verify(mDelegate).onUiIgnored();
+        promptResultHistogramWatcher.assertExpected();
+
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        verifyNoMoreInteractions(mDelegate);
     }
 
     @Test
