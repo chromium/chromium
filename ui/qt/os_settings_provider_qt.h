@@ -23,6 +23,7 @@ class OsSettingsProviderQt : public ui::OsSettingsProvider {
 
   // ui::OsSettingsProvider:
   ui::NativeTheme::PreferredColorScheme PreferredColorScheme() const override;
+  ui::NativeTheme::PreferredContrast PreferredContrast() const override;
   std::optional<SkColor> AccentColor() const override;
   base::TimeDelta CaretBlinkInterval() const override;
 
@@ -36,6 +37,10 @@ class OsSettingsProviderQt : public ui::OsSettingsProvider {
   // the toolkit-derived scheme. Otherwise the value selects dark (true) or
   // light (false).
   void SetColorScheme(std::optional<bool> prefer_dark);
+
+  // Sets the high-contrast preference (sourced from the xdg-desktop-portal and
+  // pushed in via QtUi::SetHighContrast) and notifies observers.
+  void SetHighContrast(bool high_contrast);
 
   // Called by QtUi when the Qt theme changes. Unlike GTK, the Qt provider has
   // no settings signals of its own, so QtUi notifies it explicitly to re-derive
@@ -53,6 +58,9 @@ class OsSettingsProviderQt : public ui::OsSettingsProvider {
   // light = false). When unset, `PreferredColorScheme()` derives the scheme
   // from the toolkit theme instead.
   std::optional<bool> prefer_dark_;
+
+  // True when the xdg-desktop-portal reports higher contrast (`contrast == 1`).
+  bool high_contrast_ = false;
 };
 
 }  // namespace qt

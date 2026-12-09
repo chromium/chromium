@@ -17,6 +17,8 @@
 #include "ui/display/types/display_config.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/linux/linux_ui.h"
+#include "ui/native_theme/native_theme.h"
+#include "ui/native_theme/os_settings_provider.h"
 
 namespace qt {
 
@@ -38,6 +40,8 @@ class QtUiTest : public testing::Test {
     const ui::LinuxUi& linux_ui = *qt_ui_;
     return linux_ui.display_config();
   }
+
+  ui::LinuxUiAndTheme* qt_ui() { return qt_ui_.get(); }
 
  private:
   base::test::TaskEnvironment task_environment_{
@@ -66,6 +70,27 @@ TEST_F(QtUiTest, DisplayGeometries) {
   // only check that the screen scale factor is applied.
   EXPECT_GT(geometry.scale, 1.0f);
   EXPECT_EQ(geometry.scale, config.primary_scale);
+}
+
+// Tests that QtUi propagates the portal contrast preference through its
+// OsSettingsProvider to NativeTheme.
+TEST_F(QtUiTest, HighContrastFollowsPortal) {
+  if (!InitializeQtUi()) {
+    GTEST_SKIP() << "QT is not available";
+  }
+
+  EXPECT_EQ(ui::OsSettingsProvider::Get().PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
+  qt_ui()->SetHighContrast(true);
+  EXPECT_EQ(ui::OsSettingsProvider::Get().PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kMore);
+  EXPECT_EQ(qt_ui()->GetNativeTheme()->preferred_contrast(),
+            ui::NativeTheme::PreferredContrast::kMore);
+  qt_ui()->SetHighContrast(false);
+  EXPECT_EQ(ui::OsSettingsProvider::Get().PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
+  EXPECT_EQ(qt_ui()->GetNativeTheme()->preferred_contrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
 }
 
 // Tests that QT is kept from loading the GTK2 style or platform theme while

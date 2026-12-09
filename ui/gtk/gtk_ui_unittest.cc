@@ -22,6 +22,8 @@
 #include "ui/linux/linux_ui_delegate.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/native_theme/native_theme_observer.h"
+#include "ui/views/window/frame_buttons.h"
+#include "ui/views/window/window_button_order_provider.h"
 
 namespace gtk {
 
@@ -167,6 +169,39 @@ TEST_F(GtkUiTest, DefaultFontFollowsXftDpi) {
   EXPECT_NEAR(gtk_ui->GetDefaultFontDescription().size_pixels, size * 1.5, 1);
   const ui::LinuxUi& linux_ui = *gtk_ui;
   EXPECT_EQ(linux_ui.display_config().font_scale, 1.0f);
+}
+
+// Once the Settings portal has provided `button-placement`, changes to
+// `gtk-decoration-layout` must not overwrite the portal button order.
+TEST_F(GtkUiTest, PortalWindowButtonOrderTakesPrecedenceOverGtk) {
+  auto* provider = views::WindowButtonOrderProvider::GetInstance();
+  const auto original_leading = provider->leading_buttons();
+  const auto original_trailing = provider->trailing_buttons();
+  gchar* original_layout = nullptr;
+  g_object_get(settings_, "gtk-decoration-layout", &original_layout, nullptr);
+  const std::string saved_layout = original_layout ? original_layout : "";
+  g_free(original_layout);
+  absl::Cleanup restore = [&] {
+    ui::LinuxUi::SetHasPortalWindowButtonOrder(false);
+    g_object_set(settings_, "gtk-decoration-layout", saved_layout.c_str(),
+                 nullptr);
+    provider->SetWindowButtonOrder(original_leading, original_trailing);
+  };
+
+  StubLinuxUiDelegate delegate;
+  std::unique_ptr<ui::LinuxUiAndTheme> gtk_ui = BuildGtkUi();
+  ASSERT_TRUE(gtk_ui->Initialize());
+
+  const std::vector<views::FrameButton> portal_leading = {
+      views::FrameButton::kClose};
+  const std::vector<views::FrameButton> portal_trailing = {};
+  provider->SetWindowButtonOrder(portal_leading, portal_trailing);
+  ui::LinuxUi::SetHasPortalWindowButtonOrder(true);
+
+  g_object_set(settings_, "gtk-decoration-layout", ":minimize,maximize,close",
+               nullptr);
+  EXPECT_EQ(provider->leading_buttons(), portal_leading);
+  EXPECT_EQ(provider->trailing_buttons(), portal_trailing);
 }
 
 }  // namespace gtk

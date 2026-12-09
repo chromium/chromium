@@ -27,4 +27,8 @@ specific_include_rules = {
   "display_server_utils.cc": [
     "+ui/ozone",
   ],
+  "portal_settings_linux.*": [
+    "+ui/views/window/frame_buttons.h",
+    "+ui/views/window/window_button_order_provider.h",
+  ],
 }

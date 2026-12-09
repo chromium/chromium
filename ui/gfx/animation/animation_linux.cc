@@ -14,7 +14,8 @@ namespace {
 // enabled.  So use it for all of the specific settings that Chrome needs.
 bool AnimationsEnabled() {
   auto* linux_ui = ui::LinuxUi::instance();
-  return !linux_ui || linux_ui->AnimationsEnabled();
+  return !linux_ui ||
+         (!linux_ui->portal_reduced_motion() && linux_ui->AnimationsEnabled());
 }
 
 }  // namespace

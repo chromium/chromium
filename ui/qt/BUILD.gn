@@ -210,5 +210,6 @@ test("qt_unittests") {
     "//ui/gfx:test_support",
     "//ui/gfx/geometry",
     "//ui/linux:linux_ui",
+    "//ui/native_theme",
   ]
 }

@@ -45,10 +45,6 @@ class FallbackLinuxUi : public LinuxUiAndTheme {
                                                  int text_flags) override;
   gfx::FontRenderParams GetDefaultFontRenderParams() override;
   bool AnimationsEnabled() const override;
-  void AddWindowButtonOrderObserver(
-      ui::WindowButtonOrderObserver* observer) override;
-  void RemoveWindowButtonOrderObserver(
-      ui::WindowButtonOrderObserver* observer) override;
   WindowFrameAction GetWindowFrameAction(
       WindowFrameActionSource source) override;
   bool PrimaryPasteEnabled() const override;
@@ -68,6 +64,7 @@ class FallbackLinuxUi : public LinuxUiAndTheme {
   void SetDarkTheme(bool dark) override;
   void SetColorScheme(std::optional<bool> prefer_dark) override;
   void SetAccentColor(std::optional<SkColor> accent_color) override;
+  void SetHighContrast(bool high_contrast) override;
   std::unique_ptr<ui::NavButtonProvider> CreateNavButtonProvider(
       FrameType type) override;
   ui::WindowFrameProvider* GetWindowFrameProvider(FrameType type,

@@ -132,6 +132,20 @@ class COMPONENT_EXPORT(LINUX_UI) LinuxUi {
 
   void RemovePrimaryPastePrefObserver(PrimaryPastePrefObserver* observer);
 
+  // Notifies `observer` about changes to how window buttons should be laid out.
+  void AddWindowButtonOrderObserver(WindowButtonOrderObserver* observer);
+
+  void RemoveWindowButtonOrderObserver(WindowButtonOrderObserver* observer);
+
+  // Notifies registered observers that the window button ordering has changed.
+  static void NotifyWindowButtonOrderChanged();
+
+  // Tracks whether `org.freedesktop.appearance` `button-placement` has been
+  // received from the Settings portal, so toolkit-specific providers (e.g.
+  // GTK's `gtk-decoration-layout`) do not overwrite the portal ordering.
+  static void SetHasPortalWindowButtonOrder(bool has_portal_order);
+  static bool HasPortalWindowButtonOrder();
+
   // Registers a callback to be invoked when the LinuxUi instance's animation
   // setting changes or when the active LinuxUi instance changes.
   static base::CallbackListSubscription RegisterAnimationsEnabledCallback(
@@ -139,6 +153,13 @@ class COMPONENT_EXPORT(LINUX_UI) LinuxUi {
 
   // Notifies registered callbacks that the animation setting has changed.
   void NotifyAnimationsEnabledChanged();
+
+  // Sets whether the `org.freedesktop.appearance` `reduced-motion` portal
+  // setting is active. When true, animations are disabled regardless of the
+  // toolkit's setting; when false, the toolkit's `AnimationsEnabled()` is used.
+  void SetPortalReducedMotion(bool reduced_motion);
+
+  bool portal_reduced_motion() const { return portal_reduced_motion_; }
 
   // Returns details about the default UI font.
   FontSettings GetDefaultFontDescription();
@@ -206,15 +227,6 @@ class COMPONENT_EXPORT(LINUX_UI) LinuxUi {
 
   // Indicates if animations are enabled by the toolkit.
   virtual bool AnimationsEnabled() const = 0;
-
-  // Notifies the observer about changes about how window buttons should be
-  // laid out.
-  virtual void AddWindowButtonOrderObserver(
-      WindowButtonOrderObserver* observer) = 0;
-
-  // Removes the observer from the LinuxUI's list.
-  virtual void RemoveWindowButtonOrderObserver(
-      WindowButtonOrderObserver* observer) = 0;
 
   // What action we should take when the user clicks on the non-client area.
   // |source| describes the type of click.
@@ -302,6 +314,8 @@ class COMPONENT_EXPORT(LINUX_UI) LinuxUi {
   std::optional<FontSettings> default_font_settings_;
 
   base::RepeatingClosureList default_font_changed_callbacks_;
+
+  bool portal_reduced_motion_ = false;
 };
 
 class COMPONENT_EXPORT(LINUX_UI) LinuxUiTheme {
@@ -351,6 +365,13 @@ class COMPONENT_EXPORT(LINUX_UI) LinuxUiTheme {
 
   // Override the toolkit's accent color.
   virtual void SetAccentColor(std::optional<SkColor> accent_color) = 0;
+
+  // Route the org.freedesktop.appearance contrast preference into the
+  // toolkit's `OsSettingsProvider`, which sources
+  // `NativeTheme::preferred_contrast()`. When true, higher contrast (`kMore`)
+  // is reported; when false (no portal preference), the provider falls back to
+  // its toolkit-derived contrast.
+  virtual void SetHighContrast(bool high_contrast) = 0;
 
   // Returns a new NavButtonProvider, or nullptr if the underlying
   // toolkit does not support drawing client-side navigation buttons.

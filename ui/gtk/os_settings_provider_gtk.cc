@@ -46,6 +46,10 @@ OsSettingsProviderGtk::PreferredColorScheme() const {
 
 ui::NativeTheme::PreferredContrast OsSettingsProviderGtk::PreferredContrast()
     const {
+  if (high_contrast_) {
+    return ui::NativeTheme::PreferredContrast::kMore;
+  }
+
   // GTK doesn't have a native high contrast setting.  Rather, it's implied by
   // the theme name.  The only high contrast GTK themes that I know of are
   // HighContrast (GNOME) and ContrastHighInverse (MATE).  So infer the contrast
@@ -107,6 +111,14 @@ void OsSettingsProviderGtk::SetColorScheme(std::optional<bool> prefer_dark) {
     return;
   }
   prefer_dark_ = prefer_dark;
+  NotifyOnSettingsChanged();
+}
+
+void OsSettingsProviderGtk::SetHighContrast(bool high_contrast) {
+  if (high_contrast_ == high_contrast) {
+    return;
+  }
+  high_contrast_ = high_contrast;
   NotifyOnSettingsChanged();
 }
 

@@ -32,6 +32,14 @@ OsSettingsProviderQt::PreferredColorScheme() const {
              : ui::NativeTheme::PreferredColorScheme::kLight;
 }
 
+ui::NativeTheme::PreferredContrast OsSettingsProviderQt::PreferredContrast()
+    const {
+  if (high_contrast_) {
+    return ui::NativeTheme::PreferredContrast::kMore;
+  }
+  return OsSettingsProvider::PreferredContrast();
+}
+
 DISABLE_CFI_VCALL
 base::TimeDelta OsSettingsProviderQt::CaretBlinkInterval() const {
   // Unfortunately Qt does not seem to have any way to monitor changes to this
@@ -58,6 +66,14 @@ void OsSettingsProviderQt::SetColorScheme(std::optional<bool> prefer_dark) {
     return;
   }
   prefer_dark_ = prefer_dark;
+  NotifyOnSettingsChanged();
+}
+
+void OsSettingsProviderQt::SetHighContrast(bool high_contrast) {
+  if (high_contrast_ == high_contrast) {
+    return;
+  }
+  high_contrast_ = high_contrast;
   NotifyOnSettingsChanged();
 }
 

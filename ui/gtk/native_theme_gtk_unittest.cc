@@ -349,6 +349,32 @@ TEST_F(NativeThemeGtkTest, LazilyLoadsGtkColorsOnDemand) {
   }
 }
 
+// Portal high contrast overrides a normal GTK theme (e.g. GNOME/libadwaita or
+// Flatpak), while portal "no preference" (false) preserves the GTK theme-name
+// heuristic.
+TEST_F(NativeThemeGtkTest, PreferredContrastFollowsPortalOrThemeName) {
+  UseAdwaita(/*dark=*/false);
+  EXPECT_EQ(provider_.PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
+
+  provider_.SetHighContrast(true);
+  EXPECT_EQ(provider_.PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kMore);
+  EXPECT_EQ(NativeThemeGtk::instance()->preferred_contrast(),
+            ui::NativeTheme::PreferredContrast::kMore);
+
+  provider_.SetHighContrast(false);
+  EXPECT_EQ(provider_.PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
+  EXPECT_EQ(NativeThemeGtk::instance()->preferred_contrast(),
+            ui::NativeTheme::PreferredContrast::kNoPreference);
+
+  g_object_set(settings_, "gtk-theme-name", "HighContrast", nullptr);
+  provider_.OnThemeChanged();
+  EXPECT_EQ(provider_.PreferredContrast(),
+            ui::NativeTheme::PreferredContrast::kMore);
+}
+
 }  // namespace
 
 }  // namespace gtk

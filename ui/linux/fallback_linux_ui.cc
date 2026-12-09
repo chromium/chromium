@@ -129,15 +129,11 @@ void FallbackLinuxUi::SetColorScheme(std::optional<bool> prefer_dark) {}
 
 void FallbackLinuxUi::SetAccentColor(std::optional<SkColor> accent_color) {}
 
+void FallbackLinuxUi::SetHighContrast(bool high_contrast) {}
+
 bool FallbackLinuxUi::AnimationsEnabled() const {
   return true;
 }
-
-void FallbackLinuxUi::AddWindowButtonOrderObserver(
-    ui::WindowButtonOrderObserver* observer) {}
-
-void FallbackLinuxUi::RemoveWindowButtonOrderObserver(
-    ui::WindowButtonOrderObserver* observer) {}
 
 std::unique_ptr<ui::NavButtonProvider> FallbackLinuxUi::CreateNavButtonProvider(
     ui::FrameType type) {

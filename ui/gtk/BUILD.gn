@@ -237,6 +237,7 @@ if (use_gtk) {
       "//ui/linux:linux_ui",
       "//ui/native_theme",
       "//ui/shell_dialogs",
+      "//ui/views",
     ]
 
     if (ozone_platform_x11) {

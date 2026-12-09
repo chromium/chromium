@@ -115,9 +115,14 @@ void BrowserFrameViewLinux::OnWindowButtonOrderingChange() {
   // to a Widget. We need a Widget because layout crashes due to dependencies
   // on a ui::ThemeProvider().
   if (auto* widget = GetWidget()) {
-    // A relayout on |view_| is insufficient because it would neglect
-    // a relayout of the tabstrip.  Do a full relayout to handle the
-    // frame buttons as well as open tabs.
+    // A relayout on `this` is insufficient because it would neglect a relayout
+    // of the tabstrip. Invalidate both this frame view and BrowserView before
+    // laying out the root view so View::SetBoundsRect() does not skip layout
+    // when bounds are unchanged.
+    InvalidateLayout();
+    if (auto* browser_view = GetBrowserView()) {
+      browser_view->InvalidateLayout();
+    }
     views::View* root_view = widget->GetRootView();
     root_view->DeprecatedLayoutImmediately();
     root_view->SchedulePaint();

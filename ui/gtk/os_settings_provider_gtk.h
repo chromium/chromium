@@ -48,6 +48,12 @@ class COMPONENT_EXPORT(GTK) OsSettingsProviderGtk
   // light (false).
   void SetColorScheme(std::optional<bool> prefer_dark);
 
+  // Sets the high-contrast preference (sourced from the xdg-desktop-portal and
+  // pushed in via GtkUi::SetHighContrast) and notifies observers. When true,
+  // `PreferredContrast()` returns `kMore`; when false (no portal preference),
+  // `PreferredContrast()` falls back to the GTK theme-name heuristic.
+  void SetHighContrast(bool high_contrast);
+
   // Notifies observers that the GTK theme changed. Called by GtkUi after it
   // has cleared its cached theme colors, so that observers (e.g.
   // `NativeThemeGtk`) recompute values from the new theme rather than from
@@ -67,6 +73,9 @@ class COMPONENT_EXPORT(GTK) OsSettingsProviderGtk
   // light = false). When unset, `PreferredColorScheme()` derives the scheme
   // from the toolkit theme instead.
   std::optional<bool> prefer_dark_;
+
+  // True when the xdg-desktop-portal reports higher contrast (`contrast == 1`).
+  bool high_contrast_ = false;
 
   // Have to explicitly give template params instead of using `std::to_array()`,
   // since CTAD is banned in non-static member declarations :(

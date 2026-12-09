@@ -154,9 +154,9 @@ source_set("test_support") {
 }
 
 if (use_dbus) {
-  # Observes the system color scheme and accent color via the
-  # org.freedesktop.portal.Settings D-Bus interface, applying them to
-  # NativeTheme.
+  # Observes org.freedesktop.appearance settings (color-scheme, accent-color,
+  # contrast, reduced-motion, and button-placement) via the
+  # org.freedesktop.portal.Settings D-Bus interface.
   source_set("portal_settings") {
     sources = [
       "portal_settings_linux.cc",
@@ -169,7 +169,9 @@ if (use_dbus) {
       "//components/dbus",
       "//dbus",
       "//ui/base:features",
+      "//ui/gfx/animation",
       "//ui/native_theme",
+      "//ui/views",
     ]
   }
 
@@ -186,8 +188,10 @@ if (use_dbus) {
       "//testing/gmock",
       "//testing/gtest",
       "//ui/base:features",
+      "//ui/gfx/animation",
       "//ui/native_theme",
       "//ui/native_theme:test_support",
+      "//ui/views",
     ]
   }
 }

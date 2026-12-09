@@ -14,16 +14,26 @@
 #include "ui/linux/cursor_theme_manager_observer.h"
 #include "ui/linux/linux_ui_getter.h"
 #include "ui/linux/primary_paste_pref_observer.h"
+#include "ui/linux/window_button_order_observer.h"
 
 namespace ui {
 
 namespace {
 
 LinuxUi* g_linux_ui = nullptr;
+bool g_has_portal_window_button_order = false;
 
 base::RepeatingClosureList& GetAnimationsEnabledCallbackList() {
   static base::NoDestructor<base::RepeatingClosureList> s_callbacks;
   return *s_callbacks;
+}
+
+base::ObserverList<WindowButtonOrderObserver>::Unchecked&
+GetWindowButtonOrderObservers() {
+  static base::NoDestructor<
+      base::ObserverList<WindowButtonOrderObserver>::Unchecked>
+      s_observers;
+  return *s_observers;
 }
 
 }  // namespace
@@ -95,8 +105,42 @@ void LinuxUi::RemovePrimaryPastePrefObserver(
   primary_paste_observer_list_.RemoveObserver(observer);
 }
 
+void LinuxUi::AddWindowButtonOrderObserver(
+    WindowButtonOrderObserver* observer) {
+  GetWindowButtonOrderObservers().AddObserver(observer);
+}
+
+void LinuxUi::RemoveWindowButtonOrderObserver(
+    WindowButtonOrderObserver* observer) {
+  GetWindowButtonOrderObservers().RemoveObserver(observer);
+}
+
+// static
+void LinuxUi::NotifyWindowButtonOrderChanged() {
+  GetWindowButtonOrderObservers().Notify(
+      &WindowButtonOrderObserver::OnWindowButtonOrderingChange);
+}
+
+// static
+void LinuxUi::SetHasPortalWindowButtonOrder(bool has_portal_order) {
+  g_has_portal_window_button_order = has_portal_order;
+}
+
+// static
+bool LinuxUi::HasPortalWindowButtonOrder() {
+  return g_has_portal_window_button_order;
+}
+
 void LinuxUi::NotifyAnimationsEnabledChanged() {
   GetAnimationsEnabledCallbackList().Notify();
+}
+
+void LinuxUi::SetPortalReducedMotion(bool reduced_motion) {
+  if (portal_reduced_motion_ == reduced_motion) {
+    return;
+  }
+  portal_reduced_motion_ = reduced_motion;
+  NotifyAnimationsEnabledChanged();
 }
 
 LinuxUi::FontSettings LinuxUi::GetDefaultFontDescription() {

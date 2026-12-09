@@ -571,6 +571,9 @@ class TestLinuxUiTheme : public ui::LinuxUiTheme {
   void SetAccentColor(std::optional<SkColor> accent_color) override {
     delegate_->SetAccentColor(accent_color);
   }
+  void SetHighContrast(bool high_contrast) override {
+    delegate_->SetHighContrast(high_contrast);
+  }
   std::unique_ptr<ui::NavButtonProvider> CreateNavButtonProvider(
       ui::FrameType type) override {
     return std::make_unique<ConfigurableNavButtonProvider>(config_);

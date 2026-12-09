@@ -5,8 +5,12 @@
 #include "ui/linux/portal_settings_linux.h"
 
 #include <optional>
+#include <string>
 #include <tuple>
+#include <utility>
+#include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -19,9 +23,12 @@
 #include "dbus/message.h"
 #include "dbus/object_proxy.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/linux/linux_ui.h"
 #include "ui/linux/linux_ui_factory.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/views/window/frame_buttons.h"
+#include "ui/views/window/window_button_order_provider.h"
 
 namespace ui {
 
@@ -46,7 +53,11 @@ PortalSettingsLinux::PortalSettingsLinux(
   // the web NativeTheme.
 }
 
-PortalSettingsLinux::~PortalSettingsLinux() = default;
+PortalSettingsLinux::~PortalSettingsLinux() {
+  if (has_portal_button_placement_) {
+    LinuxUi::SetHasPortalWindowButtonOrder(false);
+  }
+}
 
 // static
 NativeTheme::PreferredColorScheme
@@ -67,7 +78,7 @@ void PortalSettingsLinux::OnPortalRequestResult(uint32_t version) {
   if (version == 0) {
     return;
   }
-  // Subscribe to changes in the color scheme preference.
+  // Subscribe to changes in appearance preferences.
   dbus_utils::ConnectToSignal<"ssv">(
       settings_proxy_, kFreedesktopSettingsInterface, kSettingChangedSignal,
       base::BindRepeating(&PortalSettingsLinux::OnPortalSettingChanged,
@@ -75,21 +86,12 @@ void PortalSettingsLinux::OnPortalRequestResult(uint32_t version) {
       base::BindOnce(&PortalSettingsLinux::OnSignalConnected,
                      weak_ptr_factory_.GetWeakPtr()));
 
-  // Read initial color scheme preference.
-  dbus_utils::CallMethod<"ss", "v">(
-      settings_proxy_, kFreedesktopSettingsInterface, kReadMethod,
-      base::BindOnce(&PortalSettingsLinux::OnReadColorScheme,
+  // Read all initial appearance preferences in a single round-trip.
+  dbus_utils::CallMethod<"as", "a{sa{sv}}">(
+      settings_proxy_, kFreedesktopSettingsInterface, kReadAllMethod,
+      base::BindOnce(&PortalSettingsLinux::OnReadAll,
                      weak_ptr_factory_.GetWeakPtr()),
-      kSettingsNamespace, kColorSchemeKey);
-
-  // Read initial accent color preference.
-  if (base::FeatureList::IsEnabled(features::kUsePortalAccentColor)) {
-    dbus_utils::CallMethod<"ss", "v">(
-        settings_proxy_, kFreedesktopSettingsInterface, kReadMethod,
-        base::BindOnce(&PortalSettingsLinux::OnReadAccentColor,
-                       weak_ptr_factory_.GetWeakPtr()),
-        kSettingsNamespace, kAccentColorKey);
-  }
+      std::vector<std::string>{kSettingsNamespace});
 }
 
 void PortalSettingsLinux::OnSignalConnected(const std::string& interface_name,
@@ -112,62 +114,48 @@ void PortalSettingsLinux::OnPortalSettingChanged(
     return;
   }
 
-  if (key_changed == kColorSchemeKey) {
-    auto new_color_scheme = std::move(value_variant).Take<uint32_t>();
+  ApplySetting(key_changed, std::move(value_variant));
+}
+
+void PortalSettingsLinux::OnReadAll(
+    dbus_utils::CallMethodResultSig<"a{sa{sv}}"> result) {
+  if (!result.has_value()) {
+    // Continue using toolkit settings.
+    return;
+  }
+
+  auto& [all_settings] = result.value();
+  auto it = all_settings.find(kSettingsNamespace);
+  if (it == all_settings.end()) {
+    return;
+  }
+
+  for (auto& [key, value] : it->second) {
+    ApplySetting(key, std::move(value));
+  }
+}
+
+void PortalSettingsLinux::ApplySetting(const std::string& key,
+                                       dbus_utils::Variant value) {
+  if (key == kColorSchemeKey) {
+    auto new_color_scheme = std::move(value).Take<uint32_t>();
     if (!new_color_scheme.has_value()) {
-      LOG(ERROR)
-          << "Failed to read color-scheme value from SettingChanged signal";
+      LOG(ERROR) << "Failed to read color-scheme value from portal setting";
       return;
     }
 
     SetColorScheme(FreedesktopColorSchemeToNativeThemeColorScheme(
         static_cast<FreedesktopColorScheme>(*new_color_scheme)));
-  } else if (key_changed == kAccentColorKey &&
+  } else if (key == kAccentColorKey &&
              base::FeatureList::IsEnabled(features::kUsePortalAccentColor)) {
-    SetAccentColor(std::move(value_variant));
+    SetAccentColor(std::move(value));
+  } else if (key == kContrastKey) {
+    SetContrast(std::move(value));
+  } else if (key == kReducedMotionKey) {
+    SetReducedMotion(std::move(value));
+  } else if (key == kButtonPlacementKey) {
+    SetButtonPlacement(std::move(value));
   }
-}
-
-void PortalSettingsLinux::OnReadColorScheme(
-    dbus_utils::CallMethodResultSig<"v"> result) {
-  if (!result.has_value()) {
-    // Continue using the toolkit setting.
-    return;
-  }
-
-  auto& [outer_variant] = result.value();
-  auto inner_variant = std::move(outer_variant).Take<dbus_utils::Variant>();
-  if (!inner_variant.has_value()) {
-    LOG(ERROR) << "Failed to read inner variant from Read method response";
-    return;
-  }
-
-  auto new_color_scheme = std::move(*inner_variant).Take<uint32_t>();
-  if (!new_color_scheme.has_value()) {
-    LOG(ERROR) << "Failed to read color-scheme value from Read "
-                  "method response";
-    return;
-  }
-
-  SetColorScheme(FreedesktopColorSchemeToNativeThemeColorScheme(
-      static_cast<FreedesktopColorScheme>(*new_color_scheme)));
-}
-
-void PortalSettingsLinux::OnReadAccentColor(
-    dbus_utils::CallMethodResultSig<"v"> result) {
-  if (!result.has_value()) {
-    // Continue using the toolkit setting.
-    return;
-  }
-
-  auto& [outer_variant] = result.value();
-  auto inner_variant = std::move(outer_variant).Take<dbus_utils::Variant>();
-  if (!inner_variant.has_value()) {
-    LOG(ERROR) << "Failed to read inner variant from Read method response";
-    return;
-  }
-
-  SetAccentColor(std::move(*inner_variant));
 }
 
 void PortalSettingsLinux::SetColorScheme(
@@ -237,6 +225,90 @@ void PortalSettingsLinux::SetAccentColor(dbus_utils::Variant variant) {
   for (ui::LinuxUiTheme* linux_ui_theme : *linux_ui_themes_) {
     linux_ui_theme->SetAccentColor(accent_color);
   }
+}
+
+void PortalSettingsLinux::SetContrast(dbus_utils::Variant variant) {
+  auto contrast = std::move(variant).Take<uint32_t>();
+  if (!contrast.has_value()) {
+    LOG(ERROR) << "Failed to read contrast from variant";
+    return;
+  }
+
+  // Per the org.freedesktop.portal.Settings spec, 1 means higher contrast and
+  // 0 (or any unknown value) means no preference.
+  const bool high_contrast =
+      *contrast == static_cast<uint32_t>(FreedesktopContrast::kHigh);
+  for (ui::LinuxUiTheme* linux_ui_theme : *linux_ui_themes_) {
+    linux_ui_theme->SetHighContrast(high_contrast);
+  }
+}
+
+void PortalSettingsLinux::SetReducedMotion(dbus_utils::Variant variant) {
+  auto reduced_motion_value = std::move(variant).Take<uint32_t>();
+  if (!reduced_motion_value.has_value()) {
+    LOG(ERROR) << "Failed to read reduced-motion from variant";
+    return;
+  }
+
+  // Per the org.freedesktop.portal.Settings spec, 1 means reduced motion and
+  // 0 (or any unknown value) means no preference.
+  const bool reduced_motion =
+      *reduced_motion_value ==
+      static_cast<uint32_t>(FreedesktopReducedMotion::kReduced);
+  auto* linux_ui = LinuxUi::instance();
+  if (!linux_ui || linux_ui->portal_reduced_motion() == reduced_motion) {
+    return;
+  }
+  linux_ui->SetPortalReducedMotion(reduced_motion);
+  gfx::Animation::UpdatePrefersReducedMotion();
+}
+
+void PortalSettingsLinux::SetButtonPlacement(dbus_utils::Variant variant) {
+  auto placement =
+      std::move(variant)
+          .Take<
+              std::tuple<std::vector<std::string>, std::vector<std::string>>>();
+  if (!placement.has_value()) {
+    LOG(ERROR) << "Failed to read button-placement from variant";
+    return;
+  }
+
+  auto& [leading_names, trailing_names] = *placement;
+  std::vector<views::FrameButton> leading_buttons;
+  std::vector<views::FrameButton> trailing_buttons;
+  base::EnumSet<views::FrameButton, views::FrameButton::kMinimize,
+                views::FrameButton::kClose>
+      seen_buttons;
+  auto append_buttons = [&](const std::vector<std::string>& names,
+                            std::vector<views::FrameButton>& out) {
+    for (const std::string& name : names) {
+      std::optional<views::FrameButton> button;
+      if (name == "minimize") {
+        button = views::FrameButton::kMinimize;
+      } else if (name == "maximize") {
+        button = views::FrameButton::kMaximize;
+      } else if (name == "close") {
+        button = views::FrameButton::kClose;
+      }
+      if (button && !seen_buttons.Has(*button)) {
+        seen_buttons.Put(*button);
+        out.push_back(*button);
+      }
+    }
+  };
+  append_buttons(leading_names, leading_buttons);
+  append_buttons(trailing_names, trailing_buttons);
+
+  has_portal_button_placement_ = true;
+  LinuxUi::SetHasPortalWindowButtonOrder(true);
+
+  auto* provider = views::WindowButtonOrderProvider::GetInstance();
+  if (provider->leading_buttons() == leading_buttons &&
+      provider->trailing_buttons() == trailing_buttons) {
+    return;
+  }
+  provider->SetWindowButtonOrder(leading_buttons, trailing_buttons);
+  LinuxUi::NotifyWindowButtonOrderChanged();
 }
 
 }  // namespace ui
