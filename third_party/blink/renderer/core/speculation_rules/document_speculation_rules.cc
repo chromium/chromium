@@ -533,6 +533,14 @@ void DocumentSpeculationRules::DisplayLockedRootsForceUpdateEnded(
   if (!initialized_) {
     return;
   }
+
+  // If the forced style update returned early without cleaning the tree (e.g.
+  // because rendering is throttled or the lifecycle is postponed), style under
+  // `roots` was not updated and slot assignments may still be dirty.
+  if (GetSupplementable()->NeedsLayoutTreeUpdate()) {
+    return;
+  }
+
   // During force update, the links under display-locked roots can by styled
   // and removed from stale_links_. These links shall be added back to
   // stale_links_ when the force update ends. To avoid repeatedly traverse
@@ -542,6 +550,10 @@ void DocumentSpeculationRules::DisplayLockedRootsForceUpdateEnded(
     elements_blocking_child_style_recalc_.erase(root);
   }
   for (Element* root : roots) {
+    if (!root->isConnected()) {
+      continue;
+    }
+
     ChildStyleRecalcBlocked(root);
   }
 }
@@ -550,6 +562,9 @@ void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
   if (!initialized_) {
     return;
   }
+
+  CHECK(!GetSupplementable()->IsSlotAssignmentDirty());
+  ScriptForbiddenScope forbid_script;
 
   if (!elements_blocking_child_style_recalc_.insert(root).is_new_entry) {
     return;
@@ -589,6 +604,9 @@ void DocumentSpeculationRules::DidStyleChildren(Element* root) {
   if (!initialized_) {
     return;
   }
+
+  CHECK(!GetSupplementable()->IsSlotAssignmentDirty());
+  ScriptForbiddenScope forbid_script;
 
   if (!elements_blocking_child_style_recalc_.Take(root)) {
     return;

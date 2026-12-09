@@ -5032,5 +5032,109 @@ TEST_F(DocumentRulesTest,
   broker.SetBinderForTesting(mojom::blink::SpeculationHost::Name_, {});
 }
 
+// Verifies that `DisplayLockedRootsForceUpdateEnded()` does not walk a dirty
+// flat tree when a forced style update returns early due to render throttling.
+//
+// Scenario:
+//
+// - A subframe has a display-locked `#lock` element containing both a `#target`
+//   sibling and a `#host` shadow host whose slot assignment is made dirty.
+// - While the subframe is render-throttled, calling
+//   `UpdateStyleAndLayoutTreeForElement(#target)` constructs a
+//   `ScopedForcedUpdate` for `#lock`, returns early from
+//   `UpdateStyleAndLayoutTree()`, and invokes
+//   `DisplayLockedRootsForceUpdateEnded({#lock})` on scope destruction.
+// - `DisplayLockedRootsForceUpdateEnded()` must bail out while
+//   `NeedsLayoutTreeUpdate()` is true instead of traversing `#lock`'s flat-tree
+//   descendants and triggering `SlotAssignment::RecalcAssignment()`.
+TEST_F(DocumentRulesTest,
+       ForcedUpdateWhileRenderThrottledDoesNotWalkDirtyFlatTree) {
+  StubSpeculationHost speculation_host;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize();
+  frame_test_helpers::LoadHTMLString(
+      web_view_helper.LocalMainFrame(),
+      "<html><body><div><iframe "
+      "src='about:blank'></iframe></div></body></html>",
+      KURL("https://example.com/"));
+
+  LocalFrame* main_frame = web_view_helper.LocalMainFrame()->GetFrame();
+  LocalFrame* child_frame =
+      To<WebLocalFrameImpl>(web_view_helper.LocalMainFrame()->FirstChild())
+          ->GetFrame();
+  ASSERT_TRUE(child_frame);
+  Document& document = *child_frame->GetDocument();
+  child_frame->GetSettings()->SetScriptEnabled(true);
+
+  auto& broker = child_frame->DomWindow()->GetBrowserInterfaceBroker();
+  broker.SetBinderForTesting(mojom::blink::SpeculationHost::Name_,
+                             BindRepeating(&StubSpeculationHost::BindUnsafe,
+                                           Unretained(&speculation_host)));
+  auto* event_loop = child_frame->DomWindow()->GetAgent()->event_loop();
+
+  document.body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <div id="lock" style="content-visibility: hidden">
+      <div id="target"></div>
+      <div id="host"></div>
+    </div>
+  )HTML");
+  Element* target = document.getElementById(AtomicString("target"));
+  Element* host = document.getElementById(AtomicString("host"));
+  ShadowRoot& shadow_root =
+      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes(
+      R"HTML(<slot name="s"></slot>)HTML");
+  HTMLAnchorElement* link = AddAnchor(*host, "https://example.com/locked-link");
+  link->setAttribute(html_names::kSlotAttr, AtomicString("s"));
+
+  InsertSpeculationRules(document, R"({
+    "prefetch": [{
+      "source": "document",
+      "where": {"selector_matches": "#lock a"}
+    }]
+  })");
+  event_loop->PerformMicrotaskCheckpoint();
+  main_frame->View()->UpdateAllLifecyclePhasesForTest();
+  DocumentSpeculationRules::From(document).FlushMojoMessageForTesting();
+  EXPECT_THAT(speculation_host.candidates(), HasURLs());
+
+  // Dirty both `#target`'s style and `#host`'s slot assignment, then throttle
+  // `child_frame` and trigger a forced element style update on `#target` while
+  // throttling is active.
+  target->setAttribute(html_names::kClassAttr, AtomicString("dirty"));
+  shadow_root.firstChild()->remove();
+  ASSERT_TRUE(document.IsSlotAssignmentDirty());
+
+  document.View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/true);
+  bool ran_while_throttled = false;
+  auto* observer = MakeGarbageCollected<PostLayoutCallback>(
+      base::BindLambdaForTesting([&]() {
+        ASSERT_TRUE(document.View()->ShouldThrottleRendering());
+        document.UpdateStyleAndLayoutTreeForElement(
+            target, DocumentUpdateReason::kComputedStyle);
+        ran_while_throttled = true;
+      }));
+  main_frame->View()->RegisterForLifecycleNotifications(observer);
+  main_frame->View()->UpdateAllLifecyclePhasesForTest();
+  main_frame->View()->UnregisterFromLifecycleNotifications(observer);
+  ASSERT_TRUE(ran_while_throttled);
+
+  // `DisplayLockedRootsForceUpdateEnded()` must not have traversed `#lock` or
+  // recalculated `#host`'s slot assignment while the tree remained dirty.
+  EXPECT_TRUE(document.IsSlotAssignmentDirty());
+  EXPECT_TRUE(document.NeedsLayoutTreeUpdate());
+
+  document.View()->UpdateRenderThrottlingStatus(
+      /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+      /*display_locked=*/false);
+  main_frame->View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(document.IsSlotAssignmentDirty());
+  EXPECT_FALSE(document.NeedsLayoutTreeUpdate());
+
+  broker.SetBinderForTesting(mojom::blink::SpeculationHost::Name_, {});
+}
+
 }  // namespace
 }  // namespace blink
