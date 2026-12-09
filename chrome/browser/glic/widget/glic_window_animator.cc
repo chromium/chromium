@@ -39,18 +39,15 @@ void GlicWindowAnimator::AnimateBounds(const gfx::Rect& target_bounds,
     duration = base::Seconds(60);
   }
 
-  gfx::Rect widget_target_bounds =
-      widget_->VisibleToWidgetBounds(target_bounds);
-
   if (window_resize_animation_) {
     // Update the ongoing animation with the new bounds and new duration.
-    window_resize_animation_->UpdateTargetBounds(widget_target_bounds,
+    window_resize_animation_->UpdateTargetBounds(target_bounds,
                                                  std::move(callback));
     window_resize_animation_->SetDuration(
         std::max(window_resize_animation_->duration_left(), duration));
   } else {
     window_resize_animation_ = std::make_unique<GlicWindowResizeAnimation>(
-        widget_, this, widget_target_bounds, duration, std::move(callback));
+        widget_, this, target_bounds, duration, std::move(callback));
   }
 }
 
@@ -84,10 +81,9 @@ gfx::Rect GlicWindowAnimator::GetCurrentTargetBounds() {
   }
   if (window_resize_animation_) {
     // Get the ongoing animation's target bounds if they exist.
-    return widget_->WidgetToVisibleBounds(
-        window_resize_animation_->target_bounds());
+    return window_resize_animation_->target_bounds();
   } else {
-    return widget_->WidgetToVisibleBounds(widget_->GetWindowBoundsInScreen());
+    return widget_->GetWindowBoundsInScreen();
   }
 }
 
@@ -104,7 +100,7 @@ void GlicWindowAnimator::MaybeAnimateToTargetSize() {
     return;
   }
   if (!last_target_size_.IsEmpty() &&
-      last_target_size_ != widget_->GetWindowBoundsInScreen().size()) {
+      last_target_size_ != GetCurrentTargetBounds().size()) {
     AnimateSize(last_target_size_, base::Milliseconds(300), base::DoNothing());
   }
   ResetLastTargetSize();

@@ -35,9 +35,8 @@ TEST_F(GlicWidgetTest, EventHandlingHitTestRules) {
   GlicView* view_ptr = glic_view.get();
 
   auto delegate = GlicWidget::CreateWidgetDelegate(std::move(glic_view), true);
-  auto widget =
-      GlicWidget::Create(delegate.get(), profile(), gfx::Rect(10, 10, 800, 600),
-                         true, GetContext());
+  auto widget = GlicWidget::Create(delegate.get(), profile(),
+                                   gfx::Rect(10, 10, 800, 600), GetContext());
   widget->Show();
 
   // Create a child view (representing the webview).

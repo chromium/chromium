@@ -59,7 +59,6 @@ class GlicWidget : public views::Widget, public ThemeServiceObserver {
       views::WidgetDelegate* delegate,
       Profile* profile,
       const gfx::Rect& initial_bounds,
-      bool user_resizable,
       gfx::NativeWindow context = gfx::NativeWindow());
 
   // Get the most-overlapping display.
@@ -71,12 +70,6 @@ class GlicWidget : public views::Widget, public ThemeServiceObserver {
   // views:Widget:
   // Gets the minimum size a user can resize to for the widget.
   gfx::Size GetMinimumSize() const override;
-
-  // Convert bounds rects between the visible on-screen bounds, and the actual
-  //  widget bounds, which may require additional space for an invisible border
-  // on Windows, when the widget is resizable.
-  gfx::Rect VisibleToWidgetBounds(gfx::Rect visible_bounds);
-  gfx::Rect WidgetToVisibleBounds(gfx::Rect widget_bounds);
 
   base::WeakPtr<GlicWidget> GetWeakPtr();
   GlicView* GetGlicView();

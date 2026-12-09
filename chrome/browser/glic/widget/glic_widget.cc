@@ -27,7 +27,6 @@
 #include "ui/display/display_finder.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/insets.h"
-#include "ui/gfx/geometry/outsets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/view.h"
@@ -45,10 +44,8 @@
 #if BUILDFLAG(IS_WIN)
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
-#include "ui/base/win/hwnd_metrics.h"
 #include "ui/base/win/shell.h"
 #include "ui/display/win/screen_win.h"
-#include "ui/views/win/hwnd_util.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -67,24 +64,6 @@ namespace {
 constexpr float kGlicWidgetCornerRadius = 12;
 constexpr int kMaxWidgetSize = 16'384;
 constexpr int kInitialPositionBuffer = 4;
-
-// For resizeable windows, there may be an invisible border which affects the
-// widget size. Given a target rect, this method provides the outsets which
-// should be applied in order to calculate the correct widget bounds.
-gfx::Outsets GetTargetOutsets(const gfx::Rect& bounds) {
-  gfx::Outsets outsets;
-#if BUILDFLAG(IS_WIN)
-  RECT bounds_rect = bounds.ToRECT();
-  int frame_thickness = ui::GetResizableFrameThicknessFromMonitorInDIP(
-      MonitorFromRect(&bounds_rect, MONITOR_DEFAULTTONEAREST),
-      /*has_caption=*/false);
-  // On Windows, the presence of a frame means that we need to adjust the left,
-  // right and bottom by frame thickness.
-  outsets.set_left_right(frame_thickness, frame_thickness);
-  outsets.set_bottom(frame_thickness);
-#endif
-  return outsets;
-}
 
 class GlicClientView : public views::ClientView {
  public:
@@ -390,7 +369,6 @@ std::unique_ptr<views::WidgetDelegate> GlicWidget::CreateWidgetDelegate(
 std::unique_ptr<GlicWidget> GlicWidget::Create(views::WidgetDelegate* delegate,
                                                Profile* profile,
                                                const gfx::Rect& initial_bounds,
-                                               bool user_resizable,
                                                gfx::NativeWindow context) {
   views::Widget::InitParams params(
       views::Widget::InitParams::CLIENT_OWNS_WIDGET,
@@ -442,10 +420,6 @@ std::unique_ptr<GlicWidget> GlicWidget::Create(views::WidgetDelegate* delegate,
       wm::kWindowHighlightBorderKey, wm::HighlightBorderType::kCentered);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  if (user_resizable) {
-    params.bounds.Outset(GetTargetOutsets(initial_bounds));
-  }
-
   // -------------- Initialize the Widget.
   auto widget = base::WrapUnique(new GlicWidget(
       ThemeServiceFactory::GetForProfile(profile), std::move(params)));
@@ -486,20 +460,6 @@ void GlicWidget::SetMinimumSize(const gfx::Size& size) {
 
 gfx::Size GlicWidget::GetMinimumSize() const {
   return minimum_widget_size_;
-}
-
-gfx::Rect GlicWidget::VisibleToWidgetBounds(gfx::Rect visible_bounds) {
-  if (widget_delegate() && widget_delegate()->CanResize()) {
-    visible_bounds.Outset(GetTargetOutsets(visible_bounds));
-  }
-  return visible_bounds;
-}
-
-gfx::Rect GlicWidget::WidgetToVisibleBounds(gfx::Rect widget_bounds) {
-  if (widget_delegate() && widget_delegate()->CanResize()) {
-    widget_bounds.Inset(-GetTargetOutsets(widget_bounds).ToInsets());
-  }
-  return widget_bounds;
 }
 
 base::WeakPtr<GlicWidget> GlicWidget::GetWeakPtr() {

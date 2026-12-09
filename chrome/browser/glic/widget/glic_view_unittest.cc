@@ -967,9 +967,8 @@ TEST_F(GlicViewPixelTest,
 
   auto delegate =
       GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
-  auto widget =
-      GlicWidget::Create(delegate.get(), profile(), gfx::Rect(10, 10, 400, 500),
-                         false, GetContext());
+  auto widget = GlicWidget::Create(delegate.get(), profile(),
+                                   gfx::Rect(10, 10, 400, 500), GetContext());
   widget->Show();
   view->UpdateBackgroundColor();
   widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kLight);
@@ -1079,9 +1078,8 @@ TEST_F(
 
       auto delegate =
           GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
-      auto widget =
-          GlicWidget::Create(delegate.get(), profile(),
-                             gfx::Rect(10, 10, 400, 500), false, GetContext());
+      auto widget = GlicWidget::Create(
+          delegate.get(), profile(), gfx::Rect(10, 10, 400, 500), GetContext());
       widget->Show();
       widget->Activate();
 
@@ -1219,9 +1217,8 @@ TEST_F(GlicViewTest,
 
   auto delegate =
       GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
-  auto widget =
-      GlicWidget::Create(delegate.get(), profile(), gfx::Rect(10, 10, 400, 500),
-                         false, GetContext());
+  auto widget = GlicWidget::Create(delegate.get(), profile(),
+                                   gfx::Rect(10, 10, 400, 500), GetContext());
   widget->Show();
   widget->Activate();
 
@@ -1283,9 +1280,8 @@ TEST_F(GlicViewTest,
 
     auto delegate =
         GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
-    auto widget =
-        GlicWidget::Create(delegate.get(), profile(),
-                           gfx::Rect(10, 10, 400, 500), false, GetContext());
+    auto widget = GlicWidget::Create(delegate.get(), profile(),
+                                     gfx::Rect(10, 10, 400, 500), GetContext());
     widget->Show();
     widget->Activate();
     views::FocusManager* focus_manager = widget->GetFocusManager();
@@ -1376,9 +1372,8 @@ TEST_F(GlicViewTest, LoadingPlaceholder_HideWithFocusDoesNotTraverseFocus) {
 
   auto delegate =
       GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
-  auto widget =
-      GlicWidget::Create(delegate.get(), profile(), gfx::Rect(10, 10, 400, 500),
-                         false, GetContext());
+  auto widget = GlicWidget::Create(delegate.get(), profile(),
+                                   gfx::Rect(10, 10, 400, 500), GetContext());
   widget->Show();
   widget->Activate();
   views::FocusManager* focus_manager = widget->GetFocusManager();

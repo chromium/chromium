@@ -3030,8 +3030,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testResizeWindowTooSmall) {
   ExecuteJsTest();
 
   gfx::Rect final_widget_bounds = glic_widget->GetWindowBoundsInScreen();
-  ASSERT_EQ(expected_size,
-            glic_widget->WidgetToVisibleBounds(final_widget_bounds).size());
+  ASSERT_EQ(expected_size, final_widget_bounds.size());
 }
 #endif
 
@@ -3066,8 +3065,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testResizeWindowWithinBounds) {
   GlicWidget* glic_widget = GetGlicWidget();
   ASSERT_TRUE(glic_widget);
   gfx::Rect final_widget_bounds = glic_widget->GetWindowBoundsInScreen();
-  ASSERT_EQ(expected_size,
-            glic_widget->WidgetToVisibleBounds(final_widget_bounds).size());
+  ASSERT_EQ(expected_size, final_widget_bounds.size());
 }
 #endif
 

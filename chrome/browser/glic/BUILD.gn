@@ -1250,6 +1250,7 @@ source_set("unit_tests") {
       "service/metrics/metrics_types_unittest.cc",
       "widget/glic_view_unittest.cc",
       "widget/glic_widget_unittest.cc",
+      "widget/glic_window_animator_unittest.cc",
       "widget/scoped_modal_dialog_manager_delegate_unittest.cc",
     ]
 
@@ -1476,6 +1477,7 @@ source_set("browser_tests") {
       "suggestions/glic_cue_target_browsertest.cc",
       "suggestions/recent_pages_collector_browsertest.cc",
       "suggestions/zero_state_suggestions_browsertest.cc",
+      "widget/glic_floating_ui_browsertest.cc",
       "widget/glic_loading_placeholder_browsertest.cc",
       "widget/glic_side_panel_coordinator_browsertest.cc",
     ]

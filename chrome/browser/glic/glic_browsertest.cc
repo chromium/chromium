@@ -289,7 +289,7 @@ IN_PROC_BROWSER_TEST_F(GlicWidgetThemeBrowserTest,
     auto delegate =
         GlicWidget::CreateWidgetDelegate(std::move(glic_view), false);
     std::unique_ptr<GlicWidget> widget = GlicWidget::Create(
-        delegate.get(), GetProfile(), gfx::Rect(0, 0, 100, 100), false);
+        delegate.get(), GetProfile(), gfx::Rect(0, 0, 100, 100));
     ASSERT_TRUE(widget);
 
     GlicView* view = widget->GetGlicView();
@@ -314,7 +314,7 @@ IN_PROC_BROWSER_TEST_F(GlicWidgetThemeBrowserTest,
     auto delegate =
         GlicWidget::CreateWidgetDelegate(std::move(glic_view), false);
     std::unique_ptr<GlicWidget> widget = GlicWidget::Create(
-        delegate.get(), GetProfile(), gfx::Rect(0, 0, 100, 100), false);
+        delegate.get(), GetProfile(), gfx::Rect(0, 0, 100, 100));
     ASSERT_TRUE(widget);
 
     // 5. Get GlicView.

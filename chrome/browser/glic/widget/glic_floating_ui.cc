@@ -170,8 +170,8 @@ void GlicFloatingUi::CreateAndSetupWidget(gfx::Rect initial_bounds) {
       GlicWidget::CreateWidgetDelegate(std::move(glic_view), user_resizable_);
   glic_delegate_->SetAccessibleTitle(
       l10n_util::GetStringUTF16(IDS_GLIC_WINDOW_TITLE));
-  glic_widget_ = GlicWidget::Create(glic_delegate_.get(), profile_,
-                                    initial_bounds, user_resizable_);
+  glic_widget_ =
+      GlicWidget::Create(glic_delegate_.get(), profile_, initial_bounds);
 
 #if BUILDFLAG(IS_MAC)
   GetGlicWidget()->SetActivationIndependence(true);
@@ -320,28 +320,8 @@ void GlicFloatingUi::MaybeSetWidgetCanResize() {
     return;
   }
 
-#if BUILDFLAG(IS_WIN)
-  // On Windows when resize is enabled there is an invisible border added
-  // around the client area. We need to make the widget larger or smaller to
-  // keep the visible client area the same size.
-  gfx::Rect previous_client_bounds =
-      GetGlicWidget()->GetClientAreaBoundsInScreen();
-#endif  // BUILDFLAG(IS_WIN)
-
   // Update resize state on widget delegate.
   GetGlicWidget()->widget_delegate()->SetCanResize(user_resizable_);
-
-#if BUILDFLAG(IS_WIN)
-  if (user_resizable_) {
-    // Resizable so the widget area is larger than the client area.
-    gfx::Rect new_widget_bounds =
-        GetGlicWidget()->VisibleToWidgetBounds(previous_client_bounds);
-    GetGlicWidget()->SetBoundsConstrained(new_widget_bounds);
-  } else {
-    // Not resizable so the client and widget areas are the same.
-    GetGlicWidget()->SetBoundsConstrained(previous_client_bounds);
-  }
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 void GlicFloatingUi::OnSourceTabDestroyed(tabs::TabInterface* tab) {
