@@ -10,6 +10,8 @@
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "components/feature_engagement/public/configuration.h"
+#include "components/feature_engagement/public/event_constants.h"
+#include "components/feature_engagement/public/feature_constants.h"
 #include "components/user_education/common/feature_promo/feature_promo_registry.h"
 #include "components/user_education/common/feature_promo/feature_promo_specification.h"
 #include "components/user_education/common/user_education_features.h"
@@ -55,6 +57,36 @@ bool UserEducationConfigurationProvider::MaybeProvideFeatureConfiguration(
     feature_engagement::FeatureConfig& config,
     const feature_engagement::FeatureVector& known_features,
     const feature_engagement::GroupVector& known_groups) const {
+  // The screen reader hint may happen at any time unless the accelerator promo
+  // has actually be read. The only limitation is that the explicit event
+  // `kFocusHelpBubbleAcceleratorPromoRead` must have zero count.
+  if (&feature ==
+      &feature_engagement::kIPHFocusHelpBubbleScreenReaderPromoFeature) {
+    const feature_engagement::Comparator kDefaultComparator(
+        feature_engagement::ANY, 0);
+    config.valid = true;
+    config.availability = kDefaultComparator;
+    config.session_rate = kDefaultComparator;
+    config.session_rate_impact.type =
+        feature_engagement::SessionRateImpact::Type::NONE;
+    config.blocked_by.type = feature_engagement::BlockedBy::Type::NONE;
+    config.blocking.type = feature_engagement::Blocking::Type::NONE;
+    config.trigger.name = GetDefaultTriggerName(feature);
+    config.trigger.comparator = kDefaultComparator;
+    config.trigger.storage = feature_engagement::kMaxStoragePeriod;
+    config.trigger.window = feature_engagement::kMaxStoragePeriod;
+    config.used.name = GetDefaultUsedName(feature);
+    config.used.comparator = kDefaultComparator;
+    config.used.storage = feature_engagement::kMaxStoragePeriod;
+    config.used.window = feature_engagement::kMaxStoragePeriod;
+    config.event_configs.clear();
+    config.event_configs.emplace(
+        feature_engagement::events::kFocusHelpBubbleAcceleratorPromoRead,
+        feature_engagement::Comparator(feature_engagement::EQUAL, 0),
+        feature_engagement::kMaxStoragePeriod,
+        feature_engagement::kMaxStoragePeriod);
+    return true;
+  }
 
   // Features not controlled by FeaturePromoController are ignored.
   if (!registry_.IsFeatureRegistered(feature)) {
