@@ -589,12 +589,6 @@ IDBRequest* IDBObjectStore::Delete(ScriptState* script_state,
   IDBRequest::AsyncTraceState metrics(
       IDBRequest::TypeForMetrics::kObjectStoreDelete);
 
-  // This function is known to be heap allocation heavy and performance
-  // critical. Extra memory safety checks can introduce regression
-  // (https://crbug.com/425145252) and these are disabled here.
-  // TODO(https://crbug.com/433423496): Optimize to remove this annotation.
-  base::ScopedSafetyChecksExclusion scoped_unsafe;
-
   if (IsDeleted()) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kInvalidStateError,
