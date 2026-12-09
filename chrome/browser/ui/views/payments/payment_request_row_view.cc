@@ -10,7 +10,6 @@
 #include "chrome/browser/ui/views/payments/payment_request_views_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -19,7 +18,6 @@
 #include "ui/views/property_effects.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
-#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -109,17 +107,9 @@ void PaymentRequestRowView::SetBottomSeparatorVisible(bool visible) {
 }
 
 void PaymentRequestRowView::UpdateBottomSeparatorVisualState() {
-  // Create an empty border even when not present in a Widget hierarchy as the
-  // border is needed to correctly compute the bounds of the ScrollView in the
-  // PaymentRequestSheetController which is done before this is added to its
-  // Widget.
-  // TODO(crbug.com/40768647): Update PaymentRequestSheetController to recompute
-  // the bounds of its ScrollView in response to changes in preferred size.
-  SetBorder(
-      bottom_separator_visible_ && GetWidget()
-          ? payments::CreatePaymentRequestRowBorder(
-                GetColorProvider()->GetColor(ui::kColorSeparator), row_insets_)
-          : views::CreateEmptyBorder(row_insets_));
+  SetBorder(bottom_separator_visible_ ? payments::CreatePaymentRequestRowBorder(
+                                            ui::kColorSeparator, row_insets_)
+                                      : views::CreateEmptyBorder(row_insets_));
 }
 
 void PaymentRequestRowView::SetHighlighted(bool highlighted) {
@@ -155,11 +145,6 @@ void PaymentRequestRowView::StateChanged(ButtonState old_state) {
 
   SetHighlighted(GetState() == views::Button::STATE_HOVERED ||
                  GetState() == views::Button::STATE_PRESSED);
-}
-
-void PaymentRequestRowView::OnThemeChanged() {
-  Button::OnThemeChanged();
-  UpdateBottomSeparatorVisualState();
 }
 
 void PaymentRequestRowView::ViewHierarchyChanged(

@@ -9,7 +9,7 @@
 #include <string>
 
 #include "third_party/blink/public/mojom/payments/payment_request.mojom-forward.h"
-#include "third_party/skia/include/core/SkColor.h"
+#include "ui/color/color_variant.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/text_constants.h"
@@ -120,7 +120,7 @@ std::unique_ptr<views::View> GetContactInfoLabel(
 // horizontal ruler used as a separator between items in the Payment Request
 // dialog.
 std::unique_ptr<views::Border> CreatePaymentRequestRowBorder(
-    SkColor color,
+    ui::ColorVariant color,
     const gfx::Insets& insets);
 
 // Creates a label with a bold font.

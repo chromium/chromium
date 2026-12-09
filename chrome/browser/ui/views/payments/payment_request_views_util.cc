@@ -32,6 +32,7 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
+#include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
@@ -45,7 +46,6 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/painter.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view.h"
 
@@ -168,35 +168,44 @@ std::unique_ptr<views::Label> GetLabelForMissingInformation(
   return label;
 }
 
-// Paints the gray horizontal line that doesn't span the entire width of the
-// dialog at the bottom of the view it borders.
-class PaymentRequestRowBorderPainter : public views::Painter {
+// Paints the horizontal line that doesn't span the entire width of the dialog
+// at the bottom of the view it borders.
+class PaymentRequestRowBorder : public views::Border {
  public:
-  explicit PaymentRequestRowBorderPainter(SkColor color) : color_(color) {}
+  PaymentRequestRowBorder(ui::ColorVariant color, const gfx::Insets& insets)
+      : insets_(insets) {
+    set_color(color);
+  }
 
-  PaymentRequestRowBorderPainter(const PaymentRequestRowBorderPainter&) =
-      delete;
-  PaymentRequestRowBorderPainter& operator=(
-      const PaymentRequestRowBorderPainter&) = delete;
+  PaymentRequestRowBorder(const PaymentRequestRowBorder&) = delete;
+  PaymentRequestRowBorder& operator=(const PaymentRequestRowBorder&) = delete;
 
-  ~PaymentRequestRowBorderPainter() override = default;
+  ~PaymentRequestRowBorder() override = default;
 
-  // views::Painter:
+  // views::Border:
+  void Paint(const views::View& view, gfx::Canvas* canvas) override {
+    const int line_height = view.height() - 1;
+    canvas->DrawLine(
+        gfx::PointF(payments::kPaymentRequestRowHorizontalInsets, line_height),
+        gfx::PointF(view.width() - payments::kPaymentRequestRowHorizontalInsets,
+                    line_height),
+        color().ResolveToSkColor(view.GetColorProvider()));
+  }
+
+  gfx::Insets GetInsets() const override { return insets_; }
+
   gfx::Size GetMinimumSize() const override {
     return gfx::Size(2 * payments::kPaymentRequestRowHorizontalInsets, 1);
   }
 
-  void Paint(gfx::Canvas* canvas, const gfx::Size& size) override {
-    int line_height = size.height() - 1;
-    canvas->DrawLine(
-        gfx::PointF(payments::kPaymentRequestRowHorizontalInsets, line_height),
-        gfx::PointF(size.width() - payments::kPaymentRequestRowHorizontalInsets,
-                    line_height),
-        color_);
+  void OnViewThemeChanged(views::View* view) override {
+    if (color().IsLogical()) {
+      view->SchedulePaint();
+    }
   }
 
  private:
-  SkColor color_;
+  const gfx::Insets insets_;
 };
 
 }  // namespace
@@ -311,10 +320,9 @@ std::unique_ptr<views::View> GetContactInfoLabel(
 }
 
 std::unique_ptr<views::Border> CreatePaymentRequestRowBorder(
-    SkColor color,
+    ui::ColorVariant color,
     const gfx::Insets& insets) {
-  return views::CreateBorderPainter(
-      std::make_unique<PaymentRequestRowBorderPainter>(color), insets);
+  return std::make_unique<PaymentRequestRowBorder>(color, insets);
 }
 
 std::unique_ptr<views::Label> CreateBoldLabel(const std::u16string& text) {

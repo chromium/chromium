@@ -59,7 +59,6 @@ class PaymentRequestRowView : public views::Button {
 
   // views::Button:
   void StateChanged(ButtonState old_state) override;
-  void OnThemeChanged() override;
   void ViewHierarchyChanged(
       const views::ViewHierarchyChangedDetails& details) override;
 

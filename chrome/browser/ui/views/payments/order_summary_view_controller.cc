@@ -14,9 +14,7 @@
 #include "chrome/browser/ui/views/payments/payment_request_views_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -35,36 +33,6 @@ namespace {
 // kPaymentRequestRowVerticalInsets.
 constexpr int kLineItemRowVerticalInset = 4;
 
-class LineItemRow : public views::View {
-  METADATA_HEADER(LineItemRow, views::View)
-
- public:
-  LineItemRow()
-      : row_insets_(
-            gfx::Insets::TLBR(kLineItemRowVerticalInset,
-                              payments::kPaymentRequestRowHorizontalInsets,
-                              kLineItemRowVerticalInset,
-                              payments::kPaymentRequestRowHorizontalInsets)) {
-    // The border color will be set to the theme color in OnThemeChanged, but we
-    // need to initialize the view with an empty border so that the correct
-    // bounds are computed.
-    SetBorder(views::CreateEmptyBorder(row_insets_));
-  }
-
-  // views::View:
-  void OnThemeChanged() override {
-    View::OnThemeChanged();
-    SetBorder(payments::CreatePaymentRequestRowBorder(
-        GetColorProvider()->GetColor(ui::kColorSeparator), row_insets_));
-  }
-
- private:
-  gfx::Insets row_insets_;
-};
-
-BEGIN_METADATA(LineItemRow)
-END_METADATA
-
 // Creates a view for a line item to be displayed in the Order Summary Sheet.
 // |label| is the text in the left-aligned label and |amount| is the text of the
 // right-aliged label in the row. The |amount| and |label| texts are emphasized
@@ -77,7 +45,13 @@ std::unique_ptr<views::View> CreateLineItemView(const std::u16string& label,
                                                 bool emphasize,
                                                 DialogViewID currency_label_id,
                                                 DialogViewID amount_label_id) {
-  std::unique_ptr<views::View> row = std::make_unique<LineItemRow>();
+  auto row = std::make_unique<views::View>();
+  row->SetBorder(payments::CreatePaymentRequestRowBorder(
+      ui::kColorSeparator,
+      gfx::Insets::TLBR(kLineItemRowVerticalInset,
+                        payments::kPaymentRequestRowHorizontalInsets,
+                        kLineItemRowVerticalInset,
+                        payments::kPaymentRequestRowHorizontalInsets)));
   views::TableLayout* const layout =
       row->SetLayoutManager(std::make_unique<views::TableLayout>());
 
