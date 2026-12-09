@@ -13,11 +13,7 @@ include_rules = [
 ]
 
 specific_include_rules = {
-  "constrained_window_views_browsertest.cc": [
-    "+content/public/test",
-    "+content/shell",
-  ],
-  "native_web_contents_modal_dialog_manager_views_unittest.cc": [
+  ".*_unittest\\.cc": [
     "+content/public/test",
   ],
 }

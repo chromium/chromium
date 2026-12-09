@@ -1302,11 +1302,6 @@ if (use_blink) {
       data += [ "$root_out_dir/Content Shell.app/" ]
     }
 
-    if (toolkit_views && !is_mac && !is_castos) {
-      # TODO(crbug.com/349781050): Enable test on Mac.
-      deps += [ "//components/constrained_window:browser_tests" ]
-    }
-
     if (is_ios) {
       bundle_deps = [
         ":components_tests_distiller_bundle_data",

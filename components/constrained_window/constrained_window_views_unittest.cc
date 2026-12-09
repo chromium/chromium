@@ -5,11 +5,19 @@
 #include "components/constrained_window/constrained_window_views.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "components/constrained_window/constrained_window_views_client.h"
 #include "components/web_modal/test_web_contents_modal_dialog_host.h"
+#include "components/web_modal/test_web_contents_modal_dialog_manager_delegate.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_web_contents_factory.h"
+#include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -22,12 +30,17 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
+#if defined(USE_AURA)
+#include "ui/aura/window.h"
+#endif
+
 using views::Widget;
 
 namespace constrained_window {
 namespace {
 
-// Dummy client that returns a null modal dialog host and host view.
+// Test client that returns a null modal dialog host and resolves the dialog
+// host view from the parent window's widget when available.
 class TestConstrainedWindowViewsClient
     : public constrained_window::ConstrainedWindowViewsClient {
  public:
@@ -44,7 +57,8 @@ class TestConstrainedWindowViewsClient
     return nullptr;
   }
   gfx::NativeView GetDialogHostView(gfx::NativeWindow parent) override {
-    return gfx::NativeView();
+    views::Widget* widget = views::Widget::GetWidgetForNativeWindow(parent);
+    return widget ? widget->GetNativeView() : gfx::NativeView();
   }
 };
 
@@ -134,6 +148,7 @@ class ConstrainedWindowViewsTest : public views::ViewsTestBase {
   }
 
   void TearDown() override {
+    SetConstrainedWindowViewsClient(nullptr);
     contents_ = nullptr;
     dialog_host_widget_->CloseNow();
     dialog_host_widget_.reset();
@@ -158,12 +173,75 @@ class ConstrainedWindowViewsTest : public views::ViewsTestBase {
   Widget* dialog_host_widget() { return dialog_host_widget_.get(); }
   Widget* dialog() { return dialog_; }
 
+ protected:
+  explicit ConstrainedWindowViewsTest(
+      std::unique_ptr<base::test::TaskEnvironment> task_environment)
+      : views::ViewsTestBase(std::move(task_environment)) {}
+
  private:
   std::unique_ptr<views::DialogDelegate> delegate_;
   raw_ptr<views::View> contents_ = nullptr;
   std::unique_ptr<web_modal::TestWebContentsModalDialogHost> dialog_host_;
   std::unique_ptr<views::Widget> dialog_host_widget_;
   raw_ptr<Widget> dialog_ = nullptr;
+};
+
+class ConstrainedWindowViewsWebModalTest : public ConstrainedWindowViewsTest {
+ public:
+  ConstrainedWindowViewsWebModalTest()
+      : ConstrainedWindowViewsTest(std::unique_ptr<base::test::TaskEnvironment>(
+            std::make_unique<content::BrowserTaskEnvironment>())) {}
+
+  ConstrainedWindowViewsWebModalTest(
+      const ConstrainedWindowViewsWebModalTest&) = delete;
+  ConstrainedWindowViewsWebModalTest& operator=(
+      const ConstrainedWindowViewsWebModalTest&) = delete;
+
+  ~ConstrainedWindowViewsWebModalTest() override = default;
+
+  void SetUp() override {
+    ConstrainedWindowViewsTest::SetUp();
+
+    dialog_host_widget()->Show();
+
+    dialog_delegate_ = std::make_unique<
+        web_modal::TestWebContentsModalDialogManagerDelegate>();
+    dialog_delegate_->set_web_contents_modal_dialog_host(dialog_host());
+
+    browser_context_ = std::make_unique<content::TestBrowserContext>();
+    web_contents_factory_ = std::make_unique<content::TestWebContentsFactory>();
+    web_contents_ =
+        web_contents_factory_->CreateWebContents(browser_context_.get());
+#if defined(USE_AURA)
+    dialog_host_widget()->GetNativeView()->AddChild(
+        web_contents_->GetNativeView());
+#endif
+
+    web_modal::WebContentsModalDialogManager::CreateForWebContents(
+        web_contents_);
+    web_modal::WebContentsModalDialogManager::FromWebContents(web_contents_)
+        ->SetDelegate(dialog_delegate_.get());
+  }
+
+  void TearDown() override {
+    web_modal::WebContentsModalDialogManager::FromWebContents(web_contents_)
+        ->SetDelegate(nullptr);
+    web_contents_ = nullptr;
+    web_contents_factory_.reset();
+    browser_context_.reset();
+    dialog_delegate_.reset();
+    ConstrainedWindowViewsTest::TearDown();
+  }
+
+ protected:
+  content::WebContents* web_contents() { return web_contents_; }
+
+ private:
+  std::unique_ptr<web_modal::TestWebContentsModalDialogManagerDelegate>
+      dialog_delegate_;
+  std::unique_ptr<content::TestBrowserContext> browser_context_;
+  std::unique_ptr<content::TestWebContentsFactory> web_contents_factory_;
+  raw_ptr<content::WebContents> web_contents_ = nullptr;
 };
 
 }  // namespace
@@ -348,5 +426,41 @@ TEST_F(ConstrainedWindowViewsTest, TopLevelModalDialogMatchesHostOrigin) {
   host_widget->CloseNow();
 }
 #endif  // !BUILDFLAG(IS_APPLE)
+
+// Test that DialogDelegate::SetOwnershipOfNewWidget() controls the ownership of
+// the views::Widget created by ShowWebModalDialogViewsOwned().
+TEST_F(ConstrainedWindowViewsWebModalTest, ShowWebModalDialogViewsOwned) {
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+
+  std::unique_ptr<views::Widget> widget = ShowWebModalDialogViewsOwned(
+      delegate.get(), web_contents(),
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  EXPECT_EQ(widget->ownership(), views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+}
+
+// ShowWebModal() falls back to a browser-modal dialog when the WebContents has
+// no modal dialog delegate.
+TEST_F(ConstrainedWindowViewsWebModalTest, ShowWebModalNoManager) {
+  SetConstrainedWindowViewsClient(
+      std::make_unique<TestConstrainedWindowViewsClient>());
+
+  auto* manager =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents());
+  ASSERT_TRUE(manager);
+  manager->SetDelegate(nullptr);
+
+  auto dialog_model =
+      ui::DialogModel::Builder(std::make_unique<ui::DialogModelDelegate>())
+          .SetTitle(u"Test Title")
+          .Build();
+
+  views::Widget* widget = ShowWebModal(std::move(dialog_model), web_contents());
+  EXPECT_TRUE(widget);
+  EXPECT_TRUE(widget->IsVisible());
+  widget->CloseNow();
+}
 
 }  // namespace constrained_window
