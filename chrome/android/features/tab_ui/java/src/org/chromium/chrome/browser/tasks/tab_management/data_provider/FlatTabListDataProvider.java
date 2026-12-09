@@ -158,6 +158,11 @@ public class FlatTabListDataProvider extends TabListDataProvider {
     }
 
     @Override
+    public boolean supportsReorder() {
+        return mComparator == null;
+    }
+
+    @Override
     protected void rebuildItems() {
         mItems.clear();
 

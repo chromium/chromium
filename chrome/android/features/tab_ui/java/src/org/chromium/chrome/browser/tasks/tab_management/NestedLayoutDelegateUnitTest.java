@@ -84,6 +84,7 @@ public class NestedLayoutDelegateUnitTest {
         mDelegate = new NestedLayoutDelegate(mMediator, mModelList);
         when(mMediator.getCurrentTabModelChecked()).thenReturn(mTabModel);
         when(mMediator.isTrackingTabs()).thenReturn(true);
+        when(mMediator.supportsReorder()).thenReturn(true);
         when(mMediator.supportsTabGroups()).thenReturn(true);
         when(mMediator.supportsTabLoadingState()).thenReturn(true);
         when(mMediator.getTabGroupColor(any())).thenReturn(TabGroupColorId.BLUE);
@@ -922,6 +923,22 @@ public class NestedLayoutDelegateUnitTest {
     }
 
     @Test
+    public void testPopulateAccessibilityNodeInfo_ListWithoutReorder_HasNoMoveActions() {
+        when(mMediator.supportsReorder()).thenReturn(false);
+        addTabToModelList(TAB1_ID, null);
+        PropertyModel middleModel = addTabToModelList(TAB2_ID, null);
+        addTabToModelList(TAB3_ID, null);
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
+
+        mDelegate.populateAccessibilityNodeInfo(view, info, middleModel);
+
+        assertFalse(hasAction(info, R.id.move_tab_up));
+        assertFalse(hasAction(info, R.id.move_tab_down));
+    }
+
+    @Test
     public void testPopulateAccessibilityNodeInfo_LastTab_OnlyHasMoveUp() {
         addTabToModelList(TAB1_ID, null);
         PropertyModel lastModel = addTabToModelList(TAB2_ID, null);
@@ -1056,6 +1073,20 @@ public class NestedLayoutDelegateUnitTest {
         verify(mTabModel).moveTab(TAB2_ID, 0);
         assertTrue(
                 userActionTester.getActions().contains("TabGrid.AccessibilityDelegate.Reordered"));
+    }
+
+    @Test
+    public void testPerformAccessibilityAction_ListWithoutReorder_DoesNotMove() {
+        when(mMediator.supportsReorder()).thenReturn(false);
+        setupTabsInModel(mTab1, mTab2);
+        addTabToModelList(TAB1_ID, null);
+        PropertyModel tab2Model = addTabToModelList(TAB2_ID, null);
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        assertFalse(
+                mDelegate.performAccessibilityAction(
+                        view, R.id.move_tab_up, /* args= */ null, tab2Model));
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
     }
 
     @Test

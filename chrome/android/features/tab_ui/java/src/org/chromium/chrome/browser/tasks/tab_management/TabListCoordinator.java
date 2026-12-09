@@ -401,6 +401,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
             mRecyclerView.setHasFixedSize(hasFixedSize);
             mRecyclerView.setOnDragListener(mTabSwitcherDragHandler);
             if (recyclerListener != null) mRecyclerView.setRecyclerListener(recyclerListener);
+            mRecyclerView.setPageKeyReorderSupported(mMediator.supportsReorder());
 
             if (mMode == TabListMode.GRID) {
                 GridLayoutManager gridLayoutManager =

@@ -1077,6 +1077,29 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
     }
 
     @Test
+    public void testComparator_SupportsReorder_OnlyWithoutComparator() {
+        FlatTabListDataProvider unsortedProvider =
+                new FlatTabListDataProvider(
+                        ObservableSuppliers.createNonNull(List.of(mTabModel)),
+                        /* highlightTabModelSupplier= */ null,
+                        /* filter= */ null,
+                        /* comparator= */ null,
+                        /* supportsMultipleModels= */ false);
+        assertTrue(unsortedProvider.supportsReorder());
+        unsortedProvider.destroy();
+
+        FlatTabListDataProvider sortedProvider =
+                new FlatTabListDataProvider(
+                        ObservableSuppliers.createNonNull(List.of(mTabModel)),
+                        /* highlightTabModelSupplier= */ null,
+                        /* filter= */ null,
+                        (a, b) -> Integer.compare(b.getId(), a.getId()),
+                        /* supportsMultipleModels= */ false);
+        assertFalse(sortedProvider.supportsReorder());
+        sortedProvider.destroy();
+    }
+
+    @Test
     public void testComparator_Rebuild_SortsLoadedModels() {
         when(mOtherTabModel.isTabStateInitialized()).thenReturn(false);
         mModelTabs.addAll(List.of(mTab1, mTab3));

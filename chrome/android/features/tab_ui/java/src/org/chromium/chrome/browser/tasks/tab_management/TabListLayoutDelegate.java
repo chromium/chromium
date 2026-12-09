@@ -721,14 +721,15 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     /**
      * Returns whether a card at {@code sourceIndex} can be reordered to {@code targetIndex}.
      *
-     * <p>Reordering is valid if both indices are valid, both cards represent a tab or tab group,
-     * and their pinned status matches.
+     * <p>Reordering is valid if the list supports reordering (it isn't sorted), both indices are
+     * valid, both cards represent a tab or tab group, and their pinned status matches.
      *
      * @param sourceIndex The index of the item being moved.
      * @param targetIndex The target index where the item would be moved.
      * @return True if reordering between the two positions is valid, false otherwise.
      */
     boolean canReorderToPosition(int sourceIndex, int targetIndex) {
+        if (!mMediator.supportsReorder()) return false;
         if (sourceIndex == targetIndex
                 || !mModelList.isValidIndex(sourceIndex)
                 || !mModelList.isValidIndex(targetIndex)) {

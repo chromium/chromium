@@ -923,6 +923,7 @@ public class TabListMediator implements TabListNotificationHandler {
                         activity,
                         tabGroupCreationDialogManager,
                         mModelList,
+                        // Drag only runs on lists that support reorder, which have one TabModel.
                         () -> assertNonNull(mCurrentTabModelSupplier.get()),
                         new TabSwipeHandler(mModelList, swipeSafeTabActionListener, componentName),
                         mUngroupBarStatusHandler,
@@ -951,6 +952,11 @@ public class TabListMediator implements TabListNotificationHandler {
     /** Returns whether the list is driven by a {@link TabListDataProvider}. */
     boolean hasDataProvider() {
         return mTabListConfig.dataProvider != null;
+    }
+
+    /** Returns whether cards in the list can be reordered, which sorted lists don't allow. */
+    boolean supportsReorder() {
+        return mTabListConfig.dataProvider == null || mTabListConfig.dataProvider.supportsReorder();
     }
 
     /** Returns whether the tab list supports displaying tab loading state. */
@@ -1565,6 +1571,7 @@ public class TabListMediator implements TabListNotificationHandler {
             final float swipeToDismissThreshold,
             final float mergeThreshold,
             final float ungroupThreshold) {
+        assert supportsReorder();
         mTabGridItemTouchHelperCallback.setupCallback(
                 swipeToDismissThreshold, mergeThreshold, ungroupThreshold);
         return mTabGridItemTouchHelperCallback;

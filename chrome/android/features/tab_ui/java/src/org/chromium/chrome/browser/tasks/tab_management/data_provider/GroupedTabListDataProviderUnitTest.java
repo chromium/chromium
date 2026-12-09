@@ -1599,6 +1599,16 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
                                 /* supportsGroupExpansion= */ false));
     }
 
+    @Test
+    public void testSupportsReorder() {
+        GroupedTabListDataProvider provider =
+                new GroupedTabListDataProvider(
+                        ObservableSuppliers.createNonNull(List.of(mTabModel)),
+                        /* supportsGroupExpansion= */ false);
+        assertTrue(provider.supportsReorder());
+        provider.destroy();
+    }
+
     // ============================================================================================
     // Test Helpers
     // ============================================================================================

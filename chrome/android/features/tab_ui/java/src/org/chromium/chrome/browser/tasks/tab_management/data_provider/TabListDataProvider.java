@@ -131,6 +131,14 @@ public abstract class TabListDataProvider {
     }
 
     /**
+     * Returns whether the user can reorder this list. Subclasses that order cards with a comparator
+     * override this, since a reorder moves the tab in its {@link TabModel} but not its card.
+     */
+    public boolean supportsReorder() {
+        return true;
+    }
+
+    /**
      * Registers observers and starts observing changes to the supplied {@link TabModel}s. Must be
      * called at the end of the subclass constructor after subclass fields are initialized.
      *
@@ -146,6 +154,8 @@ public abstract class TabListDataProvider {
         // Without a supplier, the highlight would follow whichever model happens to be first.
         assert !supportsMultipleModels() || mHighlightTabModelSupplier != null
                 : "Showing several TabModels needs a highlight TabModel supplier.";
+        assert !supportsMultipleModels() || !supportsReorder()
+                : "Showing several TabModels doesn't support reordering.";
         assertModelsSupported(mTabModelListSupplier.get());
         mTabModelListSupplier.addSyncObserver(mOnTabModelsChanged);
         if (mHighlightTabModelSupplier != null) {

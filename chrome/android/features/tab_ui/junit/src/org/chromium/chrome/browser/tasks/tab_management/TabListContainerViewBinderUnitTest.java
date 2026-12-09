@@ -9,6 +9,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -23,6 +25,8 @@ import static org.chromium.chrome.browser.tasks.tab_management.TabListContainerP
 import static org.chromium.chrome.browser.tasks.tab_management.TabListContainerProperties.SEARCH_BOX_VISIBILITY_FRACTION_SUPPLIER;
 
 import android.app.Activity;
+import android.content.Context;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -216,6 +220,41 @@ public class TabListContainerViewBinderUnitTest {
         assertEquals(
                 mPageKeyEventDataCallback,
                 mTabListRecyclerView.getPageKeyListenerCallbackForTesting());
+    }
+
+    @Test
+    public void testPageKeyReorderNotSupported_SkipsCallback() {
+        Context context = mTabListRecyclerView.getContext();
+        TabGridView focusedCard = new TabGridView(context, /* attrs= */ null);
+        TabListRecyclerView recyclerView =
+                new TabListRecyclerView(context, /* attributeSet= */ null) {
+                    @Override
+                    public View findFocus() {
+                        return focusedCard;
+                    }
+
+                    @Override
+                    public int getChildAdapterPosition(View child) {
+                        return RecyclerView.NO_POSITION;
+                    }
+                };
+        recyclerView.setPageKeyListenerCallback(mPageKeyEventDataCallback);
+        KeyEvent pageUp =
+                new KeyEvent(
+                        /* downTime= */ 0,
+                        /* eventTime= */ 0,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_PAGE_UP,
+                        /* repeat= */ 0,
+                        KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON);
+
+        recyclerView.setPageKeyReorderSupported(/* supported= */ false);
+        assertTrue(recyclerView.dispatchKeyEvent(pageUp));
+        verify(mPageKeyEventDataCallback, never()).onResult(any());
+
+        recyclerView.setPageKeyReorderSupported(/* supported= */ true);
+        assertTrue(recyclerView.dispatchKeyEvent(pageUp));
+        verify(mPageKeyEventDataCallback).onResult(any());
     }
 
     /**

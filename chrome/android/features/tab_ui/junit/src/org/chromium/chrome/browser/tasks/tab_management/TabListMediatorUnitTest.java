@@ -19,6 +19,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -10111,6 +10112,20 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB3_ID, mModelList.get(2).model.get(TabProperties.TAB_ID));
 
         provider.destroy();
+    }
+
+    @Test
+    public void testDataProvider_GetItemTouchHelperCallback_AssertsWhenReorderUnsupported() {
+        setUpMediatorWithProvider(
+                TabListLayoutType.GROUPED,
+                /* supportsModifierMultiSelect= */ false,
+                mTabListDataProvider);
+
+        when(mTabListDataProvider.supportsReorder()).thenReturn(false);
+        assertThrows(AssertionError.class, this::getItemTouchHelperCallback);
+
+        when(mTabListDataProvider.supportsReorder()).thenReturn(true);
+        assertNotNull(getItemTouchHelperCallback());
     }
 
     @Test

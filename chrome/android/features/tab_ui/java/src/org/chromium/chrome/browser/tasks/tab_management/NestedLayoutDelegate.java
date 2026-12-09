@@ -467,6 +467,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     private boolean performReorderAction(int action, @Nullable PropertyModel model) {
+        if (!mMediator.supportsReorder()) return false;
         if (model == null || !TabProperties.isTabOrTabGroup(model)) return false;
         int currentPosition = mModelList.indexFromModel(model);
         if (!mModelList.isValidIndex(currentPosition)) {

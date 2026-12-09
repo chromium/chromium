@@ -49,6 +49,7 @@ public class TabListRecyclerView extends RecyclerView
     private static final float SMOOTH_SCROLL_SPEED_FACTOR = 0.8f;
     private boolean mBlockTouchInput;
     private boolean mIsSmoothScrolling;
+    private boolean mPageKeyReorderSupported = true;
     // Null unless item animations are disabled.
     private @Nullable ItemAnimator mDisabledAnimatorHolder;
 
@@ -97,7 +98,7 @@ public class TabListRecyclerView extends RecyclerView
                 && e.isShiftPressed()
                 && e.isCtrlPressed()
                 && findFocus() instanceof TabGridView tabView) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && mPageKeyReorderSupported) {
                 @TabId int tabId = getTabId(tabView);
                 mKeyPageListenerCallback.onResult(new TabKeyEventData(tabId, keyCode));
             }
@@ -152,6 +153,15 @@ public class TabListRecyclerView extends RecyclerView
      */
     void setPageKeyListenerCallback(Callback<TabKeyEventData> callback) {
         mKeyPageListenerCallback = callback;
+    }
+
+    /**
+     * Sets whether Ctrl+Shift+PageUp and Ctrl+Shift+PageDown may reorder tabs. Sorted lists don't
+     * allow it. When a page-key listener is set, the key press is still consumed so nothing else
+     * moves the tab.
+     */
+    void setPageKeyReorderSupported(boolean supported) {
+        mPageKeyReorderSupported = supported;
     }
 
     @Nullable Callback<TabKeyEventData> getPageKeyListenerCallbackForTesting() {
