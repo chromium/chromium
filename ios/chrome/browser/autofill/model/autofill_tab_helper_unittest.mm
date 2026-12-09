@@ -8,16 +8,21 @@
 #import <string>
 
 #import "base/test/scoped_feature_list.h"
+#import "base/unguessable_token.h"
 #import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/core/browser/suggestions/suggestion.h"
 #import "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #import "components/autofill/core/browser/ui/mock_autofill_suggestion_delegate.h"
 #import "components/autofill/core/common/unique_ids.h"
+#import "components/autofill/ios/browser/autofill_driver_ios.h"
+#import "components/autofill/ios/browser/autofill_driver_ios_factory.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/common/features.h"
+#import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
+#import "components/autofill/ios/form_util/form_handlers_java_script_feature.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
 #import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
@@ -28,6 +33,7 @@
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -287,6 +293,59 @@ TEST_F(AutofillTabHelperTest, OtherFrameUnavailableKeepsSubframeSuggestions) {
   frames_manager()->RemoveWebFrame(web::kChildFakeFrameId2);
 
   EXPECT_TRUE(IsShowing(web_state_.get()));
+}
+
+// Tests that double registration deletes a child frame's driver and hides its
+// suggestions, while keeping the main frame's driver.
+TEST_F(AutofillTabHelperTest, DoubleRegistrationDeletesOnlyChildFrameDriver) {
+  web::test::OverrideJavaScriptFeatures(
+      profile_.get(), {autofill::AutofillJavaScriptFeature::GetInstance(),
+                       autofill::FormHandlersJavaScriptFeature::GetInstance()});
+
+  auto add_frame = [&](std::unique_ptr<web::FakeWebFrame> frame) {
+    frame->set_browser_state(profile_.get());
+    web::WebFrame* raw = frame.get();
+    frames_manager()->AddWebFrame(std::move(frame));
+    return raw;
+  };
+  web::WebFrame* main_frame =
+      add_frame(web::FakeWebFrame::CreateMainWebFrame());
+  web::WebFrame* child_frame =
+      add_frame(web::FakeWebFrame::CreateChildWebFrame());
+
+  autofill::AutofillDriverIOSFactory& factory =
+      client(web_state_.get()).GetAutofillDriverFactory();
+  autofill::AutofillDriverIOS* main_driver = factory.DriverForFrame(main_frame);
+  ASSERT_TRUE(main_driver);
+  ASSERT_TRUE(factory.DriverForFrame(child_frame));
+
+  ShowSuggestionsInFrame(web_state_.get(), delegate_, child_frame->GetFrameId(),
+                         main_frame->GetFrameId());
+
+  autofill::ChildFrameRegistrar* registrar =
+      autofill::ChildFrameRegistrar::FromWebState(web_state_.get());
+  auto trigger_double_registration = [&](web::WebFrame* frame) {
+    const autofill::LocalFrameToken local(
+        *autofill::DeserializeJavaScriptFrameId(frame->GetFrameId()));
+    const autofill::RemoteFrameToken remote(base::UnguessableToken::Create());
+
+    // Register two local tokens for the same remote token.
+    registrar->RegisterMapping(remote, local);
+    registrar->RegisterMapping(
+        remote, autofill::LocalFrameToken(base::UnguessableToken::Create()));
+  };
+
+  EXPECT_CALL(delegate_, OnSuggestionsHidden).Times(0);
+  trigger_double_registration(main_frame);
+  EXPECT_EQ(factory.DriverForFrame(main_frame), main_driver);
+  EXPECT_TRUE(IsShowing(web_state_.get()));
+  testing::Mock::VerifyAndClearExpectations(&delegate_);
+
+  EXPECT_CALL(delegate_,
+              OnSuggestionsHidden(SuggestionHidingReason::kRendererEvent));
+  trigger_double_registration(child_frame);
+  EXPECT_EQ(factory.DriverForFrame(child_frame), nullptr);
+  EXPECT_FALSE(IsShowing(web_state_.get()));
 }
 
 // Tests that hiding the `WebState` hides the suggestions as `kTabGone`.

@@ -161,6 +161,9 @@ void AutofillJavaScriptFeature::ScriptMessageReceived(
   }
 
   auto* driver = AutofillDriverIOS::FromWebStateAndWebFrame(web_state, frame);
+  if (!driver) {
+    return;
+  }
 
   const scoped_refptr<FieldDataManager> field_data_manager =
       FieldDataManagerFactoryIOS::GetRetainable(frame);

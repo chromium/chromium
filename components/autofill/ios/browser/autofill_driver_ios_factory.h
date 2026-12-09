@@ -11,6 +11,7 @@
 #import <optional>
 #import <string>
 
+#import "base/containers/flat_set.h"
 #import "base/memory/raw_ptr.h"
 #import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/core/browser/foundations/autofill_driver_factory.h"
@@ -78,6 +79,11 @@ class AutofillDriverIOSFactory final
   // necessary, or returns `nullptr` if no main frame exists.
   AutofillDriverIOS* DriverForMainFrame();
 
+  // Deletes the driver of `frame_id` (from `web::WebFrame::GetFrameId()`), if
+  // any, and blocks `DriverForFrame()` from creating a new one until the next
+  // committed cross-document main-frame navigation.
+  void DeleteDriver(const std::string& frame_id);
+
   AutofillDriverRouter& router() { return router_; }
 
   std::vector<AutofillDriver*> GetExistingDrivers() override;
@@ -139,6 +145,11 @@ class AutofillDriverIOSFactory final
   // The map type must be so that `driver_map_.emplace()` does *not* invalidate
   // references. Otherwise, recursive DriverForFrame() calls are unsafe.
   std::map<std::string, std::unique_ptr<AutofillDriverIOS>> driver_map_;
+
+  // Frame IDs blocked by `DeleteDriver()` from recreating a driver on the same
+  // page, even if the frame is later removed and re-added. Cleared on committed
+  // non-same-document main-frame navigations.
+  base::flat_set<std::string> blocked_frame_ids_;
 
   // The maximum number of coexisting drivers over the lifetime of this factory.
   // TODO: crbug.com/365097975 - Remove the counter and the metric.

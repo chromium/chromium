@@ -13,7 +13,6 @@
 #import "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/browser/autofill_agent.h"
-#import "components/autofill/ios/browser/autofill_driver_ios.h"
 #import "components/autofill/ios/browser/autofill_driver_ios_factory.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
@@ -30,6 +29,8 @@
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/form_input_accessory_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_context.h"
 
 namespace {
@@ -209,14 +210,18 @@ void AutofillTabHelper::WebStateDestroyed(web::WebState* web_state) {
 
 void AutofillTabHelper::OnDidDoubleRegistration(
     autofill::LocalFrameToken local) {
-  // The frame corresponding to the |local| token attempted a double
-  // registration using a potentially stolen remote token. It is likely a
-  // spoofing attempt, so unregister the driver to isolate it, pulling it out of
-  // the xframe hiearchy, to make sure it can't intercept sensitive information
-  // through filling (e.g. fill credit card info) during xframe filling.
-  auto* driver = autofill::AutofillDriverIOS::FromWebStateAndLocalFrameToken(
-      web_state_, local);
-  if (driver) {
-    driver->Unregister();
+  // Isolate `local` from cross-frame forms on suspected spoofing by deleting
+  // its driver. Skip the main frame, which is never attached to a parent form.
+  web::WebFrame* frame = autofill::AutofillJavaScriptFeature::GetInstance()
+                             ->GetWebFramesManager(web_state_)
+                             ->GetFrameWithId(local.ToString());
+  if (!frame || frame->IsMainFrame()) {
+    return;
   }
+  if (IsAutofillBAMSuggestionFlowEnabled() &&
+      autofill_client_->suggestion_controller().IsShowingForFrame(local)) {
+    HideSuggestions(autofill::SuggestionHidingReason::kRendererEvent);
+  }
+  autofill_client_->GetAutofillDriverFactory().DeleteDriver(
+      frame->GetFrameId());
 }

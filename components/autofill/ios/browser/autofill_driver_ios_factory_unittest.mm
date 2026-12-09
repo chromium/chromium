@@ -117,9 +117,11 @@ class AutofillDriverIOSFactoryTest : public web::WebTest {
     web_frames_manager().RemoveObserver(&post_factory_);
   }
 
-  std::unique_ptr<web::FakeWebFrame> CreateFrame(bool is_main_frame) {
-    std::unique_ptr<web::FakeWebFrame> frame = web::FakeWebFrame::Create(
-        test::MakeLocalFrameToken().ToString(), is_main_frame);
+  std::unique_ptr<web::FakeWebFrame> CreateFrame(
+      bool is_main_frame,
+      const std::string& frame_id = test::MakeLocalFrameToken().ToString()) {
+    std::unique_ptr<web::FakeWebFrame> frame =
+        web::FakeWebFrame::Create(frame_id, is_main_frame);
     frame->set_browser_state(GetBrowserState());
     return frame;
   }
@@ -128,8 +130,9 @@ class AutofillDriverIOSFactoryTest : public web::WebTest {
     return CreateFrame(/*is_main_frame=*/true);
   }
 
-  std::unique_ptr<web::FakeWebFrame> CreateChildFrame() {
-    return CreateFrame(/*is_main_frame=*/false);
+  std::unique_ptr<web::FakeWebFrame> CreateChildFrame(
+      const std::string& frame_id = test::MakeLocalFrameToken().ToString()) {
+    return CreateFrame(/*is_main_frame=*/false, frame_id);
   }
 
   web::WebFrame* AddFrame(std::unique_ptr<web::WebFrame> frame) {
@@ -600,6 +603,49 @@ TEST_F(AutofillDriverIOSFactoryTest, ReplacedNavigationNeverFinishes) {
   web_state().OnNavigationStarted(&navigation);
   web_state().OnNavigationFinished(&navigation);
   EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that `DeleteDriver()` deletes the driver and blocks recreating it
+// (including after remove and re-add) until a committed cross-document
+// main-frame navigation.
+TEST_F(AutofillDriverIOSFactoryTest, DeleteDriver) {
+  web::WebFrame* frame = AddFrame(CreateChildFrame());
+  const std::string frame_id = frame->GetFrameId();
+  AutofillDriverIOS* driver = factory().DriverForFrame(frame);
+  ASSERT_TRUE(driver);
+
+  EXPECT_CALL(factory_observer(),
+              OnAutofillDriverIOSStateChanged(Ref(factory()), Ref(*driver),
+                                              kActive, kPendingDeletion));
+  factory().DeleteDriver(frame_id);
+  EXPECT_EQ(test_api(factory()).num_drivers(), 0u);
+  EXPECT_EQ(factory().DriverForFrame(frame), nullptr);
+
+  // Removing and re-adding the frame with the same ID stays blocked and does
+  // not re-notify observers.
+  RemoveFrame(frame_id);
+  testing::Mock::VerifyAndClearExpectations(&factory_observer());
+  web::WebFrame* readded = AddFrame(CreateChildFrame(frame_id));
+  EXPECT_EQ(factory().DriverForFrame(readded), nullptr);
+
+  // Only a committed cross-document navigation clears the block.
+  auto finish_nav = [&](bool committed, bool same_doc) {
+    web::FakeNavigationContext nav;
+    nav.SetHasCommitted(committed);
+    nav.SetIsSameDocument(same_doc);
+    web_state().OnNavigationFinished(&nav);
+  };
+  finish_nav(/*committed=*/true, /*same_doc=*/true);
+  EXPECT_EQ(factory().DriverForFrame(readded), nullptr);
+  finish_nav(/*committed=*/false, /*same_doc=*/false);
+  EXPECT_EQ(factory().DriverForFrame(readded), nullptr);
+  finish_nav(/*committed=*/true, /*same_doc=*/false);
+  EXPECT_NE(factory().DriverForFrame(readded), nullptr);
+
+  // Deleting before a driver exists also blocks creation.
+  web::WebFrame* unused_frame = AddFrame(CreateChildFrame());
+  factory().DeleteDriver(unused_frame->GetFrameId());
+  EXPECT_EQ(factory().DriverForFrame(unused_frame), nullptr);
 }
 
 }  // namespace

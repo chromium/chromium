@@ -1695,6 +1695,25 @@ TEST_F(AutofillAgentTest, FillData_UnknowFieldIdInResults) {
   web::test::WaitForBackgroundTasks();
 }
 
+// Tests that deferred form data is not sent when the target frame's driver is
+// deleted before the `WebState` becomes visible again.
+TEST_F(AutofillAgentTest, FillData_SkipsDeferredFillAfterDriverDeleted) {
+  ASSERT_FALSE(fake_web_state_.IsVisible());
+  [autofill_agent_ fillData:MinimalFormFieldDataForFilling()
+                    inFrame:fake_main_frame_
+             withActionType:autofill::mojom::FormActionType::kFill];
+
+  client_->GetAutofillDriverFactory().DeleteDriver(
+      fake_main_frame_->GetFrameId());
+
+  // Verify no fill JavaScript was dispatched to the frame after calling
+  // `WasShown()`.
+  fake_main_frame_->ClearJavaScriptCallHistory();
+  fake_web_state_.WasShown();
+
+  EXPECT_TRUE(fake_main_frame_->GetLastJavaScriptCall().empty());
+}
+
 // Tests selecting an autocomplete suggestion.
 TEST_F(AutofillAgentTest, DidSelectSuggestion_AutocompleteEntry) {
   FormRendererId form_id(1);

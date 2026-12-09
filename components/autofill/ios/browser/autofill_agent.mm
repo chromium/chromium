@@ -708,7 +708,11 @@ bool HasGuid(const Suggestion::Payload& payload) {
   web::WebFramesManager* frames_manager =
       AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(_webState);
   web::WebFrame* frame = frames_manager->GetFrameWithId(frameID);
-  [self sendData:std::move(*_pendingFormData) toFrame:frame];
+  // Skip filling if the frame or its driver was deleted while hidden.
+  if (frame &&
+      autofill::AutofillDriverIOS::FromWebStateAndWebFrame(_webState, frame)) {
+    [self sendData:std::move(*_pendingFormData) toFrame:frame];
+  }
   _pendingFormData.reset();
 }
 

@@ -408,10 +408,11 @@ void AutofillDriverIOS::ExtractFormWithField(
             },
             field_renderer_id, std::move(renderer_form_handler));
 
+        // Use the batcher so `completion_handler` doesn't outlive `source`
+        // while the fetch is in flight.
         auto& source = static_cast<AutofillDriverIOS&>(request_target);
-        [source.bridge_ fetchFormsFiltered:std::nullopt
-                                   inFrame:source.web_frame()
-                         completionHandler:std::move(completion_handler)];
+        source.document_scan_batcher_.PushRequestAndRun(
+            std::move(completion_handler));
       },
       field_id, WithNewVersion(std::move(final_handler)));
 }
