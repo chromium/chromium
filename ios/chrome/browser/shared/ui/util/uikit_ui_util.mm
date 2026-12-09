@@ -673,3 +673,8 @@ void ExecuteWhenTransitionsComplete(ProceduralBlock action,
     action();
   }
 }
+
+bool IsViewControllerTransitionInProgress(UIViewController* view_controller) {
+  return view_controller.transitionCoordinator != nil ||
+         view_controller.isBeingPresented || view_controller.isBeingDismissed;
+}

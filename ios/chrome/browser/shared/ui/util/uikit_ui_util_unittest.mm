@@ -456,4 +456,31 @@ TEST_F(VisibleKeyboardHeightTest, LargeLayoutAccessoryBarThreshold) {
   EXPECT_EQ(VisibleHeightForFrame(DockedKeyboardFrame(79.0)), 79.0);
 }
 
+// Tests that `IsViewControllerTransitionInProgress()` returns true only when
+// a presentation, dismissal, or transition coordinator is active.
+TEST_F(UIKitUIUtilTest, ReturnsTrueOnlyWhenViewControllerIsTransitioning) {
+  EXPECT_FALSE(IsViewControllerTransitionInProgress(nil));
+
+  UIViewController* view_controller = [[UIViewController alloc] init];
+  EXPECT_FALSE(IsViewControllerTransitionInProgress(view_controller));
+
+  id mock_view_controller = OCMPartialMock(view_controller);
+  OCMStub([mock_view_controller isBeingPresented]).andReturn(YES);
+  EXPECT_TRUE(IsViewControllerTransitionInProgress(view_controller));
+  [mock_view_controller stopMocking];
+
+  mock_view_controller = OCMPartialMock(view_controller);
+  OCMStub([mock_view_controller isBeingDismissed]).andReturn(YES);
+  EXPECT_TRUE(IsViewControllerTransitionInProgress(view_controller));
+  [mock_view_controller stopMocking];
+
+  id mock_transition_coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+  mock_view_controller = OCMPartialMock(view_controller);
+  OCMStub([mock_view_controller transitionCoordinator])
+      .andReturn(mock_transition_coordinator);
+  EXPECT_TRUE(IsViewControllerTransitionInProgress(view_controller));
+  [mock_view_controller stopMocking];
+}
+
 }  // namespace

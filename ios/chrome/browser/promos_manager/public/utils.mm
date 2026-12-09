@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/promos_manager/public/utils.h"
 
+#import <UIKit/UIKit.h>
+
 #import "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
@@ -17,6 +19,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 
@@ -76,6 +79,11 @@ bool IsUIAvailableForPromo(SceneState* scene_state,
   // (9) The view controller is in the view hierarchy.
   if (base_view_controller && base_view_controller.view.window == nil) {
     return NO;
+  }
+
+  // (10) `base_view_controller` is not mid-transition.
+  if (IsViewControllerTransitionInProgress(base_view_controller)) {
+    return false;
   }
 
   return YES;

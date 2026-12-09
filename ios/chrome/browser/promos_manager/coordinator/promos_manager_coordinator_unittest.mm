@@ -339,6 +339,48 @@ TEST_F(PromosManagerCoordinatorTest,
   EXPECT_OCMOCK_VERIFY(mockCoordinator);
 }
 
+// Tests that a promo is not displayed while the base view controller is
+// transitioning.
+TEST_F(PromosManagerCoordinatorTest,
+       SkipsDisplayWhenBaseViewControllerTransitioning) {
+  SetupUIForPromoDisplay();
+  CreatePromosManagerCoordinator();
+  ForceTestPromo();
+
+  PromoDisplayData promo_display_data = PromoDisplayData{
+      .promo = promos_manager::Promo::Test, .was_forced = true};
+  id mock_transition_coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+
+  id mock_coordinator = OCMPartialMock(coordinator_);
+  OCMReject([mock_coordinator displayPromo:promo_display_data]);
+  id mock_view_controller = OCMPartialMock(view_controller_);
+  OCMStub([mock_view_controller isBeingDismissed]).andReturn(YES);
+  [mock_coordinator displayPromoCallback];
+  EXPECT_OCMOCK_VERIFY(mock_coordinator);
+  [mock_view_controller stopMocking];
+  [mock_coordinator stopMocking];
+
+  mock_coordinator = OCMPartialMock(coordinator_);
+  OCMReject([mock_coordinator displayPromo:promo_display_data]);
+  mock_view_controller = OCMPartialMock(view_controller_);
+  OCMStub([mock_view_controller isBeingPresented]).andReturn(YES);
+  [mock_coordinator displayPromoCallback];
+  EXPECT_OCMOCK_VERIFY(mock_coordinator);
+  [mock_view_controller stopMocking];
+  [mock_coordinator stopMocking];
+
+  mock_coordinator = OCMPartialMock(coordinator_);
+  OCMReject([mock_coordinator displayPromo:promo_display_data]);
+  mock_view_controller = OCMPartialMock(view_controller_);
+  OCMStub([mock_view_controller transitionCoordinator])
+      .andReturn(mock_transition_coordinator);
+  [mock_coordinator displayPromoCallback];
+  EXPECT_OCMOCK_VERIFY(mock_coordinator);
+  [mock_view_controller stopMocking];
+  [mock_coordinator stopMocking];
+}
+
 // Tests that confirmationAlertPrimaryAction safely handles when the promo
 // coordinator is stopped (clearing self.provider) during
 // standardPromoPrimaryAction.
