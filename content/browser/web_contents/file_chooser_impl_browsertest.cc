@@ -5,29 +5,43 @@
 #include "content/browser/web_contents/file_chooser_impl.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
+#include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_paths.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/render_frame_host_test_support.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
+#include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "url/gurl.h"
@@ -35,7 +49,13 @@
 
 namespace content {
 
-using FileChooserImplBrowserTest = ContentBrowserTest;
+class FileChooserImplBrowserTest : public ContentBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    ContentBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+  }
+};
 
 IN_PROC_BROWSER_TEST_F(FileChooserImplBrowserTest, FileChooserAfterRfhDeath) {
   EXPECT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
@@ -546,6 +566,285 @@ IN_PROC_BROWSER_TEST_F(FileChooserImplBrowserTest,
 
   // Verify renderer STILL doesn't have access.
   EXPECT_FALSE(policy->CanReadFile(rfh->GetProcess()->GetID(), test_file));
+}
+
+namespace {
+
+class TestFileChooserContentBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  using PolicyCheckCallback = base::RepeatingCallback<void(
+      std::vector<blink::mojom::FileChooserFileInfoPtr>,
+      CheckFileChooserFilesAllowedCallback)>;
+
+  explicit TestFileChooserContentBrowserClient(
+      PolicyCheckCallback check_callback)
+      : check_callback_(std::move(check_callback)) {}
+
+  void set_check_callback(PolicyCheckCallback check_callback) {
+    check_callback_ = std::move(check_callback);
+  }
+
+  bool ShouldEnableStrictSiteIsolation() override { return true; }
+
+  void CheckFileChooserFilesAllowedByPolicy(
+      RenderFrameHost* render_frame_host,
+      std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+      blink::mojom::FileChooserParams_Mode mode,
+      CheckFileChooserFilesAllowedCallback callback) override {
+    check_callback_.Run(std::move(files), std::move(callback));
+  }
+
+ private:
+  PolicyCheckCallback check_callback_;
+};
+
+class ImmediateFileChooserDelegate : public WebContentsDelegate {
+ public:
+  explicit ImmediateFileChooserDelegate(std::vector<base::FilePath> paths)
+      : paths_(std::move(paths)) {}
+
+  void RunFileChooser(RenderFrameHost* render_frame_host,
+                      scoped_refptr<FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams& params) override {
+    std::vector<blink::mojom::FileChooserFileInfoPtr> files;
+    for (const base::FilePath& path : paths_) {
+      files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
+          blink::mojom::NativeFileInfo::New(path,
+                                            path.BaseName().AsUTF16Unsafe(),
+                                            std::vector<std::u16string>())));
+    }
+    listener->FileSelected(std::move(files), base::FilePath(), params.mode);
+  }
+
+  void EnumerateDirectory(WebContents* web_contents,
+                          scoped_refptr<FileSelectListener> listener,
+                          const base::FilePath& path) override {
+    std::vector<blink::mojom::FileChooserFileInfoPtr> files;
+    for (const base::FilePath& entry : paths_) {
+      files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
+          blink::mojom::NativeFileInfo::New(entry,
+                                            entry.BaseName().AsUTF16Unsafe(),
+                                            std::vector<std::u16string>())));
+    }
+    listener->FileSelected(
+        std::move(files), path,
+        blink::mojom::FileChooserParams::Mode::kUploadFolder);
+  }
+
+ private:
+  std::vector<base::FilePath> paths_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(
+    FileChooserImplBrowserTest,
+    CheckFileChooserFilesAllowedByPolicyFiltersAndLimitsPermissions) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath allowed_file = temp_dir.GetPath().AppendASCII("ok.txt");
+  const base::FilePath blocked_file =
+      temp_dir.GetPath().AppendASCII("blocked.txt");
+
+  int check_count = 0;
+  TestFileChooserContentBrowserClient browser_client(base::BindLambdaForTesting(
+      [&](std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+          ContentBrowserClient::CheckFileChooserFilesAllowedCallback callback) {
+        ++check_count;
+        std::erase_if(files, [&](const auto& file) {
+          return file->is_native_file() &&
+                 file->get_native_file()->file_path == blocked_file;
+        });
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(std::move(callback), std::move(files)));
+      }));
+  ImmediateFileChooserDelegate delegate({allowed_file, blocked_file});
+  shell()->web_contents()->SetDelegate(&delegate);
+  base::ScopedClosureRunner restore_delegate(
+      base::BindOnce([](WebContents* wc) { wc->SetDelegate(nullptr); },
+                     shell()->web_contents()));
+
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  mojo::Remote<blink::mojom::FileChooser> chooser =
+      FileChooserImpl::CreateBoundForTesting(rfh);
+
+  auto params = blink::mojom::FileChooserParams::New();
+  params->mode = blink::mojom::FileChooserParams::Mode::kOpenMultiple;
+  base::test::TestFuture<blink::mojom::FileChooserResultPtr> future;
+  chooser->OpenFileChooser(std::move(params), future.GetCallback());
+  blink::mojom::FileChooserResultPtr result = future.Take();
+
+  EXPECT_EQ(1, check_count);
+  ASSERT_TRUE(result);
+  ASSERT_EQ(1u, result->files.size());
+  EXPECT_EQ(allowed_file, result->files[0]->get_native_file()->file_path);
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const ChildProcessId pid = rfh->GetProcess()->GetID();
+  EXPECT_TRUE(policy->CanReadFile(pid, allowed_file));
+  EXPECT_FALSE(policy->CanReadFile(pid, blocked_file));
+}
+
+IN_PROC_BROWSER_TEST_F(FileChooserImplBrowserTest,
+                       EnumerateChosenDirectorySkipsEnterprisePolicyCheck) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath nested_file =
+      temp_dir.GetPath().AppendASCII("blocked.txt");
+  ASSERT_TRUE(base::WriteFile(nested_file, "data"));
+
+  int check_count = 0;
+  TestFileChooserContentBrowserClient browser_client(base::BindLambdaForTesting(
+      [&](std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+          ContentBrowserClient::CheckFileChooserFilesAllowedCallback callback) {
+        ++check_count;
+        std::move(callback).Run({});
+      }));
+  ImmediateFileChooserDelegate delegate({nested_file});
+  shell()->web_contents()->SetDelegate(&delegate);
+  base::ScopedClosureRunner restore_delegate(
+      base::BindOnce([](WebContents* wc) { wc->SetDelegate(nullptr); },
+                     shell()->web_contents()));
+
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ChildProcessSecurityPolicyImpl::GetInstance()->GrantReadFile(
+      rfh->GetProcess()->GetID(), temp_dir.GetPath());
+
+  mojo::Remote<blink::mojom::FileChooser> chooser =
+      FileChooserImpl::CreateBoundForTesting(rfh);
+  base::test::TestFuture<blink::mojom::FileChooserResultPtr> future;
+  chooser->EnumerateChosenDirectory(temp_dir.GetPath(), future.GetCallback());
+  blink::mojom::FileChooserResultPtr result = future.Take();
+
+  EXPECT_EQ(0, check_count);
+  ASSERT_TRUE(result);
+  ASSERT_EQ(1u, result->files.size());
+  EXPECT_EQ(nested_file, result->files[0]->get_native_file()->file_path);
+}
+
+IN_PROC_BROWSER_TEST_F(FileChooserImplBrowserTest,
+                       CheckFileChooserFilesAllowedByPolicyAllFilesBlocked) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath test_file = temp_dir.GetPath().AppendASCII("file.txt");
+
+  TestFileChooserContentBrowserClient browser_client(base::BindRepeating(
+      [](std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+         ContentBrowserClient::CheckFileChooserFilesAllowedCallback callback) {
+        std::move(callback).Run({});
+      }));
+  ImmediateFileChooserDelegate delegate({test_file});
+  shell()->web_contents()->SetDelegate(&delegate);
+  base::ScopedClosureRunner restore_delegate(
+      base::BindOnce([](WebContents* wc) { wc->SetDelegate(nullptr); },
+                     shell()->web_contents()));
+
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  base::WeakPtr<FileChooserImpl> weak_chooser;
+  mojo::Remote<blink::mojom::FileChooser> chooser;
+  {
+    auto [impl, remote] = FileChooserImpl::CreateForTesting(rfh);
+    weak_chooser = impl->GetWeakPtr();
+    chooser = std::move(remote);
+  }
+
+  // When the policy check blocks all files, the chooser completes with an empty
+  // result and grants no read permissions.
+  auto params = blink::mojom::FileChooserParams::New();
+  params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  base::test::TestFuture<blink::mojom::FileChooserResultPtr> first_future;
+  chooser->OpenFileChooser(std::move(params), first_future.GetCallback());
+  blink::mojom::FileChooserResultPtr first_result = first_future.Take();
+  ASSERT_TRUE(first_result);
+  EXPECT_TRUE(first_result->files.empty());
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const ChildProcessId pid = rfh->GetProcess()->GetID();
+  EXPECT_FALSE(policy->CanReadFile(pid, test_file));
+
+  // Releasing `chooser` also clears `WebContentsImpl::active_file_chooser_`, so
+  // a subsequent chooser must not be wedged.
+  chooser.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_chooser; }));
+  browser_client.set_check_callback(base::BindRepeating(
+      [](std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+         ContentBrowserClient::CheckFileChooserFilesAllowedCallback callback) {
+        std::move(callback).Run(std::move(files));
+      }));
+  mojo::Remote<blink::mojom::FileChooser> second_chooser =
+      FileChooserImpl::CreateBoundForTesting(rfh);
+  auto second_params = blink::mojom::FileChooserParams::New();
+  second_params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  base::test::TestFuture<blink::mojom::FileChooserResultPtr> second_future;
+  second_chooser->OpenFileChooser(std::move(second_params),
+                                  second_future.GetCallback());
+  blink::mojom::FileChooserResultPtr second_result = second_future.Take();
+  ASSERT_TRUE(second_result);
+  ASSERT_EQ(1u, second_result->files.size());
+  EXPECT_EQ(test_file, second_result->files[0]->get_native_file()->file_path);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    FileChooserImplBrowserTest,
+    CheckFileChooserFilesAllowedByPolicyCancelsIfFrameBecomesInactive) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath test_file = temp_dir.GetPath().AppendASCII("file.txt");
+
+  base::test::TestFuture<
+      std::vector<blink::mojom::FileChooserFileInfoPtr>,
+      ContentBrowserClient::CheckFileChooserFilesAllowedCallback>
+      policy_check_future;
+  TestFileChooserContentBrowserClient browser_client(
+      policy_check_future.GetRepeatingCallback());
+  ImmediateFileChooserDelegate delegate({test_file});
+  shell()->web_contents()->SetDelegate(&delegate);
+  base::ScopedClosureRunner restore_delegate(
+      base::BindOnce([](WebContents* wc) { wc->SetDelegate(nullptr); },
+                     shell()->web_contents()));
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  DisableBackForwardCacheForTesting(shell()->web_contents(),
+                                    BackForwardCache::TEST_REQUIRES_NO_CACHING);
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.test", "/title1.html")));
+  RenderFrameHostWrapper rfh(shell()->web_contents()->GetPrimaryMainFrame());
+  const ChildProcessId pid = rfh->GetProcess()->GetID();
+  LeaveInPendingDeletionState(rfh.get());
+
+  mojo::Remote<blink::mojom::FileChooser> chooser =
+      FileChooserImpl::CreateBoundForTesting(
+          static_cast<RenderFrameHostImpl*>(rfh.get()));
+  auto params = blink::mojom::FileChooserParams::New();
+  params->mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  base::test::TestFuture<blink::mojom::FileChooserResultPtr> future;
+  chooser->OpenFileChooser(std::move(params), future.GetCallback());
+  auto [pending_files, pending_callback] = policy_check_future.Take();
+
+  // Navigate cross-site so `rfh` stays alive in pending deletion
+  // (`IsRenderFrameLive() == true`, `IsActive() == false`) on all platforms,
+  // including Android where strict site isolation is off by default.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("b.test", "/title2.html")));
+  ASSERT_FALSE(rfh.IsDestroyed());
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->IsActive());
+
+  std::move(pending_callback).Run(std::move(pending_files));
+  EXPECT_FALSE(future.Take());
+  EXPECT_FALSE(ChildProcessSecurityPolicyImpl::GetInstance()->CanReadFile(
+      pid, test_file));
 }
 
 #if BUILDFLAG(IS_ANDROID)

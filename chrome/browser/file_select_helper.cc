@@ -15,6 +15,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_split.h"
@@ -57,6 +58,10 @@
 #include "chrome/browser/ash/fusebox/fusebox_server.h"
 #include "content/public/browser/site_instance.h"
 #endif
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#include "mojo/public/cpp/bindings/callback_helpers.h"
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/content_uri_utils.h"
@@ -340,8 +345,7 @@ void FileSelectHelper::OnListDone(int error) {
   if (dialog_type_ == ui::SelectFileDialog::SELECT_UPLOAD_FOLDER) {
     auto model = CreateConfirmationDialog(
         entry->display_name_, std::move(chooser_files),
-        base::BindOnce(&FileSelectHelper::PerformContentAnalysisIfNeeded,
-                       this));
+        base::BindOnce(&FileSelectHelper::NotifyListenerAndEnd, this));
     chrome::ShowTabModal(std::move(model), web_contents_);
   } else {
     entry.reset();
@@ -371,9 +375,7 @@ void FileSelectHelper::ConvertToFileChooserFileInfoList(
         profile_->GetStoragePartition(site_instance)->GetFileSystemContext();
     file_manager::util::ConvertSelectedFileInfoListToFileChooserFileInfoList(
         file_system_context, render_frame_host_->GetLastCommittedOrigin(),
-        files,
-        base::BindOnce(&FileSelectHelper::PerformContentAnalysisIfNeeded,
-                       this));
+        files, base::BindOnce(&FileSelectHelper::NotifyListenerAndEnd, this));
     return;
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -386,15 +388,22 @@ void FileSelectHelper::ConvertToFileChooserFileInfoList(
             std::vector<std::u16string>())));
   }
 
-  PerformContentAnalysisIfNeeded(std::move(chooser_files));
+  NotifyListenerAndEnd(std::move(chooser_files));
 }
 
+// static
 base::FilePath FileSelectHelper::MaybeSubstituteFuseboxFilePath(
+    content::RenderFrameHost* render_frame_host,
     const blink::mojom::FileSystemFileInfo& file_system_info) {
 #if BUILDFLAG(IS_CHROMEOS)
-  content::SiteInstance* site_instance = render_frame_host_->GetSiteInstance();
+  if (!render_frame_host) {
+    return base::FilePath();
+  }
+  Profile* profile = Profile::FromBrowserContext(
+      render_frame_host->GetProcess()->GetBrowserContext());
+  content::SiteInstance* site_instance = render_frame_host->GetSiteInstance();
   storage::FileSystemContext* file_system_context =
-      profile_->GetStoragePartition(site_instance)->GetFileSystemContext();
+      profile->GetStoragePartition(site_instance)->GetFileSystemContext();
   if (!file_system_context) {
     return base::FilePath();
   }
@@ -407,7 +416,7 @@ base::FilePath FileSelectHelper::MaybeSubstituteFuseboxFilePath(
 
   GURL external_gurl;
   if (!file_manager::util::ConvertAbsoluteFilePathToFileSystemUrl(
-          profile_, cracked_url.path(), file_manager::util::GetFileManagerURL(),
+          profile, cracked_url.path(), file_manager::util::GetFileManagerURL(),
           &external_gurl)) {
     return base::FilePath();
   }
@@ -424,20 +433,29 @@ base::FilePath FileSelectHelper::MaybeSubstituteFuseboxFilePath(
 #endif
 }
 
+// static
 void FileSelectHelper::PerformContentAnalysisIfNeeded(
-    std::vector<FileChooserFileInfoPtr> list) {
-  if (AbortIfWebContentsDestroyed())
+    content::RenderFrameHost* render_frame_host,
+    std::vector<FileChooserFileInfoPtr> list,
+    FileChooserParams::Mode mode,
+    base::OnceCallback<void(std::vector<FileChooserFileInfoPtr>)> callback) {
+  CHECK(render_frame_host);
+  WebContents* web_contents =
+      WebContents::FromRenderFrameHost(render_frame_host);
+  if (!web_contents) {
+    std::move(callback).Run({});
     return;
+  }
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+  Profile* profile = Profile::FromBrowserContext(
+      render_frame_host->GetProcess()->GetBrowserContext());
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   if (IsFileAttachedScanningEnabled() &&
       enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile_, web_contents_->GetLastCommittedURL(), &data,
+          profile, web_contents->GetLastCommittedURL(), &data,
           enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
-    if (render_frame_host_) {
-      data.initiating_frame_id = render_frame_host_->GetGlobalId();
-    }
+    data.initiating_frame_id = render_frame_host->GetGlobalId();
     data.reason =
         enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
     data.paths.reserve(list.size());
@@ -450,8 +468,8 @@ void FileSelectHelper::PerformContentAnalysisIfNeeded(
       }
 #if BUILDFLAG(IS_CHROMEOS)
       else if (file->is_file_system()) {
-        base::FilePath path =
-            MaybeSubstituteFuseboxFilePath(*file->get_file_system());
+        base::FilePath path = MaybeSubstituteFuseboxFilePath(
+            render_frame_host, *file->get_file_system());
         if (!path.empty()) {
           data.paths.push_back(std::move(path));
         }
@@ -460,30 +478,39 @@ void FileSelectHelper::PerformContentAnalysisIfNeeded(
     }
 
     if (data.paths.empty()) {
-      NotifyListenerAndEnd(std::move(list));
+      std::move(callback).Run(std::move(list));
     } else {
+      // `ContentAnalysisDialogController` may destroy the delegate without
+      // invoking its completion callback (e.g., on `PrimaryPageChanged()` or
+      // `WebContentsDestroyed()`). Wrap `callback` so the
+      // `ContentBrowserClient::CheckFileChooserFilesAllowedByPolicy()`
+      // contract (always invoking `callback`) is upheld.
       enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
-          web_contents_, std::move(data),
-          base::BindOnce(&FileSelectHelper::ContentAnalysisCompletionCallback,
-                         this, std::move(list)),
+          web_contents, std::move(data),
+          base::BindOnce(
+              &FileSelectHelper::OnContentAnalysisComplete,
+              render_frame_host->GetGlobalId(), mode, std::move(list),
+              mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                  std::move(callback), std::vector<FileChooserFileInfoPtr>())),
           enterprise_connectors::DeepScanAccessPoint::UPLOAD);
     }
   } else {
-    NotifyListenerAndEnd(std::move(list));
+    std::move(callback).Run(std::move(list));
   }
 #else
-  NotifyListenerAndEnd(std::move(list));
+  std::move(callback).Run(std::move(list));
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 }
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-void FileSelectHelper::ContentAnalysisCompletionCallback(
+// static
+std::vector<blink::mojom::FileChooserFileInfoPtr>
+FileSelectHelper::FilterFilesAfterContentAnalysis(
+    content::RenderFrameHost* render_frame_host,
+    FileChooserParams::Mode mode,
     std::vector<blink::mojom::FileChooserFileInfoPtr> list,
     const enterprise_connectors::ContentAnalysisDelegate::Data& data,
     enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-  if (AbortIfWebContentsDestroyed())
-    return;
-
   CHECK_EQ(data.text.size(), 0u, base::NotFatalUntil::M162);
   CHECK_EQ(result.text_results.size(), 0u, base::NotFatalUntil::M162);
   CHECK_EQ(data.paths.size(), result.paths_results.size(),
@@ -493,16 +520,14 @@ void FileSelectHelper::ContentAnalysisCompletionCallback(
   // If the user chooses to upload a folder and the folder contains sensitive
   // files, block the entire folder and update `result` to reflect the block
   // verdict for all files scanned.
-  if (dialog_type_ == ui::SelectFileDialog::SELECT_UPLOAD_FOLDER) {
+  if (mode == FileChooserParams::Mode::kUploadFolder) {
     if (std::ranges::contains(result.paths_results, false)) {
       list.clear();
       for (size_t index = 0; index < data.paths.size(); ++index) {
         result.paths_results[index] = false;
       }
     }
-    // Early return for folder upload, regardless of list being empty or not.
-    NotifyListenerAndEnd(std::move(list));
-    return;
+    return list;
   }
 
   // For single or multiple file uploads, remove any files that did not pass the
@@ -515,8 +540,9 @@ void FileSelectHelper::ContentAnalysisCompletionCallback(
     }
 #if BUILDFLAG(IS_CHROMEOS)
     else if ((*it)->is_file_system()) {
-      is_scanned =
-          !MaybeSubstituteFuseboxFilePath(*(*it)->get_file_system()).empty();
+      is_scanned = !MaybeSubstituteFuseboxFilePath(render_frame_host,
+                                                   *(*it)->get_file_system())
+                        .empty();
     }
 #endif
 
@@ -532,12 +558,36 @@ void FileSelectHelper::ContentAnalysisCompletionCallback(
     }
   }
 
-  NotifyListenerAndEnd(std::move(list));
+  return list;
+}
+
+// static
+void FileSelectHelper::OnContentAnalysisComplete(
+    content::GlobalRenderFrameHostId render_frame_host_id,
+    FileChooserParams::Mode mode,
+    std::vector<blink::mojom::FileChooserFileInfoPtr> list,
+    base::OnceCallback<void(std::vector<blink::mojom::FileChooserFileInfoPtr>)>
+        callback,
+    const enterprise_connectors::ContentAnalysisDelegate::Data& data,
+    enterprise_connectors::ContentAnalysisDelegate::Result& result) {
+  content::RenderFrameHost* render_frame_host =
+      content::RenderFrameHost::FromID(render_frame_host_id);
+  if (!render_frame_host || !render_frame_host->IsActive() ||
+      !WebContents::FromRenderFrameHost(render_frame_host)) {
+    std::move(callback).Run({});
+    return;
+  }
+
+  std::move(callback).Run(FilterFilesAfterContentAnalysis(
+      render_frame_host, mode, std::move(list), data, result));
 }
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 void FileSelectHelper::NotifyListenerAndEnd(
     std::vector<blink::mojom::FileChooserFileInfoPtr> list) {
+  if (AbortIfWebContentsDestroyed()) {
+    return;
+  }
   listener_->FileSelected(std::move(list), base_dir_, dialog_mode_);
   listener_.reset();
 
@@ -564,8 +614,7 @@ void FileSelectHelper::CleanUp() {
 }
 
 bool FileSelectHelper::AbortIfWebContentsDestroyed() {
-  if (abort_on_missing_web_contents_in_tests_ &&
-      (render_frame_host_ == nullptr || web_contents_ == nullptr)) {
+  if (render_frame_host_ == nullptr || web_contents_ == nullptr) {
     RunFileChooserEnd();
     return true;
   }
@@ -578,10 +627,6 @@ void FileSelectHelper::SetFileSelectListenerForTesting(
   CHECK(listener, base::NotFatalUntil::M162);
   CHECK(!listener_, base::NotFatalUntil::M162);
   listener_ = std::move(listener);
-}
-
-void FileSelectHelper::DontAbortOnMissingWebContentsForTesting() {
-  abort_on_missing_web_contents_in_tests_ = false;
 }
 
 std::unique_ptr<ui::SelectFileDialog::FileTypeInfo>

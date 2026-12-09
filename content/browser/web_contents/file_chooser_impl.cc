@@ -188,6 +188,7 @@ void FileChooserImpl::OpenFileChooser(blink::mojom::FileChooserParamsPtr params,
 #endif
   is_intercepted_by_devtools_ = false;
   callback_ = std::move(callback);
+  is_directory_enumeration_ = false;
   auto listener = base::MakeRefCounted<FileSelectListenerImpl>(this);
   listener_impl_ = listener.get();
   // Do not allow messages with absolute paths in them as this can permit a
@@ -254,6 +255,7 @@ void FileChooserImpl::EnumerateChosenDirectory(
   }
   is_intercepted_by_devtools_ = false;
   callback_ = std::move(callback);
+  is_directory_enumeration_ = true;
   auto listener =
       base::MakeRefCounted<FileSelectListenerImpl>(this, std::move(shared_dir));
   listener_impl_ = listener.get();
@@ -273,22 +275,44 @@ void FileChooserImpl::FileSelected(
     return;
   }
 
+  cancel_devtools_interception_.ReplaceClosure(base::NullCallback());
+  RenderFrameHostImpl* rfh = render_frame_host();
+  if (!rfh || !rfh->IsActive()) {
+    FileSelectionCanceled();
+    return;
+  }
+
+  if (is_directory_enumeration_ || files.empty()) {
+    FinishFileSelection(base_dir, std::move(files));
+    return;
+  }
+
+  GetContentClient()->browser()->CheckFileChooserFilesAllowedByPolicy(
+      rfh, std::move(files), mode,
+      base::BindOnce(&FileChooserImpl::FinishFileSelection,
+                     weak_factory_.GetWeakPtr(), base_dir));
+}
+
+void FileChooserImpl::FinishFileSelection(
+    const base::FilePath& base_dir,
+    std::vector<blink::mojom::FileChooserFileInfoPtr> files) {
+  RenderFrameHostImpl* rfh = render_frame_host();
+  if (!rfh || !rfh->IsActive()) {
+    FileSelectionCanceled();
+    return;
+  }
   listener_impl_ = nullptr;
   cancel_devtools_interception_.ReplaceClosure(base::NullCallback());
   ClearActiveInWebContents();
-  if (!render_frame_host()) {
-    std::move(callback_).Run(nullptr);
-    return;
-  }
   storage::FileSystemContext* file_system_context = nullptr;
-  const ChildProcessId pid = render_frame_host()->GetProcess()->GetID();
+  const ChildProcessId pid = rfh->GetProcess()->GetID();
   auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
   // Grant the security access requested to the given files.
   for (const auto& file : files) {
     if (file->is_file_system()) {
       if (!file_system_context) {
         file_system_context =
-            render_frame_host()->GetStoragePartition()->GetFileSystemContext();
+            rfh->GetStoragePartition()->GetFileSystemContext();
       }
       policy->GrantReadFileSystem(
           pid, file_system_context

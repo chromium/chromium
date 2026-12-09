@@ -22,8 +22,10 @@
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -49,6 +51,7 @@ using blink::mojom::FileChooserParams;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
@@ -427,59 +430,33 @@ TEST_F(FileSelectHelperTest, LastSelectedDirectory) {
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_NoFiles) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpen,
+          std::move(orig_files), data, result);
 
   EXPECT_EQ(0u, files.size());
 }
 
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OneOKFile) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
   PrepareContentAnalysisCompletionCallbackArgs(
       {data_dir_.AppendASCII("foo.doc")}, {true}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpen,
+          std::move(orig_files), data, result);
 
   EXPECT_EQ(1u, files.size());
 }
 
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoOKFiles) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
@@ -487,23 +464,15 @@ TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoOKFiles) {
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {true, true}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+          std::move(orig_files), data, result);
 
   EXPECT_EQ(2u, files.size());
 }
 
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoBadFiles) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
@@ -511,23 +480,15 @@ TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoBadFiles) {
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {false, false}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+          std::move(orig_files), data, result);
 
   EXPECT_EQ(0u, files.size());
 }
 
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OKBadFiles) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
@@ -535,8 +496,10 @@ TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OKBadFiles) {
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {false, true}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+          std::move(orig_files), data, result);
 
   ASSERT_EQ(1u, files.size());
   EXPECT_EQ(data_dir_.AppendASCII("bar.doc"),
@@ -545,83 +508,53 @@ TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OKBadFiles) {
 
 TEST_F(FileSelectHelperTest,
        ContentAnalysisCompletionCallback_FolderUpload_OK) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
 
-  // Set the dialog type to folder upload to test folder handling logic.
-  file_select_helper->dialog_type_ = ui::SelectFileDialog::SELECT_UPLOAD_FOLDER;
   PrepareContentAnalysisCompletionCallbackArgs(
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {true, true}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
+          std::move(orig_files), data, result);
 
   EXPECT_EQ(2u, files.size());
 }
 
 TEST_F(FileSelectHelperTest,
        ContentAnalysisCompletionCallback_FolderUpload_Bad) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
 
-  // Set the dialog type to folder upload to test folder handling logic.
-  file_select_helper->dialog_type_ = ui::SelectFileDialog::SELECT_UPLOAD_FOLDER;
   PrepareContentAnalysisCompletionCallbackArgs(
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {false, false}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
+          std::move(orig_files), data, result);
   EXPECT_EQ(0u, files.size());
 }
 
 TEST_F(FileSelectHelperTest,
        ContentAnalysisCompletionCallback_FolderUpload_OKBad) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
 
-  // Set the dialog type to folder upload to test folder handling logic.
-  file_select_helper->dialog_type_ = ui::SelectFileDialog::SELECT_UPLOAD_FOLDER;
   PrepareContentAnalysisCompletionCallbackArgs(
       {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
       {true, false}, &orig_files, &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
+          std::move(orig_files), data, result);
 
   // Files should be cleared.
   EXPECT_EQ(0u, files.size());
@@ -680,16 +613,6 @@ TEST_F(FileSelectHelperTest, WebContentsDestroyedDuringAsyncFileProcessing) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_ContentUriFile) {
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  scoped_refptr<FileSelectHelper> file_select_helper =
-      new FileSelectHelper(&profile);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  file_select_helper->SetFileSelectListenerForTesting(std::move(listener));
-  file_select_helper->DontAbortOnMissingWebContentsForTesting();
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   enterprise_connectors::ContentAnalysisDelegate::Result result;
@@ -701,8 +624,10 @@ TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_ContentUriFile) {
                                                {false, true}, &orig_files,
                                                &data, &result);
 
-  file_select_helper->ContentAnalysisCompletionCallback(std::move(orig_files),
-                                                        data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FileSelectHelper::FilterFilesAfterContentAnalysis(
+          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+          std::move(orig_files), data, result);
 
   ASSERT_EQ(1u, files.size());
   EXPECT_EQ(content_uri_2, files[0]->get_native_file()->file_path);
@@ -724,11 +649,12 @@ std::vector<base::FilePath> PathsOf(
 
 }  // namespace
 
-// Drives a file selection end to end through content analysis:
-// MultiFilesSelected() -> PerformContentAnalysisIfNeeded() ->
-// ContentAnalysisDelegate -> the real FilesRequestHandler, which opens and
+// Drives a file selection through `FileSelectHelper::MultiFilesSelected()` and
+// `ChromeContentBrowserClient::CheckFileChooserFilesAllowedByPolicy()`
+// (mirroring the production `FileChooserImpl` wiring) into
+// `ContentAnalysisDelegate` and the real `FilesRequestHandler`, which opens and
 // reads each file. Only the upload is faked, through
-// FakeContentAnalysisDelegate, whose status callback decides the verdict per
+// `FakeContentAnalysisDelegate`, whose status callback decides the verdict per
 // file.
 class FileSelectHelperContentAnalysisTest
     : public ChromeRenderViewHostTestHarness {
@@ -804,15 +730,16 @@ class FileSelectHelperContentAnalysisTest
     blocked_files_ = std::move(paths);
   }
 
-  // Simulates the picker returning `selected` and runs the result through
-  // content analysis. Returns the files the listener received.
+  // Simulates the picker returning `selected` and runs the converted files
+  // through content analysis (mirroring `FileChooserImpl::FileSelected()`).
+  // Returns the files allowed after content analysis.
   std::vector<blink::mojom::FileChooserFileInfoPtr> SelectFiles(
       const std::vector<ui::SelectedFileInfo>& selected) {
     scan_count_ = 0;
     scoped_refptr<FileSelectHelper> helper = new FileSelectHelper(profile());
-    std::vector<blink::mojom::FileChooserFileInfoPtr> result;
+    std::vector<blink::mojom::FileChooserFileInfoPtr> converted_files;
     helper->SetFileSelectListenerForTesting(
-        base::MakeRefCounted<TestFileSelectListener>(&result));
+        base::MakeRefCounted<TestFileSelectListener>(&converted_files));
     // State that RunFileChooser() sets before opening the picker.
     helper->render_frame_host_ = main_rfh();
     helper->web_contents_ = web_contents();
@@ -820,9 +747,16 @@ class FileSelectHelperContentAnalysisTest
     helper->dialog_mode_ = blink::mojom::FileChooserParams::Mode::kOpenMultiple;
 
     helper->MultiFilesSelected(selected);
-    // The scan completes asynchronously; the listener is notified last.
     EXPECT_TRUE(base::test::RunUntil([&]() { return !helper->listener_; }));
-    return result;
+
+    base::test::TestFuture<std::vector<blink::mojom::FileChooserFileInfoPtr>>
+        future;
+    ChromeContentBrowserClient browser_client;
+    browser_client.CheckFileChooserFilesAllowedByPolicy(
+        main_rfh(), std::move(converted_files),
+        blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+        future.GetCallback());
+    return future.Take();
   }
 
   int scan_count() const { return scan_count_; }
@@ -896,6 +830,38 @@ TEST_F(FileSelectHelperContentAnalysisTest, NotScannedWithoutPolicy) {
 
   EXPECT_EQ(scan_count(), 0);
   EXPECT_THAT(PathsOf(result), testing::ElementsAre(foo));
+}
+
+TEST_F(FileSelectHelperContentAnalysisTest,
+       DroppedDelegateCallbackReturnsEmpty) {
+  EnablePolicy();
+  base::FilePath foo = CreateFile("foo.txt");
+
+  // Simulate `ContentAnalysisDialogController` destroying the delegate without
+  // invoking its completion callback (e.g., on `PrimaryPageChanged()`).
+  base::RunLoop delegate_deleted;
+  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindLambdaForTesting(
+          [&](content::WebContents* web_contents,
+              enterprise_connectors::ContentAnalysisDelegate::Data data,
+              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+                  callback,
+              enterprise_connectors::DeepScanAccessPoint access_point) {
+            return enterprise_connectors::test::FakeContentAnalysisDelegate::
+                Create(delegate_deleted.QuitClosure(),
+                       base::BindRepeating([](const std::string&,
+                                              const base::FilePath&) {
+                         return enterprise_connectors::test::
+                             FakeContentAnalysisDelegate::SuccessfulResponse(
+                                 {"dlp"});
+                       }),
+                       "dm_token", web_contents, std::move(data),
+                       base::DoNothing(), access_point);
+          }));
+
+  auto result = SelectFiles({ui::SelectedFileInfo(foo)});
+  delegate_deleted.Run();
+  EXPECT_TRUE(result.empty());
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1317,33 +1283,19 @@ class FileSelectHelperChromeOSTest : public ChromeRenderViewHostTestHarness {
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
-  scoped_refptr<FileSelectHelper> CreateFileSelectHelper() {
-    return new FileSelectHelper(profile());
-  }
-  void SetWebContents(FileSelectHelper* helper) {
-    helper->render_frame_host_ = main_rfh();
-    helper->web_contents_ = web_contents();
-    helper->InitLifecycleObserver(web_contents());
-  }
   base::FilePath MaybeSubstituteFuseboxFilePath(
-      FileSelectHelper* helper,
       const blink::mojom::FileSystemFileInfo& fs_info) {
-    return helper->MaybeSubstituteFuseboxFilePath(fs_info);
+    return FileSelectHelper::MaybeSubstituteFuseboxFilePath(main_rfh(),
+                                                            fs_info);
   }
-  void SetFileSelectListenerForTesting(
-      FileSelectHelper* helper,
-      scoped_refptr<content::FileSelectListener> listener) {
-    helper->SetFileSelectListenerForTesting(std::move(listener));
-  }
-  void DontAbortOnMissingWebContentsForTesting(FileSelectHelper* helper) {
-    helper->DontAbortOnMissingWebContentsForTesting();
-  }
-  void ContentAnalysisCompletionCallback(
-      FileSelectHelper* helper,
+  std::vector<blink::mojom::FileChooserFileInfoPtr>
+  FilterFilesAfterContentAnalysis(
       std::vector<blink::mojom::FileChooserFileInfoPtr> list,
       const enterprise_connectors::ContentAnalysisDelegate::Data& data,
       enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-    helper->ContentAnalysisCompletionCallback(std::move(list), data, result);
+    return FileSelectHelper::FilterFilesAfterContentAnalysis(
+        main_rfh(), blink::mojom::FileChooserParams::Mode::kOpenMultiple,
+        std::move(list), data, result);
   }
 
   base::FilePath data_dir_;
@@ -1359,9 +1311,6 @@ class MaybeSubstituteFuseboxFilePathParamTest
 };
 
 TEST_P(MaybeSubstituteFuseboxFilePathParamTest, ConvertVirtualFile) {
-  scoped_refptr<FileSelectHelper> file_select_helper = CreateFileSelectHelper();
-  SetWebContents(file_select_helper.get());
-
   storage::FileSystemContext* context =
       profile()
           ->GetStoragePartition(main_rfh()->GetSiteInstance())
@@ -1376,23 +1325,13 @@ TEST_P(MaybeSubstituteFuseboxFilePathParamTest, ConvertVirtualFile) {
   blink::mojom::FileSystemFileInfo fs_info;
   fs_info.url = isolated_url_and_handle.url.ToGURL();
 
-  base::FilePath result =
-      MaybeSubstituteFuseboxFilePath(file_select_helper.get(), fs_info);
+  base::FilePath result = MaybeSubstituteFuseboxFilePath(fs_info);
 
   EXPECT_EQ(GetParam().expected_fusebox_path, result);
 }
 
 TEST_P(MaybeSubstituteFuseboxFilePathParamTest,
        ContentAnalysisCompletionCallback) {
-  scoped_refptr<FileSelectHelper> file_select_helper = CreateFileSelectHelper();
-  SetWebContents(file_select_helper.get());
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files;
-  auto listener = base::MakeRefCounted<TestFileSelectListener>(&files);
-  SetFileSelectListenerForTesting(file_select_helper.get(),
-                                  std::move(listener));
-  DontAbortOnMissingWebContentsForTesting(file_select_helper.get());
-
   storage::FileSystemContext* context =
       profile()
           ->GetStoragePartition(main_rfh()->GetSiteInstance())
@@ -1438,8 +1377,8 @@ TEST_P(MaybeSubstituteFuseboxFilePathParamTest,
   data.paths.push_back(allowed_native_path);
   result.paths_results.push_back(true);  // allowed
 
-  ContentAnalysisCompletionCallback(file_select_helper.get(),
-                                    std::move(orig_files), data, result);
+  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
+      FilterFilesAfterContentAnalysis(std::move(orig_files), data, result);
 
   if (virtual_file_is_scanned) {
     ASSERT_EQ(1u, files.size());

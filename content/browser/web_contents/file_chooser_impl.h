@@ -106,12 +106,17 @@ class CONTENT_EXPORT FileChooserImpl : public blink::mojom::FileChooser {
  private:
   explicit FileChooserImpl(RenderFrameHostImpl* render_frame_host);
 
+  void FinishFileSelection(
+      const base::FilePath& base_dir,
+      std::vector<blink::mojom::FileChooserFileInfoPtr> files);
+
   RenderFrameHostImpl* render_frame_host();
   void ClearActiveInWebContents();
 
   const GlobalRenderFrameHostId render_frame_host_id_;
   base::WeakPtr<WebContents> web_contents_;
   scoped_refptr<FileSelectListenerImpl> listener_impl_;
+  bool is_directory_enumeration_ = false;
   base::OnceCallback<void(blink::mojom::FileChooserResultPtr)> callback_;
   bool is_intercepted_by_devtools_ = false;
   base::ScopedClosureRunner cancel_devtools_interception_;

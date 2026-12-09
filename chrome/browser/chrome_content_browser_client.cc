@@ -106,6 +106,7 @@
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
 #include "chrome/browser/favicon/favicon_utils.h"
+#include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/font_family_cache.h"
 #include "chrome/browser/glic/host/glic_url_loader_throttle.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -8653,6 +8654,15 @@ bool ChromeContentBrowserClient::IsDragAllowedByPolicy(
 #else
   return true;
 #endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+}
+
+void ChromeContentBrowserClient::CheckFileChooserFilesAllowedByPolicy(
+    content::RenderFrameHost* render_frame_host,
+    std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+    blink::mojom::FileChooserParams_Mode mode,
+    CheckFileChooserFilesAllowedCallback callback) {
+  FileSelectHelper::PerformContentAnalysisIfNeeded(
+      render_frame_host, std::move(files), mode, std::move(callback));
 }
 
 #if BUILDFLAG(ENABLE_VR)
