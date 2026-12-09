@@ -9,14 +9,12 @@
 #include <windows.h>
 
 #include <deliveryoptimization.h>
-#include <deliveryoptimizationerrors.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <winerror.h>
 #include <wrl/client.h>
 
+#include <ios>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -34,18 +32,15 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_logging_settings.h"
-#include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_timeouts.h"
 #include "base/thread_annotations.h"
@@ -53,19 +48,13 @@
 #include "base/timer/timer.h"
 #include "base/unguessable_token.h"
 #include "base/win/scoped_com_initializer.h"
-#include "base/win/scoped_handle.h"
-#include "base/win/windows_version.h"
-#include "components/update_client/cancellation.h"
 #include "components/update_client/crx_downloader.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
 #include "crypto/hash.h"
-#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
-#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 namespace update_client {
@@ -76,103 +65,6 @@ constexpr base::FilePath::CharType kTestDirMatcher[] = FILE_PATH_LITERAL(
     "DeliveryOptimizationDownloaderWinTest_chrome_DO_(test)_*");
 constexpr wchar_t kTestDownloadFilename[] = L"test_file.txt";
 constexpr char kTestDownloadContent[] = "Hello, World!";
-
-// Matches `FinalDownloadState::kPaused` in
-// `delivery_optimization_downloader_win.cc`.
-constexpr int kFinalDownloadStatePaused = 6;
-
-std::string NoContentLengthBody() {
-  return std::string(1000, 'B');
-}
-
-// Records each url it is asked to download and fails the download. Used as a
-// successor in integration tests to observe whether an error causes the url
-// to be retried downstream.
-class RecordingDownloader : public CrxDownloader {
- public:
-  RecordingDownloader() = default;
-  RecordingDownloader(const RecordingDownloader&) = delete;
-  RecordingDownloader& operator=(const RecordingDownloader&) = delete;
-
-  const std::vector<GURL>& urls() const { return urls_; }
-
- private:
-  // CrxDownloader:
-  ~RecordingDownloader() override = default;
-  CancelCallback DoStartDownload(const GURL& url) override {
-    urls_.push_back(url);
-    OnDownloadComplete(
-        /*is_handled=*/false,
-        {.error = std::to_underlying(CrxDownloaderError::GENERIC_ERROR)},
-        {.url = url,
-         .downloader = DownloadMetrics::kNone,
-         .error = std::to_underlying(CrxDownloaderError::GENERIC_ERROR)});
-    return base::DoNothing();
-  }
-
-  std::vector<GURL> urls_;
-};
-
-// Serializes the DO integration tests across processes with a per-session
-// named mutex. All processes of the user share the DO queue, so parallel test
-// processes would otherwise see each other's downloads, for example in
-// `CleanupUnusableDownloads()`. Call `Acquire()` before the test; the
-// destructor releases the mutex.
-class ScopedDoTestLock {
- public:
-  ScopedDoTestLock() = default;
-  ScopedDoTestLock(const ScopedDoTestLock&) = delete;
-  ScopedDoTestLock& operator=(const ScopedDoTestLock&) = delete;
-  ~ScopedDoTestLock() { Release(); }
-
-  bool Acquire(base::TimeDelta timeout) {
-    static constexpr wchar_t kTestMutexName[] =
-        L"Local\\ChromeDeliveryOptimizationDownloaderIntegrationTest";
-    mutex_.Set(::CreateMutexW(/*lpMutexAttributes=*/nullptr,
-                              /*bInitialOwner=*/FALSE, kTestMutexName));
-    if (!mutex_.is_valid()) {
-      return false;
-    }
-    const DWORD wait_ms = base::saturated_cast<DWORD>(timeout.InMilliseconds());
-    const DWORD result = ::WaitForSingleObject(mutex_.get(), wait_ms);
-    acquired_ = (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED);
-    return acquired_;
-  }
-
-  void Release() {
-    if (acquired_ && mutex_.is_valid()) {
-      ::ReleaseMutex(mutex_.get());
-      acquired_ = false;
-    }
-    mutex_.Close();
-  }
-
- private:
-  base::win::ScopedHandle mutex_;
-  bool acquired_ = false;
-};
-
-// Returns success if `metrics.error` or `metrics.extra_code1` encodes
-// `expected_status`. Unlike the downloader, it doesn't fall back to
-// `DODownloadProperty_HttpStatusCode`, so it fails if DO reports a `DO_E_*`
-// code without an `HTTP_E_STATUS_*` code.
-testing::AssertionResult HasHttpStatus(
-    const CrxDownloader::DownloadMetrics& metrics,
-    int expected_status,
-    const std::vector<std::string>& requests) {
-  if (DeliveryOptimizationDownloader::GetHttpStatusFromHresult(metrics.error) ==
-          expected_status ||
-      DeliveryOptimizationDownloader::GetHttpStatusFromHresult(
-          metrics.extra_code1) == expected_status) {
-    return testing::AssertionSuccess();
-  }
-  return testing::AssertionFailure()
-         << absl::StrFormat(
-                "expected HTTP %d, got error: 0x%x, extra_code1: 0x%x, "
-                "requests: ",
-                expected_status, metrics.error, metrics.extra_code1)
-         << base::JoinString(requests, ", ");
-}
 }  // namespace
 
 class DeliveryOptimizationDownloaderWinTest : public testing::Test {
@@ -297,134 +189,6 @@ TEST(DeliveryOptimizationDownloaderHelpersTest, GetDownloadByteCount) {
   EXPECT_EQ(total_bytes, -1);
 }
 
-TEST(DeliveryOptimizationDownloaderHelpersTest, IsHttpRelatedError) {
-  using Downloader = DeliveryOptimizationDownloader;
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(HTTP_E_STATUS_UNEXPECTED));
-  EXPECT_TRUE(
-      Downloader::IsHttpRelatedError(HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR));
-  EXPECT_TRUE(
-      Downloader::IsHttpRelatedError(HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(HTTP_E_STATUS_FORBIDDEN));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(
-      MAKE_HRESULT(SEVERITY_ERROR, FACILITY_HTTP, 429)));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(WININET_E_HEADER_NOT_FOUND));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_HTTP_BLOCKSIZE_MISMATCH));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_INSUFFICIENT_RANGE_SUPPORT));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_FILE_SIZE_UNKNOWN_HTTP_200));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_FILE_SIZE_UNKNOWN_HTTP_206));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_FILE_SIZE_UNKNOWN_HTTP_2XX));
-  EXPECT_TRUE(Downloader::IsHttpRelatedError(DO_E_UNEXPECTED_HTTP_STATUS_2XX));
-
-  EXPECT_FALSE(Downloader::IsHttpRelatedError(S_OK));
-  EXPECT_FALSE(Downloader::IsHttpRelatedError(
-      MAKE_HRESULT(SEVERITY_SUCCESS, FACILITY_HTTP, 200)));
-  EXPECT_FALSE(Downloader::IsHttpRelatedError(DO_E_BLOCKED_BY_NO_NETWORK));
-  EXPECT_FALSE(Downloader::IsHttpRelatedError(DO_E_HTTP_CERT_VALIDATION));
-  EXPECT_FALSE(Downloader::IsHttpRelatedError(E_FAIL));
-  EXPECT_FALSE(
-      Downloader::IsHttpRelatedError(HRESULT_FROM_WIN32(ERROR_TIMEOUT)));
-}
-
-TEST(DeliveryOptimizationDownloaderHelpersTest, IsNonRetryablePausedError) {
-  using Downloader = DeliveryOptimizationDownloader;
-  // 4xx (except 408) and 5xx HTTP statuses are non-retryable.
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(HTTP_E_STATUS_FORBIDDEN,
-                                                    S_OK, 403));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      HTTP_E_STATUS_RANGE_NOT_SATISFIABLE, S_OK, 416));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      MAKE_HRESULT(SEVERITY_ERROR, FACILITY_HTTP, 429), S_OK, 429));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(HTTP_E_STATUS_SERVER_ERROR,
-                                                    S_OK, 500));
-
-  // Server responses DO cannot size or transfer are non-retryable whether
-  // reported in `Error` or `ExtendedError`.
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(WININET_E_HEADER_NOT_FOUND,
-                                                    S_OK, 200));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      S_OK, WININET_E_HEADER_NOT_FOUND, 0));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      DO_E_FILE_SIZE_UNKNOWN_HTTP_200, S_OK, 200));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      DO_E_FILE_SIZE_UNKNOWN_HTTP_206, S_OK, 206));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      DO_E_FILE_SIZE_UNKNOWN_HTTP_2XX, S_OK, 200));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      DO_E_UNEXPECTED_HTTP_STATUS_2XX, S_OK, 200));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      S_OK, DO_E_INSUFFICIENT_RANGE_SUPPORT, 200));
-
-  // `HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR` is unambiguously 5xx and fails
-  // fast even when `http_status` is 0; `HTTP_E_STATUS_UNEXPECTED` fails fast
-  // only when `http_status` classifies it (e.g. 429 on Windows 11 24H2+).
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, S_OK, 0));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(
-      S_OK, HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, 0));
-  EXPECT_TRUE(Downloader::IsNonRetryablePausedError(HTTP_E_STATUS_UNEXPECTED,
-                                                    S_OK, 429));
-
-  // 408, `HTTP_E_STATUS_UNEXPECTED` and
-  // `HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR` without a status,
-  // transient/generic errors, and non-failure statuses remain retryable.
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      HTTP_E_STATUS_REQUEST_TIMEOUT, S_OK, 408));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      S_OK, HTTP_E_STATUS_REQUEST_TIMEOUT, 408));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, S_OK, 408));
-  EXPECT_FALSE(
-      Downloader::IsNonRetryablePausedError(HTTP_E_STATUS_UNEXPECTED, S_OK, 0));
-  EXPECT_FALSE(
-      Downloader::IsNonRetryablePausedError(S_OK, HTTP_E_STATUS_UNEXPECTED, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR, S_OK, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(DO_E_BLOCKED_BY_NO_NETWORK,
-                                                     S_OK, 0));
-  // `DO_E_HTTP_BLOCKSIZE_MISMATCH` is left retryable for now.
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      DO_E_HTTP_BLOCKSIZE_MISMATCH, S_OK, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(E_FAIL, S_OK, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(E_ABORT, S_OK, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(
-      HRESULT_FROM_WIN32(ERROR_TIMEOUT), S_OK, 0));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(S_OK, S_OK, 200));
-  EXPECT_FALSE(Downloader::IsNonRetryablePausedError(S_OK, S_OK, 403));
-}
-
-TEST(DeliveryOptimizationDownloaderHelpersTest, IsDownloadHandled) {
-  using Downloader = DeliveryOptimizationDownloader;
-  EXPECT_TRUE(Downloader::IsDownloadHandled(S_OK, S_OK, 0));
-  EXPECT_TRUE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_SERVER_ERROR, S_OK, 500));
-  EXPECT_TRUE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_SERVICE_UNAVAIL, S_OK, 503));
-  EXPECT_TRUE(Downloader::IsDownloadHandled(
-      MAKE_HRESULT(SEVERITY_ERROR, FACILITY_HTTP, 429), S_OK, 429));
-  EXPECT_TRUE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_UNEXPECTED, S_OK, 429));
-  EXPECT_TRUE(
-      Downloader::IsDownloadHandled(WININET_E_HEADER_NOT_FOUND, S_OK, 503));
-  EXPECT_TRUE(Downloader::IsDownloadHandled(
-      HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, S_OK, 0));
-  EXPECT_TRUE(Downloader::IsDownloadHandled(
-      E_FAIL, HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, 0));
-
-  EXPECT_FALSE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_FORBIDDEN, S_OK, 403));
-  EXPECT_FALSE(Downloader::IsDownloadHandled(
-      HTTP_E_STATUS_RANGE_NOT_SATISFIABLE, S_OK, 416));
-  EXPECT_FALSE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_REQUEST_TIMEOUT, S_OK, 408));
-  EXPECT_FALSE(
-      Downloader::IsDownloadHandled(HTTP_E_STATUS_UNEXPECTED, S_OK, 0));
-  EXPECT_FALSE(Downloader::IsDownloadHandled(
-      HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR, S_OK, 0));
-  EXPECT_FALSE(
-      Downloader::IsDownloadHandled(WININET_E_HEADER_NOT_FOUND, S_OK, 200));
-  EXPECT_FALSE(Downloader::IsDownloadHandled(E_FAIL, S_OK, 0));
-}
-
 // Integration tests which drive a real Delivery Optimization download against
 // a local HTTP server, through the public CrxDownloader interface. The tests
 // are skipped on hosts where the DO service is not available, since the DO
@@ -432,48 +196,24 @@ TEST(DeliveryOptimizationDownloaderHelpersTest, IsDownloadHandled) {
 // in some test environments.
 class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
  protected:
-  // The canned responses the server can give instead of serving a file. See
-  // `ServeCanned()` and `HandleCannedRequest()`.
-  enum class CannedResponse {
-    kForbidden,                          // 403 for every request.
-    kRangeNotSatisfiable,                // 416 for every request.
-    kTooManyRequests,                    // 429 for every request.
-    kInternalServerError,                // 500 for every request.
-    kServiceUnavailableNoContentLength,  // 503 with a body, no Content-Length.
-    kNoContentLength,  // 200 with a body but no Content-Length header.
-  };
-
   void SetUp() override {
     // Surface the downloader's VLOGs in the test output. Level 1 identifies
     // the DO call that failed when a download does not go through; level 2
     // adds the status of the download at every poll.
     vmodule_switches_.InitWithSwitches(
         "delivery_optimization_downloader_win=2");
-    ASSERT_TRUE(do_test_lock_.Acquire(TestTimeouts::action_max_timeout()));
-    // The mutex guarantees no other integration test is running, so any
-    // leftover directory from a previously killed run can be removed here.
-    // That makes its queued DO download unusable so
-    // `CleanupUnusableDownloads()` aborts it instead of letting it count
-    // toward `kMaxQueuedDownloads`.
-    CleanupDownloadDirectories(base::StrCat(
-        {base::UTF8ToWide(kProdIdPrefix), FILE_PATH_LITERAL("*_chrome_DO_*")}));
 
     // Probe DO availability the same way the downloader does, on the COM MTA.
-    // Keep the `ScopedCOMInitializer` local so the main thread does not stay in
-    // the MTA during the test (`TaskEnvironment` initializes the MTA on
-    // ThreadPool workers).
-    {
-      base::win::ScopedCOMInitializer com_initializer(
-          base::win::ScopedCOMInitializer::kMTA);
-      ASSERT_TRUE(com_initializer.Succeeded());
-      Microsoft::WRL::ComPtr<IDOManager> do_manager;
-      const HRESULT hr =
-          ::CoCreateInstance(__uuidof(DeliveryOptimization), nullptr,
-                             CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&do_manager));
-      if (FAILED(hr)) {
-        GTEST_SKIP() << "Delivery Optimization is not available on this host: "
-                     << absl::StrFormat("0x%x", hr);
-      }
+    base::win::ScopedCOMInitializer com_initializer(
+        base::win::ScopedCOMInitializer::kMTA);
+    ASSERT_TRUE(com_initializer.Succeeded());
+    Microsoft::WRL::ComPtr<IDOManager> do_manager;
+    const HRESULT hr =
+        ::CoCreateInstance(__uuidof(DeliveryOptimization), nullptr,
+                           CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&do_manager));
+    if (FAILED(hr)) {
+      GTEST_SKIP() << "Delivery Optimization is not available on this host: "
+                   << std::hex << hr;
     }
 
     // Serve files from a directory rather than from a canned handler: DO is a
@@ -482,13 +222,6 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
     // supports HEAD, Range and Accept-Ranges.
     ASSERT_TRUE(served_dir_.CreateUniqueTempDir());
     test_server_.ServeFilesFromDirectory(served_dir_.GetPath());
-    // `base::Unretained(this)` is safe because `test_server_handle_` stops
-    // the server's IO thread before
-    // `DeliveryOptimizationDownloaderIntegrationTest` destroys the state these
-    // callbacks access.
-    test_server_.RegisterRequestHandler(base::BindRepeating(
-        &DeliveryOptimizationDownloaderIntegrationTest::HandleCannedRequest,
-        base::Unretained(this)));
     test_server_.RegisterRequestMonitor(base::BindRepeating(
         &DeliveryOptimizationDownloaderIntegrationTest::MonitorRequest,
         base::Unretained(this)));
@@ -501,7 +234,10 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
     weak_factory_.InvalidateWeakPtrs();
     downloader_ = nullptr;
     test_server_handle_ = net::test_server::EmbeddedTestServerHandle();
-    CleanupDownloadDirectories(DownloadDirMatcher());
+    base::FilePath dir;
+    ASSERT_TRUE(base::GetSecureTempDirectory(&dir));
+    CleanupDirectoriesOlderThan(dir, kIntegrationTestDirMatcher,
+                                base::Seconds(0));
   }
 
   // Writes `content` to a file served by the test server and returns its url.
@@ -522,26 +258,6 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
     {
       base::AutoLock lock(requests_lock_);
       served_path_ = path;
-      canned_response_.reset();
-      requests_.clear();
-    }
-    return test_server_.GetURL(path);
-  }
-
-  // Returns a unique url for which the server gives `response` to every
-  // request, whatever the method or headers.
-  GURL ServeCanned(CannedResponse response) {
-    static constexpr char kCannedPathPrefix[] = "canned/";
-    const testing::TestInfo* const test_info =
-        testing::UnitTest::GetInstance()->current_test_info();
-    const std::string path = base::StrCat(
-        {"/", kCannedPathPrefix, test_info->test_suite_name(), "/",
-         test_info->name(), "/", base::UnguessableToken::Create().ToString(),
-         "/", kTestDownloadFilenameAscii});
-    {
-      base::AutoLock lock(requests_lock_);
-      served_path_ = path;
-      canned_response_ = response;
       requests_.clear();
     }
     return test_server_.GetURL(path);
@@ -553,22 +269,17 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
   // DO downloads from the local server complete within the first or second
   // 4 s status poll of the downloader, so `action_max_timeout()` (30 s at
   // base, scaled for slow configurations) leaves a wide margin. If it does
-  // fire, the test fails, and `TearDown()` releases the downloader without
-  // aborting its DO download. Removing the download directory makes that
-  // download unusable, so the next downloader instance aborts it. The
-  // completion callback is bound to a weak pointer so that a late
+  // fire, the test fails and the download is left to the downloader: the
+  // CrxDownloader interface has no cancel, the COM sequence keeps polling
+  // until the download completes or the stuck timeout fires, and the
+  // download directory removed by TearDown makes the DO download unusable,
+  // so the next downloader instance aborts and removes it from the DO queue.
+  // The completion callback is bound to a weak pointer so that a late
   // completion can't touch state which no longer exists.
-  CrxDownloader::Result Download(
-      const GURL& url,
-      const std::string& hash,
-      scoped_refptr<CrxDownloader> successor = nullptr) {
+  CrxDownloader::Result Download(const GURL& url, const std::string& hash) {
     downloader_ = base::MakeRefCounted<DeliveryOptimizationDownloader>(
-        std::move(successor), prod_id_);
+        nullptr, kIntegrationTestProdId);
     result_.reset();
-    // Overrides `TaskEnvironment`'s default RunLoop timeout of
-    // `action_timeout()`, so that `timeout` below fires first.
-    base::test::ScopedRunLoopTimeout run_loop_timeout(
-        FROM_HERE, TestTimeouts::action_max_timeout() + base::Seconds(5));
     base::RunLoop run_loop;
     quit_closure_ = run_loop.QuitClosure();
     downloader_->StartDownloadFromUrl(
@@ -586,9 +297,6 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
                   }));
     run_loop.Run();
     weak_factory_.InvalidateWeakPtrs();
-    if (!result_) {
-      return {.error = std::to_underlying(CrxDownloaderError::GENERIC_ERROR)};
-    }
     return *result_;
   }
 
@@ -603,14 +311,14 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
     return requests_;
   }
 
-  // Returns the number of download directories of this test instance which
+  // Returns the number of download directories of this test fixture which
   // currently exist, which should be zero after a failed download.
-  size_t CountDownloadDirectories() const {
+  static int CountDownloadDirectories() {
     base::FilePath dir;
     CHECK(base::GetSecureTempDirectory(&dir));
-    size_t count = 0;
+    int count = 0;
     base::FileEnumerator e(dir, false, base::FileEnumerator::DIRECTORIES,
-                           DownloadDirMatcher());
+                           kIntegrationTestDirMatcher);
     for (base::FilePath p = e.Next(); !p.empty(); p = e.Next()) {
       ++count;
     }
@@ -618,89 +326,16 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
   }
 
  private:
-  static constexpr char kProdIdPrefix[] =
-      "DeliveryOptimizationDownloaderIntegrationTest_";
+  static constexpr char kIntegrationTestProdId[] =
+      "DeliveryOptimizationDownloaderIntegrationTest";
+  static constexpr base::FilePath::CharType kIntegrationTestDirMatcher[] =
+      FILE_PATH_LITERAL(
+          "DeliveryOptimizationDownloaderIntegrationTest_chrome_DO_*");
   static constexpr char kTestDownloadFilenameAscii[] = "test_file.txt";
-
-  base::FilePath::StringType DownloadDirMatcher() const {
-    return base::StrCat(
-        {base::UTF8ToWide(prod_id_), FILE_PATH_LITERAL("_chrome_DO_*")});
-  }
-
-  static void CleanupDownloadDirectories(
-      const base::FilePath::StringType& matcher) {
-    base::FilePath dir;
-    if (base::GetSecureTempDirectory(&dir)) {
-      CleanupDirectoriesOlderThan(dir, matcher, base::Seconds(0));
-    }
-  }
 
   void OnDownloadComplete(const CrxDownloader::Result& result) {
     result_ = result;
     std::move(quit_closure_).Run();
-  }
-
-  // Called on the IO thread of the test server for every request, before the
-  // file handler. Returns the canned response for the url from `ServeCanned()`,
-  // or nullptr to let the file handler serve the request.
-  std::unique_ptr<net::test_server::HttpResponse> HandleCannedRequest(
-      const net::test_server::HttpRequest& request) const {
-    std::optional<CannedResponse> canned;
-    {
-      base::AutoLock lock(requests_lock_);
-      if (request.relative_url == served_path_) {
-        canned = canned_response_;
-      }
-    }
-    if (!canned) {
-      return nullptr;
-    }
-    switch (*canned) {
-      case CannedResponse::kForbidden: {
-        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-        response->set_code(net::HTTP_FORBIDDEN);
-        return response;
-      }
-      case CannedResponse::kRangeNotSatisfiable: {
-        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-        response->set_code(net::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
-        response->AddCustomHeader("Content-Range", "bytes */100000");
-        return response;
-      }
-      case CannedResponse::kTooManyRequests: {
-        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-        response->set_code(net::HTTP_TOO_MANY_REQUESTS);
-        return response;
-      }
-      case CannedResponse::kInternalServerError: {
-        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-        response->set_code(net::HTTP_INTERNAL_SERVER_ERROR);
-        return response;
-      }
-      case CannedResponse::kServiceUnavailableNoContentLength:
-        return std::make_unique<net::test_server::RawHttpResponse>(
-            /*headers=*/"",
-            base::StrCat({"HTTP/1.1 503 Service Unavailable\r\n"
-                          "Content-Type: text/plain\r\n"
-                          "Connection: close\r\n\r\n",
-                          request.method == net::test_server::METHOD_HEAD
-                              ? std::string()
-                              : "Service Unavailable"}));
-      case CannedResponse::kNoContentLength:
-        // A body delimited by closing the connection, as a proxy which
-        // rewrites responses may produce. DO can't size the download from it.
-        // The full CRLF-terminated response goes in `contents` so headers end
-        // with `\r\n\r\n`, and the body is omitted for HEAD requests.
-        return std::make_unique<net::test_server::RawHttpResponse>(
-            /*headers=*/"",
-            base::StrCat({"HTTP/1.1 200 OK\r\n"
-                          "Content-Type: application/octet-stream\r\n"
-                          "Connection: close\r\n\r\n",
-                          request.method == net::test_server::METHOD_HEAD
-                              ? std::string()
-                              : NoContentLengthBody()}));
-    }
-    NOTREACHED();
   }
 
   // Called on the IO thread of the test server for every request.
@@ -719,29 +354,14 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
 
   // Declared first so that it is destroyed last, as required by the class.
   logging::ScopedVmoduleSwitches vmodule_switches_;
-  // Unique per test instance, so that `CountDownloadDirectories()` and the
-  // cleanup in `TearDown()` only see this instance's directories.
-  const std::string prod_id_ = base::StrCat(
-      {kProdIdPrefix, base::UnguessableToken::Create().ToString()});
-  // Declared before `task_environment_` so that they are destroyed after all
-  // `base::ThreadPool` COM tasks finish: late download directories are removed,
-  // then the cross-process mutex is released. `post_teardown_cleanup_` uses
-  // `prod_id_`, which must be declared above it.
-  ScopedDoTestLock do_test_lock_;
-  base::ScopedClosureRunner post_teardown_cleanup_{
-      base::BindOnce(&DeliveryOptimizationDownloaderIntegrationTest::
-                         CleanupDownloadDirectories,
-                     DownloadDirMatcher())};
   base::test::TaskEnvironment task_environment_;
   base::ScopedTempDir served_dir_;
 
-  // The state below is accessed by `MonitorRequest()` and
-  // `HandleCannedRequest()` on the IO thread of the test server, so it is
-  // declared before the server and its handle, which stops the IO thread when
-  // destroyed, and guarded by a lock.
+  // The state below is accessed by |MonitorRequest| on the IO thread of the
+  // test server, so it is declared before the server and its handle, which
+  // stops the IO thread when destroyed, and guarded by a lock.
   mutable base::Lock requests_lock_;
   std::string served_path_ GUARDED_BY(requests_lock_);
-  std::optional<CannedResponse> canned_response_ GUARDED_BY(requests_lock_);
   std::vector<std::string> requests_ GUARDED_BY(requests_lock_);
   net::test_server::EmbeddedTestServer test_server_;
   net::test_server::EmbeddedTestServerHandle test_server_handle_;
@@ -762,10 +382,10 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DownloadsFile) {
       Download(url, base::HexEncode(crypto::hash::Sha256(content)));
 
   EXPECT_EQ(result.error, 0)
-      << absl::StrFormat("error: 0x%x, requests: ", result.error)
-      << base::JoinString(requests(), ", ");
+      << "error: 0x" << std::hex << result.error
+      << ", requests: " << base::JoinString(requests(), ", ");
   EXPECT_EQ(result.extra_code1, 0)
-      << absl::StrFormat("extra_code1: 0x%x", result.extra_code1);
+      << "extra_code1: 0x" << std::hex << result.extra_code1;
   ASSERT_FALSE(result.response.empty());
   std::string downloaded;
   ASSERT_TRUE(base::ReadFileToString(result.response, &downloaded));
@@ -788,14 +408,11 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DownloadsFile) {
   EXPECT_EQ(metrics[0].total_bytes,
             base::checked_cast<int64_t>(content.size()));
 
-  // Matches `FinalDownloadState::kFinalized` in
-  // `delivery_optimization_downloader_win.cc`.
-  static constexpr int kFinalDownloadStateFinalized = 4;
   histograms.ExpectUniqueSample(
       "UpdateClient.DeliveryOptimization.ManagerCreateResult", S_OK, 1);
+  // 4 is FinalDownloadState::kFinalized.
   histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStateFinalized, 1);
+      "UpdateClient.DeliveryOptimization.FinalDownloadState", 4, 1);
 
   // The file is handed over to the caller, who owns it from now on.
   EXPECT_TRUE(base::DeleteFile(result.response));
@@ -811,204 +428,10 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, RejectsBadHash) {
       Download(url, base::HexEncode(crypto::hash::Sha256("other")));
 
   EXPECT_EQ(result.error, std::to_underlying(CrxDownloaderError::BAD_HASH))
-      << absl::StrFormat("error: 0x%x, extra_code1: 0x%x", result.error,
-                         result.extra_code1);
+      << "error: 0x" << std::hex << result.error << ", extra_code1: 0x"
+      << result.extra_code1;
   EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-}
-
-// A 4xx response must end the DO attempt right away, instead of waiting for
-// the stuck timeout, and leave the url unhandled so the successor tries it.
-// `Download()` fails the test if the attempt outlasts the action timeout,
-// which is far shorter than the stuck timeout.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest, FailsFastOnForbidden) {
-  base::HistogramTester histograms;
-  const GURL url = ServeCanned(CannedResponse::kForbidden);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor);
-
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 2u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_TRUE(HasHttpStatus(metrics[0], 403, requests()));
-  EXPECT_EQ(successor->urls(), std::vector<GURL>{url});
-  EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.ManagerCreateResult", S_OK, 1);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
-}
-
-// Same as above for a 416, which the server returns for every request.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest,
-       FailsFastOnRangeNotSatisfiable) {
-  base::HistogramTester histograms;
-  const GURL url = ServeCanned(CannedResponse::kRangeNotSatisfiable);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor);
-
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 2u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_TRUE(HasHttpStatus(metrics[0], 416, requests()));
-  EXPECT_EQ(successor->urls(), std::vector<GURL>{url});
-  EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
-}
-
-// A 429 response must fail fast and mark the url as handled so the successor
-// does not retry it. Because `winerror.h` has no `HTTP_E_STATUS_*` constant
-// for 429, DO exposes the status only via `DODownloadProperty_HttpStatusCode`,
-// which was added in Windows 11 24H2.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest,
-       FailsFastOnTooManyRequests) {
-  if (base::win::GetVersion() < base::win::Version::WIN11_24H2) {
-    GTEST_SKIP()
-        << "DODownloadProperty_HttpStatusCode requires Windows 11 24H2+";
-  }
-  base::HistogramTester histograms;
-  const GURL url = ServeCanned(CannedResponse::kTooManyRequests);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor);
-  EXPECT_FALSE(requests().empty());
-
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 1u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_TRUE(HasHttpStatus(metrics[0], 429, requests()) ||
-              metrics[0].error == HTTP_E_STATUS_UNEXPECTED ||
-              metrics[0].extra_code1 == HTTP_E_STATUS_UNEXPECTED ||
-              metrics[0].error == HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR ||
-              metrics[0].extra_code1 == HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR)
-      << absl::StrFormat("error: 0x%x, extra_code1: 0x%x", metrics[0].error,
-                         metrics[0].extra_code1);
-  EXPECT_TRUE(successor->urls().empty());
-  EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
-}
-
-// Unlike most 4xx, a 5xx response marks the url as handled, so that the
-// successor does not retry it either.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest, FailsFastOnServerError) {
-  base::HistogramTester histograms;
-  const GURL url = ServeCanned(CannedResponse::kInternalServerError);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor);
-
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 1u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_TRUE(HasHttpStatus(metrics[0], 500, requests()));
-  EXPECT_TRUE(successor->urls().empty());
-  EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
-}
-
-// A 5xx response without a Content-Length header must still be recognized as a
-// server error (via `DODownloadProperty_HttpStatusCode`) and mark the url as
-// handled, even if DO reports `WININET_E_HEADER_NOT_FOUND`.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest,
-       FailsFastOnServerErrorWithoutContentLength) {
-  base::HistogramTester histograms;
-  const GURL url =
-      ServeCanned(CannedResponse::kServiceUnavailableNoContentLength);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor);
-  EXPECT_FALSE(requests().empty());
-
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 1u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_TRUE(successor->urls().empty())
-      << absl::StrFormat("error: 0x%x, extra_code1: 0x%x", metrics[0].error,
-                         metrics[0].extra_code1);
-  EXPECT_TRUE(result.response.empty());
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
-}
-
-// A response without a Content-Length, as produced by some proxies, can't be
-// sized by DO. Whether DO manages to download it or gives up, it must not take
-// longer than the action timeout to do so, and a failure must leave nothing
-// behind. Assumes DO pauses with one of the non-retryable codes in
-// `IsNonRetryablePausedError()`, or succeeds.
-TEST_F(DeliveryOptimizationDownloaderIntegrationTest,
-       DoesNotHangOnMissingContentLength) {
-  base::HistogramTester histograms;
-  const std::string content = NoContentLengthBody();
-  const GURL url = ServeCanned(CannedResponse::kNoContentLength);
-  auto successor = base::MakeRefCounted<RecordingDownloader>();
-
-  const CrxDownloader::Result result =
-      Download(url, base::HexEncode(crypto::hash::Sha256(content)), successor);
-  EXPECT_FALSE(requests().empty());
-
-  if (result.error == 0) {
-    std::string downloaded;
-    ASSERT_TRUE(base::ReadFileToString(result.response, &downloaded));
-    EXPECT_EQ(downloaded, content);
-    EXPECT_TRUE(base::DeleteFile(result.response));
-    return;
-  }
-  const std::vector<CrxDownloader::DownloadMetrics> metrics =
-      download_metrics();
-  ASSERT_EQ(metrics.size(), 2u);
-  EXPECT_EQ(metrics[0].downloader,
-            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
-  EXPECT_NE(metrics[0].error, 0);
-  EXPECT_EQ(DeliveryOptimizationDownloader::GetHttpStatusFromHresult(
-                metrics[0].error),
-            0);
-  EXPECT_EQ(DeliveryOptimizationDownloader::GetHttpStatusFromHresult(
-                metrics[0].extra_code1),
-            0);
-  EXPECT_EQ(successor->urls(), std::vector<GURL>{url});
-  EXPECT_TRUE(result.response.empty())
-      << absl::StrFormat("error: 0x%x, extra_code1: 0x%x", metrics[0].error,
-                         metrics[0].extra_code1);
-  EXPECT_EQ(CountDownloadDirectories(), 0u);
-  histograms.ExpectUniqueSample(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState",
-      kFinalDownloadStatePaused, 1);
+  EXPECT_EQ(CountDownloadDirectories(), 0);
 }
 
 }  // namespace update_client

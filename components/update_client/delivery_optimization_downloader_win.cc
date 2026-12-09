@@ -102,13 +102,8 @@
 //
 // In addition to how DO is managing the life time of the download, there are a
 // couple of special cases defined by the DeliveryOptimizationDownloader.
-// First, after a 5xx or 429 response the downloader ends the download without
-// retrying it, to avoid overloading the servers, and does not hand the url to
-// the successor. After another 4xx response (except 408, which stays on the
-// resume path), or a response DO cannot size or transfer (for example, one
-// without Content-Length or Range support), it also ends the download, since
-// repeating the request can't change the outcome, but hands the url to the
-// successor, whose request may succeed.
+// First, if the download encounters any of the 5xx HTTP responses, the
+// download is not retried, in order to avoid DDOS-ing the servers.
 // Second, there is a simple mechanism to detect stuck downloads, and allow the
 // rest of the code to move on to trying other urls or trying other components.
 // Third, if DO is not available on the host (the COM class is not registered,
@@ -163,24 +158,14 @@ constexpr base::FilePath::CharType kDownloadDirectoryPrefix[] =
 constexpr base::FilePath::CharType kDownloadDirectoryPrefixMatcher[] =
     FILE_PATH_LITERAL("_chrome_DO_*");
 
-// Returns the HTTP status encoded in `error`, else in `extended_error`, else
-// in `download`'s `DODownloadProperty_HttpStatusCode` if either error is
-// HTTP-related, or 0 if none has one. `download` may be null.
+// Returns the HTTP status code of the download, if DO exposes it. Falls back
+// to decoding the download errors otherwise, looking at both the error and the
+// extended error, since DO may report a DO_E_* code in the former and the
+// underlying HTTP_E_STATUS_* code in the latter.
 int GetDownloadHttpStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
                           HRESULT error,
                           HRESULT extended_error) {
-  if (const int http_status =
-          DeliveryOptimizationDownloader::GetHttpStatusFromHresult(error)) {
-    return http_status;
-  }
-  if (const int http_status =
-          DeliveryOptimizationDownloader::GetHttpStatusFromHresult(
-              extended_error)) {
-    return http_status;
-  }
-  if (download &&
-      (DeliveryOptimizationDownloader::IsHttpRelatedError(error) ||
-       DeliveryOptimizationDownloader::IsHttpRelatedError(extended_error))) {
+  if (download) {
     base::win::ScopedVariant status;
     if (SUCCEEDED(download->GetProperty(DODownloadProperty_HttpStatusCode,
                                         status.Receive())) &&
@@ -188,7 +173,11 @@ int GetDownloadHttpStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
       return static_cast<int>(V_UI4(status.ptr()));
     }
   }
-  return 0;
+  const int http_status =
+      DeliveryOptimizationDownloader::GetHttpStatusFromHresult(error);
+  return http_status ? http_status
+                     : DeliveryOptimizationDownloader::GetHttpStatusFromHresult(
+                           extended_error);
 }
 
 HRESULT SetDownloadProperty(const Microsoft::WRL::ComPtr<IDODownload>& download,
@@ -499,14 +488,6 @@ void CheckIsMta() {
            base::win::ComApartmentType::MTA);
 }
 
-// Holds the COM proxies of a destroyed `DeliveryOptimizationDownloader` until
-// they are released on its `com_task_runner_`.
-struct ComObjects {
-  Microsoft::WRL::ComPtr<IDOManager> do_manager;
-  // Declared after `do_manager` so that it is released first.
-  Microsoft::WRL::ComPtr<IDODownload> download;
-};
-
 }  // namespace
 
 DeliveryOptimizationDownloader::DeliveryOptimizationDownloader(
@@ -521,17 +502,6 @@ DeliveryOptimizationDownloader::DeliveryOptimizationDownloader(
 
 DeliveryOptimizationDownloader::~DeliveryOptimizationDownloader() {
   DETACH_FROM_SEQUENCE(com_sequence_checker_);
-  if (download_ || do_manager_) {
-    // `download_` and `do_manager_` are MTA COM proxies bound to
-    // `com_task_runner_`. Delete them on that sequence (or intentionally leak
-    // them via `DeleteSoon()` if the thread pool has already shut down) rather
-    // than calling `IUnknown::Release()` on a non-MTA thread or after COM
-    // teardown.
-    auto com_objects = std::make_unique<ComObjects>();
-    com_objects->do_manager = std::move(do_manager_);
-    com_objects->download = std::move(download_);
-    com_task_runner_->DeleteSoon(FROM_HERE, std::move(com_objects));
-  }
 }
 
 // static
@@ -578,76 +548,6 @@ void DeliveryOptimizationDownloader::GetDownloadByteCount(
   if (status.BytesTotal != 0 && status.BytesTotal <= kMaxNumBytes) {
     *total_bytes = status.BytesTotal;
   }
-}
-
-// static
-bool DeliveryOptimizationDownloader::IsHttpRelatedError(HRESULT error) {
-  if (FAILED(error) && HRESULT_FACILITY(error) == FACILITY_HTTP) {
-    return true;
-  }
-  switch (error) {
-    case WININET_E_HEADER_NOT_FOUND:
-    case DO_E_HTTP_BLOCKSIZE_MISMATCH:
-    case DO_E_INSUFFICIENT_RANGE_SUPPORT:
-    case DO_E_FILE_SIZE_UNKNOWN_HTTP_200:
-    case DO_E_FILE_SIZE_UNKNOWN_HTTP_206:
-    case DO_E_FILE_SIZE_UNKNOWN_HTTP_2XX:
-    case DO_E_UNEXPECTED_HTTP_STATUS_2XX:
-      return true;
-    default:
-      return false;
-  }
-}
-
-// static
-bool DeliveryOptimizationDownloader::IsNonRetryablePausedError(
-    HRESULT error,
-    HRESULT extended_error,
-    int http_status) {
-  if (SUCCEEDED(error) && SUCCEEDED(extended_error)) {
-    return false;
-  }
-  // 408 is resumed like a transient error.
-  static constexpr int kHttpStatusRequestTimeout = 408;
-  if (http_status == kHttpStatusRequestTimeout) {
-    return false;
-  }
-  if (IsHttpServerError(http_status) || IsHttpClientError(http_status)) {
-    return true;
-  }
-  auto is_non_retryable_hresult = [](HRESULT hr) {
-    switch (hr) {
-      // Older Windows DO builds lack `DODownloadProperty_HttpStatusCode`, so
-      // unmapped 5xx codes arrive as `HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR`
-      // with `http_status` == 0.
-      case HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR:
-      case WININET_E_HEADER_NOT_FOUND:
-      case DO_E_FILE_SIZE_UNKNOWN_HTTP_200:
-      case DO_E_FILE_SIZE_UNKNOWN_HTTP_206:
-      case DO_E_FILE_SIZE_UNKNOWN_HTTP_2XX:
-      // DO classifies this as transient (e.g. 204), but failing fast lets the
-      // successor try the url instead of waiting for the stuck timeout.
-      case DO_E_UNEXPECTED_HTTP_STATUS_2XX:
-      case DO_E_INSUFFICIENT_RANGE_SUPPORT:
-        return true;
-      default:
-        return false;
-    }
-  };
-  return is_non_retryable_hresult(error) ||
-         is_non_retryable_hresult(extended_error);
-}
-
-// static
-bool DeliveryOptimizationDownloader::IsDownloadHandled(HRESULT error,
-                                                       HRESULT extended_error,
-                                                       int http_status) {
-  // 429 marks the url as handled, like a 5xx.
-  static constexpr int kHttpStatusTooManyRequests = 429;
-  return SUCCEEDED(error) || IsHttpServerError(http_status) ||
-         http_status == kHttpStatusTooManyRequests ||
-         error == HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR ||
-         extended_error == HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR;
 }
 
 void DeliveryOptimizationDownloader::StartTimer() {
@@ -801,14 +701,13 @@ void DeliveryOptimizationDownloader::EndDownload(
   const HRESULT extended_error =
       last_status_ ? last_status_->ExtendedError : S_OK;
 
-  // Consider the url handled if it has been downloaded, or if the server failed
-  // or rate-limited the request (5xx or 429), so that no other downloader adds
-  // to its load.
+  // Consider the url handled if it has been successfully downloaded or a
+  // 5xx has been received.
   if (FAILED(error) && !http_status) {
     http_status = GetDownloadHttpStatus(download_, error, extended_error);
   }
   const bool is_handled =
-      IsDownloadHandled(error, extended_error, http_status.value_or(0));
+      SUCCEEDED(error) || IsHttpServerError(http_status.value_or(0));
 
   RecordFinalDownloadState(download_ != nullptr, last_status_);
 
@@ -909,14 +808,15 @@ bool DeliveryOptimizationDownloader::OnStatePaused(
   CheckIsMta();
 
   const HRESULT error = GetDownloadError(status);
-  const int http_status =
-      GetDownloadHttpStatus(download_, status.Error, status.ExtendedError);
-  // `EndDownload()` lets the successors try the url unless the response was
-  // a 5xx or 429.
-  if (IsNonRetryablePausedError(status.Error, status.ExtendedError,
-                                http_status)) {
-    EndDownload(error, http_status);
-    return true;
+
+  // Don't retry at all if the transient error was a 5xx.
+  if (FAILED(error)) {
+    const int http_status =
+        GetDownloadHttpStatus(download_, status.Error, status.ExtendedError);
+    if (IsHttpServerError(http_status)) {
+      EndDownload(error, http_status);
+      return true;
+    }
   }
 
   if (IsStuck()) {
@@ -1018,18 +918,17 @@ HRESULT DeliveryOptimizationDownloader::QueueDownload(
           // The download is making progress or only needs to be finalized.
           // Leave it alone.
           break;
-        case DODownloadState_Paused: {
-          // Don't force a retry of a download paused on a non-retryable error.
-          // `OnStatePaused()` ends the download without retrying it, consistent
-          // with downloads that encounter the error while being polled.
-          const int http_status = GetDownloadHttpStatus(
-              local_download, status.Error, status.ExtendedError);
-          if (!IsNonRetryablePausedError(status.Error, status.ExtendedError,
-                                         http_status)) {
+        case DODownloadState_Paused:
+          // Don't force a retry of a download paused after a 5xx response.
+          // |OnStatePaused| ends the download without retrying it, consistent
+          // with the handling of downloads which fail with a 5xx while being
+          // polled. Otherwise, resume the download with no change to the
+          // requested ranges.
+          if (!IsHttpServerError(GetDownloadHttpStatus(
+                  local_download, status.Error, status.ExtendedError))) {
             hr = local_download->Start(nullptr);
           }
           break;
-        }
         default:
           hr = local_download->Start(nullptr);
           break;

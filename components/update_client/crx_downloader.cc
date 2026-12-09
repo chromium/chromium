@@ -244,10 +244,10 @@ void CrxDownloader::HandleDownloadError(
     return;
   }
 
-  // If an error has occurred, try the next url if there is any,
+  // If an error has occured, try the next url if there is any,
   // or try the successor in the chain if there is any successor.
-  // If this downloader has received a 5xx or 429 error for the current url,
-  // as indicated by the `is_handled` flag, remove that url from the list of
+  // If this downloader has received a 5xx error for the current url,
+  // as indicated by the |is_handled| flag, remove that url from the list of
   // urls so the url is never tried again down the chain.
   if (is_handled) {
     current_url_ = urls_.erase(current_url_);

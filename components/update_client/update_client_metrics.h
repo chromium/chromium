@@ -22,8 +22,8 @@ void RecordCupValidationTime(base::TimeDelta time);
 
 // Records the outcome of a single download attempt made by one of the
 // downloaders in the CrxDownloader chain, keyed by the downloader which made
-// the attempt: the result, the download time if it succeeded, and the failure
-// time if it failed, plus the error for the Windows background downloaders.
+// the attempt: the result, the error if the attempt failed, and the download
+// time if it succeeded.
 void RecordCrxDownloadAttempt(const CrxDownloader::DownloadMetrics& metrics);
 
 // Records which downloader in the CrxDownloader chain produced the file, or

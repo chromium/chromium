@@ -72,10 +72,6 @@ void RecordCrxDownloadAttempt(const CrxDownloader::DownloadMetrics& metrics) {
                                 base::Milliseconds(metrics.download_time_ms));
     return;
   }
-  // The time a failed attempt took is the delay it added before the next url
-  // or the next downloader in the chain could be tried.
-  base::UmaHistogramLongTimes(base::StrCat({prefix, ".FailureTime"}),
-                              base::Milliseconds(metrics.download_time_ms));
   // The error codes of the Windows background downloaders are HRESULTs (along
   // with `CrxDownloaderError::BAD_HASH` when hash verification fails after a
   // successful transfer, and custom `FACILITY_ITF` HRESULTs such as

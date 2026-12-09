@@ -39,9 +39,6 @@ using InstallerAttribute = std::pair<std::string, std::string>;
 // Returns true if the |status_code| represents a server error 5xx.
 bool IsHttpServerError(int status_code);
 
-// Returns true if the `status_code` represents a client error 4xx.
-bool IsHttpClientError(int status_code);
-
 // Returns the milliseconds elapsed since `start`, rounded down, or 0 if `start`
 // is later than now.
 uint64_t ElapsedMillisecondsSince(base::TimeTicks start);
