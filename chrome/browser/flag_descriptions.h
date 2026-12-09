@@ -6253,6 +6253,13 @@ inline constexpr char kMakeIdentityManagerSourceOfAccountsPart2Description[] =
     "opposed to AccountManagerFacade. This flag is used for changes merged "
     "after M150.";
 
+inline constexpr char kMakeIdentityManagerSourceOfAccountsPart3Name[] =
+    "Make IdentityManager source of accounts part 3";
+inline constexpr char kMakeIdentityManagerSourceOfAccountsPart3Description[] =
+    "Make IdentityManager the source of accounts for parental controls checks "
+    "in Chrome on Android, as opposed to AccountManagerFacade. Requires "
+    "#make-identity-manager-source-of-accounts-part2.";
+
 inline constexpr char kMediaCodecBlockModelName[] = "MediaCodec Block Model";
 inline constexpr char kMediaCodecBlockModelDescription[] =
     "Enables Block Model for MediaCodec on Android.";

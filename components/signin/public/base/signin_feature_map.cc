@@ -37,6 +37,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &switches::kSyncEnableBookmarksInTransportMode,
     &switches::kMakeIdentityManagerSourceOfAccounts,
     &switches::kMakeIdentityManagerSourceOfAccountsPart2,
+    &switches::kMakeIdentityManagerSourceOfAccountsPart3,
     &switches::kMigrateAccountManagerDelegate,
     &switches::kFullscreenSigninMediatorStateMachine,
     &switches::kFullscreenSignInPromoUseDate,

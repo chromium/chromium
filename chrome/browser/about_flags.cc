@@ -10879,6 +10879,12 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kMakeIdentityManagerSourceOfAccountsPart2Description,
      kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kMakeIdentityManagerSourceOfAccountsPart2)},
+
+    {"make-identity-manager-source-of-accounts-part3",
+     flag_descriptions::kMakeIdentityManagerSourceOfAccountsPart3Name,
+     flag_descriptions::kMakeIdentityManagerSourceOfAccountsPart3Description,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(switches::kMakeIdentityManagerSourceOfAccountsPart3)},
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)

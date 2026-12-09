@@ -13626,6 +13626,22 @@
             ]
         }
     ],
+    "MakeIdentityManagerSourceOfAccountsAndroidPart3": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "MakeIdentityManagerSourceOfAccountsPart3"
+                    ]
+                }
+            ]
+        }
+    ],
     "MediaCodecBlockModelOutput": [
         {
             "platforms": [

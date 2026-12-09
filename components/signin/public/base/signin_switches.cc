@@ -782,6 +782,14 @@ BASE_FEATURE(kMakeIdentityManagerSourceOfAccountsPart2,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
+// When enabled, IdentityManager is used as source of accounts instead of
+// AccountManagerFacade for parental controls checks. Should only be enabled
+// together with kMakeIdentityManagerSourceOfAccountsPart2.
+BASE_FEATURE(kMakeIdentityManagerSourceOfAccountsPart3,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
 // When enabled a new library is used to fetch accounts via
 // AccountManagerAccountManagerDelegate
 BASE_FEATURE(kMigrateAccountManagerDelegate, base::FEATURE_DISABLED_BY_DEFAULT);

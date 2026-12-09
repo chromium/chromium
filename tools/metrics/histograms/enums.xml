@@ -7911,6 +7911,8 @@ from previous Chrome versions.
   <int value="-2093968325" label="FedCmAutoSelectedFlag:disabled"/>
   <int value="-2093047873"
       label="AbusiveOriginNotificationPermissionRevocation:enabled"/>
+  <int value="-2092841790"
+      label="MakeIdentityManagerSourceOfAccountsPart3:enabled"/>
   <int value="-2092633457" label="FasterSetCookie:disabled"/>
   <int value="-2092067251" label="NativeFilesystemAPI:disabled"/>
   <int value="-2091414992" label="DlcSettingsUi:disabled"/>
@@ -19356,6 +19358,8 @@ from previous Chrome versions.
   <int value="1265457230" label="MultiZoneRgbKeyboard:disabled"/>
   <int value="1265587614" label="AppDiscoveryForOobe:disabled"/>
   <int value="1265666387" label="DesktopPWAsAppIconShortcutsMenu:disabled"/>
+  <int value="1265897588"
+      label="MakeIdentityManagerSourceOfAccountsPart3:disabled"/>
   <int value="1266156008" label="IdentityDisc:disabled"/>
   <int value="1266525177"
       label="AutofillUpstreamUseGooglePayOnAndroidBranding:disabled"/>

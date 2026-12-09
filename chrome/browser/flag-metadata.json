@@ -6872,6 +6872,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "make-identity-manager-source-of-accounts-part3",
+    "owners": ["lbarczynski@google.com", "chrome-signin-mobile-team@google.com"],
+    "expiry_milestone": 165
+  },
+  {
     "name": "managed-configuration-recover-from-failed-fetches",
     "owners": [ "simonha@google.com", "//chrome/browser/device_api/OWNERS" ],
     "expiry_milestone": 165
