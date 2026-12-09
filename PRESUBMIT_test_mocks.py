@@ -90,6 +90,8 @@ class MockInputApi(object):
         self.ast = ast
         self.basename = os.path.basename
         self.canned_checks = MockCannedChecks()
+        self.cpu_count = 2
+        self.environ = {}
         self.fnmatch = fnmatch
         self.json = json
         self.re = re

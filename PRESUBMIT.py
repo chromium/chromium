@@ -3304,6 +3304,88 @@ def CheckAyeAye(input_api, output_api):
     return input_api.canned_checks.CheckAyeAye(input_api, output_api)
 
 
+_SKIP_FULL_CHECKDEPS_ENV = 'PRESUBMIT_SKIP_FULL_CHECKDEPS'
+
+
+def _ShouldRunFullCheckdepsOnUpload(input_api):
+    """Returns True if full-repository checkdeps.py runs for this presubmit."""
+    if not input_api.platform.startswith('linux') or input_api.is_committing:
+        return False
+    # On single-CPU hosts, checkdeps.py runs single-threaded (~25s); keep
+    # using incremental CheckUnwantedDependencies instead.
+    if input_api.cpu_count <= 1:
+        return False
+    if input_api.environ.get(_SKIP_FULL_CHECKDEPS_ENV, '').lower() not in (
+        '',
+        '0',
+        'false',
+    ):
+        return False
+    root = input_api.os_path.normpath(input_api.PresubmitLocalPath())
+    # Sub-repositories (e.g. clank) are separate git checkouts that
+    # buildtools/checkdeps/checkdeps.py does not traverse without
+    # --extra-repos; keep using CheckUnwantedDependencies for them.
+    if root != input_api.os_path.normpath(input_api.change.RepositoryRoot()):
+        return False
+    # builddeps.py disables git-based parallel checking under Cog and in
+    # non-git checkouts, falling back to slow single-threaded directory walks.
+    if root.replace('\\', '/').startswith(
+        '/google/cog/cloud'
+    ) or not input_api.os_path.exists(input_api.os_path.join(root, '.git')):
+        return False
+    for f in input_api.AffectedFiles(include_deletes=True):
+        local_path = f.LocalPath()
+        if input_api.os_path.basename(local_path) == 'DEPS':
+            return True
+        if f.Action() != 'D' and (
+            _IsCPlusPlusFile(input_api, local_path)
+            or _IsProtoFile(input_api, local_path)
+        ):
+            return True
+    return False
+
+
+def CheckFullCheckdepsOnUpload(input_api, output_api):
+    """Runs full-repository checkdeps.py on Linux uploads.
+
+    Catches violations introduced by DEPS edits or deletions, uncommented
+    includes, and moved files that CheckUnwantedDependencies' added-lines check
+    misses. Placed near the top of the file so it runs concurrently with alint
+    and the in-process checks.
+    """
+    if not _ShouldRunFullCheckdepsOnUpload(input_api):
+        return []
+
+    root = input_api.PresubmitLocalPath()
+    checkdeps_tool = input_api.os_path.join(
+        root, 'buildtools', 'checkdeps', 'checkdeps.py'
+    )
+    cmd = [input_api.python3_executable, checkdeps_tool, '--root', root]
+
+    def parse_output(returncode, output):
+        if returncode == 0:
+            return None
+        return [
+            output_api.PresubmitError(
+                'checkdeps.py failed. Full checkdeps now runs by default on '
+                'Linux uploads; to opt out and fall back to incremental '
+                f'checking, set {_SKIP_FULL_CHECKDEPS_ENV}=1:',
+                long_text=output.strip(),
+            )
+        ]
+
+    return input_api.RunTests(
+        [
+            input_api.Command(
+                name='checkdeps',
+                cmd=cmd,
+                kwargs={'cwd': root},
+                output_parser=parse_output,
+            )
+        ]
+    )
+
+
 def CheckCommonCommands(input_api, output_api):
     """Common checks for both upload and commit that use input_api.Command()."""
     commands = []
@@ -4453,6 +4535,11 @@ def CheckUnwantedDependencies(input_api, output_api):
     """Runs checkdeps on #include and import statements added in this
     change. Breaking - rules is an error, breaking ! rules is a
     warning.
+
+    On Linux uploads, CheckFullCheckdepsOnUpload runs full-repository
+    checkdeps.py for C++ and Proto, so C++/Proto DISALLOW errors are skipped
+    here to avoid duplicates; ! (TEMP_ALLOW) warnings and Java imports (which
+    full checkdeps.py does not check) are still checked here.
     """
     # Gating regexes for directive detection. Note that block comments
     # preceding a directive on the same line (e.g. /* comment */ #include)
@@ -4514,6 +4601,7 @@ def CheckUnwantedDependencies(input_api, output_api):
     warning_descriptions = []
     error_subjects = set()
     warning_subjects = set()
+    skip_cpp_proto_errors = _ShouldRunFullCheckdepsOnUpload(input_api)
 
     if added_includes:
         for (
@@ -4526,8 +4614,9 @@ def CheckUnwantedDependencies(input_api, output_api):
             )
             description_with_path = '%s\n    %s' % (path, rule_description)
             if rule_type == Rule.DISALLOW:
-                error_descriptions.append(description_with_path)
-                error_subjects.add('#includes')
+                if not skip_cpp_proto_errors:
+                    error_descriptions.append(description_with_path)
+                    error_subjects.add('#includes')
             else:
                 warning_descriptions.append(description_with_path)
                 warning_subjects.add('#includes')
@@ -4543,8 +4632,9 @@ def CheckUnwantedDependencies(input_api, output_api):
             )
             description_with_path = '%s\n    %s' % (path, rule_description)
             if rule_type == Rule.DISALLOW:
-                error_descriptions.append(description_with_path)
-                error_subjects.add('imports')
+                if not skip_cpp_proto_errors:
+                    error_descriptions.append(description_with_path)
+                    error_subjects.add('imports')
             else:
                 warning_descriptions.append(description_with_path)
                 warning_subjects.add('imports')
