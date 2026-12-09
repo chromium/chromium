@@ -7,7 +7,19 @@ import {DrivePickerErrorReason as DrivePickerErrorReasonMojo, HostCapability as 
 import type {WebClientHandlerRemote, WebClientInitialState} from '//webui-test/glic/glic.mojom-webui.js';
 import {DrivePickerErrorReason, ExecuteToolErrorReason} from '//webui-test/glic/glic_api/glic_api.js';
 import type {PageMetadata} from '//webui-test/glic/glic_api/glic_api.js';
-import {driveFileSelectionToClient, drivePickerOptionsFromClient, drivePickerResultToClient, numberToClient} from '//webui-test/glic/glic_api_impl/conversions.js';
+import {                         //
+  bigIntFromClient,              //
+  byteArrayFromClient,           //
+  byteArrayToClient,             //
+  byteStreamToClient,            //
+  byteStringFromClient,          //
+  byteStringToClient,            //
+  driveFileSelectionToClient,    //
+  drivePickerOptionsFromClient,  //
+  drivePickerResultToClient,     //
+  numberToClient,                //
+  originToClientOpaqueAsNull,    //
+} from '//webui-test/glic/glic_api_impl/conversions.js';
 import {GlicBrowserHostImpl, GlicClientStorageImpl, PageMetadataObservableSet} from '//webui-test/glic/glic_api_impl/glic_api_client.js';
 import type {ClientStorageHandler, PageMetadataHandler} from '//webui-test/glic/glic_api_impl/glic_api_client.js';
 import {TabObservable, TabObservableSet} from '//webui-test/glic/glic_api_impl/observable_set_by_tab_id.js';
@@ -663,6 +675,51 @@ suite('DrivePickerApiClient', () => {
         drivePickerOptionsFromClient({accountId: '12345'}),
         {accountId: '12345'});
     assertDeepEquals(drivePickerOptionsFromClient(undefined), {accountId: ''});
+  });
+
+  test('conversion helpers handle boundary values', async () => {
+    assertEquals(bigIntFromClient(0), 0n);
+    assertEquals(bigIntFromClient(42), 42n);
+    assertEquals(bigIntFromClient(undefined), null);
+
+    assertEquals(byteArrayToClient(null), undefined);
+    assertDeepEquals(Array.from(new Uint8Array(byteArrayToClient([]))), []);
+    assertDeepEquals(
+        Array.from(new Uint8Array(byteArrayToClient([1, 2, 255]))),
+        [1, 2, 255]);
+    assertEquals(byteArrayFromClient(undefined), null);
+    assertDeepEquals(byteArrayFromClient(new ArrayBuffer(0)), []);
+    assertDeepEquals(
+        byteArrayFromClient(new Uint8Array([3, 4]).buffer), [3, 4]);
+
+    assertEquals(byteStreamToClient(null), undefined);
+    const stream = byteStreamToClient([10, 20]);
+    const reader = stream.getReader();
+    const first = await reader.read();
+    assertFalse(first.done);
+    assertDeepEquals(Array.from(first.value!), [10, 20]);
+    assertTrue((await reader.read()).done);
+
+    assertEquals(byteStringToClient(null), undefined);
+    assertEquals(byteStringToClient({data: []}), '');
+    assertEquals(byteStringFromClient(undefined), null);
+    assertDeepEquals(byteStringFromClient(''), {data: []});
+    const encoded = byteStringFromClient('hi \u2603');
+    assertEquals(byteStringToClient(encoded), 'hi \u2603');
+
+    assertEquals(originToClientOpaqueAsNull(null), undefined);
+    assertEquals('https://example.com:443', originToClientOpaqueAsNull({
+                   scheme: 'https',
+                   host: 'example.com',
+                   port: 443,
+                   nonceIfOpaque: null,
+                 }));
+    assertEquals('null', originToClientOpaqueAsNull({
+                   scheme: 'https',
+                   host: 'example.com',
+                   port: 443,
+                   nonceIfOpaque: '0123456789abcdef0123456789abcdef',
+                 }));
   });
 
   test('showDrivePicker returns converted selections on success', async () => {

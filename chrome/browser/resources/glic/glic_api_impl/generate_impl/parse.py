@@ -95,17 +95,39 @@ def _ConvertTypename(typename) -> dict:
     return {'kind': 'primitive', 'name': ''}
 
 
+def _HasAttribute(node, attr_name: str) -> bool:
+    if not getattr(node, 'attribute_list', None):
+        return False
+    return any(attr.key.name == attr_name for attr in node.attribute_list)
+
+
+def _ConvertDefaultValue(default_value):
+    if default_value is None:
+        return None
+    if isinstance(default_value, ast.Literal):
+        return {'kind': 'literal', 'value': default_value.value}
+    if isinstance(default_value, ast.Identifier):
+        return {'kind': 'identifier', 'value': default_value.id}
+    return None
+
+
 def _ConvertField(field) -> dict:
     comments = _GetComments(field)
     typename = field.typename
     mojom_type = _ConvertTypename(typename)
 
-    return {
+    result = {
         'name': field.mojom_name.name,
         'mojomType': mojom_type,
         'isNullable': typename.nullable,
         'comments': comments,
     }
+    default_value = _ConvertDefaultValue(getattr(field, 'default_value', None))
+    if default_value is not None:
+        result['defaultValue'] = default_value
+    if _HasAttribute(field, 'Default'):
+        result['isDefault'] = True
+    return result
 
 
 def _ConvertEnum(enum_node) -> dict:
@@ -115,12 +137,7 @@ def _ConvertEnum(enum_node) -> dict:
     next_value = 0
     for ev in enum_node.enum_value_list:
         ev_comments = _GetComments(ev)
-        is_default = False
-        if ev.attribute_list:
-            for attr in ev.attribute_list:
-                if attr.key.name == 'Default':
-                    is_default = True
-                    break
+        is_default = _HasAttribute(ev, 'Default')
         if ev.value is not None:
             try:
                 next_value = int(ev.value.value, 0)
@@ -171,11 +188,14 @@ def _ConvertUnion(union_node) -> dict:
             if isinstance(f, ast.UnionField):
                 fields.append(_ConvertField(f))
 
-    return {
+    result = {
         'name': union_node.mojom_name.name,
         'fields': fields,
         'comments': comments,
     }
+    if _HasAttribute(union_node, 'Extensible'):
+        result['isExtensible'] = True
+    return result
 
 
 def _ConvertModule(mojom_node, filename: str) -> dict:

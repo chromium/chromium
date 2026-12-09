@@ -94,6 +94,7 @@ glic_api_ts_files = [
   "glic_api/glic_api_generated.ts",
   "glic_api_impl/actor/actor_client.ts",
   "glic_api_impl/annotation/annotation_client.ts",
+  "glic_api_impl/conversion_helpers.ts",
   "glic_api_impl/conversions.ts",
   "glic_api_impl/experimental_triggering/experimental_triggering_client.ts",
   "glic_api_impl/geic/geic_client.ts",
@@ -115,6 +116,7 @@ glic_api_ts_files = [
 copy("copy_glic_api_mojo") {
   deps = [
     "glic_api_impl/generate_impl:generate_enum_conversions",
+    "glic_api_impl/generate_impl:generate_struct_conversions",
     "//chrome/browser/glic:mojo_bindings_ts__generator",
     "//chrome/browser/ui/webui/ai_overlay_dialog/tools:generate_tool_definitions",
     "//chrome/browser/ui/webui/ai_overlay_dialog/tools:mojo_bindings_ts__generator",
@@ -135,6 +137,7 @@ copy("copy_glic_api_mojo") {
     "$root_gen_dir/third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom-webui.ts",
     "$root_gen_dir/third_party/blink/public/mojom/dom/dom_node_id.mojom-webui.ts",
     "$target_gen_dir/glic_api_impl/generate_impl/enum_conversions.ts",
+    "$target_gen_dir/glic_api_impl/generate_impl/struct_conversions.ts",
   ]
   outputs = [ "$target_gen_dir/glic_api_tsc_input/{{source_file_part}}" ]
 }
@@ -159,6 +162,7 @@ webui_ts_library("build_glic_api_ts") {
                "observable.ts",
                "timer.ts",
                "enum_conversions.ts",
+               "struct_conversions.ts",
                "gemini_enterprise.mojom-webui.ts",
                "glic.mojom-webui.ts",
                "tools.mojom-webui.ts",

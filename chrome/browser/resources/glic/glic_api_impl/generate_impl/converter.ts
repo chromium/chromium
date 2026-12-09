@@ -27,29 +27,99 @@ export const ENUM_MAPPINGS: Record<string, Record<string, string|null>> = {
       {'kMissingTaskId': null, 'kInvalidProto': 'INVALID_ACTION_PROTO'},
 };
 
-export const TYPE_MAPPINGS: Record<string, string> = {
-  'string': 'string',
-  'bool': 'boolean',
-  'double': 'number',
-  'float': 'number',
-  'int8': 'number',
-  'int16': 'number',
-  'int32': 'number',
-  'int64': 'number',
-  'uint8': 'number',
-  'uint16': 'number',
-  'uint32': 'number',
-  'uint64': 'number',
-  'url.mojom.Url': 'string',
-  'url.mojom.Origin': 'SerializedOrigin',
-  'mojo_base.mojom.UnguessableToken': 'string',
-  'SafeBrowsingVerdictResult': 'SafeBrowsingVerdict',
-  'mojo_base.mojom.ByteString': 'string',
-  'gfx.mojom.Rect': 'Rect',
-  'gfx.mojom.Point': 'Point',
-  'mojo_base.mojom.Time': 'Date',
-  'mojo_base.mojom.Empty': '{}',
+export interface TypeRule {
+  // Helper name in conversion_helpers.ts, 'id' for passthrough, or '{}' for
+  // empty structs. Omitted when the type is not convertible in that direction;
+  // omitting `fromClient` marks a type ToClient-only so enclosing structs skip
+  // `*FromClient` generation.
+  toClient?: string;
+  fromClient?: string;
+  // Default JS expression when `@glic_optional` on a non-nullable Mojom field.
+  defaultExpr?: string;
+}
+
+export interface TypeMapping extends TypeRule {
+  tsType: string;
+}
+
+const NUM: TypeMapping = {
+  tsType: 'number',
+  toClient: 'id',
+  fromClient: 'id',
+  defaultExpr: '0',
 };
+const BIGINT: TypeMapping = {
+  tsType: 'number',
+  toClient: 'numberToClient',
+  fromClient: 'bigIntFromClient',
+  defaultExpr: '0n',
+};
+const STR: TypeMapping = {
+  tsType: 'string',
+  toClient: 'id',
+  fromClient: 'id',
+  defaultExpr: '\'\'',
+};
+
+// Single source of truth for mapping built-in Mojom primitives and qualified
+// named types to Glic API TS types and runtime conversion rules.
+// `url.mojom.Url` and `mojo_base.mojom.UnguessableToken` are typemapped to
+// `string` in Mojo TS bindings, so they pass through via `STR`.
+export const TYPE_MAPPINGS: Record<string, TypeMapping> = {
+  'string': STR,
+  'bool': {
+    tsType: 'boolean',
+    toClient: 'id',
+    fromClient: 'id',
+    defaultExpr: 'false',
+  },
+  'double': NUM,
+  'float': NUM,
+  'int8': NUM,
+  'int16': NUM,
+  'int32': NUM,
+  'uint8': NUM,
+  'uint16': NUM,
+  'uint32': NUM,
+  'int64': BIGINT,
+  'uint64': BIGINT,
+  'url.mojom.Url': STR,
+  'url.mojom.Origin':
+      {tsType: 'SerializedOrigin', toClient: 'originToClientOpaqueAsNull'},
+  'mojo_base.mojom.UnguessableToken': STR,
+  'SafeBrowsingVerdictResult': {tsType: 'SafeBrowsingVerdict'},
+  'mojo_base.mojom.ByteString': {
+    tsType: 'string',
+    toClient: 'byteStringToClient',
+    fromClient: 'byteStringFromClient',
+    defaultExpr: '{data: []}',
+  },
+  'gfx.mojom.Rect': {tsType: 'Rect', toClient: 'id', fromClient: 'id'},
+  'gfx.mojom.Point': {tsType: 'Point', toClient: 'id', fromClient: 'id'},
+  'mojo_base.mojom.Time': {tsType: 'Date', toClient: 'timeToClient'},
+  'mojo_base.mojom.Empty': {
+    tsType: '{}',
+    toClient: '{}',
+    fromClient: '{}',
+    defaultExpr: '{}',
+  },
+};
+
+export const MOJOM_FILE_TO_NS: Record<string, string> = {
+  'glic.mojom-webui.js': 'mojomGlic',
+  'actor_webui.mojom-webui.js': 'mojomActor',
+  'glic_enums.mojom-webui.js': 'mojomGlicEnums',
+  'gemini_enterprise.mojom-webui.js': 'mojomGeminiEnterprise',
+  'ai_page_content_metadata.mojom-webui.js': 'mojomPageMetadata',
+};
+
+export function getMojomNamespace(mojomFile: string): string {
+  const ns = MOJOM_FILE_TO_NS[mojomFile];
+  if (!ns) {
+    throw new Error(`Unknown mojom file for namespace mapping: ${mojomFile}`);
+  }
+  return ns;
+}
 
 export const STRINGLIKE_ID_RE = /(tab|window)(_i|I)d$/;
 
@@ -137,13 +207,20 @@ export class MojomModel {
   generatedInterfaces = new Set<string>();
   generatedEnums = new Set<string>();
   referencedTypes = new Set<string>();
+  emptyStructs = new Set<string>(['mojo_base.mojom.Empty']);
   enums: Enum[] = [];
   interfaces: Interface[] = [];
-  convertedEnums: Array<[string, string]> = [];
 
   modules: MojomModule[];
   constructor(modules: MojomModule[]) {
     this.modules = modules;
+    for (const module of this.modules) {
+      for (const s of module.structs) {
+        if (s.fields.length === 0) {
+          this.emptyStructs.add(s.name);
+        }
+      }
+    }
     this.convertEnums();
     this.convertStructs();
     this.convertUnions();
@@ -158,23 +235,13 @@ export class MojomModel {
   }
 
   private convertEnums(remappings = ENUM_MAPPINGS) {
-    this.convertedEnums = [];
     for (const module of this.modules) {
-      let source = 'glic';
-      if (module.filename.includes('actor_webui.mojom')) {
-        source = 'actor';
-      } else if (module.filename.includes('glic_enums.mojom')) {
-        source = 'glic_enums';
-      } else if (module.filename.includes('gemini_enterprise.mojom')) {
-        source = 'gemini_enterprise';
-      }
       for (const e of module.enums) {
         const parsed = parseComments(e.comments);
         if (parsed.generateApi) {
           this.convertEnum(
               e, parsed.cleanComments, remappings[e.name] || {},
               module.filename);
-          this.convertedEnums.push([e.name, source]);
         }
       }
     }
@@ -205,11 +272,14 @@ export class MojomModel {
       throw new Error(
           `Unused remap for ${enumName}: ${JSON.stringify(localRemap)}`);
     }
+    const defaultEnumValue = enumNode.values.find(v => v.isDefault)?.name;
     this.enums.push({
       name: enumName,
       comments: cleanComments,
       values,
       mojomFile: getMojoImportFile(filename),
+      ...(defaultEnumValue !== undefined ? {defaultValue: defaultEnumValue} :
+                                           {}),
     });
   }
 
@@ -227,7 +297,7 @@ export class MojomModel {
 
   private convertStruct(
       structNode: MojomStruct, cleanComments: string[],
-      typeMappings: Record<string, string>, filename = '') {
+      typeMappings: Record<string, TypeMapping>, filename = '') {
     const structName = structNode.name;
     this.generatedNames.add(structName);
     this.generatedInterfaces.add(structName);
@@ -256,7 +326,7 @@ export class MojomModel {
 
   private convertUnion(
       unionNode: MojomUnion, cleanComments: string[],
-      typeMappings: Record<string, string>, filename = '') {
+      typeMappings: Record<string, TypeMapping>, filename = '') {
     const unionName = unionNode.name;
     this.generatedNames.add(unionName);
     this.generatedInterfaces.add(unionName);
@@ -267,6 +337,7 @@ export class MojomModel {
       comments: cleanComments,
       fields,
       isUnion: true,
+      ...(unionNode.isExtensible ? {isExtensible: true} : {}),
       mojomFile: getMojoImportFile(filename),
     });
   }
@@ -284,7 +355,8 @@ export class MojomModel {
   }
 
   private mapMojomTypeToTs(
-      mojomType: MojomType, typeMappings: Record<string, string>): string|null {
+      mojomType: MojomType, typeMappings: Record<string, TypeMapping>): string
+      |null {
     if (mojomType.kind === 'array') {
       const itemType =
           this.mapMojomTypeToTs(mojomType.elementType, typeMappings);
@@ -306,7 +378,7 @@ export class MojomModel {
     const typeStr = mojomType.name;
     let mappedType = typeStr;
     if (typeStr in typeMappings) {
-      mappedType = typeMappings[typeStr]!;
+      mappedType = typeMappings[typeStr]!.tsType;
       if (mappedType === '{}') {
         return mappedType;
       }
@@ -319,7 +391,8 @@ export class MojomModel {
   }
 
   private mapMojomFieldTypeToTs(
-      field: MojomField, typeMappings: Record<string, string>): string|null {
+      field: MojomField, typeMappings: Record<string, TypeMapping>): string
+      |null {
     const mojomType = field.mojomType;
     const isInt32 =
         mojomType.kind === 'primitive' && mojomType.name === 'int32';
@@ -331,7 +404,8 @@ export class MojomModel {
 
   private convertFields(
       containerName: string, containerType: string, fields: MojomField[],
-      typeMappings: Record<string, string>, forceOptional = false): Field[] {
+      typeMappings: Record<string, TypeMapping>,
+      forceOptional = false): Field[] {
     const convertedFields: Field[] = [];
     for (const field of fields) {
       const parsed = parseComments(field.comments);
@@ -362,6 +436,9 @@ export class MojomModel {
       }
 
       const fieldName = snakeToCamelCase(field.name);
+      const isStringlikeId = field.mojomType.kind === 'primitive' &&
+          field.mojomType.name === 'int32' && tsType === 'string' &&
+          STRINGLIKE_ID_RE.test(field.name);
       isOptional = forceOptional || field.isNullable || isOptional;
       convertedFields.push({
         name: fieldName,
@@ -371,9 +448,14 @@ export class MojomModel {
           mojomType: field.mojomType,
           isOptional: isOptional,
           isNullable: field.isNullable,
+          ...(isStringlikeId ? {isStringlikeId: true} : {}),
         },
         mojomName: field.name,
         isIgnored: isIgnored,
+        ...(field.defaultValue !== undefined ?
+                {defaultValue: field.defaultValue} :
+                {}),
+        ...(field.isDefault ? {isDefault: true} : {}),
       });
     }
     return convertedFields;

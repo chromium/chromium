@@ -2,8 +2,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import os
 import json
+import os
+import tempfile
 
 # Runs PRESUBMIT.py in py3 mode by git cl presubmit.
 USE_PYTHON3 = True
@@ -192,6 +193,69 @@ def _CheckTypeScriptImports(input_api, output_api):
     return []
 
 
+def _CheckGeneratorTests(input_api, output_api):
+    prefix = 'chrome/browser/resources/glic/glic_api_impl/generate_impl/'
+    if not any(
+        f.UnixLocalPath().startswith(prefix)
+        for f in input_api.AffectedFiles(include_deletes=False)
+    ):
+        return []
+
+    repo_root = input_api.change.RepositoryRoot()
+    os_path = input_api.os_path
+    node_py = os_path.join(repo_root, 'third_party', 'node', 'node.py')
+    tsc_js = os_path.join(
+        repo_root,
+        'third_party',
+        'node',
+        'node_modules',
+        'typescript',
+        'bin',
+        'tsc',
+    )
+    tsconfig_json = os_path.join(
+        input_api.PresubmitLocalPath(),
+        'glic_api_impl',
+        'generate_impl',
+        'tsconfig.json',
+    )
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cmds = (
+            [
+                input_api.python3_executable,
+                node_py,
+                tsc_js,
+                '--project',
+                tsconfig_json,
+                '--outDir',
+                temp_dir,
+                '--noEmit',
+                'false',
+            ],
+            [
+                input_api.python3_executable,
+                node_py,
+                os_path.join(temp_dir, 'gen_struct_conversions_test.js'),
+            ],
+        )
+        for cmd in cmds:
+            proc = input_api.subprocess.Popen(
+                cmd,
+                stdout=input_api.subprocess.PIPE,
+                stderr=input_api.subprocess.STDOUT,
+                text=True,
+            )
+            out, _ = proc.communicate()
+            if proc.returncode != 0:
+                return [
+                    output_api.PresubmitError(
+                        'glic generator tests failed:\n' + out
+                    )
+                ]
+    return []
+
+
 def _CommonChecks(input_api, output_api, on_upload):
     old_path = input_api.sys.path[:]
     try:
@@ -203,6 +267,7 @@ def _CommonChecks(input_api, output_api, on_upload):
                 CheckApiChangesIfModified(input_api, output_api, on_upload),
                 GlicCommonChecks(input_api, output_api),
                 _CheckTypeScriptImports(input_api, output_api),
+                _CheckGeneratorTests(input_api, output_api),
             ],
             [],
         )

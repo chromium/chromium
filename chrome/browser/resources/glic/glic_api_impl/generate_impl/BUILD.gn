@@ -11,6 +11,8 @@ generator_ts_sources = [
   "converter.ts",
   "gen_enum_conversions.ts",
   "gen_sources.ts",
+  "gen_struct_conversions.ts",
+  "gen_struct_conversions_test.ts",
   "mojom_types.ts",
   "ts_types.ts",
 ]
@@ -49,6 +51,24 @@ node("generate_enum_conversions") {
   outputs = [ "$target_gen_dir/enum_conversions.ts" ]
   args = [
     rebase_path("$target_gen_dir/gen_enum_conversions.js", root_build_dir),
+    rebase_path("$target_gen_dir/mojom_ast.json", root_build_dir),
+    rebase_path(outputs[0], root_build_dir),
+  ]
+  deps = [
+    ":check_generator_types",
+    ":parse_mojom",
+  ]
+}
+
+node("generate_struct_conversions") {
+  script = "//third_party/node/node.py"
+  inputs = [
+    "$target_gen_dir/gen_struct_conversions.js",
+    "$target_gen_dir/mojom_ast.json",
+  ]
+  outputs = [ "$target_gen_dir/struct_conversions.ts" ]
+  args = [
+    rebase_path("$target_gen_dir/gen_struct_conversions.js", root_build_dir),
     rebase_path("$target_gen_dir/mojom_ast.json", root_build_dir),
     rebase_path(outputs[0], root_build_dir),
   ]

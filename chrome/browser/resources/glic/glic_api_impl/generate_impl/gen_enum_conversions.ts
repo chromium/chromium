@@ -11,8 +11,9 @@ import * as fs from 'fs';
 import * as process from 'process';
 
 import {CodeWriter} from './code_writer.js';
-import {MojomModel} from './converter.js';
+import {getMojomNamespace, MojomModel} from './converter.js';
 import type {MojomAst} from './mojom_types.js';
+import type {Enum} from './ts_types.js';
 
 function writeFunctionSignature(
     w: CodeWriter, functionName: string, paramType: string,
@@ -24,24 +25,7 @@ function writeFunctionSignature(
   w.writeLine(`): ${returnType};`);
 }
 
-function writeFile(targetPath: string, text: string) {
-  if (fs.existsSync(targetPath)) {
-    const originalText = fs.readFileSync(targetPath, 'utf-8');
-    if (originalText === text) {
-      return;
-    }
-  }
-  fs.writeFileSync(targetPath, text, 'utf-8');
-}
-
-function generateConversions(convertedEnums: Array<[string, string]>): string {
-  const sourceToNs: Record<string, string> = {
-    'glic': 'mojomGlic',
-    'actor': 'mojomActor',
-    'glic_enums': 'mojomGlicEnums',
-    'gemini_enterprise': 'mojomGeminiEnterprise',
-  };
-
+function generateConversions(enums: Enum[]): string {
   const w = new CodeWriter();
 
   w.writeLine('// Copyright 2026 The Chromium Authors');
@@ -57,40 +41,35 @@ function generateConversions(convertedEnums: Array<[string, string]>): string {
       'gen_enum_conversions.ts');
   w.writeLine('// clang-format off');
   w.writeLine();
-  w.writeLine('import type * as mojomGlic from \'./glic.mojom-webui.js\';');
-  w.writeLine(
-      'import type * as mojomActor from \'./actor_webui.mojom-webui.js\';');
-  w.writeLine(
-      'import type * as mojomGlicEnums from \'./glic_enums.mojom-webui.js\';');
-  w.writeLine(
-      'import type * as mojomGeminiEnterprise from ' +
-      '\'./gemini_enterprise.mojom-webui.js\';');
+  for (const file of [...new Set(enums.map(e => e.mojomFile))].sort()) {
+    w.writeLine(
+        `import type * as ${getMojomNamespace(file)} from './${file}';`);
+  }
   w.writeLine('import type * as glicApi from \'./glic_api/glic_api.js\';');
   w.writeLine();
 
-  const sortedEnums =
-      [...convertedEnums].sort((a, b) => a[0].localeCompare(b[0]));
+  const sortedEnums = [...enums].sort((a, b) => a.name.localeCompare(b.name));
 
-  for (const [enumName, source] of sortedEnums) {
-    const mojomNs = sourceToNs[source] || 'mojomGlicEnums';
+  for (const e of sortedEnums) {
+    const mojomNs = getMojomNamespace(e.mojomFile);
     writeFunctionSignature(
-        w, 'enumToClient', `${mojomNs}.${enumName}`, `glicApi.${enumName}`);
+        w, 'enumToClient', `${mojomNs}.${e.name}`, `glicApi.${e.name}`);
     writeFunctionSignature(
-        w, 'enumToClient', `${mojomNs}.${enumName} | null`,
-        `glicApi.${enumName} | undefined`);
+        w, 'enumToClient', `${mojomNs}.${e.name} | null`,
+        `glicApi.${e.name} | undefined`);
   }
   w.writeLine('export function enumToClient(val: unknown): unknown {');
   w.writeLine('return val ?? undefined;');
   w.writeLine('}');
   w.writeLine();
 
-  for (const [enumName, source] of sortedEnums) {
-    const mojomNs = sourceToNs[source] || 'mojomGlicEnums';
+  for (const e of sortedEnums) {
+    const mojomNs = getMojomNamespace(e.mojomFile);
     writeFunctionSignature(
-        w, 'enumFromClient', `glicApi.${enumName}`, `${mojomNs}.${enumName}`);
+        w, 'enumFromClient', `glicApi.${e.name}`, `${mojomNs}.${e.name}`);
     writeFunctionSignature(
-        w, 'enumFromClient', `glicApi.${enumName} | undefined`,
-        `${mojomNs}.${enumName} | null`);
+        w, 'enumFromClient', `glicApi.${e.name} | undefined`,
+        `${mojomNs}.${e.name} | null`);
   }
   w.writeLine('export function enumFromClient(val: unknown): unknown {');
   w.writeLine('return val ?? null;');
@@ -112,11 +91,8 @@ function main() {
   const astJson = fs.readFileSync(astJsonPath, 'utf-8');
   const ast = JSON.parse(astJson) as MojomAst;
 
-  const converter = new MojomModel(ast.modules);
-  const convertedEnums = converter.convertedEnums;
-
-  const conversionsText = generateConversions(convertedEnums);
-  writeFile(outputPath, conversionsText);
+  const model = new MojomModel(ast.modules);
+  fs.writeFileSync(outputPath, generateConversions(model.enums), 'utf-8');
 }
 
 main();

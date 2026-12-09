@@ -41,11 +41,18 @@ export interface MojomEnum {
   comments: string[];
 }
 
+export interface MojomDefaultValue {
+  kind: 'literal'|'identifier';
+  value: string;
+}
+
 export interface MojomField {
   name: string;
   mojomType: MojomType;
   isNullable: boolean;
   comments: string[];
+  defaultValue?: MojomDefaultValue;
+  isDefault?: boolean;
 }
 
 export interface MojomStruct {
@@ -59,6 +66,7 @@ export interface MojomUnion {
   name: string;
   fields: MojomField[];
   comments: string[];
+  isExtensible?: boolean;
 }
 
 export interface MojomModule {
