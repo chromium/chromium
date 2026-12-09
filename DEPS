@@ -3265,16 +3265,16 @@ deps = {
       ],
   },
 
-  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@5f88aa6e47714abaa44ff9b9099d19638ad8f1bf',
+  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@359f75056a3188a0d3815d9a732b2a01e15205e6',
   'src/third_party/glslang/src': '{chromium_git}/external/github.com/KhronosGroup/glslang@bdf00b727b3a622573203bff0b6db503518905ad',
   'src/third_party/spirv-cross/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Cross@b8fcf307f1f347089e3c46eb4451d27f32ebc8d3',
-  'src/third_party/spirv-headers/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Headers@fb7d5ab23313c09950e95d55d88366a2ce6f40c6',
+  'src/third_party/spirv-headers/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Headers@7944ae8122329d77f6618b5984bd95335828eb1a',
   'src/third_party/spirv-tools/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Tools@9c5bc9d91a93e80d07d5c175b2a69ebbe8d43db0',
   'src/third_party/vulkan-headers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Headers@69adb3b9f65bd88e3b1794dc04dd3a9de660f13b',
   'src/third_party/vulkan-loader/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Loader@bf7b4584ba10b662d1e45640313412a7dda7240e',
   'src/third_party/vulkan-tools/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Tools@f1598c17c9e3ad6375e03f44425281dac635df55',
   'src/third_party/vulkan-utility-libraries/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Utility-Libraries@b4017aa3e6fed086b9147825265bd9e5616e5148',
-  'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@84277d3ba20c8942145e0b574816de40569e25eb',
+  'src/third_party/vulkan-validation-layers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-ValidationLayers@309c13d68ca74a8594c81bba44d0a896837af3fe',
 
   'src/third_party/vulkan_memory_allocator':
     Var('chromium_git') + '/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git' + '@' + '82a9d47e4f9d91f0e32d2b6acd9714fcee1933a0',
