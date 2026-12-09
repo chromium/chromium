@@ -117,6 +117,7 @@ void HttpServer::Send(int connection_id,
                       NetworkTrafficAnnotationTag traffic_annotation) {
   HttpServerResponseInfo response(status_code);
   response.SetContentHeaders(data.size(), content_type);
+  delegate_->PopulateDefaultResponseHeaders(response);
   SendResponse(connection_id, response, traffic_annotation);
   SendRaw(connection_id, data, traffic_annotation);
 }
@@ -130,15 +131,18 @@ void HttpServer::Send200(int connection_id,
 
 void HttpServer::Send404(int connection_id,
                          NetworkTrafficAnnotationTag traffic_annotation) {
-  SendResponse(connection_id, HttpServerResponseInfo::CreateFor404(),
-               traffic_annotation);
+  HttpServerResponseInfo response = HttpServerResponseInfo::CreateFor404();
+  delegate_->PopulateDefaultResponseHeaders(response);
+  SendResponse(connection_id, response, traffic_annotation);
 }
 
 void HttpServer::Send500(int connection_id,
                          std::string_view message,
                          NetworkTrafficAnnotationTag traffic_annotation) {
-  SendResponse(connection_id, HttpServerResponseInfo::CreateFor500(message),
-               traffic_annotation);
+  HttpServerResponseInfo response =
+      HttpServerResponseInfo::CreateFor500(message);
+  delegate_->PopulateDefaultResponseHeaders(response);
+  SendResponse(connection_id, response, traffic_annotation);
 }
 
 void HttpServer::Close(int connection_id) {
@@ -306,10 +310,8 @@ int HttpServer::HandleReadResult(HttpConnection* connection, int rv) {
       if (!base::StringToSizeT(request.GetHeaderValue(kContentLength),
                                &content_length) ||
           content_length > kMaxBodySize) {
-        SendResponse(connection->id(),
-                     HttpServerResponseInfo::CreateFor500(
-                         "request content-length too big or unknown."),
-                     kHttpServerErrorResponseTrafficAnnotation);
+        Send500(connection->id(), "request content-length too big or unknown.",
+                kHttpServerErrorResponseTrafficAnnotation);
         Close(connection->id());
         return ERR_CONNECTION_CLOSED;
       }
