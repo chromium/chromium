@@ -17066,6 +17066,22 @@
             ]
         }
     ],
+    "PreloadStartupProfilePrefs": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "PreloadStartupProfilePrefs"
+                    ]
+                }
+            ]
+        }
+    ],
     "PrepopulatedEnginesMigration": [
         {
             "platforms": [
