@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_PREFS_UTIL_H_
 #define CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_PREFS_UTIL_H_
 
-#include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -24,11 +23,9 @@ namespace extensions {
 class Extension;
 
 class PrefsUtil {
-
  public:
-  // TODO(dbeam): why is the key a std::string rather than const char*?
   using TypedPrefMap =
-      std::map<std::string, api::settings_private::PrefType, std::less<>>;
+      base::flat_map<std::string_view, api::settings_private::PrefType>;
 
   explicit PrefsUtil(Profile* profile);
   virtual ~PrefsUtil();

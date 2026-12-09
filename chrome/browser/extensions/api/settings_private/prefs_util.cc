@@ -9,6 +9,7 @@
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
+#include "base/no_destructor.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -245,1209 +246,1003 @@ PrefsUtil::PrefsUtil(Profile* profile) : profile_(profile) {}
 PrefsUtil::~PrefsUtil() = default;
 
 const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
-  static PrefsUtil::TypedPrefMap* s_allowlist = nullptr;
-  if (s_allowlist) {
-    return *s_allowlist;
-  }
-  s_allowlist = new PrefsUtil::TypedPrefMap();
-
-  // Miscellaneous
-  (*s_allowlist)[::embedder_support::kAlternateErrorPagesEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillProfileEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillTypesBlocked] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[autofill::prefs::kAutofillCreditCardEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillEmailVerificationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillEmailVerificationState] =
-      settings_api::PrefType::kDictionary;
+  static const base::NoDestructor<TypedPrefMap> s_allowlist({
+      // Miscellaneous
+      {::embedder_support::kAlternateErrorPagesEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillProfileEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillTypesBlocked, settings_api::PrefType::kList},
+      {autofill::prefs::kAutofillCreditCardEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillEmailVerificationEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillEmailVerificationState,
+       settings_api::PrefType::kDictionary},
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[autofill::prefs::kAutofillPaymentMethodsMandatoryReauth] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillAiReauthBeforeViewingSensitiveData] =
-      settings_api::PrefType::kBoolean;
+      {autofill::prefs::kAutofillPaymentMethodsMandatoryReauth,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillAiReauthBeforeViewingSensitiveData,
+       settings_api::PrefType::kBoolean},
 #endif
-  (*s_allowlist)[autofill::prefs::kAutofillPaymentCvcStorage] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillPaymentCardBenefits] =
-      settings_api::PrefType::kBoolean;
+      {autofill::prefs::kAutofillPaymentCvcStorage,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillPaymentCardBenefits,
+       settings_api::PrefType::kBoolean},
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[autofill::prefs::kAutofillBnplEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillAiIdentityEntitiesEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillAiShoppingEntitiesEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillAiOptInStatus] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillAiTravelEntitiesEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[personal_context::prefs::
-                     kPersonalContextInAutofillSettingsToggleStatus] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::kGeneratedFindAndFillWithGeminiPref] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::kGeneratedOffersAndLoyaltyCardsPref] =
-      settings_api::PrefType::kBoolean;
+      {autofill::prefs::kAutofillBnplEnabled, settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillAiIdentityEntitiesEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillAiOptInStatus,
+       settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillAiTravelEntitiesEnabled,
+       settings_api::PrefType::kBoolean},
+      {personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
+       settings_api::PrefType::kBoolean},
+      {autofill::kGeneratedFindAndFillWithGeminiPref,
+       settings_api::PrefType::kBoolean},
+      {autofill::kGeneratedOffersAndLoyaltyCardsPref,
+       settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[payments::kCanMakePaymentEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[autofill::prefs::kAutofillGmailOtpFillingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[bookmarks::prefs::kShowBookmarkBar] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[bookmarks::prefs::kBookmarkBarVisibilityState] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[bookmarks::prefs::kShowTabGroupsInBookmarkBar] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSidePanelHorizontalAlignment] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSidePanelAlignmentOverrides] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[::prefs::kVerticalTabsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kVerticalTabsExpandOnHoverEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kTabSearchPinnedToTabstrip] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kTabScrollButtonsPinnedToTabstrip] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kOrganizerPanelPinnedToTabstrip] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kEverythingMenuPinnedToTabstrip] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[tab_groups::prefs::kAutoPinNewTabGroups] =
-      settings_api::PrefType::kBoolean;
+      {payments::kCanMakePaymentEnabled, settings_api::PrefType::kBoolean},
+      {autofill::prefs::kAutofillGmailOtpFillingEnabled,
+       settings_api::PrefType::kBoolean},
+      {bookmarks::prefs::kShowBookmarkBar, settings_api::PrefType::kBoolean},
+      {bookmarks::prefs::kBookmarkBarVisibilityState,
+       settings_api::PrefType::kNumber},
+      {bookmarks::prefs::kShowTabGroupsInBookmarkBar,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kSidePanelHorizontalAlignment,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kSidePanelAlignmentOverrides,
+       settings_api::PrefType::kDictionary},
+      {::prefs::kVerticalTabsEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kVerticalTabsExpandOnHoverEnabled,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kTabSearchPinnedToTabstrip, settings_api::PrefType::kBoolean},
+      {::prefs::kTabScrollButtonsPinnedToTabstrip,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kOrganizerPanelPinnedToTabstrip,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kEverythingMenuPinnedToTabstrip,
+       settings_api::PrefType::kBoolean},
+      {tab_groups::prefs::kAutoPinNewTabGroups,
+       settings_api::PrefType::kBoolean},
 
 #if BUILDFLAG(IS_LINUX)
-  (*s_allowlist)[::prefs::kUseCustomChromeFrame] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kUseCustomChromeFrame, settings_api::PrefType::kBoolean},
 #endif
-  (*s_allowlist)[::prefs::kShowHomeButton] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[contextual_search::kDriveConsentState] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kShowForwardButton] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kPinContextualTaskButton] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kPinSplitTabButton] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSplitViewDragAndDropEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kShowHomeButton, settings_api::PrefType::kBoolean},
+      {contextual_search::kDriveConsentState, settings_api::PrefType::kNumber},
+      {::prefs::kShowForwardButton, settings_api::PrefType::kBoolean},
+      {::prefs::kPinContextualTaskButton, settings_api::PrefType::kBoolean},
+      {::prefs::kPinSplitTabButton, settings_api::PrefType::kBoolean},
+      {::prefs::kSplitViewDragAndDropEnabled, settings_api::PrefType::kBoolean},
 
-  // Appearance settings.
-  (*s_allowlist)[::prefs::kCtrlTabMru] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kCurrentThemeID] = settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kPinnedActions] = settings_api::PrefType::kList;
-  (*s_allowlist)[themes::kPolicyThemeColor] = settings_api::PrefType::kNumber;
+      // Appearance settings.
+      {::prefs::kCtrlTabMru, settings_api::PrefType::kBoolean},
+      {::prefs::kCurrentThemeID, settings_api::PrefType::kString},
+      {::prefs::kPinnedActions, settings_api::PrefType::kList},
+      {themes::kPolicyThemeColor, settings_api::PrefType::kNumber},
 #if BUILDFLAG(IS_LINUX)
-  (*s_allowlist)[::prefs::kSystemTheme] = settings_api::PrefType::kNumber;
+      {::prefs::kSystemTheme, settings_api::PrefType::kNumber},
 #endif
-  (*s_allowlist)[::prefs::kHomePage] = settings_api::PrefType::kUrl;
-  (*s_allowlist)[::prefs::kHomePageIsNewTabPage] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kWebKitDefaultFixedFontSize] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kWebKitDefaultFontSize] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kWebKitMinimumFontSize] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kWebKitFixedFontFamily] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kWebKitSansSerifFontFamily] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kWebKitMathFontFamily] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kWebKitSerifFontFamily] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kWebKitStandardFontFamily] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kDefaultCharset] = settings_api::PrefType::kString;
+      {::prefs::kHomePage, settings_api::PrefType::kUrl},
+      {::prefs::kHomePageIsNewTabPage, settings_api::PrefType::kBoolean},
+      {::prefs::kWebKitDefaultFixedFontSize, settings_api::PrefType::kNumber},
+      {::prefs::kWebKitDefaultFontSize, settings_api::PrefType::kNumber},
+      {::prefs::kWebKitMinimumFontSize, settings_api::PrefType::kNumber},
+      {::prefs::kWebKitFixedFontFamily, settings_api::PrefType::kString},
+      {::prefs::kWebKitSansSerifFontFamily, settings_api::PrefType::kString},
+      {::prefs::kWebKitMathFontFamily, settings_api::PrefType::kString},
+      {::prefs::kWebKitSerifFontFamily, settings_api::PrefType::kString},
+      {::prefs::kWebKitStandardFontFamily, settings_api::PrefType::kString},
+      {::prefs::kDefaultCharset, settings_api::PrefType::kString},
 #if BUILDFLAG(IS_MAC)
-  (*s_allowlist)[::prefs::kWebkitTabsToLinks] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kConfirmToQuitEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kGlassFrameEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kWebkitTabsToLinks, settings_api::PrefType::kBoolean},
+      {::prefs::kConfirmToQuitEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kGlassFrameEnabled, settings_api::PrefType::kBoolean},
 #endif
-  (*s_allowlist)[prefs::kHoverCardImagesEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[prefs::kHoverCardMemoryUsageEnabled] =
-      settings_api::PrefType::kBoolean;
+      {prefs::kHoverCardImagesEnabled, settings_api::PrefType::kBoolean},
+      {prefs::kHoverCardMemoryUsageEnabled, settings_api::PrefType::kBoolean},
 
-  // On startup.
-  (*s_allowlist)[::prefs::kRestoreOnStartup] = settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kURLsToRestoreOnStartup] =
-      settings_api::PrefType::kList;
+      // On startup.
+      {::prefs::kRestoreOnStartup, settings_api::PrefType::kNumber},
+      {::prefs::kURLsToRestoreOnStartup, settings_api::PrefType::kList},
 
-  // Downloads settings.
-  (*s_allowlist)[::prefs::kDownloadDefaultDirectory] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kPromptForDownload] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[drive::prefs::kDisableDrive] =
-      settings_api::PrefType::kBoolean;
+      // Downloads settings.
+      {::prefs::kDownloadDefaultDirectory, settings_api::PrefType::kString},
+      {::prefs::kPromptForDownload, settings_api::PrefType::kBoolean},
+      {drive::prefs::kDisableDrive, settings_api::PrefType::kBoolean},
 #if BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[ash::prefs::kNetworkFileSharesAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMostRecentlyUsedNetworkFileShareURL] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[drive::prefs::kDriveFsBulkPinningEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[drive::prefs::kDriveFsBulkPinningVisible] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[drive::prefs::kDisableDriveOverCellular] =
-      settings_api::PrefType::kBoolean;
+      {ash::prefs::kNetworkFileSharesAllowed, settings_api::PrefType::kBoolean},
+      {ash::prefs::kMostRecentlyUsedNetworkFileShareURL,
+       settings_api::PrefType::kString},
+      {drive::prefs::kDriveFsBulkPinningEnabled,
+       settings_api::PrefType::kBoolean},
+      {drive::prefs::kDriveFsBulkPinningVisible,
+       settings_api::PrefType::kBoolean},
+      {drive::prefs::kDisableDriveOverCellular,
+       settings_api::PrefType::kBoolean},
 #endif
-  (*s_allowlist)[::prefs::kDownloadBubblePartialViewEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kDownloadBubblePartialViewEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Password Manager settings.
-  (*s_allowlist)[password_manager::prefs::kCredentialsEnableService] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[password_manager::prefs::kCredentialsEnableAutosignin] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[password_manager::prefs::kAutomaticPasskeyUpgrades] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[password_manager::prefs::kAutomatedPasswordChangeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[password_manager::prefs::kPasswordSharingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[password_manager::prefs::kPasswordLeakDetectionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [password_manager::prefs::kPasswordDismissCompromisedAlertEnabled] =
-          settings_api::PrefType::kBoolean;
+      // Password Manager settings.
+      {password_manager::prefs::kCredentialsEnableService,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kCredentialsEnableAutosignin,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kAutomaticPasskeyUpgrades,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kAutomatedPasswordChangeEnabled,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kPasswordSharingEnabled,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kPasswordLeakDetectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {password_manager::prefs::kPasswordDismissCompromisedAlertEnabled,
+       settings_api::PrefType::kBoolean},
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)
-      [password_manager::prefs::kBiometricAuthenticationBeforeFilling] =
-          settings_api::PrefType::kBoolean;
+      {password_manager::prefs::kBiometricAuthenticationBeforeFilling,
+       settings_api::PrefType::kBoolean},
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)
-      [password_manager::prefs::kBiometricAuthBeforeFillingPromoShownCounter] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [password_manager::prefs::kHasUserInteractedWithBiometricAuthPromo] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[password_manager::prefs::kHadBiometricsAvailable] =
-      settings_api::PrefType::kBoolean;
+      {password_manager::prefs::kBiometricAuthBeforeFillingPromoShownCounter,
+       settings_api::PrefType::kNumber},
+      {password_manager::prefs::kHasUserInteractedWithBiometricAuthPromo,
+       settings_api::PrefType::kNumber},
+      {password_manager::prefs::kHadBiometricsAvailable,
+       settings_api::PrefType::kBoolean},
 #endif
 
 #if BUILDFLAG(IS_MAC)
-  (*s_allowlist)[::prefs::kCreatePasskeysInICloudKeychain] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kCreatePasskeysInICloudKeychain,
+       settings_api::PrefType::kBoolean},
 #endif
 
-  // Miscellaneous. TODO(stevenjb): categorize.
-  (*s_allowlist)[::prefs::kEnableEncryptedMedia] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::language::prefs::kApplicationLocale] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kNetworkPredictionOptions] =
-      settings_api::PrefType::kNumber;
+      // Miscellaneous. TODO(stevenjb): categorize.
+      {::prefs::kEnableEncryptedMedia, settings_api::PrefType::kBoolean},
+      {::language::prefs::kApplicationLocale, settings_api::PrefType::kString},
+      {::prefs::kNetworkPredictionOptions, settings_api::PrefType::kNumber},
 
-  // Privacy page
-  (*s_allowlist)[::prefs::kSigninAllowedOnNextStartup] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kDnsOverHttpsMode] = settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kDnsOverHttpsTemplates] =
-      settings_api::PrefType::kString;
+      // Privacy page
+      {::prefs::kSigninAllowedOnNextStartup, settings_api::PrefType::kBoolean},
+      {::prefs::kDnsOverHttpsMode, settings_api::PrefType::kString},
+      {::prefs::kDnsOverHttpsTemplates, settings_api::PrefType::kString},
 
-  // Privacy Guide
-  (*s_allowlist)[::prefs::kPrivacyGuideViewed] =
-      settings_api::PrefType::kBoolean;
+      // Privacy Guide
+      {::prefs::kPrivacyGuideViewed, settings_api::PrefType::kBoolean},
 
-  // Privacy Sandbox page
-  (*s_allowlist)[::prefs::kPrivacySandboxM1TopicsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kPrivacySandboxM1FledgeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kPrivacySandboxM1AdMeasurementEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Privacy Sandbox page
+      {::prefs::kPrivacySandboxM1TopicsEnabled,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kPrivacySandboxM1FledgeEnabled,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kPrivacySandboxM1AdMeasurementEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Security page
-  (*s_allowlist)[::kGeneratedPasswordLeakDetectionPref] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSafeBrowsingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSafeBrowsingEnhanced] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSafeBrowsingScoutReportingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSafeBrowsingNoProtectionDisabledPermanently] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::safe_browsing::kGeneratedSafeBrowsingPref] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kHttpsOnlyModeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::kGeneratedHttpsFirstModePref] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kHttpsFirstModeBundleToastQueued] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kSecuritySettingsBundle] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::safe_browsing::kGeneratedSecuritySettingsBundlePref] =
-      settings_api::PrefType::kNumber;
+      // Security page
+      {::kGeneratedPasswordLeakDetectionPref, settings_api::PrefType::kBoolean},
+      {::prefs::kSafeBrowsingEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kSafeBrowsingEnhanced, settings_api::PrefType::kBoolean},
+      {::prefs::kSafeBrowsingScoutReportingEnabled,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kSafeBrowsingNoProtectionDisabledPermanently,
+       settings_api::PrefType::kBoolean},
+      {::safe_browsing::kGeneratedSafeBrowsingPref,
+       settings_api::PrefType::kNumber},
+      {::prefs::kHttpsOnlyModeEnabled, settings_api::PrefType::kBoolean},
+      {::kGeneratedHttpsFirstModePref, settings_api::PrefType::kNumber},
+      {::prefs::kHttpsFirstModeBundleToastQueued,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kSecuritySettingsBundle, settings_api::PrefType::kNumber},
+      {::safe_browsing::kGeneratedSecuritySettingsBundlePref,
+       settings_api::PrefType::kNumber},
 
-  // Third-party cookie settings page
-  (*s_allowlist)[::prefs::kCookieControlsMode] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::content_settings::kCookieDefaultContentSetting] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::content_settings::kThirdPartyCookieBlockingSetting] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kEnableDoNotTrack] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[universal_optout::prefs::kUniversalOptOutEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Third-party cookie settings page
+      {::prefs::kCookieControlsMode, settings_api::PrefType::kNumber},
+      {::content_settings::kCookieDefaultContentSetting,
+       settings_api::PrefType::kString},
+      {::content_settings::kThirdPartyCookieBlockingSetting,
+       settings_api::PrefType::kNumber},
+      {::prefs::kEnableDoNotTrack, settings_api::PrefType::kBoolean},
+      {universal_optout::prefs::kUniversalOptOutEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Sync and personalization page.
-  (*s_allowlist)[::prefs::kSearchSuggestEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [::unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::commerce::kPriceEmailNotificationsEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Sync and personalization page.
+      {::prefs::kSearchSuggestEnabled, settings_api::PrefType::kBoolean},
+      {::unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {::commerce::kPriceEmailNotificationsEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Languages page
-  (*s_allowlist)[spellcheck::prefs::kSpellCheckEnable] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[spellcheck::prefs::kSpellCheckDictionaries] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[spellcheck::prefs::kSpellCheckForcedDictionaries] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[spellcheck::prefs::kSpellCheckBlocklistedDictionaries] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[spellcheck::prefs::kSpellCheckUseSpellingService] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[translate::prefs::kOfferTranslateEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[translate::prefs::kBlockedLanguages] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[translate::prefs::kPrefNeverPromptSitesWithTime] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[language::prefs::kSelectedLanguages] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[language::prefs::kForcedLanguages] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[::language::prefs::kAcceptLanguages] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[translate::prefs::kPrefTranslateRecentTarget] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[translate::prefs::kPrefAlwaysTranslateList] =
-      settings_api::PrefType::kList;
+      // Languages page
+      {spellcheck::prefs::kSpellCheckEnable, settings_api::PrefType::kBoolean},
+      {spellcheck::prefs::kSpellCheckDictionaries,
+       settings_api::PrefType::kList},
+      {spellcheck::prefs::kSpellCheckForcedDictionaries,
+       settings_api::PrefType::kList},
+      {spellcheck::prefs::kSpellCheckBlocklistedDictionaries,
+       settings_api::PrefType::kList},
+      {spellcheck::prefs::kSpellCheckUseSpellingService,
+       settings_api::PrefType::kBoolean},
+      {translate::prefs::kOfferTranslateEnabled,
+       settings_api::PrefType::kBoolean},
+      {translate::prefs::kBlockedLanguages, settings_api::PrefType::kList},
+      {translate::prefs::kPrefNeverPromptSitesWithTime,
+       settings_api::PrefType::kList},
+      {language::prefs::kSelectedLanguages, settings_api::PrefType::kString},
+      {language::prefs::kForcedLanguages, settings_api::PrefType::kList},
+      {::language::prefs::kAcceptLanguages, settings_api::PrefType::kString},
+      {translate::prefs::kPrefTranslateRecentTarget,
+       settings_api::PrefType::kString},
+      {translate::prefs::kPrefAlwaysTranslateList,
+       settings_api::PrefType::kList},
 #if BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[ash::prefs::kLanguageImeMenuActivated] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAssistPersonalInfoEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAssistPredictiveWritingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kOrcaEnabled] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kEmojiSuggestionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kLanguageInputMethodSpecificSettings] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kLastUsedImeShortcutReminderDismissed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kNextImeShortcutReminderDismissed] =
-      settings_api::PrefType::kBoolean;
+      {ash::prefs::kLanguageImeMenuActivated, settings_api::PrefType::kBoolean},
+      {ash::prefs::kAssistPersonalInfoEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAssistPredictiveWritingEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kOrcaEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kEmojiSuggestionEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kLanguageInputMethodSpecificSettings,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kLastUsedImeShortcutReminderDismissed,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kNextImeShortcutReminderDismissed,
+       settings_api::PrefType::kBoolean},
 
-  // Files page.
-  (*s_allowlist)[ash::prefs::kOfficeFilesAlwaysMoveToDrive] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kOfficeFilesAlwaysMoveToOneDrive] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kLocalUserFilesAllowed] =
-      settings_api::PrefType::kBoolean;
+      // Files page.
+      {ash::prefs::kOfficeFilesAlwaysMoveToDrive,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kOfficeFilesAlwaysMoveToOneDrive,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kLocalUserFilesAllowed, settings_api::PrefType::kBoolean},
 
-  // Nearby Share.
-  (*s_allowlist)[::prefs::kNearbySharingEnabledPrefName] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [::prefs::kNearbySharingFastInitiationNotificationStatePrefName] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kNearbySharingOnboardingCompletePrefName] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kNearbySharingActiveProfilePrefName] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kNearbySharingDeviceNamePrefName] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kNearbySharingDataUsageName] =
-      settings_api::PrefType::kNumber;
+      // Nearby Share.
+      {::prefs::kNearbySharingEnabledPrefName,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kNearbySharingFastInitiationNotificationStatePrefName,
+       settings_api::PrefType::kNumber},
+      {::prefs::kNearbySharingOnboardingCompletePrefName,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kNearbySharingActiveProfilePrefName,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kNearbySharingDeviceNamePrefName,
+       settings_api::PrefType::kString},
+      {::prefs::kNearbySharingDataUsageName, settings_api::PrefType::kNumber},
 
-  // Instant Hotspot
-  (*s_allowlist)[::ash::tether::prefs::kNotificationsEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Instant Hotspot
+      {::ash::tether::prefs::kNotificationsEnabled,
+       settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  // Search page.
-  (*s_allowlist)[DefaultSearchManager::kDefaultSearchProviderDataPrefName] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[::omnibox::kKeywordSpaceTriggeringEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereHotkey] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereBackgroundMode] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereLaunchOnStartup] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ntp_prefs::kNtpShortcutsVisible] =
-      settings_api::PrefType::kBoolean;
+      // Search page.
+      {DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+       settings_api::PrefType::kDictionary},
+      {::omnibox::kKeywordSpaceTriggeringEnabled,
+       settings_api::PrefType::kBoolean},
+      {omnibox_everywhere::prefs::kOmniboxEverywhereEnabled,
+       settings_api::PrefType::kBoolean},
+      {omnibox_everywhere::prefs::kOmniboxEverywhereHotkey,
+       settings_api::PrefType::kString},
+      {omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
+       settings_api::PrefType::kNumber},
+      {omnibox_everywhere::prefs::kOmniboxEverywhereBackgroundMode,
+       settings_api::PrefType::kBoolean},
+      {omnibox_everywhere::prefs::kOmniboxEverywhereLaunchOnStartup,
+       settings_api::PrefType::kBoolean},
+      {ntp_prefs::kNtpShortcutsVisible, settings_api::PrefType::kBoolean},
 
-  // Site Settings prefs.
-  (*s_allowlist)[::content_settings::kGeneratedNotificationPref] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::content_settings::kGeneratedGeolocationPref] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::content_settings::kGeneratedJavascriptOptimizerPref] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kPluginsAlwaysOpenPdfExternally] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kProtectedContentDefault] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kEnableQuietNotificationPermissionUi] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[safety_hub_prefs::kUnusedSitePermissionsRevocationEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Site Settings prefs.
+      {::content_settings::kGeneratedNotificationPref,
+       settings_api::PrefType::kNumber},
+      {::content_settings::kGeneratedGeolocationPref,
+       settings_api::PrefType::kNumber},
+      {::content_settings::kGeneratedJavascriptOptimizerPref,
+       settings_api::PrefType::kNumber},
+      {::prefs::kPluginsAlwaysOpenPdfExternally,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kProtectedContentDefault, settings_api::PrefType::kNumber},
+      {::prefs::kEnableQuietNotificationPermissionUi,
+       settings_api::PrefType::kBoolean},
+      {safety_hub_prefs::kUnusedSitePermissionsRevocationEnabled,
+       settings_api::PrefType::kBoolean},
 
 #if BUILDFLAG(ENABLE_COMPOSE)
-  (*s_allowlist)[prefs::kEnableProactiveNudge] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[prefs::kProactiveNudgeDisabledSitesWithTime] =
-      settings_api::PrefType::kDictionary;
+      {prefs::kEnableProactiveNudge, settings_api::PrefType::kBoolean},
+      {prefs::kProactiveNudgeDisabledSitesWithTime,
+       settings_api::PrefType::kDictionary},
 #endif  // BUILDFLAG(ENABLE_COMPOSE)
 
-  // Clear browsing data settings.
-  (*s_allowlist)[browsing_data::prefs::kDeleteBrowsingHistory] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteDownloadHistory] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteCache] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteCookies] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeletePasswords] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteFormData] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteSiteSettings] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteHostedAppsData] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteSkills] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[browsing_data::prefs::kDeleteTimePeriod] =
-      settings_api::PrefType::kNumber;
+      // Clear browsing data settings.
+      {browsing_data::prefs::kDeleteBrowsingHistory,
+       settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteDownloadHistory,
+       settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteCache, settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteCookies, settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeletePasswords,
+       settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteFormData, settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteSiteSettings,
+       settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteHostedAppsData,
+       settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteSkills, settings_api::PrefType::kBoolean},
+      {browsing_data::prefs::kDeleteTimePeriod,
+       settings_api::PrefType::kNumber},
 
-  // Accessibility.
-  (*s_allowlist)[::prefs::kAccessibilityImageLabelsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsTextSize] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsTextFont] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsTextColor] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsTextOpacity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsBackgroundColor] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsTextShadow] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kAccessibilityCaptionsBackgroundOpacity] =
-      settings_api::PrefType::kNumber;
+      // Accessibility.
+      {::prefs::kAccessibilityImageLabelsEnabled,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kAccessibilityCaptionsTextSize,
+       settings_api::PrefType::kString},
+      {::prefs::kAccessibilityCaptionsTextFont,
+       settings_api::PrefType::kString},
+      {::prefs::kAccessibilityCaptionsTextColor,
+       settings_api::PrefType::kString},
+      {::prefs::kAccessibilityCaptionsTextOpacity,
+       settings_api::PrefType::kNumber},
+      {::prefs::kAccessibilityCaptionsBackgroundColor,
+       settings_api::PrefType::kString},
+      {::prefs::kAccessibilityCaptionsTextShadow,
+       settings_api::PrefType::kString},
+      {::prefs::kAccessibilityCaptionsBackgroundOpacity,
+       settings_api::PrefType::kNumber},
 #if !BUILDFLAG(IS_ANDROID)
-  (*s_allowlist)[::prefs::kLiveCaptionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kLiveCaptionLanguageCode] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::prefs::kLiveCaptionMaskOffensiveWords] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kLiveTranslateEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kLiveTranslateTargetLanguageCode] =
-      settings_api::PrefType::kString;
+      {::prefs::kLiveCaptionEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kLiveCaptionLanguageCode, settings_api::PrefType::kString},
+      {::prefs::kLiveCaptionMaskOffensiveWords,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kLiveTranslateEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kLiveTranslateTargetLanguageCode,
+       settings_api::PrefType::kString},
 #endif
 #if defined(USE_AURA)
-  (*s_allowlist)[::prefs::kOverscrollHistoryNavigationEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kOverscrollHistoryNavigationEnabled,
+       settings_api::PrefType::kBoolean},
 #endif
 #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-  (*s_allowlist)[::prefs::kToastAlertLevel] = settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kRequestedPageColors] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kApplyPageColorsOnlyOnIncreasedContrast] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kToastAlertLevel, settings_api::PrefType::kNumber},
+      {::prefs::kRequestedPageColors, settings_api::PrefType::kNumber},
+      {::prefs::kApplyPageColorsOnlyOnIncreasedContrast,
+       settings_api::PrefType::kBoolean},
 #endif
 
-  (*s_allowlist)[::prefs::kCaretBrowsingEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kCaretBrowsingEnabled, settings_api::PrefType::kBoolean},
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // Accounts / Users / People.
-  (*s_allowlist)[ash::kAccountsPrefAllowGuest] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kAccountsPrefShowUserNamesOnSignIn] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kAccountsPrefAllowNewUser] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kAccountsPrefUsers] = settings_api::PrefType::kList;
-  (*s_allowlist)[policy::policy_prefs::kSecondaryGoogleAccountSigninAllowed] =
-      settings_api::PrefType::kBoolean;
-  // kEnableAutoScreenLock is read-only.
-  (*s_allowlist)[ash::prefs::kEnableAutoScreenLock] =
-      settings_api::PrefType::kBoolean;
-  // kPinUnlockAutosubmitEnabled is read-only.
-  (*s_allowlist)[ash::prefs::kPinUnlockAutosubmitEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMessageCenterLockScreenMode] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAllowedLocalAuthFactors] =
-      settings_api::PrefType::kList;
+      // Accounts / Users / People.
+      {ash::kAccountsPrefAllowGuest, settings_api::PrefType::kBoolean},
+      {ash::kAccountsPrefShowUserNamesOnSignIn,
+       settings_api::PrefType::kBoolean},
+      {ash::kAccountsPrefAllowNewUser, settings_api::PrefType::kBoolean},
+      {ash::kAccountsPrefUsers, settings_api::PrefType::kList},
+      {policy::policy_prefs::kSecondaryGoogleAccountSigninAllowed,
+       settings_api::PrefType::kBoolean},
+      // kEnableAutoScreenLock is read-only.
+      {ash::prefs::kEnableAutoScreenLock, settings_api::PrefType::kBoolean},
+      // kPinUnlockAutosubmitEnabled is read-only.
+      {ash::prefs::kPinUnlockAutosubmitEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kMessageCenterLockScreenMode,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAllowedLocalAuthFactors, settings_api::PrefType::kList},
 
-  // Accessibility.
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickDelayMs] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickEventType] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickRevertToLeftClick] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickStabilizePosition] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickMovementThreshold] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityBounceKeysDelayMs] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityBounceKeysEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityColorCorrectionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityColorVisionCorrectionAmount] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityColorVisionCorrectionType] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kShouldAlwaysShowAccessibilityMenu] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityCursorColor] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityDictationLocale] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityLargeCursorDipSize] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityScreenMagnifierFocusFollowingEnabled] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityMagnifierFollowsChromeVox] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityMagnifierFollowsSts] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityScreenMagnifierMouseFollowingMode] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityScreenMagnifierScale] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilitySlowKeysDelayMs] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilitySlowKeysEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxAutoRead] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityChromeVoxAnnounceDownloadNotifications] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityChromeVoxAnnounceRichTextAttributes] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxAudioStrategy] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleSideBySide] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleTable] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleTable6] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleTable8] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleTableType] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxBrailleWordWrap] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxCapitalStrategy] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxCapitalStrategyBackup] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxEnableBrailleLogging] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxEnableEarconLogging] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxEnableEventStreamLogging] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxEnableSpeechLogging] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxEventStreamFilters] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxLanguageSwitching] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxMenuBrailleCommands] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxNumberReadingStyle] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityChromeVoxPreferredBrailleDisplayAddress] =
-          settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxPunctuationEcho] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxSmartStickyMode] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxSpeakTextUnderMouse] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxUsePitchChanges] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxUseVerboseMode] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxVirtualBrailleColumns] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxVirtualBrailleRows] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityChromeVoxVoiceName] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessSelectDeviceKeyCodes] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessNextDeviceKeyCodes] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessPreviousDeviceKeyCodes] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessAutoScanEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessAutoScanSpeedMs] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilitySwitchAccessAutoScanKeyboardSpeedMs] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilitySwitchAccessPointScanSpeedDipsPerSecond] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityMonoAudioEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityMouseKeysEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityMouseKeysAcceleration] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityMouseKeysMaxSpeed] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityMouseKeysUsePrimaryKeys] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityMouseKeysDominantHand] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityEnhancedNetworkVoicesInSelectToSpeakAllowed] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakBackgroundShading] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakEnhancedNetworkVoices] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakEnhancedVoiceName] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilitySelectToSpeakEnhancedVoicesDialogShown] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakHighlightColor] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakNavigationControls] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakVoiceName] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakVoiceSwitching] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakWordHighlight] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityReducedAnimationsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityAlwaysShowScrollbarsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityFaceGazeAcceleratorDialogHasBeenAccepted] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorSpeedUp] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorSpeedDown] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorSpeedLeft] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorSpeedRight] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorUseAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeGesturesToKeyCombos] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeGesturesToMacros] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeGesturesToConfidence] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeCursorControlEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeAdjustSpeedSeparately] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeActionsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeVelocityThreshold] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazePrecisionClick] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazePrecisionClickSpeedFactor] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeEnabledSentinel] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeEnabledSentinelShowDialog] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [ash::prefs::kAccessibilityFaceGazeCursorControlEnabledSentinel] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFaceGazeActionsEnabledSentinel] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityCaretBlinkInterval] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityDisableTrackpadEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityDisableTrackpadMode] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kAccessibilityFlashNotificationsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityFlashNotificationsColor] =
-      settings_api::PrefType::kNumber;
+      // Accessibility.
+      {ash::prefs::kAccessibilityAutoclickDelayMs,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityAutoclickEventType,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityAutoclickRevertToLeftClick,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityAutoclickStabilizePosition,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityAutoclickMovementThreshold,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityBounceKeysDelayMs,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityBounceKeysEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityColorCorrectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityColorVisionCorrectionAmount,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityColorVisionCorrectionType,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kShouldAlwaysShowAccessibilityMenu,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityCursorColor, settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityDictationLocale,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityLargeCursorDipSize,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityScreenMagnifierFocusFollowingEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityMagnifierFollowsChromeVox,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityMagnifierFollowsSts,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityScreenMagnifierMouseFollowingMode,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityScreenMagnifierScale,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilitySlowKeysDelayMs,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilitySlowKeysEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxAutoRead,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxAnnounceDownloadNotifications,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxAnnounceRichTextAttributes,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxAudioStrategy,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxBrailleSideBySide,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxBrailleTable,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxBrailleTable6,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxBrailleTable8,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxBrailleTableType,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxBrailleWordWrap,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxCapitalStrategy,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxCapitalStrategyBackup,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxEnableBrailleLogging,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxEnableEarconLogging,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxEnableEventStreamLogging,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxEnableSpeechLogging,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxEventStreamFilters,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilityChromeVoxLanguageSwitching,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxMenuBrailleCommands,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxNumberReadingStyle,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxPreferredBrailleDisplayAddress,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilityChromeVoxPunctuationEcho,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityChromeVoxSmartStickyMode,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxSpeakTextUnderMouse,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxUsePitchChanges,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxUseVerboseMode,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityChromeVoxVirtualBrailleColumns,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityChromeVoxVirtualBrailleRows,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityChromeVoxVoiceName,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilitySwitchAccessSelectDeviceKeyCodes,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilitySwitchAccessNextDeviceKeyCodes,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilitySwitchAccessPreviousDeviceKeyCodes,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilitySwitchAccessAutoScanEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySwitchAccessAutoScanSpeedMs,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySwitchAccessAutoScanKeyboardSpeedMs,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilitySwitchAccessPointScanSpeedDipsPerSecond,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityMonoAudioEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityMouseKeysEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityMouseKeysAcceleration,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityMouseKeysMaxSpeed,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityMouseKeysUsePrimaryKeys,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityMouseKeysDominantHand,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityEnhancedNetworkVoicesInSelectToSpeakAllowed,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakBackgroundShading,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakEnhancedNetworkVoices,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakEnhancedVoiceName,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilitySelectToSpeakEnhancedVoicesDialogShown,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakHighlightColor,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilitySelectToSpeakNavigationControls,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakVoiceName,
+       settings_api::PrefType::kString},
+      {ash::prefs::kAccessibilitySelectToSpeakVoiceSwitching,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakWordHighlight,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityReducedAnimationsEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityAlwaysShowScrollbarsEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeAcceleratorDialogHasBeenAccepted,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeCursorSpeedUp,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazeCursorSpeedDown,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazeCursorSpeedLeft,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazeCursorSpeedRight,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazeCursorUseAcceleration,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeGesturesToKeyCombos,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilityFaceGazeGesturesToMacros,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilityFaceGazeGesturesToConfidence,
+       settings_api::PrefType::kDictionary},
+      {ash::prefs::kAccessibilityFaceGazeCursorControlEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeAdjustSpeedSeparately,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeActionsEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeVelocityThreshold,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazePrecisionClick,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazePrecisionClickSpeedFactor,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFaceGazeEnabledSentinel,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeEnabledSentinelShowDialog,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeCursorControlEnabledSentinel,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFaceGazeActionsEnabledSentinel,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityCaretBlinkInterval,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityDisableTrackpadEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityDisableTrackpadMode,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kAccessibilityFlashNotificationsEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityFlashNotificationsColor,
+       settings_api::PrefType::kNumber},
 
-  // Text to Speech.
-  (*s_allowlist)[::ash::prefs::kTextToSpeechLangToVoiceName] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[::ash::prefs::kTextToSpeechRate] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::ash::prefs::kTextToSpeechPitch] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::ash::prefs::kTextToSpeechVolume] =
-      settings_api::PrefType::kNumber;
+      // Text to Speech.
+      {::ash::prefs::kTextToSpeechLangToVoiceName,
+       settings_api::PrefType::kDictionary},
+      {::ash::prefs::kTextToSpeechRate, settings_api::PrefType::kNumber},
+      {::ash::prefs::kTextToSpeechPitch, settings_api::PrefType::kNumber},
+      {::ash::prefs::kTextToSpeechVolume, settings_api::PrefType::kNumber},
 
-  // Guest OS
-  (*s_allowlist)[bruschetta::prefs::kBruschettaInstalled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[bruschetta::prefs::kBruschettaMicAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[crostini::prefs::kCrostiniEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[crostini::prefs::kCrostiniMicAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[crostini::prefs::kCrostiniSharedUsbDevices] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[guest_os::prefs::kGuestOsContainers] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[guest_os::prefs::kGuestOsUSBNotificationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[guest_os::prefs::kGuestOsUSBPersistentPassthroughEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[crostini::prefs::kCrostiniPortForwarding] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[guest_os::prefs::kGuestOSPathsSharedToVms] =
-      settings_api::PrefType::kDictionary;
+      // Guest OS
+      {bruschetta::prefs::kBruschettaInstalled,
+       settings_api::PrefType::kBoolean},
+      {bruschetta::prefs::kBruschettaMicAllowed,
+       settings_api::PrefType::kBoolean},
+      {crostini::prefs::kCrostiniEnabled, settings_api::PrefType::kBoolean},
+      {crostini::prefs::kCrostiniMicAllowed, settings_api::PrefType::kBoolean},
+      {crostini::prefs::kCrostiniSharedUsbDevices,
+       settings_api::PrefType::kList},
+      {guest_os::prefs::kGuestOsContainers, settings_api::PrefType::kList},
+      {guest_os::prefs::kGuestOsUSBNotificationEnabled,
+       settings_api::PrefType::kBoolean},
+      {guest_os::prefs::kGuestOsUSBPersistentPassthroughEnabled,
+       settings_api::PrefType::kBoolean},
+      {guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices,
+       settings_api::PrefType::kDictionary},
+      {crostini::prefs::kCrostiniPortForwarding, settings_api::PrefType::kList},
+      {guest_os::prefs::kGuestOSPathsSharedToVms,
+       settings_api::PrefType::kDictionary},
 
-  // Android Apps.
-  (*s_allowlist)[arc::prefs::kArcEnabled] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[arc::prefs::kArcLastSetAppLocale] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[arc::prefs::kArcPackagesIsUpToDate] =
-      settings_api::PrefType::kBoolean;
+      // Android Apps.
+      {arc::prefs::kArcEnabled, settings_api::PrefType::kBoolean},
+      {arc::prefs::kArcLastSetAppLocale, settings_api::PrefType::kString},
+      {arc::prefs::kArcPackagesIsUpToDate, settings_api::PrefType::kBoolean},
 
-  // App Notifications
-  (*s_allowlist)[::ash::prefs::kAppNotificationBadgingEnabled] =
-      settings_api::PrefType::kBoolean;
+      // App Notifications
+      {::ash::prefs::kAppNotificationBadgingEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // App - Enable Isolated Web Apps
-  (*s_allowlist)[::ash::prefs::kIsolatedWebAppsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kIsolatedWebAppUserInstallationEnabled] =
-      settings_api::PrefType::kBoolean;
+      // App - Enable Isolated Web Apps
+      {::ash::prefs::kIsolatedWebAppsEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kIsolatedWebAppUserInstallationEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // App - On-Device Parental Controls
-  (*s_allowlist)[::ash::prefs::kOnDeviceAppControlsPin] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[::ash::prefs::kOnDeviceAppControlsSetupCompleted] =
-      settings_api::PrefType::kBoolean;
+      // App - On-Device Parental Controls
+      {::ash::prefs::kOnDeviceAppControlsPin, settings_api::PrefType::kString},
+      {::ash::prefs::kOnDeviceAppControlsSetupCompleted,
+       settings_api::PrefType::kBoolean},
 
-  // Ambient Mode.
-  (*s_allowlist)[ash::prefs::kDarkModeScheduleType] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::ambient::prefs::kAmbientModeEnabled] =
-      settings_api::PrefType::kBoolean;
-  // The following prefs are not displayed to the user but are configurable to
-  // speed up automated testing of Ambient mode.
-  (*s_allowlist)
-      [ash::ambient::prefs::kAmbientModeLockScreenInactivityTimeoutSeconds] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [ash::ambient::prefs::kAmbientModeLockScreenBackgroundTimeoutSeconds] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::ambient::prefs::kAmbientModePhotoRefreshIntervalSeconds] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::ambient::prefs::kAmbientModeAnimationPlaybackSpeed] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::ambient::prefs::kAmbientModeRunningDurationMinutes] =
-      settings_api::PrefType::kNumber;
+      // Ambient Mode.
+      {ash::prefs::kDarkModeScheduleType, settings_api::PrefType::kNumber},
+      {ash::ambient::prefs::kAmbientModeEnabled,
+       settings_api::PrefType::kBoolean},
+      // The following prefs are not displayed to the user but are configurable
+      // to
+      // speed up automated testing of Ambient mode.
+      {ash::ambient::prefs::kAmbientModeLockScreenInactivityTimeoutSeconds,
+       settings_api::PrefType::kNumber},
+      {ash::ambient::prefs::kAmbientModeLockScreenBackgroundTimeoutSeconds,
+       settings_api::PrefType::kNumber},
+      {ash::ambient::prefs::kAmbientModePhotoRefreshIntervalSeconds,
+       settings_api::PrefType::kNumber},
+      {ash::ambient::prefs::kAmbientModeAnimationPlaybackSpeed,
+       settings_api::PrefType::kNumber},
+      {ash::ambient::prefs::kAmbientModeRunningDurationMinutes,
+       settings_api::PrefType::kNumber},
 
-  // Quick Answers.
-  (*s_allowlist)[quick_answers::prefs::kQuickAnswersEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[quick_answers::prefs::kQuickAnswersDefinitionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[quick_answers::prefs::kQuickAnswersTranslationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[quick_answers::prefs::kQuickAnswersUnitConversionEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Quick Answers.
+      {quick_answers::prefs::kQuickAnswersEnabled,
+       settings_api::PrefType::kBoolean},
+      {quick_answers::prefs::kQuickAnswersDefinitionEnabled,
+       settings_api::PrefType::kBoolean},
+      {quick_answers::prefs::kQuickAnswersTranslationEnabled,
+       settings_api::PrefType::kBoolean},
+      {quick_answers::prefs::kQuickAnswersUnitConversionEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Misc.
-  (*s_allowlist)[ash::prefs::kUse24HourClock] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::language::prefs::kPreferredLanguages] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kTapDraggingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kStatsReportingPref] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::metrics::prefs::kMetricsUserConsent] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kAttestationForContentProtectionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kDevicePeripheralDataAccessEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kRevenEnableDeviceHWDataUsage] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kHmrEnabled] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kHmrManagedSettings] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kHmwManagedSettings] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kMagicBoostEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kLobsterEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kLobsterEnterprisePolicySettings] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kScannerEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kScannerEnterprisePolicyAllowed] =
-      settings_api::PrefType::kNumber;
+      // Misc.
+      {ash::prefs::kUse24HourClock, settings_api::PrefType::kBoolean},
+      {::language::prefs::kPreferredLanguages, settings_api::PrefType::kString},
+      {ash::prefs::kTapDraggingEnabled, settings_api::PrefType::kBoolean},
+      {ash::kStatsReportingPref, settings_api::PrefType::kBoolean},
+      {::metrics::prefs::kMetricsUserConsent, settings_api::PrefType::kBoolean},
+      {ash::kAttestationForContentProtectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::kDevicePeripheralDataAccessEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::kRevenEnableDeviceHWDataUsage, settings_api::PrefType::kBoolean},
+      {ash::prefs::kHmrEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kHmrManagedSettings, settings_api::PrefType::kNumber},
+      {ash::prefs::kHmwManagedSettings, settings_api::PrefType::kNumber},
+      {ash::prefs::kMagicBoostEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kLobsterEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kLobsterEnterprisePolicySettings,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kScannerEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kScannerEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
 
-  // Bluetooth & Internet settings.
-  (*s_allowlist)[ash::kAllowBluetooth] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[proxy_config::prefs::kUseSharedProxies] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::kSignedDataRoamingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kUserBluetoothAdapterEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kSystemBluetoothAdapterEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kFastPairEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kVpnConfigAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[arc::prefs::kAlwaysOnVpnPackage] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[arc::prefs::kAlwaysOnVpnLockdown] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kSoftwareScanningEnabled] =
-      settings_api::PrefType::kNumber;
+      // Bluetooth & Internet settings.
+      {ash::kAllowBluetooth, settings_api::PrefType::kBoolean},
+      {proxy_config::prefs::kUseSharedProxies,
+       settings_api::PrefType::kBoolean},
+      {::ash::kSignedDataRoamingEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kUserBluetoothAdapterEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kSystemBluetoothAdapterEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kFastPairEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kVpnConfigAllowed, settings_api::PrefType::kBoolean},
+      {arc::prefs::kAlwaysOnVpnPackage, settings_api::PrefType::kString},
+      {arc::prefs::kAlwaysOnVpnLockdown, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kSoftwareScanningEnabled, settings_api::PrefType::kNumber},
 
-  // Restore apps and pages on startup
-  (*s_allowlist)[ash::prefs::kRestoreAppsAndPagesPrefName] =
-      settings_api::PrefType::kNumber;
+      // Restore apps and pages on startup
+      {ash::prefs::kRestoreAppsAndPagesPrefName,
+       settings_api::PrefType::kNumber},
 
-  // Timezone settings.
-  (*s_allowlist)[ash::kSystemTimezone] = settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kUserTimezone] = settings_api::PrefType::kString;
-  (*s_allowlist)[settings_private::kResolveTimezoneByGeolocationOnOff] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::kPerUserTimezoneEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[settings_private::kResolveTimezoneByGeolocationMethodShort] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::kFineGrainedTimeZoneResolveEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kSystemTimezoneAutomaticDetectionPolicy] =
-      settings_api::PrefType::kNumber;
+      // Timezone settings.
+      {ash::kSystemTimezone, settings_api::PrefType::kString},
+      {ash::prefs::kUserTimezone, settings_api::PrefType::kString},
+      {settings_private::kResolveTimezoneByGeolocationOnOff,
+       settings_api::PrefType::kBoolean},
+      {ash::kPerUserTimezoneEnabled, settings_api::PrefType::kBoolean},
+      {settings_private::kResolveTimezoneByGeolocationMethodShort,
+       settings_api::PrefType::kNumber},
+      {ash::kFineGrainedTimeZoneResolveEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kSystemTimezoneAutomaticDetectionPolicy,
+       settings_api::PrefType::kNumber},
 
-  // Ash settings.
-  (*s_allowlist)[ash::prefs::kAmbientColorEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kEnableStylusTools] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kLaunchPaletteOnEjectEvent] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kNightLightEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kNightLightTemperature] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kNightLightScheduleType] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kNightLightCustomStartTime] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kNightLightCustomEndTime] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kDockedMagnifierScale] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kDockedMagnifierScreenHeightDivisor] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kSnapWindowSuggestions] =
-      settings_api::PrefType::kBoolean;
+      // Ash settings.
+      {ash::prefs::kAmbientColorEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kEnableStylusTools, settings_api::PrefType::kBoolean},
+      {ash::prefs::kLaunchPaletteOnEjectEvent,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kNightLightEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kNightLightTemperature, settings_api::PrefType::kNumber},
+      {ash::prefs::kNightLightScheduleType, settings_api::PrefType::kNumber},
+      {ash::prefs::kNightLightCustomStartTime, settings_api::PrefType::kNumber},
+      {ash::prefs::kNightLightCustomEndTime, settings_api::PrefType::kNumber},
+      {ash::prefs::kDockedMagnifierScale, settings_api::PrefType::kNumber},
+      {ash::prefs::kDockedMagnifierScreenHeightDivisor,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kSnapWindowSuggestions, settings_api::PrefType::kBoolean},
 
-  // Input method settings.
-  (*s_allowlist)[ash::prefs::kLanguagePreloadEngines] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kLanguageEnabledImes] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[ash::prefs::kLanguageAllowedInputMethods] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[ash::prefs::kLanguageAllowedInputMethodsForceEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Input method settings.
+      {ash::prefs::kLanguagePreloadEngines, settings_api::PrefType::kString},
+      {ash::prefs::kLanguageEnabledImes, settings_api::PrefType::kString},
+      {ash::prefs::kLanguageAllowedInputMethods, settings_api::PrefType::kList},
+      {ash::prefs::kLanguageAllowedInputMethodsForceEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Device settings.
-  (*s_allowlist)[ash::prefs::kTapToClickEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kNaturalScroll] = settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kTouchpadSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kTouchpadScrollSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kTouchpadHapticFeedback] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kTouchpadHapticClickSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kPrimaryMouseButtonRight] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kPrimaryPointingStickButtonRight] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMouseReverseScroll] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMouseAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMouseScrollAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kPointingStickAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kTouchpadAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kTouchpadScrollAcceleration] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kMouseSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kMouseScrollSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kPointingStickSensitivity] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapSearchKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapControlKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapAltKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapCapsLockKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapBackspaceKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapAssistantKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapEscapeKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapExternalCommandKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::prefs::kLanguageRemapExternalMetaKeyTo] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::ash::prefs::kSendFunctionKeys] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kLongPressDiacriticsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kXkbAutoRepeatEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kXkbAutoRepeatDelay] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[::ash::prefs::kXkbAutoRepeatInterval] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::kDeviceDisplayResolution] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::kDisplayRotationDefault] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[ash::prefs::kAllowExcludeDisplayInMirrorMode] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[arc::prefs::kArcVisibleExternalStorages] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[ash::prefs::kPowerOptimizedChargingStrategy] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kPowerAdaptiveChargingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kPowerChargeLimitEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kPowerBatterySaver] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kConsumerAutoUpdateToggle] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kChargingSoundsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kLowBatterySoundEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kInputVoiceIsolationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kAudioFocusEnforcementEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kInputVoiceIsolationPreferredEffect] =
-      settings_api::PrefType::kNumber;
+      // Device settings.
+      {ash::prefs::kTapToClickEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kNaturalScroll, settings_api::PrefType::kBoolean},
+      {ash::prefs::kTouchpadSensitivity, settings_api::PrefType::kNumber},
+      {ash::prefs::kTouchpadScrollSensitivity, settings_api::PrefType::kNumber},
+      {ash::prefs::kTouchpadHapticFeedback, settings_api::PrefType::kBoolean},
+      {ash::prefs::kTouchpadHapticClickSensitivity,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kPrimaryMouseButtonRight, settings_api::PrefType::kBoolean},
+      {ash::prefs::kPrimaryPointingStickButtonRight,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kMouseReverseScroll, settings_api::PrefType::kBoolean},
+      {ash::prefs::kMouseAcceleration, settings_api::PrefType::kBoolean},
+      {ash::prefs::kMouseScrollAcceleration, settings_api::PrefType::kBoolean},
+      {ash::prefs::kPointingStickAcceleration,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kTouchpadAcceleration, settings_api::PrefType::kBoolean},
+      {ash::prefs::kTouchpadScrollAcceleration,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kMouseSensitivity, settings_api::PrefType::kNumber},
+      {ash::prefs::kMouseScrollSensitivity, settings_api::PrefType::kNumber},
+      {ash::prefs::kPointingStickSensitivity, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapSearchKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapControlKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapAltKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapCapsLockKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapBackspaceKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapAssistantKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapEscapeKeyTo, settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapExternalCommandKeyTo,
+       settings_api::PrefType::kNumber},
+      {::prefs::kLanguageRemapExternalMetaKeyTo,
+       settings_api::PrefType::kNumber},
+      {::ash::prefs::kSendFunctionKeys, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kLongPressDiacriticsEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kXkbAutoRepeatEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kXkbAutoRepeatDelay, settings_api::PrefType::kNumber},
+      {::ash::prefs::kXkbAutoRepeatInterval, settings_api::PrefType::kNumber},
+      {ash::kDeviceDisplayResolution, settings_api::PrefType::kDictionary},
+      {ash::kDisplayRotationDefault, settings_api::PrefType::kDictionary},
+      {ash::prefs::kAllowExcludeDisplayInMirrorMode,
+       settings_api::PrefType::kBoolean},
+      {arc::prefs::kArcVisibleExternalStorages, settings_api::PrefType::kList},
+      {ash::prefs::kPowerOptimizedChargingStrategy,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kPowerAdaptiveChargingEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kPowerChargeLimitEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kPowerBatterySaver, settings_api::PrefType::kBoolean},
+      {ash::prefs::kConsumerAutoUpdateToggle, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kChargingSoundsEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kLowBatterySoundEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kInputVoiceIsolationEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kAudioFocusEnforcementEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kInputVoiceIsolationPreferredEffect,
+       settings_api::PrefType::kNumber},
 
-  // Native Printing settings.
-  (*s_allowlist)[ash::prefs::kUserPrintersAllowed] =
-      settings_api::PrefType::kBoolean;
+      // Native Printing settings.
+      {ash::prefs::kUserPrintersAllowed, settings_api::PrefType::kBoolean},
 
-  // Privacy settings.
-  (*s_allowlist)[::ash::prefs::kSnoopingProtectionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)
-      [::ash::prefs::kSnoopingProtectionNotificationSuppressionEnabled] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kPowerQuickDimEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::ash::prefs::kPowerQuickLockDelay] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kUserCameraAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kUserMicrophoneAllowed] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kUserSpeakOnMuteDetectionEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kUserGeolocationAccessLevel] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[ash::prefs::kUserGeolocationAccuracyEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Privacy settings.
+      {::ash::prefs::kSnoopingProtectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kSnoopingProtectionNotificationSuppressionEnabled,
+       settings_api::PrefType::kBoolean},
+      {::ash::prefs::kPowerQuickDimEnabled, settings_api::PrefType::kBoolean},
+      {::ash::prefs::kPowerQuickLockDelay, settings_api::PrefType::kNumber},
+      {ash::prefs::kUserCameraAllowed, settings_api::PrefType::kBoolean},
+      {ash::prefs::kUserMicrophoneAllowed, settings_api::PrefType::kBoolean},
+      {ash::prefs::kUserSpeakOnMuteDetectionEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kUserGeolocationAccessLevel,
+       settings_api::PrefType::kNumber},
+      {ash::prefs::kUserGeolocationAccuracyEnabled,
+       settings_api::PrefType::kBoolean},
 #else
-  // System settings.
-  (*s_allowlist)[::prefs::kBackgroundModeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kHardwareAccelerationModeEnabled] =
-      settings_api::PrefType::kBoolean;
+      // System settings.
+      {::prefs::kBackgroundModeEnabled, settings_api::PrefType::kBoolean},
+      {::prefs::kHardwareAccelerationModeEnabled,
+       settings_api::PrefType::kBoolean},
 #if BUILDFLAG(IS_WIN)
-  (*s_allowlist)[::prefs::kForegroundLaunchOnLogin] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kForegroundLaunchOnLogin, settings_api::PrefType::kBoolean},
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  (*s_allowlist)[::prefs::kFeatureNotificationsEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kFeatureNotificationsEnabled, settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  (*s_allowlist)[::prefs::kProcessIsolationEnabled] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kProcessIsolationEnabled, settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_WIN)
 
-  // Import data
-  (*s_allowlist)[::prefs::kImportDialogAutofillFormData] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kImportDialogBookmarks] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kImportDialogHistory] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kImportDialogSavedPasswords] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[::prefs::kImportDialogSearchEngine] =
-      settings_api::PrefType::kBoolean;
+      // Import data
+      {::prefs::kImportDialogAutofillFormData,
+       settings_api::PrefType::kBoolean},
+      {::prefs::kImportDialogBookmarks, settings_api::PrefType::kBoolean},
+      {::prefs::kImportDialogHistory, settings_api::PrefType::kBoolean},
+      {::prefs::kImportDialogSavedPasswords, settings_api::PrefType::kBoolean},
+      {::prefs::kImportDialogSearchEngine, settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  // Supervised Users.  This setting is queried in our Tast tests (b/241943380).
-  (*s_allowlist)[::prefs::kSupervisedUserExtensionsMayRequestPermissions] =
-      settings_api::PrefType::kBoolean;
+      // Supervised Users.  This setting is queried in our Tast tests
+      // (b/241943380).
+      {::prefs::kSupervisedUserExtensionsMayRequestPermissions,
+       settings_api::PrefType::kBoolean},
 
 #if BUILDFLAG(IS_CHROMEOS)
-  (*s_allowlist)[::ash::prefs::kDocumentScanAPITrustedExtensions] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)[::ash::prefs::kPrintingAPIExtensionsAllowlist] =
-      settings_api::PrefType::kList;
+      {::ash::prefs::kDocumentScanAPITrustedExtensions,
+       settings_api::PrefType::kList},
+      {::ash::prefs::kPrintingAPIExtensionsAllowlist,
+       settings_api::PrefType::kList},
 
-  (*s_allowlist)[ash::prefs::kAccessibilityFocusHighlightEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kDockedMagnifierEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityAutoclickEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityCaretHighlightEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityCursorColorEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityCursorHighlightEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityDictationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityHighContrastEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityLargeCursorEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityScreenMagnifierEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySelectToSpeakEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityShakeToLocateEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySpokenFeedbackEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityStickyKeysEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilitySwitchAccessEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[ash::prefs::kAccessibilityVirtualKeyboardEnabled] =
-      settings_api::PrefType::kBoolean;
+      {ash::prefs::kAccessibilityFocusHighlightEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kDockedMagnifierEnabled, settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityAutoclickEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityCaretHighlightEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityCursorColorEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityCursorHighlightEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityDictationEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityHighContrastEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityLargeCursorEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityScreenMagnifierEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySelectToSpeakEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityShakeToLocateEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySpokenFeedbackEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityStickyKeysEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilitySwitchAccessEnabled,
+       settings_api::PrefType::kBoolean},
+      {ash::prefs::kAccessibilityVirtualKeyboardEnabled,
+       settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-  // This feature exists in all platforms but is enabled in ash above.
-  (*s_allowlist)[prefs::kAccessibilityFocusHighlightEnabled] =
-      settings_api::PrefType::kBoolean;
+      // This feature exists in all platforms but is enabled in ash above.
+      {prefs::kAccessibilityFocusHighlightEnabled,
+       settings_api::PrefType::kBoolean},
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-  // Proxy settings.
-  (*s_allowlist)[proxy_config::prefs::kProxy] =
-      settings_api::PrefType::kDictionary;
-  // Proxy override rules.
-  (*s_allowlist)[proxy_config::prefs::kProxyOverrideRules] =
-      settings_api::PrefType::kList;
+      // Proxy settings.
+      {proxy_config::prefs::kProxy, settings_api::PrefType::kDictionary},
+      // Proxy override rules.
+      {proxy_config::prefs::kProxyOverrideRules, settings_api::PrefType::kList},
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  (*s_allowlist)[::prefs::kUserFeedbackAllowed] =
-      settings_api::PrefType::kBoolean;
+      {::prefs::kUserFeedbackAllowed, settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
-  // Media Remoting settings.
-  (*s_allowlist)[media_router::prefs::kMediaRouterMediaRemotingEnabled] =
-      settings_api::PrefType::kBoolean;
+      // Media Remoting settings.
+      {media_router::prefs::kMediaRouterMediaRemotingEnabled,
+       settings_api::PrefType::kBoolean},
 
-  // Performance settings.
-  (*s_allowlist)
-      [performance_manager::user_tuning::prefs::kMemorySaverModeState] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[performance_manager::user_tuning::prefs::
-                     kMemorySaverModeAggressiveness] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[performance_manager::user_tuning::prefs::
-                     kMemorySaverModeTimeBeforeDiscardInMinutes] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [performance_manager::user_tuning::prefs::kBatterySaverModeState] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[performance_manager::user_tuning::prefs::
-                     kTabDiscardingExceptionsWithTime] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[performance_manager::user_tuning::prefs::
-                     kManagedTabDiscardingExceptions] =
-      settings_api::PrefType::kList;
-  (*s_allowlist)
-      [performance_manager::user_tuning::prefs::kDiscardRingTreatmentEnabled] =
-          settings_api::PrefType::kBoolean;
-  (*s_allowlist)[performance_manager::user_tuning::prefs::
-                     kPerformanceInterventionNotificationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[prefs::kCpuPerformanceTierOverride] =
-      settings_api::PrefType::kNumber;
+      // Performance settings.
+      {performance_manager::user_tuning::prefs::kMemorySaverModeState,
+       settings_api::PrefType::kNumber},
+      {performance_manager::user_tuning::prefs::kMemorySaverModeAggressiveness,
+       settings_api::PrefType::kNumber},
+      {performance_manager::user_tuning::prefs::
+           kMemorySaverModeTimeBeforeDiscardInMinutes,
+       settings_api::PrefType::kNumber},
+      {performance_manager::user_tuning::prefs::kBatterySaverModeState,
+       settings_api::PrefType::kNumber},
+      {performance_manager::user_tuning::prefs::
+           kTabDiscardingExceptionsWithTime,
+       settings_api::PrefType::kDictionary},
+      {performance_manager::user_tuning::prefs::kManagedTabDiscardingExceptions,
+       settings_api::PrefType::kList},
+      {performance_manager::user_tuning::prefs::kDiscardRingTreatmentEnabled,
+       settings_api::PrefType::kBoolean},
+      {performance_manager::user_tuning::prefs::
+           kPerformanceInterventionNotificationEnabled,
+       settings_api::PrefType::kBoolean},
+      {prefs::kCpuPerformanceTierOverride, settings_api::PrefType::kNumber},
 
-  // AI settings.
-  (*s_allowlist)[std::string(
-      optimization_guide::prefs::GetSettingEnabledPrefName(
-          optimization_guide::UserVisibleFeatureKey::kCompose))] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[std::string(
-      optimization_guide::prefs::GetSettingEnabledPrefName(
-          optimization_guide::UserVisibleFeatureKey::kWallpaperSearch))] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[std::string(
-      optimization_guide::prefs::GetSettingEnabledPrefName(
-          optimization_guide::UserVisibleFeatureKey::
-              kPasswordChangeSubmission))] = settings_api::PrefType::kNumber;
-  (*s_allowlist)[contextual_tasks::kContextualTasksShareOpenTabsEveryThread] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[contextual_tasks::kContextualTasksSiteExclusions] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[std::string(
-      optimization_guide::prefs::GetSettingEnabledPrefName(
-          optimization_guide::UserVisibleFeatureKey::kContextualCueing))] =
-      settings_api::PrefType::kNumber;
+      // AI settings.
+      {optimization_guide::prefs::GetSettingEnabledPrefName(
+           optimization_guide::UserVisibleFeatureKey::kCompose),
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::GetSettingEnabledPrefName(
+           optimization_guide::UserVisibleFeatureKey::kWallpaperSearch),
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::GetSettingEnabledPrefName(
+           optimization_guide::UserVisibleFeatureKey::
+               kPasswordChangeSubmission),
+       settings_api::PrefType::kNumber},
+      {contextual_tasks::kContextualTasksShareOpenTabsEveryThread,
+       settings_api::PrefType::kBoolean},
+      {contextual_tasks::kContextualTasksSiteExclusions,
+       settings_api::PrefType::kDictionary},
+      {optimization_guide::prefs::GetSettingEnabledPrefName(
+           optimization_guide::UserVisibleFeatureKey::kContextualCueing),
+       settings_api::PrefType::kNumber},
 
-  (*s_allowlist)[skills::prefs::kChromeSkillsEnabled] =
-      settings_api::PrefType::kBoolean;
+      {skills::prefs::kChromeSkillsEnabled, settings_api::PrefType::kBoolean},
 
-  // AI enterprise prefs
-  (*s_allowlist)[optimization_guide::prefs::kComposeEnterprisePolicyAllowed] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [optimization_guide::prefs::kWallpaperSearchEnterprisePolicyAllowed] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)
-      [optimization_guide::prefs::kHistorySearchEnterprisePolicyAllowed] =
-          settings_api::PrefType::kNumber;
-  (*s_allowlist)[optimization_guide::prefs::
-                     kProductSpecificationsEnterprisePolicyAllowed] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[optimization_guide::prefs::
-                     kAutofillPredictionImprovementsEnterprisePolicyAllowed] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[optimization_guide::prefs::kChromeSuggestionsSettings] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[contextual_tasks::kContextualTasksSmartTabSharingSettings] =
-      settings_api::PrefType::kNumber;
+      // AI enterprise prefs
+      {optimization_guide::prefs::kComposeEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::kWallpaperSearchEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::kHistorySearchEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::kProductSpecificationsEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::
+           kAutofillPredictionImprovementsEnterprisePolicyAllowed,
+       settings_api::PrefType::kNumber},
+      {optimization_guide::prefs::kChromeSuggestionsSettings,
+       settings_api::PrefType::kNumber},
+      {contextual_tasks::kContextualTasksSmartTabSharingSettings,
+       settings_api::PrefType::kNumber},
 
-  // Glic prefs
-  (*s_allowlist)[glic::prefs::kGlicPinnedToTabstrip] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicLauncherEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicClosedCaptioningEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicMediaUnderstandingEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicGeolocationEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicMicrophoneEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicTabContextEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicDefaultTabContextEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicUserStatus] =
-      settings_api::PrefType::kDictionary;
-  (*s_allowlist)[optimization_guide::prefs::kGeminiSettings] =
-      settings_api::PrefType::kNumber;
-  (*s_allowlist)[glic::prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicShakeTriggerEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicHotkeyGlobalScopeEnabled] =
-      settings_api::PrefType::kBoolean;
-  (*s_allowlist)[glic::prefs::kGlicQuickAnswersFreAccepted] =
-      settings_api::PrefType::kBoolean;
+      // Glic prefs
+      {glic::prefs::kGlicPinnedToTabstrip, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicLauncherEnabled, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicClosedCaptioningEnabled,
+       settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicMediaUnderstandingEnabled,
+       settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicGeolocationEnabled, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicMicrophoneEnabled, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicTabContextEnabled, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicDefaultTabContextEnabled,
+       settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicUserStatus, settings_api::PrefType::kDictionary},
+      {optimization_guide::prefs::kGeminiSettings,
+       settings_api::PrefType::kNumber},
+      {glic::prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled,
+       settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicShakeTriggerEnabled, settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicHotkeyGlobalScopeEnabled,
+       settings_api::PrefType::kBoolean},
+      {glic::prefs::kGlicQuickAnswersFreAccepted,
+       settings_api::PrefType::kBoolean},
 
-  // Dictation / Voice typing prefs
-  (*s_allowlist)[prefs::kVoiceTypingHotkey] = settings_api::PrefType::kString;
-  (*s_allowlist)[prefs::kVoiceTypingPressAndHoldHotkey] =
-      settings_api::PrefType::kString;
-  (*s_allowlist)[prefs::kVoiceTypingOnDeviceEnabled] =
-      settings_api::PrefType::kBoolean;
-
+      // Dictation / Voice typing prefs
+      {prefs::kVoiceTypingHotkey, settings_api::PrefType::kString},
+      {prefs::kVoiceTypingPressAndHoldHotkey, settings_api::PrefType::kString},
+      {prefs::kVoiceTypingOnDeviceEnabled, settings_api::PrefType::kBoolean},
+  });
   return *s_allowlist;
 }
 
