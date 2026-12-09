@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string_view>
@@ -891,12 +892,16 @@ int SSLClientSocketImpl::Init() {
         ssl_.get(), ssl_config_.server_padding_to_request.value());
   }
 
-  // The compliance policy must be the last thing configured in order to have
-  // defined behavior.
-  if (context_->config().tls13_cipher_prefer_aes_256 &&
-      !SSL_set_compliance_policy(ssl_.get(),
-                                 ssl_compliance_policy_cnsa_202407)) {
-    return ERR_UNEXPECTED;
+  if (context_->config().tls13_cipher_prefer_aes_256) {
+    static constexpr uint16_t kCiphers[] = {
+        SSL_CIPHER_AES_256_GCM_SHA384,
+        SSL_CIPHER_AES_128_GCM_SHA256,
+        SSL_CIPHER_CHACHA20_POLY1305_SHA256,
+    };
+    if (!SSL_set1_tls13_ciphers(ssl_.get(), kCiphers, /*flags=*/nullptr,
+                                std::size(kCiphers))) {
+      return ERR_UNEXPECTED;
+    }
   }
 
   return OK;

@@ -650,6 +650,9 @@ QuicSessionPool::QuicCryptoClientConfigOwner::QuicCryptoClientConfigOwner(
   }
   if (quic_session_pool_->ssl_config_service_->GetSSLContextConfig()
           .tls13_cipher_prefer_aes_256) {
+    // TODO(crbug.com/574464202): BoringSSL's compliance policy API is
+    // deprecated. Configure the TLS 1.3 cipher preferences directly once QUICHE
+    // supports it.
     config_.set_ssl_compliance_policy(ssl_compliance_policy_cnsa_202407);
   }
 }
