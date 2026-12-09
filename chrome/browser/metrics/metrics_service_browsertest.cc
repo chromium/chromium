@@ -188,12 +188,11 @@ IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest, CloseRenderersNormally) {
 
 // Child crashes fail the process on ASan (see crbug.com/40383003,
 // crbug.com/40363314).
-// TODO(crbug.com/487848164): Flaky on Windows.
 // Note to sheriffs: Do not disable these tests if they starts to flake. If
 // either of these tests start to fail then changes likely need to be made
 // elsewhere in crash processing, metrics analysis, and dashboards. Please
 // consult Stability Team before disabling.
-#if defined(ADDRESS_SANITIZER) || BUILDFLAG(IS_WIN)
+#if defined(ADDRESS_SANITIZER)
 #define MAYBE_CrashRenderers DISABLED_CrashRenderers
 #define MAYBE_CheckCrashRenderers DISABLED_CheckCrashRenderers
 #else
@@ -225,11 +224,8 @@ IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest, MAYBE_CrashRenderers) {
 // Test is disabled on Windows AMR64 because
 // TerminateWithHeapCorruption() isn't expected to work there.
 // See: https://crbug.com/40119520
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/380550755): Unfortuntely, it's flaky on non-arm64.
-// Previously, this was turned off only if defined(ARCH_CPU_ARM64).
-IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest,
-                       DISABLED_HeapCorruptionInRenderer) {
+#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
+IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest, HeapCorruptionInRenderer) {
   base::HistogramTester histogram_tester;
 
   OpenTabsAndNavigateToCrashyUrl(blink::kChromeUIHeapCorruptionCrashURL);
@@ -244,9 +240,8 @@ IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "CrashExitCodes.Renderer",
       std::abs(static_cast<int32_t>(STATUS_HEAP_CORRUPTION)), 1);
-  LOG(INFO) << histogram_tester.GetAllHistogramsRecorded();
 }
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
 
 IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest, MAYBE_CheckCrashRenderers) {
   base::HistogramTester histogram_tester;
