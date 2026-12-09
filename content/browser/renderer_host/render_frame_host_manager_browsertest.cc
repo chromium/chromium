@@ -7931,6 +7931,71 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
   }
 }
 
+// Check that when a crashed main frame navigates to a different
+// SiteInstanceGroup without the early commit, the navigation starts with a
+// main frame proxy in the new SiteInstanceGroup and does a remote-to-local
+// frame swap at commit time, just like a navigation from a live RenderFrameHost
+// would.
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
+                       CrashRecovery_CrossSiteInstanceGroupUsesProxy) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // Ensure that b.com is in a different SiteInstanceGroup than a.com.
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           {"b.com"});
+
+  GURL first_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), first_url));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  RenderFrameHostWrapper first_rfh(web_contents->GetPrimaryMainFrame());
+
+  // Terminate the current a.com process.
+  RenderProcessHost* first_process = first_rfh->GetProcess();
+  RenderProcessHostWatcher crash_observer(
+      first_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  EXPECT_TRUE(first_process->Shutdown(0));
+  crash_observer.Wait();
+  EXPECT_FALSE(first_rfh->IsRenderFrameLive());
+
+  // Start a navigation to b.com and wait for request start.
+  GURL second_url(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  TestNavigationManager manager(web_contents, second_url);
+  web_contents->GetController().LoadURL(
+      second_url, Referrer(), ui::PageTransition::PAGE_TRANSITION_TYPED,
+      std::string());
+  EXPECT_TRUE(manager.WaitForRequestStart());
+
+  // The crashed RenderFrameHost should still be current, and the speculative
+  // RenderFrameHost should be in a different SiteInstanceGroup.
+  EXPECT_EQ(first_rfh.get(), web_contents->GetPrimaryMainFrame());
+  RenderFrameHostImpl* speculative_rfh =
+      root->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(speculative_rfh);
+  SiteInstanceGroup* new_group = speculative_rfh->GetSiteInstance()->group();
+  EXPECT_NE(
+      static_cast<SiteInstanceImpl*>(first_rfh->GetSiteInstance())->group(),
+      new_group);
+
+  // There should be a live main frame proxy in the new SiteInstanceGroup,
+  // which the speculative RenderFrameHost will replace at commit time.
+  RenderFrameProxyHost* proxy =
+      speculative_rfh->browsing_context_state()->GetRenderFrameProxyHost(
+          new_group);
+  ASSERT_TRUE(proxy);
+  EXPECT_TRUE(proxy->is_render_frame_proxy_live());
+
+  // The navigation should commit successfully, and the proxy should go away.
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  EXPECT_TRUE(manager.was_committed());
+  EXPECT_EQ(speculative_rfh, web_contents->GetPrimaryMainFrame());
+  EXPECT_TRUE(first_rfh.IsDestroyed());
+  EXPECT_FALSE(root->current_frame_host()
+                   ->browsing_context_state()
+                   ->GetRenderFrameProxyHost(new_group));
+}
+
 // Check crash recovery in subframes.  Ensure that a recovering subframe's
 // speculative RFH is not committed early, and that its RenderViewHost is
 // reused when the navigation stays in an existing SiteInstance. A speculative

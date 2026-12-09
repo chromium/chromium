@@ -664,18 +664,24 @@ void FrameTree::CreateProxiesForSiteInstanceGroup(
     // created. That then allows the Blink side to do a local to local frame
     // transition within the same process.
     if (current_group != site_instance_group) {
-      if (node == source && !current_host->IsRenderFrameLive()) {
+      if (node == source && !current_host->IsRenderFrameLive() &&
+          !(ShouldSkipEarlyCommitPendingForCrashedFrame() &&
+            current_host->must_be_replaced_for_crash())) {
         // We don't create a proxy at |source| when the current RenderFrameHost
-        // isn't live.  This is because either (1) the speculative
-        // RenderFrameHost will be committed immediately, and the proxy
-        // destroyed right away, in GetFrameHostForNavigation, which makes the
-        // races above impossible, or (2) the early commit will be skipped due
-        // to ShouldSkipEarlyCommitPendingForCrashedFrame, in which case the
-        // proxy for |source| *is* needed, but it will be created later in
-        // CreateProxiesForNewRenderFrameHost.
+        // isn't live, since the speculative RenderFrameHost will be committed
+        // immediately, and the proxy destroyed right away, in
+        // GetFrameHostForNavigation, which makes the races above impossible.
         //
-        // TODO(fergal): Consider creating a proxy for |source| here rather than
-        // in CreateProxiesForNewRenderFrameHost for case (2) above.
+        // The exception is when the current RenderFrameHost has crashed and
+        // the early commit is skipped (see
+        // ShouldSkipEarlyCommitPendingForCrashedFrame()). In that case, the
+        // crashed RenderFrameHost stays current until the navigation commits,
+        // so the proxy for |source| *is* needed, just like for a live
+        // RenderFrameHost.  Note that if the crashed RenderFrameHost is in
+        // the same SiteInstanceGroup as the navigation, no proxy is created
+        // here (see the check above).  In that case, subframes get a proxy in
+        // RenderFrameHostManager::CreateProxiesForNewRenderFrameHost(), and
+        // main frames use a speculative RenderViewHost instead.
         continue;
       }
 
