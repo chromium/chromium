@@ -98,6 +98,7 @@
 #include "chrome/browser/ui/sync/browser_synced_window_delegate.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/session_service_tab_group_sync_observer.h"
@@ -645,10 +646,16 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
               profile, browser->GetTabStripModel(), browser->GetSessionID());
     }
 
-    if (metrics::CriticalUserJourneyServiceFactory::GetForProfile(profile) &&
-        base::FeatureList::IsEnabled(metrics::kSplitViewJourney)) {
-      split_view_cuj_controller_ =
-          std::make_unique<SplitViewCujController>(browser);
+    if (metrics::CriticalUserJourneyServiceFactory::GetForProfile(profile)) {
+      if (base::FeatureList::IsEnabled(metrics::kPickUpJourney)) {
+        pick_up_cuj_controller_ =
+            GetUserDataFactory().CreateInstance<PickUpCujController>(*browser,
+                                                                     *browser);
+      }
+      if (base::FeatureList::IsEnabled(metrics::kSplitViewJourney)) {
+        split_view_cuj_controller_ =
+            std::make_unique<SplitViewCujController>(browser);
+      }
     }
 
     std::optional<bool> restored_state_collapsed =
@@ -1317,6 +1324,7 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
 
   // TYPE_NORMAL members.
   split_view_cuj_controller_.reset();
+  pick_up_cuj_controller_.reset();
   glic_split_button_controller_.reset();
   glic_selection_toolbar_controller_.reset();
   glic_iph_controller_.reset();

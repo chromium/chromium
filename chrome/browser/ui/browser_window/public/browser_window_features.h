@@ -94,6 +94,7 @@ class IOSPromoController;
 class LocationBarModel;
 class MemorySaverOptInIPHController;
 class OmniboxLatencyTracker;
+class PickUpCujController;
 class ProfileMenuCoordinator;
 class OrganizerPanelController;
 class ReadingListSidePanelCoordinator;
@@ -436,6 +437,7 @@ class BrowserWindowFeatures {
       memory_saver_bubble_controller_;
   std::unique_ptr<tab_groups::MostRecentSharedTabUpdateStore>
       most_recent_shared_tab_update_store_;
+  std::unique_ptr<PickUpCujController> pick_up_cuj_controller_;
   std::unique_ptr<ProfileMenuCoordinator> profile_menu_coordinator_;
   std::unique_ptr<OrganizerPanelController> organizer_panel_controller_;
   std::unique_ptr<ReadingListSidePanelCoordinator>

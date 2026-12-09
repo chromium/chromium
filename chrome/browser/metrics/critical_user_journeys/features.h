@@ -35,6 +35,8 @@ BASE_DECLARE_FEATURE(kSplitViewJourney);
 BASE_DECLARE_FEATURE(kTabSearchJourney);
 BASE_DECLARE_FEATURE(kFocusModeJourney);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFocusModeMinCompletionDwell);
+BASE_DECLARE_FEATURE(kPickUpJourney);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPickUpDwellThreshold);
 
 // HaTS Survey feature flags.
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForDownloadJourney);

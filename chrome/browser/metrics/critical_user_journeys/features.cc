@@ -39,6 +39,11 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    kFocusModeMinCompletionDwell,
                    &kFocusModeJourney,
                    base::Seconds(30));
+BASE_FEATURE(kPickUpJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kPickUpDwellThreshold,
+                   &kPickUpJourney,
+                   base::Seconds(15));
 
 // HaTS.
 BASE_FEATURE(kHappinessTrackingSurveysForDownloadJourney,
