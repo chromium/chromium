@@ -122,6 +122,12 @@ class SidePanelUI {
   virtual bool IsSidePanelEntryShowing(const SidePanelEntryKey& entry_key,
                                        bool for_tab) const = 0;
 
+  // Returns the `WebContents` that the browser's zoom commands act on instead
+  // of the active tab, or `nullptr` if there are none. These are the
+  // `WebContents` of the showing entry's zoomable `views::WebView` while they
+  // have focus. See `kSidePanelZoomableWebViewKey`.
+  virtual content::WebContents* GetFocusedZoomableContents();
+
   // Register for this callback to detect when the side panel opens or changes.
   // If the open is animated, this will be called at the beginning of the
   // animation.

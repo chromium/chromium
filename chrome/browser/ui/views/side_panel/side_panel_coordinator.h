@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui_base.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_toolbar_pinning_controller.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_zoom_helper.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/views/view_observer.h"
 
@@ -66,6 +67,8 @@ class SidePanelCoordinator final : public SidePanelUIBase,
             bool suppress_animations) override;
 
   void SetNoDelaysForTesting(bool no_delays_for_testing) override;
+
+  content::WebContents* GetFocusedZoomableContents() override;
 
   content::WebContents* GetWebContentsForTest(SidePanelEntryId id) override;
   void DisableAnimationsForTesting() override;
@@ -124,6 +127,10 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   std::unique_ptr<SidePanelToolbarPinningController>
       side_panel_toolbar_pinning_controller_;
+
+  // Makes the browser's zoom commands follow the `WebContents` of the showing
+  // entry's zoomable `views::WebView`, if it has one.
+  SidePanelZoomHelper zoom_helper_;
 
   base::ScopedObservation<views::View, views::ViewObserver>
       side_panel_observation_{this};

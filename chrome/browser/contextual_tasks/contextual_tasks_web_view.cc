@@ -14,7 +14,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
-#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
@@ -29,19 +28,18 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
-#include "chrome/browser/ui/accelerator_table.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_zoom_helper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/infobars/content/content_infobar_manager.h"
-#include "components/input/native_web_keyboard_event.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
@@ -67,7 +65,6 @@
 #include "ui/base/base_window.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
-#include "ui/content_accelerators/accelerator_util.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
@@ -126,34 +123,6 @@ void UpdateToolbarStateForUrl(content::WebContents* wc,
   toolbar_ui->SetIsAiPage(is_ai_url);
   toolbar_ui->UpdateProfileIndicator(url);
   toolbar_ui->SetThreadTitle(ResolveToolbarThreadTitle(wc, url, is_ai_url));
-}
-
-// Returns the zoom change that the browser's accelerator table binds to
-// `event`, or std::nullopt if `event` is not a zoom accelerator.
-std::optional<content::PageZoom> GetPageZoomForKeyboardEvent(
-    const input::NativeWebKeyboardEvent& event) {
-  if (event.GetType() != blink::WebInputEvent::Type::kRawKeyDown) {
-    return std::nullopt;
-  }
-  const ui::Accelerator accelerator =
-      ui::GetAcceleratorFromNativeWebKeyboardEvent(event);
-  for (const AcceleratorMapping& mapping : GetAcceleratorList()) {
-    if (mapping.keycode != accelerator.key_code() ||
-        mapping.modifiers != accelerator.modifiers()) {
-      continue;
-    }
-    switch (mapping.command_id) {
-      case IDC_ZOOM_PLUS:
-        return content::PAGE_ZOOM_IN;
-      case IDC_ZOOM_MINUS:
-        return content::PAGE_ZOOM_OUT;
-      case IDC_ZOOM_NORMAL:
-        return content::PAGE_ZOOM_RESET;
-      default:
-        return std::nullopt;
-    }
-  }
-  return std::nullopt;
 }
 
 }  // namespace
@@ -347,6 +316,10 @@ ContextualTasksWebView::ContextualTasksWebView(
 
     content_web_view_ = content_container->AddChildView(
         std::make_unique<views::WebView>(browser_window->GetProfile()));
+    // The browser's zoom commands act on the side panel contents while they
+    // have focus. Without the rearchitecture the contents are a WebUI whose
+    // zoom is disabled.
+    content_web_view_->SetProperty(kSidePanelZoomableWebViewKey, true);
 
     scrim_view_ = content_container->AddChildView(
         std::make_unique<ContextualTasksScrimView>(
@@ -425,15 +398,19 @@ void ContextualTasksWebView::SetWebContents(content::WebContents* wc) {
       browser_window_ && browser_window_->GetProfile()) {
     ConfigureWebContentsBackground(wc, browser_window_->GetProfile());
   }
+  if (IsContextualTasksSidePanelRearchitectureEnabled() && wc) {
+    // `WebContents` created for the side panel never go through
+    // `TabHelpers::AttachTabHelpers()`, so attach the `ZoomController` that
+    // the browser's zoom commands and `ContentsZoomChange()` zoom through. The
+    // side panel starts following the zoom of `wc` once it is set on
+    // `content_web_view_`, so the `ZoomController` has to exist by then.
+    zoom::ZoomController::CreateForWebContents(wc);
+  }
   content_web_view_->SetWebContents(wc);
 
   if (IsContextualTasksSidePanelRearchitectureEnabled()) {
     if (wc) {
       infobars::ContentInfoBarManager::CreateForWebContents(wc);
-      // `WebContents` created for the side panel never go through
-      // `TabHelpers::AttachTabHelpers()`, so attach the `ZoomController` that
-      // `HandleKeyboardEvent()` and `ContentsZoomChange()` zoom through.
-      zoom::ZoomController::CreateForWebContents(wc);
     }
     if (infobar_container_) {
       infobar_container_->ChangeInfoBarManager(
@@ -752,26 +729,6 @@ void ContextualTasksWebView::DidStopLoading() {
     return;
   }
   SetGhostLoaderVisible(false);
-}
-
-bool ContextualTasksWebView::HandleKeyboardEvent(
-    content::WebContents* source,
-    const input::NativeWebKeyboardEvent& event) {
-  // The browser's zoom commands always act on the active tab, so zoom the side
-  // panel contents here, before the accelerator reaches the browser, when they
-  // are what the user is interacting with.
-  // TODO(b/547282732): Support macOS, where accelerators that use a modifier
-  // key are dispatched to the main menu before reaching the `WebContents`.
-  if (IsContextualTasksSidePanelRearchitectureEnabled() &&
-      source == web_contents()) {
-    if (const std::optional<content::PageZoom> zoom =
-            GetPageZoomForKeyboardEvent(event)) {
-      zoom::PageZoom::Zoom(source, *zoom);
-      return true;
-    }
-  }
-  return views::WebContentsDelegateViews<
-      ContextualTasksWebView>::HandleKeyboardEvent(source, event);
 }
 
 void ContextualTasksWebView::ContentsZoomChange(bool zoom_in) {

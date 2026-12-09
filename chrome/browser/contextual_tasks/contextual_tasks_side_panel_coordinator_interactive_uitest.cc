@@ -863,20 +863,11 @@ IN_PROC_BROWSER_TEST_F(
   histogram_tester.ExpectTotalCount("WebsiteSettings.Action.Default", 0);
 }
 
-// The zoom accelerators only reach the side panel contents through
-// `GetAcceleratorList()`, which omits modifier accelerators on macOS.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ZoomAcceleratorsZoomFocusedSidePanelContents \
-  DISABLED_ZoomAcceleratorsZoomFocusedSidePanelContents
-#else
-#define MAYBE_ZoomAcceleratorsZoomFocusedSidePanelContents \
-  ZoomAcceleratorsZoomFocusedSidePanelContents
-#endif
 // Regression test for b/547282732: when the side panel contents have focus,
 // the zoom accelerators zoom the side panel contents and not the active tab.
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksSidePanelPermissionDashboardRearchitectureInteractiveUiTest,
-    MAYBE_ZoomAcceleratorsZoomFocusedSidePanelContents) {
+    ZoomAcceleratorsZoomFocusedSidePanelContents) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelContentWebContentsId);
 
   SetUpTasks();
@@ -920,19 +911,31 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(tab_zoom->IsAtDefaultZoom());
   const double default_zoom_level = panel_zoom->GetZoomLevel();
 
+  // The zoom accelerators use Cmd on macOS and Ctrl elsewhere.
+  constexpr bool is_mac = BUILDFLAG(IS_MAC);
   ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
-      browser(), ui::VKEY_OEM_PLUS, /*control=*/true, /*shift=*/false,
-      /*alt=*/false, /*command=*/false));
+      browser(), ui::VKEY_OEM_PLUS, /*control=*/!is_mac, /*shift=*/false,
+      /*alt=*/false, /*command=*/is_mac));
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return panel_zoom->GetZoomLevel() > default_zoom_level; }));
   EXPECT_TRUE(tab_zoom->IsAtDefaultZoom());
 
   ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
-      browser(), ui::VKEY_0, /*control=*/true, /*shift=*/false, /*alt=*/false,
-      /*command=*/false));
+      browser(), ui::VKEY_0, /*control=*/!is_mac, /*shift=*/false,
+      /*alt=*/false, /*command=*/is_mac));
   EXPECT_TRUE(
       base::test::RunUntil([&]() { return panel_zoom->IsAtDefaultZoom(); }));
   EXPECT_TRUE(tab_zoom->IsAtDefaultZoom());
+
+  // Once the active tab has focus again, the zoom accelerators zoom the tab
+  // and not the side panel contents.
+  browser()->tab_strip_model()->GetActiveWebContents()->Focus();
+  ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
+      browser(), ui::VKEY_OEM_PLUS, /*control=*/!is_mac, /*shift=*/false,
+      /*alt=*/false, /*command=*/is_mac));
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !tab_zoom->IsAtDefaultZoom(); }));
+  EXPECT_TRUE(panel_zoom->IsAtDefaultZoom());
 }
 
 IN_PROC_BROWSER_TEST_F(

@@ -2698,9 +2698,19 @@ void CloseFind(BrowserWindowInterface* browser) {
       find_in_page::SelectionAction::kKeep, find_in_page::ResultAction::kKeep);
 }
 
+content::WebContents* GetZoomTargetWebContents(
+    BrowserWindowInterface* browser) {
+  if (SidePanelUI* const side_panel_ui = SidePanelUI::From(browser)) {
+    if (content::WebContents* const side_panel_contents =
+            side_panel_ui->GetFocusedZoomableContents()) {
+      return side_panel_contents;
+    }
+  }
+  return browser->GetTabStripModel()->GetActiveWebContents();
+}
+
 void Zoom(BrowserWindowInterface* browser, content::PageZoom zoom) {
-  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),
-                       zoom);
+  zoom::PageZoom::Zoom(GetZoomTargetWebContents(browser), zoom);
 }
 
 namespace {

@@ -47,7 +47,8 @@ SidePanelCoordinator::SidePanelCoordinator(BrowserWindowInterface* browser)
     : SidePanelUIBase(browser),
       browser_(CHECK_DEREF(browser)),
       side_panel_toolbar_pinning_controller_(
-          std::make_unique<SidePanelToolbarPinningController>(browser)) {
+          std::make_unique<SidePanelToolbarPinningController>(browser)),
+      zoom_helper_(CHECK_DEREF(browser)) {
   // SidePanelCoordinator should only be created for the Views implementation of
   // the BrowserWindow.
   SidePanel* side_panel = GetSidePanel();
@@ -108,6 +109,18 @@ void SidePanelCoordinator::ShowFrom(
   side_panel->set_animation_starting_bounds_for_content(
       starting_bounds_in_browser_coordinates);
   SidePanelUI::Show(entry_key);
+}
+
+content::WebContents* SidePanelCoordinator::GetFocusedZoomableContents() {
+  // The entry keeps showing until the close animation ends, but the zoom
+  // commands should not target a side panel that is going away, even if focus
+  // moves back into it.
+  SidePanel* const side_panel =
+      views::AsViewClass<SidePanel>(side_panel_observation_.GetSource());
+  if (!side_panel || side_panel->IsClosing()) {
+    return nullptr;
+  }
+  return zoom_helper_.GetFocusedZoomableContents();
 }
 
 content::WebContents* SidePanelCoordinator::GetWebContentsForTest(
@@ -172,6 +185,8 @@ void SidePanelCoordinator::Show(
     if (side_panel->state() == SidePanel::State::kClosing) {
       pending_hide_reason_.reset();
       side_panel->Open(/*animated=*/!suppress_animations);
+      // The zoom commands can target the side panel again.
+      zoom_helper_.UpdateZoomCommands();
       side_panel_toolbar_pinning_controller_->UpdateActiveState(
           entry->key(),
           side_panel_toolbar_pinning_controller_->ShouldShowActiveInToolbar(
@@ -252,6 +267,10 @@ void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
   }
 
   side_panel->Close(!suppress_animations);
+  if (side_panel->IsClosing()) {
+    // The zoom commands stop targeting the side panel while it is closing.
+    zoom_helper_.UpdateZoomCommands();
+  }
 
   if (restore_focus_to_contents &&
       (!IsSidePanelShowing() || side_panel->IsClosing())) {
@@ -360,6 +379,7 @@ void SidePanelCoordinator::PopulateSidePanel(
   }
   side_panel->Open(/*animated=*/!suppress_animations);
   SetCurrentKey(unique_key);
+  zoom_helper_.SetShowingContent(content_tracker.view());
 
   auto* toolbar_button_provider = ToolbarButtonProvider::From(&*browser_);
   if (toolbar_button_provider &&
@@ -488,6 +508,7 @@ void SidePanelCoordinator::OnViewVisibilityChanged(views::View* observed_view,
       pending_hide_reason_.value_or(SidePanelEntryHideReason::kSidePanelClosed);
   pending_hide_reason_.reset();
   SetCurrentKey(std::nullopt);
+  zoom_helper_.SetShowingContent(nullptr);
 
   // Reset active entry values for all observed registries and clear cache for
   // everything except remaining active entries (i.e. if another tab has an

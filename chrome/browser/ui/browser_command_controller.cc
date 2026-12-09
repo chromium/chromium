@@ -1256,13 +1256,18 @@ void BrowserCommandController::UpdateCommandsForZoomState() {
     }
   }
 
-  if (!contents) {
+  // The zoom commands act on the focused side panel contents rather than on
+  // the active tab, so enable them according to what they would zoom. There
+  // can be side panel contents to zoom even when there is no active tab.
+  content::WebContents* const zoom_target = GetZoomTargetWebContents(browser_);
+  if (!zoom_target) {
     return;
   }
-  command_updater_->UpdateCommandEnabled(IDC_ZOOM_PLUS, CanZoomIn(contents));
+  command_updater_->UpdateCommandEnabled(IDC_ZOOM_PLUS, CanZoomIn(zoom_target));
   command_updater_->UpdateCommandEnabled(IDC_ZOOM_NORMAL,
-                                         CanResetZoom(contents));
-  command_updater_->UpdateCommandEnabled(IDC_ZOOM_MINUS, CanZoomOut(contents));
+                                         CanResetZoom(zoom_target));
+  command_updater_->UpdateCommandEnabled(IDC_ZOOM_MINUS,
+                                         CanZoomOut(zoom_target));
 
   if (zoom_controller) {
     if (auto* const zoom_action = FindAction(kActionZoomNormal, browser_)) {

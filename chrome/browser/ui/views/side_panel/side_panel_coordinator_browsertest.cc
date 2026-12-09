@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -26,6 +27,7 @@
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
@@ -36,6 +38,7 @@
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extension_action_test_helper.h"
@@ -65,6 +68,7 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_header.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_zoom_helper.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/common/pref_names.h"
@@ -78,6 +82,8 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/zoom/zoom_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/api_test_utils.h"
 #include "extensions/browser/extension_registrar.h"
@@ -92,9 +98,12 @@
 #include "ui/compositor/layer.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/separator.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
 #include "ui/views/view_tracker.h"
+#include "ui/views/widget/widget.h"
 
 using testing::_;
 
@@ -110,11 +119,52 @@ std::unique_ptr<SidePanelEntry> CreateEntry(const SidePanelEntry::Key& key) {
       /*default_content_width_callback=*/base::NullCallback());
 }
 
+// Hosts a `views::WebView` tagged with `kSidePanelZoomableWebViewKey` in its
+// own widget, the way the side panel hosts the content view of an entry.
+class ZoomableWebViewHost {
+ public:
+  explicit ZoomableWebViewHost(BrowserWindowInterface* browser) {
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_POPUP);
+    params.parent = BrowserView::GetBrowserViewForBrowser(browser)
+                        ->GetWidget()
+                        ->GetNativeView();
+    widget_.Init(std::move(params));
+    content_ = widget_.SetContentsView(std::make_unique<views::View>());
+    web_view_ = content_->AddChildView(
+        std::make_unique<views::WebView>(browser->GetProfile()));
+    web_view_->SetProperty(kSidePanelZoomableWebViewKey, true);
+  }
+
+  views::View* content() { return content_; }
+  views::WebView* web_view() { return web_view_; }
+
+  void DeleteWebView() {
+    content_->RemoveChildViewT(std::exchange(web_view_, nullptr));
+  }
+
+ private:
+  views::Widget widget_;
+  raw_ptr<views::View> content_;
+  raw_ptr<views::WebView> web_view_;
+};
+
 }  // namespace
 
 class SidePanelCoordinatorTest : public InProcessBrowserTest {
  public:
   SidePanelCoordinatorTest() = default;
+
+  // Creates `WebContents` that the zoom commands can act on.
+  std::unique_ptr<content::WebContents> CreateZoomableContents() {
+    std::unique_ptr<content::WebContents> contents =
+        content::WebContents::Create(
+            content::WebContents::CreateParams(browser()->GetProfile()));
+    zoom::ZoomController::CreateForWebContents(contents.get());
+    return contents;
+  }
+
   virtual void Init() {
     AddTabToBrowser(GURL("http://foo1.com"));
     AddTabToBrowser(GURL("http://foo2.com"));
@@ -411,6 +461,104 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, OpenAndCloseWithoutAnimation) {
 
   coordinator()->Close();
   EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosed);
+}
+
+// Entries have no zoomable `views::WebView` unless they tag one, so the zoom
+// commands keep acting on the active tab while such an entry is showing.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       EntriesAreNotZoomableByDefault) {
+  coordinator()->DisableAnimationsForTesting();
+  Init();
+  coordinator()->Show(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kOpen);
+
+  EXPECT_FALSE(coordinator()->GetFocusedZoomableContents());
+}
+
+// The zoom helper follows the `WebContents` hosted by the zoomable
+// `views::WebView` without being told when they are swapped.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ZoomHelperFollowsWebContentsOfZoomableWebView) {
+  std::unique_ptr<content::WebContents> contents = CreateZoomableContents();
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateZoomableContents();
+  ZoomableWebViewHost host(browser());
+  host.web_view()->SetWebContents(contents.get());
+
+  SidePanelZoomHelper helper(*browser());
+  helper.SetShowingContent(host.content());
+  EXPECT_EQ(contents.get(), helper.web_contents());
+
+  host.web_view()->SetWebContents(other_contents.get());
+  EXPECT_EQ(other_contents.get(), helper.web_contents());
+
+  host.web_view()->SetWebContents(nullptr);
+  EXPECT_FALSE(helper.web_contents());
+
+  host.web_view()->SetWebContents(contents.get());
+  EXPECT_EQ(contents.get(), helper.web_contents());
+
+  // Once the content is no longer showing, its `WebContents` are not followed.
+  helper.SetShowingContent(nullptr);
+  EXPECT_FALSE(helper.web_contents());
+  host.web_view()->SetWebContents(other_contents.get());
+  EXPECT_FALSE(helper.web_contents());
+}
+
+// Only a `views::WebView` tagged with `kSidePanelZoomableWebViewKey` is
+// followed.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ZoomHelperIgnoresWebViewThatIsNotZoomable) {
+  std::unique_ptr<content::WebContents> contents = CreateZoomableContents();
+  ZoomableWebViewHost host(browser());
+  host.web_view()->ClearProperty(kSidePanelZoomableWebViewKey);
+  host.web_view()->SetWebContents(contents.get());
+
+  SidePanelZoomHelper helper(*browser());
+  helper.SetShowingContent(host.content());
+  EXPECT_FALSE(helper.web_contents());
+  EXPECT_FALSE(helper.GetFocusedZoomableContents());
+}
+
+// The zoomable `views::WebView` can be deleted while its content is showing.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ZoomHelperStopsFollowingDeletedWebView) {
+  std::unique_ptr<content::WebContents> contents = CreateZoomableContents();
+  ZoomableWebViewHost host(browser());
+  host.web_view()->SetWebContents(contents.get());
+
+  SidePanelZoomHelper helper(*browser());
+  helper.SetShowingContent(host.content());
+  ASSERT_EQ(contents.get(), helper.web_contents());
+
+  host.DeleteWebView();
+  EXPECT_FALSE(helper.web_contents());
+  EXPECT_FALSE(helper.GetFocusedZoomableContents());
+}
+
+// The zoom commands may be targeting the `WebContents` of the zoomable
+// `views::WebView`, so they are refreshed when those are destroyed.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ZoomHelperRefreshesCommandsWhenContentsDestroyed) {
+  std::unique_ptr<content::WebContents> contents = CreateZoomableContents();
+  ZoomableWebViewHost host(browser());
+  host.web_view()->SetWebContents(contents.get());
+
+  SidePanelZoomHelper helper(*browser());
+  helper.SetShowingContent(host.content());
+  ASSERT_EQ(contents.get(), helper.web_contents());
+
+  // The active tab is at its default zoom, so resetting the zoom is disabled.
+  // Enable it by hand to tell whether the zoom commands get refreshed.
+  auto* const command_controller =
+      chrome::BrowserCommandController::From(browser());
+  ASSERT_FALSE(command_controller->IsCommandEnabled(IDC_ZOOM_NORMAL));
+  command_controller->UpdateCommandEnabled(IDC_ZOOM_NORMAL, true);
+
+  contents.reset();
+  EXPECT_FALSE(helper.web_contents());
+  EXPECT_FALSE(helper.GetFocusedZoomableContents());
+  EXPECT_FALSE(command_controller->IsCommandEnabled(IDC_ZOOM_NORMAL));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, ChangeSidePanelWidth) {

@@ -324,6 +324,10 @@ void ToggleVerticalTabsExpandOnHover(BrowserWindowInterface* browser);
 void ToggleCollapseVerticalTabs(BrowserWindowInterface* browser);
 bool CanCloseFind(BrowserWindowInterface* browser);
 void CloseFind(BrowserWindowInterface* browser);
+// Returns the `WebContents` that the zoom commands act on: the zoomable
+// contents of the showing side panel entry while they have focus, and the
+// active tab otherwise.
+content::WebContents* GetZoomTargetWebContents(BrowserWindowInterface* browser);
 void Zoom(BrowserWindowInterface* browser, content::PageZoom zoom);
 void FocusToolbar(BrowserWindowInterface* browser);
 void FocusLocationBar(BrowserWindowInterface* browser);
