@@ -178,17 +178,13 @@ void OnDeviceAiSettingsHandler::HandleDeleteOnDeviceAiCapability(
   CHECK_EQ(2U, args.size());
   const std::string& callback_id = args[0].GetString();
   std::optional<int> base_model_int = args[1].GetIfInt();
-  if (base_model_int.has_value() && *base_model_int >= 0 &&
-      *base_model_int <=
-          static_cast<int>(optimization_guide::OnDeviceBaseModel::kMaxValue)) {
-    auto base_model =
-        static_cast<optimization_guide::OnDeviceBaseModel>(*base_model_int);
-    if (optimization_guide::GetOnDeviceModelUiMetadata(base_model)
-            .has_value()) {
-      if (optimization_guide::OnDeviceModelControl* model_control =
-              GetModelControl()) {
-        model_control->UninstallCapability(base_model);
-      }
+  if (std::optional<optimization_guide::OnDeviceBaseModel> base_model =
+          base_model_int
+              ? optimization_guide::ConvertIntToBaseModel(*base_model_int)
+              : std::nullopt) {
+    if (optimization_guide::OnDeviceModelControl* model_control =
+            GetModelControl()) {
+      model_control->UninstallCapability(*base_model);
     }
   }
   QueryAndResolveCapabilities(callback_id);
@@ -225,15 +221,10 @@ void OnDeviceAiSettingsHandler::OnCapabilitiesLoaded(
   std::vector<VisibleCapabilityRow> rows;
 
   for (const auto& model : models) {
-    std::optional<optimization_guide::OnDeviceModelUiMetadata> metadata =
-        optimization_guide::GetOnDeviceModelUiMetadata(model.base_model);
-    if (!metadata) {
-      continue;
-    }
     rows.push_back(VisibleCapabilityRow{
         .base_model = model.base_model,
         .status = model.status,
-        .metadata = std::move(*metadata),
+        .metadata = optimization_guide::GetOnDeviceModelUiMetadata(model),
         .size = base::ByteSize(model.size_bytes),
     });
   }

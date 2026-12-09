@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_OPTIMIZATION_GUIDE_MODEL_EXECUTION_ON_DEVICE_MODEL_UI_METADATA_H_
 #define CHROME_BROWSER_OPTIMIZATION_GUIDE_MODEL_EXECUTION_ON_DEVICE_MODEL_UI_METADATA_H_
 
-#include <optional>
 #include <string>
 #include <vector>
 
+#include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 
 namespace optimization_guide {
@@ -42,10 +42,16 @@ struct OnDeviceModelUiMetadata {
   std::vector<std::u16string> details;
 };
 
-// Returns localized UI metadata for `base_model`, or std::nullopt if the model
-// is hidden from user-facing surfaces until approved.
-std::optional<OnDeviceModelUiMetadata> GetOnDeviceModelUiMetadata(
-    OnDeviceBaseModel base_model);
+// Returns whether `base_model` in `category` is enabled for user-facing
+// surfaces by client-side feature flags. Passed to `ManifestBrokerState` to
+// gate model visibility and install/uninstall actions.
+bool IsOnDeviceModelEnabled(OnDeviceBaseModel base_model,
+                            OnDeviceModelCategory category);
+
+// Returns localized UI metadata for a visible `model_info` returned by
+// `OnDeviceModelControl`.
+OnDeviceModelUiMetadata GetOnDeviceModelUiMetadata(
+    const OnDeviceModelControl::ModelInfo& model_info);
 
 }  // namespace optimization_guide
 

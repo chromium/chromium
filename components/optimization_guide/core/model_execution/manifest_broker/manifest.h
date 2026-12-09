@@ -15,6 +15,7 @@
 #include "base/task/task_runner.h"
 #include "base/types/expected.h"
 #include "base/types/optional_ref.h"
+#include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -55,6 +56,7 @@ class Manifest final {
     kDuplicateIdentifier,
     kMissingIdentifier,
     kConflictingComponent,
+    kInvalidUiMetadata,
   };
 
   // LINT.IfChange(UninstallReason)
@@ -157,6 +159,24 @@ class Manifest final {
   // The reason to give for uninstalling an asset not listed in this manifest.
   UninstallReason uninstall_reason_ = UninstallReason::kObsolete;
 };
+
+struct ManifestUiMetadata {
+  OnDeviceModelCategory category;
+  std::string display_name;
+};
+
+// Resolves the OnDeviceBaseModel for a manifest component, preferring the
+// explicit `component.model_id()` field and falling back to `asset_id` for
+// legacy manifests.
+// TODO(crbug.com/582309438): Remove fallback once a new manifest is synced.
+OnDeviceBaseModel GetBaseModelForComponent(
+    const std::string& asset_id,
+    const proto::OnDemandComponent& component);
+
+// Returns parsed UI metadata for `component` if its `category` is recognized
+// and its `display_name` is non-empty, or std::nullopt otherwise.
+std::optional<ManifestUiMetadata> GetManifestUiMetadata(
+    const proto::OnDemandComponent& component);
 
 }  // namespace optimization_guide
 

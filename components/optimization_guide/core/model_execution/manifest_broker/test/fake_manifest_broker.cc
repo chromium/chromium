@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 
+#include "base/functional/bind.h"
 #include "base/test/test_future.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -33,7 +34,9 @@ void FakeManifestBroker::Startup() {
   if (!manifest_broker_state_) {
     manifest_broker_state_ = std::make_unique<ManifestBrokerState>(
         local_state_.local_state(), component_state_.CreateDelegate(),
-        launcher_.LaunchFn(), &component_state_.component_update_service());
+        launcher_.LaunchFn(), &component_state_.component_update_service(),
+        base::BindRepeating(
+            [](OnDeviceBaseModel, OnDeviceModelCategory) { return true; }));
   }
   if (!model_broker_client_) {
     model_broker_client_ = std::make_unique<ModelBrokerClient>(

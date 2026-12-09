@@ -96,31 +96,4 @@ OnDeviceBaseModel ConvertComponentKeyToEnum(const std::string& key) {
   }
 }
 
-// TODO(crbug.com/582309438): Remove once a new manifest populating
-// `OnDemandComponent::ui_metadata` is synced.
-std::optional<OnDeviceModelCategory> GetOnDeviceModelCategory(
-    OnDeviceBaseModel base_model) {
-  switch (base_model) {
-    case OnDeviceBaseModel::kGemma4:
-    case OnDeviceBaseModel::kV3NanoGpu:
-    case OnDeviceBaseModel::kV3NanoCpu:
-      return OnDeviceModelCategory::kGeneralPurpose;
-    case OnDeviceBaseModel::kProofreaderSmallExpert:
-      return OnDeviceModelCategory::kProofreading;
-    case OnDeviceBaseModel::kSummarizerSmallExpert:
-      return OnDeviceModelCategory::kSummarizing;
-    case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
-      return OnDeviceModelCategory::kLiveTranscription;
-    case OnDeviceBaseModel::kUnknown:
-    case OnDeviceBaseModel::kGemma4_4B:
-    case OnDeviceBaseModel::kGemma4_12B:
-    case OnDeviceBaseModel::kClassifier:
-    case OnDeviceBaseModel::kLanguageDetection:
-    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
-    case OnDeviceBaseModel::kLayaEnWint8:
-    case OnDeviceBaseModel::kLayaMlWint8:
-      return std::nullopt;
-  }
-}
-
 }  // namespace optimization_guide

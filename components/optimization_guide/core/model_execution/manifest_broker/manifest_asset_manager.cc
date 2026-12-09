@@ -229,56 +229,6 @@ ClassifyUpdateAttemptOutcome(update_client::ComponentState state,
   }
 }
 
-// LINT.IfChange(OnDeviceBaseModelEnum)
-OnDeviceBaseModel ConvertProtoToBaseModel(proto::ModelId model_id) {
-  switch (model_id) {
-    case proto::MODEL_ID_V3_NANO_CPU:
-      return OnDeviceBaseModel::kV3NanoCpu;
-    case proto::MODEL_ID_V3_NANO_GPU:
-      return OnDeviceBaseModel::kV3NanoGpu;
-    case proto::MODEL_ID_GEMMA_4:
-      return OnDeviceBaseModel::kGemma4;
-    case proto::MODEL_ID_GEMMA_4_4B:
-      return OnDeviceBaseModel::kGemma4_4B;
-    case proto::MODEL_ID_GEMMA_4_12B:
-      return OnDeviceBaseModel::kGemma4_12B;
-    case proto::MODEL_ID_CLASSIFIER:
-      return OnDeviceBaseModel::kClassifier;
-    case proto::MODEL_ID_LANGUAGE_DETECTION:
-      return OnDeviceBaseModel::kLanguageDetection;
-    case proto::MODEL_ID_PROOFREADER_SMALL_EXPERT:
-      return OnDeviceBaseModel::kProofreaderSmallExpert;
-    case proto::MODEL_ID_SPEECH_RECOGNITION_SMALL_EXPERT:
-      return OnDeviceBaseModel::kSpeechRecognitionSmallExpert;
-    case proto::MODEL_ID_SPEECH_RECOGNITION_POLISHER:
-      return OnDeviceBaseModel::kSpeechRecognitionPolisher;
-    case proto::MODEL_ID_SUMMARIZER_SMALL_EXPERT:
-      return OnDeviceBaseModel::kSummarizerSmallExpert;
-    case proto::MODEL_ID_LAYA_EN_WINT8:
-      return OnDeviceBaseModel::kLayaEnWint8;
-    case proto::MODEL_ID_LAYA_ML_WINT8:
-      return OnDeviceBaseModel::kLayaMlWint8;
-    case proto::MODEL_ID_UNSPECIFIED:
-    default:
-      return OnDeviceBaseModel::kUnknown;
-  }
-}
-// LINT.ThenChange(//components/optimization_guide/proto/manifest.proto:OnDeviceBaseModelEnum)
-
-// Resolves the OnDeviceBaseModel for a manifest component, preferring the
-// explicit `component.model_id()` field and falling back to `asset_id` for
-// legacy manifests.
-// TODO(crbug.com/582309438): Remove once a new manifest is synced; callers
-// should use `ConvertProtoToBaseModel` directly.
-OnDeviceBaseModel GetBaseModelForComponent(
-    const std::string& asset_id,
-    const proto::OnDemandComponent& component) {
-  if (component.model_id() != proto::MODEL_ID_UNSPECIFIED) {
-    return ConvertProtoToBaseModel(component.model_id());
-  }
-  return ConvertComponentKeyToEnum(asset_id);
-}
-
 }  // namespace
 
 ManifestAssetManager::ManifestAssetManager(
@@ -652,9 +602,13 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
   // Restrict to large (O(GiB)) general purpose base models so smaller asset
   // (e.g. classifier, adaptations) downloads do not dilute staging-space
   // metrics.
-  if (!IsBaseModelAsset(factory_->manifest(), context.asset_id()) ||
-      GetOnDeviceModelCategory(context.base_model()) !=
-          OnDeviceModelCategory::kGeneralPurpose) {
+  if (!IsBaseModelAsset(factory_->manifest(), context.asset_id())) {
+    return;
+  }
+  std::optional<ManifestUiMetadata> ui_metadata =
+      GetManifestUiMetadata(*component);
+  if (!ui_metadata ||
+      ui_metadata->category != OnDeviceModelCategory::kGeneralPurpose) {
     return;
   }
   delegate_->GetStagingFreeDiskSpace(
@@ -1243,7 +1197,7 @@ ManifestAssetManager::GetBrokerModels() const {
 }
 
 std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
-ManifestAssetManager::GetBaseModels() const {
+ManifestAssetManager::GetCapabilities() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!factory_) {
     return {};
@@ -1252,42 +1206,41 @@ ManifestAssetManager::GetBaseModels() const {
   const Manifest& manifest = factory_->manifest();
   base::flat_map<OnDeviceBaseModel,
                  std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
-      models_by_base_model;
+      capabilities_by_model;
 
-  for (const auto& [_, recipe] : manifest.GetRecipes().base_models()) {
-    const Manifest::AssetId& asset_id = recipe.weights_file().asset_id();
-    const proto::OnDemandComponent* component = manifest.GetAssetById(asset_id);
-    if (!component) {
+  for (const auto& [asset_id, component] :
+       manifest.GetAssets().on_demand_components()) {
+    OnDeviceBaseModel base_model =
+        GetBaseModelForComponent(asset_id, component);
+    if (base_model == OnDeviceBaseModel::kUnknown ||
+        capabilities_by_model.contains(base_model)) {
       continue;
     }
-    OnDeviceBaseModel base_model =
-        GetBaseModelForComponent(asset_id, *component);
-    if (base_model == OnDeviceBaseModel::kUnknown ||
-        models_by_base_model.contains(base_model)) {
+    std::optional<ManifestUiMetadata> ui_metadata =
+        GetManifestUiMetadata(component);
+    if (!ui_metadata.has_value()) {
       continue;
     }
     const ComponentContext* context =
-        ledger_.GetContext(component->public_key());
+        ledger_.GetContext(component.public_key());
     OnDeviceModelControl::ModelStatus status =
-        ComputeModelStatus(context, *component);
+        ComputeModelStatus(context, component);
     base::FilePath install_dir =
         status == OnDeviceModelControl::ModelStatus::kReady
             ? *context->install_dir()
             : base::FilePath();
-    models_by_base_model.emplace(base_model,
-                                 std::make_pair(
-                                     OnDeviceModelControl::ModelInfo{
-                                         .base_model = base_model,
-                                         .status = status,
-                                         .size_bytes = 0,
-                                     },
-                                     std::move(install_dir)));
+    capabilities_by_model.emplace(
+        base_model, std::make_pair(OnDeviceModelControl::ModelInfo(
+                                       base_model, status, /*size_bytes=*/0,
+                                       ui_metadata->category,
+                                       std::move(ui_metadata->display_name)),
+                                   std::move(install_dir)));
   }
 
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
       result;
-  result.reserve(models_by_base_model.size());
-  for (auto& [_, entry] : models_by_base_model) {
+  result.reserve(capabilities_by_model.size());
+  for (auto& [_, entry] : capabilities_by_model) {
     result.push_back(std::move(entry));
   }
   return result;

@@ -17,156 +17,182 @@ namespace {
 
 using ::testing::ElementsAre;
 
-TEST(OnDeviceModelUiMetadataTest, GeneralPurposeModels) {
-  // By default, kAIApiFoundationalModel is disabled, so kGemma4 is hidden
-  // while Nano V3 is visible.
+TEST(OnDeviceModelUiMetadataTest, IsOnDeviceModelEnabled) {
+  // By default, Nano V3 and Proofreading (kAIProofreadingAPI is enabled by
+  // default) are enabled while other experimental models/categories are gated
+  // off.
+  EXPECT_TRUE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kV3NanoGpu,
+                                     OnDeviceModelCategory::kGeneralPurpose));
+  EXPECT_TRUE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kV3NanoCpu,
+                                     OnDeviceModelCategory::kGeneralPurpose));
+  EXPECT_FALSE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4,
+                                      OnDeviceModelCategory::kGeneralPurpose));
+  EXPECT_FALSE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4_4B,
+                                      OnDeviceModelCategory::kGeneralPurpose));
+  EXPECT_FALSE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4_12B,
+                                      OnDeviceModelCategory::kGeneralPurpose));
+  EXPECT_TRUE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kProofreaderSmallExpert,
+                                     OnDeviceModelCategory::kProofreading));
+  EXPECT_FALSE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kSummarizerSmallExpert,
+                                      OnDeviceModelCategory::kSummarizing));
   EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kGemma4).has_value());
+      IsOnDeviceModelEnabled(OnDeviceBaseModel::kSpeechRecognitionSmallExpert,
+                             OnDeviceModelCategory::kLiveTranscription));
 
   {
-    // Enabling kAIApiFoundationalModel without `model_version=v4` keeps
-    // kGemma4 hidden (consistent with AIManager falling back to Nano V3).
+    // Disabling kAIProofreadingAPI (e.g. by a kill switch) hides proofreading.
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(blink::features::kAIProofreadingAPI);
+    EXPECT_FALSE(
+        IsOnDeviceModelEnabled(OnDeviceBaseModel::kProofreaderSmallExpert,
+                               OnDeviceModelCategory::kProofreading));
+  }
+
+  {
+    // Enabling kAIApiFoundationalModel without `model_version` keeps Gemma 4
+    // variants hidden (consistent with AIManager falling back to Nano V3).
     base::test::ScopedFeatureList without_version;
     without_version.InitAndEnableFeature(
         on_device_model::features::kAIApiFoundationalModel);
-    EXPECT_FALSE(
-        GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kGemma4).has_value());
+    EXPECT_FALSE(IsOnDeviceModelEnabled(
+        OnDeviceBaseModel::kGemma4, OnDeviceModelCategory::kGeneralPurpose));
   }
 
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      on_device_model::features::kAIApiFoundationalModel,
-      {{"model_version", "v4"}});
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        on_device_model::features::kAIApiFoundationalModel,
+        {{"model_version", "v4"}});
+    EXPECT_TRUE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4,
+                                       OnDeviceModelCategory::kGeneralPurpose));
+    EXPECT_FALSE(IsOnDeviceModelEnabled(
+        OnDeviceBaseModel::kGemma4_4B, OnDeviceModelCategory::kGeneralPurpose));
+    EXPECT_FALSE(
+        IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4_12B,
+                               OnDeviceModelCategory::kGeneralPurpose));
+  }
 
-  auto gemma4 = GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kGemma4);
-  ASSERT_TRUE(gemma4.has_value());
-  EXPECT_EQ(gemma4->category, OnDeviceModelCategory::kGeneralPurpose);
-  EXPECT_EQ(gemma4->category_title, u"General-purpose writing");
-  EXPECT_EQ(gemma4->category_description,
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{blink::features::kAIProofreadingAPI, {}},
+         {blink::features::kAISummarizationAPI, {}},
+         {blink::features::kAISummarizationPerformancePreference, {}},
+         {media::kOnDeviceWebSpeechSmallExpertModel, {}},
+         {on_device_model::features::kAIApiFoundationalModel,
+          {{"model_version", "v4_12b"}}}},
+        {});
+    EXPECT_FALSE(IsOnDeviceModelEnabled(
+        OnDeviceBaseModel::kGemma4, OnDeviceModelCategory::kGeneralPurpose));
+    EXPECT_TRUE(IsOnDeviceModelEnabled(OnDeviceBaseModel::kGemma4_12B,
+                                       OnDeviceModelCategory::kGeneralPurpose));
+    EXPECT_TRUE(
+        IsOnDeviceModelEnabled(OnDeviceBaseModel::kProofreaderSmallExpert,
+                               OnDeviceModelCategory::kProofreading));
+    EXPECT_TRUE(
+        IsOnDeviceModelEnabled(OnDeviceBaseModel::kSummarizerSmallExpert,
+                               OnDeviceModelCategory::kSummarizing));
+    EXPECT_TRUE(
+        IsOnDeviceModelEnabled(OnDeviceBaseModel::kSpeechRecognitionSmallExpert,
+                               OnDeviceModelCategory::kLiveTranscription));
+  }
+}
+
+TEST(OnDeviceModelUiMetadataTest, GeneralPurposeModels) {
+  auto gemma4 = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kGemma4, OnDeviceModelControl::ModelStatus::kReady,
+      /*size_bytes=*/0, OnDeviceModelCategory::kGeneralPurpose, "Gemma 4"));
+  EXPECT_EQ(gemma4.category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(gemma4.category_title, u"General-purpose writing");
+  EXPECT_EQ(gemma4.category_description,
             u"Helps write, rewrite, and summarize text");
-  EXPECT_EQ(gemma4->model_display_name, u"Gemma 4");
+  EXPECT_EQ(gemma4.model_display_name, u"Gemma 4");
   EXPECT_THAT(
-      gemma4->details,
+      gemma4.details,
       ElementsAre(
           u"Helps draft, rephrase, and organize text on sites that use it",
           u"Handles many tasks, so one download covers multiple features"));
 
-  auto nano_gpu = GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kV3NanoGpu);
-  ASSERT_TRUE(nano_gpu.has_value());
-  EXPECT_EQ(nano_gpu->category, OnDeviceModelCategory::kGeneralPurpose);
-  EXPECT_EQ(nano_gpu->category_title, u"General-purpose writing");
-  EXPECT_EQ(nano_gpu->category_description,
+  auto nano_gpu = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kV3NanoGpu, OnDeviceModelControl::ModelStatus::kReady,
+      /*size_bytes=*/0, OnDeviceModelCategory::kGeneralPurpose, "Gemini Nano"));
+  EXPECT_EQ(nano_gpu.category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(nano_gpu.category_title, u"General-purpose writing");
+  EXPECT_EQ(nano_gpu.category_description,
             u"Helps write, rewrite, and summarize text");
-  EXPECT_EQ(nano_gpu->model_display_name, u"Gemini Nano");
+  EXPECT_EQ(nano_gpu.model_display_name, u"Gemini Nano");
   EXPECT_THAT(
-      nano_gpu->details,
+      nano_gpu.details,
       ElementsAre(
           u"Helps draft, rephrase, and organize text on sites that use it",
           u"Handles many tasks, so one download covers multiple features"));
 
-  auto nano_cpu = GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kV3NanoCpu);
-  ASSERT_TRUE(nano_cpu.has_value());
-  EXPECT_EQ(nano_cpu->category, OnDeviceModelCategory::kGeneralPurpose);
-  EXPECT_EQ(nano_cpu->category_title, u"General-purpose writing");
-  EXPECT_EQ(nano_cpu->category_description,
+  auto nano_cpu = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kV3NanoCpu, OnDeviceModelControl::ModelStatus::kReady,
+      /*size_bytes=*/0, OnDeviceModelCategory::kGeneralPurpose, "Gemini Nano"));
+  EXPECT_EQ(nano_cpu.category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(nano_cpu.category_title, u"General-purpose writing");
+  EXPECT_EQ(nano_cpu.category_description,
             u"Helps write, rewrite, and summarize text");
-  EXPECT_EQ(nano_cpu->model_display_name, u"Gemini Nano");
+  EXPECT_EQ(nano_cpu.model_display_name, u"Gemini Nano");
   EXPECT_THAT(
-      nano_cpu->details,
+      nano_cpu.details,
       ElementsAre(
           u"Helps draft, rephrase, and organize text on sites that use it",
           u"Handles many tasks, so one download covers multiple features"));
 }
 
 TEST(OnDeviceModelUiMetadataTest, LiveTranscriptionModel) {
-  EXPECT_FALSE(GetOnDeviceModelUiMetadata(
-                   OnDeviceBaseModel::kSpeechRecognitionSmallExpert)
-                   .has_value());
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(media::kOnDeviceWebSpeechSmallExpertModel);
-
-  auto speech = GetOnDeviceModelUiMetadata(
-      OnDeviceBaseModel::kSpeechRecognitionSmallExpert);
-  ASSERT_TRUE(speech.has_value());
-  EXPECT_EQ(speech->category, OnDeviceModelCategory::kLiveTranscription);
-  EXPECT_EQ(speech->category_title, u"Speech recognition");
-  EXPECT_EQ(speech->category_description,
+  auto speech = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kSpeechRecognitionSmallExpert,
+      OnDeviceModelControl::ModelStatus::kReady, /*size_bytes=*/0,
+      OnDeviceModelCategory::kLiveTranscription, "Gemma 500M"));
+  EXPECT_EQ(speech.category, OnDeviceModelCategory::kLiveTranscription);
+  EXPECT_EQ(speech.category_title, u"Speech recognition");
+  EXPECT_EQ(speech.category_description,
             u"Turns speech into text, like captions");
-  EXPECT_EQ(speech->model_display_name, u"Gemma 500M");
+  EXPECT_EQ(speech.model_display_name, u"Gemma 500M");
   EXPECT_THAT(
-      speech->details,
+      speech.details,
       ElementsAre(u"Works on sites that support live audio transcription",
                   u"Downloads once for all languages you use"));
 }
 
 TEST(OnDeviceModelUiMetadataTest, ProofreadingAndSummarizingModels) {
-  // kAIProofreadingAPI is enabled by default, so the proofreader is visible
-  // without a flag. The summarizer is not.
-  EXPECT_TRUE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kProofreaderSmallExpert)
-          .has_value());
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kSummarizerSmallExpert)
-          .has_value());
-
-  {
-    // Disabling kAIProofreadingAPI (e.g. by a kill switch) hides the
-    // proofreader.
-    base::test::ScopedFeatureList disabled;
-    disabled.InitAndDisableFeature(blink::features::kAIProofreadingAPI);
-    EXPECT_FALSE(
-        GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kProofreaderSmallExpert)
-            .has_value());
-  }
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {blink::features::kAISummarizationAPI,
-       blink::features::kAISummarizationPerformancePreference},
-      {});
-
-  auto proofreader =
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kProofreaderSmallExpert);
-  ASSERT_TRUE(proofreader.has_value());
-  EXPECT_EQ(proofreader->category, OnDeviceModelCategory::kProofreading);
-  EXPECT_EQ(proofreader->category_title, u"Proofreading");
-  EXPECT_EQ(proofreader->category_description, u"Checks spelling and grammar");
-  EXPECT_EQ(proofreader->model_display_name, u"Gemma 197M");
+  auto proofreader = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kProofreaderSmallExpert,
+      OnDeviceModelControl::ModelStatus::kReady, /*size_bytes=*/0,
+      OnDeviceModelCategory::kProofreading, "Gemma 197M"));
+  EXPECT_EQ(proofreader.category, OnDeviceModelCategory::kProofreading);
+  EXPECT_EQ(proofreader.category_title, u"Proofreading");
+  EXPECT_EQ(proofreader.category_description, u"Checks spelling and grammar");
+  EXPECT_EQ(proofreader.model_display_name, u"Gemma 197M");
   EXPECT_THAT(
-      proofreader->details,
+      proofreader.details,
       ElementsAre(
           u"Suggests fixes for spelling, grammar, and punctuation as you type",
           u"Only suggests fixes without rewriting your text"));
 
-  auto summarizer =
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kSummarizerSmallExpert);
-  ASSERT_TRUE(summarizer.has_value());
-  EXPECT_EQ(summarizer->category, OnDeviceModelCategory::kSummarizing);
-  EXPECT_EQ(summarizer->category_title, u"Summarizing");
-  EXPECT_EQ(summarizer->category_description,
+  auto summarizer = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kSummarizerSmallExpert,
+      OnDeviceModelControl::ModelStatus::kReady, /*size_bytes=*/0,
+      OnDeviceModelCategory::kSummarizing, "Gemma 197M"));
+  EXPECT_EQ(summarizer.category, OnDeviceModelCategory::kSummarizing);
+  EXPECT_EQ(summarizer.category_title, u"Summarizing");
+  EXPECT_EQ(summarizer.category_description,
             u"Turns long pages of text into key points");
-  EXPECT_EQ(summarizer->model_display_name, u"Gemma 197M");
+  EXPECT_EQ(summarizer.model_display_name, u"Gemma 197M");
   EXPECT_THAT(
-      summarizer->details,
+      summarizer.details,
       ElementsAre(u"Gives you key points, a short summary, or a headline",
                   u"Faster and more compact than general-purpose writing"));
-}
 
-TEST(OnDeviceModelUiMetadataTest, HiddenModelsReturnNullopt) {
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kUnknown).has_value());
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kClassifier).has_value());
-  EXPECT_FALSE(GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kLanguageDetection)
-                   .has_value());
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kSummarizerSmallExpert)
-          .has_value());
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kLayaEnWint8).has_value());
-  EXPECT_FALSE(
-      GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kLayaMlWint8).has_value());
+  auto gemma4_12b = GetOnDeviceModelUiMetadata(OnDeviceModelControl::ModelInfo(
+      OnDeviceBaseModel::kGemma4_12B, OnDeviceModelControl::ModelStatus::kReady,
+      /*size_bytes=*/0, OnDeviceModelCategory::kGeneralPurpose,
+      "Custom Gemma 4 12B"));
+  EXPECT_EQ(gemma4_12b.category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(gemma4_12b.model_display_name, u"Custom Gemma 4 12B");
 }
 
 }  // namespace

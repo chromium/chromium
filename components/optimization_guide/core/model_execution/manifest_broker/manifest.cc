@@ -5,6 +5,8 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -12,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/task/task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -273,6 +276,153 @@ ComputeRequiredAssetsBySolution(const proto::Recipes& recipes) {
   return result;
 }
 
+// LINT.IfChange(OnDeviceBaseModelEnum)
+OnDeviceBaseModel ConvertProtoToBaseModel(proto::ModelId model_id) {
+  switch (model_id) {
+    case proto::MODEL_ID_V3_NANO_CPU:
+      return OnDeviceBaseModel::kV3NanoCpu;
+    case proto::MODEL_ID_V3_NANO_GPU:
+      return OnDeviceBaseModel::kV3NanoGpu;
+    case proto::MODEL_ID_GEMMA_4:
+      return OnDeviceBaseModel::kGemma4;
+    case proto::MODEL_ID_GEMMA_4_4B:
+      return OnDeviceBaseModel::kGemma4_4B;
+    case proto::MODEL_ID_GEMMA_4_12B:
+      return OnDeviceBaseModel::kGemma4_12B;
+    case proto::MODEL_ID_CLASSIFIER:
+      return OnDeviceBaseModel::kClassifier;
+    case proto::MODEL_ID_LANGUAGE_DETECTION:
+      return OnDeviceBaseModel::kLanguageDetection;
+    case proto::MODEL_ID_PROOFREADER_SMALL_EXPERT:
+      return OnDeviceBaseModel::kProofreaderSmallExpert;
+    case proto::MODEL_ID_SPEECH_RECOGNITION_SMALL_EXPERT:
+      return OnDeviceBaseModel::kSpeechRecognitionSmallExpert;
+    case proto::MODEL_ID_SPEECH_RECOGNITION_POLISHER:
+      return OnDeviceBaseModel::kSpeechRecognitionPolisher;
+    case proto::MODEL_ID_SUMMARIZER_SMALL_EXPERT:
+      return OnDeviceBaseModel::kSummarizerSmallExpert;
+    case proto::MODEL_ID_LAYA_EN_WINT8:
+      return OnDeviceBaseModel::kLayaEnWint8;
+    case proto::MODEL_ID_LAYA_ML_WINT8:
+      return OnDeviceBaseModel::kLayaMlWint8;
+    case proto::MODEL_ID_UNSPECIFIED:
+    default:
+      return OnDeviceBaseModel::kUnknown;
+  }
+}
+// LINT.ThenChange(//components/optimization_guide/proto/manifest.proto:OnDeviceBaseModelEnum)
+
+// LINT.IfChange(OnDeviceModelCategory)
+std::optional<OnDeviceModelCategory> ConvertProtoToModelCategory(
+    proto::ModelCategory proto_category) {
+  switch (proto_category) {
+    case proto::MODEL_CATEGORY_GENERAL_PURPOSE:
+      return OnDeviceModelCategory::kGeneralPurpose;
+    case proto::MODEL_CATEGORY_PROOFREADING:
+      return OnDeviceModelCategory::kProofreading;
+    case proto::MODEL_CATEGORY_SUMMARIZING:
+      return OnDeviceModelCategory::kSummarizing;
+    case proto::MODEL_CATEGORY_SPEECH_RECOGNITION:
+      return OnDeviceModelCategory::kLiveTranscription;
+    case proto::MODEL_CATEGORY_UNSPECIFIED:
+    default:
+      return std::nullopt;
+  }
+}
+// LINT.ThenChange(//components/optimization_guide/proto/manifest.proto:OnDeviceModelCategory)
+
+// TODO(crbug.com/582309438): Remove once a new manifest populating
+// `OnDemandComponent::ui_metadata` is synced.
+std::optional<proto::ModelCategory> GetLegacyModelCategory(
+    OnDeviceBaseModel base_model) {
+  switch (base_model) {
+    case OnDeviceBaseModel::kGemma4:
+    case OnDeviceBaseModel::kV3NanoGpu:
+    case OnDeviceBaseModel::kV3NanoCpu:
+      return proto::MODEL_CATEGORY_GENERAL_PURPOSE;
+    case OnDeviceBaseModel::kProofreaderSmallExpert:
+      return proto::MODEL_CATEGORY_PROOFREADING;
+    case OnDeviceBaseModel::kSummarizerSmallExpert:
+      return proto::MODEL_CATEGORY_SUMMARIZING;
+    case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
+      return proto::MODEL_CATEGORY_SPEECH_RECOGNITION;
+    case OnDeviceBaseModel::kUnknown:
+    case OnDeviceBaseModel::kGemma4_4B:
+    case OnDeviceBaseModel::kGemma4_12B:
+    case OnDeviceBaseModel::kClassifier:
+    case OnDeviceBaseModel::kLanguageDetection:
+    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
+    case OnDeviceBaseModel::kLayaEnWint8:
+    case OnDeviceBaseModel::kLayaMlWint8:
+      return std::nullopt;
+  }
+}
+
+// TODO(crbug.com/582309438): Remove once a new manifest populating
+// `OnDemandComponent::ui_metadata` is synced.
+std::string_view GetLegacyModelDisplayName(OnDeviceBaseModel base_model) {
+  switch (base_model) {
+    case OnDeviceBaseModel::kGemma4:
+      return "Gemma 4";
+    case OnDeviceBaseModel::kV3NanoGpu:
+    case OnDeviceBaseModel::kV3NanoCpu:
+      return "Gemini Nano";
+    case OnDeviceBaseModel::kProofreaderSmallExpert:
+    case OnDeviceBaseModel::kSummarizerSmallExpert:
+      return "Gemma 197M";
+    case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
+      return "Gemma 500M";
+    case OnDeviceBaseModel::kUnknown:
+    case OnDeviceBaseModel::kGemma4_4B:
+    case OnDeviceBaseModel::kGemma4_12B:
+    case OnDeviceBaseModel::kClassifier:
+    case OnDeviceBaseModel::kLanguageDetection:
+    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
+    case OnDeviceBaseModel::kLayaEnWint8:
+    case OnDeviceBaseModel::kLayaMlWint8:
+      return {};
+  }
+}
+
+// Validates that any component specifying a UI category also provides a
+// non-empty display name.
+std::optional<Manifest::ParseError> ValidateUiMetadata(
+    const proto::Assets& assets) {
+  for (const auto& [_, component] : assets.on_demand_components()) {
+    if (component.ui_metadata().category() !=
+            proto::MODEL_CATEGORY_UNSPECIFIED &&
+        component.ui_metadata().display_name().empty()) {
+      return Manifest::ParseError::kInvalidUiMetadata;
+    }
+  }
+  return std::nullopt;
+}
+
+// Populates `ui_metadata` from hardcoded legacy mappings for components in
+// legacy manifests that set neither `model_id` nor `ui_metadata`.
+// TODO(crbug.com/582309438): Remove once a new manifest populating
+// `OnDemandComponent::ui_metadata` is synced.
+void PatchLegacyUiMetadata(proto::Assets& assets) {
+  for (auto& [asset_id, component] : *assets.mutable_on_demand_components()) {
+    if (component.model_id() != proto::MODEL_ID_UNSPECIFIED ||
+        component.ui_metadata().category() !=
+            proto::MODEL_CATEGORY_UNSPECIFIED ||
+        !component.ui_metadata().display_name().empty()) {
+      continue;
+    }
+    OnDeviceBaseModel base_model = ConvertComponentKeyToEnum(asset_id);
+    std::optional<proto::ModelCategory> category =
+        GetLegacyModelCategory(base_model);
+    if (!category.has_value()) {
+      continue;
+    }
+    proto::ModelUiMetadata* ui_metadata = component.mutable_ui_metadata();
+    ui_metadata->set_category(*category);
+    ui_metadata->set_display_name(
+        std::string(GetLegacyModelDisplayName(base_model)));
+  }
+}
+
 }  // namespace
 
 std::ostream& operator<<(std::ostream& stream, DeviceCategory device_category) {
@@ -303,6 +453,10 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
     return base::unexpected(error.value());
   }
 
+  if (auto error = ValidateUiMetadata(manifest.assets()); error.has_value()) {
+    return base::unexpected(error.value());
+  }
+
   if (!base::FeatureList::IsEnabled(kOnDeviceWebSpeechPolisherModel)) {
     DisablePostprocessedModels(*manifest.mutable_recipes());
   }
@@ -320,6 +474,8 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
   if (auto error = ValidateUniqueComponent(assets); error.has_value()) {
     return base::unexpected(error.value());
   }
+
+  PatchLegacyUiMetadata(assets);
 
   return Manifest(directory, std::move(device_category_config),
                   std::move(recipes), std::move(assets));
@@ -419,6 +575,28 @@ absl::flat_hash_set<Manifest::AssetId> Manifest::GetRequiredAssets(
     }
   }
   return assets;
+}
+
+OnDeviceBaseModel GetBaseModelForComponent(
+    const std::string& asset_id,
+    const proto::OnDemandComponent& component) {
+  if (component.model_id() != proto::MODEL_ID_UNSPECIFIED) {
+    return ConvertProtoToBaseModel(component.model_id());
+  }
+  return ConvertComponentKeyToEnum(asset_id);
+}
+
+std::optional<ManifestUiMetadata> GetManifestUiMetadata(
+    const proto::OnDemandComponent& component) {
+  std::optional<OnDeviceModelCategory> category =
+      ConvertProtoToModelCategory(component.ui_metadata().category());
+  if (!category.has_value() || component.ui_metadata().display_name().empty()) {
+    return std::nullopt;
+  }
+  return ManifestUiMetadata{
+      .category = *category,
+      .display_name = component.ui_metadata().display_name(),
+  };
 }
 
 }  // namespace optimization_guide

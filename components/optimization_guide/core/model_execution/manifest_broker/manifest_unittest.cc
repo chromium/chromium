@@ -318,6 +318,69 @@ TEST_F(ManifestTest, GetRequiredAssetsForSolution) {
       manifest->GetRequiredAssetsForSolution("gpu_only_solution").has_value());
 }
 
+TEST_F(ManifestTest, InvalidWithUiMetadataCategoryMissingDisplayName) {
+  auto result = CreateCpuManifest(ValidManifest().Add(
+      "missing_name",
+      OnDemandComponent(
+          "missing_name_key", "1.0", proto::MODEL_ID_SUMMARIZER_SMALL_EXPERT,
+          ModelUiMetadata(proto::MODEL_CATEGORY_SUMMARIZING, ""))));
+  EXPECT_EQ(result, base::unexpected(Manifest::ParseError::kInvalidUiMetadata));
+}
+
+TEST_F(ManifestTest, PatchesLegacyUiMetadata) {
+  auto result = CreateCpuManifest(
+      ValidManifest()
+          .Add("nano_v3_gpu_component", OnDemandComponent("nano_key", "1.0"))
+          .Add("classifier_component",
+               OnDemandComponent("classifier_key", "1.0"))
+          .Add("explicit_hidden",
+               OnDemandComponent("hidden_key", "1.0", proto::MODEL_ID_GEMMA_4))
+          .Add("future_category",
+               OnDemandComponent(
+                   "future_key", "1.0", proto::MODEL_ID_V3_NANO_CPU,
+                   ModelUiMetadata(static_cast<proto::ModelCategory>(99),
+                                   "Future")))
+          .Add({DeviceCategory::kCpu, "nano_feature"},
+               SolutionRecipe("valid_base",
+                              FileReference("nano_v3_gpu_component", "c.pb")))
+          .Add({DeviceCategory::kCpu, "classifier_feature"},
+               SolutionRecipe("valid_base",
+                              FileReference("classifier_component", "c.pb")))
+          .Add({DeviceCategory::kCpu, "hidden_feature"},
+               SolutionRecipe("valid_base",
+                              FileReference("explicit_hidden", "c.pb")))
+          .Add({DeviceCategory::kCpu, "future_feature"},
+               SolutionRecipe("valid_base",
+                              FileReference("future_category", "c.pb"))));
+  ASSERT_TRUE(result.has_value());
+
+  const proto::OnDemandComponent* nano =
+      result->GetAssetById("nano_v3_gpu_component");
+  ASSERT_NE(nano, nullptr);
+  EXPECT_EQ(nano->ui_metadata().category(),
+            proto::MODEL_CATEGORY_GENERAL_PURPOSE);
+  EXPECT_EQ(nano->ui_metadata().display_name(), "Gemini Nano");
+  auto nano_ui = GetManifestUiMetadata(*nano);
+  ASSERT_TRUE(nano_ui.has_value());
+  EXPECT_EQ(nano_ui->category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(nano_ui->display_name, "Gemini Nano");
+
+  const proto::OnDemandComponent* classifier =
+      result->GetAssetById("classifier_component");
+  ASSERT_NE(classifier, nullptr);
+  EXPECT_FALSE(GetManifestUiMetadata(*classifier).has_value());
+
+  const proto::OnDemandComponent* hidden =
+      result->GetAssetById("explicit_hidden");
+  ASSERT_NE(hidden, nullptr);
+  EXPECT_FALSE(GetManifestUiMetadata(*hidden).has_value());
+
+  const proto::OnDemandComponent* future =
+      result->GetAssetById("future_category");
+  ASSERT_NE(future, nullptr);
+  EXPECT_FALSE(GetManifestUiMetadata(*future).has_value());
+}
+
 }  // namespace
 
 }  // namespace optimization_guide

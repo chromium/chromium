@@ -43,8 +43,36 @@ enum ModelId {
 }
 // LINT.ThenChange(
 //     //components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum,
-//     //components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.cc:OnDeviceBaseModelEnum
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest.cc:OnDeviceBaseModelEnum
 // )
+
+// Category for grouping a model in settings and download UI.
+// LINT.IfChange(OnDeviceModelCategory)
+enum ModelCategory {
+  MODEL_CATEGORY_UNSPECIFIED = 0;
+  MODEL_CATEGORY_GENERAL_PURPOSE = 1;
+  MODEL_CATEGORY_PROOFREADING = 2;
+  MODEL_CATEGORY_SUMMARIZING = 3;
+  MODEL_CATEGORY_SPEECH_RECOGNITION = 4;
+}
+// LINT.ThenChange(
+//     //components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceModelCategory,
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest.cc:OnDeviceModelCategory
+// )
+
+// Info used to show a model component in Chrome Settings and download UI.
+message ModelUiMetadata {
+  // Determines whether and where the component appears in user-facing UI and
+  // OnDeviceModelControl (feature flags may still hide it). Leaving this
+  // unspecified or unrecognized only hides the component from UI; downloads and
+  // execution are unaffected. Requires a non-empty display_name when set, and a
+  // known model_id on OnDemandComponent to be shown.
+  ModelCategory category = 1;
+
+  // Unlocalized model name shown in UI (e.g. "Gemma 4", "Gemini Nano").
+  // Required if category is set.
+  string display_name = 2;
+}
 
 // An asset that can be requested from components updater.
 message OnDemandComponent {
@@ -52,10 +80,12 @@ message OnDemandComponent {
   string public_key = 1;
   // The target version of the component.
   string target_version = 2;
-  // Identity of the component for UMA histograms and `OnDeviceModelControl`.
-  // If unset, download and execution still work, but UMA logs under `Unknown`
-  // and the component is ignored by `OnDeviceModelControl`.
+  // Identity of the component for UMA histograms and OnDeviceModelControl.
+  // If unset or unknown, downloads and execution still work, but UMA logs it as
+  // Unknown and OnDeviceModelControl ignores it even if ui_metadata is set.
   ModelId model_id = 3;
+  // Optional metadata for components shown in Chrome UI.
+  ModelUiMetadata ui_metadata = 4;
 }
 
 // Defines the set of additional assets the client can request as needed.

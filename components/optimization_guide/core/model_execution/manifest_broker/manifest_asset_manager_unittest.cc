@@ -188,11 +188,15 @@ class ManifestAssetManagerTest : public testing::Test {
     UpdateManifest(dummy_manifest);
   }
 
-  void Startup() {
+  void Startup(ManifestBrokerState::IsModelEnabledCallback is_model_enabled =
+                   base::BindRepeating([](OnDeviceBaseModel,
+                                          OnDeviceModelCategory) {
+                     return true;
+                   })) {
     manifest_broker_state_ = std::make_unique<ManifestBrokerState>(
         local_state_.local_state(), component_state_.CreateDelegate(),
-        fake_launcher_.LaunchFn(),
-        &component_state_.component_update_service());
+        fake_launcher_.LaunchFn(), &component_state_.component_update_service(),
+        std::move(is_model_enabled));
     model_broker_client_ = std::make_unique<ModelBrokerClient>(
         manifest_broker_state_->BindAndPassRemoteBroker(), nullptr);
     // Bind a subscriber to trigger initialization.
@@ -2144,38 +2148,58 @@ TEST_F(ManifestAssetManagerTest,
   ASSERT_EQ(models.size(), 1u);
   EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
   EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+  EXPECT_EQ(models[0].category, OnDeviceModelCategory::kGeneralPurpose);
+  EXPECT_EQ(models[0].display_name, "Gemma 4");
   EXPECT_GT(models[0].size_bytes, 0u);
 }
 
-TEST_F(ManifestAssetManagerTest, ReadsManifestModelId) {
-  DummyAsset explicit_asset =
+TEST_F(ManifestAssetManagerTest, GetModelsReadsManifestModelIdAndUiMetadata) {
+  DummyAsset visible_asset =
       DummyAsset::For("proofreader").WithAssetId("custom_proofreader_asset");
+  DummyAsset hidden_asset =
+      DummyAsset::For("compose").WithAssetId("custom_hidden_gemma_asset");
   DummyAsset future_enum_asset =
       DummyAsset::For("prompt_api").WithAssetId("nano_v3_gpu_component");
 
-  MakeAssetInstallable(explicit_asset);
+  MakeAssetInstallable(visible_asset);
+  MakeAssetInstallable(hidden_asset);
   MakeAssetInstallable(future_enum_asset);
 
   ManifestBuilder builder;
   builder.Add(
-      explicit_asset.asset_id,
-      OnDemandComponent(explicit_asset.public_key, explicit_asset.version,
-                        proto::MODEL_ID_PROOFREADER_SMALL_EXPERT));
+      visible_asset.asset_id,
+      OnDemandComponent(
+          visible_asset.public_key, visible_asset.version,
+          proto::MODEL_ID_PROOFREADER_SMALL_EXPERT,
+          ModelUiMetadata(proto::MODEL_CATEGORY_PROOFREADING, "Gemma 197M")));
+  // Explicit model_id without ui_metadata means hidden.
+  builder.Add(hidden_asset.asset_id,
+              OnDemandComponent(hidden_asset.public_key, hidden_asset.version,
+                                proto::MODEL_ID_GEMMA_4));
   // An unrecognized future open-enum model_id must resolve to kUnknown rather
   // than falling back to legacy asset_id string matching.
   builder.Add(
       future_enum_asset.asset_id,
-      OnDemandComponent(future_enum_asset.public_key, future_enum_asset.version,
-                        static_cast<proto::ModelId>(999)));
+      OnDemandComponent(
+          future_enum_asset.public_key, future_enum_asset.version,
+          static_cast<proto::ModelId>(999),
+          ModelUiMetadata(proto::MODEL_CATEGORY_GENERAL_PURPOSE, "Future")));
 
   builder.Add(
-      "explicit_recipe",
+      "visible_recipe",
       BaseModelRecipe(
-          FileReference(explicit_asset.asset_id, "weights.bin"),
+          FileReference(visible_asset.asset_id, "weights.bin"),
           BaseModelRecipeArgs(
               proto::BaseModelRecipe::BACKEND_TYPE_GPU,
               proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
               100)));
+  builder.Add("hidden_recipe",
+              BaseModelRecipe(
+                  FileReference(hidden_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
   builder.Add("future_enum_recipe",
               BaseModelRecipe(
                   FileReference(future_enum_asset.asset_id, "weights.bin"),
@@ -2184,15 +2208,20 @@ TEST_F(ManifestAssetManagerTest, ReadsManifestModelId) {
                       proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
                       {}, 100)));
 
-  builder.Add("explicit_solution",
-              SolutionRecipe("explicit_recipe",
-                             FileReference("manifest", "config.pb")));
+  builder.Add(
+      "visible_solution",
+      SolutionRecipe("visible_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(
+      "hidden_solution",
+      SolutionRecipe("hidden_recipe", FileReference("manifest", "config.pb")));
   builder.Add("future_enum_solution",
               SolutionRecipe("future_enum_recipe",
                              FileReference("manifest", "config.pb")));
 
   builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "proofreader"},
-              "explicit_solution");
+              "visible_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "compose"},
+              "hidden_solution");
   builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "prompt_api"},
               "future_enum_solution");
 
@@ -2203,28 +2232,41 @@ TEST_F(ManifestAssetManagerTest, ReadsManifestModelId) {
 
   usage_tracker_.RaisePriority("proofreader",
                                UsageTracker::Priority::kUserBlocking);
+  usage_tracker_.RaisePriority("compose",
+                               UsageTracker::Priority::kUserBlocking);
   usage_tracker_.RaisePriority("prompt_api",
                                UsageTracker::Priority::kUserBlocking);
 
   base::HistogramTester histogram_tester;
   Startup();
   EXPECT_TRUE(
-      component_state_.WaitForRegistration(explicit_asset.ToInstallTarget()));
+      component_state_.WaitForRegistration(visible_asset.ToInstallTarget()));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(hidden_asset.ToInstallTarget()));
   EXPECT_TRUE(component_state_.WaitForRegistration(
       future_enum_asset.ToInstallTarget()));
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
   manifest_broker_state_->GetModels(future.GetCallback());
-  EXPECT_THAT(future.Take(),
+  std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
+
+  EXPECT_THAT(models,
               testing::ElementsAre(testing::AllOf(
                   testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
                                  OnDeviceBaseModel::kProofreaderSmallExpert),
                   testing::Field(&OnDeviceModelControl::ModelInfo::status,
-                                 OnDeviceModelControl::ModelStatus::kReady))));
+                                 OnDeviceModelControl::ModelStatus::kReady),
+                  testing::Field(&OnDeviceModelControl::ModelInfo::category,
+                                 OnDeviceModelCategory::kProofreading),
+                  testing::Field(&OnDeviceModelControl::ModelInfo::display_name,
+                                 "Gemma 197M"))));
 
   histogram_tester.ExpectBucketCount(
       "OptimizationGuide.OnDeviceModel.InstalledModel",
       OnDeviceBaseModel::kProofreaderSmallExpert, 1);
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.InstalledModel",
+      OnDeviceBaseModel::kGemma4, 1);
   histogram_tester.ExpectBucketCount(
       "OptimizationGuide.OnDeviceModel.InstalledModel",
       OnDeviceBaseModel::kUnknown, 1);
@@ -2234,26 +2276,145 @@ TEST_F(ManifestAssetManagerTest, ReadsManifestModelId) {
 
   // Update attempt telemetry uses the manifest `model_id` rather than the
   // arbitrary `asset_id`.
-  component_state_.SendUpdateEvent(explicit_asset.public_key,
+  component_state_.SendUpdateEvent(visible_asset.public_key,
                                    update_client::ComponentState::kUpToDate);
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUpdateAttemptOutcome."
       "ProofreaderSmallExpert",
       ManifestAssetManager::UpdateAttemptOutcome::kUpToDate, 1);
 
-  // Uninstalling and reinstalling work via manifest `model_id`.
+  // Uninstalling hidden capabilities (missing `ui_metadata`) is ignored.
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_FALSE(component_state_.WasUninstallRequested(hidden_asset.public_key));
   manifest_broker_state_->UninstallCapability(
       OnDeviceBaseModel::kProofreaderSmallExpert);
-  EXPECT_TRUE(component_state_.WaitForUninstall(explicit_asset.public_key));
+  EXPECT_TRUE(component_state_.WaitForUninstall(visible_asset.public_key));
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason."
       "ProofreaderSmallExpert",
       Manifest::UninstallReason::kUserRequested, 1);
 
+  // Reinstalling the visible capability works via manifest metadata.
   manifest_broker_state_->InstallCapability(
       OnDeviceBaseModel::kProofreaderSmallExpert);
   EXPECT_TRUE(
-      component_state_.WaitForRegistration(explicit_asset.ToInstallTarget()));
+      component_state_.WaitForRegistration(visible_asset.ToInstallTarget()));
+}
+
+TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesGetModelsAndActions) {
+  DummyAsset nano_asset =
+      DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+  DummyAsset proofreader_asset =
+      DummyAsset::For("proofreader").WithAssetId("custom_proofreader_asset");
+
+  MakeAssetInstallable(nano_asset);
+  MakeAssetInstallable(proofreader_asset);
+
+  ManifestBuilder builder;
+  builder.Add(
+      nano_asset.asset_id,
+      OnDemandComponent(nano_asset.public_key, nano_asset.version,
+                        proto::MODEL_ID_V3_NANO_GPU,
+                        ModelUiMetadata(proto::MODEL_CATEGORY_GENERAL_PURPOSE,
+                                        "Gemini Nano")));
+  builder.Add(
+      proofreader_asset.asset_id,
+      OnDemandComponent(
+          proofreader_asset.public_key, proofreader_asset.version,
+          proto::MODEL_ID_PROOFREADER_SMALL_EXPERT,
+          ModelUiMetadata(proto::MODEL_CATEGORY_PROOFREADING, "Gemma 197M")));
+
+  builder.Add("nano_recipe",
+              BaseModelRecipe(
+                  FileReference(nano_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
+  builder.Add(
+      "proofreader_recipe",
+      BaseModelRecipe(
+          FileReference(proofreader_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
+              100)));
+  builder.Add(
+      "nano_solution",
+      SolutionRecipe("nano_recipe", FileReference("manifest", "config.pb")));
+  builder.Add("proofreader_solution",
+              SolutionRecipe("proofreader_recipe",
+                             FileReference("manifest", "config.pb")));
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "compose"},
+              "nano_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "proofreader"},
+              "proofreader_solution");
+
+  auto manifest_component =
+      std::make_unique<ManifestComponentDirectory>(builder.Build());
+  manifest_component->Add("config.pb", proto::SolutionConfig());
+  component_state_.UpdateManifest(std::move(manifest_component));
+
+  usage_tracker_.RaisePriority("compose",
+                               UsageTracker::Priority::kUserBlocking);
+
+  bool proofreading_enabled = false;
+  Startup(base::BindRepeating(
+      [](bool* proofreading_enabled, OnDeviceBaseModel,
+         OnDeviceModelCategory category) {
+        return category != OnDeviceModelCategory::kProofreading ||
+               *proofreading_enabled;
+      },
+      base::Unretained(&proofreading_enabled)));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(nano_asset.ToInstallTarget()));
+
+  // Proofreading is disabled by the predicate: hidden from GetModels() and
+  // InstallCapability() is a no-op.
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(future.GetCallback());
+    EXPECT_THAT(future.Take(), testing::ElementsAre(testing::Field(
+                                   &OnDeviceModelControl::ModelInfo::base_model,
+                                   OnDeviceBaseModel::kV3NanoGpu)));
+  }
+  manifest_broker_state_->InstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_FALSE(component_state_.IsRegistered(proofreader_asset.public_key));
+
+  // Enabling proofreading exposes it in GetModels() and allows install.
+  proofreading_enabled = true;
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(future.GetCallback());
+    EXPECT_THAT(
+        future.Take(),
+        testing::UnorderedElementsAre(
+            testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                           OnDeviceBaseModel::kV3NanoGpu),
+            testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                           OnDeviceBaseModel::kProofreaderSmallExpert)));
+  }
+  manifest_broker_state_->InstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  EXPECT_TRUE(component_state_.WaitForRegistration(
+      proofreader_asset.ToInstallTarget()));
+
+  // Disabling proofreading again blocks UninstallCapability() even though the
+  // model is kReady; re-enabling allows uninstall.
+  proofreading_enabled = false;
+  manifest_broker_state_->UninstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_FALSE(
+      component_state_.WasUninstallRequested(proofreader_asset.public_key));
+
+  proofreading_enabled = true;
+  manifest_broker_state_->UninstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  EXPECT_TRUE(component_state_.WaitForUninstall(proofreader_asset.public_key));
 }
 
 class TestModelControlObserver : public OnDeviceModelControl::Observer {

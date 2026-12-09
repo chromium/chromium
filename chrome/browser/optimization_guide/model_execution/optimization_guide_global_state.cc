@@ -21,6 +21,7 @@
 #include "chrome/browser/component_updater/optimization_guide_on_device_model_installer.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
+#include "chrome/browser/optimization_guide/model_execution/on_device_model_ui_metadata.h"
 #include "chrome/browser/optimization_guide/prediction/chrome_profile_download_service_tracker.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_paths.h"
@@ -181,7 +182,8 @@ OptimizationGuideGlobalState::OptimizationGuideGlobalState(
     LaunchServiceCallback launch_service_callback) {
   auto manifest_broker_state = std::make_unique<ManifestBrokerState>(
       *g_browser_process->local_state(), CreateManifestDelegate(),
-      launch_service_callback, g_browser_process->component_updater());
+      launch_service_callback, g_browser_process->component_updater(),
+      base::BindRepeating(&IsOnDeviceModelEnabled));
 
   manifest_broker_state->performance_classifier()
       .ListenForPerformanceClassAvailable(

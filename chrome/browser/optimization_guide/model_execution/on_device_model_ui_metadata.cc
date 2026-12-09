@@ -4,10 +4,13 @@
 
 #include "chrome/browser/optimization_guide/model_execution/on_device_model_ui_metadata.h"
 
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/grit/generated_resources.h"
 #include "media/base/media_switches.h"
 #include "services/on_device_model/public/cpp/features.h"
@@ -18,28 +21,13 @@ namespace optimization_guide {
 
 namespace {
 
-bool IsModelEnabled(OnDeviceBaseModel base_model,
-                    OnDeviceModelCategory category) {
-  if (base_model == OnDeviceBaseModel::kGemma4) {
-    return on_device_model::features::IsGemma4Enabled();
-  }
-
-  switch (category) {
-    case OnDeviceModelCategory::kGeneralPurpose:
-      return true;
-    case OnDeviceModelCategory::kProofreading:
-      return base::FeatureList::IsEnabled(blink::features::kAIProofreadingAPI);
-    case OnDeviceModelCategory::kSummarizing:
-      return base::FeatureList::IsEnabled(
-                 blink::features::kAISummarizationAPI) &&
-             base::FeatureList::IsEnabled(
-                 blink::features::kAISummarizationPerformancePreference);
-    case OnDeviceModelCategory::kLiveTranscription:
-      return base::FeatureList::IsEnabled(
-          media::kOnDeviceWebSpeechSmallExpertModel);
-  }
+bool IsGemma4VersionEnabled(std::string_view expected_version) {
+  return base::FeatureList::IsEnabled(
+             on_device_model::features::kAIApiFoundationalModel) &&
+         base::GetFieldTrialParamValueByFeature(
+             on_device_model::features::kAIApiFoundationalModel,
+             "model_version") == expected_version;
 }
-
 std::u16string GetCategoryTitle(OnDeviceModelCategory category) {
   switch (category) {
     case OnDeviceModelCategory::kGeneralPurpose:
@@ -107,32 +95,6 @@ std::vector<std::u16string> GetCategoryDetails(OnDeviceModelCategory category) {
   }
 }
 
-// TODO(crbug.com/582309438): Move model display names into the
-// manifest as explicit data.
-std::u16string GetBaseModelDisplayName(OnDeviceBaseModel base_model) {
-  switch (base_model) {
-    case OnDeviceBaseModel::kGemma4:
-      return u"Gemma 4";
-    case OnDeviceBaseModel::kV3NanoGpu:
-    case OnDeviceBaseModel::kV3NanoCpu:
-      return u"Gemini Nano";
-    case OnDeviceBaseModel::kProofreaderSmallExpert:
-    case OnDeviceBaseModel::kSummarizerSmallExpert:
-      return u"Gemma 197M";
-    case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
-      return u"Gemma 500M";
-    case OnDeviceBaseModel::kUnknown:
-    case OnDeviceBaseModel::kGemma4_4B:
-    case OnDeviceBaseModel::kGemma4_12B:
-    case OnDeviceBaseModel::kClassifier:
-    case OnDeviceBaseModel::kLanguageDetection:
-    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
-    case OnDeviceBaseModel::kLayaEnWint8:
-    case OnDeviceBaseModel::kLayaMlWint8:
-      return std::u16string();
-  }
-}
-
 }  // namespace
 
 OnDeviceModelUiMetadata::OnDeviceModelUiMetadata() = default;
@@ -159,16 +121,42 @@ OnDeviceModelUiMetadata& OnDeviceModelUiMetadata::operator=(
     OnDeviceModelUiMetadata&&) = default;
 OnDeviceModelUiMetadata::~OnDeviceModelUiMetadata() = default;
 
-std::optional<OnDeviceModelUiMetadata> GetOnDeviceModelUiMetadata(
-    OnDeviceBaseModel base_model) {
-  std::optional<OnDeviceModelCategory> category =
-      GetOnDeviceModelCategory(base_model);
-  if (!category || !IsModelEnabled(base_model, *category)) {
-    return std::nullopt;
+bool IsOnDeviceModelEnabled(OnDeviceBaseModel base_model,
+                            OnDeviceModelCategory category) {
+  switch (base_model) {
+    case OnDeviceBaseModel::kGemma4:
+      return on_device_model::features::IsGemma4Enabled();
+    case OnDeviceBaseModel::kGemma4_4B:
+      return IsGemma4VersionEnabled("v4_4b");
+    case OnDeviceBaseModel::kGemma4_12B:
+      return IsGemma4VersionEnabled("v4_12b");
+    default:
+      break;
   }
-  return OnDeviceModelUiMetadata(
-      *category, GetCategoryTitle(*category), GetCategoryDescription(*category),
-      GetBaseModelDisplayName(base_model), GetCategoryDetails(*category));
+
+  switch (category) {
+    case OnDeviceModelCategory::kGeneralPurpose:
+      return true;
+    case OnDeviceModelCategory::kProofreading:
+      return base::FeatureList::IsEnabled(blink::features::kAIProofreadingAPI);
+    case OnDeviceModelCategory::kSummarizing:
+      return base::FeatureList::IsEnabled(
+                 blink::features::kAISummarizationAPI) &&
+             base::FeatureList::IsEnabled(
+                 blink::features::kAISummarizationPerformancePreference);
+    case OnDeviceModelCategory::kLiveTranscription:
+      return base::FeatureList::IsEnabled(
+          media::kOnDeviceWebSpeechSmallExpertModel);
+  }
+}
+
+OnDeviceModelUiMetadata GetOnDeviceModelUiMetadata(
+    const OnDeviceModelControl::ModelInfo& model_info) {
+  return OnDeviceModelUiMetadata(model_info.category,
+                                 GetCategoryTitle(model_info.category),
+                                 GetCategoryDescription(model_info.category),
+                                 base::UTF8ToUTF16(model_info.display_name),
+                                 GetCategoryDetails(model_info.category));
 }
 
 }  // namespace optimization_guide

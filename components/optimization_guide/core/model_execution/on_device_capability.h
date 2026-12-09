@@ -408,17 +408,33 @@ class OnDeviceModelControl {
   };
   // LINT.ThenChange(//chrome/browser/resources/settings/ai_page/on_device_ai_browser_proxy.ts:OnDeviceModelStatus)
 
-  // Information about a base model in the manifest.
+  // Information about a user-visible base model in the manifest.
   struct ModelInfo {
+    ModelInfo(OnDeviceBaseModel base_model,
+              ModelStatus status,
+              uint64_t size_bytes,
+              OnDeviceModelCategory category,
+              std::string display_name);
+    ModelInfo(const ModelInfo&);
+    ModelInfo& operator=(const ModelInfo&);
+    ModelInfo(ModelInfo&&);
+    ModelInfo& operator=(ModelInfo&&);
+    ~ModelInfo();
+
     bool operator==(const ModelInfo& other) const = default;
 
     // Identifier of the base model.
-    OnDeviceBaseModel base_model = OnDeviceBaseModel::kUnknown;
+    OnDeviceBaseModel base_model;
     // Current installation status of the model.
-    ModelStatus status = ModelStatus::kReady;
+    ModelStatus status;
     // Disk size of the installed base model directory in bytes (computed via
     // base::ComputeDirectorySize()), or 0 if `status` is not `kReady`.
-    uint64_t size_bytes = 0;
+    uint64_t size_bytes;
+    // User-visible capability category from the manifest.
+    OnDeviceModelCategory category;
+    // Non-empty, non-localized model display name from the manifest (e.g.,
+    // "Gemma 4").
+    std::string display_name;
   };
   using ModelsCallback = base::OnceCallback<void(std::vector<ModelInfo>)>;
 
@@ -429,17 +445,21 @@ class OnDeviceModelControl {
 
   // Installs a specific base model capability identified by `base_model` along
   // with any dependent adaptations and safety models. No-op unless the model
-  // is currently in `kDownloadable` status.
+  // is user-visible (i.e. returned by `GetModels()`) and currently in
+  // `kDownloadable` status.
   virtual void InstallCapability(OnDeviceBaseModel base_model) = 0;
 
   // Uninstalls a specific base model capability identified by `base_model`
   // along with any dependent adaptations and unshared safety models. No-op
-  // unless the model is currently in `kReady` status.
+  // unless the model is user-visible (i.e. returned by `GetModels()`) and
+  // currently in `kReady` status.
   virtual void UninstallCapability(OnDeviceBaseModel base_model) = 0;
 
   // Waits for broker initialization (raising manifest load priority), then
-  // replies on the calling sequence with supported base models, their status,
-  // and their sizes (for `kReady` models) already computed.
+  // replies on the calling sequence with user-visible base models (those with
+  // complete manifest UI metadata that are also enabled by client-side feature
+  // flags), their status, and their sizes (for `kReady` models) already
+  // computed. Models hidden by the manifest or feature flags are omitted.
   virtual void GetModels(ModelsCallback callback) = 0;
 
   // Returns the ledger-tracked installation status for `base_model`.

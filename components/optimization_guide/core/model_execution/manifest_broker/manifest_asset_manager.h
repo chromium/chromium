@@ -176,10 +176,11 @@ class ManifestAssetManager : public UsageTracker::Observer,
   std::vector<std::pair<mojom::BrokerModelInfoPtr, base::FilePath>>
   GetBrokerModels() const;
 
-  // Returns base models in the manifest and their install directories (empty
-  // if not `kReady`).
+  // Returns capabilities from the manifest that have a known model ID and valid
+  // UI metadata, along with their install directories (empty if not `kReady`).
+  // Deduplicated by model ID; does not apply feature-flag filtering.
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
-  GetBaseModels() const;
+  GetCapabilities() const;
 
   // Returns the ledger-tracked installation status for `base_model`.
   static OnDeviceModelControl::ModelInstallState GetModelInstallState(
@@ -210,14 +211,15 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // registrations.
   void UninstallAllAssets();
 
-  // Requests installation for all use cases requiring the base model asset
-  // identified by `base_model` and recomputes asset priorities. No-op unless
-  // the model is currently in `kDownloadable` status.
+  // Requests installation (by raising priority to `kUserBlocking`) for all use
+  // cases requiring a manifest component matching `base_model` that is
+  // currently in `kDownloadable` status, updating asset priorities and
+  // registrations.
   void InstallCapability(OnDeviceBaseModel base_model);
 
-  // Requests uninstall for all use cases requiring the base model asset
-  // identified by `base_model` and recomputes asset priorities. No-op unless
-  // the model is currently in `kReady` status.
+  // Requests uninstall for all use cases requiring a manifest component
+  // matching `base_model` that is currently in `kReady` status, then recomputes
+  // asset priorities and updates registrations.
   void UninstallCapability(OnDeviceBaseModel base_model);
 
  private:

@@ -42,7 +42,7 @@ enum class OnDeviceBaseModel {
 //     //tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceBaseModelEnum,
 //     //components/optimization_guide/proto/manifest.proto:OnDeviceBaseModelEnum,
 //     //components/optimization_guide/core/model_execution/on_device_model_names.cc:OnDeviceBaseModelEnum,
-//     //components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.cc:OnDeviceBaseModelEnum
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest.cc:OnDeviceBaseModelEnum
 // )
 
 // Converts an OnDeviceBaseModel enum to the UMA BaseModel variant name.
@@ -74,14 +74,11 @@ enum class OnDeviceModelCategory {
   kLiveTranscription = 3,
   kMaxValue = kLiveTranscription,
 };
-// LINT.ThenChange(//chrome/browser/resources/settings/ai_page/on_device_ai_browser_proxy.ts:OnDeviceModelCategory)
-
-// Returns the hardcoded user-visible category for `base_model`, or
-// std::nullopt if the model should be hidden from user-facing surfaces.
-// TODO(crbug.com/582309438): Move model UI categories into the manifest as
-// explicit data.
-std::optional<OnDeviceModelCategory> GetOnDeviceModelCategory(
-    OnDeviceBaseModel base_model);
+// LINT.ThenChange(
+//     //chrome/browser/resources/settings/ai_page/on_device_ai_browser_proxy.ts:OnDeviceModelCategory,
+//     //components/optimization_guide/proto/manifest.proto:OnDeviceModelCategory,
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest.cc:OnDeviceModelCategory
+// )
 
 // Files expected to be in the on-device model bundle.
 inline constexpr base::FilePath::CharType kWeightsFile[] =

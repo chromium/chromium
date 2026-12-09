@@ -168,6 +168,25 @@ void OnDeviceModelControl::Observer::OnModelInstalled(
 void OnDeviceModelControl::Observer::OnModelUninstalled(
     OnDeviceBaseModel base_model) {}
 
+OnDeviceModelControl::ModelInfo::ModelInfo(OnDeviceBaseModel base_model,
+                                           ModelStatus status,
+                                           uint64_t size_bytes,
+                                           OnDeviceModelCategory category,
+                                           std::string display_name)
+    : base_model(base_model),
+      status(status),
+      size_bytes(size_bytes),
+      category(category),
+      display_name(std::move(display_name)) {}
+
+OnDeviceModelControl::ModelInfo::ModelInfo(const ModelInfo&) = default;
+OnDeviceModelControl::ModelInfo& OnDeviceModelControl::ModelInfo::operator=(
+    const ModelInfo&) = default;
+OnDeviceModelControl::ModelInfo::ModelInfo(ModelInfo&&) = default;
+OnDeviceModelControl::ModelInfo& OnDeviceModelControl::ModelInfo::operator=(
+    ModelInfo&&) = default;
+OnDeviceModelControl::ModelInfo::~ModelInfo() = default;
+
 OnDeviceCapability::OnDeviceCapability() = default;
 OnDeviceCapability::~OnDeviceCapability() = default;
 

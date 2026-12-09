@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <utility>
@@ -62,11 +63,13 @@ ManifestBrokerState::ManifestBrokerState(
     PrefService& local_state,
     std::unique_ptr<ManifestAssetManagerDelegate> delegate,
     on_device_model::ServiceClient::LaunchFn launch_fn,
-    component_updater::ComponentUpdateService* component_update_service)
+    component_updater::ComponentUpdateService* component_update_service,
+    IsModelEnabledCallback is_model_enabled)
     : local_state_(local_state),
       delegate_(std::move(delegate)),
       service_client_(std::move(launch_fn)),
       component_update_service_(component_update_service),
+      is_model_enabled_(std::move(is_model_enabled)),
       usage_tracker_(&local_state),
       model_broker_impl_(
           usage_tracker_,
@@ -80,6 +83,7 @@ ManifestBrokerState::ManifestBrokerState(
       performance_classifier_(&local_state, service_client_.GetSafeRef()),
       manifest_monitor_(local_state, performance_classifier_, *delegate_),
       manifest_validator_(access_controller_, model_broker_impl_) {
+  CHECK(is_model_enabled_);
   service_client_.set_on_disconnect_fn(
       base::BindRepeating(&ManifestBrokerState::OnServiceDisconnected,
                           weak_ptr_factory_.GetWeakPtr()));
@@ -425,11 +429,29 @@ void ManifestBrokerState::UninstallModels() {
       weak_ptr_factory_.GetWeakPtr()));
 }
 
+std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
+ManifestBrokerState::GetVisibleCapabilities() const {
+  if (!asset_manager_) {
+    return {};
+  }
+  auto models = asset_manager_->GetCapabilities();
+  std::erase_if(models, [&](const auto& entry) {
+    return !is_model_enabled_.Run(entry.first.base_model, entry.first.category);
+  });
+  return models;
+}
+
+bool ManifestBrokerState::IsModelVisible(OnDeviceBaseModel base_model) const {
+  return std::ranges::contains(
+      GetVisibleCapabilities(), base_model,
+      [](const auto& entry) { return entry.first.base_model; });
+}
+
 void ManifestBrokerState::InstallCapability(OnDeviceBaseModel base_model) {
   EnsureInitialization(base::BindOnce(
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
-        if (self && self->asset_manager_) {
+        if (self && self->asset_manager_ && self->IsModelVisible(base_model)) {
           self->asset_manager_->InstallCapability(base_model);
         }
       },
@@ -440,7 +462,7 @@ void ManifestBrokerState::UninstallCapability(OnDeviceBaseModel base_model) {
   EnsureInitialization(base::BindOnce(
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
-        if (self && self->asset_manager_) {
+        if (self && self->asset_manager_ && self->IsModelVisible(base_model)) {
           self->asset_manager_->UninstallCapability(base_model);
         }
       },
@@ -452,8 +474,8 @@ void ManifestBrokerState::GetModels(ModelsCallback callback) {
       [](base::WeakPtr<ManifestBrokerState> self, ModelsCallback callback,
          const on_device_model::Capabilities&) {
         std::vector<std::pair<ModelInfo, base::FilePath>> models_with_paths;
-        if (self && self->asset_manager_) {
-          models_with_paths = self->asset_manager_->GetBaseModels();
+        if (self) {
+          models_with_paths = self->GetVisibleCapabilities();
         }
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
