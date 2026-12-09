@@ -42,8 +42,9 @@ constexpr char kPageWithFileInput[] = "/actor/page_with_file_input.html";
 constexpr char kPayloadPath[] = "/actor/upload_payload.txt";
 constexpr char kPayloadContents[] = "actor upload payload\n";
 
-// Host whose files are downloaded with the user's credentials. Any other host
-// (e.g. example.com, bar.com) is not.
+// Host whose files may be uploaded, which are downloaded with the user's
+// credentials. Files on any other host (e.g. example.com, bar.com) are
+// rejected, unless kGlicActorFileUploadToolCredentialedHostsOnly is disabled.
 constexpr char kCredentialedHost[] = "foo.com";
 
 // Evaluates to the contents of the first file handed to the page.
@@ -121,7 +122,7 @@ class ActorFileUploadToolBrowserTest : public ActorToolsTest {
 // its contents are readable by the page.
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest, UploadsFileFromUrl) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url});
   ASSERT_TRUE(action);
@@ -146,7 +147,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest, UploadsFileFromUrl) {
 // Multiple files can be uploaded to a `multiple` input in one action.
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest, UploadsMultipleFiles) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url, payload_url});
   ASSERT_TRUE(action);
@@ -169,7 +170,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   constexpr char kFileName[] = "Q&A #1 100%2F.txt";
   std::vector<FileUploadSource> files;
   files.emplace_back(
-      embedded_https_test_server().GetURL("example.com", kPayloadPath),
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath),
       kFileName);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequestForSources(std::move(files));
@@ -204,7 +205,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   PageTarget target(*std::move(input_node));
   std::vector<FileUploadSource> files;
   files.emplace_back(
-      embedded_https_test_server().GetURL("example.com", kPayloadPath));
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath));
   std::unique_ptr<ToolRequest> action = std::make_unique<FileUploadToolRequest>(
       ActorSurfaceHandle::From(active_tab()->GetHandle()), std::move(target),
       std::move(files));
@@ -224,7 +225,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
                        FailsWhenTargetDocumentIsGone) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url});
   ASSERT_TRUE(action);
@@ -247,7 +248,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
 // page.
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest, FailedDownloadFails) {
   const GURL missing_url = embedded_https_test_server().GetURL(
-      "example.com", "/actor/does_not_exist.txt");
+      kCredentialedHost, "/actor/does_not_exist.txt");
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({missing_url});
   ASSERT_TRUE(action);
@@ -268,9 +269,9 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   // The server never responds to /hung, so the action can only complete if it
   // does not wait for that download.
   const GURL hung_url =
-      embedded_https_test_server().GetURL("example.com", "/hung");
+      embedded_https_test_server().GetURL(kCredentialedHost, "/hung");
   const GURL missing_url = embedded_https_test_server().GetURL(
-      "example.com", "/actor/does_not_exist.txt");
+      kCredentialedHost, "/actor/does_not_exist.txt");
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({hung_url, missing_url});
   ASSERT_TRUE(action);
@@ -303,23 +304,23 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   EXPECT_EQ("auth=1", EvalJs(web_contents(), kFirstFileContents));
 }
 
-// Files on any other host are downloaded without the user's cookies, since the
-// contents are handed to the page.
+// Files on any other host are rejected, and nothing is handed to the page.
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
-                       OmitsCookiesForOtherHosts) {
+                       RejectsFilesOnOtherHosts) {
   const GURL file_url =
-      embedded_https_test_server().GetURL("bar.com", "/echoheader?Cookie");
-  ASSERT_TRUE(content::SetCookie(web_contents()->GetBrowserContext(), file_url,
-                                 "auth=1; Secure; SameSite=None"));
+      embedded_https_test_server().GetURL("bar.com", kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({file_url});
   ASSERT_TRUE(action);
 
   ActResultFuture result;
   actor_task().Act(ToRequestList(action), result.GetCallback());
-  ExpectOkResult(result);
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kFileUploadUnauthorizedFile);
 
-  EXPECT_EQ("None", EvalJs(web_contents(), kFirstFileContents));
+  EXPECT_EQ(0, EvalJs(web_contents(),
+                      "document.getElementById('fileinput').files.length")
+                   .ExtractInt());
 }
 
 // Redirects are not followed, so a download that is redirected fails, and
@@ -329,7 +330,8 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   const GURL payload_url =
       embedded_https_test_server().GetURL("bar.com", kPayloadPath);
   const GURL file_url = embedded_https_test_server().GetURL(
-      "example.com", base::StrCat({"/server-redirect?", payload_url.spec()}));
+      kCredentialedHost,
+      base::StrCat({"/server-redirect?", payload_url.spec()}));
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({file_url});
   ASSERT_TRUE(action);
@@ -348,7 +350,7 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
                        StagingIsConsumedOnlyOnce) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url});
   ASSERT_TRUE(action);
@@ -393,7 +395,7 @@ class ActorFileUploadToolMaxFileSizeBrowserTest
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolMaxFileSizeBrowserTest,
                        UploadsFileAtMaxFileSize) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url});
   ASSERT_TRUE(action);
@@ -410,10 +412,10 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolMaxFileSizeBrowserTest,
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolMaxFileSizeBrowserTest,
                        OversizedDownloadFails) {
   const GURL payload_url =
-      embedded_https_test_server().GetURL("example.com", kPayloadPath);
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
   // The page is much larger than the payload.
-  const GURL oversized_url =
-      embedded_https_test_server().GetURL("example.com", kPageWithFileInput);
+  const GURL oversized_url = embedded_https_test_server().GetURL(
+      kCredentialedHost, kPageWithFileInput);
   std::unique_ptr<ToolRequest> action =
       NavigateAndMakeUploadRequest({payload_url, oversized_url});
   ASSERT_TRUE(action);
@@ -425,6 +427,39 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolMaxFileSizeBrowserTest,
   EXPECT_EQ(0, EvalJs(web_contents(),
                       "document.getElementById('fileinput').files.length")
                    .ExtractInt());
+}
+
+// Lets files on any host be uploaded, not only those on the credentialed host.
+class ActorFileUploadToolAnyHostBrowserTest
+    : public ActorFileUploadToolBrowserTest {
+ public:
+  ActorFileUploadToolAnyHostBrowserTest() {
+    feature_list_.InitAndDisableFeature(
+        kGlicActorFileUploadToolCredentialedHostsOnly);
+  }
+  ~ActorFileUploadToolAnyHostBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Files on any other host are downloaded without the user's cookies, since the
+// contents are handed to the page.
+IN_PROC_BROWSER_TEST_F(ActorFileUploadToolAnyHostBrowserTest,
+                       OmitsCookiesForOtherHosts) {
+  const GURL file_url =
+      embedded_https_test_server().GetURL("bar.com", "/echoheader?Cookie");
+  ASSERT_TRUE(content::SetCookie(web_contents()->GetBrowserContext(), file_url,
+                                 "auth=1; Secure; SameSite=None"));
+  std::unique_ptr<ToolRequest> action =
+      NavigateAndMakeUploadRequest({file_url});
+  ASSERT_TRUE(action);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ("None", EvalJs(web_contents(), kFirstFileContents));
 }
 
 }  // namespace
