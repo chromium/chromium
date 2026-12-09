@@ -1298,6 +1298,7 @@ source_set("unit_tests") {
       "//chrome/common:chrome_features",
       "//components/prefs:test_support",
       "//components/signin/public/identity_manager:test_support",
+      "//ui/shell_dialogs:test_support",
     ]
   }
   if (is_chromeos) {

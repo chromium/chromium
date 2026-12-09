@@ -179,6 +179,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 false);
 #if BUILDFLAG(IS_ANDROID)
   registry->RegisterBooleanPref(prefs::kGlicLastCanActuateInBackground, false);
+  registry->RegisterBooleanPref(prefs::kGlicCameraPermissionDialogDeclined,
+                                false);
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 

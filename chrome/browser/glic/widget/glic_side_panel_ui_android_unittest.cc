@@ -5,13 +5,16 @@
 #include "chrome/browser/glic/widget/glic_side_panel_ui_android.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -40,23 +43,27 @@
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_permission_manager.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -258,14 +265,45 @@ class FakeMicPermissionUi : public MicPermissionUi {
   void ShowMicDisabledSnackbar(ui::WindowAndroid* window_android) override {
     ++snackbar_count_;
   }
+  void ShowCameraPermissionDialog(
+      ui::WindowAndroid* window_android,
+      base::OnceCallback<void(CameraDialogResult)> callback) override {
+    ++camera_dialog_count_;
+    if (defer_camera_prompts_) {
+      pending_camera_dialog_callback_ = std::move(callback);
+      return;
+    }
+    std::move(callback).Run(camera_dialog_result_);
+  }
+  void ShowCameraDisabledSnackbar(ui::WindowAndroid* window_android,
+                                  bool open_glic_settings) override {
+    if (open_glic_settings) {
+      ++camera_setting_snackbar_count_;
+    }
+  }
 
   void set_dialog_result(bool allowed) { dialog_result_ = allowed; }
   void set_has_os_permission(bool granted) { has_os_permission_ = granted; }
   void set_os_prompt_result(bool granted) { os_prompt_result_ = granted; }
+  void set_camera_dialog_result(CameraDialogResult result) {
+    camera_dialog_result_ = result;
+  }
+  // Leaves the camera dialog unanswered until the test takes the pending
+  // callback.
+  void set_defer_camera_prompts(bool defer) { defer_camera_prompts_ = defer; }
+  base::OnceCallback<void(CameraDialogResult)>
+  TakePendingCameraDialogCallback() {
+    return std::move(pending_camera_dialog_callback_);
+  }
 
   int dialog_count() const { return dialog_count_; }
   int os_prompt_count() const { return os_prompt_count_; }
   int snackbar_count() const { return snackbar_count_; }
+  int camera_dialog_count() const { return camera_dialog_count_; }
+  // Snackbars pointing to the Gemini camera setting.
+  int camera_setting_snackbar_count() const {
+    return camera_setting_snackbar_count_;
+  }
 
  private:
   bool dialog_result_ = true;
@@ -274,6 +312,26 @@ class FakeMicPermissionUi : public MicPermissionUi {
   int dialog_count_ = 0;
   int os_prompt_count_ = 0;
   int snackbar_count_ = 0;
+  CameraDialogResult camera_dialog_result_ = CameraDialogResult::kAllowed;
+  bool defer_camera_prompts_ = false;
+  base::OnceCallback<void(CameraDialogResult)> pending_camera_dialog_callback_;
+  int camera_dialog_count_ = 0;
+  int camera_setting_snackbar_count_ = 0;
+};
+
+class FakeFileSelectListener : public content::FileSelectListener {
+ public:
+  void FileSelected(std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+                    const base::FilePath& base_dir,
+                    blink::mojom::FileChooserParams::Mode mode) override {}
+  void FileSelectionCanceled() override { ++cancel_count_; }
+
+  int cancel_count() const { return cancel_count_; }
+
+ private:
+  ~FakeFileSelectListener() override = default;
+
+  int cancel_count_ = 0;
 };
 
 content::MediaStreamRequest MakeAudioRequest() {
@@ -338,6 +396,8 @@ class GlicSidePanelUiAndroidTest : public testing::Test {
     window_android_->get()->AddChild(web_contents->GetNativeView());
     return web_contents;
   }
+
+  void RunUntilIdle() { task_environment_.RunUntilIdle(); }
 
   FakeBaseWindow& window() { return window_; }
   MockBrowserWindowInterface& browser_window() { return browser_window_; }
@@ -1217,4 +1277,349 @@ TEST_F(GlicSidePanelUiAndroidConsentTest,
   enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
   EXPECT_FALSE(views->IsShowingNativeFreForTesting());
 }
+
+// Sets kGlicCameraSetting before the test fixture's task environment starts
+// threads, so it's a base class listed first.
+class CameraSettingFeature {
+ protected:
+  explicit CameraSettingFeature(bool enabled) {
+    feature_list_.InitWithFeatureState(features::kGlicCameraSetting, enabled);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Covers the camera option in Gemini's "+" menu (<input capture>), which asks
+// for the Gemini camera setting with Chrome's dialog before opening the camera.
+class GlicSidePanelUiAndroidCameraTest : private CameraSettingFeature,
+                                         public GlicSidePanelUiAndroidTest {
+ protected:
+  enum class Result {
+    // The file chooser was cancelled.
+    kCancelled,
+    // The camera (the file chooser) was opened.
+    kOpened,
+    // Still waiting on a deferred dialog.
+    kPending,
+  };
+
+  explicit GlicSidePanelUiAndroidCameraTest(bool camera_setting_feature = true)
+      : CameraSettingFeature(camera_setting_feature) {}
+
+  void SetUp() override {
+    GlicSidePanelUiAndroidTest::SetUp();
+    file_dialog_factory_.emplace();
+    file_dialog_factory_->SetOpenCallback(base::BindRepeating(
+        [](int* opened) { ++*opened; }, &file_dialog_open_count_));
+    web_contents_ = CreateWebContentsWithWindow();
+    content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+        ->InitializeRenderFrameIfNeeded();
+    side_panel_ui_ = std::make_unique<GlicSidePanelUi>(
+        profile(), base::WeakPtr<tabs::TabInterface>(), delegate(),
+        instance_metrics());
+    side_panel_ui_->SetMicPermissionUiForTesting(&permission_ui_);
+  }
+
+  void TearDown() override {
+    side_panel_ui_.reset();
+    web_contents_.reset();
+    file_dialog_factory_.reset();
+    GlicSidePanelUiAndroidTest::TearDown();
+  }
+
+  static blink::mojom::FileChooserParams CameraParams() {
+    blink::mojom::FileChooserParams params;
+    params.use_media_capture = true;
+    params.accept_types = {u"image/*"};
+    return params;
+  }
+
+  // Runs a file chooser like the "+" menu's camera option does and returns
+  // what happened. `listener` is set so tests can finish deferred requests.
+  Result RunFileChooser(const blink::mojom::FileChooserParams& params) {
+    listener_ = base::MakeRefCounted<FakeFileSelectListener>();
+    int opened_before = file_dialog_open_count_;
+    side_panel_ui_->RunFileChooser(web_contents_->GetPrimaryMainFrame(),
+                                   listener_, params);
+    return GetResult(opened_before);
+  }
+  Result TapCamera() { return RunFileChooser(CameraParams()); }
+
+  // Answers the deferred dialog and returns what happened.
+  Result Answer(CameraDialogResult result) {
+    int opened_before = file_dialog_open_count_;
+    permission_ui_.TakePendingCameraDialogCallback().Run(result);
+    return GetResult(opened_before);
+  }
+
+  bool camera_setting() {
+    return profile()->GetPrefs()->GetBoolean(prefs::kGlicCameraEnabled);
+  }
+  void set_camera_setting(bool enabled) {
+    profile()->GetPrefs()->SetBoolean(prefs::kGlicCameraEnabled, enabled);
+  }
+
+  FakeMicPermissionUi& permission_ui() { return permission_ui_; }
+  std::unique_ptr<GlicSidePanelUi>& side_panel_ui() { return side_panel_ui_; }
+  std::unique_ptr<content::WebContents>& web_contents() {
+    return web_contents_;
+  }
+
+ private:
+  Result GetResult(int opened_before) {
+    // FileSelectHelper hops to the thread pool before opening the dialog.
+    RunUntilIdle();
+    bool opened = file_dialog_open_count_ > opened_before;
+    EXPECT_LE(listener_->cancel_count(), 1);
+    EXPECT_FALSE(opened && listener_->cancel_count() > 0);
+    if (listener_->cancel_count() > 0) {
+      return Result::kCancelled;
+    }
+    if (!opened) {
+      return Result::kPending;
+    }
+    // Close the dialog so FileSelectHelper releases itself.
+    file_dialog_factory_->GetLastDialog()->CallFileSelectionCanceled();
+    return Result::kOpened;
+  }
+
+  int file_dialog_open_count_ = 0;
+  std::optional<ui::FakeSelectFileDialog::ScopedFactory> file_dialog_factory_;
+  FakeMicPermissionUi permission_ui_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  std::unique_ptr<GlicSidePanelUi> side_panel_ui_;
+  scoped_refptr<FakeFileSelectListener> listener_;
+};
+
+class GlicSidePanelUiAndroidCameraFeatureDisabledTest
+    : public GlicSidePanelUiAndroidCameraTest {
+ protected:
+  GlicSidePanelUiAndroidCameraFeatureDisabledTest()
+      : GlicSidePanelUiAndroidCameraTest(/*camera_setting_feature=*/false) {}
+};
+
+// --- Requests the flow doesn't apply to. ---
+
+// With GlicCameraSetting off, the camera opens as before, with no dialog or
+// snackbar, even for a user who declined the dialog earlier.
+TEST_F(GlicSidePanelUiAndroidCameraFeatureDisabledTest,
+       OpensWithoutDialogsOrSnackbar) {
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicCameraPermissionDialogDeclined,
+                                    true);
+
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(0, permission_ui().camera_dialog_count());
+  EXPECT_EQ(0, permission_ui().camera_setting_snackbar_count());
+}
+
+// File uploads without the capture attribute don't open the camera.
+TEST_F(GlicSidePanelUiAndroidCameraTest, FileUploadOpensWithoutDialogs) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  params.use_media_capture = false;
+
+  EXPECT_EQ(Result::kOpened, RunFileChooser(params));
+  EXPECT_EQ(0, permission_ui().camera_dialog_count());
+}
+
+// Audio capture opens a sound recorder, not the camera.
+TEST_F(GlicSidePanelUiAndroidCameraTest, AudioCaptureOpensWithoutDialogs) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  params.accept_types = {u"audio/*"};
+
+  EXPECT_EQ(Result::kOpened, RunFileChooser(params));
+  EXPECT_EQ(0, permission_ui().camera_dialog_count());
+}
+
+// Video capture uses the camera, so it goes through the flow.
+TEST_F(GlicSidePanelUiAndroidCameraTest, VideoCaptureShowsDialog) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  params.accept_types = {u"video/*"};
+
+  EXPECT_EQ(Result::kOpened, RunFileChooser(params));
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+}
+
+// Capture with no accept types makes Android's file chooser take a photo, so
+// it goes through the flow.
+TEST_F(GlicSidePanelUiAndroidCameraTest, CaptureWithoutAcceptTypesShowsDialog) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  params.accept_types.clear();
+
+  EXPECT_EQ(Result::kOpened, RunFileChooser(params));
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+}
+
+// Accept types are matched case-insensitively.
+TEST_F(GlicSidePanelUiAndroidCameraTest, UpperCaseAcceptTypeShowsDialog) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  params.accept_types = {u"IMAGE/JPEG"};
+
+  EXPECT_EQ(Result::kOpened, RunFileChooser(params));
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+}
+
+// Accepting any type, or image or video file extensions, also opens the camera.
+// Other extensions don't.
+TEST_F(GlicSidePanelUiAndroidCameraTest, AnyTypeOrMediaExtensionShowsDialog) {
+  blink::mojom::FileChooserParams params = CameraParams();
+  int dialogs = 0;
+  // Types SelectFileDialog.java ignores leave no types, so they count as any
+  // type.
+  for (const char16_t* type : {u"*/*", u".jpg", u".mp4", u"..jpg", u"."}) {
+    set_camera_setting(false);
+    params.accept_types = {type};
+    EXPECT_EQ(Result::kOpened, RunFileChooser(params)) << type;
+    EXPECT_EQ(++dialogs, permission_ui().camera_dialog_count()) << type;
+  }
+  for (const char16_t* type : {u".mp3", u".txt", u".notanextension"}) {
+    set_camera_setting(false);
+    params.accept_types = {type};
+    EXPECT_EQ(Result::kOpened, RunFileChooser(params)) << type;
+    EXPECT_EQ(dialogs, permission_ui().camera_dialog_count()) << type;
+  }
+}
+
+// --- One tap. ---
+
+// Allow in Chrome's dialog: the setting turns on and the camera opens.
+TEST_F(GlicSidePanelUiAndroidCameraTest, NewUserAllowsDialog) {
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+  EXPECT_TRUE(camera_setting());
+}
+
+// Deny in Chrome's dialog: cancelled, and the setting stays off.
+TEST_F(GlicSidePanelUiAndroidCameraTest, NewUserDeniesDialog) {
+  permission_ui().set_camera_dialog_result(CameraDialogResult::kDeclined);
+
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+  EXPECT_EQ(0, permission_ui().camera_setting_snackbar_count());
+  EXPECT_FALSE(camera_setting());
+}
+
+// With the Gemini camera setting on, Chrome's dialog is skipped.
+TEST_F(GlicSidePanelUiAndroidCameraTest, SettingOnOpensDirectly) {
+  set_camera_setting(true);
+
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(0, permission_ui().camera_dialog_count());
+}
+
+// Without the camera permission UI (e.g. no GlicKeyedService), the request is
+// cancelled rather than opening the camera.
+TEST_F(GlicSidePanelUiAndroidCameraTest, NoPermissionUiCancels) {
+  side_panel_ui()->SetMicPermissionUiForTesting(nullptr);
+
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+}
+
+// --- Several taps in a row. ---
+
+// After allowing, later taps open the camera with no dialog. Turning the
+// setting off later brings the dialog back.
+TEST_F(GlicSidePanelUiAndroidCameraTest, AllowThenTapAgainThenTurnSettingOff) {
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+
+  set_camera_setting(false);
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(2, permission_ui().camera_dialog_count());
+}
+
+// After "Don't allow" in Chrome's dialog, the next taps show a snackbar
+// pointing to the Gemini camera setting instead of the dialog.
+TEST_F(GlicSidePanelUiAndroidCameraTest, DenyDialogThenTapShowsSnackbar) {
+  permission_ui().set_camera_dialog_result(CameraDialogResult::kDeclined);
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+  EXPECT_EQ(2, permission_ui().camera_setting_snackbar_count());
+  EXPECT_FALSE(camera_setting());
+}
+
+// Closing Chrome's dialog without a button (e.g. Back) cancels, but the next
+// tap shows the dialog again rather than the snackbar.
+TEST_F(GlicSidePanelUiAndroidCameraTest, DismissDialogThenTapShowsDialog) {
+  permission_ui().set_camera_dialog_result(CameraDialogResult::kDismissed);
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+
+  permission_ui().set_camera_dialog_result(CameraDialogResult::kAllowed);
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(2, permission_ui().camera_dialog_count());
+  EXPECT_EQ(0, permission_ui().camera_setting_snackbar_count());
+}
+
+// After declining Chrome's dialog, turning the camera setting on in Gemini
+// settings opens the camera on the next tap.
+TEST_F(GlicSidePanelUiAndroidCameraTest, DenyDialogThenTurnSettingOn) {
+  permission_ui().set_camera_dialog_result(CameraDialogResult::kDeclined);
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+
+  set_camera_setting(true);
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+}
+
+// --- Dialog answered later. ---
+
+// Chrome's dialog stays up until the user answers it.
+TEST_F(GlicSidePanelUiAndroidCameraTest, DialogAnsweredLater) {
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+  EXPECT_FALSE(camera_setting());
+
+  EXPECT_EQ(Result::kOpened, Answer(CameraDialogResult::kAllowed));
+  EXPECT_TRUE(camera_setting());
+}
+
+// Like the microphone prompt, the dialog doesn't count as backgrounding the
+// panel while it's up.
+TEST_F(GlicSidePanelUiAndroidCameraTest, DialogSuppressesDeactivation) {
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+  EXPECT_TRUE(side_panel_ui()->IsShowingPermissionPrompt());
+
+  EXPECT_EQ(Result::kCancelled, Answer(CameraDialogResult::kDeclined));
+  EXPECT_FALSE(side_panel_ui()->IsShowingPermissionPrompt());
+}
+
+// The side panel going away while Chrome's dialog is up cancels the request,
+// even if the user then allows it.
+TEST_F(GlicSidePanelUiAndroidCameraTest, PanelClosedWhileDialogShowing) {
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  side_panel_ui().reset();
+  EXPECT_EQ(Result::kCancelled, Answer(CameraDialogResult::kAllowed));
+  EXPECT_FALSE(camera_setting());
+}
+
+// The Gemini page going away while Chrome's dialog is up cancels the request.
+// The user's answer to Chrome's dialog still updates the setting.
+TEST_F(GlicSidePanelUiAndroidCameraTest, PageClosedWhileDialogShowing) {
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  web_contents().reset();
+  EXPECT_EQ(Result::kCancelled, Answer(CameraDialogResult::kAllowed));
+  EXPECT_TRUE(camera_setting());
+}
+
+// The Gemini page's renderer crashing while Chrome's dialog is up cancels the
+// request.
+TEST_F(GlicSidePanelUiAndroidCameraTest, RendererCrashedWhileDialogShowing) {
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  static_cast<content::MockRenderProcessHost*>(
+      web_contents()->GetPrimaryMainFrame()->GetProcess())
+      ->SimulateCrash();
+  EXPECT_EQ(Result::kCancelled, Answer(CameraDialogResult::kAllowed));
+}
+
 }  // namespace glic

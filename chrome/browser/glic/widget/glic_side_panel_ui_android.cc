@@ -4,8 +4,14 @@
 
 #include "chrome/browser/glic/widget/glic_side_panel_ui_android.h"
 
+#include <algorithm>
+#include <string>
+#include <utility>
+
 #include "base/android/jni_android.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
@@ -14,6 +20,8 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/common/panel_focus_dependent_hotkey_manager.h"
@@ -42,12 +50,16 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/drop_data.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "net/base/mime_util.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/android/accelerator_manager_android.h"
 #include "ui/android/window_android.h"
@@ -295,7 +307,7 @@ void GlicSidePanelUi::OnBrowserDeactivated(BrowserWindowInterface* browser) {
   // A permission prompt takes window focus away from the browser, but the panel
   // is still in the foreground from the user's perspective. Deactivation is
   // re-evaluated in SyncEmbedderWindowActivation() once the prompt is gone.
-  if (is_requesting_media_permission_) {
+  if (IsShowingPermissionPrompt()) {
     return;
   }
   if (tab_ && tab_->GetBrowserWindowInterface() == browser) {
@@ -339,6 +351,74 @@ EmbedderCloseReason MapStateToCloseReason(
       NOTREACHED()
           << "This mapping is only called when the state is not kShown";
   }
+}
+
+// Returns whether a media capture request for this file chooser would open the
+// camera rather than a sound recorder: it accepts images or videos (as MIME
+// types or file extensions), or any type (Android's file chooser then captures
+// a photo). Matches SelectFileDialog.java.
+bool IsCameraCaptureRequest(const blink::mojom::FileChooserParams& params) {
+  bool has_type = false;
+  for (const std::u16string& accept_type : params.accept_types) {
+    // Like SelectFileDialog.java, treat anything that isn't a MIME type as a
+    // file extension, and ignore it if there's no extension.
+    std::string type = base::UTF16ToUTF8(accept_type);
+    std::string mime_type;
+    size_t slash = type.find('/');
+    if (slash != std::string::npos && slash > 0 && slash + 1 < type.size()) {
+      mime_type = type;
+    } else {
+      size_t dot = type.rfind('.');
+      if (dot == std::string::npos || dot + 1 == type.size()) {
+        continue;
+      }
+      net::GetWellKnownMimeTypeFromExtension(type.substr(dot + 1), &mime_type);
+    }
+    has_type = true;
+    if (mime_type == "*/*" ||
+        base::StartsWith(mime_type, "image/",
+                         base::CompareCase::INSENSITIVE_ASCII) ||
+        base::StartsWith(mime_type, "video/",
+                         base::CompareCase::INSENSITIVE_ASCII)) {
+      return true;
+    }
+  }
+  return !has_type;
+}
+
+// Returns the frame of `document` if it can still show a file chooser after an
+// asynchronous permission prompt, or null.
+content::RenderFrameHost* GetLiveFrame(
+    const content::WeakDocumentPtr& document) {
+  content::RenderFrameHost* render_frame_host =
+      document.AsRenderFrameHostIfValid();
+  if (!render_frame_host || !render_frame_host->IsRenderFrameLive() ||
+      !render_frame_host->IsActive()) {
+    return nullptr;
+  }
+  return render_frame_host;
+}
+
+// Wraps `callback`, which is bound to a WeakPtr, for a permission prompt that
+// can outlive the GlicSidePanelUi. `listener` is cancelled if `callback` can't
+// run.
+template <typename Result>
+base::OnceCallback<void(Result)> WrapCameraPermissionCallback(
+    scoped_refptr<content::FileSelectListener> listener,
+    base::OnceCallback<void(scoped_refptr<content::FileSelectListener>, Result)>
+        callback) {
+  return base::BindOnce(
+      [](scoped_refptr<content::FileSelectListener> listener,
+         base::OnceCallback<void(scoped_refptr<content::FileSelectListener>,
+                                 Result)> callback,
+         Result result) {
+        if (callback.IsCancelled()) {
+          listener->FileSelectionCanceled();
+          return;
+        }
+        std::move(callback).Run(std::move(listener), result);
+      },
+      std::move(listener), std::move(callback));
 }
 }  // namespace
 
@@ -568,7 +648,7 @@ void GlicSidePanelUi::RejectMediaAccessRequest(
 void GlicSidePanelUi::SyncEmbedderWindowActivation() {
   // OnBrowserDeactivated() suppresses deactivation notifications while a
   // permission prompt is showing, so the delegate may now be out of date.
-  if (!tab_) {
+  if (!tab_ || IsShowingPermissionPrompt()) {
     return;
   }
   BrowserWindowInterface* browser_window = tab_->GetBrowserWindowInterface();
@@ -580,6 +660,10 @@ void GlicSidePanelUi::SyncEmbedderWindowActivation() {
     }
     delegate_->OnEmbedderWindowActivationChanged(false);
   }
+}
+
+bool GlicSidePanelUi::IsShowingPermissionPrompt() const {
+  return is_requesting_media_permission_ || camera_permission_prompts_ > 0;
 }
 
 void GlicSidePanelUi::OnNativeFreAccepted() {
@@ -601,8 +685,73 @@ void GlicSidePanelUi::RunFileChooser(
     content::RenderFrameHost* render_frame_host,
     scoped_refptr<content::FileSelectListener> listener,
     const blink::mojom::FileChooserParams& params) {
-  FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
-                                   params);
+  // `use_media_capture` is set by <input capture>, which the "+" menu's camera
+  // option uses to open the device camera. Before opening it, ask the user to
+  // turn on camera access for Glic if it's off.
+  if (!params.use_media_capture || !IsCameraCaptureRequest(params) ||
+      !profile_ ||
+      !base::FeatureList::IsEnabled(features::kGlicCameraSetting) ||
+      profile_->GetPrefs()->GetBoolean(prefs::kGlicCameraEnabled)) {
+    FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                     params);
+    return;
+  }
+  MicPermissionUi* permission_ui = GetMicPermissionUi();
+  if (!permission_ui) {
+    listener->FileSelectionCanceled();
+    return;
+  }
+  ui::WindowAndroid* window_android =
+      content::WebContents::FromRenderFrameHost(render_frame_host)
+          ->GetTopLevelNativeWindow();
+  if (profile_->GetPrefs()->GetBoolean(
+          prefs::kGlicCameraPermissionDialogDeclined)) {
+    // The user already said no in Chrome's dialog, so point them to the camera
+    // setting instead of asking again.
+    permission_ui->ShowCameraDisabledSnackbar(window_android,
+                                              /*open_glic_settings=*/true);
+    listener->FileSelectionCanceled();
+    return;
+  }
+  // Keep the dialog from being treated as backgrounding the panel.
+  ++camera_permission_prompts_;
+  permission_ui->ShowCameraPermissionDialog(
+      window_android,
+      WrapCameraPermissionCallback(
+          std::move(listener),
+          base::BindOnce(&GlicSidePanelUi::OnCameraPermissionDialogResult,
+                         weak_ptr_factory_.GetWeakPtr(),
+                         render_frame_host->GetWeakDocumentPtr(),
+                         params.Clone())));
+}
+
+void GlicSidePanelUi::OnCameraPermissionDialogResult(
+    content::WeakDocumentPtr document,
+    blink::mojom::FileChooserParamsPtr params,
+    scoped_refptr<content::FileSelectListener> listener,
+    CameraDialogResult result) {
+  if (result != CameraDialogResult::kAllowed) {
+    if (result == CameraDialogResult::kDeclined) {
+      profile_->GetPrefs()->SetBoolean(
+          prefs::kGlicCameraPermissionDialogDeclined, true);
+    }
+    listener->FileSelectionCanceled();
+  } else {
+    PrefService* pref_service = profile_->GetPrefs();
+    pref_service->SetBoolean(prefs::kGlicCameraEnabled, true);
+    pref_service->ClearPref(prefs::kGlicCameraPermissionDialogDeclined);
+    content::RenderFrameHost* render_frame_host = GetLiveFrame(document);
+    if (render_frame_host) {
+      FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                       *params);
+    } else {
+      listener->FileSelectionCanceled();
+    }
+  }
+  // Last, so that a prompt started above keeps the panel from being treated
+  // as backgrounded in between.
+  --camera_permission_prompts_;
+  SyncEmbedderWindowActivation();
 }
 
 bool GlicSidePanelUi::HandleWindowCreation(

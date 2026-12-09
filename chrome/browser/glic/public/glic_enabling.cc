@@ -2071,6 +2071,9 @@ void GlicEnabling::OnPrimaryAccountChanged(
       provider_spec_->GetFreStore().OnPrimaryAccountCleared(profile_);
       profile_->GetPrefs()->ClearPref(prefs::kGlicUserEnabledActuationOnWeb);
       profile_->GetPrefs()->ClearPref(prefs::kGlicGeolocationEnabled);
+      profile_->GetPrefs()->ClearPref(prefs::kGlicCameraEnabled);
+      profile_->GetPrefs()->ClearPref(
+          prefs::kGlicCameraPermissionDialogDeclined);
     }
 #endif
   }

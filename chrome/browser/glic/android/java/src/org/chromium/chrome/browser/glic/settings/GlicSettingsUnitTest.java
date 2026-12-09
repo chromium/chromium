@@ -433,6 +433,19 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
+    public void testCameraPermissionToggleOnClearsDialogDeclined() {
+        GlicSettings fragment = launchFragment();
+        ChromeSwitchPreference preference = fragment.findPreference(GlicSettings.PERMISSION_CAMERA);
+
+        preference.getOnPreferenceChangeListener().onPreferenceChange(preference, false);
+        verify(mPrefServiceMock, never())
+                .clearPref(GlicPrefNames.GLIC_CAMERA_PERMISSION_DIALOG_DECLINED);
+
+        preference.getOnPreferenceChangeListener().onPreferenceChange(preference, true);
+        verify(mPrefServiceMock).clearPref(GlicPrefNames.GLIC_CAMERA_PERMISSION_DIALOG_DECLINED);
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.GLIC_CAMERA_SETTING)
     public void testCameraPermissionHidden_CameraSettingDisabled() {
         GlicSettings fragment = launchFragment();

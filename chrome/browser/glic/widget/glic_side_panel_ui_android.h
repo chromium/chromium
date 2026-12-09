@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_GLIC_WIDGET_GLIC_SIDE_PANEL_UI_ANDROID_H_
 #define CHROME_BROWSER_GLIC_WIDGET_GLIC_SIDE_PANEL_UI_ANDROID_H_
 
+#include <cstdint>
 #include <set>
 
 #include "base/functional/callback_helpers.h"
@@ -23,6 +24,7 @@
 #include "components/embedder_support/android/delegate/web_contents_delegate_android.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/media_stream_request.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-forward.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
@@ -35,14 +37,11 @@ namespace tabs {
 class TabInterface;
 }
 
-namespace blink::mojom {
-class FileChooserParams;
-}
-
 namespace content {
 class FileSelectListener;
 class RenderFrameHost;
 struct DropData;
+class WeakDocumentPtr;
 }  // namespace content
 
 namespace input {
@@ -54,6 +53,7 @@ namespace glic {
 class GlicCoBrowseViews;
 class GlicInstanceMetrics;
 class MicPermissionUi;
+enum class CameraDialogResult : int32_t;
 class PanelVisibilityDependentHotkeyManager;
 class PanelFocusDependentHotkeyManager;
 
@@ -185,6 +185,8 @@ class GlicSidePanelUi
                            NoDeactivationWhenWindowRegainsFocusAfterPrompt);
   FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
                            MicOsPermissionResultRejectsWhenWebContentsGone);
+  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidCameraTest,
+                           DialogSuppressesDeactivation);
 
   GlicSidePanelCoordinator* GetGlicSidePanelCoordinator() const;
 
@@ -205,8 +207,18 @@ class GlicSidePanelUi
                                content::MediaResponseCallback callback,
                                bool granted);
 
-  // Returns the GlicKeyedService's microphone permission UI, or null if there
-  // is no service.
+  // Called with the user's answer to Chrome's camera pre-prompt. Turns the Glic
+  // camera setting on and opens the camera if allowed. Otherwise cancels the
+  // file chooser, and remembers a "Don't allow" so the next request shows a
+  // snackbar instead of the dialog.
+  void OnCameraPermissionDialogResult(
+      content::WeakDocumentPtr document,
+      blink::mojom::FileChooserParamsPtr params,
+      scoped_refptr<content::FileSelectListener> listener,
+      CameraDialogResult result);
+
+  // Returns the GlicKeyedService's microphone and camera permission UI, or null
+  // if there is no service.
   MicPermissionUi* GetMicPermissionUi();
 
   // Returns true when GlicVoice is disabled or the Glic microphone setting is
@@ -238,6 +250,9 @@ class GlicSidePanelUi
   // catch up on deactivations suppressed during a permission prompt.
   void SyncEmbedderWindowActivation();
 
+  // Whether a microphone or camera permission prompt is in front of the window.
+  bool IsShowingPermissionPrompt() const;
+
   void OnNativeFreAccepted();
 
   base::CallbackListSubscription panel_visibility_subscription_;
@@ -258,6 +273,9 @@ class GlicSidePanelUi
   // window. Deactivation notifications are suppressed during this time so the
   // panel is not treated as backgrounded by the prompt itself.
   bool is_requesting_media_permission_ = false;
+  // Number of camera permission prompts for the "+" menu's camera in front of
+  // the window, for the same purpose.
+  int camera_permission_prompts_ = 0;
 
   base::ScopedObservation<Host, Host::Observer> host_observation_{this};
 

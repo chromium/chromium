@@ -351,7 +351,16 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
             setupSwitchPreference(
                     PERMISSION_CAMERA,
                     GlicPrefNames.GLIC_CAMERA_ENABLED,
-                    /* extraListener= */ null);
+                    (preference, newValue) -> {
+                        if ((boolean) newValue) {
+                            // Gemini's camera dialog is shown again if Camera is turned off
+                            // later, even if the user tapped "Don't allow" in it before.
+                            UserPrefs.get(getProfile())
+                                    .clearPref(
+                                            GlicPrefNames.GLIC_CAMERA_PERMISSION_DIALOG_DECLINED);
+                        }
+                        return true;
+                    });
         } else {
             Preference cameraPref = findPreference(PERMISSION_CAMERA);
             if (cameraPref != null) {

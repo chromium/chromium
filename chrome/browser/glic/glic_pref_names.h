@@ -318,6 +318,13 @@ inline constexpr char kGlicPromoAccepted[] = "glic.promo_accepted";
 // "Chrome.BottomBar.GlicButtonEnabled".
 inline constexpr char kBottomBarGlicButtonEnabled[] =
     "bottom_bar.glic_button_enabled";
+
+// Boolean that records the user tapping "Don't allow" in Chrome's camera dialog
+// for Glic, so the next camera request shows a snackbar pointing to the camera
+// setting instead of the dialog. Cleared when the user turns the camera setting
+// on.
+inline constexpr char kGlicCameraPermissionDialogDeclined[] =
+    "glic.camera_permission_dialog_declined";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)

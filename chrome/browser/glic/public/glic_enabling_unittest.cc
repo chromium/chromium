@@ -1777,6 +1777,22 @@ TEST_F(GlicEnablingTrustFirstOnboardingTest, ResetFreOnSignOut) {
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_ANDROID)
+// A new account signing in after sign-out doesn't inherit the previous user's
+// camera choices.
+TEST_F(GlicEnablingTrustFirstOnboardingTest, ResetCameraPrefsOnSignOut) {
+  PrefService* pref_service = profile()->GetPrefs();
+  pref_service->SetBoolean(prefs::kGlicCameraEnabled, true);
+  pref_service->SetBoolean(prefs::kGlicCameraPermissionDialogDeclined, true);
+
+  signin::ClearPrimaryAccount(IdentityManagerFactory::GetForProfile(profile()));
+
+  EXPECT_FALSE(pref_service->GetBoolean(prefs::kGlicCameraEnabled));
+  EXPECT_FALSE(
+      pref_service->GetBoolean(prefs::kGlicCameraPermissionDialogDeclined));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 struct GatedFeatureParams {
   std::string name;
   bool is_feature_enabled = false;
