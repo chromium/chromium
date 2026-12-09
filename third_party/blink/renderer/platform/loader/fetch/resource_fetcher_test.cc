@@ -153,6 +153,9 @@ class ResourceFetcherTestBase : public testing::Test {
 
   class TestResourceLoadObserver final : public ResourceLoadObserver {
    public:
+    explicit TestResourceLoadObserver(ResourceFetcher* fetcher = nullptr)
+        : fetcher_(fetcher) {}
+
     // ResourceLoadObserver implementation.
     void DidStartRequest(const FetchParameters&, ResourceType) override {}
     void WillSendRequest(const ResourceRequest& request,
@@ -163,6 +166,10 @@ class ResourceFetcherTestBase : public testing::Test {
                          const Resource*) override {
       request_ = PartialResourceRequest(request);
       world_for_csp_ = options.world_for_csp;
+      if (fetcher_) {
+        is_initiating_request_during_will_send_ =
+            fetcher_->IsInitiatingRequest();
+      }
     }
     void DidChangePriority(uint64_t identifier,
                            ResourceLoadPriority,
@@ -180,7 +187,11 @@ class ResourceFetcherTestBase : public testing::Test {
     void DidFinishLoading(uint64_t identifier,
                           base::TimeTicks finish_time,
                           int64_t encoded_data_length,
-                          int64_t decoded_body_length) override {}
+                          int64_t decoded_body_length) override {
+      if (fetcher_) {
+        is_initiating_request_during_finish_ = fetcher_->IsInitiatingRequest();
+      }
+    }
     void DidFailLoading(const KURL&,
                         uint64_t identifier,
                         const ResourceError&,
@@ -201,6 +212,12 @@ class ResourceFetcherTestBase : public testing::Test {
     const DOMWrapperWorld* GetLastWorldForCsp() const {
       return world_for_csp_.Get();
     }
+    std::optional<bool> IsInitiatingRequestDuringWillSend() const {
+      return is_initiating_request_during_will_send_;
+    }
+    std::optional<bool> IsInitiatingRequestDuringFinish() const {
+      return is_initiating_request_during_finish_;
+    }
 
     void ClearLastRequest() {
       request_ = std::nullopt;
@@ -208,14 +225,18 @@ class ResourceFetcherTestBase : public testing::Test {
     }
 
     void Trace(Visitor* visitor) const override {
+      visitor->Trace(fetcher_);
       visitor->Trace(world_for_csp_);
       ResourceLoadObserver::Trace(visitor);
     }
 
    private:
+    Member<ResourceFetcher> fetcher_;
     std::optional<PartialResourceRequest> request_;
     bool interested_in_all_requests_ = false;
     Member<const DOMWrapperWorld> world_for_csp_;
+    std::optional<bool> is_initiating_request_during_will_send_;
+    std::optional<bool> is_initiating_request_during_finish_;
   };
 
  protected:
@@ -2880,6 +2901,32 @@ TEST_P(ResourceFetcherTest, UpdateImagePrioritiesWithAdditionalRequests) {
   fetcher->UpdateImagePrioritiesAndSpeculativeDecodes();
   EXPECT_EQ(cached_update_count, 1);
   EXPECT_EQ(pending_update_count, 1);
+}
+
+TEST_P(ResourceFetcherTest, IsInitiatingRequestDuringDirectStartLoad) {
+  auto* fetcher = CreateFetcher();
+  auto* observer = MakeGarbageCollected<TestResourceLoadObserver>(fetcher);
+  fetcher->SetResourceLoadObserver(observer);
+
+  KURL url("https://example.com/image.png");
+  RegisterMockedURLLoad(url);
+  ResourceRequest request(url);
+  request.SetRequestContext(mojom::blink::RequestContextType::IMAGE);
+  FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+  params.SetLazyImageDeferred();
+  Resource* resource =
+      fetcher->RequestResource(params, TestImageResourceFactory(), nullptr);
+  ASSERT_TRUE(resource);
+  ASSERT_TRUE(resource->StillNeedsLoad());
+
+  EXPECT_FALSE(fetcher->IsInitiatingRequest());
+  EXPECT_TRUE(fetcher->StartLoad(resource));
+  EXPECT_FALSE(fetcher->IsInitiatingRequest());
+  EXPECT_EQ(observer->IsInitiatingRequestDuringWillSend(), true);
+  EXPECT_EQ(observer->IsInitiatingRequestDuringFinish(), std::nullopt);
+
+  platform_->GetURLLoaderMockFactory()->ServeAsynchronousRequests();
+  EXPECT_EQ(observer->IsInitiatingRequestDuringFinish(), false);
 }
 
 }  // namespace blink
