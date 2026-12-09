@@ -37,16 +37,19 @@ constexpr char kBlockNetworkRuleListJson[] = R"json([
 ])json";
 
 // Object that conforms to WKNavigationDelegate and runs a provided OnceClosure
-// the first time a webView:didFinishNavigation: message is received.
+// the first time a webView:didFinishNavigation: message is received, or
+// `onError` on load failure or WebContent process termination.
 @interface LocalNavigationForwarder : NSObject <WKNavigationDelegate> {
   NSURL* _allowedURL;
   base::OnceClosure _triggerOnLoad;
+  base::OnceClosure _triggerOnError;
 }
 
 // Initializes the forwarder to allow a single main-frame load of `allowedURL`
-// and run `closure` when it finishes.
+// and run `closure` when it finishes, or `onError` on failure.
 - (instancetype)initWithAllowedURL:(NSURL*)allowedURL
-                           closure:(base::OnceClosure)closure;
+                           closure:(base::OnceClosure)closure
+                           onError:(base::OnceClosure)onError;
 
 @end
 
@@ -54,11 +57,13 @@ constexpr char kBlockNetworkRuleListJson[] = R"json([
 #pragma mark - WKNavigationDelegate
 
 - (instancetype)initWithAllowedURL:(NSURL*)allowedURL
-                           closure:(base::OnceClosure)closure {
+                           closure:(base::OnceClosure)closure
+                           onError:(base::OnceClosure)onError {
   self = [super init];
   if (self) {
     _allowedURL = allowedURL.URLByResolvingSymlinksInPath;
     _triggerOnLoad = std::move(closure);
+    _triggerOnError = std::move(onError);
   }
   return self;
 }
@@ -87,23 +92,29 @@ constexpr char kBlockNetworkRuleListJson[] = R"json([
 - (void)webView:(WKWebView*)webView
     didFailNavigation:(WKNavigation*)navigation
             withError:(NSError*)error {
-  // This is a local file created by the browser prior to invoking this logic,
-  // so if we fail navigation, it implies a bug in the configuration of this
-  // flow. Implementing this delegate method and firing a NOTREACHED prevents
-  // us from failing silently and hanging indefinitely, should such a bug ever
-  // be introduced.
-  NOTREACHED();
+  if (_triggerOnLoad) {
+    [self triggerError];
+  }
 }
 
 - (void)webView:(WKWebView*)webView
     didFailProvisionalNavigation:(WKNavigation*)navigation
                        withError:(NSError*)error {
-  // This is a local file created by the browser prior to invoking this logic,
-  // so if we fail navigation, it implies a bug in the configuration of this
-  // flow. Implementing this delegate method and firing a NOTREACHED prevents
-  // us from failing silently and hanging indefinitely, should such a bug ever
-  // be introduced.
-  NOTREACHED();
+  if (_triggerOnLoad) {
+    [self triggerError];
+  }
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
+  [self triggerError];
+}
+
+- (void)triggerError {
+  _triggerOnLoad.Reset();
+  if (_triggerOnError) {
+    base::OnceClosure onError = std::move(_triggerOnError);
+    std::move(onError).Run();
+  }
 }
 @end
 
@@ -238,17 +249,28 @@ class WebViewRunner {
                                    configuration:config];
   }
 
-  ~WebViewRunner() { web_view_.navigationDelegate = nil; }
+  ~WebViewRunner() {
+    web_view_.navigationDelegate = nil;
+    [web_view_ stopLoading];
+  }
 
   // Parses the given `file` using the given `script`. Executes `callback` with
   // the returned JSON or an NSError if execution fails.
   void LoadAndParse(base::FilePath file,
                     std::string script,
                     JSONOrErrorCallback callback) {
+    auto weak_self = weak_factory_.GetWeakPtr();
+    Complete(std::string(), nil);
+    if (!weak_self) {
+      return;
+    }
+    weak_factory_.InvalidateWeakPtrs();
+    callback_ = std::move(callback);
+
     if (!rule_list_) {
       auto completion_handler = base::CallbackToBlock(base::BindOnce(
           &WebViewRunner::OnRuleListCompiled, weak_factory_.GetWeakPtr(),
-          std::move(file), std::move(script), std::move(callback)));
+          std::move(file), std::move(script)));
       [WKContentRuleListStore.defaultStore
           compileContentRuleListForIdentifier:kBlockNetworkRuleListIdentifier
                        encodedContentRuleList:base::SysUTF8ToNSString(
@@ -257,6 +279,17 @@ class WebViewRunner {
       return;
     }
 
+    StartLoad(std::move(file), std::move(script));
+  }
+
+  void SimulateWebContentProcessTerminationForTesting() {
+    CHECK(web_view_.navigationDelegate);
+    [web_view_.navigationDelegate
+        webViewWebContentProcessDidTerminate:web_view_];
+  }
+
+ private:
+  void StartLoad(base::FilePath file, std::string script) {
     NSURL* url = base::apple::FilePathToNSURL(file);
     NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
     [request addValue:@"text/html; charset=utf-8"
@@ -264,12 +297,16 @@ class WebViewRunner {
 
     // Configure the WKWebView so that the parsing JS is injected and run once
     // the content has loaded.
-    base::OnceClosure on_load = base::BindOnce(
-        &WebViewRunner::TriggerParseInJS, weak_factory_.GetWeakPtr(),
-        std::move(script), std::move(callback));
+    base::OnceClosure on_load =
+        base::BindOnce(&WebViewRunner::TriggerParseInJS,
+                       weak_factory_.GetWeakPtr(), std::move(script));
+    base::OnceClosure on_error =
+        base::BindOnce(&WebViewRunner::Complete, weak_factory_.GetWeakPtr(),
+                       std::string(), nil);
     forwarder_ = [[LocalNavigationForwarder alloc]
         initWithAllowedURL:url
-                   closure:std::move(on_load)];
+                   closure:std::move(on_load)
+                   onError:std::move(on_error)];
     web_view_.navigationDelegate = forwarder_;
 
     // Passing `url` as the second parameter prevents any resources other than
@@ -278,25 +315,32 @@ class WebViewRunner {
     [web_view_ loadFileRequest:request allowingReadAccessToURL:url];
   }
 
- private:
+  void Complete(std::string result, NSError* error) {
+    web_view_.navigationDelegate = nil;
+    forwarder_ = nil;
+    [web_view_ stopLoading];
+    if (callback_) {
+      std::move(callback_).Run(std::move(result), error);
+    }
+  }
+
   void OnRuleListCompiled(base::FilePath file,
                           std::string script,
-                          JSONOrErrorCallback callback,
                           WKContentRuleList* rule_list,
                           NSError* error) {
     if (error || !rule_list) {
-      std::move(callback).Run(std::string(), error);
+      Complete(std::string(), error);
       return;
     }
     rule_list_ = rule_list;
     [web_view_.configuration.userContentController
         addContentRuleList:rule_list_];
-    LoadAndParse(std::move(file), std::move(script), std::move(callback));
+    StartLoad(std::move(file), std::move(script));
   }
 
   // Executes the given `script` in `web_view_`. Should be run only once the
   // target file has finished loading in `web_view_`.
-  void TriggerParseInJS(std::string script, JSONOrErrorCallback callback) {
+  void TriggerParseInJS(std::string script) {
     NSString* ns_script = base::SysUTF8ToNSString(script);
 
     [web_view_ callAsyncJavaScript:ns_script
@@ -305,22 +349,22 @@ class WebViewRunner {
                     inContentWorld:WKContentWorld.defaultClientWorld
                  completionHandler:base::CallbackToBlock(base::BindOnce(
                                        &WebViewRunner::OnJSResult,
-                                       weak_factory_.GetWeakPtr(),
-                                       std::move(callback)))];
+                                       weak_factory_.GetWeakPtr()))];
   }
 
   // Triggered once JS has completed parsing of the target file.
-  void OnJSResult(JSONOrErrorCallback callback, id result, NSError* error) {
+  void OnJSResult(id result, NSError* error) {
     std::string result_str;
     if (!error && [result isKindOfClass:[NSString class]]) {
       result_str = base::SysNSStringToUTF8(result);
     }
-    std::move(callback).Run(std::move(result_str), error);
+    Complete(std::move(result_str), error);
   }
 
   WKWebView* web_view_;
   WKContentRuleList* rule_list_ = nil;
   LocalNavigationForwarder* forwarder_;
+  JSONOrErrorCallback callback_;
   base::WeakPtrFactory<WebViewRunner> weak_factory_{this};
 };
 
@@ -355,6 +399,11 @@ void IOSBookmarkParser::Parse(
                 base::BindPostTaskToCurrentDefault(base::BindOnce(
                     &IOSBookmarkParser::OnJSResult, weak_factory_.GetWeakPtr(),
                     std::move(callback))));
+}
+
+void IOSBookmarkParser::SimulateWebContentProcessTerminationForTesting() {
+  runner_.AsyncCall(
+      &WebViewRunner::SimulateWebContentProcessTerminationForTesting);
 }
 
 void IOSBookmarkParser::OnJSResult(

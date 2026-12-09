@@ -31,9 +31,6 @@
 #include "url/gurl.h"
 
 namespace user_data_importer {
-namespace {
-
-using ::testing::IsEmpty;
 
 class IOSBookmarkParserTest : public PlatformTest {
  protected:
@@ -54,12 +51,25 @@ class IOSBookmarkParserTest : public PlatformTest {
   BookmarkParser::BookmarkParsingResult ParseHtml(std::string_view html) {
     base::FilePath file_path = temp_dir_.GetPath().Append("Bookmarks.html");
     EXPECT_TRUE(base::WriteFile(file_path, html));
+    return ParseFile(file_path);
+  }
 
+  // Parses `file_path` with `IOSBookmarkParser`.
+  BookmarkParser::BookmarkParsingResult ParseFile(
+      const base::FilePath& file_path) {
     IOSBookmarkParser parser;
     base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
     parser.Parse(file_path, future.GetCallback());
     return future.Take();
   }
+
+  // Simulates a WebContent process termination on `parser`'s underlying
+  // `WKWebView`.
+  void SimulateWebContentProcessTermination(IOSBookmarkParser& parser) {
+    parser.SimulateWebContentProcessTerminationForTesting();
+  }
+
+  const base::FilePath& temp_dir_path() const { return temp_dir_.GetPath(); }
 
   // Returns all relative URLs requested from the test HTTP server.
   std::vector<std::string> requested_paths() {
@@ -89,6 +99,10 @@ class IOSBookmarkParserTest : public PlatformTest {
   base::Lock requests_lock_;
   std::vector<std::string> requested_paths_ GUARDED_BY(requests_lock_);
 };
+
+namespace {
+
+using ::testing::IsEmpty;
 
 // Tests that a valid Netscape bookmarks HTML file is parsed accurately.
 TEST_F(IOSBookmarkParserTest, ParsesValidBookmarks) {
@@ -156,6 +170,48 @@ TEST_F(IOSBookmarkParserTest, BlocksRemoteNetworkRequests) {
   ASSERT_EQ(result->bookmarks.size(), 1u);
   EXPECT_EQ(result->bookmarks[0].url, GURL("https://example.com/"));
   EXPECT_THAT(requested_paths(), IsEmpty());
+}
+
+// Tests that a local file load failure returns `kParsingFailed` instead of
+// hitting `NOTREACHED()` in `WKNavigationDelegate`.
+TEST_F(IOSBookmarkParserTest, ReturnsParsingFailedOnMissingFile) {
+  BookmarkParser::BookmarkParsingResult result =
+      ParseFile(temp_dir_path().Append("nonexistent.html"));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            BookmarkParser::BookmarkParsingError::kParsingFailed);
+}
+
+// Tests that a WebContent process termination during parsing returns
+// `kParsingFailed` instead of hanging or hitting `NOTREACHED()`.
+TEST_F(IOSBookmarkParserTest,
+       ReturnsParsingFailedOnWebContentProcessTermination) {
+  base::FilePath file_path = temp_dir_path().Append("Bookmarks.html");
+  ASSERT_TRUE(base::WriteFile(file_path, R"html(
+<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL>
+  <DT><A HREF="https://example.com/">Example</A>
+</DL>
+)html"));
+
+  IOSBookmarkParser parser;
+
+  // Prime the parser so `WKContentRuleList` compilation has already completed
+  // before starting the load that will be interrupted.
+  {
+    base::test::TestFuture<BookmarkParser::BookmarkParsingResult> warmup;
+    parser.Parse(file_path, warmup.GetCallback());
+    ASSERT_TRUE(warmup.Take().has_value());
+  }
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser.Parse(file_path, future.GetCallback());
+  SimulateWebContentProcessTermination(parser);
+
+  BookmarkParser::BookmarkParsingResult result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            BookmarkParser::BookmarkParsingError::kParsingFailed);
 }
 
 }  // namespace

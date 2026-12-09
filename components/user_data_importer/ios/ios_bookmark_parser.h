@@ -30,6 +30,11 @@ class IOSBookmarkParser : public BookmarkParser {
              BookmarkParser::BookmarkParsingCallback callback) override;
 
  private:
+  friend class IOSBookmarkParserTest;
+
+  // Simulates a WebContent process termination on the underlying `WKWebView`.
+  void SimulateWebContentProcessTerminationForTesting();
+
   // Invoked on this object's default sequence when the WebViewRunner has
   // completed parsing in JavaScript.
   void OnJSResult(BookmarkParser::BookmarkParsingCallback callback,
