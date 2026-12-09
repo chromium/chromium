@@ -129,6 +129,8 @@ ExamplesExitCode ExamplesMainProc(bool under_test,
     base::i18n::InitializeICU();
     gfx::InitializeFonts();
 
+    // Under test, ExamplesTestSuite initializes GL, paths, resources, and
+    // examples color mixers once per process.
     if (!under_test) {
       gl::init::InitializeGLOneOff(
           /*gpu_preference=*/gl::GpuPreference::kDefault);
@@ -140,18 +142,18 @@ ExamplesExitCode ExamplesMainProc(bool under_test,
       base::FilePath ui_test_pak_path;
       CHECK(base::PathService::Get(ui::UI_TEST_PAK, &ui_test_pak_path));
       ui::ResourceBundle::InitSharedInstanceWithPakPath(ui_test_pak_path);
+
+      base::FilePath views_examples_resources_pak_path;
+      CHECK(base::PathService::Get(base::DIR_ASSETS,
+                                   &views_examples_resources_pak_path));
+      ui::ResourceBundle::GetSharedInstance().AddDataPackFromPath(
+          views_examples_resources_pak_path.AppendASCII(
+              "views_examples_resources.pak"),
+          ui::k100Percent);
+
+      ui::ColorProviderManager::Get().AppendColorProviderInitializer(
+          base::BindRepeating(&AddExamplesColorMixers));
     }
-
-    base::FilePath views_examples_resources_pak_path;
-    CHECK(base::PathService::Get(base::DIR_ASSETS,
-                                 &views_examples_resources_pak_path));
-    ui::ResourceBundle::GetSharedInstance().AddDataPackFromPath(
-        views_examples_resources_pak_path.AppendASCII(
-            "views_examples_resources.pak"),
-        ui::k100Percent);
-
-    ui::ColorProviderManager::Get().AppendColorProviderInitializer(
-        base::BindRepeating(&AddExamplesColorMixers));
 
     g_initialized_once = true;
   }

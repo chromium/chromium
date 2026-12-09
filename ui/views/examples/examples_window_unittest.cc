@@ -9,17 +9,10 @@
 #include <string>
 #include <utility>
 
-#include "base/base_paths.h"
-#include "base/files/file_path.h"
-#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/path_service.h"
 #include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/resource/resource_bundle.h"
-#include "ui/base/resource/resource_scale_factor.h"
-#include "ui/color/color_provider_manager.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -27,7 +20,6 @@
 #include "ui/views/examples/create_examples.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/examples/example_descriptor.h"
-#include "ui/views/examples/examples_color_mixer.h"
 #include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/examples/label_example.h"
@@ -81,32 +73,7 @@ TEST(ExamplesWindowTest, InitialWindowSizeIgnoresWorkAreaOrigin) {
 
 namespace views::examples {
 
-// Fixture for tests that create examples. Examples need the views examples
-// resources (e.g. for their titles) and color mixers.
-class ExamplesTestBase : public ViewsTestBase {
- public:
-  void SetUp() override {
-    ViewsTestBase::SetUp();
-    // The ResourceBundle and the ColorProviderManager are process-wide and are
-    // not reset between tests, so only register the examples resources and
-    // color mixers once per process.
-    static bool initialized = false;
-    if (!initialized) {
-      // ViewsTestSuite already initializes the ResourceBundle with
-      // ui_test.pak; only add the views examples resources.
-      base::FilePath assets_path;
-      ASSERT_TRUE(base::PathService::Get(base::DIR_ASSETS, &assets_path));
-      ui::ResourceBundle::GetSharedInstance().AddDataPackFromPath(
-          assets_path.AppendASCII("views_examples_resources.pak"),
-          ui::k100Percent);
-      ui::ColorProviderManager::Get().AppendColorProviderInitializer(
-          base::BindRepeating(&AddExamplesColorMixers));
-      initialized = true;
-    }
-  }
-};
-
-using ExampleDescriptorsTest = ExamplesTestBase;
+using ExampleDescriptorsTest = ViewsTestBase;
 
 // A minimal example for tests.
 class TestExample : public ExampleBase {
@@ -170,10 +137,10 @@ TEST_F(ExampleDescriptorsTest, ExamplesCanBeCreatedAgain) {
   }
 }
 
-class ExamplesWindowLazyLoadTest : public ExamplesTestBase {
+class ExamplesWindowLazyLoadTest : public ViewsTestBase {
  public:
   void SetUp() override {
-    ExamplesTestBase::SetUp();
+    ViewsTestBase::SetUp();
     // The test environment uses zero-duration animations, but some examples
     // (e.g. AnimationExample) start repeating animations, which aren't
     // supported with a zero duration.
@@ -189,7 +156,7 @@ class ExamplesWindowLazyLoadTest : public ExamplesTestBase {
       widget->CloseNow();
     }
     normal_duration_mode_.reset();
-    ExamplesTestBase::TearDown();
+    ViewsTestBase::TearDown();
   }
 
  protected:
