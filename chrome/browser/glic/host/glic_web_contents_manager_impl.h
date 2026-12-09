@@ -161,7 +161,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void AttachModalDialogManagerDelegate(
       ScopedModalDialogManagerDelegate& delegate) override;
   void SetVisibility(content::Visibility visibility) override;
-  void OnProviderSwitchNoticeCleared() override;
   content::WebContents* active_web_contents() const override;
   bool IsShowingNativeLoading() const override;
   base::CallbackListSubscription RegisterNativeLoadingChangedCallback(
@@ -348,6 +347,10 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
 
   void OnZoomLevelChange();
   void OnProfileReadyStateChanged();
+  // Called when the attached host's provider change state changes because of
+  // something the user did elsewhere, e.g. continued from the provider switch
+  // notice in another instance.
+  void OnProviderChangeStateChanged();
   void UpdateForProfileReadyState(bool is_initial);
   // Shows the relaunch panel if the attached host's instance was created with
   // a pending provider change. Returns whether it did.
@@ -417,6 +420,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
 
   base::CallbackListSubscription profile_ready_subscription_;
   base::CallbackListSubscription sign_in_completed_subscription_;
+  base::CallbackListSubscription provider_change_state_subscription_;
 
   base::OneShotTimer overlay_deletion_timer_;
   base::OneShotTimer loading_timer_;

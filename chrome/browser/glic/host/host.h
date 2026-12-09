@@ -19,13 +19,12 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_provider.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
-#include "chrome/browser/glic/public/glic_provider_change.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -282,31 +281,11 @@ class Host : public GlicSharingManagerProvider {
   // Returns true if the host should maintain the web client.
   bool IsAwake() const;
 
-  // The provider change that was pending when this host was created. It's
-  // fixed for the host's lifetime, so a provider change never affects an
-  // existing instance, even across hibernation or reloads.
-  GlicProviderChange pending_provider_change() const {
-    return pending_provider_change_;
+  // The provider change panels this host's instance shows. Kept for the host's
+  // lifetime, so it survives hibernation and reloads.
+  GlicProviderChangeState& provider_change_state() {
+    return provider_change_state_;
   }
-
-  // Whether the user had completed the FRE of the latched provider when this
-  // host was created, i.e. had already used it. Fixed like
-  // `pending_provider_change()`.
-  bool onboarded_to_latched_provider() const {
-    return onboarded_to_latched_provider_;
-  }
-
-  // The provider switch to tell the user about in this host, or `kNone`. Set
-  // when the host is created, unless a provider change is pending, and cleared
-  // once the user acknowledges it, in this or another instance.
-  GlicProviderChange provider_switch_notice() const {
-    return provider_switch_notice_;
-  }
-
-  // Records that the user acknowledged the provider switch notice, so that
-  // it's no longer shown in this or later instances. No-op if this host has no
-  // notice.
-  void AcknowledgeProviderSwitchNotice();
 
   // Reload the web contents.
   void Reload();
@@ -571,18 +550,9 @@ class Host : public GlicSharingManagerProvider {
 
   void OnActiveWebContentsChanged(content::WebContents* new_contents);
 
-  // Clears the provider switch notice once it's no longer due, e.g. because
-  // the user continued from it in another instance.
-  void OnKnownProviderChanged();
-
   raw_ptr<Profile> profile_;
 
-  const GlicProviderChange pending_provider_change_;
-  const bool onboarded_to_latched_provider_;
-
-  GlicProviderChange provider_switch_notice_;
-  // Watches the known provider while `provider_switch_notice_` is set.
-  PrefChangeRegistrar known_provider_registrar_;
+  GlicProviderChangeState provider_change_state_;
 
   // The instance that owns this host.
   raw_ptr<InstanceDelegate> instance_delegate_;

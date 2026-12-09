@@ -24,8 +24,6 @@ GlicWebContentsManager::RegisterNativeLoadingChangedCallback(
   return {};
 }
 
-void GlicWebContentsManager::OnProviderSwitchNoticeCleared() {}
-
 std::optional<GuestState> GlicWebContentsManager::GetGuestState() const {
   return std::nullopt;
 }

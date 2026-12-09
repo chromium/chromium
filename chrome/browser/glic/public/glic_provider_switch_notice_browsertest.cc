@@ -30,6 +30,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
+#include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
@@ -511,7 +512,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
       ->OnProviderSwitchNoticeContinueClicked();
 
   EXPECT_EQ(KnownProviderKey(), GlicProviderKey::Gemini());
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
   EXPECT_OK(WaitUntilGuestIsShowing(instance));
@@ -616,7 +617,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
       ->GetOverlayPageHandlerForTesting()
       ->OnProviderSwitchNoticeContinueClicked();
 
-  EXPECT_EQ(first->host().provider_switch_notice(), GlicProviderChange::kNone);
+  EXPECT_EQ(first->host().provider_change_state().provider_switch_notice(),
+            GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, first));
   EXPECT_OK(WaitForGlicClient(first));
 }
@@ -661,7 +663,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   EXPECT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
       instance));
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
 }
 
@@ -718,7 +720,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   // The client may or may not have loaded behind the notice by now (see
   // InvokeWithPromptWaitsForClientLoadedBehindNotice); either way the
   // invocation waits for the user.
-  ASSERT_EQ(instance->host().provider_switch_notice(),
+  ASSERT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kGeicToGemini);
 
   base::test::TestFuture<void> success_future;
@@ -744,7 +746,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   EXPECT_TRUE(success_future.Wait());
   EXPECT_FALSE(error_future.IsReady());
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
 }
@@ -780,7 +782,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_EQ(GetContentsManager(instance)->error_type(),
             mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
-  ASSERT_EQ(instance->host().provider_switch_notice(),
+  ASSERT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kGeicToGemini);
 
   base::test::TestFuture<void> success_future;
@@ -804,7 +806,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
   EXPECT_TRUE(success_future.Wait());
   EXPECT_FALSE(error_future.IsReady());
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
 }
@@ -851,7 +853,7 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_EQ(KnownProviderKey(),
             GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
   EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));
@@ -931,7 +933,7 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_EQ(KnownProviderKey(),
             GlicProviderKey::GeminiEnterprise(kEnterpriseGeminiCanonicalKey));
-  EXPECT_EQ(instance->host().provider_switch_notice(),
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kNone);
   EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
   EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(GetProfile()));

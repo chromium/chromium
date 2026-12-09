@@ -24,6 +24,7 @@
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_overlay_ui.h"
+#include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_pwc_permission_delegate.h"
 #include "chrome/browser/glic/host/glic_pwc_policy_delegate.h"
 #include "chrome/browser/glic/host/glic_theme_util.h"
@@ -640,10 +641,11 @@ void GlicWebContentsManagerImpl::OverlayContentsManager::OnRelaunchClicked() {
 void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnProviderSwitchNoticeContinueClicked() {
   if (!owner_->host_ ||
-      owner_->host_->provider_switch_notice() == GlicProviderChange::kNone) {
+      owner_->host_->provider_change_state().provider_switch_notice() ==
+          GlicProviderChange::kNone) {
     return;
   }
-  owner_->host_->AcknowledgeProviderSwitchNotice();
+  owner_->host_->provider_change_state().AcknowledgeProviderSwitchNotice();
   // The profile's ready state hasn't changed. Re-decide what to show now that
   // the notice is gone: a profile error if there is one, else the client.
   owner_->UpdateForProfileReadyState(/*is_initial=*/true);
@@ -773,6 +775,10 @@ void GlicWebContentsManagerImpl::CancelOverlayDeletion() {
 void GlicWebContentsManagerImpl::AttachToHost(Host* host) {
   CHECK(!host_);
   host_ = host;
+  provider_change_state_subscription_ =
+      host_->provider_change_state().AddChangedCallback(base::BindRepeating(
+          &GlicWebContentsManagerImpl::OnProviderChangeStateChanged,
+          base::Unretained(this)));
 
   if (guest_contents()) {
     SetHostForGuest(*guest_contents(), host);
@@ -1321,12 +1327,14 @@ bool GlicWebContentsManagerImpl::MaybeSetPendingProviderChangeError() {
   // Decided once per instance, when its host is created. Contents that aren't
   // attached to a host yet (e.g. warmed) load normally until they attach.
   GlicProviderChange pending_change =
-      host_ ? host_->pending_provider_change() : GlicProviderChange::kNone;
+      host_ ? host_->provider_change_state().pending_provider_change()
+            : GlicProviderChange::kNone;
   if (pending_change == GlicProviderChange::kNone) {
     return false;
   }
   const mojom::ErrorPanelType error = ErrorForPendingProviderChange(
-      pending_change, host_->onboarded_to_latched_provider());
+      pending_change,
+      host_->provider_change_state().onboarded_to_latched_provider());
   // Don't report the same relaunch panel again if it's already showing.
   if (*error_type_ != error) {
     SetErrorState(error, ClientLoadErrorReason::kPendingProviderChange);
@@ -1336,7 +1344,8 @@ bool GlicWebContentsManagerImpl::MaybeSetPendingProviderChangeError() {
 
 bool GlicWebContentsManagerImpl::MaybeSetProviderSwitchNotice() {
   const std::optional<mojom::ErrorPanelType> error =
-      host_ ? ErrorForProviderSwitchNotice(host_->provider_switch_notice())
+      host_ ? ErrorForProviderSwitchNotice(
+                  host_->provider_change_state().provider_switch_notice())
             : std::nullopt;
   if (!error) {
     return false;
@@ -1374,7 +1383,9 @@ void GlicWebContentsManagerImpl::OnProfileReadyStateChanged() {
   UpdateForProfileReadyState(/*is_initial=*/false);
 }
 
-void GlicWebContentsManagerImpl::OnProviderSwitchNoticeCleared() {
+void GlicWebContentsManagerImpl::OnProviderChangeStateChanged() {
+  // The provider switch notice was cleared without the user continuing from it
+  // here.
   if (error_reason_ == ClientLoadErrorReason::kProviderSwitchNotice) {
     UpdateForProfileReadyState(/*is_initial=*/true);
   }

@@ -123,10 +123,6 @@ class GlicWebContentsManager {
   // callback is scheduled asynchronously via PostTask to avoid reentrancy.
   virtual void SetErrorCallback(base::RepeatingClosure callback) {}
 
-  // Called when the host's provider switch notice is cleared without the user
-  // continuing from it here, e.g. because they did in another instance.
-  virtual void OnProviderSwitchNoticeCleared();
-
   // Registers a callback invoked when this manager is being destroyed.
   base::CallbackListSubscription AddWillDestroyCallback(
       base::OnceClosure callback);

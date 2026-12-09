@@ -28,6 +28,7 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
 #include "chrome/browser/glic/host/glic_guest_page_load_metrics_observer.h"
+#include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
@@ -714,7 +715,8 @@ void GlicWebClientManager::SetPendingWebClientReceiver(
 void GlicWebClientManager::CreateWebClient(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
   CHECK(host_);
-  if (host_->pending_provider_change() != GlicProviderChange::kNone) {
+  if (host_->provider_change_state().pending_provider_change() !=
+      GlicProviderChange::kNone) {
     // A pending provider change is fixed for the Host's lifetime and the
     // relaunch overlay cannot clear in place; do not bind a stale-provider web
     // client behind it.
