@@ -445,6 +445,10 @@ class BrowserViewControllerTest : public BlockCleanupTest {
     // Force the view to load.
     UIWindow* window = [[UIWindow alloc]
         initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+    UIView* app_bar_view = [[UIView alloc] init];
+    [window addSubview:app_bar_view];
+    [LayoutGuideCenterForBrowser(browser_.get()) referenceView:app_bar_view
+                                                     underName:kAppBarGuide];
     window_.frame = CGRectZero;
     window.rootViewController = bvc_;
     [window makeKeyAndVisible];
