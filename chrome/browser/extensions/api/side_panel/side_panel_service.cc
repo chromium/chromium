@@ -17,6 +17,9 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extension_side_panel_utils.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_prefs.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/side_panel.h"
 #include "chrome/common/extensions/api/side_panel/side_panel_info.h"
@@ -358,16 +361,19 @@ void SidePanelService::DispatchOnClosedEvent(const ExtensionId& extension_id,
   router->DispatchEventToExtension(extension_id, std::move(event));
 }
 
-api::side_panel::PanelLayout SidePanelService::GetSidePanelLayout() {
+api::side_panel::PanelLayout SidePanelService::GetSidePanelLayout(
+    const Extension& extension,
+    content::BrowserContext* context) {
   api::side_panel::PanelLayout layout;
 #if BUILDFLAG(IS_ANDROID)
   layout.side = api::side_panel::Side::kRight;
 #else
-  Profile* profile = Profile::FromBrowserContext(browser_context_);
-  layout.side =
-      profile->GetPrefs()->GetBoolean(prefs::kSidePanelHorizontalAlignment)
-          ? api::side_panel::Side::kRight
-          : api::side_panel::Side::kLeft;
+  Profile* profile = Profile::FromBrowserContext(context);
+  layout.side = side_panel_prefs::IsSidePanelRightAligned(
+                    *profile, SidePanelEntryKey(SidePanelEntryId::kExtension,
+                                                extension.id()))
+                    ? api::side_panel::Side::kRight
+                    : api::side_panel::Side::kLeft;
 #endif
   return layout;
 }

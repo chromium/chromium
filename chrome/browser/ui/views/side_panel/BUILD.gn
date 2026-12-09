@@ -198,6 +198,7 @@ source_set("browser_tests") {
   ]
   deps = [
     ":side_panel",
+    "//chrome/app/vector_icons",
     "//chrome/browser/metrics/critical_user_journeys",
     "//chrome/browser/ui:browser_actions",
     "//chrome/browser/ui:browser_tabstrip",
@@ -205,11 +206,13 @@ source_set("browser_tests") {
     "//chrome/browser/ui/animation",
     "//chrome/browser/ui/extensions:test_support",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
+    "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/views/animations",
     "//chrome/browser/ui/views/extensions:extensions_toolbar_button",
     "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:browser_view_layout",
+    "//chrome/browser/ui/views/frame:vertical_tab_strip_region_view",
     "//chrome/browser/ui/views/toolbar:test_support",
     "//chrome/browser/ui/web_applications/test:test_support_ui",
     "//chrome/browser/ui/webui/side_panel/actor_task",

@@ -340,7 +340,7 @@ void SidePanelCoordinator::PopulateSidePanel(
 
   side_panel->SetCurrentEntryType(entry->type());
   entry->set_last_open_trigger(open_trigger);
-  side_panel->UpdateHorizontalAlignment(entry->key().id());
+  side_panel->UpdateHorizontalAlignment(entry->key());
 
   if (entry->should_show_header()) {
     side_panel->AddHeaderView(std::make_unique<SidePanelHeader>(

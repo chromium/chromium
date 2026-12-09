@@ -28,7 +28,16 @@
 // defined for non-Android.
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"  // nogncheck
 #include "chrome/browser/ui/browser_actions.h"  // nogncheck crbug.com/428946261
-#endif
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/common/chrome_features.h"     // nogncheck
+#include "extensions/buildflags/buildflags.h"  // nogncheck
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/common/extensions/api/agent/agent_info.h"  // nogncheck
+#include "extensions/browser/extension_registry.h"          // nogncheck
+#include "extensions/common/extension.h"                    // nogncheck
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace side_panel_prefs {
 
@@ -145,6 +154,32 @@ bool IsSidePanelRightAligned(const PrefService& pref_service,
     return *override_value;
   }
   return pref_service.GetBoolean(prefs::kSidePanelHorizontalAlignment);
+}
+
+bool IsSidePanelRightAligned(
+    Profile& profile,
+    const std::optional<SidePanelEntryKey>& entry_key) {
+  const PrefService& pref_service = *profile.GetPrefs();
+  if (!entry_key.has_value()) {
+    return pref_service.GetBoolean(prefs::kSidePanelHorizontalAlignment);
+  }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (entry_key->id() == SidePanelEntryId::kExtension &&
+      entry_key->extension_id().has_value() && profile.IsRegularProfile() &&
+      base::FeatureList::IsEnabled(features::kAgents)) {
+    const auto* registry = extensions::ExtensionRegistry::Get(&profile);
+    const extensions::Extension* extension =
+        registry
+            ? registry->enabled_extensions().GetByID(*entry_key->extension_id())
+            : nullptr;
+    if (extension && extensions::AgentInfo::IsAgent(*extension)) {
+      // Agent extension side panels open on the leading edge (left in LTR,
+      // right in RTL).
+      return base::i18n::IsRTL();
+    }
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  return IsSidePanelRightAligned(pref_service, entry_key->id());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

@@ -93,6 +93,13 @@ std::optional<SidePanelEntry::Id> SidePanelUIBase::GetCurrentEntryId() const {
   return current_key()->key.id();
 }
 
+std::optional<SidePanelEntry::Key> SidePanelUIBase::GetCurrentEntryKey() const {
+  if (!IsSidePanelShowing()) {
+    return std::nullopt;
+  }
+  return current_key()->key;
+}
+
 int SidePanelUIBase::GetCurrentEntryDefaultContentWidth() const {
   if (!current_key().has_value()) {
     return SidePanelEntry::kSidePanelDefaultContentWidth;

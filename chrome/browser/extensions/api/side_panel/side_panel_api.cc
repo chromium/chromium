@@ -130,7 +130,8 @@ ExtensionFunction::ResponseAction SidePanelOpenFunction::RunFunction() {
 ExtensionFunction::ResponseAction SidePanelGetLayoutFunction::RunFunction() {
   // Only available to extensions.
   EXTENSION_FUNCTION_VALIDATE(extension());
-  api::side_panel::PanelLayout layout = GetService()->GetSidePanelLayout();
+  api::side_panel::PanelLayout layout =
+      GetService()->GetSidePanelLayout(*extension(), browser_context());
   return RespondNow(WithArguments(layout.ToValue()));
 }
 

@@ -9,6 +9,12 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include <optional>
+
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#endif
+
 class PrefService;
 class Profile;
 
@@ -30,6 +36,14 @@ base::ListValue GetConfigurableSidePanelAlignments(Profile* profile);
 // `prefs::kSidePanelHorizontalAlignment`.
 bool IsSidePanelRightAligned(const PrefService& pref_service,
                              SidePanelEntryId entry_id);
+
+// Returns whether the side panel for `entry_key` is aligned to the right edge
+// of the browser window. This is the physical side in both LTR and RTL. For
+// regular profiles when `features::kAgents` is enabled, extensions declaring
+// the `"agent"` manifest key open on the leading edge (left in LTR, right in
+// RTL).
+bool IsSidePanelRightAligned(Profile& profile,
+                             const std::optional<SidePanelEntryKey>& entry_key);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace side_panel_prefs

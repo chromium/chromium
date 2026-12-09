@@ -2888,7 +2888,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSignedOutAlignmentInteractiveUiTest,
 
   SidePanel* side_panel =
       BrowserView::GetBrowserViewForBrowser(browser())->side_panel();
-  side_panel->UpdateHorizontalAlignment(SidePanelEntryId::kContextualTasks);
+  side_panel->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
   EXPECT_EQ(side_panel->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kLeft);
 
@@ -2916,7 +2917,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSignedOutAlignmentInteractiveUiTest,
           true),
       Do([&]() {
         side_panel->UpdateHorizontalAlignment(
-            SidePanelEntryId::kContextualTasks);
+            SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
         EXPECT_EQ(side_panel->horizontal_alignment(),
                   SidePanel::HorizontalAlignment::kRight);
       }));

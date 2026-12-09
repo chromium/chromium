@@ -60,7 +60,15 @@ source_set("side_panel") {
     deps += [
       "//chrome/browser/contextual_tasks",
       "//chrome/browser/ui:browser_actions",
+      "//chrome/common:chrome_features",
+      "//extensions/buildflags",
     ]
+    if (enable_extensions_core) {
+      deps += [
+        "//chrome/common/extensions",
+        "//extensions/browser",
+      ]
+    }
   }
 
   if (is_android) {

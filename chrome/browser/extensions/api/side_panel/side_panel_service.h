@@ -124,8 +124,10 @@ class SidePanelService : public BrowserContextKeyedAPI,
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
-  // Returns the side panel layout for the associated BrowserContext.
-  api::side_panel::PanelLayout GetSidePanelLayout();
+  // Returns the side panel layout for `extension` in `context`.
+  api::side_panel::PanelLayout GetSidePanelLayout(
+      const Extension& extension,
+      content::BrowserContext* context);
 
   // Closes the `extension`'s side panel for the specified `tab_id` and profile
   // specified by `context`. `include_incognito_information` indicates whether

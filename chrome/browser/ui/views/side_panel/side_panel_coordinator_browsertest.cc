@@ -715,24 +715,28 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, SidePanelAlignmentOverrides) {
 
   // Verify default alignment without overrides (defaults to right).
   prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, true);
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kReadingList);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kReadingList));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kRight);
 
   // Verify overridden panels use their overrides despite the default pref.
   // Glic is kRight.
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kGlic);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kGlic));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kRight);
 
   // Toggle the default pref and verify glic alignment is unchanged.
   prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, false);
 
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kReadingList);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kReadingList));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kLeft);
 
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kGlic);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kGlic));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kRight);
 
@@ -742,11 +746,13 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, SidePanelAlignmentOverrides) {
   prefs->Set(prefs::kSidePanelAlignmentOverrides,
              base::Value(std::move(new_overrides)));
 
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kReadingList);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kReadingList));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kLeft);
 
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kGlic);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kGlic));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             SidePanel::HorizontalAlignment::kLeft);
 }
@@ -775,11 +781,13 @@ IN_PROC_BROWSER_TEST_P(SidePanelCoordinatorContextualTasksDefaultRightTest,
                  : SidePanel::HorizontalAlignment::kLeft;
 
   prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, true);
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kContextualTasks);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(), expected_default_alignment);
 
   prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, false);
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kContextualTasks);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(), expected_default_alignment);
 
   base::DictValue new_overrides;
@@ -789,7 +797,8 @@ IN_PROC_BROWSER_TEST_P(SidePanelCoordinatorContextualTasksDefaultRightTest,
   prefs->Set(prefs::kSidePanelAlignmentOverrides,
              base::Value(std::move(new_overrides)));
 
-  GetSidePanel()->UpdateHorizontalAlignment(SidePanelEntryId::kContextualTasks);
+  GetSidePanel()->UpdateHorizontalAlignment(
+      SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
   EXPECT_EQ(GetSidePanel()->horizontal_alignment(),
             GetParam() ? SidePanel::HorizontalAlignment::kLeft
                        : SidePanel::HorizontalAlignment::kRight);

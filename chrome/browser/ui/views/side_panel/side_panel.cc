@@ -23,8 +23,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
+#include "chrome/browser/ui/side_panel/side_panel_prefs.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
@@ -96,23 +98,11 @@ gfx::Insets GetBorderInsets() {
 }
 
 SidePanel::HorizontalAlignment GetHorizontalAlignment(
-    PrefService* pref_service,
-    std::optional<SidePanelEntryId> entry_id) {
-  const base::DictValue& overrides =
-      pref_service->GetDict(prefs::kSidePanelAlignmentOverrides);
-  std::optional<bool> override_value =
-      entry_id ? overrides.FindBool(SidePanelEntryIdToString(*entry_id))
-               : std::nullopt;
-
-  bool is_right_aligned;
-  if (override_value.has_value()) {
-    is_right_aligned = *override_value;
-  } else {
-    is_right_aligned =
-        pref_service->GetBoolean(prefs::kSidePanelHorizontalAlignment);
-  }
-  return is_right_aligned ? SidePanel::HorizontalAlignment::kRight
-                          : SidePanel::HorizontalAlignment::kLeft;
+    Profile& profile,
+    const std::optional<SidePanelEntryKey>& entry_key) {
+  return side_panel_prefs::IsSidePanelRightAligned(profile, entry_key)
+             ? SidePanel::HorizontalAlignment::kRight
+             : SidePanel::HorizontalAlignment::kLeft;
 }
 
 class ContentParentBackground : public views::Background {
@@ -291,8 +281,8 @@ DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(SidePanel,
                                        kCloseAnimationCompletedEvent);
 
 SidePanel::SidePanel(BrowserView* browser_view) : browser_view_(browser_view) {
-  horizontal_alignment_ = GetHorizontalAlignment(
-      browser_view->GetProfile()->GetPrefs(), std::nullopt);
+  horizontal_alignment_ =
+      GetHorizontalAlignment(*browser_view->GetProfile(), std::nullopt);
 
   // The default z-order is the order in which children were added to the
   // parent view. content_parent_view_ is added first so it exists behind
@@ -768,15 +758,15 @@ void SidePanel::AnnounceResize() {
 }
 
 void SidePanel::UpdateHorizontalAlignment(
-    std::optional<SidePanelEntryId> entry_id) {
-  if (!entry_id) {
+    std::optional<SidePanelEntryKey> entry_key) {
+  if (!entry_key) {
     if (auto* side_panel_ui = SidePanelUI::From(browser_view_->browser())) {
-      entry_id = side_panel_ui->GetCurrentEntryId();
+      entry_key = side_panel_ui->GetCurrentEntryKey();
     }
   }
 
   horizontal_alignment_ =
-      GetHorizontalAlignment(browser_view_->GetProfile()->GetPrefs(), entry_id);
+      GetHorizontalAlignment(*browser_view_->GetProfile(), entry_key);
 
   InvalidateLayout();
 }

@@ -37,8 +37,10 @@ ExtensionFunction::ResponseAction SidebarGetLayoutFunction::Run() {
   // Only available to extensions.
   EXTENSION_FUNCTION_VALIDATE(extension());
   api::sidebar::PanelLayout layout;
-  layout.side = ToSidebarSide(
-      SidePanelService::Get(browser_context())->GetSidePanelLayout().side);
+  layout.side =
+      ToSidebarSide(SidePanelService::Get(browser_context())
+                        ->GetSidePanelLayout(*extension(), browser_context())
+                        .side);
   return RespondNow(
       ArgumentList(api::sidebar::GetLayout::Results::Create(layout)));
 }

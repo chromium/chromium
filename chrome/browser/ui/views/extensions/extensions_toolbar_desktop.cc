@@ -31,6 +31,8 @@
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_prefs.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_hover_card_types.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
@@ -1437,6 +1439,7 @@ void ExtensionsToolbarDesktop::OnManageSiteAccessPromoClosed(
 void ExtensionsToolbarDesktop::UpdateSidePanelState(bool is_active) {
   close_side_panel_button_->SetVisible(is_active);
   if (is_active) {
+    UpdateCloseSidePanelButtonIcon();
     close_side_panel_button_anchor_highlight_ =
         close_side_panel_button_->AddAnchorHighlight();
   } else {
@@ -1555,8 +1558,12 @@ void ExtensionsToolbarDesktop::OnMouseMoved(const ui::MouseEvent& event) {
 }
 
 void ExtensionsToolbarDesktop::UpdateCloseSidePanelButtonIcon() {
-  const bool is_right_aligned = browser_->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kSidePanelHorizontalAlignment);
+  std::optional<SidePanelEntryKey> current_key;
+  if (auto* side_panel_ui = SidePanelUI::From(browser_)) {
+    current_key = side_panel_ui->GetCurrentEntryKey();
+  }
+  const bool is_right_aligned = side_panel_prefs::IsSidePanelRightAligned(
+      *browser_->GetProfile(), current_key);
   close_side_panel_button_->SetVectorIcon(
       is_right_aligned                    ? features::IsRoundedIconsEnabled()
                                                 ? kRightPanelCloseFlippableIcon

@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -51,7 +52,7 @@ class SidePanel : public views::AccessiblePaneView,
   void ResetContentsWidthOverride();
   void UpdateSidePanelWidthPref(const std::string& panel_id, int width);
   void UpdateHorizontalAlignment(
-      std::optional<SidePanelEntryId> entry_id = std::nullopt);
+      std::optional<SidePanelEntryKey> entry_key = std::nullopt);
   double GetAnimationValue() const;
   gfx::RoundedCornersF background_radii() const { return background_radii_; }
   void SetBackgroundRadii(const gfx::RoundedCornersF& radii);
