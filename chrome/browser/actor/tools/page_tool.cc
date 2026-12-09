@@ -8,7 +8,6 @@
 #include <variant>
 
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
@@ -43,7 +42,6 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
-#include "mojo/public/cpp/bindings/message.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "ui/display/screen.h"
@@ -176,22 +174,13 @@ class RenderFrameChangeObserver : public WebContentsObserver {
   // `WebContentsObserver`:
   void RenderFrameHostChanged(RenderFrameHost* old_host,
                               RenderFrameHost* /*new_host*/) override {
-    if (old_host && old_host->GetGlobalId() == rfh_id_) {
-      Notify(on_frame_navigated_callback_);
-    }
-  }
-  void RenderFrameHostStateChanged(
-      RenderFrameHost* rfh,
-      RenderFrameHost::LifecycleState /*old_state*/,
-      RenderFrameHost::LifecycleState new_state) override {
-    if (rfh->GetGlobalId() != rfh_id_ ||
-        new_state == RenderFrameHost::LifecycleState::kActive) {
+    if (!on_frame_navigated_callback_) {
       return;
     }
-    if (new_state == RenderFrameHost::LifecycleState::kInBackForwardCache) {
-      Notify(on_frame_navigated_callback_);
-    } else {
-      Notify(on_frame_process_gone_callback_);
+
+    if (old_host && old_host->GetGlobalId() == rfh_id_) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, std::move(on_frame_navigated_callback_));
     }
   }
   void RenderFrameDeleted(RenderFrameHost* rfh) override {
@@ -201,23 +190,12 @@ class RenderFrameChangeObserver : public WebContentsObserver {
     // the crashed frame because the screenshot does not include the sad tab
     // WebUI.
     if (rfh->GetGlobalId() == rfh_id_) {
-      Notify(on_frame_process_gone_callback_);
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, std::move(on_frame_process_gone_callback_));
     }
-  }
-  void WebContentsDestroyed() override {
-    Notify(on_frame_process_gone_callback_);
   }
 
  private:
-  void Notify(base::OnceClosure& callback) {
-    if (!callback) {
-      return;
-    }
-    Observe(nullptr);
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, std::move(callback));
-  }
-
   const GlobalRenderFrameHostId rfh_id_;
   base::OnceClosure on_frame_navigated_callback_;
   base::OnceClosure on_frame_process_gone_callback_;
@@ -233,7 +211,6 @@ PageTool::PageTool(TaskId task_id,
 PageTool::~PageTool() = default;
 
 void PageTool::Validate(DeprecatedToolCallback callback) {
-  CHECK(!pending_callback_);
   bool validation_supported =
       base::FeatureList::IsEnabled(
           features::kGlicActorSplitValidateAndExecute) &&
@@ -250,13 +227,11 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
 
   RenderFrameHost* frame =
       FindTargetLocalRootFrame(actor_surface_handle_, request_->GetTarget());
-  if (!frame || !frame->IsRenderFrameLive()) {
-    mojom::ActionResultCode result_code =
-        MaybeGetErrorCodeForActorSurface(actor_surface_handle_.Get())
-            .value_or(mojom::ActionResultCode::kFrameWentAway);
+  if (!frame) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(std::move(callback), MakeResult(result_code)));
+        base::BindOnce(std::move(callback),
+                       MakeResult(mojom::ActionResultCode::kFrameWentAway)));
     return;
   }
 
@@ -288,6 +263,7 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
                              kFrameLocationChangedSinceObservation)));
       return;
     }
+    frame->GetRemoteAssociatedInterfaces()->GetInterface(&chrome_render_frame_);
   }
   target_document_ = frame->GetWeakDocumentPtr();
 
@@ -295,8 +271,18 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
   std::string text = request_->GetTextContentSentToRenderer();
   if (text.empty() || !scanning_enabled) {
     if (validation_supported) {
-      pending_callback_ = std::move(callback);
-      InitializeToolInRenderer(*frame, std::move(invocation));
+      // If the renderer connection drops (e.g. frame detached during
+      // tool initialization), ensure the callback is invoked with
+      // kFrameWentAway.
+      DeprecatedToolCallback wrapped_callback =
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+              std::move(callback),
+              MakeResult(mojom::ActionResultCode::kFrameWentAway));
+      chrome_render_frame_->InitializeTool(
+          std::move(invocation),
+          base::BindOnce(&PageTool::OnInitializeToolComplete,
+                         weak_ptr_factory_.GetWeakPtr(),
+                         std::move(wrapped_callback)));
     } else {
       std::move(callback).Run(MakeOkResult());
     }
@@ -311,21 +297,21 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
                                         journal().AllocateDynamicTrackUUID(),
                                         "ContentAnalysisScan", {});
 
-  pending_callback_ = std::move(callback);
   // If the enterprise scan drops this callback (e.g. frame/content torn down
-  // midscan and the warn dialog is destroyed), resolve via OnRenderFrameGone
+  // midscan and the warn dialog is destroyed), resolve as kFrameWentAway
   // instead of hanging the action indefinitely.
-  base::ScopedClosureRunner on_dropped(base::BindOnce(
-      &PageTool::OnRenderFrameGone, weak_ptr_factory_.GetWeakPtr()));
+  DeprecatedToolCallback wrapped_callback =
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback),
+          MakeResult(mojom::ActionResultCode::kFrameWentAway));
 
   checker.ValidateContentSentToRenderer(
       frame, text,
       base::BindOnce(
-          [](base::WeakPtr<PageTool> self, base::ScopedClosureRunner on_dropped,
+          [](base::WeakPtr<PageTool> self, DeprecatedToolCallback callback,
              mojom::ToolInvocationPtr invocation, bool validation_supported,
              std::unique_ptr<AggregatedJournal::PendingAsyncEntry> trace_entry,
              EnterprisePolicyChecker::ContentValidationReason reason) {
-            on_dropped.ReplaceClosure(base::DoNothing());
             trace_entry->EndEntry(
                 JournalDetailsBuilder()
                     .Add("result", reason ==
@@ -335,15 +321,15 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
                                        : "Blocked")
                     .Build());
             trace_entry.reset();
-            if (!self || !self->pending_callback_) {
+            if (!self) {
               return;
             }
-            // The frame might have gone away or become inactive during the
-            // async scan.
+            // The frame might have been destroyed during the async scan.
             content::RenderFrameHost* rfh =
                 self->target_document_.AsRenderFrameHostIfValid();
-            if (!rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive()) {
-              self->OnRenderFrameGone();
+            if (!rfh) {
+              std::move(callback).Run(
+                  MakeResult(mojom::ActionResultCode::kFrameWentAway));
               return;
             }
 
@@ -351,70 +337,42 @@ void PageTool::Validate(DeprecatedToolCallback callback) {
             // verdicts when the policy checker starts returning them.
             if (reason ==
                 EnterprisePolicyChecker::ContentValidationReason::kBlocked) {
-              self->Finish(
+              std::move(callback).Run(
                   MakeResult(mojom::ActionResultCode::
                                  kActionBlockedByEnterpriseContentScan));
               return;
             }
             if (validation_supported) {
-              self->InitializeToolInRenderer(*rfh, std::move(invocation));
+              self->chrome_render_frame_->InitializeTool(
+                  std::move(invocation),
+                  base::BindOnce(&PageTool::OnInitializeToolComplete, self,
+                                 std::move(callback)));
             } else {
-              self->Finish(MakeOkResult());
+              std::move(callback).Run(MakeOkResult());
             }
           },
-          weak_ptr_factory_.GetWeakPtr(), std::move(on_dropped),
+          weak_ptr_factory_.GetWeakPtr(), std::move(wrapped_callback),
           std::move(invocation), validation_supported, std::move(trace_entry)));
 }
 
-void PageTool::InitializeToolInRenderer(content::RenderFrameHost& frame,
-                                        mojom::ToolInvocationPtr invocation) {
-  AggregatedJournalRenderFrameBinder::EnsureBound(journal(), frame);
-  frame.GetRemoteAssociatedInterfaces()->GetInterface(&chrome_render_frame_);
-
-  // Abort validation if the frame navigates away, enters BFCache, is deleted,
-  // or its WebContents/process goes away before InitializeTool replies.
-  frame_change_observer_ = std::make_unique<RenderFrameChangeObserver>(
-      frame,
-      base::BindOnce(&PageTool::OnRenderFrameGone,
-                     weak_ptr_factory_.GetWeakPtr()),
-      base::BindOnce(&PageTool::OnRenderFrameGone,
-                     weak_ptr_factory_.GetWeakPtr()));
-
-  timeout_timer_.Start(
-      FROM_HERE, kActorPageToolTimeoutParam.Get(),
-      base::BindOnce(&PageTool::OnTimeout, weak_ptr_factory_.GetWeakPtr()));
-
-  chrome_render_frame_->InitializeTool(
-      std::move(invocation),
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&PageTool::OnInitializeToolComplete,
-                         weak_ptr_factory_.GetWeakPtr()),
-          mojom::InitializeToolResultPtr{}));
-}
-
-void PageTool::OnInitializeToolComplete(mojom::InitializeToolResultPtr result) {
-  if (!result) {
-    OnRenderFrameGone();
-    return;
-  }
+void PageTool::OnInitializeToolComplete(DeprecatedToolCallback callback,
+                                        mojom::InitializeToolResultPtr result) {
   if (result->is_error_result()) {
     mojom::ActionResultPtr error_result = std::move(result->get_error_result());
-    if (IsOk(*error_result)) {
-      base::WeakPtr<PageTool> weak_self = weak_ptr_factory_.GetWeakPtr();
-      mojo::ReportBadMessage("InitializeTool returned error_result with kOk.");
-      if (weak_self) {
-        Finish(MakeResult(mojom::ActionResultCode::kFrameWentAway));
-      }
-      return;
-    }
-    Finish(std::move(error_result));
+    // Only ExecuteJsToolHost accepts and sanitizes `execute_js_response`.
+    // TODO(crbug.com/574534362): Enforce per-tool response fields in the type
+    // system (e.g., via a Mojom union or per-tool IPC return types) instead of
+    // stripping unrelated fields here.
+    error_result->execute_js_response.reset();
+    std::move(callback).Run(std::move(error_result));
     return;
   }
   CHECK(result->is_success_point());
 
   content::RenderFrameHost* frame = target_document_.AsRenderFrameHostIfValid();
-  if (!frame || !frame->IsActive() || !frame->IsRenderFrameLive()) {
-    OnRenderFrameGone();
+  if (frame == nullptr) {
+    std::move(callback).Run(
+        MakeResult(mojom::ActionResultCode::kFrameWentAway));
     return;
   }
 
@@ -435,7 +393,7 @@ void PageTool::OnInitializeToolComplete(mojom::InitializeToolResultPtr result) {
     actor_tab_data->SetLastRendererResolvedTarget(renderer_resolved_point);
   }
   has_tool_been_initialized_ = true;
-  Finish(MakeOkResult());
+  std::move(callback).Run(MakeOkResult());
 }
 
 mojom::ActionResultPtr PageTool::TimeOfUseValidation(
@@ -608,11 +566,10 @@ mojom::ToolInvocationPtr PageTool::CreateToolInvocation(
 }
 
 void PageTool::Invoke(DeprecatedToolCallback callback) {
-  CHECK(!pending_callback_);
   // Frame was validated in TimeOfUseValidation.
   CHECK(GetFrame());
   RenderFrameHost& frame = *GetFrame();
-  pending_callback_ = std::move(callback);
+  invoke_callback_ = std::move(callback);
 
   AggregatedJournalRenderFrameBinder::EnsureBound(journal(), frame);
 
@@ -621,7 +578,8 @@ void PageTool::Invoke(DeprecatedToolCallback callback) {
       base::FeatureList::IsEnabled(features::kGlicActorUiMagicCursor)) {
     CHECK(has_tool_been_initialized_);
     if (!chrome_render_frame_.is_bound()) {
-      Finish(MakeResult(mojom::ActionResultCode::kFrameWentAway));
+      std::move(invoke_callback_)
+          .Run(MakeResult(mojom::ActionResultCode::kFrameWentAway));
       return;
     }
   } else {
@@ -638,7 +596,7 @@ void PageTool::Invoke(DeprecatedToolCallback callback) {
   // where the old frame is put into the BFCache since in that case we may not
   // get a reply from the renderer at all.
   // Note: If there's already an in progress navigation then
-  // frame_change_observer may call Finish as a result of that navigation
+  // frame_change_observer may call FinishInvoke as a result of that navigation
   // rather than the tool use. In that case we'll return success as if the tool
   // completed successfully (expecting that's fine, as a new observation will be
   // taken).
@@ -662,18 +620,18 @@ void PageTool::Invoke(DeprecatedToolCallback callback) {
           features::kGlicActorSplitValidateAndExecute) &&
       base::FeatureList::IsEnabled(features::kGlicActorUiMagicCursor)) {
     chrome_render_frame_->ExecuteTool(
-        task_id(),
-        base::BindOnce(&PageTool::Finish, weak_ptr_factory_.GetWeakPtr()));
+        task_id(), base::BindOnce(&PageTool::FinishInvoke,
+                                  weak_ptr_factory_.GetWeakPtr()));
   } else {
     auto invocation = CreateToolInvocation(frame);
     if (!invocation) {
-      Finish(MakeResult(
+      FinishInvoke(MakeResult(
           mojom::ActionResultCode::kFrameLocationChangedSinceObservation));
       return;
     }
     chrome_render_frame_->InvokeTool(
-        std::move(invocation),
-        base::BindOnce(&PageTool::Finish, weak_ptr_factory_.GetWeakPtr()));
+        std::move(invocation), base::BindOnce(&PageTool::FinishInvoke,
+                                              weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
@@ -688,7 +646,7 @@ void PageTool::Cancel() {
 
     chrome_render_frame_->CancelTool(task_id());
   }
-  Finish(MakeResult(mojom::ActionResultCode::kInvokeCanceled));
+  FinishInvoke(MakeResult(mojom::ActionResultCode::kInvokeCanceled));
 }
 
 std::string PageTool::DebugString() const {
@@ -738,27 +696,21 @@ void PageTool::OnRenderFrameHostChanged() {
   // is being destroyed.
   if (auto tab_error =
           MaybeGetErrorCodeForActorSurface(actor_surface_handle_.Get())) {
-    Finish(MakeResult(*tab_error));
+    FinishInvoke(MakeResult(*tab_error));
     return;
   }
 
   // The RenderFrameHost has been swapped out. This is likely due to a
   // navigation. Finish the invocation successfully as the ToolController will
   // wait on the new page to load if needed.
-  Finish(MakeOkResult());
+  FinishInvoke(MakeOkResult());
 }
 
 void PageTool::OnRenderFrameGone() {
-  if (!pending_callback_) {
-    return;
-  }
-  if (chrome_render_frame_.is_bound()) {
-    chrome_render_frame_->CancelTool(task_id());
-  }
   mojom::ActionResultCode result_code =
       MaybeGetErrorCodeForActorSurface(actor_surface_handle_.Get())
           .value_or(mojom::ActionResultCode::kFrameWentAway);
-  Finish(MakeResult(result_code));
+  FinishInvoke(MakeResult(result_code));
 }
 
 void PageTool::OnTimeout() {
@@ -768,32 +720,27 @@ void PageTool::OnTimeout() {
         JournalDetailsBuilder()
             .AddActorSurface(actor_surface_handle_.raw_value(),
                              actor_surface_handle_.GetTabHandle().raw_value())
-            .Add("phase", has_completed_time_of_use_ ? "invoke" : "validate")
             .Build());
 
     chrome_render_frame_->CancelTool(task_id());
   }
-  Finish(MakeResult(mojom::ActionResultCode::kToolTimeout));
+  FinishInvoke(MakeResult(mojom::ActionResultCode::kToolTimeout));
 }
 
-void PageTool::Finish(mojom::ActionResultPtr result) {
-  if (!pending_callback_) {
+void PageTool::FinishInvoke(mojom::ActionResultPtr result) {
+  if (!invoke_callback_) {
     return;
   }
 
-  DeprecatedToolCallback callback = std::move(pending_callback_);
   timeout_timer_.Stop();
   frame_change_observer_.reset();
-  if (!IsOk(*result)) {
-    chrome_render_frame_.reset();
-  }
 
   // Only ExecuteJsToolHost accepts and sanitizes `execute_js_response`.
   // TODO(crbug.com/574534362): Enforce per-tool response fields in the type
   // system instead of stripping unrelated fields here.
   result->execute_js_response.reset();
 
-  std::move(callback).Run(std::move(result));
+  std::move(invoke_callback_).Run(std::move(result));
 
   // WARNING: `this` may now be destroyed.
 }
