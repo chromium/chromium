@@ -169,7 +169,8 @@ TEST(AudioBufferQueueTest, ReadBitstream) {
   EXPECT_EQ(24, buffer.frames());
 
   // The first audio buffer contains 4 frames.
-  std::unique_ptr<AudioBus> bus = AudioBus::Create(channels, buffer.frames());
+  std::unique_ptr<AudioBus> bus =
+      AudioBus::CreateBitstream(channels, buffer.frames());
   EXPECT_EQ(4, buffer.ReadFrames(buffer.frames(), 0, bus.get()));
   VerifyBitstreamAudioBus(bus.get(), 1, 1);
 
@@ -195,7 +196,8 @@ TEST(AudioBufferQueueTest, ReadBitstreamIECDts) {
   EXPECT_EQ(24, buffer.frames());
 
   // The first audio buffer contains 4 frames.
-  std::unique_ptr<AudioBus> bus = AudioBus::Create(channels, buffer.frames());
+  std::unique_ptr<AudioBus> bus =
+      AudioBus::CreateBitstream(channels, buffer.frames());
   EXPECT_EQ(4, buffer.ReadFrames(buffer.frames(), 0, bus.get()));
   VerifyBitstreamIECDtsAudioBus(bus.get(), first_data_size, 1, 1);
 

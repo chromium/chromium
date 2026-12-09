@@ -58,6 +58,10 @@
 // AudioSourceCallback interface. OutputController uses the SyncReader passed to
 // it via construction to synchronously fulfill this read request.
 
+namespace media {
+class AudioBus;
+}  // namespace media
+
 namespace audio {
 class OutputController : public media::AudioOutputStream::AudioSourceCallback,
                          public LoopbackSource {
@@ -383,6 +387,11 @@ class OutputController : public media::AudioOutputStream::AudioSourceCallback,
   // Indicates whether audio power level analysis will be performed.  If false,
   // ReadCurrentPowerAndClip() can not be called.
   const bool will_monitor_audio_levels_;
+
+  // Bitstream scratch bus used when `params_.IsBitstreamFormat()` is true but
+  // the underlying stream passes a PCM `AudioBus` (e.g. `FakeAudioOutputStream`
+  // during local muting or `--disable-audio-output`).
+  std::unique_ptr<media::AudioBus> fake_bitstream_bus_;
 };
 
 }  // namespace audio

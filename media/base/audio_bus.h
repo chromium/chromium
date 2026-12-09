@@ -42,9 +42,11 @@ class MEDIA_EXPORT AudioBus {
   // SSE optimizations.
   static constexpr size_t kChannelAlignment = 16;
 
-  // Creates a new AudioBus and allocates |channels| of length |frames|.  Uses
-  // channels() and frames_per_buffer() from AudioParameters if given.
+  // Creates a new AudioBus and allocates `channels` of length `frames`. Uses
+  // `channels()`, `frames_per_buffer()`, and `IsBitstreamFormat()` from
+  // `AudioParameters` if given.
   static std::unique_ptr<AudioBus> Create(int channels, int frames);
+  static std::unique_ptr<AudioBus> CreateBitstream(int channels, int frames);
   static std::unique_ptr<AudioBus> Create(const AudioParameters& params);
 
   // Like Create(), but returns nullptr on allocation failure, invalid channel
@@ -60,9 +62,10 @@ class MEDIA_EXPORT AudioBus {
   // to wrap externally allocated memory.
   static std::unique_ptr<AudioBus> CreateWrapper(int channels);
 
-  // Creates a new AudioBus by wrapping an existing block of memory.  Block must
-  // be at least CalculateMemorySize() bytes in size.  |data| must outlive the
-  // returned AudioBus.  |data| must be aligned by kChannelAlignment.
+  // Creates a new AudioBus by wrapping an existing block of memory. Block must
+  // be at least CalculateMemorySize() bytes in size. `data` must outlive the
+  // returned AudioBus. `data` must be aligned by kChannelAlignment. Uses
+  // `IsBitstreamFormat()` from `AudioParameters` if given.
   static std::unique_ptr<AudioBus> WrapMemory(int channels,
                                               int frames,
                                               base::span<float> data);
@@ -109,20 +112,15 @@ class MEDIA_EXPORT AudioBus {
   // capacity of the AudioBus. Thus, we need extra methods to access the real
   // data size and frame count for bitstream formats.
   bool is_bitstream_format() const { return is_bitstream_format_; }
-  void set_is_bitstream_format(bool is_bitstream_format) {
-    if (is_bitstream_format) {
-      // Don't allow bitstreams if we don't have a continuous chunk of memory.
-      // This happens for busses created by CreateWrapper() and WrapVector().
-      CHECK(!reserved_memory_.empty());
-    }
-    is_bitstream_format_ = is_bitstream_format;
-  }
   void SetBitstreamSize(size_t data_size);
   int GetBitstreamFrames() const;
   void SetBitstreamFrames(size_t frames);
 
   // Returns the currently used bitstream data.
-  BitstreamData bitstream_data() const { return bitstream_data_; }
+  BitstreamData bitstream_data() const {
+    CHECK(is_bitstream_format_);
+    return bitstream_data_;
+  }
 
   // Overwrites every sample stored in this AudioBus instance with values
   // from a given interleaved `source` with expected layout
@@ -177,11 +175,13 @@ class MEDIA_EXPORT AudioBus {
   void ToInterleavedBytesPartial(size_t read_offset,
                                  base::span<uint8_t> dest) const;
 
-  // Helper method for copying channel data from one AudioBus to another.  Both
-  // AudioBus object must have the same frames() and channels().
+  // Helper method for copying channel or bitstream data from one AudioBus to
+  // another. Both AudioBus objects must have the same `is_bitstream_format()`;
+  // for PCM formats, they must also have the same `frames()` and `channels()`.
   void CopyTo(AudioBus* dest) const;
 
-  // Similar to above, but clips values to [-1, 1] during the copy process.
+  // Similar to `CopyTo()`, but only for PCM formats and clips values to
+  // [-1, 1] during the copy process.
   void CopyAndClipTo(AudioBus* dest) const;
 
   // Helper method to copy frames from one AudioBus to another. Both AudioBus
@@ -209,7 +209,7 @@ class MEDIA_EXPORT AudioBus {
   const ChannelVector& AllChannels() const;
 
   // Returns the number of channels.
-  int channels() const { return static_cast<int>(channel_data_.size()); }
+  int channels() const { return channels_; }
   // Returns the number of frames.
   // Note: for bitstream formats, use GetBitstreamFrames() to get the actual
   // number of encoded frames. However, `frames()` remains useful in determining
@@ -233,8 +233,11 @@ class MEDIA_EXPORT AudioBus {
   void SwapChannels(int a, int b);
 
  private:
-  AudioBus(int channels, int frames);
-  AudioBus(int channels, int frames, base::span<float> data);
+  AudioBus(int channels, int frames, bool is_bitstream_format);
+  AudioBus(int channels,
+           int frames,
+           base::span<float> data,
+           bool is_bitstream_format);
   explicit AudioBus(int channels);
 
   void ZeroBitstream();
@@ -265,28 +268,30 @@ class MEDIA_EXPORT AudioBus {
   base::AlignedHeapArray<float> data_;
 
   // Chunk of binary data for bitstream formats.
-  // This might point towards external memory, or `data_`.
+  // This might point towards external memory, or `data_`. Empty for PCM
+  // formats.
   base::raw_span<uint8_t> reserved_memory_;
 
   // View over `reserved_memory_`, which represents the chunk of memory which
   // is actively reserved to hold bitstream data. The size of this memory can
-  // be adjusted using SetBitstreamDataSize().
+  // be adjusted using SetBitstreamSize().
   base::raw_span<uint8_t> bitstream_data_;
 
   // Whether the data is compressed bitstream or not.
-  bool is_bitstream_format_ = false;
+  const bool is_bitstream_format_ = false;
   // The PCM frame count for a compressed bitstream.
   size_t bitstream_frames_ = 0;
 
   // One float pointer per channel pointing to a contiguous block of memory for
   // that channel. If the memory is owned by this instance, this will
   // point to the memory in `data_`. Otherwise, it may point to memory provided
-  // by the client.
+  // by the client. Empty for bitstream formats.
   //
   // RAW_PTR_EXCLUSION: `raw_ptr` atomic operations can cause latency issues on
   // real-time audio threads.
   RAW_PTR_EXCLUSION ChannelVector channel_data_;
 
+  const int channels_;
   size_t frames_ = 0u;
 
   // Protect SetChannelData(), set_frames() and SetWrappedDataDeleter() for use

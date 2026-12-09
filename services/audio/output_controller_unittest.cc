@@ -25,7 +25,9 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/power_monitor_test.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_message_loop.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
@@ -36,6 +38,8 @@
 #include "media/audio/test_audio_thread.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/media_switches.h"
+#include "media/media_buildflags.h"
 #include "services/audio/loopback_source.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1193,6 +1197,74 @@ TEST(OutputControllerMixingTest, ReadCurrentPowerAndClipExpiresWhenStalled) {
   controller.Close();
   audio_manager.Shutdown();
 }
+
+#if BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
+void VerifyFakeBitstreamStreamUsesBitstreamBus(
+    bool use_disable_audio_output_switch) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  std::optional<base::test::ScopedCommandLine> scoped_command_line;
+  if (use_disable_audio_output_switch) {
+    scoped_command_line.emplace();
+    scoped_command_line->GetProcessCommandLine()->AppendSwitch(
+        switches::kDisableAudioOutput);
+  }
+
+  media::FakeAudioLogFactory log_factory;
+  media::FakeAudioManager audio_manager(
+      std::make_unique<media::TestAudioThread>(/*use_real_thread=*/false),
+      &log_factory);
+  NiceMock<MockOutputControllerEventHandler> mock_event_handler;
+  NiceMock<MockOutputControllerSyncReader> mock_sync_reader;
+
+  constexpr int kBitstreamFrames = 256;
+  base::test::TestFuture<void> read_future;
+  EXPECT_CALL(mock_sync_reader, Read(_, false))
+      .WillOnce([&](AudioBus* dest, bool) {
+        EXPECT_TRUE(dest->is_bitstream_format());
+        dest->SetBitstreamFrames(kBitstreamFrames);
+        read_future.SetValue();
+        return true;
+      })
+      .WillRepeatedly([&](AudioBus* dest, bool) {
+        EXPECT_TRUE(dest->is_bitstream_format());
+        dest->SetBitstreamFrames(kBitstreamFrames);
+        return true;
+      });
+
+  const AudioParameters bitstream_params(AudioParameters::AUDIO_BITSTREAM_AC3,
+                                         kChannelLayoutConfig, kSampleRate,
+                                         kSamplesPerPacket);
+  OutputController controller(&audio_manager, &mock_event_handler,
+                              bitstream_params, std::string(),
+                              &mock_sync_reader);
+  if (!use_disable_audio_output_switch) {
+    controller.StartMuting();
+  }
+  ASSERT_TRUE(controller.CreateStream());
+  controller.Play();
+  EXPECT_TRUE(read_future.Wait());
+
+  controller.Close();
+  audio_manager.Shutdown();
+}
+
+TEST(OutputControllerBitstreamTest, MutedStreamUsesBitstreamBus) {
+  // StartMuting() forces RecreateStream() to create a FakeAudioOutputStream
+  // with AUDIO_FAKE (PCM) parameters; OnMoreData() must still pass a bitstream
+  // AudioBus to SyncReader::Read().
+  VerifyFakeBitstreamStreamUsesBitstreamBus(
+      /*use_disable_audio_output_switch=*/false);
+}
+
+TEST(OutputControllerBitstreamTest, DisableAudioOutputUsesBitstreamBus) {
+  // `--disable-audio-output` forces
+  // AudioManagerBase::MakeAudioOutputStreamProxy() to create a
+  // FakeAudioOutputStream with AUDIO_FAKE (PCM) parameters; OnMoreData() must
+  // still pass a bitstream AudioBus to SyncReader::Read().
+  VerifyFakeBitstreamStreamUsesBitstreamBus(
+      /*use_disable_audio_output_switch=*/true);
+}
+#endif  // BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
 
 }  // namespace
 }  // namespace audio

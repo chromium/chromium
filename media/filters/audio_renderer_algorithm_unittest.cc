@@ -232,8 +232,14 @@ class AudioRendererAlgorithmTest : public testing::Test {
     int initial_frames_enqueued = frames_enqueued_;
 
     std::unique_ptr<AudioBus> bus =
-        AudioBus::Create(channels_, buffer_size_in_frames);
-    bus->ZeroFrames(dest_offset);
+        is_bitstream_format_
+            ? AudioBus::CreateBitstream(channels_, buffer_size_in_frames)
+            : AudioBus::Create(channels_, buffer_size_in_frames);
+    if (is_bitstream_format_) {
+      EXPECT_EQ(dest_offset, 0);
+    } else {
+      bus->ZeroFrames(dest_offset);
+    }
 
     if (playback_rate == 0.0) {
       int frames_written = algorithm_.FillBuffer(

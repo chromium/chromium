@@ -56,9 +56,12 @@ constexpr static bool IsValidChannelCount(int channels) {
          static_cast<size_t>(limits::kMaxChannels);
 }
 
-AudioBus::AudioBus(int channels, int frames)
-    : frames_(base::checked_cast<size_t>(frames)) {
+AudioBus::AudioBus(int channels, int frames, bool is_bitstream_format)
+    : is_bitstream_format_(is_bitstream_format),
+      channels_(channels),
+      frames_(base::checked_cast<size_t>(frames)) {
   CHECK(IsValidChannelCount(channels));
+  CHECK(frames_);
 
   // Over-allocate memory to make sure each channel can start at an aligned
   // location.
@@ -67,29 +70,41 @@ AudioBus::AudioBus(int channels, int frames)
   data_ =
       base::AlignedUninit<float>(total_samples, AudioBus::kChannelAlignment);
 
-  reserved_memory_ =
-      base::as_writable_bytes(base::allow_nonunique_obj, data_.as_span());
-
-  BuildChannelData(channels, data_);
+  if (is_bitstream_format_) {
+    reserved_memory_ =
+        base::as_writable_bytes(base::allow_nonunique_obj, data_.as_span());
+  } else {
+    BuildChannelData(channels, data_);
+  }
 }
 
-AudioBus::AudioBus(int channels, int frames, base::span<float> data)
-    : frames_(base::checked_cast<size_t>(frames)) {
+AudioBus::AudioBus(int channels,
+                   int frames,
+                   base::span<float> data,
+                   bool is_bitstream_format)
+    : is_bitstream_format_(is_bitstream_format),
+      channels_(channels),
+      frames_(base::checked_cast<size_t>(frames)) {
   CHECK(IsValidChannelCount(channels));
+  CHECK(frames_);
 
   // Since |data| may have come from an external source, ensure it's valid.
   CHECK(!data.empty());
   CHECK(IsAligned(data));
-
-  reserved_memory_ =
-      base::as_writable_byte_span(base::allow_nonunique_obj, data);
-
   // `data` must be at least CalculateMemorySizeInternal(), per interface
   // contract.
-  BuildChannelData(channels, data);
+  CHECK_GE(data.size_bytes(), CalculateMemorySize(channels, frames_));
+
+  if (is_bitstream_format_) {
+    reserved_memory_ =
+        base::as_writable_byte_span(base::allow_nonunique_obj, data);
+  } else {
+    BuildChannelData(channels, data);
+  }
 }
 
-AudioBus::AudioBus(int channels) : channel_data_(channels), is_wrapper_(true) {
+AudioBus::AudioBus(int channels)
+    : channel_data_(channels), channels_(channels), is_wrapper_(true) {
   CHECK(IsValidChannelCount(channels));
 }
 
@@ -100,12 +115,19 @@ AudioBus::~AudioBus() {
 }
 
 std::unique_ptr<AudioBus> AudioBus::Create(int channels, int frames) {
-  return base::WrapUnique(new AudioBus(channels, frames));
+  return base::WrapUnique(
+      new AudioBus(channels, frames, /*is_bitstream_format=*/false));
+}
+
+std::unique_ptr<AudioBus> AudioBus::CreateBitstream(int channels, int frames) {
+  return base::WrapUnique(
+      new AudioBus(channels, frames, /*is_bitstream_format=*/true));
 }
 
 std::unique_ptr<AudioBus> AudioBus::Create(const AudioParameters& params) {
-  return base::WrapUnique(
-      new AudioBus(params.channels(), params.frames_per_buffer()));
+  return base::WrapUnique(new AudioBus(params.channels(),
+                                       params.frames_per_buffer(),
+                                       params.IsBitstreamFormat()));
 }
 
 std::unique_ptr<AudioBus> AudioBus::TryCreate(int channels, int frames) {
@@ -168,7 +190,8 @@ std::unique_ptr<AudioBus> AudioBus::WrapMemory(int channels,
                                                base::span<float> data) {
   // |data| must be aligned by AudioBus::kChannelAlignment.
   CHECK(IsAligned(data));
-  return base::WrapUnique(new AudioBus(channels, frames, data));
+  return base::WrapUnique(
+      new AudioBus(channels, frames, data, /*is_bitstream_format=*/false));
 }
 
 std::unique_ptr<AudioBus> AudioBus::WrapMemory(const AudioParameters& params,
@@ -179,11 +202,9 @@ std::unique_ptr<AudioBus> AudioBus::WrapMemory(const AudioParameters& params,
 
 std::unique_ptr<AudioBus> AudioBus::WrapMemory(const AudioParameters& params,
                                                base::span<float> data) {
-  // |data| must be aligned by AudioBus::kChannelAlignment.
-  CHECK(IsAligned(data));
-  CHECK_GE(data.size_bytes(), CalculateMemorySize(params));
-  return base::WrapUnique(
-      new AudioBus(params.channels(), params.frames_per_buffer(), data));
+  return base::WrapUnique(new AudioBus(params.channels(),
+                                       params.frames_per_buffer(), data,
+                                       params.IsBitstreamFormat()));
 }
 
 void AudioBus::SetChannelData(int channel, Channel data) {
@@ -264,7 +285,7 @@ void AudioBus::ZeroFramesPartial(int start, int count) {
 }
 
 void AudioBus::ZeroFrames(int frames) {
-  CHECK(!bitstream_frames_);
+  CHECK(!is_bitstream_format_);
 
   ZeroFramesPartial(0, frames);
 }
@@ -340,8 +361,8 @@ void AudioBus::BuildChannelData(int channels, base::span<float> data) {
 }
 
 void AudioBus::CopyTo(AudioBus* dest) const {
-  dest->set_is_bitstream_format(is_bitstream_format());
-  if (is_bitstream_format()) {
+  CHECK_EQ(is_bitstream_format_, dest->is_bitstream_format_);
+  if (is_bitstream_format_) {
     dest->SetBitstreamSize(bitstream_data_.size());
     dest->SetBitstreamFrames(bitstream_frames_);
 
@@ -400,6 +421,7 @@ void AudioBus::SwapChannels(int a, int b) {
 }
 
 const AudioBus::ChannelVector& AudioBus::AllChannels() const {
+  CHECK(!is_bitstream_format_);
   return channel_data_;
 }
 

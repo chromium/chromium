@@ -207,9 +207,9 @@ class MEDIA_EXPORT AudioBuffer
 
   // Copy frames into `dest`. `frames_to_copy` is the number of frames to copy.
   // `source_frame_offset` specifies how many frames in the buffer to skip
-  // first. `dest_frame_offset` is the frame offset in `dest`. The frames are
-  // converted and clipped from their source format into planar float32 data
-  // (which is all that AudioBus handles).
+  // first. `dest_frame_offset` is the frame offset in `dest`. `dest`'s
+  // `is_bitstream_format()` must match `IsBitstreamFormat()`. For PCM formats,
+  // frames are converted and clipped into planar float32 data.
   void ReadFrames(int frames_to_copy,
                   int source_frame_offset,
                   int dest_frame_offset,

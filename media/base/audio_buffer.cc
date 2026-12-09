@@ -524,7 +524,9 @@ std::unique_ptr<AudioBus> AudioBuffer::WrapOrCopyToAudioBus(
   }
 
   // `buffer` can't be wrapped directly. Convert and copy it instead.
-  auto audio_bus = AudioBus::Create(channels, frames);
+  auto audio_bus = buffer->IsBitstreamFormat()
+                       ? AudioBus::CreateBitstream(channels, frames)
+                       : AudioBus::Create(channels, frames);
   buffer->ReadFrames(frames, 0, 0, audio_bus.get());
 
   return audio_bus;
@@ -550,7 +552,7 @@ void AudioBuffer::ReadFrames(int frames_to_copy,
   CHECK_LE(source_frame_offset + frames_to_copy, adjusted_frame_count_);
   CHECK_LE(dest_frame_offset + frames_to_copy, dest->frames());
 
-  dest->set_is_bitstream_format(IsBitstreamFormat());
+  CHECK_EQ(dest->is_bitstream_format(), IsBitstreamFormat());
 
   if (IsBitstreamFormat()) {
     // For bitstream formats, we only support 2 modes: 1) Overwrite the data to

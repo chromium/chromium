@@ -185,7 +185,6 @@ ScopedJavaLocalRef<jobject> AudioTrackOutputStream::OnMoreData(
     auto audio_bus = AudioBus::WrapMemory(
         bitstream_params,
         native_buffer.first(AudioBus::CalculateMemorySize(bitstream_params)));
-    audio_bus->set_is_bitstream_format(true);
 
     callback_->OnMoreData(delay, tick_clock_->NowTicks(), {}, audio_bus.get());
 

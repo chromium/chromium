@@ -65,9 +65,6 @@ void AudioOutputDeviceThreadCallback::MapSharedMemory() {
   CHECK_EQ(audio_data_span.data(), buffer->audio);
 
   output_bus_ = media::AudioBus::WrapMemory(audio_parameters_, audio_data_span);
-#if BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
-  output_bus_->set_is_bitstream_format(audio_parameters_.IsBitstreamFormat());
-#endif
 }
 
 // Called whenever we receive notifications about pending data.

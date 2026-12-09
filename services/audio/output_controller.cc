@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
@@ -27,7 +28,9 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "media/audio/audio_device_description.h"
+#include "media/base/audio_bus.h"
 #include "media/base/audio_timestamp_helper.h"
+#include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
 #include "services/audio/device_listener_output_stream.h"
 
@@ -297,6 +300,17 @@ void OutputController::RecreateStream(OutputController::RecreateReason reason) {
   StopCloseAndClearStream();
   DCHECK_EQ(kEmpty, state_);
 
+  if (params_.IsBitstreamFormat() &&
+      (disable_local_output_ ||
+       base::CommandLine::ForCurrentProcess()->HasSwitch(
+           switches::kDisableAudioOutput))) {
+    if (!fake_bitstream_bus_) {
+      fake_bitstream_bus_ = media::AudioBus::Create(params_);
+    }
+  } else {
+    fake_bitstream_bus_.reset();
+  }
+
   if (disable_local_output_) {
     TRACE_EVENT0("audio", "OutputController::RecreateStream_FakeAllocation");
     SendLogMessage(base::StringPrintf(
@@ -526,6 +540,15 @@ int OutputController::OnMoreData(base::TimeDelta delay,
 
   if (request_before_read_) {
     sync_reader_->RequestMoreData(delay, delay_timestamp, glitch_info);
+  }
+
+  // When local output is disabled (muting or `--disable-audio-output`), a
+  // `FakeAudioOutputStream` pumps `OnMoreData()` with an `AUDIO_FAKE` (PCM)
+  // `AudioBus`. Substitute `fake_bitstream_bus_` so `SyncReader::Read()` and
+  // the delay math below still receive a bitstream `AudioBus`.
+  if (params_.IsBitstreamFormat() && !dest->is_bitstream_format()) {
+    CHECK(fake_bitstream_bus_);
+    dest = fake_bitstream_bus_.get();
   }
 
   const bool received_data = sync_reader_->Read(dest, is_mixing);

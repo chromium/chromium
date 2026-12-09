@@ -18,6 +18,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "media/base/audio_parameters.h"
@@ -785,11 +786,11 @@ TEST_F(AudioBusTest, Scale) {
 
 TEST_F(AudioBusTest, Bitstream) {
   static constexpr size_t kDataSize = kFrameCount / 2;
-  std::unique_ptr<AudioBus> bus = AudioBus::Create(1, kFrameCount);
+  std::unique_ptr<AudioBus> bus = AudioBus::CreateBitstream(1, kFrameCount);
 
-  EXPECT_FALSE(bus->is_bitstream_format());
-  bus->set_is_bitstream_format(true);
   EXPECT_TRUE(bus->is_bitstream_format());
+  EXPECT_EQ(1, bus->channels());
+  EXPECT_EQ(static_cast<int>(kFrameCount), bus->frames());
 
   EXPECT_EQ(0u, bus->bitstream_data().size());
   bus->SetBitstreamSize(kDataSize);
@@ -799,13 +800,78 @@ TEST_F(AudioBusTest, Bitstream) {
   bus->SetBitstreamFrames(kFrameCount);
   EXPECT_EQ(static_cast<int>(kFrameCount), bus->GetBitstreamFrames());
 
-  std::unique_ptr<AudioBus> bus2 = AudioBus::Create(1, kFrameCount);
+  std::unique_ptr<AudioBus> bus2 = AudioBus::CreateBitstream(1, kFrameCount);
   CopyTest(bus.get(), bus2.get());
 
   bus->Zero();
   EXPECT_EQ(0u, bus->bitstream_data().size());
   EXPECT_EQ(0, bus->GetBitstreamFrames());
+
+  // Creating or wrapping memory with bitstream AudioParameters sets the
+  // bitstream format automatically.
+  AudioParameters bitstream_params(
+      AudioParameters::AUDIO_BITSTREAM_AC3,
+      ChannelLayoutConfig::FromLayout<kChannelLayout>(), kSampleRate,
+      kFrameCount);
+  std::unique_ptr<AudioBus> params_bus = AudioBus::Create(bitstream_params);
+  EXPECT_TRUE(params_bus->is_bitstream_format());
+  EXPECT_EQ(kDefaultChannels, params_bus->channels());
+  EXPECT_EQ(static_cast<int>(kFrameCount), params_bus->frames());
+
+  const size_t total_floats =
+      AudioBus::CalculateMemorySize(bitstream_params) / sizeof(float);
+  auto float_data =
+      base::AlignedUninit<float>(total_floats, AudioBus::kChannelAlignment);
+  for (bool use_byte_span : {false, true}) {
+    std::unique_ptr<AudioBus> wrapped_bus =
+        use_byte_span
+            ? AudioBus::WrapMemory(
+                  bitstream_params,
+                  base::as_writable_bytes(base::allow_nonunique_obj,
+                                          float_data.as_span()))
+            : AudioBus::WrapMemory(bitstream_params, float_data.as_span());
+    EXPECT_TRUE(wrapped_bus->is_bitstream_format());
+    EXPECT_EQ(kDefaultChannels, wrapped_bus->channels());
+    EXPECT_EQ(static_cast<int>(kFrameCount), wrapped_bus->frames());
+    wrapped_bus->SetBitstreamSize(kDataSize);
+    wrapped_bus->SetBitstreamFrames(kFrameCount);
+    CopyTest(wrapped_bus.get(), params_bus.get());
+  }
 }
+
+#if GTEST_HAS_DEATH_TEST
+using AudioBusDeathTest = AudioBusTest;
+
+TEST_F(AudioBusDeathTest, BitstreamFormat) {
+  std::unique_ptr<AudioBus> pcm_bus = AudioBus::Create(1, kFrameCount);
+  EXPECT_FALSE(pcm_bus->is_bitstream_format());
+
+  std::unique_ptr<AudioBus> bitstream_bus =
+      AudioBus::CreateBitstream(1, kFrameCount);
+  EXPECT_TRUE(bitstream_bus->is_bitstream_format());
+
+  // Bitstream accessors on PCM format must crash.
+  EXPECT_CHECK_DEATH(pcm_bus->bitstream_data());
+  EXPECT_CHECK_DEATH(pcm_bus->SetBitstreamSize(0u));
+  EXPECT_CHECK_DEATH(pcm_bus->GetBitstreamFrames());
+  EXPECT_CHECK_DEATH(pcm_bus->SetBitstreamFrames(0u));
+
+  // PCM operations on bitstream format must crash.
+  EXPECT_CHECK_DEATH(bitstream_bus->AllChannels());
+  EXPECT_CHECK_DEATH(bitstream_bus->channel(0));
+  EXPECT_CHECK_DEATH(bitstream_bus->ZeroFrames(kFrameCount));
+  EXPECT_CHECK_DEATH(bitstream_bus->ZeroFramesPartial(0, kFrameCount));
+  EXPECT_CHECK_DEATH(bitstream_bus->AreFramesZero());
+  EXPECT_CHECK_DEATH(bitstream_bus->Scale(0.5f));
+
+  // Copying between PCM and bitstream formats must crash.
+  EXPECT_CHECK_DEATH(pcm_bus->CopyTo(bitstream_bus.get()));
+  EXPECT_CHECK_DEATH(bitstream_bus->CopyTo(pcm_bus.get()));
+  EXPECT_CHECK_DEATH(
+      pcm_bus->CopyPartialFramesTo(0, kFrameCount, 0, bitstream_bus.get()));
+  EXPECT_CHECK_DEATH(pcm_bus->CopyAndClipTo(bitstream_bus.get()));
+}
+#endif  // GTEST_HAS_DEATH_TEST
 
 TEST_F(AudioBusTest, TryCreate) {
   // Test valid creation.

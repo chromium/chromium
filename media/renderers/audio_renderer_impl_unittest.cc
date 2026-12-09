@@ -504,7 +504,7 @@ class AudioRendererImplTest : public ::testing::Test,
   bool ConsumeBitstreamBufferedData(OutputFrames requested_frames,
                                     base::TimeDelta delay = base::TimeDelta()) {
     std::unique_ptr<AudioBus> bus =
-        AudioBus::Create(kChannels, requested_frames.value);
+        AudioBus::CreateBitstream(kChannels, requested_frames.value);
     int total_frames_read = 0;
     while (total_frames_read != requested_frames.value) {
       int frames_read = 0;
@@ -2083,7 +2083,7 @@ TEST_F(AudioRendererImplTest, LowLatencyHint) {
 
   // Force underflow by reading 1 frame past the buffered amount.
   EXPECT_CALL(*this, OnBufferingStateChange(BUFFERING_HAVE_NOTHING, _));
-  ConsumeBitstreamBufferedData(OutputFrames(frames_buffered().value + 1));
+  ConsumeBufferedData(OutputFrames(frames_buffered().value + 1));
   base::RunLoop().RunUntilIdle();  // Let HAVE_NOTHING post.
   testing::Mock::VerifyAndClearExpectations(this);
 
@@ -2125,7 +2125,7 @@ TEST_F(AudioRendererImplTest, LowLatencyHint) {
 
   // Again force underflow by reading 1 frame past the buffered amount.
   EXPECT_CALL(*this, OnBufferingStateChange(BUFFERING_HAVE_NOTHING, _));
-  ConsumeBitstreamBufferedData(OutputFrames(frames_buffered().value + 1));
+  ConsumeBufferedData(OutputFrames(frames_buffered().value + 1));
   base::RunLoop().RunUntilIdle();  // Let HAVE_NOTHING post.
   testing::Mock::VerifyAndClearExpectations(this);
 
@@ -2172,7 +2172,7 @@ TEST_F(AudioRendererImplTest, HighLatencyHint) {
 
   // Force underflow by reading 1 frame past the buffered amount.
   EXPECT_CALL(*this, OnBufferingStateChange(BUFFERING_HAVE_NOTHING, _));
-  ConsumeBitstreamBufferedData(OutputFrames(frames_buffered().value + 1));
+  ConsumeBufferedData(OutputFrames(frames_buffered().value + 1));
   base::RunLoop().RunUntilIdle();  // Let HAVE_NOTHING post.
   testing::Mock::VerifyAndClearExpectations(this);
 
@@ -2212,7 +2212,7 @@ TEST_F(AudioRendererImplTest, HighLatencyHint) {
 
   // Again force underflow by reading 1 frame past the buffered amount.
   EXPECT_CALL(*this, OnBufferingStateChange(BUFFERING_HAVE_NOTHING, _));
-  ConsumeBitstreamBufferedData(OutputFrames(frames_buffered().value + 1));
+  ConsumeBufferedData(OutputFrames(frames_buffered().value + 1));
   base::RunLoop().RunUntilIdle();  // Let HAVE_NOTHING post.
   testing::Mock::VerifyAndClearExpectations(this);
 

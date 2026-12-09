@@ -1170,7 +1170,6 @@ HRESULT WASAPIAudioOutputStream::RenderAudioFromSource(
       std::unique_ptr<AudioBus> audio_bus(AudioBus::WrapMemory(
           params_,
           UNSAFE_BUFFERS(base::span<uint8_t>(audio_data, packet_size_bytes_))));
-      audio_bus_->set_is_bitstream_format(true);
       int frames_filled = source_->OnMoreData(
           BoundedDelay(delay), delay_timestamp, glitch_info, audio_bus.get());
 
@@ -1182,8 +1181,6 @@ HRESULT WASAPIAudioOutputStream::RenderAudioFromSource(
         UNSAFE_BUFFERS(std::ranges::fill(
             base::span<uint8_t>(audio_data, packet_size_bytes_), 0));
       }
-
-      peak_detector_->FindPeak(audio_bus_.get());
 
       // Release the buffer space acquired in the GetBuffer() call.
       // Render silence if we were not able to fill up the buffer totally.
