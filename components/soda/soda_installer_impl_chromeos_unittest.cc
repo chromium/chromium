@@ -16,6 +16,9 @@
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -46,6 +49,16 @@ base::ListValue MakeLanguageList(
     list.Append(language);
   }
   return list;
+}
+
+// Returns the locale part of a language pack's DLC id, e.g. "zh-tw" for
+// "cmn-Hant-TW".
+std::string GetDlcLocale(std::string_view language) {
+  const std::vector<std::string_view> subtags = base::SplitStringPiece(
+      language, "-", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  return base::ToLowerASCII(
+      base::StrCat({subtags.front() == "cmn" ? "zh" : subtags.front(), "-",
+                    subtags.back()}));
 }
 }  // namespace
 
@@ -473,15 +486,14 @@ TEST_F(SodaInstallerImplChromeOSTest, GetLanguageDlcNameForLocale) {
   EXPECT_FALSE(GetInstance()->GetLanguageDlcNameForLocale("zh-TW").empty());
 }
 
-// Pins the DLC each locale installs today, including es-ES installing the
-// es-US pack.
+// Pins the DLC each locale installs.
 TEST_F(SodaInstallerImplChromeOSTest, DefaultLanguageDlcNames) {
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("en-US"),
             "libsoda-model-en-us-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("en-GB"),
             "libsoda-model-en-gb-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("es-ES"),
-            "libsoda-model-es-us-df24d2");
+            "libsoda-model-es-es-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("es-US"),
             "libsoda-model-es-us-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("zh-TW"),
@@ -494,11 +506,10 @@ TEST_F(SodaInstallerImplChromeOSTest, DefaultLanguageDlcNames) {
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("de"),
             "libsoda-model-de-de-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("es"),
-            "libsoda-model-es-us-df24d2");
+            "libsoda-model-es-es-df24d2");
 }
 
-// Pins the Conch DLC names, including the fr-CH id's capital C, which doesn't
-// match the libsoda-model-fr-ch-cnch24d3 package.
+// Pins the Conch DLC names.
 TEST_F(SodaInstallerImplChromeOSTest, ConchLanguageDlcNames) {
   base::test::ScopedFeatureList scoped_feature_list_internal;
   scoped_feature_list_internal.InitAndEnableFeature(
@@ -509,7 +520,7 @@ TEST_F(SodaInstallerImplChromeOSTest, ConchLanguageDlcNames) {
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("es-ES"),
             "libsoda-model-es-es-cnch24d3");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("fr-CH"),
-            "libsoda-model-fr-Ch-cnch24d3");
+            "libsoda-model-fr-ch-cnch24d3");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("da-DK"),
             "libsoda-model-da-dk-cnch24d3");
   // Chinese has no Conch pack and keeps the default one.
@@ -517,8 +528,9 @@ TEST_F(SodaInstallerImplChromeOSTest, ConchLanguageDlcNames) {
             "libsoda-model-zh-tw-df24d2");
 }
 
-// Every available language must map to a language pack DLC, with and without
-// the Conch languages.
+// Every language pack's DLC id must be named after its locale, with and
+// without the Conch languages, so that a mistyped id fails here instead of at
+// install time.
 TEST_F(SodaInstallerImplChromeOSTest, AvailableLanguagesHaveDlcs) {
   for (const bool conch : {false, true}) {
     SCOPED_TRACE(conch);
@@ -526,8 +538,10 @@ TEST_F(SodaInstallerImplChromeOSTest, AvailableLanguagesHaveDlcs) {
     scoped_feature_list_internal.InitWithFeatureState(
         ::speech::kFeatureManagementCrosSodaConchLanguages, conch);
     for (const std::string& language : GetInstance()->GetAvailableLanguages()) {
+      const std::string prefix =
+          base::StrCat({"libsoda-model-", GetDlcLocale(language), "-"});
       EXPECT_THAT(GetInstance()->GetLanguageDlcNameForLocale(language),
-                  ::testing::StartsWith("libsoda-model-"))
+                  ::testing::AnyOf(prefix + "df24d2", prefix + "cnch24d3"))
           << language;
     }
   }
