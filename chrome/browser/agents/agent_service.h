@@ -98,8 +98,10 @@ class AgentService : public KeyedService,
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
   // Replaces the conversations for the agent backed by `extension_id`, and
-  // notifies observers if they changed. Returns false if there is no such
-  // agent.
+  // notifies observers if they changed. For each incoming conversation that
+  // leaves `active_task` unset, preserves any existing `active_task` from the
+  // previously stored conversation with the same ID. Returns false if there is
+  // no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 

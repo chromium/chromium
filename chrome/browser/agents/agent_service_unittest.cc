@@ -4,6 +4,7 @@
 
 #include "chrome/browser/agents/agent_service.h"
 
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -27,6 +28,7 @@
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/unloaded_extension_reason.h"
@@ -41,6 +43,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents {
 namespace {
@@ -512,6 +515,81 @@ TEST_F(AgentServiceTest, UpdateConversation) {
       base::Time::FromMillisecondsSinceUnixEpoch(9000);
   EXPECT_THAT(agent->conversations,
               testing::ElementsAre(expected_first, second));
+}
+
+TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+
+  Agent::Conversation::Task task;
+  task.title = u"Book flights";
+  task.description = u"Compare flight prices";
+  task.permissions.allowed_read_tabs = {tabs::TabHandle(1), tabs::TabHandle(2)};
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
+  task.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://example.com")),
+      url::Origin::Create(GURL("https://chromium.org")),
+  };
+
+  Agent::Conversation first;
+  first.id = "first";
+  first.title = u"First";
+  first.active_task = task;
+
+  Agent::Conversation second;
+  second.id = "second";
+  second.title = u"Second";
+
+  ASSERT_TRUE(
+      service->SetConversations(agent_extension->id(), {first, second}));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // Replacing with an incoming conversation that leaves `active_task` unset
+  // preserves the existing task and does not notify when nothing else changed.
+  Agent::Conversation first_without_task;
+  first_without_task.id = "first";
+  first_without_task.title = u"First";
+  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
+                                        {first_without_task, second}));
+  EXPECT_EQ(0, observer.change_count());
+  const Agent* agent = service->GetAgent(agent_extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_THAT(agent->conversations, testing::ElementsAre(first, second));
+
+  // Updating other fields while leaving `active_task` unset notifies and
+  // preserves the existing task and its permissions.
+  Agent::Conversation first_updated;
+  first_updated.id = "first";
+  first_updated.title = u"First updated";
+  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
+                                        {first_updated, second}));
+  EXPECT_EQ(1, observer.change_count());
+  Agent::Conversation expected_first = first_updated;
+  expected_first.active_task = task;
+  EXPECT_THAT(agent->conversations,
+              testing::ElementsAre(expected_first, second));
+
+  // Removing a conversation drops its active task; re-adding the same ID
+  // starts with no active task.
+  EXPECT_TRUE(service->SetConversations(agent_extension->id(), {second}));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_THAT(agent->conversations, testing::ElementsAre(second));
+
+  EXPECT_TRUE(service->SetConversations(agent_extension->id(),
+                                        {first_without_task, second}));
+  EXPECT_EQ(3, observer.change_count());
+  ASSERT_EQ(2u, agent->conversations.size());
+  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
 }
 
 TEST_F(AgentServiceTest, SetShortcuts) {

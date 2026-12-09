@@ -87,6 +87,16 @@ bool AgentService::SetConversations(
   if (!agent) {
     return false;
   }
+  for (Agent::Conversation& conversation : conversations) {
+    if (conversation.active_task) {
+      continue;
+    }
+    auto it = std::ranges::find(agent->conversations, conversation.id,
+                                &Agent::Conversation::id);
+    if (it != agent->conversations.end() && it->active_task) {
+      conversation.active_task = it->active_task;
+    }
+  }
   if (agent->conversations != conversations) {
     agent->conversations = std::move(conversations);
     observers_.Notify(&Observer::OnAgentsChanged);

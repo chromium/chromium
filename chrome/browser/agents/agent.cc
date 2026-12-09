@@ -11,6 +11,24 @@
 
 namespace agents {
 
+Agent::Conversation::Permissions::Permissions() = default;
+Agent::Conversation::Permissions::Permissions(const Permissions&) = default;
+Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(
+    const Permissions&) = default;
+Agent::Conversation::Permissions::Permissions(Permissions&&) = default;
+Agent::Conversation::Permissions& Agent::Conversation::Permissions::operator=(
+    Permissions&&) = default;
+Agent::Conversation::Permissions::~Permissions() = default;
+
+Agent::Conversation::Task::Task() = default;
+Agent::Conversation::Task::Task(const Task&) = default;
+Agent::Conversation::Task& Agent::Conversation::Task::operator=(const Task&) =
+    default;
+Agent::Conversation::Task::Task(Task&&) = default;
+Agent::Conversation::Task& Agent::Conversation::Task::operator=(Task&&) =
+    default;
+Agent::Conversation::Task::~Task() = default;
+
 Agent::Conversation::Conversation() = default;
 Agent::Conversation::Conversation(const Conversation&) = default;
 Agent::Conversation& Agent::Conversation::operator=(const Conversation&) =

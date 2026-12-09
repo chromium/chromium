@@ -5,13 +5,17 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_H_
 #define CHROME_BROWSER_AGENTS_AGENT_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/time/time.h"
+#include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/models/image_model.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents {
 
@@ -28,6 +32,47 @@ struct Agent {
       kFinished,
       // The agent stopped because of an error.
       kFailed,
+    };
+
+    // High-level browser/UI-facing permissions scoped to a conversation's
+    // active task and exposed via `AgentService`. Distinct from
+    // `AgentPermissionsManager`, which tracks low-level per-session WebDriver
+    // BiDi ACLs keyed by navigable ID.
+    struct Permissions {
+      Permissions();
+      Permissions(const Permissions&);
+      Permissions& operator=(const Permissions&);
+      Permissions(Permissions&&);
+      Permissions& operator=(Permissions&&);
+      ~Permissions();
+
+      friend bool operator==(const Permissions&, const Permissions&) = default;
+
+      // Tabs the agent may capture screenshots from.
+      base::flat_set<tabs::TabHandle> allowed_read_tabs;
+      // Tabs the agent may actuate.
+      base::flat_set<tabs::TabHandle> allowed_write_tabs;
+      // Origins to which the agent may navigate.
+      base::flat_set<url::Origin> allowed_origins;
+    };
+
+    // An active task within a conversation, representing the high-level
+    // browser/UI-facing task state exposed via `AgentService`. Each
+    // conversation can have at most one active task; stopping it clears its
+    // task-scoped permissions.
+    struct Task {
+      Task();
+      Task(const Task&);
+      Task& operator=(const Task&);
+      Task(Task&&);
+      Task& operator=(Task&&);
+      ~Task();
+
+      friend bool operator==(const Task&, const Task&) = default;
+
+      std::u16string title;
+      std::u16string description;
+      Permissions permissions;
     };
 
     Conversation();
@@ -47,6 +92,8 @@ struct Agent {
     std::u16string title;
     std::u16string subtitle;
     Status status = Status::kOngoing;
+    // The currently active task in this conversation, if any.
+    std::optional<Task> active_task;
   };
 
   // An additional item shown in the agent's flyout menu.
