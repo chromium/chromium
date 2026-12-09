@@ -14,6 +14,10 @@ namespace chrome_pdf {
 struct AccessibilityTextRunInfo;
 }  // namespace chrome_pdf
 
+namespace gfx {
+class RectF;
+}  // namespace gfx
+
 namespace pdf {
 
 // Tolerance used for comparisons, so that values that differ only by floating
@@ -52,6 +56,17 @@ bool AreRunsOnSameLine(const chrome_pdf::AccessibilityTextRunInfo& run1,
 float GetLineRightEdge(
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
     size_t run_index);
+
+// Returns whether `a` and `b` overlap horizontally by more than
+// `kComparisonEpsilon`, so touching edges don't count.
+bool OverlapsHorizontally(const gfx::RectF& a, const gfx::RectF& b);
+
+// Returns whether a run in `text_runs` lies within `gap` vertically and
+// overlaps it horizontally. `gap` is the space between two blocks, e.g. between
+// a caption and the table below it.
+bool HasTextInGap(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    const gfx::RectF& gap);
 
 }  // namespace pdf
 

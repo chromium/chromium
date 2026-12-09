@@ -21,6 +21,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/types/expected.h"
 #include "components/pdf/renderer/pdf_accessibility_metrics.h"
+#include "components/pdf/renderer/pdf_accessibility_run_geometry.h"
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 #include "pdf/accessibility_structs.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -1096,6 +1097,22 @@ std::vector<size_t> GetTableTextRunIndices(const HeuristicTable& table) {
     }
   }
   return indices;
+}
+
+base::flat_set<size_t> GetAboveTableTextRunIndices(
+    base::span<const HeuristicTable> tables,
+    const base::flat_set<size_t>& table_text_run_indices,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  std::vector<size_t> indices;
+  for (const HeuristicTable& table : tables) {
+    const size_t anchor = table.anchor_text_run_index;
+    if (anchor > 0 && !table_text_run_indices.contains(anchor - 1) &&
+        text_runs[anchor - 1].bounds.bottom() <=
+            table.bounds.y() + kComparisonEpsilon) {
+      indices.push_back(anchor - 1);
+    }
+  }
+  return base::flat_set<size_t>(std::move(indices));
 }
 
 }  // namespace pdf

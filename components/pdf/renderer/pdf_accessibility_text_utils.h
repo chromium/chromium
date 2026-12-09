@@ -8,6 +8,8 @@
 #include <optional>
 #include <string_view>
 
+#include "base/containers/span.h"
+
 namespace chrome_pdf {
 enum class AccessibilityTextDirection;
 struct AccessibilityCharInfo;
@@ -41,6 +43,14 @@ bool IsVerticalTextDirection(chrome_pdf::AccessibilityTextDirection direction);
 // Only standard forms in a single case are accepted, e.g. "iv" or "IV" but not
 // "iiii", "IIII" or "iV".
 std::optional<int> ParseRomanNumeral(std::string_view text);
+
+// Returns whether `chars` start with a word and a number, like "Table 1:
+// Results", "Tabla1." or "Table A-2", the way table captions do in many
+// languages. A lowercase word right after the number, like "Table 2 shows the
+// results", means body text, and so does a numbered paragraph like "B.1.2
+// Results".
+bool StartsWithLabelAndNumber(
+    base::span<const chrome_pdf::AccessibilityCharInfo> chars);
 
 }  // namespace pdf
 

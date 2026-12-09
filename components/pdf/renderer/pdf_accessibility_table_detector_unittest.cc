@@ -1222,4 +1222,29 @@ TEST(PdfAccessibilityTableDetectorTest, GetTableTextRunIndicesRowByRow) {
               testing::ElementsAre(4u, 0u, 1u, 2u, 5u, 3u));
 }
 
+TEST(PdfAccessibilityTableDetectorTest, GetAboveTableTextRunIndices) {
+  // The first table's anchor follows a run above it, the second's follows a
+  // run beside it, and the third's follows a run in the second table.
+  HeuristicTable above;
+  above.bounds = gfx::RectF(50, 50, 100, 60);
+  above.anchor_text_run_index = 1;
+  HeuristicTable beside;
+  beside.bounds = gfx::RectF(50, 150, 100, 60);
+  beside.anchor_text_run_index = 3;
+  HeuristicTable stacked;
+  stacked.bounds = gfx::RectF(50, 250, 100, 60);
+  stacked.anchor_text_run_index = 5;
+  const std::vector<chrome_pdf::AccessibilityTextRunInfo> text_runs = {
+      CreateTextRun(gfx::RectF(50, 30, 100, 12)),   // Above `above`.
+      CreateTextRun(gfx::RectF(55, 55, 40, 12)),    // In `above`.
+      CreateTextRun(gfx::RectF(160, 155, 40, 12)),  // Beside `beside`.
+      CreateTextRun(gfx::RectF(55, 155, 40, 12)),   // In `beside`.
+      CreateTextRun(gfx::RectF(55, 185, 40, 12)),   // In `beside`.
+      CreateTextRun(gfx::RectF(55, 255, 40, 12)),   // In `stacked`.
+  };
+  const std::vector<HeuristicTable> tables = {above, beside, stacked};
+  EXPECT_THAT(GetAboveTableTextRunIndices(tables, {1, 3, 4, 5}, text_runs),
+              testing::ElementsAre(0u));
+}
+
 }  // namespace pdf

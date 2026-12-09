@@ -162,4 +162,20 @@ float GetLineRightEdge(
   return right;
 }
 
+bool OverlapsHorizontally(const gfx::RectF& a, const gfx::RectF& b) {
+  return a.x() + kComparisonEpsilon < b.right() &&
+         b.x() + kComparisonEpsilon < a.right();
+}
+
+bool HasTextInGap(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    const gfx::RectF& gap) {
+  return std::ranges::any_of(
+      text_runs, [&gap](const chrome_pdf::AccessibilityTextRunInfo& run) {
+        return run.bounds.y() >= gap.y() - kComparisonEpsilon &&
+               run.bounds.bottom() <= gap.bottom() + kComparisonEpsilon &&
+               OverlapsHorizontally(run.bounds, gap);
+      });
+}
+
 }  // namespace pdf

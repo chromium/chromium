@@ -10,6 +10,7 @@
 #include "base/containers/fixed_flat_map.h"
 #include "base/strings/string_util.h"
 #include "pdf/accessibility_structs.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
 
 namespace pdf {
 
@@ -77,6 +78,36 @@ std::optional<int> ParseRomanNumeral(std::string_view text) {
     return std::nullopt;
   }
   return tens_place_value + ones_place_entry->second;
+}
+
+bool StartsWithLabelAndNumber(
+    base::span<const chrome_pdf::AccessibilityCharInfo> chars) {
+  constexpr auto kCodePoint =
+      &chrome_pdf::AccessibilityCharInfo::unicode_character;
+  // The label is a word in any script, followed by whitespace or a digit, so
+  // that "B.1.2" isn't read as the word "B".
+  auto it = std::ranges::find_if_not(chars, IsWhitespace);
+  auto label_end =
+      std::ranges::find_if_not(it, chars.end(), u_isalpha, kCodePoint);
+  if (label_end == it ||
+      (label_end != chars.end() && !IsWhitespace(*label_end) &&
+       !u_isdigit(label_end->unicode_character))) {
+    return false;
+  }
+  // The number has at least one digit, and may also have letters, dots and
+  // hyphens, like "3A", "SPM.1" or "A-2".
+  it = std::ranges::find_if_not(label_end, chars.end(), IsWhitespace);
+  auto number_end = std::ranges::find_if_not(
+      it, chars.end(),
+      [](UChar32 c) { return u_isalnum(c) || c == '.' || c == '-'; },
+      kCodePoint);
+  if (std::ranges::none_of(it, number_end, u_isdigit, kCodePoint)) {
+    return false;
+  }
+  // A lowercase letter after the number means the text reads on as a sentence.
+  // Scripts without case always pass.
+  it = std::ranges::find_if_not(number_end, chars.end(), IsWhitespace);
+  return it == chars.end() || !u_islower(it->unicode_character);
 }
 
 }  // namespace pdf

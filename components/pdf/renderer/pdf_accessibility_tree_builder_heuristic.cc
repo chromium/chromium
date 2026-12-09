@@ -2538,11 +2538,6 @@ void ConnectPreviousAndNextOnLine(ui::AXNodeData* previous_on_line_node,
                                      previous_on_line_node->id);
 }
 
-bool OverlapsHorizontally(const gfx::RectF& a, const gfx::RectF& b) {
-  return a.x() + kComparisonEpsilon < b.right() &&
-         b.x() + kComparisonEpsilon < a.right();
-}
-
 // Returns whether the candidate block at `candidate_index` was emitted before a
 // band block above it in the same column (overlapping it horizontally). Only
 // then must the band end above the candidate so sorting can move it. Otherwise

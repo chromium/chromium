@@ -151,6 +151,16 @@ DetectGridTables(
 // to right within each row.
 std::vector<size_t> GetTableTextRunIndices(const HeuristicTable& table);
 
+// Returns the indices of the text runs just before each of `tables`' anchor
+// runs that sit above the table, such as the last line of a table title. Runs
+// in `table_text_run_indices` are skipped. Position is checked too, since runs
+// beside a table can come just before it in text order, e.g. table numbers
+// outside the detected grid.
+base::flat_set<size_t> GetAboveTableTextRunIndices(
+    base::span<const HeuristicTable> tables,
+    const base::flat_set<size_t>& table_text_run_indices,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs);
+
 }  // namespace pdf
 
 #endif  // COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_TABLE_DETECTOR_H_

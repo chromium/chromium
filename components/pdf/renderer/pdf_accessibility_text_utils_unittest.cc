@@ -4,6 +4,11 @@
 
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 
+#include <string_view>
+#include <vector>
+
+#include "base/check.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "pdf/accessibility_structs.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -11,8 +16,20 @@ namespace pdf {
 
 namespace {
 
+using chrome_pdf::AccessibilityCharInfo;
 using chrome_pdf::AccessibilityTextDirection;
 using chrome_pdf::AccessibilityTextRunInfo;
+
+// Returns a character for each code point in the UTF-8 `text`.
+std::vector<AccessibilityCharInfo> CreateChars(std::string_view text) {
+  std::vector<AccessibilityCharInfo> chars;
+  for (size_t i = 0; i < text.size(); ++i) {
+    base_icu::UChar32 code_point;
+    CHECK(base::ReadUnicodeCharacter(text, &i, &code_point));
+    chars.push_back({.unicode_character = static_cast<uint32_t>(code_point)});
+  }
+  return chars;
+}
 
 TEST(PdfAccessibilityTextUtilsTest, IsRightToLeftRun) {
   AccessibilityTextRunInfo run;
@@ -93,6 +110,51 @@ TEST(PdfAccessibilityTextUtilsTest, ParseRomanNumeralInvalid) {
   EXPECT_FALSE(ParseRomanNumeral(" iv").has_value());
   EXPECT_FALSE(ParseRomanNumeral("i v").has_value());
   EXPECT_FALSE(ParseRomanNumeral("1").has_value());
+}
+
+TEST(PdfAccessibilityTextUtilsTest, StartsWithLabelAndNumber) {
+  static constexpr std::string_view kLabels[] = {
+      "Table 1: Results",
+      "Table 1: Results from the first experiment.",
+      "Table 3",
+      "  Table 2 ",
+      "Tabla1. Resultados",
+      "Tableau RID.1 | Évaluation",
+      "Table 7.3 (continued)",
+      "Table 3A (continued)",
+      "Table A-2",
+      "Table 2-1. Summary",
+      "Table 2 Classification performance",
+      "Table 1, continued",
+      "Tableau 1 : répartition",
+      "表2 实验结果",
+      "第1表 結果",
+      "Таблица 2. Данные",
+      "Bảng 1. Cấu trúc",
+  };
+  for (std::string_view text : kLabels) {
+    SCOPED_TRACE(text);
+    EXPECT_TRUE(StartsWithLabelAndNumber(CreateChars(text)));
+  }
+}
+
+TEST(PdfAccessibilityTextUtilsTest, StartsWithLabelAndNumberNotLabel) {
+  static constexpr std::string_view kNotLabels[] = {
+      "",
+      "Table",
+      "Table of contents",
+      "Table 2 shows the results",
+      "Table 2-3 show the results",
+      "B.1.2 Results",
+      "Tableau: Résumé",
+      "5.1 Results",
+      "2025",
+      "Annex III",
+  };
+  for (std::string_view text : kNotLabels) {
+    SCOPED_TRACE(text);
+    EXPECT_FALSE(StartsWithLabelAndNumber(CreateChars(text)));
+  }
 }
 
 }  // namespace

@@ -224,6 +224,43 @@ TEST_F(PdfAccessibilityRunGeometryTest, GetLineRightEdgeIncludesRaisedMarker) {
   EXPECT_FLOAT_EQ(56, GetLineRightEdge(text_runs, 0));
 }
 
+TEST_F(PdfAccessibilityRunGeometryTest, OverlapsHorizontally) {
+  const gfx::RectF rect(10, 0, 20, 10);
+  EXPECT_TRUE(OverlapsHorizontally(rect, gfx::RectF(25, 50, 20, 10)));
+  EXPECT_TRUE(OverlapsHorizontally(rect, gfx::RectF(0, 50, 100, 10)));
+  // Touching edges and overlaps within `kComparisonEpsilon` don't count.
+  EXPECT_FALSE(OverlapsHorizontally(rect, gfx::RectF(30, 0, 10, 10)));
+  EXPECT_FALSE(OverlapsHorizontally(rect, gfx::RectF(29.995f, 0, 10, 10)));
+  EXPECT_FALSE(OverlapsHorizontally(rect, gfx::RectF(40, 0, 10, 10)));
+}
+
+TEST_F(PdfAccessibilityRunGeometryTest, HasTextInGap) {
+  // The gap spans x from 50 to 150 and y from 40 to 100.
+  const gfx::RectF gap(50, 40, 100, 60);
+
+  // A run fully inside the gap vertically counts, even if it extends past the
+  // gap's sides.
+  EXPECT_TRUE(HasTextInGap(
+      std::vector{CreateBodyRun(gfx::RectF(50, 60, 40, 12))}, gap));
+  EXPECT_TRUE(HasTextInGap(
+      std::vector{CreateBodyRun(gfx::RectF(0, 60, 200, 12))}, gap));
+
+  // Runs touching the gap's top or bottom still count.
+  EXPECT_TRUE(HasTextInGap(
+      std::vector{CreateBodyRun(gfx::RectF(50, 40, 40, 12))}, gap));
+  EXPECT_TRUE(HasTextInGap(
+      std::vector{CreateBodyRun(gfx::RectF(50, 88, 40, 12))}, gap));
+
+  // Runs above, below or beside the gap don't count, and neither does a run
+  // that only reaches into the gap from above.
+  EXPECT_FALSE(
+      HasTextInGap(std::vector{CreateBodyRun(gfx::RectF(50, 20, 100, 12)),
+                               CreateBodyRun(gfx::RectF(50, 110, 100, 12)),
+                               CreateBodyRun(gfx::RectF(200, 60, 40, 12)),
+                               CreateBodyRun(gfx::RectF(50, 35, 40, 12))},
+                   gap));
+}
+
 TEST_F(PdfAccessibilityRunGeometryFlagDisabledTest, DoBoundsOverlapOnLine) {
   // Without enhancements, the overlap must exceed 25% of the second span.
   EXPECT_FALSE(DoBoundsOverlapOnLine(0, 20, 15, 20));
