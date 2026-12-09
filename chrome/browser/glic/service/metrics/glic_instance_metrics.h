@@ -429,6 +429,10 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
     bool did_request_context_ = false;
     EmbedderType ui_mode_ = EmbedderType::kUnknown;
     mojom::WebClientMode input_mode_ = mojom::WebClientMode::kUnknown;
+    // The invocation source that last opened the panel when the input was
+    // submitted. The panel can be opened again before the response stops.
+    mojom::InvocationSource invocation_source_ =
+        mojom::InvocationSource::kUnsupported;
     mojom::PromptType prompt_type_ = mojom::PromptType::kUnspecified;
     bool pending_scroll_complete_ = false;
     ukm::SourceId chosen_source_id_ = ukm::NoURLSourceId();

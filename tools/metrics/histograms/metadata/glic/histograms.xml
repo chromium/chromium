@@ -4326,12 +4326,13 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
-    Records the last invocation source that was used to open the Glic panel for
-    a given turn. Recorded when the response to the user's input stops, together
-    with Glic.Turn.ResponseStopTime. Not recorded for responses that did not
-    follow user input, such as actor steps. Replaces Glic.Turn.InvocationSource
-    (and its provider-scoped variants), which also recorded those responses.
-    Scope: {GlicProvider}.
+    Records the invocation source that last opened the Glic panel as of when the
+    user submitted the input for a turn. Recorded when the response to that
+    input stops, together with Glic.Turn.ResponseStopTime. Not recorded for
+    responses that did not follow user input, such as actor steps. Replaces
+    Glic.Turn.InvocationSource (and its provider-scoped variants), which also
+    recorded those responses and reported the invocation source as of when the
+    response stopped. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

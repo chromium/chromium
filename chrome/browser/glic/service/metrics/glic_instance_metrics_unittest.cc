@@ -1283,6 +1283,37 @@ TEST_F(GlicInstanceMetricsTest, TurnSource_FloatyShownAgainAfterSidePanel) {
                                        GlicTurnSource::kFloatyAudio, 1);
 }
 
+TEST_F(GlicInstanceMetricsTest, TurnInvocationSource_FromWhenInputSubmitted) {
+  const ShowOptions show_options = ShowOptions::ForSidePanel(mock_tab_);
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton, show_options);
+  metrics_.OnShowInSidePanel(&mock_tab_);
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                mojom::PromptType::kUnspecified);
+  metrics_.OnResponseStarted();
+
+  // The panel is opened again from another entry point before the response
+  // stops.
+  metrics_.OnOpen(mojom::InvocationSource::kThreeDotsMenu, show_options);
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.InvocationSource2",
+                                       mojom::InvocationSource::kOsButton, 1);
+
+  // A subsequent turn picks up the new invocation source.
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                mojom::PromptType::kUnspecified);
+  metrics_.OnResponseStarted();
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester_.ExpectBucketCount("Glic.Turn.InvocationSource2",
+                                      mojom::InvocationSource::kOsButton, 1);
+  histogram_tester_.ExpectBucketCount("Glic.Turn.InvocationSource2",
+                                      mojom::InvocationSource::kThreeDotsMenu,
+                                      1);
+  histogram_tester_.ExpectTotalCount("Glic.Turn.InvocationSource2", 2);
+}
+
 TEST_F(GlicInstanceMetricsTest, RecordSkillsWebClientEvent_RoutesOpenedMenu) {
   metrics_.RecordSkillsWebClientEvent(mojom::SkillsWebClientEvent::kOpenedMenu);
 

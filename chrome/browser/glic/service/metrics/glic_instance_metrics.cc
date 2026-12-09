@@ -2022,6 +2022,7 @@ void GlicInstanceMetrics::OnUserInputSubmitted(mojom::WebClientMode mode,
 
   turn_.ui_mode_ = current_ui_mode_;
   turn_.input_mode_ = mode;
+  turn_.invocation_source_ = last_invocation_source_;
   input_mode_ = mode;
   inputs_modes_used_.Put(mode);
   RecordTurnSubmitted();
@@ -2034,7 +2035,7 @@ void GlicInstanceMetrics::RecordTurnSubmitted() {
       .SetPreConsent(turn_.pre_consent_ ? 1 : 0)
       .SetPromptType(static_cast<int>(turn_.prompt_type_))
       .SetInputMode(static_cast<int>(turn_.input_mode_))
-      .SetInvocationSource(static_cast<int>(last_invocation_source_));
+      .SetInvocationSource(static_cast<int>(turn_.invocation_source_));
   if (turn_.invocation_id_.has_value()) {
     event.SetInvocationId(*turn_.invocation_id_);
   }
@@ -2204,7 +2205,7 @@ void GlicInstanceMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
       metric_reporter_.RecordEnumeration(
           "Turn.Source2", GetTurnSource(turn_.ui_mode_, turn_.input_mode_));
       metric_reporter_.RecordEnumeration("Turn.InvocationSource2",
-                                         last_invocation_source_);
+                                         turn_.invocation_source_);
     } else if (has_action_result) {
       latency = now - turn_.action_result_submitted_time_;
       metric_reporter_.RecordMediumTimes("Turn.Actuation.ResponseStopTime",
