@@ -182,9 +182,9 @@
 - (void)typeTextInOmnibox:(std::string const&)text
             andPressEnter:(BOOL)shouldPressEnter;
 
-// Dismisses the window of the popover by tapping on the original point.
-// `matcher` can be any view in the popover. Throws if the window is not
-// dismissable by tapping.
+// Dismisses the window of the popover by tapping outside the popover containing
+// the view matching `matcher`. `matcher` can be any view in the popover. Throws
+// if the window is not dismissable by tapping.
 - (void)dismissByTappingOnTheWindowOfPopover:(id<GREYMatcher>)matcher;
 
 // Long presses on `selector`.
