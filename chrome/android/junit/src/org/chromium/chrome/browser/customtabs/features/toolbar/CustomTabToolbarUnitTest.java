@@ -312,6 +312,27 @@ public class CustomTabToolbarUnitTest {
     }
 
     @Test
+    public void testTitleIsHiddenForAboutBlankWithRefOrQuery() {
+        when(mLocationBarModel.hasTab()).thenReturn(true);
+        when(mLocationBarModel.getTitle()).thenReturn("example.com");
+
+        // about:blank with a ref or query is still a document written by its opener, so the
+        // title must stay hidden.
+        for (String spec :
+                new String[] {"about:blank", "about:blank#", "about:blank#x", "about:blank?x"}) {
+            setUpForUrl(new GURL(spec));
+            mLocationBar.onTitleChanged();
+            assertEquals(
+                    "The title should be empty for " + spec, "", mTitleBar.getText().toString());
+        }
+
+        // A regular page still shows its title.
+        setUpForUrl(JUnitTestGURLs.EXAMPLE_URL);
+        mLocationBar.onTitleChanged();
+        assertEquals("example.com", mTitleBar.getText().toString());
+    }
+
+    @Test
     public void testCannotHideUrlForAboutBlank() {
         setUpForAboutBlank();
         mLocationBar.setUrlBarHidden(true);

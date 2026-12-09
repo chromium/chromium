@@ -1448,9 +1448,11 @@ public class CustomTabToolbar extends ToolbarLayout implements View.OnLongClickL
             String title = mLocationBarDataProvider.getTitle();
 
             // If the url is about:blank, we shouldn't show a title as it is prone to spoofing.
+            // Check the scheme instead of the whole spec, so that variants such as about:blank#
+            // and about:blank?foo (whose content is written by the opener) are covered too.
             if (!mLocationBarDataProvider.hasTab()
                     || TextUtils.isEmpty(title)
-                    || ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL.equals(getUrl().getSpec())) {
+                    || ContentUrlConstants.ABOUT_SCHEME.equals(getUrl().getScheme())) {
                 mTitleBar.setText("");
                 return;
             }
