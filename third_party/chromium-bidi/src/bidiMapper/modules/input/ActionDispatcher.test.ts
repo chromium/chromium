@@ -1116,4 +1116,223 @@ describe('ActionDispatcher', () => {
       ['mouseMoved', 0.35],
     ]);
   });
+
+  it('falls back to rawKeyDown + Input.insertText for graphemes exceeding CDP kTextLengthCap', async () => {
+    inputState.getOrCreate('keyboard', SourceType.Key);
+    getOrCreateHiddenSandbox.resolves({
+      callFunction: sinon.stub().resolves({
+        type: 'success',
+        result: {type: 'boolean', value: false},
+      }),
+    });
+
+    const rawKeyDownDeferred = new Deferred<unknown>();
+    let deferredUsed = false;
+    sendCommand.callsFake((method, params) => {
+      if (
+        !deferredUsed &&
+        method === 'Input.dispatchKeyEvent' &&
+        (params as {type: string}).type === 'rawKeyDown'
+      ) {
+        deferredUsed = true;
+        return rawKeyDownDeferred;
+      }
+      return Promise.resolve({});
+    });
+
+    // '🤷🏽‍♀️' is 7 UTF-16 code units (> 3); '🇺🇸' is 4 UTF-16 code units (> 3).
+    const dispatchPromise = dispatcher.dispatchActions([
+      [{id: 'keyboard', action: {type: 'keyDown', value: '🤷🏽‍♀️'}}],
+      [{id: 'keyboard', action: {type: 'keyDown', value: '🤷🏽‍♀️'}}],
+      [{id: 'keyboard', action: {type: 'keyUp', value: '🤷🏽‍♀️'}}],
+      [{id: 'keyboard', action: {type: 'keyDown', value: '🇺🇸'}}],
+      [{id: 'keyboard', action: {type: 'keyUp', value: '🇺🇸'}}],
+    ]);
+
+    // Verify `Input.insertText` waits for `rawKeyDown` to complete first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(
+      sendCommand.args.map(([method]) => method),
+      ['Input.dispatchKeyEvent'],
+    );
+
+    rawKeyDownDeferred.resolve({});
+    await dispatchPromise;
+
+    const commands = sendCommand.args.map(([method, params]) => {
+      if (method === 'Input.insertText') {
+        return {method, text: (params as {text: string}).text};
+      }
+      const {type, key, text, unmodifiedText, autoRepeat} = params as {
+        type: string;
+        key: string;
+        text?: string;
+        unmodifiedText?: string;
+        autoRepeat?: boolean;
+      };
+      return {method, type, key, text, unmodifiedText, autoRepeat};
+    });
+
+    assert.deepEqual(commands, [
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'rawKeyDown',
+        key: '🤷🏽‍♀️',
+        text: undefined,
+        unmodifiedText: undefined,
+        autoRepeat: false,
+      },
+      {
+        method: 'Input.insertText',
+        text: '🤷🏽‍♀️',
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'rawKeyDown',
+        key: '🤷🏽‍♀️',
+        text: undefined,
+        unmodifiedText: undefined,
+        autoRepeat: true,
+      },
+      {
+        method: 'Input.insertText',
+        text: '🤷🏽‍♀️',
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyUp',
+        key: '🤷🏽‍♀️',
+        text: undefined,
+        unmodifiedText: undefined,
+        autoRepeat: undefined,
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'rawKeyDown',
+        key: '🇺🇸',
+        text: undefined,
+        unmodifiedText: undefined,
+        autoRepeat: false,
+      },
+      {
+        method: 'Input.insertText',
+        text: '🇺🇸',
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyUp',
+        key: '🇺🇸',
+        text: undefined,
+        unmodifiedText: undefined,
+        autoRepeat: undefined,
+      },
+    ]);
+  });
+
+  it('keeps Input.dispatchKeyEvent directly for graphemes up to 3 UTF-16 code units', async () => {
+    inputState.getOrCreate('keyboard', SourceType.Key);
+    getOrCreateHiddenSandbox.resolves({
+      callFunction: sinon.stub().resolves({
+        type: 'success',
+        result: {type: 'boolean', value: false},
+      }),
+    });
+
+    // '\u1100\u1161\u11A8' ("각") is exactly 3 UTF-16 code units.
+    const value = '\u1100\u1161\u11A8';
+    await dispatcher.dispatchActions([
+      [{id: 'keyboard', action: {type: 'keyDown', value}}],
+      [{id: 'keyboard', action: {type: 'keyUp', value}}],
+    ]);
+
+    const commands = sendCommand.args.map(([method, params]) => {
+      const {type, key, text, unmodifiedText} = params as {
+        type: string;
+        key: string;
+        text?: string;
+        unmodifiedText?: string;
+      };
+      return {method, type, key, text, unmodifiedText};
+    });
+
+    assert.deepEqual(commands, [
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyDown',
+        key: value,
+        text: value,
+        unmodifiedText: value,
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyUp',
+        key: value,
+        text: value,
+        unmodifiedText: value,
+      },
+    ]);
+  });
+
+  it('omits oversized unmodifiedText and skips Input.insertText when Ctrl or Alt suppresses text', async () => {
+    inputState.getOrCreate('keyboard', SourceType.Key);
+    getOrCreateHiddenSandbox.resolves({
+      callFunction: sinon.stub().resolves({
+        type: 'success',
+        result: {type: 'boolean', value: false},
+      }),
+    });
+
+    await dispatcher.dispatchActions([
+      [{id: 'keyboard', action: {type: 'keyDown', value: '\uE009'}}],
+      [{id: 'keyboard', action: {type: 'keyDown', value: '🤷🏽‍♀️'}}],
+      [{id: 'keyboard', action: {type: 'keyUp', value: '🤷🏽‍♀️'}}],
+      [{id: 'keyboard', action: {type: 'keyUp', value: '\uE009'}}],
+    ]);
+
+    const commands = sendCommand.args.map(([method, params]) => {
+      const {type, key, text, unmodifiedText, modifiers} = params as {
+        type: string;
+        key: string;
+        text?: string;
+        unmodifiedText?: string;
+        modifiers?: number;
+      };
+      return {method, type, key, text, unmodifiedText, modifiers};
+    });
+
+    assert.deepEqual(commands, [
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'rawKeyDown',
+        key: 'Control',
+        text: '',
+        unmodifiedText: undefined,
+        modifiers: 2,
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'rawKeyDown',
+        key: '🤷🏽‍♀️',
+        text: '',
+        unmodifiedText: undefined,
+        modifiers: 2,
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyUp',
+        key: '🤷🏽‍♀️',
+        text: '',
+        unmodifiedText: undefined,
+        modifiers: 2,
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        type: 'keyUp',
+        key: 'Control',
+        text: undefined,
+        unmodifiedText: undefined,
+        modifiers: 0,
+      },
+    ]);
+  });
 });

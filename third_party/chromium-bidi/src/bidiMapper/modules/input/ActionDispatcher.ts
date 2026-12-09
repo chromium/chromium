@@ -55,6 +55,14 @@ const IS_MAC_DECL = (() => {
   return navigator.platform.toLowerCase().includes('mac');
 }).toString();
 
+// Blink's `WebKeyboardEvent::text` and `unmodified_text` are fixed-size
+// null-terminated UTF-16 buffers (`kTextLengthCap = 4`), so CDP
+// `Input.dispatchKeyEvent` rejects `text` or `unmodifiedText` with >= 4
+// UTF-16 code units (e.g. flag, skin-tone, or ZWJ emoji graphemes).
+// See `third_party/blink/public/common/input/web_keyboard_event.h` and
+// `content/browser/devtools/protocol/input_handler.cc`.
+const MAX_CDP_KEY_EVENT_TEXT_LENGTH = 3;
+
 /** Resolves on the next animation frame of a visible document. */
 const WAIT_FOR_ANIMATION_FRAME_DECL = (() => {
   return new Promise<void>((resolve) => {
@@ -979,34 +987,55 @@ export class ActionDispatcher {
         // Intentionally empty.
       }
     }
-    const promises = [
-      this.#context.cdpTarget.cdpClient.sendCommand('Input.dispatchKeyEvent', {
-        type: text ? 'keyDown' : 'rawKeyDown',
+    const insertText =
+      text !== undefined && text.length > MAX_CDP_KEY_EVENT_TEXT_LENGTH
+        ? text
+        : undefined;
+    const cdpText = insertText ? undefined : text;
+    const cdpUnmodifiedText =
+      unmodifiedText !== undefined &&
+      unmodifiedText.length > MAX_CDP_KEY_EVENT_TEXT_LENGTH
+        ? undefined
+        : unmodifiedText;
+    const keyDownPromise = this.#context.cdpTarget.cdpClient.sendCommand(
+      'Input.dispatchKeyEvent',
+      {
+        type: cdpText ? 'keyDown' : 'rawKeyDown',
         windowsVirtualKeyCode: KeyToKeyCode[key],
         key: eventKey,
         code,
-        text,
-        unmodifiedText,
+        text: cdpText,
+        unmodifiedText: cdpUnmodifiedText,
         autoRepeat: repeat,
         isSystemKey: source.alt || undefined,
         location: location < 3 ? location : undefined,
         isKeypad: location === 3,
         modifiers,
         commands: command ? [command] : undefined,
-      }),
-    ];
-    // Drag cancelling happens on escape.
-    if (key === 'Escape') {
-      if (
-        !source.alt &&
-        ((isMacOS && !source.ctrl && !source.meta) || !isMacOS)
-      ) {
-        promises.push(
-          this.#context.cdpTarget.cdpClient.sendCommand('Input.cancelDragging'),
-        );
+      },
+    );
+    if (insertText) {
+      await keyDownPromise;
+      await this.#context.cdpTarget.cdpClient.sendCommand('Input.insertText', {
+        text: insertText,
+      });
+    } else {
+      const promises: Promise<unknown>[] = [keyDownPromise];
+      // Drag cancelling happens on escape.
+      if (key === 'Escape') {
+        if (
+          !source.alt &&
+          ((isMacOS && !source.ctrl && !source.meta) || !isMacOS)
+        ) {
+          promises.push(
+            this.#context.cdpTarget.cdpClient.sendCommand(
+              'Input.cancelDragging',
+            ),
+          );
+        }
       }
+      await Promise.all(promises);
     }
-    await Promise.all(promises);
     // --- Platform-specific code ends here ---
   }
 
@@ -1047,6 +1076,15 @@ export class ActionDispatcher {
     const eventKey = getKeyEventKey(key, source, isGrapheme);
     const unmodifiedText = getKeyEventUnmodifiedText(key, source, isGrapheme);
     const text = getKeyEventText(code ?? '', source) ?? unmodifiedText;
+    const cdpText =
+      text !== undefined && text.length > MAX_CDP_KEY_EVENT_TEXT_LENGTH
+        ? undefined
+        : text;
+    const cdpUnmodifiedText =
+      unmodifiedText !== undefined &&
+      unmodifiedText.length > MAX_CDP_KEY_EVENT_TEXT_LENGTH
+        ? undefined
+        : unmodifiedText;
     return this.#context.cdpTarget.cdpClient.sendCommand(
       'Input.dispatchKeyEvent',
       {
@@ -1054,8 +1092,8 @@ export class ActionDispatcher {
         windowsVirtualKeyCode: KeyToKeyCode[key],
         key: eventKey,
         code,
-        text,
-        unmodifiedText,
+        text: cdpText,
+        unmodifiedText: cdpUnmodifiedText,
         location: location < 3 ? location : undefined,
         isSystemKey: source.alt || undefined,
         isKeypad: location === 3,

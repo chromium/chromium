@@ -42,6 +42,14 @@ describe('GraphemeTools', () => {
       it('"❤️", a grapheme containing several codepoints', () => {
         assert.isTrue(isSingleGrapheme('\u2764\ufe0f'));
       });
+
+      it('"🇺🇸", a regional indicator flag (4 UTF-16 code units)', () => {
+        assert.isTrue(isSingleGrapheme('🇺🇸'));
+      });
+
+      it('"🤷🏽‍♀️", a ZWJ emoji grapheme (7 UTF-16 code units)', () => {
+        assert.isTrue(isSingleGrapheme('🤷🏽‍♀️'));
+      });
     });
 
     describe('should return false for multiple graphemes', () => {
@@ -74,6 +82,10 @@ describe('GraphemeTools', () => {
         // Spec says it's a single grapheme in slovak locale. We support only `en` locale.
         assert.isFalse(isSingleGrapheme('\ud83d\ude04\ud83d\ude0d'));
       });
+
+      it('"🇺🇸🇬🇧", 2 flag graphemes', () => {
+        assert.isFalse(isSingleGrapheme('🇺🇸🇬🇧'));
+      });
     });
   });
 
@@ -93,6 +105,10 @@ describe('GraphemeTools', () => {
 
       it('"❤️", a grapheme containing several codepoints', () => {
         assert.isTrue(isSingleComplexGrapheme('\u2764\ufe0f'));
+      });
+
+      it('"🤷🏽‍♀️", a ZWJ emoji grapheme', () => {
+        assert.isTrue(isSingleComplexGrapheme('🤷🏽‍♀️'));
       });
     });
 
