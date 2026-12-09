@@ -239,6 +239,9 @@ def main(argv):
         kotlinc_cmd += [
             f'-Xfriend-paths={",".join(args.friend_paths)}',
         ]
+    if not args.chromium_code:
+        # Suppress warnings for third-party Kotlin code (chromium_code = false).
+        kotlinc_cmd += ['-nowarn']
 
     if args.generated_dir:
         # Delete any stale files in the generated directory. The purpose of
