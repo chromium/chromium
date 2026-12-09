@@ -8191,6 +8191,7 @@ public class TabListMediatorUnitTest {
         mModelList.add(0, new ListItem(UiType.PRICE_MESSAGE, createMessageCardModel()));
         assertEquals(3, mModelList.size());
         clearInvocations(mTabListDataProvider);
+        verify(mTab1, never()).removeObserver(mTabObserverCaptor.getValue());
 
         mMediator.resetWithListOfTabs(
                 /* tabs= */ null, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
@@ -8198,6 +8199,9 @@ public class TabListMediatorUnitTest {
         assertFalse(mMediator.isTrackingTabs());
         verify(mTabListDataProvider).stop();
         verify(mTabListDataProvider, never()).requestDataReset();
+        verify(mTab1).removeObserver(mTabObserverCaptor.getValue());
+        verify(mTabModel, never()).removeObserver(any());
+        verify(mTabModel, never()).removeTabGroupObserver(any());
         // Only the non-tab item remains.
         assertEquals(1, mModelList.size());
         assertEquals(MESSAGE, mModelList.get(0).model.get(CARD_TYPE));
@@ -10054,12 +10058,16 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
 
-        // Switching to the incognito model and resetting rebuilds from the new model.
+        // Switching to the incognito model and resetting rebuilds from the new model. The switch
+        // alone keeps the old tabs' observers; the host's reset removes them.
+        verify(tab3).addObserver(mTabObserverCaptor.capture());
         stubTabModelWithTabs(mIncognitoTabModel, new ArrayList<>(List.of(incognitoTab)));
         when(mIncognitoTabModel.index()).thenReturn(0);
         mCurrentTabModelSupplier.set(mIncognitoTabModel);
+        verify(tab3, never()).removeObserver(any());
         mMediator.resetWithListOfTabs(
                 Collections.emptyList(), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        verify(tab3).removeObserver(mTabObserverCaptor.getValue());
         assertEquals(1, mModelList.size());
         assertEquals(TAB4_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
 

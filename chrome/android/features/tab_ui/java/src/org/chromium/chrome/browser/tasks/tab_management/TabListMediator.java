@@ -365,6 +365,7 @@ public class TabListMediator implements TabListNotificationHandler {
     private static @Nullable TabGroupCreationDialogManager sTabGroupCreationDialogManagerForTesting;
     private final SparseIntArray mTabClosedFrom = new SparseIntArray();
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private final Callback<@Nullable TabModel> mOnTabModelChanged =
             new ValueChangedCallback<>(this::onTabModelChanged);
     private final TabOverflowMenuCoordinator.OnItemClickedCallback<Token>
@@ -1166,11 +1167,11 @@ public class TabListMediator implements TabListNotificationHandler {
         mOriginalProfile = originalProfile;
         mTabListFaviconProvider.initWithNative(originalProfile);
 
-        mCurrentTabModelSupplier.addSyncObserverAndCallIfNonNull(mOnTabModelChanged);
-
         TabListDataProvider dataProvider = mTabListConfig.dataProvider;
         if (dataProvider != null) {
             dataProvider.addObserver(mTabListDataObserver);
+        } else {
+            mCurrentTabModelSupplier.addSyncObserverAndCallIfNonNull(mOnTabModelChanged);
         }
 
         mTabGroupSyncService = TabGroupSyncServiceFactory.getForProfile(originalProfile);
@@ -1327,11 +1328,7 @@ public class TabListMediator implements TabListNotificationHandler {
             @Nullable List<Tab> tabs, @Nullable List<String> tabGroupSyncIds, boolean quickMode) {
         TabListDataProvider dataProvider = mTabListConfig.dataProvider;
         mTrackingTabs = tabs != null;
-        TabModel tabModel = mCurrentTabModelSupplier.get();
-        if (tabs == null) {
-            removeTabObservers();
-            removeTabModelObservers(tabModel);
-        }
+        if (tabs == null) removeTabObservers();
 
         if (dataProvider != null) {
             assert tabGroupSyncIds == null
@@ -1342,12 +1339,15 @@ public class TabListMediator implements TabListNotificationHandler {
                 clearProviderTabCards();
                 return;
             }
-            assert tabModel != null;
+            assert mCurrentTabModelSupplier.get() != null;
             recordPriceAnnotationsEnabledMetrics();
             mPendingQuickMode = quickMode;
             dataProvider.requestDataReset();
             return;
         }
+
+        TabModel tabModel = mCurrentTabModelSupplier.get();
+        if (tabs == null) removeTabModelObservers(tabModel);
 
         mInBatchReset = true;
         mTrackPricesOnTabsEnabledForBatch = null;
@@ -1465,9 +1465,10 @@ public class TabListMediator implements TabListNotificationHandler {
         if (dataProvider != null) {
             mPendingQuickMode = false;
             dataProvider.stop();
+        } else {
+            removeTabModelObservers(mCurrentTabModelSupplier.get());
         }
         removeTabObservers();
-        removeTabModelObservers(mCurrentTabModelSupplier.get());
         mTrackingTabs = false;
     }
 
@@ -1735,12 +1736,13 @@ public class TabListMediator implements TabListNotificationHandler {
             mModelList.removeObserver(mListObserver);
         }
         removeTabObservers();
-        removeTabModelObservers(mCurrentTabModelSupplier.get());
         TabListDataProvider dataProvider = mTabListConfig.dataProvider;
         if (dataProvider != null) {
             dataProvider.removeObserver(mTabListDataObserver);
+        } else {
+            removeTabModelObservers(mCurrentTabModelSupplier.get());
+            mCurrentTabModelSupplier.removeObserver(mOnTabModelChanged);
         }
-        mCurrentTabModelSupplier.removeObserver(mOnTabModelChanged);
 
         if (mComponentCallbacks != null) {
             mActivity.unregisterComponentCallbacks(mComponentCallbacks);
@@ -2185,6 +2187,7 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param headerIndex The index of the group header card.
      * @return The number of child tabs added to the list.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     int insertChildTabs(TabGroupId tabGroupId, int headerIndex) {
         TabModel tabModel = getCurrentTabModelChecked();
         List<Tab> children = tabModel.getTabsInGroup(tabGroupId);
@@ -2794,6 +2797,7 @@ public class TabListMediator implements TabListNotificationHandler {
         return getTabById(mModelList.get(index).model.get(TabProperties.TAB_ID));
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private void onTabModelChanged(@Nullable TabModel newTabModel, @Nullable TabModel oldTabModel) {
         removeTabObservers();
         removeTabModelObservers(oldTabModel);
