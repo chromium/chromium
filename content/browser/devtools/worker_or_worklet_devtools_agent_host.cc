@@ -6,7 +6,6 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/safety_checks.h"
 #include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/worker_devtools_manager.h"
@@ -131,11 +130,6 @@ void WorkerOrWorkletDevToolsAgentHost::ChildWorkerCreated(
 }
 
 void WorkerOrWorkletDevToolsAgentHost::Disconnected() {
-  // This function is known to be heap allocation heavy and performance
-  // critical. Extra memory safety checks can introduce regression
-  // (https://crbug.com/414710225) and these are disabled here.
-  base::ScopedSafetyChecksExclusion scoped_unsafe;
-
   auto retain_this = ForceDetachAllSessionsImpl();
   // The worker is gone, so the conditions that outlived its sessions have no
   // more requests to apply to.
