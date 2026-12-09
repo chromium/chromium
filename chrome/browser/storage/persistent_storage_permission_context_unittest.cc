@@ -169,6 +169,47 @@ TEST_F(PersistentStoragePermissionContextTest,
   EXPECT_EQ(PermissionDecision::kAllow, permission_context.last_set_decision());
 }
 
+// Tests that a grant in the regular profile does not apply in incognito, where
+// navigator.storage.persisted() would let a site link the two profiles, and
+// that a block still does.
+TEST_F(PersistentStoragePermissionContextTest, IncognitoInheritsOnlyBlock) {
+  GURL url("https://www.example.com");
+  GURL blocked_url("https://blocked.example.com");
+  HostContentSettingsMap* map =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+  map->SetContentSettingDefaultScope(url, GURL(),
+                                     ContentSettingsType::PERSISTENT_STORAGE,
+                                     CONTENT_SETTING_ALLOW);
+  map->SetContentSettingDefaultScope(blocked_url, GURL(),
+                                     ContentSettingsType::PERSISTENT_STORAGE,
+                                     CONTENT_SETTING_BLOCK);
+
+  TestPersistentPermissionContext permission_context(profile());
+  ASSERT_EQ(CONTENT_SETTING_ALLOW,
+            permission_context.GetContentSettingFromMap(url, url));
+  ASSERT_EQ(CONTENT_SETTING_BLOCK, permission_context.GetContentSettingFromMap(
+                                       blocked_url, blocked_url));
+
+  TestPersistentPermissionContext otr_permission_context(
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            otr_permission_context.GetContentSettingFromMap(url, url));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK,
+            otr_permission_context.GetContentSettingFromMap(blocked_url,
+                                                            blocked_url));
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      otr_permission_context
+          .GetPermissionStatus(
+              content::PermissionDescriptorUtil::
+                  CreatePermissionDescriptorForPermissionType(
+                      permissions::PermissionUtil::
+                          ContentSettingsTypeToPermissionType(
+                              otr_permission_context.content_settings_type())),
+              /*render_frame_host=*/nullptr, url, url)
+          .status);
+}
+
 TEST_F(PersistentStoragePermissionContextTest, NoBookmark) {
   TestPersistentPermissionContext permission_context(profile());
   GURL url("https://www.google.com");
