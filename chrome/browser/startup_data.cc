@@ -34,6 +34,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/path_service.h"
@@ -59,7 +60,9 @@
 #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/policy/core/common/cloud/user_cloud_policy_store.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/json_pref_store.h"
 #include "components/prefs/pref_service.h"
+#include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/network_service_instance.h"
@@ -169,14 +172,54 @@ void StartupData::RecordCoreSystemProfile() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
+namespace {
+
+BASE_FEATURE(kPreloadStartupProfilePrefs, base::FEATURE_DISABLED_BY_DEFAULT);
+
+base::FilePath ResolveStartupProfilePath(const PrefService& local_state) {
+  base::FilePath user_data_dir;
+  CHECK(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir));
+  return user_data_dir.Append(StartupData::GetProfileBaseNameForStartup(
+      local_state, *base::CommandLine::ForCurrentProcess(), user_data_dir));
+}
+
+}  // namespace
+
+// static
+void StartupData::StartPreloadingProfilePrefs() {
+  if (!base::FeatureList::IsEnabled(kPreloadStartupProfilePrefs)) {
+    return;
+  }
+
+  PrefService* local_state =
+      ChromeFeatureListCreator::GetInstance()->local_state();
+  CHECK(local_state);
+  base::FilePath profile_path = ResolveStartupProfilePath(*local_state);
+
+  // Queue Managed Mode Settings first to match the order
+  // CreateProfilePrefService() reads them (FamilyLinkSettingsService::Init()
+  // before chrome_prefs::CreateProfilePrefs()).
+  JsonPrefStore::PreloadPrefs({
+      profile_path.Append(supervised_user::kSupervisedUserSettingsFilename),
+      profile_path.Append(chrome::kPreferencesFilename),
+  });
+
+  // Also warm the OS page cache for user cloud policy files, which
+  // UserCloudPolicyManager::Create() loads synchronously before
+  // CreateProfilePrefService() on managed profiles.
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
+       base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+      base::BindOnce(&policy::UserCloudPolicyStore::PreReadPolicyFiles,
+                     profile_path));
+}
+
 void StartupData::InitProfileKey() {
   // Local State is already loaded here, even in reduced mode.
   PrefService* local_state = chrome_feature_list_creator()->local_state();
   CHECK(local_state);
-  base::FilePath user_data_dir;
-  base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir);
-  profile_path_ = user_data_dir.Append(GetProfileBaseNameForStartup(
-      *local_state, *base::CommandLine::ForCurrentProcess(), user_data_dir));
+  profile_path_ = ResolveStartupProfilePath(*local_state);
   key_ = std::make_unique<ProfileKey>(profile_path_);
   // Record the profile that Chrome starts with, for Java code that runs before
   // native next time. This also covers reduced mode, which never sets the last
@@ -343,6 +386,7 @@ void StartupData::CreateServicesInternal() {
       std::move(pref_validation_delegate), io_task_runner, key_.get(), path,
       false /* async_prefs*/, g_browser_process->os_crypt_async(),
       g_browser_process->device_parental_controls());
+  JsonPrefStore::ClearPreloadedPrefs();
 }
 
 void StartupData::SetProfilePathForTesting(const base::FilePath& profile_path) {

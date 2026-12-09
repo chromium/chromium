@@ -65,6 +65,12 @@ class StartupData {
   void RecordCoreSystemProfile();
 
 #if BUILDFLAG(IS_ANDROID)
+  // Starts reading and parsing the startup profile's preference files on a
+  // background thread so `CreateProfilePrefService()` can adopt the parsed
+  // results without blocking on disk I/O or JSON parsing. Guarded by the
+  // `PreloadStartupProfilePrefs` feature.
+  static void StartPreloadingProfilePrefs();
+
   // Early initialization of the profile key for reduced mode startup.
   void InitProfileKey();
 

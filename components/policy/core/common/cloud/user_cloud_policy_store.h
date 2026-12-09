@@ -216,6 +216,10 @@ class POLICY_EXPORT UserCloudPolicyStore : public DesktopCloudPolicyStore {
       const base::FilePath& profile_path,
       scoped_refptr<base::SequencedTaskRunner> background_task_runner);
 
+  // Warms the OS page cache for the user policy and signing key files under
+  // `profile_path`. Must be called on a thread that allows blocking I/O.
+  static void PreReadPolicyFiles(const base::FilePath& profile_path);
+
   // The account id from signin for validation of the policy.
   const AccountId& signin_account_id() const { return account_id_; }
 

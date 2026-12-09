@@ -27,8 +27,10 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/execution_fence.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -1130,6 +1132,11 @@ class JsonPrefStoreApiTest : public testing::Test {
 
   void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
 
+  void TearDown() override {
+    JsonPrefStore::ClearPreloadedPrefs();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
   base::FilePath GetTestFile() {
     return temp_dir_.GetPath().AppendASCII("test_api.json");
   }
@@ -1369,4 +1376,148 @@ TEST(JsonPrefStoreBootstrapTest, RestoresMissingFileWithoutFeatureList) {
   EXPECT_FALSE(PathExists(candidate));
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+// Verifies that ReadPrefs() adopts a preloaded result once without re-reading
+// from disk, and that a subsequent store reads fresh data from disk.
+TEST_F(JsonPrefStoreApiTest, PreloadPrefsUsedByReadPrefs) {
+  base::FilePath path = GetTestFile();
+  ASSERT_TRUE(base::WriteFile(path, kReadJson));
+
+  JsonPrefStore::PreloadPrefs({path});
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  // Overwrite the file on disk after preloading to prove ReadPrefs() consumes
+  // the preloaded result instead of re-reading disk.
+  ASSERT_TRUE(base::WriteFile(path, "{\"homepage\": \"http://example.com\"}"));
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+  EXPECT_TRUE(pref_store->IsInitializationComplete());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  ASSERT_TRUE(value->is_string());
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+
+  // The preloaded entry is consumed once, so a second store reads from disk.
+  auto second_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE,
+            second_store->ReadPrefs());
+  ASSERT_TRUE(second_store->GetValue(kHomePage, &value));
+  ASSERT_TRUE(value->is_string());
+  EXPECT_EQ("http://example.com", value->GetString());
+}
+
+// Verifies that preloading a path whose parent directory does not exist yet
+// does not cache a failure, so ReadPrefs() still initializes cleanly once the
+// directory is created.
+TEST_F(JsonPrefStoreApiTest, PreloadPrefsMissingDirectoryFallsBack) {
+  base::FilePath missing_dir = temp_dir_.GetPath().AppendASCII("new_profile");
+  base::FilePath path = missing_dir.AppendASCII("Preferences");
+
+  JsonPrefStore::PreloadPrefs({path});
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  // Simulate profile directory creation before ReadPrefs() runs.
+  ASSERT_TRUE(base::CreateDirectory(missing_dir));
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NO_FILE,
+            pref_store->ReadPrefs());
+  EXPECT_TRUE(pref_store->IsInitializationComplete());
+}
+
+// Verifies that ClearPreloadedPrefs() discards cached entries so ReadPrefs()
+// reads the latest contents from disk.
+TEST_F(JsonPrefStoreApiTest, ClearPreloadedPrefsDropsEntries) {
+  base::FilePath path = GetTestFile();
+  ASSERT_TRUE(base::WriteFile(path, kReadJson));
+
+  JsonPrefStore::PreloadPrefs({path});
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  JsonPrefStore::ClearPreloadedPrefs();
+
+  ASSERT_TRUE(base::WriteFile(path, "{\"homepage\": \"http://example.com\"}"));
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  ASSERT_TRUE(value->is_string());
+  EXPECT_EQ("http://example.com", value->GetString());
+}
+
+// Verifies that duplicate paths in PreloadPrefs() are ignored and do not
+// overwrite an already-cached preload entry.
+TEST_F(JsonPrefStoreApiTest, PreloadPrefsDeduplicatesPaths) {
+  base::FilePath path = GetTestFile();
+  ASSERT_TRUE(base::WriteFile(path, kReadJson));
+
+  JsonPrefStore::PreloadPrefs({path, path});
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  // Overwrite disk after the first preload, then call PreloadPrefs() again for
+  // the same path. The existing cached entry must be preserved rather than
+  // overwritten by a second read.
+  ASSERT_TRUE(base::WriteFile(path, "{\"homepage\": \"http://example.com\"}"));
+  JsonPrefStore::PreloadPrefs({path});
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+  EXPECT_TRUE(pref_store->IsInitializationComplete());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  ASSERT_TRUE(value->is_string());
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+}
+
+// Verifies that ReadPrefs() cancels an unstarted preload blocked behind a
+// ScopedThreadPoolExecutionFence and falls back to disk instead of deadlocking.
+TEST_F(JsonPrefStoreApiTest, PreloadPrefsUnderExecutionFenceFallsBack) {
+  base::FilePath path = GetTestFile();
+  ASSERT_TRUE(base::WriteFile(path, kReadJson));
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    JsonPrefStore::PreloadPrefs({path});
+
+    // Overwrite on disk while the preload task is blocked behind the fence.
+    // ReadPrefs() must cancel the unstarted preload and fall back to reading
+    // from disk instead of deadlocking.
+    ASSERT_TRUE(
+        base::WriteFile(path, "{\"homepage\": \"http://example.com\"}"));
+
+    auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+    EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE,
+              pref_store->ReadPrefs());
+    EXPECT_TRUE(pref_store->IsInitializationComplete());
+
+    const base::Value* value = nullptr;
+    ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+    ASSERT_TRUE(value->is_string());
+    EXPECT_EQ("http://example.com", value->GetString());
+  }
+}
+
+// Verifies that calling ReadPrefs() concurrently with an in-flight preload
+// task completes cleanly and returns the expected pref value.
+TEST_F(JsonPrefStoreApiTest, PreloadPrefsConcurrentRead) {
+  base::FilePath path = GetTestFile();
+  ASSERT_TRUE(base::WriteFile(path, kReadJson));
+
+  // Exercise the concurrent worker/consumer CAS and WaitableEvent handoff
+  // without an intervening FlushForTesting().
+  JsonPrefStore::PreloadPrefs({path});
+
+  auto pref_store = base::MakeRefCounted<JsonPrefStore>(path);
+  EXPECT_EQ(PersistentPrefStore::PREF_READ_ERROR_NONE, pref_store->ReadPrefs());
+  EXPECT_TRUE(pref_store->IsInitializationComplete());
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(pref_store->GetValue(kHomePage, &value));
+  ASSERT_TRUE(value->is_string());
+  EXPECT_EQ("http://www.cnn.com", value->GetString());
+}
 }  // namespace base

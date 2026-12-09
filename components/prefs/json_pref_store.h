@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <string_view>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
@@ -56,6 +57,20 @@ class COMPONENTS_PREFS_EXPORT JsonPrefStore final
   // to disk.
   using OnWriteCallbackPair =
       std::pair<base::OnceClosure, base::OnceCallback<void(bool success)>>;
+
+  // Schedules background reads and JSON parses for `paths` so subsequent
+  // synchronous `ReadPrefs()` calls for matching paths can adopt the parsed
+  // results without blocking on disk I/O or JSON parsing. Missing, unreadable,
+  // or non-dict files are ignored so `ReadPrefs()` falls back to
+  // `ReadPrefsFromDisk()`. Must be called on the same sequence as
+  // `ThreadPoolInstance::Start()`. Matching `ReadPrefs()` calls wait on a
+  // `base::WaitableEvent` and therefore require base sync primitives to be
+  // allowed on the calling thread. Unconsumed entries remain in memory for the
+  // lifetime of the process unless `ClearPreloadedPrefs()` is called.
+  static void PreloadPrefs(std::vector<base::FilePath> paths);
+
+  // Drops any unconsumed preloaded results queued by `PreloadPrefs()`.
+  static void ClearPreloadedPrefs();
 
   // |pref_filename| is the path to the file to read prefs from. It is incorrect
   // to create multiple JsonPrefStore with the same |pref_filename|.

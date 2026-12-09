@@ -14,15 +14,22 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.FeatureList;
+import org.chromium.base.PathUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.BrowserStartupController;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Tests for {@link LocalStatePrefs}. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -43,6 +50,51 @@ public class LocalStatePrefsTest {
     @SmallTest
     public void testPref() {
         verifyPrefAcrossStartup(/* expectEarlyFeatureList= */ true);
+    }
+
+    @Test
+    @SmallTest
+    @CommandLineFlags.Add({
+        "variations-server-url=http://127.0.0.1:4/seed",
+        "enable-features=PreloadStartupProfilePrefs"
+    })
+    public void testPreloadStartupProfilePrefs() throws Exception {
+        // Defer FeatureList init until startOnBlankPage() so Default/Preferences can be populated
+        // before EnsureFeatureListInitialized() triggers
+        // StartupData::StartPreloadingProfilePrefs().
+        File profileDir = new File(PathUtils.getDataDirectory(), "Default");
+        Assert.assertTrue(profileDir.isDirectory() || profileDir.mkdirs());
+        File prefsFile = new File(profileDir, "Preferences");
+        try (FileOutputStream out = new FileOutputStream(prefsFile)) {
+            out.write(
+                    "{\"homepage\":\"https://preloaded.example/\",\"homepage_is_newtabpage\":false}"
+                            .getBytes(StandardCharsets.UTF_8));
+        }
+
+        try {
+            verifyPrefAcrossStartup(/* expectEarlyFeatureList= */ false);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        PrefService profilePrefs =
+                                UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                        assertWithMessage("Expected preloaded homepage pref to be loaded")
+                                .that(profilePrefs.getString(Pref.HOME_PAGE))
+                                .isEqualTo("https://preloaded.example/");
+                        assertWithMessage("Expected preloaded homepage_is_newtabpage to be false")
+                                .that(profilePrefs.getBoolean(Pref.HOME_PAGE_IS_NEW_TAB_PAGE))
+                                .isFalse();
+                    });
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        if (BrowserStartupController.getInstance().isFullBrowserStarted()) {
+                            PrefService profilePrefs =
+                                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                            profilePrefs.clearPref(Pref.HOME_PAGE);
+                            profilePrefs.clearPref(Pref.HOME_PAGE_IS_NEW_TAB_PAGE);
+                        }
+                    });
+        }
     }
 
     @Test

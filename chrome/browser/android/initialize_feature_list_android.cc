@@ -10,6 +10,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/threading/platform_thread.h"
 #include "chrome/browser/metrics/chrome_feature_list_creator.h"
+#include "chrome/browser/startup_data.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/profiler/chrome_thread_group_profiler_client.h"
 #include "content/public/browser/startup_helper.h"
@@ -97,6 +98,8 @@ void EnsureFeatureListInitialized() {
       "");
 
   did_init_feature_list = true;
+
+  StartupData::StartPreloadingProfilePrefs();
 }
 
 }  // namespace variations::android

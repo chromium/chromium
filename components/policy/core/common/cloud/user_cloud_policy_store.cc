@@ -568,6 +568,18 @@ UserCloudPolicyStore::CreateForExtensionInstall(
       background_task_runner));
 }
 
+// static
+void UserCloudPolicyStore::PreReadPolicyFiles(
+    const base::FilePath& profile_path) {
+  base::FilePath policy_dir = profile_path.Append(kPolicyDir);
+  // Pass sequential=false so POSIX issues POSIX_FADV_WILLNEED (which populates
+  // the page cache across close()) instead of POSIX_FADV_SEQUENTIAL.
+  base::PreReadFile(policy_dir.Append(kPolicyCacheFile),
+                    /*is_executable=*/false, /*sequential=*/false);
+  base::PreReadFile(policy_dir.Append(kKeyCacheFile), /*is_executable=*/false,
+                    /*sequential=*/false);
+}
+
 void UserCloudPolicyStore::Validate(
     std::unique_ptr<em::PolicyFetchResponse> policy,
     std::unique_ptr<em::PolicySigningKey> cached_key,

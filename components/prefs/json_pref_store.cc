@@ -7,10 +7,13 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <atomic>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -24,12 +27,18 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/metrics/histogram.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/time/default_clock.h"
+#include "base/trace_event/trace_event.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_filter.h"
@@ -174,7 +183,208 @@ std::optional<std::string> DoSerialize(base::ValueView value,
   return output;
 }
 
+// Strictly read-only preload helper. Returns nullptr on missing, unreadable,
+// or non-dict files so `ReadPrefs()` falls back to `ReadPrefsFromDisk()` for
+// recovery (`RestoreMissingFileIfNeeded`), `.bad` backup, error reporting, and
+// restore histograms.
+std::unique_ptr<JsonPrefStore::ReadResult> TryPreloadPrefsFromDisk(
+    const base::FilePath& path) {
+  int error_code;
+  std::string error_msg;
+  JSONFileValueDeserializer deserializer(path);
+  std::unique_ptr<base::Value> value =
+      deserializer.Deserialize(&error_code, &error_msg);
+  if (!value || !value->is_dict()) {
+    return nullptr;
+  }
+  auto read_result = std::make_unique<JsonPrefStore::ReadResult>();
+  read_result->value = std::move(value);
+  read_result->error = PersistentPrefStore::PREF_READ_ERROR_NONE;
+  read_result->no_dir = false;
+  read_result->num_bytes_read = deserializer.get_last_read_size();
+  return read_result;
+}
+
+// Tracks one in-flight or completed background preload for a single pref file.
+// Ref-counted so the worker task and a consumer (or `ClearPreloadedPrefs()`)
+// can drop their references in either order without use-after-free.
+struct PreloadedEntry : public base::RefCountedThreadSafe<PreloadedEntry> {
+  // State transitions (single-shot CAS from kPending):
+  //   kPending -> kRunning   : worker began reading the file.
+  //   kPending -> kCancelled : consumer, ClearPreloadedPrefs(), or task drop
+  //                            claimed/aborted the entry before it started.
+  // Distinguishing kPending from kRunning prevents a deadlock when ReadPrefs()
+  // runs while a ScopedThreadPoolExecutionFence blocks queued tasks from
+  // starting (e.g. BrowserMainRunnerImpl during Android startup): a kPending
+  // entry is cancelled and skipped instead of blocking on `done.Wait()`.
+  enum class State { kPending, kRunning, kCancelled };
+
+  // Transitions `kPending -> kRunning`, reads and parses `path`, and signals
+  // `done`. No-op if the entry was already cancelled.
+  void TryPreload(const base::FilePath& path) {
+    State expected = State::kPending;
+    if (!state.compare_exchange_strong(expected, State::kRunning,
+                                       std::memory_order_acq_rel)) {
+      return;
+    }
+    result = TryPreloadPrefsFromDisk(path);
+    done.Signal();
+  }
+
+  void TryCancel() {
+    State expected = State::kPending;
+    state.compare_exchange_strong(expected, State::kCancelled,
+                                  std::memory_order_acq_rel);
+  }
+
+  // Cancels the entry if the worker has not started it yet; otherwise waits for
+  // the in-flight worker to finish writing `result`. Returns true iff the
+  // worker ran (so `result` may be populated).
+  bool WaitIfRunning() {
+    State expected = State::kPending;
+    if (state.compare_exchange_strong(expected, State::kCancelled,
+                                      std::memory_order_acq_rel) ||
+        expected != State::kRunning) {
+      return false;
+    }
+    TRACE_EVENT0("startup", "JsonPrefStore::WaitForPreload");
+    done.Wait();
+    return true;
+  }
+
+  std::atomic<State> state{State::kPending};
+  base::WaitableEvent done;
+  // Written by the worker before `done.Signal()`; read by the single consumer
+  // after `done.Wait()`.
+  std::unique_ptr<JsonPrefStore::ReadResult> result;
+
+ private:
+  friend class base::RefCountedThreadSafe<PreloadedEntry>;
+  ~PreloadedEntry() = default;
+};
+
+// Move-only item owned by the background preload task. Its destructor cancels
+// and signals `entry` so that if PostTask() fails or the ThreadPool drops the
+// CONTINUE_ON_SHUTDOWN task before running it, no waiter can hang on `done`.
+struct PreloadWorkItem {
+  PreloadWorkItem(base::FilePath path, scoped_refptr<PreloadedEntry> entry)
+      : path(std::move(path)), entry(std::move(entry)) {}
+  PreloadWorkItem(PreloadWorkItem&&) = default;
+  PreloadWorkItem& operator=(PreloadWorkItem&&) = delete;
+  ~PreloadWorkItem() {
+    if (entry) {
+      entry->TryCancel();
+      entry->done.Signal();
+    }
+  }
+
+  void Run() {
+    entry->TryPreload(path);
+    // Clear `entry` so `~PreloadWorkItem()` does not signal a second time.
+    entry.reset();
+  }
+
+  base::FilePath path;
+  scoped_refptr<PreloadedEntry> entry;
+};
+
+// Process-wide map of preloaded pref files keyed by path. Entries are removed
+// on first consumption by `ReadPrefs()` or by `ClearPreloadedPrefs()`. Any
+// entry that is never consumed (and not cleared) is intentionally leaked for
+// the lifetime of the process.
+struct PreloadCache {
+  base::Lock lock;
+  std::map<base::FilePath, scoped_refptr<PreloadedEntry>> entries
+      GUARDED_BY(lock);
+};
+
+PreloadCache& GetPreloadCache() {
+  static base::NoDestructor<PreloadCache> cache;
+  return *cache;
+}
+
+// Pops any preloaded entry for `path` and waits for it if already running.
+// Returns nullptr on cache miss, cancellation, or read failure.
+std::unique_ptr<JsonPrefStore::ReadResult> TakePreloadedReadResult(
+    const base::FilePath& path) {
+  scoped_refptr<PreloadedEntry> entry;
+  {
+    PreloadCache& cache = GetPreloadCache();
+    base::AutoLock auto_lock(cache.lock);
+    auto it = cache.entries.find(path);
+    if (it == cache.entries.end()) {
+      return nullptr;
+    }
+    // Remove under lock so at most one consumer can take ownership of `result`,
+    // then release the lock before potentially waiting on `done`.
+    entry = std::move(it->second);
+    cache.entries.erase(it);
+  }
+  if (!entry->WaitIfRunning()) {
+    return nullptr;
+  }
+  return std::move(entry->result);
+}
+
 }  // namespace
+
+// static
+void JsonPrefStore::PreloadPrefs(std::vector<base::FilePath> paths) {
+  base::ThreadPoolInstance* thread_pool = base::ThreadPoolInstance::Get();
+  if (!thread_pool || !thread_pool->WasStarted() || paths.empty()) {
+    return;
+  }
+
+  std::vector<PreloadWorkItem> items;
+  items.reserve(paths.size());
+  {
+    PreloadCache& cache = GetPreloadCache();
+    base::AutoLock auto_lock(cache.lock);
+    for (base::FilePath& path : paths) {
+      // Skip paths already queued so duplicate calls do not perform redundant
+      // disk reads or overwrite an existing entry.
+      if (cache.entries.contains(path)) {
+        continue;
+      }
+      auto entry = base::MakeRefCounted<PreloadedEntry>();
+      cache.entries.emplace(path, entry);
+      items.emplace_back(std::move(path), std::move(entry));
+    }
+  }
+  if (items.empty()) {
+    return;
+  }
+
+  // USER_BLOCKING so the preload finishes before startup reaches ReadPrefs();
+  // CONTINUE_ON_SHUTDOWN so an unconsumed preload never delays shutdown.
+  if (!base::ThreadPool::PostTask(
+          FROM_HERE,
+          {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
+           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+          base::BindOnce(
+              [](std::vector<PreloadWorkItem> work) {
+                TRACE_EVENT0("startup", "JsonPrefStore::PreloadPrefs");
+                for (PreloadWorkItem& item : work) {
+                  item.Run();
+                }
+              },
+              std::move(items)))) {
+    // ThreadPool may leak rejected closures without running `~PreloadWorkItem`,
+    // so entries stay `kPending` until `ClearPreloadedPrefs()` (or a concurrent
+    // `WaitIfRunning()`) cancels them without blocking on `done`.
+    ClearPreloadedPrefs();
+  }
+}
+
+// static
+void JsonPrefStore::ClearPreloadedPrefs() {
+  PreloadCache& cache = GetPreloadCache();
+  base::AutoLock auto_lock(cache.lock);
+  for (const auto& [path, entry] : cache.entries) {
+    entry->TryCancel();
+  }
+  cache.entries.clear();
+}
 
 JsonPrefStore::JsonPrefStore(
     const base::FilePath& pref_filename,
@@ -308,7 +518,11 @@ PersistentPrefStore::PrefReadError JsonPrefStore::GetReadError() const {
 PersistentPrefStore::PrefReadError JsonPrefStore::ReadPrefs() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  OnFileRead(ReadPrefsFromDisk(path_, ShouldRestoreMissingFile()));
+  std::unique_ptr<ReadResult> read_result = TakePreloadedReadResult(path_);
+  if (!read_result) {
+    read_result = ReadPrefsFromDisk(path_, ShouldRestoreMissingFile());
+  }
+  OnFileRead(std::move(read_result));
   return filtering_in_progress_ ? PREF_READ_ERROR_ASYNCHRONOUS_TASK_INCOMPLETE
                                 : read_error_;
 }

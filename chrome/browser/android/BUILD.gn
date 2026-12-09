@@ -731,6 +731,7 @@ if (is_android) {
       "//chrome/app:command_ids",
       "//chrome/app:generated_resources",
       "//chrome/browser:global_features",
+      "//chrome/browser:startup_data",
       "//chrome/browser/accessibility/settings",
       "//chrome/browser/actor",
       "//chrome/browser/android/content:jni_headers",
