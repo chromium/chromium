@@ -629,6 +629,51 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
           grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
 }
 
+// Tests reloading a supervised user interstitial and requesting local and
+// remote approvals without a UIKit touch (matching assistive technologies and
+// external keyboards where `is_user_interacting()` is false).
+- (void)testSupervisedUserInterstitialRequestsApprovalWithoutTouch {
+  [self signInSupervisedUser];
+  [FamilyLinkSettingsAppInterface setFakePermissionCreator];
+  [FamilyLinkSettingsAppInterface
+      setWebFilterType:supervised_user::WebFilterType::kCertainSites];
+
+  GURL blockedURL = self.testServer->GetURL(kHost, kEchoPath);
+  [ChromeEarlGrey loadURL:blockedURL];
+  [self checkInterstitialIsShown];
+
+  // Clear the initial interstitial DOM so the subsequent check confirms the
+  // reloaded error page committed and injected its HTML.
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:@"document.body.textContent = '';"];
+  [ChromeEarlGrey reload];
+  [self checkInterstitialIsShown];
+  [self checkElementDisplayStyleVisibility:@"local-approvals-button"
+                                 isVisible:YES];
+
+  // Trigger "Ask in person" via JavaScript without touching the web view before
+  // requesting remote approval (whose status callback calls
+  // `ExecuteUserJavaScript()` and marks the web controller as touched).
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:
+          @"document.getElementById('local-approvals-button').click();"];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
+
+  // Dismiss the bottom sheet via keyboard so no touch is sent to the web view.
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"escape" flags:0];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:
+          grey_accessibilityID(kParentAccessViewAccessibilityIdentifier)];
+
+  // Trigger "Ask in a message" via JavaScript without touching the web view.
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:
+          @"document.getElementById('remote-approvals-button').click();"];
+  [self checkInterstitialIsShownInWaitingScreen];
+}
+
 // Tests that for already requested for approval urls, the interstitial is shown
 // in the waiting screen upon revisiting.
 - (void)testSupervisedUserInterstitialForAlreadyRequestedHostShowsWaitScreen {

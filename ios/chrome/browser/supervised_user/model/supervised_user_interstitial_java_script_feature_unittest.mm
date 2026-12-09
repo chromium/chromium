@@ -18,6 +18,7 @@
 #import "ios/components/security_interstitials/ios_security_interstitial_page.h"
 #import "ios/web/public/js_messaging/script_message.h"
 #import "ios/web/public/js_messaging/script_message_value.h"
+#import "ios/web/public/test/error_test_util.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -28,6 +29,7 @@
 namespace {
 
 constexpr char kOtherInterstitialType[] = "kOtherInterstitial";
+constexpr char kTestUrl[] = "https://example.test/";
 
 // An `IOSSecurityInterstitialPage` that records the last command it receives.
 class CommandReceivingInterstitialPage
@@ -103,25 +105,29 @@ class SupervisedUserInterstitialJavaScriptFeatureTest : public PlatformTest {
   }
 
   // Sends a script message containing `body` to the feature.
-  void SendMessage(
-      web::ScriptMessageValue body,
-      bool is_user_interacting = true,
-      bool is_main_frame = true,
-      std::optional<GURL> request_url = GURL("file:///error_page.html")) {
-    web::ScriptMessage message(
-        std::move(body), is_user_interacting, is_main_frame, request_url,
+  void SendMessage(web::ScriptMessageValue body,
+                   bool is_user_interacting = true,
+                   bool is_main_frame = true,
+                   std::optional<GURL> request_url =
+                       web::testing::CreateErrorPageFileURL(GURL(kTestUrl)),
+                   std::optional<url::Origin> security_origin = std::nullopt) {
+    url::Origin origin = security_origin.value_or(
         url::Origin::Create(request_url.value_or(GURL())));
+    web::ScriptMessage message(std::move(body), is_user_interacting,
+                               is_main_frame, request_url, origin);
     feature_.ScriptMessageReceived(&web_state_, message);
   }
 
   // Sends a script message containing `command` to the feature.
-  void SendCommand(
-      NSString* command,
-      bool is_user_interacting = true,
-      bool is_main_frame = true,
-      std::optional<GURL> request_url = GURL("file:///error_page.html")) {
+  void SendCommand(NSString* command,
+                   bool is_user_interacting = true,
+                   bool is_main_frame = true,
+                   std::optional<GURL> request_url =
+                       web::testing::CreateErrorPageFileURL(GURL(kTestUrl)),
+                   std::optional<url::Origin> security_origin = std::nullopt) {
     SendMessage(web::ScriptMessageValue(@{@"command" : command}),
-                is_user_interacting, is_main_frame, request_url);
+                is_user_interacting, is_main_frame, request_url,
+                security_origin);
   }
 
   web::FakeWebState web_state_;
@@ -152,11 +158,12 @@ TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
   EXPECT_FALSE(page_->last_command().has_value());
 }
 
-// Tests that commands sent from non-file URLs are ignored.
+// Tests that commands sent from non-file web URLs or without a request URL are
+// ignored.
 TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
        IgnoresCommandFromNonFileUrl) {
   SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/true,
-              /*is_main_frame=*/true, GURL("https://example.test/"));
+              /*is_main_frame=*/true, GURL(kTestUrl));
   EXPECT_FALSE(page_->last_command().has_value());
 
   SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/true,
@@ -164,11 +171,37 @@ TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
   EXPECT_FALSE(page_->last_command().has_value());
 }
 
-// Tests that commands sent without a user interaction are ignored.
+// Tests that commands sent from arbitrary `file://` URLs that are not `ios/web`
+// error pages are ignored.
 TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
-       IgnoresCommandWithoutUserInteraction) {
-  SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/false);
+       IgnoresCommandFromArbitraryFileUrl) {
+  SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/true,
+              /*is_main_frame=*/true, GURL("file:///error_page.html"));
   EXPECT_FALSE(page_->last_command().has_value());
+}
+
+// Tests that commands whose security origin does not match the error page URL
+// are ignored.
+TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
+       IgnoresCommandWithMismatchedSecurityOrigin) {
+  const GURL error_page_url =
+      web::testing::CreateErrorPageFileURL(GURL(kTestUrl));
+  SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/true,
+              /*is_main_frame=*/true, error_page_url,
+              url::Origin::Create(GURL(kTestUrl)));
+  EXPECT_FALSE(page_->last_command().has_value());
+
+  SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/true,
+              /*is_main_frame=*/true, error_page_url, url::Origin());
+  EXPECT_FALSE(page_->last_command().has_value());
+}
+
+// Tests that commands without touch-based user interaction (e.g., assistive
+// technologies or external keyboards) are still dispatched.
+TEST_F(SupervisedUserInterstitialJavaScriptFeatureTest,
+       DispatchesCommandWithoutUserInteraction) {
+  SendCommand(@"requestUrlAccessLocal", /*is_user_interacting=*/false);
+  EXPECT_EQ(security_interstitials::CMD_PROCEED, page_->last_command());
 }
 
 // Tests that commands are not dispatched to blocking pages of other

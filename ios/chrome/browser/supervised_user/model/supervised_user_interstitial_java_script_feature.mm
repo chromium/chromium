@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/supervised_user/model/supervised_user_interstitial_java_script_feature.h"
 
+#import <optional>
+
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "components/security_interstitials/core/controller_client.h"
@@ -12,7 +14,9 @@
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/components/security_interstitials/ios_security_interstitial_page.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/navigation/navigation_util.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
 // The name of the message handler for messages from the error page. Must be
@@ -64,16 +68,18 @@ void SupervisedUserInterstitialJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
-  // Security interstitials are committed at local file:// URLs. Ignore
-  // messages sent from web origins (e.g., http:// or https://).
-  if (!script_message.request_url() ||
-      !script_message.request_url()->SchemeIsFile()) {
+  // Interstitials are committed at `ios/web`'s local error page URL; ignore
+  // messages from web origins or arbitrary `file://` URLs.
+  // Avoid gating on `is_user_interacting()`, which only tracks touch input and
+  // is false for assistive technologies and external keyboards.
+  const std::optional<GURL> request_url = script_message.request_url();
+  if (!request_url || !web::IsErrorPageFileURL(*request_url)) {
     return;
   }
 
-  // Interstitial commands are only sent in response to user taps on the
-  // interstitial page.
-  if (!script_message.is_user_interacting()) {
+  // Ensure the committed security origin matches the error page URL.
+  if (!script_message.security_origin().IsSameOriginWith(
+          url::Origin::Create(*request_url))) {
     return;
   }
 

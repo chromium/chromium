@@ -134,6 +134,7 @@ source_set("unit_tests") {
     "//ios/components/security_interstitials",
     "//ios/web/public/js_messaging",
     "//ios/web/public/test",
+    "//ios/web/public/test:util",
     "//ios/web/public/test/fakes",
     "//services/network:test_support",
     "//testing/gtest",
