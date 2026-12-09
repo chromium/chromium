@@ -65,6 +65,7 @@ EditAddressProfileDialogControllerImplTest.InvokeUi_*
 *EmbeddedPermissionPromptUiTest.InvokeUi_*
 MahiMenuPixelBrowserTest.*
 ManagedUserProfileNoticeUIModalPixelTest.*
+ManagedUserProfileNoticeUIStatePixelTest.*
 ManagedUserProfileNoticeUIWindowPixelTest.*
 ExtensionInstallDialogViewInteractiveBrowserTest.*
 ExtensionUninstallDialogViewInteractiveBrowserTest.*

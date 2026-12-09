@@ -656,6 +656,28 @@ if (is_win || is_mac || is_linux) {
       "//components/sync/service",
     ]
   }
+
+  source_set("managed_user_profile_notice_test_utils") {
+    testonly = true
+
+    sources = [
+      "managed_user_profile_notice_test_utils.cc",
+      "managed_user_profile_notice_test_utils.h",
+    ]
+
+    public_deps = [
+      "//base",
+      "//chrome/browser/ui/webui/signin:profile",
+      "//chrome/browser/ui/webui/signin:signin_utils",
+      "//testing/gtest",
+    ]
+
+    deps = [
+      "//components/signin/public/identity_manager",
+      "//content/public/browser",
+      "//content/test:test_support",
+    ]
+  }
 }
 
 if (toolkit_views) {
@@ -681,22 +703,6 @@ if (toolkit_views) {
       "//ui/base",
       "//ui/gfx:gfx_switches",
       "//ui/gfx:test_support",
-    ]
-  }
-
-  source_set("managed_user_profile_notice_test_utils") {
-    testonly = true
-
-    sources = [
-      "managed_user_profile_notice_test_utils.cc",
-      "managed_user_profile_notice_test_utils.h",
-    ]
-
-    public_deps = [ "//testing/gtest" ]
-
-    deps = [
-      "//content/public/browser",
-      "//content/test:test_support",
     ]
   }
 }

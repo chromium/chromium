@@ -4,9 +4,18 @@
 
 #include "chrome/browser/ui/views/profiles/managed_user_profile_notice_test_utils.h"
 
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "chrome/browser/ui/webui/signin/managed_user_profile_notice_handler.h"
+#include "chrome/browser/ui/webui/signin/signin_utils.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -64,6 +73,53 @@ const ManagedUserProfileNoticeSelectors& GetSelectors(bool use_refreshed_ui) {
   };
 
   return use_refreshed_ui ? kRefreshedSelectors : kLegacySelectors;
+}
+
+std::unique_ptr<signin::EnterpriseProfileCreationDialogParams>
+CreateOidcDialogParams(signin::SigninChoiceWithConfirmAndRetryCallback
+                           process_user_choice_callback,
+                       base::OnceClosure done_callback,
+                       base::RepeatingClosure retry_callback) {
+  return std::make_unique<signin::EnterpriseProfileCreationDialogParams>(
+      AccountInfo(),
+      /*is_oidc_account=*/true,
+      /*user_already_signed_in=*/false,
+      /*profile_creation_required_by_policy=*/true,
+      /*show_link_data_option=*/false, std::move(process_user_choice_callback),
+      std::move(done_callback), std::move(retry_callback));
+}
+
+std::string GetStateScreenSelector(
+    bool use_refreshed_ui,
+    ManagedUserProfileNoticeHandler::State state) {
+  using State = ManagedUserProfileNoticeHandler::State;
+  std::string legacy_selector;
+  switch (state) {
+    case State::kProcessing:
+      legacy_selector = "#processing";
+      break;
+    case State::kSuccess:
+      legacy_selector = "#success";
+      break;
+    case State::kTimeout:
+      legacy_selector = "#timeout";
+      break;
+    case State::kError:
+      legacy_selector = "#error";
+      break;
+    case State::kDisclosure:
+    case State::kValueProposition:
+    case State::kUserDataHandling:
+    case State::kSignalsDisclaimer:
+      NOTREACHED();
+  }
+  if (use_refreshed_ui) {
+    // The refreshed app uses a single element for all states and reflects the
+    // current state as an attribute.
+    return base::StrCat(
+        {"#state[state=\"", base::NumberToString(state), "\"]"});
+  }
+  return legacy_selector;
 }
 
 testing::AssertionResult WaitForAndClickProceedButton(

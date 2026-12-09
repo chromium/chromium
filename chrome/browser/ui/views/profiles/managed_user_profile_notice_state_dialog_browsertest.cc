@@ -2,15 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <memory>
-#include <string>
-#include <string_view>
+#include <utility>
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/notreached.h"
-#include "base/strings/strcat.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
@@ -20,7 +15,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/identity_manager/account_info.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -30,6 +24,8 @@
 
 namespace {
 
+using ::managed_user_profile_notice_test::CreateOidcDialogParams;
+using ::managed_user_profile_notice_test::GetStateScreenSelector;
 using ::managed_user_profile_notice_test::ManagedUserProfileNoticeSelectors;
 using ::managed_user_profile_notice_test::WaitForAndClickProceedButton;
 using ::managed_user_profile_notice_test::WaitForScreenRendered;
@@ -40,38 +36,6 @@ using ChoiceFuture =
     ::base::test::TestFuture<::signin::SigninChoice,
                              ::signin::SigninChoiceOperationDoneCallback,
                              ::signin::SigninChoiceOperationRetryCallback>;
-
-// Returns the selector of the element shown for `state`. Only the states that
-// have a dedicated OIDC screen are supported.
-std::string GetStateScreenSelector(bool use_refreshed_ui, State state) {
-  std::string_view legacy_selector;
-  switch (state) {
-    case State::kProcessing:
-      legacy_selector = "#processing";
-      break;
-    case State::kSuccess:
-      legacy_selector = "#success";
-      break;
-    case State::kTimeout:
-      legacy_selector = "#timeout";
-      break;
-    case State::kError:
-      legacy_selector = "#error";
-      break;
-    case State::kDisclosure:
-    case State::kValueProposition:
-    case State::kUserDataHandling:
-    case State::kSignalsDisclaimer:
-      NOTREACHED();
-  }
-  if (use_refreshed_ui) {
-    // The refreshed app uses a single element for all states and reflects the
-    // current state as an attribute.
-    return base::StrCat(
-        {"#state[state=\"", base::NumberToString(state), "\"]"});
-  }
-  return std::string(legacy_selector);
-}
 
 }  // namespace
 
@@ -112,14 +76,9 @@ class ManagedUserProfileNoticeStateDialogBrowserTest
         views::test::AnyWidgetTestPasskey{},
         "SigninViewControllerDelegateViews");
     SigninViewController::From(browser())->ShowModalManagedUserNoticeDialog(
-        std::make_unique<signin::EnterpriseProfileCreationDialogParams>(
-            AccountInfo(),
-            /*is_oidc_account=*/true,
-            /*user_already_signed_in=*/false,
-            /*profile_creation_required_by_policy=*/true,
-            /*show_link_data_option=*/false,
-            /*process_user_choice_callback=*/choice_future_.GetCallback(),
-            std::move(done_callback), std::move(retry_callback)));
+        CreateOidcDialogParams(choice_future_.GetCallback(),
+                               std::move(done_callback),
+                               std::move(retry_callback)));
     if (!widget_waiter.WaitIfNeededAndGet()) {
       return nullptr;
     }
