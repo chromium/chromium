@@ -30,7 +30,6 @@ Either way, it is guaranteed to be in the past and always in UTC.
 import argparse
 import calendar
 import datetime
-import doctest
 import os
 import sys
 
@@ -95,8 +94,6 @@ def GetUnofficialBuildDate(build_date):
 
 
 def main():
-    if doctest.testmod()[0]:
-        return 1
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument(
         'build_type', help='The type of build', choices=('official', 'default')

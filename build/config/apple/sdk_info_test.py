@@ -4,6 +4,8 @@
 # found in the LICENSE file.
 """Unit tests for sdk_info.py, codesign.py, and strip_arm64e.py."""
 
+import contextlib
+import doctest
 import io
 import os
 import plistlib
@@ -25,6 +27,24 @@ import strip_arm64e  # noqa: E402
 
 
 class SdkInfoAndToolsTest(unittest.TestCase):
+    def test_split_and_format_version(self):
+        self.assertEqual(
+            list(sdk_info.SplitVersion('8.2.1.1')), ['8', '2', '1']
+        )
+        self.assertEqual(list(sdk_info.SplitVersion('9.3')), ['9', '3', '0'])
+        self.assertEqual(list(sdk_info.SplitVersion('10.0')), ['10', '0', '0'])
+
+        self.assertEqual(sdk_info.FormatVersion('8.2.1'), '0821')
+        self.assertEqual(sdk_info.FormatVersion('9.3'), '0930')
+        self.assertEqual(sdk_info.FormatVersion('10.0'), '1000')
+
+    def test_doctests(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            results = doctest.testmod(sdk_info)
+        self.assertGreater(results.attempted, 0)
+        self.assertEqual(results.failed, 0, output.getvalue())
+
     def test_sdk_info_non_darwin(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             ver_plist = os.path.join(tmpdir, 'Contents', 'version.plist')

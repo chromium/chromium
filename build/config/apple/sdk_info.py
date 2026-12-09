@@ -4,7 +4,6 @@
 # found in the LICENSE file.
 
 import argparse
-import doctest
 import itertools
 import os
 import plistlib
@@ -245,8 +244,6 @@ def CreateXcodeSymlinkAt(src, dst, root_build_dir):
 
 
 def main():
-    doctest.testmod()
-
     parser = argparse.ArgumentParser()
     parser.add_argument('--developer_dir')
     parser.add_argument(
