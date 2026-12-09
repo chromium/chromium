@@ -34,7 +34,12 @@ gfx::Font WatermarkFont(int font_size) {
 #if BUILDFLAG(IS_WIN)
       "Segoe UI",
 #elif BUILDFLAG(IS_MAC)
-      "SF Pro Text",
+      // "SF Pro Text" (the previous value) is not a registered font family on
+      // macOS; requesting it by name blocks the UI thread on the macOS font
+      // service (CTFontWithSpec / XTCopyFontWithName) before falling back to
+      // the system font anyway. Pass the system font name so PlatformFontMac
+      // creates the system font directly without querying the font service.
+      gfx::Font().GetFontName(),
 #elif BUILDFLAG(IS_LINUX)
       "Ubuntu",
 #elif BUILDFLAG(IS_CHROMEOS)

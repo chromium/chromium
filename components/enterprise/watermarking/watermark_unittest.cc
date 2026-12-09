@@ -7,11 +7,21 @@
 #include <vector>
 
 #include "base/path_service.h"
+#include "build/build_config.h"
 #include "cc/paint/skia_paint_canvas.h"
 #include "cc/test/pixel_comparator.h"
 #include "cc/test/pixel_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
+
+#if BUILDFLAG(IS_MAC)
+#include <memory>
+
+#include "ui/gfx/font.h"
+#include "ui/gfx/font_list.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/render_text.h"
+#endif
 
 namespace enterprise_watermark {
 
@@ -27,6 +37,12 @@ struct WatermarkParams {
 
 class WatermarkTest : public testing::Test,
                       public testing::WithParamInterface<WatermarkParams> {};
+
+const int kWidth = 200;
+const int kHeight = 200;
+constexpr SkColor kFillColor = SkColorSetARGB(0xb, 0x00, 0x00, 0x00);
+constexpr SkColor kOutlineColor = SkColorSetARGB(0x11, 0xff, 0xff, 0xff);
+constexpr int kFontSize = 24;
 
 }  // namespace
 
@@ -50,12 +66,6 @@ class WatermarkTest : public testing::Test,
 #endif
 
 TEST_P(WatermarkTest, MAYBE_PageRenderedWithWatermark) {
-  const int kWidth = 200;
-  const int kHeight = 200;
-  constexpr SkColor kFillColor = SkColorSetARGB(0xb, 0x00, 0x00, 0x00);
-  constexpr SkColor kOutlineColor = SkColorSetARGB(0x11, 0xff, 0xff, 0xff);
-  constexpr int kFontSize = 24;
-
   const std::string kWatermarkText = "Private! Confidential";
 
   WatermarkBlock watermark_block = DrawWatermarkToPaintRecord(
@@ -96,5 +106,16 @@ INSTANTIATE_TEST_SUITE_P(
                                     "watermark_dark.png"),
                     WatermarkParams(SkColorSetRGB(0xff, 0xff, 0xff),
                                     "watermark_light.png")));
+
+#if BUILDFLAG(IS_MAC)
+TEST(WatermarkUnitTest, UsesSystemFontOnMac) {
+  std::unique_ptr<gfx::RenderText> render_text =
+      CreateFillRenderText(gfx::Rect(0, 0, 350, 0), u"Confidential",
+                           SK_ColorBLACK, /*font_size=*/kFontSize);
+  const gfx::Font& primary_font = render_text->font_list().GetPrimaryFont();
+  EXPECT_EQ(primary_font.GetFontName(), gfx::Font().GetFontName());
+  EXPECT_EQ(primary_font.GetFontSize(), kFontSize);
+}
+#endif
 
 }  // namespace enterprise_watermark
