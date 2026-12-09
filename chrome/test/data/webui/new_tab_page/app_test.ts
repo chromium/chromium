@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {VoiceSearchAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {ActionChipClickDetail, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module, PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module, PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
@@ -7570,6 +7570,278 @@ suite('NewTabPageAppTest', () => {
             document.documentElement.style.removeProperty(
                 '--cr-animations-disabled');
           }
+        });
+
+    test(
+        'browse widgets is not rendered when widgetPlatformEnabled is false',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: false,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+        });
+
+    test(
+        'browse widgets is not rendered when modulesEnabled is false',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: false,
+          });
+          await recreateApp();
+
+          assertFalse(!!app.shadowRoot.querySelector('#modules'));
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+        });
+
+    test(
+        'browse widgets renders inside #modules and unhides #modules when ' +
+            'modulesEnabled is true',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
+          assertTrue(!!modules);
+          let browseWidgets =
+              modules.querySelector<BrowseWidgetsElement>('ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertNotStyle(modules, 'display', 'none');
+
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
+          await microtasksFinished();
+
+          assertTrue(!!modules.querySelector('ntp-browse-widgets'));
+          assertNotStyle(modules, 'display', 'none');
+
+          browseWidgets.$.closeButton.click();
+          await microtasksFinished();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+          assertStyle(modules, 'display', 'none');
+
+          app.shadowRoot.querySelector<HTMLElement>('#undoButton')!.click();
+          await microtasksFinished();
+
+          browseWidgets =
+              modules.querySelector<BrowseWidgetsElement>('ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertNotStyle(modules, 'display', 'none');
+        });
+
+    test('browse widgets stays rendered when modules are shown', async () => {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesEnabled: true,
+      });
+      await recreateApp();
+
+      const modules = app.shadowRoot.querySelector('#modules');
+      assertTrue(!!modules);
+      modules.dispatchEvent(new CustomEvent(
+          'modules-shown-to-user-changed', {detail: {value: true}}));
+      modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
+      await microtasksFinished();
+
+      assertTrue(!!modules.querySelector('ntp-browse-widgets'));
+    });
+
+    test('focus mode hides browse widgets and restores it', async () => {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesEnabled: true,
+      });
+      await recreateApp();
+
+      assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+
+      const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+          'ntp-focus-mode-toggle');
+      assertTrue(!!toggle);
+      toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                           '#focusButton')!.click();
+      await microtasksFinished();
+
+      assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+
+      toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                           '#startButton')!.click();
+      await microtasksFinished();
+
+      assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+    });
+
+    test(
+        'clicking browse widgets opens Customize Chrome modules section',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          browseWidgets.$.container.click();
+          await microtasksFinished();
+
+          assertDeepEquals(
+              [
+                true,
+                CustomizeChromeSection.kModules,
+                SidePanelOpenTrigger.kNewTabPage,
+              ],
+              customizeButtonsHandler.getArgs(
+                  'setCustomizeChromeSidePanelVisible')[0]);
+        });
+
+    test(
+        'dismissing browse widgets shows undo toast and undo restores it',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          browseWidgets.$.closeButton.click();
+          await microtasksFinished();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+          const undoToast =
+              app.shadowRoot.querySelector<CrToastElement>('#undoToast');
+          assertTrue(!!undoToast);
+          assertTrue(undoToast.open);
+          assertEquals(
+              loadTimeData.getString('browseWidgetsDismissedToast'),
+              app.shadowRoot.querySelector(
+                                '#undoToastMessage')!.textContent.trim());
+
+          app.shadowRoot.querySelector<HTMLElement>('#undoButton')!.click();
+          await microtasksFinished();
+
+          assertFalse(undoToast.open);
+          assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+        });
+
+    test(
+        'browse widgets receives show-background-image when theme has ' +
+            'background image',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+
+          const browseWidgets =
+              app.shadowRoot.querySelector('ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertFalse(browseWidgets.hasAttribute('show-background-image'));
+
+          const theme = createTheme({isDark: true});
+          theme.backgroundImage = createBackgroundImage('https://foo.com');
+          callbackRouterRemote.setTheme(theme);
+          await callbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertTrue(browseWidgets.hasAttribute('show-background-image'));
+        });
+
+    test(
+        'browse widgets heading toggles with module loading and visibility ' +
+            'when modulesEnabled is true',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+            browserPromosEnabled: false,
+          });
+          await recreateApp();
+
+          const modules = app.shadowRoot.querySelector('#modules');
+          assertTrue(!!modules);
+          const browseWidgets =
+              modules.querySelector<BrowseWidgetsElement>('ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
+
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
+          await microtasksFinished();
+
+          assertTrue(!!browseWidgets.shadowRoot.querySelector('#heading'));
+
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: true}}));
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 1}));
+          await microtasksFinished();
+
+          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
+
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: false}}));
+          await microtasksFinished();
+
+          assertTrue(!!browseWidgets.shadowRoot.querySelector('#heading'));
+        });
+
+    test(
+        'browse widgets heading is shown when no modules or promo are shown',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+            browserPromosEnabled: false,
+          });
+          await recreateApp();
+
+          const modules = app.shadowRoot.querySelector('#modules');
+          assertTrue(!!modules);
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
+          await microtasksFinished();
+
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertTrue(!!browseWidgets.shadowRoot.querySelector('#heading'));
+        });
+
+    test(
+        'browse widgets heading is hidden when individual promos are shown',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            modulesEnabled: true,
+            browserPromosEnabled: true,
+          });
+          ntpPromoHandler.browserPromoTypeResponse =
+              Promise.resolve({type: BrowserPromoType.kSimple});
+          await recreateApp();
+
+          const modules = app.shadowRoot.querySelector('#modules');
+          assertTrue(!!modules);
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
+          await microtasksFinished();
+
+          assertTrue(!!app.shadowRoot.querySelector('individual-promos'));
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
         });
   });
 });

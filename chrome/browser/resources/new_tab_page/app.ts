@@ -328,6 +328,7 @@ export class AppElement extends AppElementBase {
       rhsWidth_: {type: Number},
       activePresetId_: {type: String},
       presets_: {type: Array},
+      browseWidgetsDismissed_: {type: Boolean},
       focusModeEnabled_: {type: Boolean, reflect: true},
 
       // =======================================================================
@@ -477,6 +478,7 @@ export class AppElement extends AppElementBase {
   protected accessor rhsWidth_: number|null = null;
   protected accessor activePresetId_: string = '';
   protected accessor presets_: PresetItem[] = [];
+  private accessor browseWidgetsDismissed_: boolean = false;
   protected accessor focusModeEnabled_: boolean = this.widgetPlatformEnabled_ &&
       loadTimeData.valueExists('focusModeEnabled') &&
       loadTimeData.getBoolean('focusModeEnabled');
@@ -1820,6 +1822,8 @@ export class AppElement extends AppElementBase {
         case $$(this, 'cr-most-visited'):
           recordClick(NtpElement.MOST_VISITED);
           return;
+        case $$(this, '#browseWidgets'):
+          return;
         case $$(this, '#modules'):
           recordClick(NtpElement.MODULE);
           return;
@@ -2032,6 +2036,36 @@ export class AppElement extends AppElementBase {
         element.removeAttribute('inert');
       }
     });
+  }
+
+  protected showBrowseWidgets_(): boolean {
+    return this.widgetPlatformEnabled_ && this.modulesEnabled_ &&
+        !this.focusModeEnabled_ && !this.browseWidgetsDismissed_;
+  }
+
+  protected showBrowseWidgetsHeading_(): boolean {
+    // TODO(b/590111805): Also gate on <ntp-onboarding-banner> once it is wired
+    // into app.html, as it displays the same heading string.
+    const noModulesShown = this.modulesLoadedStatus_ !==
+            ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
+        !this.modulesShownToUser;
+    return noModulesShown && !this.showIndividualPromos_();
+  }
+
+  protected onBrowseWidgetsClick_() {
+    this.onCustomizeModule_();
+  }
+
+  protected onBrowseWidgetsDismissClick_() {
+    this.browseWidgetsDismissed_ = true;
+    this.showUndoToast_(new CustomEvent('browse-widgets-dismissed', {
+      detail: {
+        message: this.i18n('browseWidgetsDismissedToast'),
+        undo: () => {
+          this.browseWidgetsDismissed_ = false;
+        },
+      },
+    }));
   }
 
   protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
