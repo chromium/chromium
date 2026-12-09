@@ -312,12 +312,14 @@ IN_PROC_BROWSER_TEST_F(GlicActorScrollToolUiTest, SmoothScrollAtExtent) {
   RunTestSequence(
       InitializeWithOpenGlicWindow(),
       StartActorTaskInNewTab(task_url, kNewActorTabId),
-      GetPageContextForActorTab(),
-      ExecuteJs(kNewActorTabId,
-                "() => { "
-                "document.querySelector('#smoothscroller').scrollTo({top:"
-                "10000, behavior:'instant'})"
-                "}"),
+      GetPageContextForActorTab(), ExecuteJs(kNewActorTabId, R"js(
+        () => {
+          document.querySelector('#smoothscroller').scrollTo({
+            top: 10000,
+            behavior: 'instant',
+          });
+        }
+      )js"),
       ScrollAction(kElementLabel, /*offset_x=*/0, kScrollOffsetY,
                    actor::mojom::ActionResultCode::kScrollOffsetDidNotChange));
 }

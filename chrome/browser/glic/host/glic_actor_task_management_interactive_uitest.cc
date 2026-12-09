@@ -604,9 +604,12 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskManagementDownloadUiTest,
                 download_manager, 1,
                 content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_FAIL);
       }),
-      WaitForJsResult(kOtherTabId,
-                      "() => { document.getElementById('download').click(); "
-                      "return true; }"),
+      WaitForJsResult(kOtherTabId, R"js(
+        () => {
+          document.getElementById('download').click();
+          return true;
+        }
+      )js"),
       Do([&]() { download_observer->WaitForFinished(); }),
       CheckResult(
           [&]() {

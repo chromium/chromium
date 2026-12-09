@@ -207,7 +207,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTypeToolUiTest,
       StartActorTaskInNewTab(task_url, kTypingTestTabId),
       WaitForWebContentsReady(kTypingTestTabId),
       ExecuteJs(kTypingTestTabId,
-                R"JS(
+                R"js(
                  () => {
                    let input1 = document.getElementById('input');
                    let input2 = document.getElementById('input2');
@@ -215,7 +215,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTypeToolUiTest,
                      input1.focus();
                    });
                  }
-               )JS"),
+               )js"),
       GetPageContextForActorTab(),
       TypeAction(kElementLabel, kExpectedText,
                  optimization_guide::proto::TypeAction::TypeMode::

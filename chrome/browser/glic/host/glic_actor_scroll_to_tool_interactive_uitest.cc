@@ -119,20 +119,20 @@ IN_PROC_BROWSER_TEST_F(GlicActorScrollToToolUiTest, ScrollsToValidApcNodeID) {
 
   const std::string kInViewportLabel = "in-viewport";
 
-  RunTestSequence(
-      InitializeWithOpenGlicWindow(),
-      StartActorTaskInNewTab(task_url, kNewActorTabId),
-      GetPageContextForActorTab(),
+  RunTestSequence(InitializeWithOpenGlicWindow(),
+                  StartActorTaskInNewTab(task_url, kNewActorTabId),
+                  GetPageContextForActorTab(),
 
-      // Scroll to an element already in the viewport.
-      ScrollToAction(kInViewportLabel),
-      WaitForJsResult(kNewActorTabId,
-                      "() => {"
-                      "  const rect = document.getElementById('in-viewport')"
-                      "    .getBoundingClientRect();"
-                      "  return window.innerWidth >= rect.right && "
-                      "    window.innerHeight >= rect.bottom;"
-                      "}"));
+                  // Scroll to an element already in the viewport.
+                  ScrollToAction(kInViewportLabel),
+                  WaitForJsResult(kNewActorTabId, R"js(
+        () => {
+          const rect = document.getElementById('in-viewport')
+              .getBoundingClientRect();
+          return window.innerWidth >= rect.right &&
+                 window.innerHeight >= rect.bottom;
+        }
+      )js"));
 }
 
 // Test scrolling to an arbitrary DOM node that is NOT in the APC observation.
@@ -149,21 +149,20 @@ IN_PROC_BROWSER_TEST_F(GlicActorScrollToToolValidationDisabledUiTest,
   const GURL task_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/scroll_to.html");
 
-  RunTestSequence(
-      InitializeWithOpenGlicWindow(),
-      StartActorTaskInNewTab(task_url, kNewActorTabId),
-      GetPageContextForActorTab(),
+  RunTestSequence(InitializeWithOpenGlicWindow(),
+                  StartActorTaskInNewTab(task_url, kNewActorTabId),
+                  GetPageContextForActorTab(),
 
-      // Scroll to an element outside of the viewport.
-      ExecuteScrollToActionWithNodeId("#out-of-viewport"),
-      WaitForJsResult(
-          kNewActorTabId,
-          "() => {"
-          "  const rect = document.getElementById('out-of-viewport')"
-          "    .getBoundingClientRect();"
-          "  return window.innerWidth >= rect.right && "
-          "    window.innerHeight >= rect.bottom;"
-          "}"));
+                  // Scroll to an element outside of the viewport.
+                  ExecuteScrollToActionWithNodeId("#out-of-viewport"),
+                  WaitForJsResult(kNewActorTabId, R"js(
+        () => {
+          const rect = document.getElementById('out-of-viewport')
+              .getBoundingClientRect();
+          return window.innerWidth >= rect.right &&
+                 window.innerHeight >= rect.bottom;
+        }
+      )js"));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicActorScrollToToolUiTest,

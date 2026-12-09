@@ -161,12 +161,18 @@ IN_PROC_BROWSER_TEST_F(GlicActorToctouUiTest,
     StartActorTaskInNewTab(task_url, kNewActorTabId),
     GetPageContextForActorTab(),
     ClickAction({15, 15}, ClickAction::LEFT, ClickAction::SINGLE),
-    ExecuteJs(kNewActorTabId,
-              "()=>{document.getElementById('clickable').style.cssText = "
-              "'position: relative; left: 20px;'}"),
-    ExecuteJs(kNewActorTabId,
-              "()=>{const forcelayout = "
-              "document.getElementById('clickable').offsetHeight;}"),
+    ExecuteJs(kNewActorTabId, R"js(
+      () => {
+        document.getElementById('clickable').style.cssText =
+            'position: relative; left: 20px;';
+      }
+    )js"),
+    ExecuteJs(kNewActorTabId, R"js(
+      () => {
+        const forcelayout =
+            document.getElementById('clickable').offsetHeight;
+      }
+    )js"),
     ClickAction(
         {15, 15}, ClickAction::LEFT, ClickAction::SINGLE,
             actor::mojom::ActionResultCode::kObservedTargetElementChanged)
