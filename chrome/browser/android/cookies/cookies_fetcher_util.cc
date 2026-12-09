@@ -7,6 +7,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/android/cookies/cookies_fetcher_restore_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -28,11 +29,19 @@ using base::android::ScopedJavaLocalRef;
 
 namespace {
 
-// Passes the fetched |cookies| to the application so that can be saved in a
-// file.
+// Passes the fetched `cookies` to the application so that can be saved in a
+// file. `profile` is the profile the cookies were fetched from.
 void OnCookiesFetchFinished(
     const ScopedJavaGlobalRef<jobject>& j_cookie_fetcher,
+    base::WeakPtr<Profile> profile,
     const net::CookieList& cookies) {
+  // The fetch is asynchronous, so the profile may have started shutting down in
+  // the meantime, at which point its cookie file is already scheduled for
+  // deletion. Writing the cookies would restore them into a later session.
+  if (!profile || profile->ShutdownStarted()) {
+    return;
+  }
+
   JNIEnv* env = base::android::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> joa =
@@ -82,7 +91,8 @@ static void JNI_CookiesFetcher_PersistCookies(
     const JavaRef<jobject>& j_cookies_fetcher) {
   cookie_fetcher_restore_util::GetCookieServiceClient(profile)->GetAllCookies(
       base::BindOnce(&OnCookiesFetchFinished,
-                     ScopedJavaGlobalRef<jobject>(j_cookies_fetcher)));
+                     ScopedJavaGlobalRef<jobject>(j_cookies_fetcher),
+                     profile->GetWeakPtr()));
 }
 
 static void JNI_CookiesFetcher_RestoreCookies(JNIEnv* env,

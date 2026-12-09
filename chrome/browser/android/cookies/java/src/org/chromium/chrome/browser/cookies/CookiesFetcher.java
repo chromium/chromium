@@ -131,10 +131,19 @@ public class CookiesFetcher implements Destroyable {
         return mProfileProvider.getOriginalProfile().isInitialProfile();
     }
 
-    /** Asynchronously fetches cookies from the incognito profile and saves them to a file. */
-    public void persistCookies() {
+    /** Returns the current OTR profile, or null if there is none or it is shutting down. */
+    private @Nullable Profile getActiveOffTheRecordProfile() {
         ThreadUtils.assertOnUiThread();
         Profile offTheRecordProfile = mProfileProvider.getOffTheRecordProfile();
+        if (offTheRecordProfile == null || offTheRecordProfile.shutdownStarted()) {
+            return null;
+        }
+        return offTheRecordProfile;
+    }
+
+    /** Asynchronously fetches cookies from the incognito profile and saves them to a file. */
+    public void persistCookies() {
+        Profile offTheRecordProfile = getActiveOffTheRecordProfile();
         if (offTheRecordProfile == null) {
             return;
         }
@@ -300,9 +309,20 @@ public class CookiesFetcher implements Destroyable {
                 sourceType);
     }
 
+    /**
+     * Saves the cookies fetched by {@link #persistCookies()} to a file.
+     *
+     * @param cookies The fetched cookies.
+     */
     @VisibleForTesting
     @CalledByNative
     void onCookieFetchFinished(final CanonicalCookie[] cookies) {
+        // Native drops the result if the fetched profile started shutting down. This guards the
+        // Java side in case the OTR profile went away by other means; writing the cookies then
+        // would restore them into a later session.
+        if (getActiveOffTheRecordProfile() == null) {
+            return;
+        }
         // Cookies fetching requires operations with the profile and must be
         // done in the main thread. Once that is done, do the save to disk
         // part in {@link BackgroundOnlyAsyncTask} to avoid strict mode violations.

@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.cookies;
 
 import android.os.Bundle;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -26,6 +27,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
@@ -136,6 +138,13 @@ public class CookiesFetcherTest {
                         /* sourceScheme= */ 2,
                         /* sourcePort= */ -1,
                         /* sourceType= */ 2);
+    }
+
+    @After
+    public void tearDown() {
+        // Each CookiesFetcher registers a static ProfileManager.Observer; clear them so they do
+        // not leak across tests.
+        ProfileManager.resetForTesting();
     }
 
     private void setupProfileProvider(Profile originalProfile, Profile incognitoProfile) {
@@ -508,5 +517,46 @@ public class CookiesFetcherTest {
                         Mockito.anyInt(),
                         Mockito.anyInt(),
                         Mockito.anyInt());
+    }
+
+    @Test
+    public void testPersistCookies_OtrProfileShuttingDown_SkipsPersist() {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        Mockito.when(mIncognitoProfile1.shutdownStarted()).thenReturn(true);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
+
+        fetcher.persistCookies();
+
+        Mockito.verify(mCookiesFetcherJni, Mockito.never())
+                .persistCookies(Mockito.any(), Mockito.any());
+    }
+
+    @Test
+    public void testOnCookieFetchFinished_OtrProfileShuttingDown_DoesNotWriteFile() {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
+        fetcher.persistCookies();
+
+        // Simulate OTR profile starting shutdown before an in-flight async cookie fetch completes.
+        Mockito.when(mIncognitoProfile1.shutdownStarted()).thenReturn(true);
+        fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertCookieFileExists(fetcher, false);
+    }
+
+    @Test
+    public void testOnCookieFetchFinished_NoOtrProfile_DoesNotWriteFile() {
+        setupProfileProvider(mProfile1, mIncognitoProfile1);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
+        fetcher.persistCookies();
+
+        // Simulate the OTR profile being destroyed before an in-flight async cookie fetch
+        // completes.
+        setupProfileProvider(mProfile1, null);
+        fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertCookieFileExists(fetcher, false);
     }
 }
