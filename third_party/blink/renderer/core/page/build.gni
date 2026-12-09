@@ -103,6 +103,7 @@ blink_core_tests_page = [
   "drag_image_test.cc",
   "focus_controller_test.cc",
   "focusgroup_controller_test.cc",
+  "page_animator_test.cc",
   "page_popup_client_test.cc",
   "page_test.cc",
   "plugin_data_test.cc",

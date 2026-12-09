@@ -4,17 +4,21 @@
 
 #include "third_party/blink/renderer/core/page/page_animator.h"
 
+#include <utility>
+
 #include "base/auto_reset.h"
 #include "base/time/time.h"
 #include "cc/animation/animation_host.h"
 #include "third_party/blink/renderer/core/animation/document_animations.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
 #include "third_party/blink/renderer/core/event_interface_names.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -66,10 +70,7 @@ void UpdateAnimationsForDocument(
 
 }  // namespace
 
-PageAnimator::PageAnimator(Page& page)
-    : page_(page),
-      servicing_animations_(false),
-      updating_layout_and_style_for_painting_(false) {}
+PageAnimator::PageAnimator(Page& page) : page_(page) {}
 
 void PageAnimator::Trace(Visitor* visitor) const {
   visitor->Trace(page_);
@@ -77,6 +78,11 @@ void PageAnimator::Trace(Visitor* visitor) const {
 
 void PageAnimator::ServiceScriptedAnimations(
     base::TimeTicks monotonic_animation_start_time) {
+  if (servicing_animations_) {
+    has_deferred_service_scripted_animations_ = true;
+    return;
+  }
+
   base::AutoReset<bool> servicing(&servicing_animations_, true);
 
   // Once we are inside a frame's lifecycle, the AnimationClock should hold its
@@ -117,6 +123,7 @@ void PageAnimator::ServiceScriptedAnimations(
   SyncScrollAttemptHeuristic heuristic(page_->MainFrame());
   ServiceScriptedAnimations(monotonic_animation_start_time, controllers);
   page_->GetValidationMessageClient().LayoutOverlay();
+  MaybeScheduleDeferredAnimations();
 }
 
 void PageAnimator::ServiceScriptedAnimations(
@@ -374,6 +381,9 @@ void PageAnimator::ServiceScriptedAnimations(
 }
 
 void PageAnimator::PostAnimate() {
+  if (servicing_animations_) {
+    return;
+  }
   // If we don't have an imminently incoming frame, we need to let the
   // AnimationClock update its own time to properly service out-of-lifecycle
   // events such as setInterval (see https://crbug.com/995806). This isn't a
@@ -387,6 +397,21 @@ void PageAnimator::PostAnimate() {
     }
   }
   next_frame_has_pending_raf_ = false;
+}
+
+void PageAnimator::MaybeScheduleDeferredAnimations() {
+  if (!has_deferred_service_scripted_animations_) {
+    return;
+  }
+  has_deferred_service_scripted_animations_ = false;
+  for (const auto& [document, can_throttle] :
+       GetAllDocuments(page_->MainFrame())) {
+    if (can_throttle || document->domWindow()->IsContextFrozenOrPaused()) {
+      continue;
+    }
+    document->View()->ScheduleAnimation(
+        cc::BeginMainFrameReason::kServiceScriptedAnimations);
+  }
 }
 
 void PageAnimator::SetHasCanvasInvalidation() {
