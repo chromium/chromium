@@ -802,8 +802,10 @@ void StyleAdjuster::AdjustStyleForDisplay(
       }
     }
     DCHECK(!builder.IsFloating());
-    builder.SetIsInInlinifyingDisplay();
+    builder.SetIsInInlinifyingDisplay(true);
     builder.SetDisplay(EquivalentInlineDisplay(builder.Display()));
+  } else {
+    builder.SetIsInInlinifyingDisplay(false);
   }
 
   if (builder.StyleType() == kPseudoIdScrollMarkerGroup) {
@@ -1234,6 +1236,8 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
       // layout children of the container element.
       builder.SetContain(builder.Contain() | kContainsLayout);
     }
+  } else {
+    builder.SetIsInInlinifyingDisplay(false);
   }
 
   // We don't adjust the first letter style earlier because we may change the
@@ -1370,6 +1374,9 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   if (builder.ContentVisibility() == EContentVisibility::kAuto) {
     builder.SetContainIntrinsicSizeAuto();
   }
+
+  DCHECK(!builder.IsInInlinifyingDisplay() ||
+         (!builder.HasOutOfFlowPosition() && !builder.IsFloating()));
 }
 
 void StyleAdjuster::RunUncacheableStyleAdjustment(
