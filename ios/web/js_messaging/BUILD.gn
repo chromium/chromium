@@ -250,6 +250,7 @@ source_set("unittests") {
     "//ios/web/web_state:web_state_impl_header",
     "//ios/web/web_state/ui:web_controller_header",
     "//ios/web/web_state/ui:wk_web_view_configuration_provider",
+    "//net:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
   ]

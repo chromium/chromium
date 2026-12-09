@@ -26,7 +26,9 @@ WebFramesManagerImpl::WebFramesManagerImpl(ContentWorld content_world)
 
 WebFramesManagerImpl::~WebFramesManagerImpl() = default;
 
-bool WebFramesManagerImpl::AddFrame(std::unique_ptr<WebFrame> frame) {
+bool WebFramesManagerImpl::AddFrame(
+    std::unique_ptr<WebFrame> frame,
+    std::optional<std::string> parent_child_token) {
   DCHECK(frame);
   DCHECK(!frame->GetFrameId().empty());
   if (frame->IsMainFrame()) {
@@ -42,6 +44,11 @@ bool WebFramesManagerImpl::AddFrame(std::unique_ptr<WebFrame> frame) {
   WebFrame* added_frame = frame.get();
   web_frames_[frame_id] = std::move(frame);
   if (frame_tree_details_) {
+    if (!added_frame->IsMainFrame() && parent_child_token &&
+        !parent_child_token->empty()) {
+      frame_tree_details_->RegisterChildForParentChildToken(*parent_child_token,
+                                                            frame_id);
+    }
     frame_tree_details_->OnFrameAdded(frame_id);
   }
 

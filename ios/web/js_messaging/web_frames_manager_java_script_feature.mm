@@ -4,8 +4,13 @@
 
 #import "ios/web/js_messaging/web_frames_manager_java_script_feature.h"
 
+#import <optional>
+#import <string>
+
+#import "base/feature_list.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "ios/web/common/features.h"
 #import "ios/web/js_messaging/java_script_content_world_util.h"
 #import "ios/web/js_messaging/java_script_feature_manager.h"
 #import "ios/web/js_messaging/web_frame_impl.h"
@@ -178,11 +183,22 @@ void WebFramesManagerJavaScriptFeature::FrameAvailableMessageReceived(
   url::Origin message_frame_origin =
       web::OriginWithWKSecurityOrigin(message.frameInfo.securityOrigin);
 
+  bool is_main_frame = message.frameInfo.mainFrame;
   auto new_frame = std::make_unique<web::WebFrameImpl>(
-      message.frameInfo, frame_id, message.frameInfo.mainFrame,
-      message_frame_origin, web_state, content_world_);
+      message.frameInfo, frame_id, is_main_frame, message_frame_origin,
+      web_state, content_world_);
 
-  web_frames_manager.AddFrame(std::move(new_frame));
+  std::optional<std::string> parent_child_token;
+  // Only subframes have a parent frame to link with.
+  if (base::FeatureList::IsEnabled(web::features::kWebFrameTree) &&
+      !is_main_frame &&
+      [message.body[@"crwParentChildToken"] isKindOfClass:[NSString class]]) {
+    parent_child_token =
+        base::SysNSStringToUTF8(message.body[@"crwParentChildToken"]);
+  }
+
+  web_frames_manager.AddFrame(std::move(new_frame),
+                              std::move(parent_child_token));
 }
 
 void WebFramesManagerJavaScriptFeature::FrameUnavailableMessageReceived(

@@ -24,12 +24,12 @@ window[REGISTERED_CHILDREN_SYMBOL] = new Map<string, RegisteredChild>();
 const ISOLATED_WORLD_SECRET = '$(SECRET)';
 
 setRegisterCallback((payload: any) => {
-  payload['crwParentChildToken'] = parentChildToken;
   // Only subframes need to register with their parent frame. Main frames do not
   // have a parent frame.
   // If window does not have a parent (e.g. is top frame), window.parent will
   // point to window and lead to infinite loops.
   if (window.parent !== window) {
+    payload['crwParentChildToken'] = parentChildToken;
     window.parent.postMessage(
         {
           type: 'org.chromium.registerChildFrame',

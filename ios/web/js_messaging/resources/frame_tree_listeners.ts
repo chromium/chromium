@@ -59,20 +59,19 @@ function registerChildFrame(
     return;
   }
 
-  // Remove any previous association for this window element (e.g. if the
-  // subframe navigated), or any stale entries whose window was garbage
-  // collected.
+  const element = findFrameElement(source);
+
+  // Remove any previous association for this window or frame element (e.g. if
+  // the subframe navigated or was moved in the DOM), or any stale entries
+  // whose window was garbage collected.
   for (const [childToken, registeredChild] of registeredChildren.entries()) {
     const win = registeredChild.window.deref();
-    if (!win || win === source) {
+    const el = registeredChild.element?.deref();
+    if (!win || win === source || (element && el === element)) {
       registeredChildren.delete(childToken);
-      if (win === source) {
-        break;
-      }
     }
   }
 
-  const element = findFrameElement(source);
   registeredChildren.set(parentChildToken, {
     window: new WeakRef(source),
     element: element ? new WeakRef(element) : null,
