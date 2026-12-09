@@ -9,6 +9,7 @@ import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettin
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getTitleForModuleType;
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.updateBooleanUserPrefs;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER;
+import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.BACK_PRESS_HANDLER;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.LIST_CONTAINER_VIEW_DELEGATE;
@@ -25,6 +26,7 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
+import org.chromium.chrome.browser.magic_stack.HomeModulesUtils;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
@@ -33,6 +35,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationMetricsUtil
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
@@ -81,6 +84,9 @@ public class NtpCardsMediator {
         mModuleRegistry = moduleRegistry;
         mHomeModulesConfigManager = homeModulesConfigManager;
 
+        // Set first, since the list delegate below reads it when the switches are rendered. The
+        // NTP customization bottom sheet is closed when the policy changes, so it's only read here.
+        mNtpCardsPropertyModel.set(ARE_CARDS_DISABLED_BY_POLICY, areCardsDisabledByPolicy());
         mContainerPropertyModel.set(LIST_CONTAINER_VIEW_DELEGATE, createListDelegate());
         // Hides the back button when the NTP Cards bottom sheet is displayed standalone.
         mBottomSheetPropertyModel.set(
@@ -94,8 +100,7 @@ public class NtpCardsMediator {
                     mHomeModulesConfigManager.setPrefAllCardsEnabled(isChecked);
                 });
 
-        mNtpCardsPropertyModel.set(
-                ARE_CARD_SWITCHES_ENABLED, mHomeModulesConfigManager.getPrefAllCardsEnabled());
+        onAllCardsConfigChanged(mHomeModulesConfigManager.getPrefAllCardsEnabled());
     }
 
     /** Returns {@link ListContainerViewDelegate} that defines the content of each list item. */
@@ -137,7 +142,10 @@ public class NtpCardsMediator {
 
             @Override
             public boolean isListItemChecked(int type) {
-                return mHomeModulesConfigManager.getPrefModuleTypeEnabled(type);
+                // Only shows the switch as off when the cards are disabled by policy. The user's
+                // own pref isn't changed, since the switch's listener is set after it's checked.
+                return !mNtpCardsPropertyModel.get(ARE_CARDS_DISABLED_BY_POLICY)
+                        && mHomeModulesConfigManager.getPrefModuleTypeEnabled(type);
             }
 
             @Override
@@ -176,9 +184,21 @@ public class NtpCardsMediator {
         }
     }
 
-    /** Reacts to a configuration change of the "all NTP cards" toggle. */
+    /**
+     * Reacts to a configuration change of the "all NTP cards" toggle. The cards' switches stay off
+     * when the cards are disabled by policy.
+     */
     void onAllCardsConfigChanged(boolean isEnabled) {
-        mNtpCardsPropertyModel.set(ARE_CARD_SWITCHES_ENABLED, isEnabled);
+        mNtpCardsPropertyModel.set(
+                ARE_CARD_SWITCHES_ENABLED,
+                isEnabled && !mNtpCardsPropertyModel.get(ARE_CARDS_DISABLED_BY_POLICY));
+    }
+
+    private boolean areCardsDisabledByPolicy() {
+        Profile profile = mProfileSupplier.get();
+        return profile != null
+                && HomeModulesUtils.areCardsDisabledByPolicy(
+                        UserPrefs.get(profile.getOriginalProfile()));
     }
 
     /** Clears the back press handler and click listeners of NTP cards bottom sheet. */

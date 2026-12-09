@@ -6,21 +6,33 @@ package org.chromium.chrome.browser.magic_stack;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.INVALID_IMPRESSION_COUNT_BEFORE_INTERACTION;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefService;
 
 /** Unit tests for {@link HomeModulesUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeModulesUtilsUnitTest {
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Mock private PrefService mPrefService;
+
     @Test
     public void testIncreaseAndGetImpressionCountBeforeInteraction() {
         @ModuleType int moduleType = ModuleType.TAB_GROUP_PROMO;
@@ -31,6 +43,19 @@ public class HomeModulesUtilsUnitTest {
 
         HomeModulesUtils.increaseImpressionCountBeforeInteraction(moduleType);
         assertEquals(2, HomeModulesUtils.getImpressionCountBeforeInteraction(moduleType));
+    }
+
+    @Test
+    public void testAreCardsDisabledByPolicy() {
+        // The policy is unset.
+        assertFalse(HomeModulesUtils.areCardsDisabledByPolicy(mPrefService));
+
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertFalse(HomeModulesUtils.areCardsDisabledByPolicy(mPrefService));
+
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        assertTrue(HomeModulesUtils.areCardsDisabledByPolicy(mPrefService));
     }
 
     private void verifyImpressionCountBeforeInteractionKeysDoNotExistInSharedPreference(

@@ -48,6 +48,21 @@ found in the LICENSE file.
         app:layout_constraintEnd_toEndOf="parent"
         android:accessibilityHeading="true"/>
 
+    <org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables
+        android:id="@+id/cards_managed_disclaimer_text"
+        style="@style/ManagedDisclaimerView"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ntp_customization_bottom_sheet_layout_padding_bottom"
+        android:layout_marginHorizontal="@dimen/ntp_customization_bottom_sheet_layout_padding_bottom"
+        android:paddingHorizontal="@dimen/ntp_customization_edit_icon_margin"
+        android:drawablePadding="@dimen/ntp_customization_edit_icon_margin"
+        android:textAlignment="viewStart"
+        app:layout_constraintTop_toBottomOf="@id/bottom_sheet_title"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:visibility="gone" />
+
     <org.chromium.components.browser_ui.widget.MaterialSwitchWithText
         xmlns:tools="http://schemas.android.com/tools"
         android:id="@+id/cards_switch_button"
@@ -57,7 +72,7 @@ found in the LICENSE file.
         android:layout_marginHorizontal="@dimen/ntp_customization_bottom_sheet_layout_padding_bottom"
         android:paddingHorizontal="@dimen/ntp_customization_edit_icon_margin"
         tools:baselinealigned="false"
-        app:layout_constraintTop_toBottomOf="@id/bottom_sheet_title"
+        app:layout_constraintTop_toBottomOf="@id/cards_managed_disclaimer_text"
         app:layout_constraintStart_toStartOf="parent"
         android:background="@drawable/ntp_customization_bottom_sheet_list_item_background_single"
         android:text="@string/text_on"

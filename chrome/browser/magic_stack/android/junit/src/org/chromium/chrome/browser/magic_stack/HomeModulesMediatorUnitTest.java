@@ -25,12 +25,15 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -38,15 +41,18 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelperJni;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.segmentation_platform.ClassificationResult;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.components.segmentation_platform.PredictionOptions;
 import org.chromium.components.segmentation_platform.ProcessedValue;
 import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -69,6 +75,8 @@ public class HomeModulesMediatorUnitTest {
     @Mock private ModuleRegistry mModuleRegistry;
     @Mock private ModuleDelegateHost mModuleDelegateHost;
     @Mock private HomeModulesRankingHelper.Natives mHomeModulesRankingHelperJniMock;
+    @Mock private PrefService mPrefService;
+    @Captor private ArgumentCaptor<Callback<ClassificationResult>> mClassificationResultCaptor;
     @Spy private ModelList mModel;
 
     private int[] mModuleTypeList;
@@ -99,6 +107,7 @@ public class HomeModulesMediatorUnitTest {
                         mModuleDelegateHost,
                         mHomeModulesConfigManager);
         HomeModulesRankingHelperJni.setInstanceForTesting(mHomeModulesRankingHelperJniMock);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
     }
 
     @Test
@@ -613,6 +622,35 @@ public class HomeModulesMediatorUnitTest {
         PredictionOptions actualOptions = mMediator.createPredictionOptions();
         PredictionOptions expectedOptions = new PredictionOptions(false);
         assertEquals(expectedOptions, actualOptions);
+    }
+
+    @Test
+    public void testShowModules_cardsDisabledByPolicyWhileFetchingRanking() {
+        when(mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager))
+                .thenReturn(Set.of(ModuleType.SINGLE_TAB));
+        when(mModuleRegistry.getModuleProviderBuilder(ModuleType.SINGLE_TAB))
+                .thenReturn(mModuleProviderBuilderList[0]);
+        mMediator.showModules(
+                mOnHomeModulesChangedCallback,
+                mModuleDelegate,
+                /* useCachedSegmentationRanking= */ false);
+        verify(mHomeModulesRankingHelperJniMock)
+                .getClassificationResult(
+                        any(), any(), any(), mClassificationResultCaptor.capture());
+
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        mClassificationResultCaptor
+                .getValue()
+                .onResult(
+                        new ClassificationResult(
+                                PredictionStatus.SUCCEEDED,
+                                new String[] {"SingleTab"},
+                                /* requestId= */ 0));
+
+        verify(mOnHomeModulesChangedCallback).run();
+        verify(mModuleDelegate, never()).prepareBuildAndShow();
+        assertFalse(mMediator.getIsShownForTesting());
     }
 
     @Test

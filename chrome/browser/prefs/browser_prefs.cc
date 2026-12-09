@@ -2455,9 +2455,10 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
   MostVisitedPrefObserver::RegisterProfilePrefs(registry);
   MostRelevantTabResumptionPageHandler::RegisterProfilePrefs(registry);
 #else
-  // Registered here because it is still accessed on Android (which doesn't use
-  // WebUI NTP).
+  // Registered here because they are still accessed on Android (which doesn't
+  // use WebUI NTP).
   registry->RegisterBooleanPref(ntp_prefs::kNtpShortcutsVisible, true);
+  registry->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 
 #if BUILDFLAG(IS_ANDROID)

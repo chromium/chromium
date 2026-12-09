@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.ntp_customization.ntp_cards;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,8 +13,10 @@ import static org.mockito.Mockito.verify;
 
 import android.content.Context;
 import android.view.ContextThemeWrapper;
+import android.view.View;
 import android.widget.CompoundButton.OnCheckedChangeListener;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -42,6 +45,7 @@ public class NtpCardsBottomSheetViewBinderUnitTest {
     private PropertyModel mPropertyModel;
     private MaterialSwitchWithText mAllCardsSwitch;
     private MaterialSwitchWithText mMaterialSwitch;
+    private TextView mManagedDisclaimer;
 
     @Before
     public void setUp() {
@@ -56,8 +60,12 @@ public class NtpCardsBottomSheetViewBinderUnitTest {
         containerView.addView(mMaterialSwitch);
         mAllCardsSwitch = new MaterialSwitchWithText(context, /* attrs= */ null);
         mAllCardsSwitch.setId(R.id.cards_switch_button);
+        mManagedDisclaimer = new TextView(context);
+        mManagedDisclaimer.setId(R.id.cards_managed_disclaimer_text);
+        mManagedDisclaimer.setVisibility(View.GONE);
 
         FrameLayout parentView = new FrameLayout(context);
+        parentView.addView(mManagedDisclaimer);
         parentView.addView(mAllCardsSwitch);
         parentView.addView(containerView);
 
@@ -84,5 +92,16 @@ public class NtpCardsBottomSheetViewBinderUnitTest {
         mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED, false);
         assertFalse(mAllCardsSwitch.isChecked());
         assertFalse(mMaterialSwitch.isEnabled());
+    }
+
+    @Test
+    public void testBindAreCardsDisabledByPolicy() {
+        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY, true);
+        assertFalse(mAllCardsSwitch.isEnabled());
+        assertEquals(View.VISIBLE, mManagedDisclaimer.getVisibility());
+
+        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY, false);
+        assertTrue(mAllCardsSwitch.isEnabled());
+        assertEquals(View.GONE, mManagedDisclaimer.getVisibility());
     }
 }

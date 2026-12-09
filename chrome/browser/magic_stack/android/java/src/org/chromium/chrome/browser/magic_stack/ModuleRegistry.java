@@ -14,6 +14,7 @@ import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
 import java.util.ArrayList;
@@ -69,7 +70,7 @@ public class ModuleRegistry {
 
     /**
      * Returns the set which contains all the module types that are registered and enabled according
-     * to user preference.
+     * to user preference and enterprise policy.
      *
      * @param profile The profile of the magic stack, which is a regular profile.
      * @param homeModulesConfigManager The {@link HomeModulesConfigManager} of the profile.
@@ -78,7 +79,8 @@ public class ModuleRegistry {
     public Set<Integer> getEnabledModuleSet(
             Profile profile, HomeModulesConfigManager homeModulesConfigManager) {
         @ModuleType Set<Integer> enabledModuleList = new HashSet<>();
-        if (!homeModulesConfigManager.getPrefAllCardsEnabled()) {
+        if (!homeModulesConfigManager.getPrefAllCardsEnabled()
+                || HomeModulesUtils.areCardsDisabledByPolicy(UserPrefs.get(profile))) {
             return enabledModuleList;
         }
 

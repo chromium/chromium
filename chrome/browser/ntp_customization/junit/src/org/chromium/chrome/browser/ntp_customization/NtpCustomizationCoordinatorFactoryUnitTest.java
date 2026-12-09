@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -53,6 +54,7 @@ public class NtpCustomizationCoordinatorFactoryUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private ModuleRegistry mModuleRegistry;
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
 
     private Context mContext;
     private NtpCustomizationCoordinatorFactory mFactory;
@@ -62,6 +64,7 @@ public class NtpCustomizationCoordinatorFactoryUnitTest {
 
     @Before
     public void setUp() {
+        NtpCustomizationMediator.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
         mContext = ApplicationProvider.getApplicationContext();
         mProfileSupplier.set(mMockProfile);
         when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);

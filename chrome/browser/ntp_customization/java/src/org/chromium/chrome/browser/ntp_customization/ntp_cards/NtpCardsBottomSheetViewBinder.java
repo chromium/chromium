@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ntp_customization.ntp_cards;
 
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER;
+import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.LIST_CONTAINER_VIEW_DELEGATE;
 
@@ -44,6 +45,16 @@ public class NtpCardsBottomSheetViewBinder {
             }
             if (ntpCardsList != null) {
                 ntpCardsList.setAllModuleSwitchesEnabled(areCardsEnabled);
+            }
+        } else if (propertyKey == ARE_CARDS_DISABLED_BY_POLICY) {
+            boolean areCardsDisabledByPolicy = model.get(ARE_CARDS_DISABLED_BY_POLICY);
+            if (allCardsSwitch != null) {
+                allCardsSwitch.setEnabled(!areCardsDisabledByPolicy);
+            }
+            View managedDisclaimer = view.findViewById(R.id.cards_managed_disclaimer_text);
+            if (managedDisclaimer != null) {
+                managedDisclaimer.setVisibility(
+                        areCardsDisabledByPolicy ? View.VISIBLE : View.GONE);
             }
         } else if (propertyKey == LIST_CONTAINER_VIEW_DELEGATE) {
             ListContainerViewDelegate delegate = model.get(LIST_CONTAINER_VIEW_DELEGATE);

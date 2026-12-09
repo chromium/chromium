@@ -46,6 +46,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -74,6 +76,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.base.ViewUtils;
@@ -103,6 +106,8 @@ public class NtpCustomizationMediatorUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
+    @Captor private ArgumentCaptor<PrefChangeRegistrar.PrefObserver> mPrefObserverCaptor;
     private NtpCustomizationMediator mMediator;
     private final Runnable mShowMainBottomSheetRunnable = () -> mMediator.showBottomSheet(MAIN);
     private Map<Integer, Integer> mViewFlipperMap;
@@ -116,6 +121,7 @@ public class NtpCustomizationMediatorUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         mProfileSupplier = () -> mProfile;
         NtpCustomizationMediator.setPrefForTesting(mPrefService);
+        NtpCustomizationMediator.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
         FeedServiceBridgeJni.setInstanceForTesting(mFeedServiceBridgeJniMock);
         FeedFeatures.setFakePrefsForTest(mPrefService);
         NtpCustomizationConfigManager.setInstanceForTesting(mConfigManager);
@@ -308,6 +314,47 @@ public class NtpCustomizationMediatorUnitTest {
         mMediator.backPressOnCurrentBottomSheet();
         verify(mContainerPropertyModel)
                 .set(eq(MAIN_BOTTOM_SHEET_FEED_SECTION_SUBTITLE), eq(R.string.text_off));
+    }
+
+    @Test
+    public void testDismissBottomSheetWhenCardsPolicyChanges() {
+        verify(mPrefChangeRegistrar)
+                .addObserver(eq(Pref.NTP_MODULES_VISIBLE), mPrefObserverCaptor.capture());
+        PrefChangeRegistrar.PrefObserver observer = mPrefObserverCaptor.getValue();
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+
+        // The policy starts disabling the cards before the NTP cards bottom sheet is created,
+        // so the main bottom sheet stays open.
+        mMediator.setCurrentBottomSheetForTesting(BottomSheetType.MAIN);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        // The policy stops disabling the cards after the NTP cards bottom sheet is created.
+        mMediator.registerBottomSheetLayout(BottomSheetType.NTP_CARDS);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController).hideContent(eq(mBottomSheetContent), eq(true));
+        assertNull(mMediator.getCurrentBottomSheetType());
+
+        // The policy starts disabling the cards while the bottom sheet isn't shown.
+        clearInvocations(mBottomSheetController);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        // Another notification with the same state doesn't dismiss the bottom sheet.
+        mMediator.setCurrentBottomSheetForTesting(BottomSheetType.NTP_CARDS);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        // The policy stops disabling the cards.
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController).hideContent(eq(mBottomSheetContent), eq(true));
+
+        mMediator.destroy();
+        verify(mPrefChangeRegistrar).destroy();
     }
 
     @Test

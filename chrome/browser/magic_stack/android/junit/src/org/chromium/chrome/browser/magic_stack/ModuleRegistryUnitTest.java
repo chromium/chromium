@@ -35,7 +35,10 @@ import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
 import java.util.Arrays;
@@ -57,6 +60,7 @@ public class ModuleRegistryUnitTest {
     @Mock private ModuleRegistry.OnViewCreatedCallback mOnViewCreatedCallback;
     @Mock private ActivityLifecycleDispatcherImpl mActivityLifecycleDispatcher;
     @Mock private Profile mProfile;
+    @Mock private PrefService mPrefService;
     @Captor private ArgumentCaptor<PauseResumeWithNativeObserver> mLifecycleObserverArgumentCaptor;
 
     private ModuleRegistry mModuleRegistry;
@@ -64,6 +68,7 @@ public class ModuleRegistryUnitTest {
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mHomeModulesConfigManager = new HomeModulesConfigManager(mProfile);
         mModuleRegistry = new ModuleRegistry(mActivityLifecycleDispatcher);
         verify(mActivityLifecycleDispatcher).register(mLifecycleObserverArgumentCaptor.capture());
@@ -160,6 +165,32 @@ public class ModuleRegistryUnitTest {
                 mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager);
 
         assertEquals(enabledModulesBeforeToggleOff, enabledModulesAfterToggleOn);
+    }
+
+    @Test
+    public void testGetEnabledModuleSet_cardsVisibleByPolicy() {
+        registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertEquals(
+                Set.of(ModuleType.SINGLE_TAB),
+                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager));
+
+        // Users can still turn off the cards when the policy enables them.
+        mHomeModulesConfigManager.setPrefAllCardsEnabled(false);
+        assertTrue(
+                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager).isEmpty());
+    }
+
+    @Test
+    public void testGetEnabledModuleSet_cardsDisabledByPolicy() {
+        registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+
+        assertTrue(mHomeModulesConfigManager.getPrefAllCardsEnabled());
+        assertTrue(
+                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager).isEmpty());
     }
 
     @Test

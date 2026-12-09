@@ -18,6 +18,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.components.segmentation_platform.PredictionOptions;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -151,6 +152,14 @@ public class HomeModulesMediator {
                     if (mHomeModulesConfigManager == null) {
                         return;
                     }
+
+                    // The NTPCardsVisible policy may disable the cards while the ranking is
+                    // fetched.
+                    if (HomeModulesUtils.areCardsDisabledByPolicy(UserPrefs.get(mProfile))) {
+                        onHomeModulesChangedCallback.run();
+                        return;
+                    }
+
                     mLatestOrderedLabels = orderedLabels;
                     long durationMs = SystemClock.elapsedRealtime() - segmentationServiceCallTimeMs;
                     List<Integer> modulesToShow =

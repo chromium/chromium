@@ -53,6 +53,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils.PaddingStyle;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
@@ -63,8 +64,12 @@ import org.chromium.components.browser_ui.widget.displaystyle.HorizontalDisplayS
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig.DisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.VerticalDisplayStyle;
+import org.chromium.components.prefs.PrefChangeRegistrar;
+import org.chromium.components.prefs.PrefChangeRegistrarJni;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.segmentation_platform.ClassificationResult;
 import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -114,6 +119,8 @@ public class HomeModulesCoordinatorUnitTest {
     @Mock private ModelList mModel;
     @Mock private ModuleProvider mModuleProvider;
     @Mock private HomeModulesRankingHelper.Natives mHomeModulesRankingHelperJniMock;
+    @Mock private PrefService mPrefService;
+    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
 
     @Captor private ArgumentCaptor<DisplayStyleObserver> mDisplayStyleObserver;
     @Captor private ArgumentCaptor<Callback<ClassificationResult>> mClassificationResultCaptor;
@@ -149,6 +156,8 @@ public class HomeModulesCoordinatorUnitTest {
 
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         HomeModulesRankingHelperJni.setInstanceForTesting(mHomeModulesRankingHelperJniMock);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
 
         FeatureOverrides.newBuilder()
                 .enable(ChromeFeatureList.SEGMENTATION_PLATFORM_EPHEMERAL_CARD_RANKER)
@@ -210,6 +219,33 @@ public class HomeModulesCoordinatorUnitTest {
 
         showWithSegmentation((isVisible) -> {});
         assertNotNull(mRecyclerView.getAdapter());
+    }
+
+    @Test
+    public void testOnCardsPolicyChanged() {
+        long nativePrefChangeRegistrar = 1L;
+        when(mPrefChangeRegistrarJniMock.init(any(), eq(mPrefService)))
+                .thenReturn(nativePrefChangeRegistrar);
+        mCoordinator = createCoordinator();
+        mCoordinator.setMediatorForTesting(mMediator);
+        verify(mPrefChangeRegistrarJniMock)
+                .add(nativePrefChangeRegistrar, Pref.NTP_MODULES_VISIBLE);
+
+        // Verifies that the modules aren't hidden when the policy enables the cards.
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        mCoordinator.onCardsPolicyChanged();
+        verify(mMediator, never()).hide();
+
+        // Verifies that the modules are hidden when the policy disables the cards, while the
+        // magic stack keeps its adapter so that it can be shown again.
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        mCoordinator.onCardsPolicyChanged();
+        verify(mMediator).hide();
+        assertNotNull(mRecyclerView.getAdapter());
+
+        mCoordinator.destroy();
+        verify(mPrefChangeRegistrarJniMock).destroy(nativePrefChangeRegistrar);
     }
 
     @Test

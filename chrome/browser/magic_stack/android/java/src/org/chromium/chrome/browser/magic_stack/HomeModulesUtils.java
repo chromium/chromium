@@ -34,7 +34,9 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.ArrayList;
@@ -209,6 +211,17 @@ public class HomeModulesUtils {
             }
             UserPrefs.get(profile).setBoolean(cKey, value);
         }
+    }
+
+    /**
+     * Returns whether the NTPCardsVisible enterprise policy disables all the cards in the magic
+     * stack. When the policy enables the cards, users can still turn them off.
+     *
+     * @param prefService The {@link PrefService} of the profile of the magic stack.
+     */
+    public static boolean areCardsDisabledByPolicy(PrefService prefService) {
+        return prefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)
+                && !prefService.getBoolean(Pref.NTP_MODULES_VISIBLE);
     }
 
     /**
