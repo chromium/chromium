@@ -17185,6 +17185,21 @@
             ]
         }
     ],
+    "ReadAloudNativeArchitecture": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ReadAloudNative"
+                    ]
+                }
+            ]
+        }
+    ],
     "ReadAnythingDistillationQualityEvaluation": [
         {
             "platforms": [
