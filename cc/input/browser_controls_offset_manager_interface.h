@@ -124,12 +124,14 @@ class CC_EXPORT BrowserControlsOffsetManagerInterface {
   // used only on Android.
   virtual std::vector<viz::OffsetTagValue> GetOffsetTagValues() const = 0;
 
-  // Valid shown ratio range for the top controls. The values will be (0, 1) if
-  // there is no animation running.
+  // Valid shown ratio range for the top controls. The current shown ratio is
+  // clamped to it. It is usually [0, 1], but can extend past it, e.g. while an
+  // animation is running, or with CIB when the visible height the browser
+  // process asked for is above the height of the controls.
   virtual std::pair<float, float> TopControlsShownRatioRange() = 0;
 
-  // Valid shown ratio range for the bottom controls. The values will be (0, 1)
-  // if there is no animation running.
+  // Valid shown ratio range for the bottom controls. See
+  // TopControlsShownRatioRange().
   virtual std::pair<float, float> BottomControlsShownRatioRange() = 0;
 
   // Returns true if Animate() must be called on the next frame to update the

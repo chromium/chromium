@@ -26,37 +26,38 @@ namespace {
 
 constexpr int64_t kAnimationMaxDurationMs = 200;
 
-// Schedules `animation` towards `target_visible_height / controls_height` over
-// `duration` using `curve` so the shown-ratio update and viewport
-// counter-scroll occur in the same impl frame.
+// Returns the shown ratio for `visible_height` with a control of
+// `controls_height`. A control without height keeps `current_ratio`, since its
+// shown ratio doesn't affect layout and can't represent a visible height.
+float ShownRatio(float visible_height,
+                 float controls_height,
+                 float current_ratio) {
+  return controls_height > 0.0f ? visible_height / controls_height
+                                : current_ratio;
+}
+
+// Schedules `animation` of the visible height of a control from
+// `start_visible_height` to `target_visible_height` over `duration` using
+// `curve` so the shown-ratio update and viewport counter-scroll occur in the
+// same impl frame.
 void StartAnimation(BrowserControlsAnimation& animation,
-                    float controls_height,
-                    float current_ratio,
-                    const std::pair<float, float>& ratio_range,
+                    float start_visible_height,
                     float target_visible_height,
                     base::TimeDelta duration,
                     const BrowserControlsAnimation::Curve& curve) {
-  // When a control has zero height its shown ratio does not affect layout, so
-  // keep the current ratio instead of dividing by zero.
-  if (controls_height <= 0.0f) {
+  if (start_visible_height == target_visible_height) {
     return;
   }
-
-  const float target_ratio = std::clamp(target_visible_height / controls_height,
-                                        ratio_range.first, ratio_range.second);
-  if (current_ratio == target_ratio) {
-    return;
-  }
-
-  // Passing `target_ratio` for both start and stop resolves in one frame at
-  // zero duration because `Tick()` evaluates the start value at `start_time_`
-  // and `IsComplete()` finishes immediately.
-  const float start_ratio = duration.is_zero() ? target_ratio : current_ratio;
+  // Passing the target for both start and stop resolves in one frame at zero
+  // duration because `Tick()` evaluates the start value at `start_time_` and
+  // `IsComplete()` finishes immediately.
+  const float start_value =
+      duration.is_zero() ? target_visible_height : start_visible_height;
   animation.Initialize(
-      current_ratio < target_ratio
+      start_visible_height < target_visible_height
           ? BrowserControlsAnimation::Direction::kShowingControls
           : BrowserControlsAnimation::Direction::kHidingControls,
-      start_ratio, target_ratio, duration,
+      start_value, target_visible_height, duration,
       /*jump_to_end_on_reset=*/false, curve);
 }
 
@@ -91,12 +92,12 @@ BrowserControlsOffsetManagerCib::GetOffsetTagValues() const {
 
 std::pair<float, float>
 BrowserControlsOffsetManagerCib::TopControlsShownRatioRange() {
-  return std::make_pair(0.0f, 1.0f);
+  return std::make_pair(0.0f, top_max_shown_ratio_);
 }
 
 std::pair<float, float>
 BrowserControlsOffsetManagerCib::BottomControlsShownRatioRange() {
-  return std::make_pair(0.0f, 1.0f);
+  return std::make_pair(0.0f, bottom_max_shown_ratio_);
 }
 
 bool BrowserControlsOffsetManagerCib::HasAnimation() {
@@ -110,22 +111,62 @@ void BrowserControlsOffsetManagerCib::OnBrowserControlsStateUpdated(
     bool animate) {}
 
 void BrowserControlsOffsetManagerCib::OnBrowserControlsParamsChanged(
-    bool animate_changes) {}
+    bool animate_changes) {
+  // The browser process positions the controls in visible heights (pixels), but
+  // the LayerTree stores them as shown ratios, which depend on the heights.
+  // When the heights change, recompute the ratio for the new height so that the
+  // controls are still positioned at the same place. To recompute the shown
+  // ratio, we use the visible height the controls are at: the animation's
+  // current visible height while running, or the latest value the controls
+  // animated to otherwise. This handles the heights and the targets
+  // arriving in either order, e.g. the first heights arriving after the first
+  // targets at startup, or the new heights for a height change arriving after
+  // its animation.
+  float top_ratio = TopControlsShownRatio();
+  float bottom_ratio = BottomControlsShownRatio();
+  if (top_visible_height_) {
+    top_ratio =
+        ShownRatio(*top_visible_height_, TopControlsHeight(), top_ratio);
+  }
+  if (bottom_visible_height_) {
+    bottom_ratio = ShownRatio(*bottom_visible_height_, BottomControlsHeight(),
+                              bottom_ratio);
+  }
+  SetShownRatios(top_ratio, bottom_ratio);
+}
 
 void BrowserControlsOffsetManagerCib::SetAnimation(
     const BrowserControlsAnimationParams& params) {
   CHECK(!params.duration.is_negative());
   ResetAnimations();
 
+  // Animate the visible heights from where they are now. A control without
+  // height can't be at a visible height yet, so start it from the visible
+  // height the browser process last asked for so that the content still looks
+  // like it's correctly moving with the current browser controls animation
+  // (this case only applies if we start a second animation before the browser
+  // controls params of the first arrives in the renderer.)
+  const float top_start = TopControlsHeight() > 0.0f
+                              ? ContentTopOffset()
+                              : top_visible_height_.value_or(0.0f);
+  const float bottom_start = BottomControlsHeight() > 0.0f
+                                 ? ContentBottomOffset()
+                                 : bottom_visible_height_.value_or(0.0f);
+  const float top_target =
+      std::max(0.0f, params.target_top_controls_visible_height);
+  const float bottom_target =
+      std::max(0.0f, params.target_bottom_controls_visible_height);
+
   const BrowserControlsAnimation::Curve curve(params.curve);
-  StartAnimation(top_controls_animation_, TopControlsHeight(),
-                 TopControlsShownRatio(), TopControlsShownRatioRange(),
-                 params.target_top_controls_visible_height, params.duration,
-                 curve);
-  StartAnimation(bottom_controls_animation_, BottomControlsHeight(),
-                 BottomControlsShownRatio(), BottomControlsShownRatioRange(),
-                 params.target_bottom_controls_visible_height, params.duration,
-                 curve);
+  StartAnimation(top_controls_animation_, top_start, top_target,
+                 params.duration, curve);
+  StartAnimation(bottom_controls_animation_, bottom_start, bottom_target,
+                 params.duration, curve);
+  // A control that doesn't animate is already at its target.
+  top_visible_height_ =
+      top_controls_animation_.IsInitialized() ? top_start : top_target;
+  bottom_visible_height_ =
+      bottom_controls_animation_.IsInitialized() ? bottom_start : bottom_target;
 
   if (HasAnimation()) {
     client().DidChangeBrowserControlsPosition();
@@ -177,25 +218,39 @@ void BrowserControlsOffsetManagerCib::PinchEnd() {
 
 gfx::Vector2dF BrowserControlsOffsetManagerCib::Animate(
     base::TimeTicks monotonic_time) {
-  const std::optional<float> top_ratio =
+  const std::optional<float> top_visible_height =
       top_controls_animation_.Tick(monotonic_time);
-  const std::optional<float> bottom_ratio =
+  const std::optional<float> bottom_visible_height =
       bottom_controls_animation_.Tick(monotonic_time);
-  if (!top_ratio && !bottom_ratio) {
+  if (!top_visible_height && !bottom_visible_height) {
     return gfx::Vector2dF();
+  }
+  if (top_visible_height) {
+    top_visible_height_ = top_visible_height;
+  }
+  if (bottom_visible_height) {
+    bottom_visible_height_ = bottom_visible_height;
   }
 
   // Counter-scroll the page by the change in the top controls visible height so
   // that the web contents stay in place on screen. The caller applies the
   // returned delta in this frame.
   const float old_content_top_offset = ContentTopOffset();
-  client().SetCurrentBrowserControlsShownRatio(
-      top_ratio.value_or(TopControlsShownRatio()),
-      bottom_ratio.value_or(BottomControlsShownRatio()));
+  SetShownRatios(
+      top_visible_height ? ShownRatio(*top_visible_height, TopControlsHeight(),
+                                      TopControlsShownRatio())
+                         : TopControlsShownRatio(),
+      bottom_visible_height
+          ? ShownRatio(*bottom_visible_height, BottomControlsHeight(),
+                       BottomControlsShownRatio())
+          : BottomControlsShownRatio());
   return gfx::Vector2dF(0.0f, ContentTopOffset() - old_content_top_offset);
 }
 
 void BrowserControlsOffsetManagerCib::ResetAnimations() {
+  // TODO(crbug.com/591869945): Decide which animations should jump to end on
+  // reset. Browser controls move independently now, so browser controls and
+  // page content might not jump in the same frame.
   top_controls_animation_.Reset();
   bottom_controls_animation_.Reset();
 }
@@ -215,6 +270,14 @@ void BrowserControlsOffsetManagerCib::ReportSnapHint(
   }
   last_reported_hint_ = hint;
   client().ReportBrowserControlsSnapHint(*hint);
+}
+
+void BrowserControlsOffsetManagerCib::SetShownRatios(float top_ratio,
+                                                     float bottom_ratio) {
+  // Update the ranges first, since the ratios are clamped to them.
+  top_max_shown_ratio_ = std::max(1.0f, top_ratio);
+  bottom_max_shown_ratio_ = std::max(1.0f, bottom_ratio);
+  client().SetCurrentBrowserControlsShownRatio(top_ratio, bottom_ratio);
 }
 
 }  // namespace cc

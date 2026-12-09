@@ -243,11 +243,13 @@ TEST_F(BrowserControlsOffsetManagerCibTest,
 }
 
 TEST_F(BrowserControlsOffsetManagerCibTest,
-       SetAnimationClampsHeightsAndKeepsRatioForZeroHeight) {
-  // Heights outside [0, controls height] clamp to the ratio range.
+       SetAnimationAllowsTallerHeightsAndKeepsRatioForZeroHeight) {
+  // A visible height above the height of the controls, e.g. for heights that
+  // haven't arrived yet, gives a ratio above 1. Negative heights clamp to 0.
   manager_.SetAnimation(InstantParams(150.0f, -5.0f));
   manager_.Animate(base::TimeTicks());
-  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(1.5f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(1.5f, manager_.TopControlsShownRatioRange().second);
   EXPECT_FLOAT_EQ(0.0f, manager_.BottomControlsShownRatio());
   EXPECT_FALSE(manager_.HasAnimation());
 
@@ -258,12 +260,134 @@ TEST_F(BrowserControlsOffsetManagerCibTest,
   EXPECT_FALSE(manager_.HasAnimation());
 
   // A control with zero height keeps its ratio instead of dividing by zero.
+  // The animation runs from the visible heights the browser asked for last,
+  // but can't change the ratios.
   client_.set_heights(/*top=*/0.0f, /*bottom=*/0.0f);
   manager_.SetAnimation(InstantParams(0.0f, 0.0f));
-  EXPECT_FALSE(manager_.HasAnimation());
+  EXPECT_TRUE(manager_.HasAnimation());
   EXPECT_EQ(gfx::Vector2dF(), manager_.Animate(base::TimeTicks()));
   EXPECT_FLOAT_EQ(0.25f, manager_.TopControlsShownRatio());
   EXPECT_FLOAT_EQ(1.0f, manager_.BottomControlsShownRatio());
+  EXPECT_FALSE(manager_.HasAnimation());
+}
+
+TEST_F(BrowserControlsOffsetManagerCibTest,
+       SetAnimationWithoutHeightsStartsFromPreviousTargets) {
+  client_.set_heights(/*top=*/0.0f, /*bottom=*/0.0f);
+  client_.SetCurrentBrowserControlsShownRatio(0.0f, 0.0f);
+
+  // The browser asks for both controls to be shown, then for the bottom
+  // controls to hide, before the heights arrive.
+  manager_.SetAnimation(InstantParams(100.0f, 50.0f));
+  manager_.Animate(kStartTime);
+  manager_.SetAnimation(AnimationParams(100.0f, 0.0f, base::Milliseconds(200)));
+  manager_.Animate(kStartTime);
+  manager_.Animate(kStartTime + base::Milliseconds(100));
+
+  // The heights arrive halfway. The top controls were already at their target
+  // and are fully shown. The bottom controls are halfway from 50px to 0px.
+  client_.set_heights(/*top=*/100.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/false);
+  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.5f, manager_.BottomControlsShownRatio());
+  EXPECT_TRUE(manager_.HasAnimation());
+
+  manager_.Animate(kStartTime + base::Milliseconds(200));
+  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.0f, manager_.BottomControlsShownRatio());
+  EXPECT_FALSE(manager_.HasAnimation());
+}
+
+TEST_F(BrowserControlsOffsetManagerCibTest,
+       SetAnimationBeforeHeightsAreKnownAppliesWhenTheyArrive) {
+  // Before the first browser controls params arrive, the controls have no
+  // height and their ratios are 0.
+  client_.set_heights(/*top=*/0.0f, /*bottom=*/0.0f);
+  client_.SetCurrentBrowserControlsShownRatio(0.0f, 0.0f);
+
+  // The browser asks for the controls to be fully shown. The animation runs,
+  // but controls without height can't show anything yet.
+  manager_.SetAnimation(
+      AnimationParams(100.0f, 50.0f, base::Milliseconds(200)));
+  manager_.Animate(kStartTime);
+  manager_.Animate(kStartTime + base::Milliseconds(300));
+  EXPECT_FALSE(manager_.HasAnimation());
+  EXPECT_FLOAT_EQ(0.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.0f, manager_.BottomControlsShownRatio());
+
+  // Once the heights arrive, the controls snap to the requested visible
+  // heights.
+  client_.set_heights(/*top=*/100.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/false);
+  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(1.0f, manager_.BottomControlsShownRatio());
+}
+
+TEST_F(BrowserControlsOffsetManagerCibTest,
+       HeightChangeKeepsVisibleHeightsBeforeTheAnimation) {
+  // Without targets from the browser, a height change keeps the ratios.
+  client_.set_heights(/*top=*/200.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/false);
+  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+
+  // After the browser asked for visible heights, a height change keeps them.
+  manager_.SetAnimation(InstantParams(100.0f, 50.0f));
+  manager_.Animate(base::TimeTicks());
+  ASSERT_FLOAT_EQ(0.5f, manager_.TopControlsShownRatio());
+  client_.set_heights(/*top=*/50.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/false);
+  EXPECT_FLOAT_EQ(2.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(2.0f, manager_.TopControlsShownRatioRange().second);
+}
+
+TEST_F(BrowserControlsOffsetManagerCibTest,
+       HeightChangeDuringAnimationKeepsVisibleHeights) {
+  manager_.SetAnimation(AnimationParams(0.0f, 50.0f, base::Milliseconds(200)));
+  manager_.Animate(kStartTime);
+  manager_.Animate(kStartTime + base::Milliseconds(100));
+  ASSERT_FLOAT_EQ(0.5f, manager_.TopControlsShownRatio());
+
+  // Halfway, the top controls grow to 200px. They keep their 50px visible
+  // height, and the animation continues at the new height.
+  client_.set_heights(/*top=*/200.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/true);
+  EXPECT_FLOAT_EQ(0.25f, manager_.TopControlsShownRatio());
+  EXPECT_TRUE(manager_.HasAnimation());
+
+  manager_.Animate(kStartTime + base::Milliseconds(150));
+  EXPECT_FLOAT_EQ(0.125f, manager_.TopControlsShownRatio());
+  manager_.Animate(kStartTime + base::Milliseconds(200));
+  EXPECT_FLOAT_EQ(0.0f, manager_.TopControlsShownRatio());
+  EXPECT_FALSE(manager_.HasAnimation());
+}
+
+TEST_F(BrowserControlsOffsetManagerCibTest,
+       ControlWithoutHeightJoinsAnimationWhenItGetsHeight) {
+  // The toolbar moves from the bottom to the top: the browser asks for 100px
+  // top controls and 50px bottom controls before the new heights arrive.
+  client_.set_heights(/*top=*/0.0f, /*bottom=*/150.0f);
+  client_.SetCurrentBrowserControlsShownRatio(0.0f, 1.0f);
+  manager_.SetAnimation(
+      AnimationParams(100.0f, 50.0f, base::Milliseconds(200)));
+  manager_.Animate(kStartTime);
+  manager_.Animate(kStartTime + base::Milliseconds(100));
+  // The bottom controls are at 100px of their old 150px height. The top
+  // controls have no height yet.
+  EXPECT_FLOAT_EQ(0.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(100.0f / 150.0f, manager_.BottomControlsShownRatio());
+
+  // The new heights arrive halfway. The top controls join the animation at
+  // 50px, and the bottom controls keep their 100px.
+  client_.set_heights(/*top=*/100.0f, /*bottom=*/50.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/true);
+  EXPECT_FLOAT_EQ(0.5f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(2.0f, manager_.BottomControlsShownRatio());
+
+  manager_.Animate(kStartTime + base::Milliseconds(200));
+  EXPECT_FLOAT_EQ(1.0f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(1.0f, manager_.BottomControlsShownRatio());
+  EXPECT_FLOAT_EQ(1.0f, manager_.BottomControlsShownRatioRange().second);
+  EXPECT_FALSE(manager_.HasAnimation());
 }
 
 TEST_F(BrowserControlsOffsetManagerCibTest,
@@ -375,12 +499,22 @@ TEST_F(BrowserControlsOffsetManagerCibTest, ResetAnimationsStopsInPlace) {
 
   manager_.ResetAnimations();
   EXPECT_FLOAT_EQ(0.5f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.5f, manager_.BottomControlsShownRatio());
   EXPECT_FALSE(manager_.HasAnimation());
 
   EXPECT_EQ(gfx::Vector2dF(),
             manager_.Animate(kStartTime + base::Milliseconds(200)));
   EXPECT_FLOAT_EQ(0.5f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.5f, manager_.BottomControlsShownRatio());
   EXPECT_FALSE(manager_.HasAnimation());
+
+  // The visible heights the animations stopped at (50px top, 25px bottom)
+  // become the targets, so a height change keeps them instead of applying the
+  // targets of the stopped animations.
+  client_.set_heights(/*top=*/200.0f, /*bottom=*/100.0f);
+  manager_.OnBrowserControlsParamsChanged(/*animate_changes=*/false);
+  EXPECT_FLOAT_EQ(0.25f, manager_.TopControlsShownRatio());
+  EXPECT_FLOAT_EQ(0.25f, manager_.BottomControlsShownRatio());
 }
 
 TEST_F(BrowserControlsOffsetManagerCibTest,
