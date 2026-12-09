@@ -204,8 +204,14 @@ public class AutofillManagerWrapper {
         // session, so only cancel the session if the previous Activity is still alive.
         if (previousActivity != null && !previousActivity.isDestroyed()) cancel();
         resetMonitoring();
+        boolean hadManager = mAutofillManager != null;
         mAutofillManager = autofillManager;
-        updateAutofillServiceInfo();
+        // getAutofillServiceComponentName() returns the user's autofill service regardless of which
+        // Context the AutofillManager came from and blocks the UI thread on an IPC. Only query it
+        // here if the constructor had no AutofillManager to query it from.
+        if (!hadManager) {
+            updateAutofillServiceInfo();
+        }
         return true;
     }
 
