@@ -16,6 +16,8 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
+class GURL;
+
 namespace content {
 class WebContents;
 }
@@ -125,6 +127,13 @@ class DataProtectionNavigationController
                            content::WebContents* old_contents,
                            content::WebContents* new_contents);
 
+  // TabInterface subscriber. Called when the associated tab becomes active.
+  void OnTabDidActivate(tabs::TabInterface* tab);
+
+  // Shows the network request monitoring toast once per browser session on the
+  // first page that can trigger the OnNetworkRequestEnterpriseConnector policy.
+  void MaybeShowNetworkRequestToastForNavigation(const GURL& url);
+
   raw_ptr<tabs::TabInterface> tab_interface_;
   ui::ScopedUnownedUserData<DataProtectionNavigationController>
       scoped_unowned_user_data_;
@@ -147,6 +156,11 @@ class DataProtectionNavigationController
   bool clear_screenshot_protection_on_page_load_ = false;
   bool screenshot_allowed_ = true;
 #endif
+
+  // Registered lazily when a navigation that can trigger the
+  // OnNetworkRequestEnterpriseConnector policy commits while the tab is
+  // inactive, so the toast is shown once the tab becomes active.
+  base::CallbackListSubscription network_request_toast_activation_subscription_;
 
   // Maps navigation IDs to navigation observers. We take ownership of said
   // navigation observers here because, with added support for

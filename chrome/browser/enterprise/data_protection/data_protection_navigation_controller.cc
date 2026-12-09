@@ -7,31 +7,42 @@
 #include <algorithm>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "build/build_config.h"
+#include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_navigation_observer.h"
+#include "chrome/browser/enterprise/data_protection/network_request_toast.h"
 #include "chrome/browser/enterprise/watermark/settings.h"
 #include "chrome/browser/enterprise/watermark/watermark_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/data_protection/utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
     BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
-#include "components/enterprise/connectors/core/features.h"
 #endif
 
 #if BUILDFLAG(ENTERPRISE_WATERMARK)
 #include "components/enterprise/watermarking/content/watermark_text_container.h"
 #include "components/enterprise/watermarking/watermark.h"
 #endif  // BUILDFLAG(ENTERPRISE_WATERMARK)
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/common/url_constants.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace enterprise_data_protection {
 
@@ -193,6 +204,11 @@ void DataProtectionNavigationController::DidFinishNavigation(
     enterprise_connectors::SetReferrerChain(
         navigation_handle->GetURL(), *navigation_handle->GetWebContents());
   }
+
+  network_request_toast_activation_subscription_ = {};
+  if (!navigation_handle->IsErrorPage()) {
+    MaybeShowNetworkRequestToastForNavigation(navigation_handle->GetURL());
+  }
 }
 
 void DataProtectionNavigationController::
@@ -301,7 +317,56 @@ void DataProtectionNavigationController::WillDiscardContents(
     tabs::TabInterface* tab,
     content::WebContents* old_contents,
     content::WebContents* new_contents) {
+  network_request_toast_activation_subscription_ = {};
   WebContentsObserver::Observe(new_contents);
+}
+
+void DataProtectionNavigationController::OnTabDidActivate(
+    tabs::TabInterface* tab) {
+  network_request_toast_activation_subscription_ = {};
+
+  if (web_contents() && web_contents()->GetPrimaryMainFrame() &&
+      !web_contents()->GetPrimaryMainFrame()->IsErrorDocument()) {
+    MaybeShowNetworkRequestToastForNavigation(
+        web_contents()->GetLastCommittedURL());
+  }
+}
+
+void DataProtectionNavigationController::
+    MaybeShowNetworkRequestToastForNavigation(const GURL& url) {
+  if (!base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector)) {
+    return;
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  if (url.SchemeIs(chrome::kChromeNativeScheme)) {
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  Profile* profile = tab_interface_->GetProfile();
+  if (!profile || HasShownNetworkRequestToast(profile)) {
+    return;
+  }
+
+  auto* connectors_service =
+      enterprise_connectors::ConnectorsServiceFactory::GetForBrowserContext(
+          profile);
+  if (!connectors_service ||
+      !connectors_service->CanTabTriggerNetworkRequestAnalysis(url)) {
+    return;
+  }
+
+  if (!tab_interface_->IsActivated()) {
+    network_request_toast_activation_subscription_ =
+        tab_interface_->RegisterDidActivate(base::BindRepeating(
+            &DataProtectionNavigationController::OnTabDidActivate,
+            weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+
+  MaybeShowNetworkRequestToast(tab_interface_);
 }
 
 void DataProtectionNavigationController::SetCallbackForTesting(

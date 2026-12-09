@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/policy/dm_token_utils.h"
@@ -17,12 +18,16 @@
 #include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
+#include "chrome/browser/ui/toasts/toast_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/connectors/core/reporting_test_utils.h"
 #include "components/enterprise/data_controls/core/browser/test_utils.h"
@@ -38,14 +43,15 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "net/dns/mock_host_resolver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
     BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_tracker.h"
-#include "components/enterprise/connectors/core/features.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "ui/base/page_transition_types.h"
 #endif
@@ -455,5 +461,239 @@ IN_PROC_BROWSER_TEST_F(DataProtectionNavigationControllerActorTest,
 }
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) &&
         // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+constexpr char kTabDomainNetworkRequestPolicy[] = R"({
+  "audit": {
+    "tab_domain": ["foo.com"],
+    "request_domain": ["bar.org"]
+  },
+  "tags": ["dlp"]
+})";
+
+class DataProtectionNavigationControllerNetworkRequestToastTest
+    : public InProcessBrowserTest {
+ public:
+  DataProtectionNavigationControllerNetworkRequestToastTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector);
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
+    policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  }
+
+  void TearDownOnMainThread() override {
+    policy::SetDMTokenForTesting(policy::DMToken::CreateEmptyToken());
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+  void SetNetworkRequestPolicy(const char* policy) {
+    enterprise_connectors::test::SetAnalysisConnector(
+        browser()->GetProfile()->GetPrefs(),
+        enterprise_connectors::AnalysisConnector::NETWORK_REQUEST, policy);
+  }
+
+ protected:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastTest,
+    ShowsToastOncePerSessionOnFirstMatchingPage) {
+  SetNetworkRequestPolicy(kTabDomainNetworkRequestPolicy);
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Non-matching domain should not trigger the toast.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("other.com", "/title1.html")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // First matching page should trigger the toast with the expected text.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html")));
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(),
+            ToastId::kEnterpriseNetworkRequestMonitoringDisclaimer);
+  ASSERT_TRUE(toast_controller->GetToastViewForTesting());
+  EXPECT_EQ(toast_controller->GetToastViewForTesting()
+                ->label_for_testing()
+                ->GetText(),
+            u"Your organization monitors network traffic");
+
+  // Dismiss the toast so subsequent checks observe a clean UI.
+  toast_controller->GetToastWidgetForTesting()->CloseNow();
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Subsequent navigation to a matching page in the same tab should not show it
+  // again.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title2.html")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Opening a new tab to a matching page should not show it again.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Opening a new browser window for the same profile should not show it again.
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  auto* second_toast_controller = ToastController::From(second_browser);
+  ASSERT_TRUE(second_toast_controller);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      second_browser,
+      embedded_test_server()->GetURL("foo.com", "/title1.html")));
+  EXPECT_FALSE(second_toast_controller->IsShowingToast());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastTest,
+    RequestDomainOnlyPolicy) {
+  SetNetworkRequestPolicy(R"({
+    "audit": {
+      "request_domain": ["bar.org"]
+    },
+    "tags": ["dlp"]
+  })");
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  // Exempt chrome:// pages and error pages should not show the toast.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://settings")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/close-socket")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // The first regular web page can trigger the policy and shows the toast.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("other.com", "/title1.html")));
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(),
+            ToastId::kEnterpriseNetworkRequestMonitoringDisclaimer);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastTest,
+    BackgroundTabShowsToastOnActivation) {
+  SetNetworkRequestPolicy(kTabDomainNetworkRequestPolicy);
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  // Start on a non-matching page.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("other.com", "/title1.html")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Open a matching page in a background tab: the toast should not appear over
+  // the active non-matching tab.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Switching to the background tab should show the toast.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_EQ(toast_controller->GetCurrentToastId(),
+            ToastId::kEnterpriseNetworkRequestMonitoringDisclaimer);
+
+  // Dismiss and switch away and back: should not show again.
+  toast_controller->GetToastWidgetForTesting()->CloseNow();
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastTest,
+    BackgroundTabDoesNotShowToastIfAlreadyShown) {
+  SetNetworkRequestPolicy(kTabDomainNetworkRequestPolicy);
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("other.com", "/title1.html")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Navigate the active tab to a matching page first, showing the toast.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title2.html")));
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  toast_controller->GetToastWidgetForTesting()->CloseNow();
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Activating the background tab should not show the toast a second time.
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastTest,
+    DoesNotShowWithoutDmTokenOrInIncognito) {
+  SetNetworkRequestPolicy(kTabDomainNetworkRequestPolicy);
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  // Without a valid DM token, the policy cannot trigger.
+  policy::SetDMTokenForTesting(policy::DMToken::CreateEmptyToken());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+
+  // Restore DM token, but navigate in incognito: connectors are disabled.
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  auto* incognito_toast_controller = ToastController::From(incognito_browser);
+  ASSERT_TRUE(incognito_toast_controller);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      incognito_browser,
+      embedded_test_server()->GetURL("foo.com", "/title1.html")));
+  EXPECT_FALSE(incognito_toast_controller->IsShowingToast());
+}
+
+class DataProtectionNavigationControllerNetworkRequestToastDisabledTest
+    : public DataProtectionNavigationControllerNetworkRequestToastTest {
+ public:
+  DataProtectionNavigationControllerNetworkRequestToastDisabledTest() {
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitAndDisableFeature(
+        enterprise_connectors::kEnableAuditOnlyNetworkRequestConnector);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    DataProtectionNavigationControllerNetworkRequestToastDisabledTest,
+    DoesNotShowWhenFeatureDisabled) {
+  SetNetworkRequestPolicy(kTabDomainNetworkRequestPolicy);
+
+  auto* toast_controller = ToastController::From(browser());
+  ASSERT_TRUE(toast_controller);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("foo.com", "/title1.html")));
+  EXPECT_FALSE(toast_controller->IsShowingToast());
+}
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 }  // namespace enterprise_data_protection

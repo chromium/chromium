@@ -187,16 +187,29 @@ if (is_android) {
   source_set("android_browsertests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "network_request_toast_android_browsertest.cc" ]
+    sources = [
+      "data_protection_navigation_controller_android_browsertest.cc",
+      "network_request_toast_android_browsertest.cc",
+    ]
     deps = [
+      "//base",
+      "//base/test:test_support",
       "//chrome/browser/enterprise",
+      "//chrome/browser/enterprise/connectors/test:test_support",
+      "//chrome/browser/policy:test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/test/base:android_browser_test",
       "//chrome/test/base:chrome_test_utils",
+      "//components/enterprise/common/proto:connectors_proto",
+      "//components/enterprise/connectors/core",
+      "//components/policy/core/browser",
+      "//components/policy/core/common:test_support",
       "//components/tabs:public",
       "//content/public/browser",
       "//content/test:test_support",
+      "//net:test_support",
       "//testing/gtest",
+      "//url",
     ]
   }
 }
