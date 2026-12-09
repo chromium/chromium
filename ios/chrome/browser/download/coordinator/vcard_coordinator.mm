@@ -7,7 +7,7 @@
 #import <ContactsUI/ContactsUI.h>
 
 #import "base/check.h"
-#import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "ios/chrome/browser/download/coordinator/vcard_mediator.h"
 #import "ios/chrome/browser/download/coordinator/vcard_mediator_delegate.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
@@ -18,9 +18,38 @@
 #import "ios/web/public/web_state.h"
 
 @interface VcardCoordinator () <TabsDependencyInstalling,
+                                UIAdaptivePresentationControllerDelegate,
                                 VcardMediatorDelegate,
                                 VcardTabHelperDelegate>
+
+// Completes deferred dismissal if `navigationController` was invalidated
+// mid-presentation.
+- (void)didFinishPresentingNavigationController:
+    (UINavigationController*)navigationController;
+
 @end
+
+namespace {
+
+// Completes presentation or dismisses `navigation_view_controller` if
+// `coordinator` was deallocated mid-presentation.
+void DidFinishPresentingVcard(
+    UINavigationController* navigation_view_controller,
+    VcardCoordinator* coordinator) {
+  if (!navigation_view_controller) {
+    return;
+  }
+  if (!coordinator) {
+    [navigation_view_controller.presentingViewController
+        dismissViewControllerAnimated:NO
+                           completion:nil];
+    return;
+  }
+  [coordinator
+      didFinishPresentingNavigationController:navigation_view_controller];
+}
+
+}  // namespace
 
 @implementation VcardCoordinator {
   // Bridge which observes WebStateList and alerts this coordinator when this
@@ -33,14 +62,13 @@
   // contact.
   UINavigationController* _navigationViewController;
   // The WebState for which `_navigationViewController` is currently presented.
-  raw_ptr<web::WebState> _presentedWebState;
+  base::WeakPtr<web::WebState> _presentedWebState;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)baseViewController
                                    browser:(Browser*)browser {
   if ((self = [super initWithBaseViewController:baseViewController
                                         browser:browser])) {
-    _presentedWebState = nullptr;
     _dependencyInstallerBridge.StartObserving(self, browser);
     _mediator =
         [[VcardMediator alloc] initWithWebStateList:browser->GetWebStateList()];
@@ -56,13 +84,7 @@
   [_mediator disconnect];
   _mediator = nil;
 
-  if (_navigationViewController) {
-    [_navigationViewController.presentingViewController
-        dismissViewControllerAnimated:NO
-                           completion:nil];
-    _navigationViewController = nil;
-    _presentedWebState = nullptr;
-  }
+  [self dismissPresentedViewControllerAnimated:NO];
 }
 
 #pragma mark - TabsDependencyInstalling methods
@@ -90,15 +112,25 @@
   // Nothing to do.
 }
 
+#pragma mark - UIAdaptivePresentationControllerDelegate
+
+- (void)presentationControllerDidDismiss:
+    (UIPresentationController*)presentationController {
+  if (presentationController.presentedViewController ==
+      _navigationViewController) {
+    _navigationViewController = nil;
+    _presentedWebState.reset();
+  }
+}
+
 #pragma mark - VcardMediatorDelegate
 
 - (void)dismissVcardForWebState:(web::WebState*)webState {
-  if (_navigationViewController && _presentedWebState == webState) {
-    [_navigationViewController.presentingViewController
-        dismissViewControllerAnimated:YES
-                           completion:nil];
-    _navigationViewController = nil;
-    _presentedWebState = nullptr;
+  // Also dismiss if the presenting WebState was destroyed and invalidated its
+  // WeakPtr, leaving the sheet orphaned.
+  if (_navigationViewController &&
+      (!_presentedWebState || _presentedWebState.get() == webState)) {
+    [self dismissPresentedViewControllerAnimated:YES];
   }
 }
 
@@ -108,22 +140,55 @@
              forWebState:(web::WebState*)webState {
   CHECK(contact);
   CHECK(webState);
+  // Clear stale tracking if UIKit or an ancestor view controller dismissed the
+  // sheet programmatically without calling `presentationControllerDidDismiss:`,
+  // or if a prior presentation was rejected.
+  if (_navigationViewController && !_navigationViewController.beingPresented &&
+      !_navigationViewController.presentingViewController) {
+    _navigationViewController = nil;
+    _presentedWebState.reset();
+  }
+
+  // Ignore overlapping presentations when a vCard sheet or another modal is
+  // already presented, matching PassKitCoordinator and ARQuickLookCoordinator.
   if (!webState->IsVisible() ||
-      webState != self.browser->GetWebStateList()->GetActiveWebState()) {
+      webState != self.browser->GetWebStateList()->GetActiveWebState() ||
+      _navigationViewController ||
+      self.baseViewController.presentedViewController) {
     return;
   }
+
   [self presentContact:contact forWebState:webState];
 }
 
 #pragma mark - Private
 
+// Dismisses `_navigationViewController`, deferring if it is still being
+// presented.
+- (void)dismissPresentedViewControllerAnimated:(BOOL)animated {
+  UINavigationController* navigationViewController = _navigationViewController;
+  _navigationViewController = nil;
+  _presentedWebState.reset();
+
+  if (!navigationViewController.beingPresented) {
+    [navigationViewController.presentingViewController
+        dismissViewControllerAnimated:animated
+                           completion:nil];
+  }
+}
+
 // Dismisses the `_navigationViewController`.
 - (void)dismissButtonTapped {
-  [_navigationViewController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:nil];
-  _navigationViewController = nil;
-  _presentedWebState = nullptr;
+  [self dismissPresentedViewControllerAnimated:YES];
+}
+
+- (void)didFinishPresentingNavigationController:
+    (UINavigationController*)navigationController {
+  if (navigationController != _navigationViewController) {
+    [navigationController.presentingViewController
+        dismissViewControllerAnimated:NO
+                           completion:nil];
+  }
 }
 
 // Presents `contact` for `webState`.
@@ -141,12 +206,23 @@
                            action:@selector(dismissButtonTapped)];
   contactViewController.navigationItem.leftBarButtonItem = dismissButton;
 
-  _navigationViewController = [[UINavigationController alloc]
-      initWithRootViewController:contactViewController];
-  _presentedWebState = webState;
-  [self.baseViewController presentViewController:_navigationViewController
-                                        animated:YES
-                                      completion:nil];
+  UINavigationController* navigationViewController =
+      [[UINavigationController alloc]
+          initWithRootViewController:contactViewController];
+  navigationViewController.presentationController.delegate = self;
+  _navigationViewController = navigationViewController;
+  _presentedWebState = webState->GetWeakPtr();
+
+  __weak VcardCoordinator* weakSelf = self;
+  __weak UINavigationController* weakNavigationViewController =
+      navigationViewController;
+  [self.baseViewController
+      presentViewController:navigationViewController
+                   animated:YES
+                 completion:^{
+                   DidFinishPresentingVcard(weakNavigationViewController,
+                                            weakSelf);
+                 }];
 }
 
 @end

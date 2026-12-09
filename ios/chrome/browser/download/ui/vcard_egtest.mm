@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
@@ -38,6 +39,11 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
     result->set_content_type("text/html");
     result->set_content(
         "<a id='vcard' href='/vcard.vcf'>vCard</a><br>"
+        "<button id='trigger-iframe-vcard' onclick=\""
+        "const f = document.createElement('iframe');"
+        "f.src = '/vcard.vcf';"
+        "document.body.appendChild(f);\">"
+        "Trigger Iframe vCard</button><br>"
         "<button id='open-popup' onclick=\"window.open('/popup')\">"
         "Open Popup</button>");
     return result;
@@ -59,6 +65,25 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
   }
 
   return nullptr;
+}
+
+// Waits until `count` vCard downloads have been recorded in
+// `Download.IOSDownloadMimeType`.
+void WaitForVcardDownloadCount(int count) {
+  GREYAssert(
+      WaitUntilConditionOrTimeout(
+          kWaitForDownloadTimeout,
+          ^{
+            return
+                [MetricsAppInterface
+                    expectUniqueSampleWithCount:count
+                                      forBucket:static_cast<int>(
+                                                    DownloadMimeTypeResult::
+                                                        VirtualContactFile)
+                                   forHistogram:kDownloadMimeTypeHistogram] ==
+                nil;
+          }),
+      @"Expected %d vCard download(s) to be created.", count);
 }
 
 // Waits for the contact view Done button to be visible.
@@ -144,20 +169,7 @@ void WaitForVcardDoneButton() {
   // thread (which synchronously routes to `VcardTabHelper::Download` while the
   // opener tab is still hidden).
   [ChromeEarlGrey tapWebStateElementWithID:@"trigger-opener-vcard"];
-  GREYAssert(
-      WaitUntilConditionOrTimeout(
-          kWaitForDownloadTimeout,
-          ^{
-            return
-                [MetricsAppInterface
-                    expectUniqueSampleWithCount:1
-                                      forBucket:static_cast<int>(
-                                                    DownloadMimeTypeResult::
-                                                        VirtualContactFile)
-                                   forHistogram:kDownloadMimeTypeHistogram] ==
-                nil;
-          }),
-      @"Hidden tab did not create the vCard download.");
+  WaitForVcardDownloadCount(1);
 
   // Verify that the vCard UI is not shown on the foreground popup tab.
   [[EarlGrey
@@ -171,6 +183,55 @@ void WaitForVcardDoneButton() {
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::NavigationBarDoneButton()]
       assertWithMatcher:grey_nil()];
+}
+
+// Tests that an overlapping vCard download triggered while the vCard sheet is
+// already presented is ignored without orphaning the open sheet from
+// navigation-triggered dismissal.
+- (void)testIgnoresOverlappingVcardAndDismissesOnNavigation {
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
+  [ChromeEarlGrey waitForWebStateContainingText:"vCard"];
+  [ChromeEarlGrey tapWebStateElementWithID:@"vcard"];
+  WaitForVcardDoneButton();
+  WaitForVcardDownloadCount(1);
+
+  // Trigger a second vCard download via an iframe (avoiding main-frame
+  // navigation dismissal) while the contact sheet is still open.
+  [ChromeEarlGrey tapWebStateElementWithID:@"trigger-iframe-vcard"];
+  WaitForVcardDownloadCount(2);
+  [ChromeEarlGreyUI waitForAppToIdle];
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::NavigationBarDoneButton()]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  // Navigating away must still dismiss the original sheet.
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      chrome_test_util::NavigationBarDoneButton()];
+}
+
+// Tests that swiping down to dismiss the vCard sheet clears presentation state
+// so a subsequent vCard download presents normally.
+- (void)testSwipeToDismissAllowsSubsequentVcard {
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
+  [ChromeEarlGrey waitForWebStateContainingText:"vCard"];
+  [ChromeEarlGrey tapWebStateElementWithID:@"vcard"];
+  WaitForVcardDoneButton();
+
+  // Swipe down on the presented sheet's navigation bar to trigger interactive
+  // dismissal.
+  id<GREYMatcher> vcardNavBar = grey_allOf(
+      grey_kindOfClass([UINavigationBar class]),
+      grey_descendant(chrome_test_util::NavigationBarDoneButton()), nil);
+  [[EarlGrey selectElementWithMatcher:vcardNavBar]
+      performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      chrome_test_util::NavigationBarDoneButton()];
+  [ChromeEarlGreyUI waitForAppToIdle];
+
+  // Triggering another vCard download must present the sheet again.
+  [ChromeEarlGrey tapWebStateElementWithID:@"vcard"];
+  WaitForVcardDoneButton();
 }
 
 @end
