@@ -4318,7 +4318,7 @@ IN_PROC_BROWSER_TEST_F(
       ReadabilityDistillationReason::kRedistill, future.GetCallback());
 
   // Simulate PrimaryPageChanged while distillation is in flight.
-  handler_->PrimaryPageChanged();
+  handler_->PrimaryPageChanged(handler_->web_contents()->GetPrimaryPage());
 
   auto [result, title, content] = future.Get();
   EXPECT_EQ(result,

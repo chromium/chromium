@@ -404,14 +404,11 @@ ui::AXTreeID GetFocusedFrameTreeId(content::WebContents* contents) {
 
 }  // namespace
 
-ReadAnythingWebContentsObserver::ReadAnythingWebContentsObserver(
-    base::SafeRef<ReadAnythingUntrustedPageHandler> page_handler,
-    content::WebContents* web_contents,
-    ui::AXMode accessibility_mode)
-    : page_handler_(page_handler) {
+void ReadAnythingUntrustedPageHandler::ObserveWebContents(
+    content::WebContents* web_contents) {
   Observe(web_contents);
-
   if (!web_contents) {
+    scoped_accessibility_mode_.reset();
     return;
   }
 
@@ -427,42 +424,13 @@ ReadAnythingWebContentsObserver::ReadAnythingWebContentsObserver(
 
   scoped_accessibility_mode_ =
       content::BrowserAccessibilityState::GetInstance()
-          ->CreateScopedModeForWebContents(web_contents, accessibility_mode);
+          ->CreateScopedModeForWebContents(web_contents, kReadAnythingAXMode);
 
   if (need_reset) {
     web_contents->ResetAccessibility();
   }
 
-  DidUpdateAudioMutingState(web_contents->IsAudioMuted());
-}
-
-ReadAnythingWebContentsObserver::~ReadAnythingWebContentsObserver() = default;
-
-void ReadAnythingWebContentsObserver::AccessibilityEventReceived(
-    const ui::AXUpdatesAndEvents& details) {
-  page_handler_->AccessibilityEventReceived(details);
-}
-
-void ReadAnythingWebContentsObserver::PrimaryPageChanged(content::Page& page) {
-  page_handler_->PrimaryPageChanged();
-}
-
-void ReadAnythingWebContentsObserver::DidStopLoading() {
-  page_handler_->DidStopLoading();
-}
-
-void ReadAnythingWebContentsObserver::DidUpdateAudioMutingState(bool muted) {
-  page_handler_->DidUpdateAudioMutingState(muted);
-}
-
-void ReadAnythingWebContentsObserver::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  page_handler_->DidFinishNavigation(navigation_handle);
-}
-
-void ReadAnythingWebContentsObserver::RenderFrameDeleted(
-    content::RenderFrameHost* render_frame_host) {
-  page_handler_->RenderFrameDeleted(render_frame_host);
+  page_->OnTabMuteStateChange(web_contents->IsAudioMuted());
 }
 
 void ReadAnythingUntrustedPageHandler::MaybeUpdateImmersivePinStatus() {
@@ -565,11 +533,7 @@ ReadAnythingUntrustedPageHandler::ReadAnythingUntrustedPageHandler(
     distiller_delegate_ = std::make_unique<ReadabilityDistillerDelegate>(this);
   }
 
-  // Enable accessibility for the top level render frame and all descendants.
-  // This causes AXTreeSerializer to reset and send accessibility events of
-  // the AXTree when it is re-serialized.
-  main_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
-      weak_factory_.GetSafeRef(), tab_->GetContents(), kReadAnythingAXMode);
+  ObserveWebContents(tab_->GetContents());
   OnActiveAXTreeIDChanged();
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -592,7 +556,7 @@ ReadAnythingUntrustedPageHandler::~ReadAnythingUntrustedPageHandler() {
   extensions::ExtensionRegistry::Get(profile_)->RemoveObserver(this);
 #endif
   translate_observer_.Reset();
-  main_observer_.reset();
+  ObserveWebContents(nullptr);
   LogTextStyle();
 
   if (read_anything_controller_) {
@@ -609,7 +573,7 @@ ReadAnythingUntrustedPageHandler::~ReadAnythingUntrustedPageHandler() {
 #endif
 }
 
-void ReadAnythingUntrustedPageHandler::PrimaryPageChanged() {
+void ReadAnythingUntrustedPageHandler::PrimaryPageChanged(content::Page& page) {
   if (listen_to_this_page_playback_state_ !=
       ListenToThisPagePlaybackMetricState::kInactive) {
     RecordListenToThisPagePlaybackMetric(/*successful_playback=*/false);
@@ -932,13 +896,6 @@ void ReadAnythingUntrustedPageHandler::OnCopy() {
   contents->Copy();
 }
 
-content::WebContents* ReadAnythingUntrustedPageHandler::GetWebContents() const {
-  if (main_observer_ != nullptr) {
-    return main_observer_->web_contents();
-  }
-  return nullptr;
-}
-
 bool ReadAnythingUntrustedPageHandler::IsObservingTree(
     const ui::AXTreeID& tree_id) const {
   content::RenderFrameHost* rfh =
@@ -947,8 +904,7 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
     return false;
   }
 
-  content::WebContents* contents = GetWebContents();
-
+  content::WebContents* contents = web_contents();
   if (!contents) {
     return false;
   }
@@ -982,7 +938,7 @@ bool ReadAnythingUntrustedPageHandler::AreActionsAllowedInTree(
     return false;
   }
 
-  content::WebContents* contents = GetWebContents();
+  content::WebContents* contents = web_contents();
   return IsPdfContents(contents) ||
          rfh->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
 }
@@ -1138,7 +1094,7 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
                std::to_underlying(
                    read_anything_controller_->GetWebUiOwner().value()))
           .Set("distillation_state", std::to_underlying(distillation_state_))
-          .Set("is_pdf", IsPdfContents(GetWebContents()))
+          .Set("is_pdf", IsPdfContents(web_contents()))
           .Set("font_name",
                prefs->GetString(prefs::kAccessibilityReadAnythingFontName))
           .Set("font_scale",
@@ -1349,7 +1305,7 @@ void ReadAnythingUntrustedPageHandler::OnReadAloudAudioStateChange(
   }
   // Show the tab audio icon when read aloud is playing, and hide it when it
   // stops playing.
-  content::WebContents* contents = GetWebContents();
+  content::WebContents* contents = web_contents();
   if (contents) {
     if (playing) {
       audible_closure_ = contents->MarkAudible();
@@ -1416,7 +1372,7 @@ void ReadAnythingUntrustedPageHandler::OnImageDataRequested(
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
 
-  main_observer_->web_contents()->DownloadImageFromAxNode(
+  web_contents()->DownloadImageFromAxNode(
       target_tree_id, target_node_id,
       /*preferred_size=*/gfx::Size(),
       /*max_bitmap_size=*/0, /*bypass_cache=*/false,
@@ -1783,7 +1739,7 @@ void ReadAnythingUntrustedPageHandler::DidFinishNavigation(
   }
 
   if (!navigation_handle->IsInPrimaryMainFrame()) {
-    if (IsFullPagePdf(main_observer_->web_contents())) {
+    if (IsFullPagePdf(web_contents())) {
       CheckForPdfContentFrame();
     }
     return;
@@ -1811,7 +1767,7 @@ void ReadAnythingUntrustedPageHandler::RenderFrameDeleted(
   // `is_pdf_with_frame_` is otherwise only cleared on a primary page change, so
   // clear it here to resume looking for a PDF content frame if the current one
   // goes away without a navigation, such as when the plugin crashes.
-  content::WebContents* contents = GetWebContents();
+  content::WebContents* contents = web_contents();
   if (is_pdf_with_frame_ && contents &&
       render_frame_host == FindPdfContentFrame(contents)) {
     is_pdf_with_frame_ = false;
@@ -1828,8 +1784,7 @@ void ReadAnythingUntrustedPageHandler::OnTabDiscarded(
   // new contents is observed in OnActiveAXTreeIDChanged().
   translate_observer_.Reset();
   audible_closure_.RunAndReset();
-  main_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
-      weak_factory_.GetSafeRef(), new_contents, kReadAnythingAXMode);
+  ObserveWebContents(new_contents);
   OnActiveAXTreeIDChanged();
 }
 
@@ -1867,7 +1822,7 @@ void ReadAnythingUntrustedPageHandler::OnScreenAIServiceInitialized(
 
 void ReadAnythingUntrustedPageHandler::CheckIfActiveAXTreeChangedToPdf() {
 #if BUILDFLAG(ENABLE_PDF)
-  content::WebContents* contents = GetWebContents();
+  content::WebContents* contents = web_contents();
   if (!IsPdfContents(contents)) {
     return;
   }
@@ -1906,7 +1861,7 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
 
   is_pdf_with_frame_ = false;
 
-  content::WebContents* contents = GetWebContents();
+  content::WebContents* contents = web_contents();
   if (!contents) {
     VLOG(1) << "Sending unknown tree because no contents";
     page_->OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(), ukm::kInvalidSourceId,
@@ -1914,11 +1869,9 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
     return;
   }
 
-  // Observe the new contents to get the page language once it's
-  // determined, and observe the tab's translation state so the page knows
-  // whether the content it displays is translated, including for PDFs, whose
-  // translation is driven by the tab's ContentTranslateDriver. See
-  // OnTranslationRequested().
+  // Observe the contents to get the page language once it's determined, and
+  // observe its translation state so the page knows whether the content it
+  // displays is translated.
   // TODO(crbug.com/467160838): Collapse Observe() to take one WebContents.
   translate_observer_.Observe(/*tab_contents=*/*contents,
                               /*web_contents=*/*contents);
