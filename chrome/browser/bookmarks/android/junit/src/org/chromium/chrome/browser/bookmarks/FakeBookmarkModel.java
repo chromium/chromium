@@ -720,6 +720,9 @@ public class FakeBookmarkModel extends BookmarkModel {
         }
 
         @Override
+        public void pasteFromClipboard(long nativeBookmarkBridge, BookmarkId parentId, int index) {}
+
+        @Override
         public void removeAllUserBookmarks(long nativeBookmarkBridge) {
             mBookmarkIdToChildIdsMap.clear();
             mBookmarkIdToItemMap.clear();

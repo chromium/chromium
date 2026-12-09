@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_BOOKMARKS_ANDROID_BOOKMARK_BRIDGE_H_
 #define CHROME_BROWSER_BOOKMARKS_ANDROID_BOOKMARK_BRIDGE_H_
 
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
@@ -38,6 +39,10 @@
 #include "url/android/gurl_android.h"
 
 class BookmarkBridgeTest;
+
+namespace bookmarks {
+struct BookmarkNodeData;
+}  // namespace bookmarks
 
 // Values for a bitmask used to refer to a collection of bookmark nodes.
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.bookmarks
@@ -253,6 +258,20 @@ class BookmarkBridge : public ProfileObserver,
   void CanPasteFromClipboardImpl(const bookmarks::BookmarkNode* parent,
                                  base::OnceCallback<void(bool)> callback);
 
+  // Pastes bookmark or URL data from the clipboard into `j_parent_id_obj` at
+  // `index` (negative appends; out-of-range clamps to the end). No-ops if the
+  // target is invalid or non-writable.
+  void PasteFromClipboard(
+      JNIEnv* env,
+      const base::android::JavaRef<jobject>& j_parent_id_obj,
+      int32_t index);
+
+  // Pastes bookmark or URL data from the clipboard into `parent` at `index`
+  // (negative appends; out-of-range clamps to the end). `parent` may be null,
+  // in which case this returns early without reading the clipboard.
+  void PasteFromClipboardImpl(const bookmarks::BookmarkNode* parent,
+                              int32_t index);
+
   void RemoveAllUserBookmarks(JNIEnv* env);
 
   void MoveBookmark(JNIEnv* env,
@@ -337,6 +356,27 @@ class BookmarkBridge : public ProfileObserver,
   bool IsLoaded() const;
   bool IsFolderAvailable(const bookmarks::BookmarkNode* folder) const;
   void NotifyIfDoneLoading();
+  // Completes `PasteFromClipboardImpl()` after reading bookmark/URL clipboard
+  // data, falling back to plain-text URLs when `bookmark_data` is null.
+  void OnReadBookmarkDataForPaste(
+      int64_t parent_id,
+      int32_t index,
+      std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data);
+  // Completes `PasteFromClipboardImpl()` after reading plain-text clipboard
+  // URLs; no-ops if `bookmark_data` is null or `parent_id` is no longer valid.
+  void OnReadTextForPaste(
+      int64_t parent_id,
+      int32_t index,
+      std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data);
+  // Inserts `bookmark_data` into `parent` at `index` (negative appends;
+  // out-of-range clamps). Both `parent` and `bookmark_data` must be non-null.
+  // When `disambiguate_all_urls` is true, every URL element gets a unique
+  // title; otherwise only a single-URL payload is disambiguated.
+  void PasteBookmarkNodeData(
+      const bookmarks::BookmarkNode* parent,
+      int32_t index,
+      std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data,
+      bool disambiguate_all_urls);
   // Filters `nodes` on `IsReachable` and adds the result to the given
   // `j_result_obj`.
   void AddBookmarkNodesToBookmarkIdList(

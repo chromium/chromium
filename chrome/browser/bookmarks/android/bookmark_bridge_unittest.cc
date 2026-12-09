@@ -1036,3 +1036,141 @@ TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
   EXPECT_TRUE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
       env, bar->id(), bookmarks::BOOKMARK_TYPE_NORMAL)));
 }
+
+TEST_F(BookmarkBridgeClipboardTest,
+       CopyAndPasteBookmarkPreservesMetaAndUniquesTitle) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const GURL url("https://example.com/");
+  const BookmarkNode* node = AddURL(bar, /*index=*/0, u"Example", url);
+  bookmark_model()->SetNodeMetaInfo(node, "key", "value");
+
+  bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/1);
+  ASSERT_EQ(2u, bar->children().size());
+  const BookmarkNode* pasted = bar->children()[1].get();
+  EXPECT_NE(node, pasted);
+  EXPECT_EQ(url, pasted->url());
+  EXPECT_EQ(u"Example (1)", pasted->GetTitle());
+  std::string meta_value;
+  EXPECT_TRUE(pasted->GetMetaInfo("key", &meta_value));
+  EXPECT_EQ("value", meta_value);
+}
+
+TEST_F(BookmarkBridgeClipboardTest, CutAndPasteFolderSubtree) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* source =
+      bookmark_model()->AddFolder(bar, /*index=*/0, u"Source");
+  AddURL(source, /*index=*/0, u"Child 1", GURL("https://one.example/"));
+  const BookmarkNode* nested =
+      bookmark_model()->AddFolder(source, /*index=*/1, u"Nested");
+  AddURL(nested, /*index=*/0, u"Child 2", GURL("https://two.example/"));
+  const BookmarkNode* target =
+      bookmark_model()->AddFolder(bar, /*index=*/1, u"Target");
+
+  bookmark_bridge()->CutToClipboardImpl(source, /*is_off_the_record=*/false);
+  ASSERT_EQ(1u, bar->children().size());
+  bookmark_bridge()->PasteFromClipboardImpl(target, /*index=*/-1);
+  ASSERT_EQ(1u, target->children().size());
+  const BookmarkNode* pasted = target->children()[0].get();
+  ASSERT_TRUE(pasted->is_folder());
+  EXPECT_EQ(u"Source", pasted->GetTitle());
+  ASSERT_EQ(2u, pasted->children().size());
+  EXPECT_EQ(GURL("https://one.example/"), pasted->children()[0]->url());
+  ASSERT_EQ(1u, pasted->children()[1]->children().size());
+  EXPECT_EQ(u"Child 2", pasted->children()[1]->children()[0]->GetTitle());
+}
+
+TEST_F(BookmarkBridgeClipboardTest, PasteUrlAndPlainTextFallbacks) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+
+  // Non-HTTP(S) UrlType is rejected by BookmarkNodeData::ReadFromClipboard.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteURL(ui::ClipboardUrlInfo{.url = GURL("javascript:alert(1)"),
+                                         .title = u"Evil"});
+  }
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/0);
+  EXPECT_TRUE(bar->children().empty());
+
+  // HTTP(S) UrlType with an empty title (as on ClipboardAndroid::ReadURL)
+  // defaults to the URL spec, and explicit index 0 inserts before existing
+  // children.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteURL(ui::ClipboardUrlInfo{.url = GURL("https://url.example/"),
+                                         .title = u""});
+  }
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/0);
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/0);
+  ASSERT_EQ(2u, bar->children().size());
+  EXPECT_EQ(u"https://url.example/ (1)", bar->children()[0]->GetTitle());
+  EXPECT_EQ(u"https://url.example/", bar->children()[1]->GetTitle());
+
+  // Plain-text fallback parses newline-separated URLs and disambiguates dupes.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"https://first.example/\nhttps://first.example/");
+  }
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/-1);
+  ASSERT_EQ(4u, bar->children().size());
+  EXPECT_EQ(u"https://first.example/", bar->children()[2]->GetTitle());
+  EXPECT_EQ(u"https://first.example/ (1)", bar->children()[3]->GetTitle());
+}
+
+TEST_F(BookmarkBridgeClipboardTest, JniPasteFiltersNonNormalAndNull) {
+  JNIEnv* const env = AttachCurrentThread();
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* node =
+      AddURL(bar, /*index=*/0, u"Source", GURL("https://jni.example/"));
+  bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
+
+  const BookmarkNode* reading_list_root =
+      local_or_syncable_reading_list_manager()->GetRoot();
+  bookmark_bridge()->PasteFromClipboard(
+      env, base::android::ScopedJavaLocalRef<jobject>(), /*index=*/0);
+  bookmark_bridge()->PasteFromClipboard(
+      env,
+      JavaBookmarkIdCreateBookmarkId(env, reading_list_root->id(),
+                                     bookmarks::BOOKMARK_TYPE_READING_LIST),
+      /*index=*/0);
+  bookmark_bridge()->PasteFromClipboard(
+      env,
+      JavaBookmarkIdCreateBookmarkId(env, /*id=*/999999,
+                                     bookmarks::BOOKMARK_TYPE_NORMAL),
+      /*index=*/0);
+  EXPECT_EQ(1u, bar->children().size());
+
+  bookmark_bridge()->PasteFromClipboard(
+      env,
+      JavaBookmarkIdCreateBookmarkId(env, bar->id(),
+                                     bookmarks::BOOKMARK_TYPE_NORMAL),
+      /*index=*/0);
+  ASSERT_EQ(2u, bar->children().size());
+  EXPECT_EQ(u"Source (1)", bar->children()[0]->GetTitle());
+}
+
+TEST_F(BookmarkBridgeClipboardTest, PasteGuardsAndIndexClamping) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* managed = managed_bookmark_service_->managed_node();
+  ASSERT_THAT(managed, NotNull());
+  const BookmarkNode* first =
+      AddURL(bar, /*index=*/0, u"First", GURL("https://first.example/"));
+  bookmark_bridge()->CopyToClipboardImpl(first, /*is_off_the_record=*/false);
+
+  // Managed target and disabled edit policy are ignored.
+  bookmark_bridge()->PasteFromClipboardImpl(managed, /*index=*/0);
+  EXPECT_TRUE(managed->children().empty());
+  profile_->GetPrefs()->SetBoolean(bookmarks::prefs::kEditBookmarksEnabled,
+                                   /*value=*/false);
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/0);
+  EXPECT_EQ(1u, bar->children().size());
+  profile_->GetPrefs()->SetBoolean(bookmarks::prefs::kEditBookmarksEnabled,
+                                   /*value=*/true);
+
+  // Out-of-range and negative indices both append.
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/99);
+  bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/-1);
+  ASSERT_EQ(3u, bar->children().size());
+  EXPECT_EQ(u"First (1)", bar->children()[1]->GetTitle());
+  EXPECT_EQ(u"First (2)", bar->children()[2]->GetTitle());
+}

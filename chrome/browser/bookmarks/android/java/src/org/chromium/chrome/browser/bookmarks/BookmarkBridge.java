@@ -714,6 +714,19 @@ class BookmarkBridge {
     }
 
     /**
+     * Pastes bookmarks or URLs from the clipboard into the given parent folder at {@code index}.
+     * Passing a negative index appends at the end of {@code parentId}.
+     *
+     * @param parentId The ID of the target parent folder.
+     * @param index The insertion index within {@code parentId}, or negative to append at the end.
+     */
+    public void pasteFromClipboard(BookmarkId parentId, int index) {
+        ThreadUtils.assertOnUiThread();
+        if (mNativeBookmarkBridge == 0 || !mIsNativeBookmarkModelLoaded) return;
+        BookmarkBridgeJni.get().pasteFromClipboard(mNativeBookmarkBridge, parentId, index);
+    }
+
+    /**
      * Removes all the non-permanent bookmark nodes that are editable by the user. Observers are
      * only notified when all nodes have been removed. There is no notification for individual node
      * removals.
@@ -1204,6 +1217,8 @@ class BookmarkBridge {
                 long nativeBookmarkBridge,
                 BookmarkId parentId,
                 @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
+
+        void pasteFromClipboard(long nativeBookmarkBridge, BookmarkId parentId, int index);
 
         void removeAllUserBookmarks(long nativeBookmarkBridge);
 

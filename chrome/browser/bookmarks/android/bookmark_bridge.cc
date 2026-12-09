@@ -50,6 +50,7 @@
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
+#include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
 #include "components/bookmarks/browser/titled_url_match.h"
 #include "components/bookmarks/common/android/bookmark_type.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
@@ -1208,6 +1209,107 @@ void BookmarkBridge::CanPasteFromClipboardImpl(
             std::move(callback).Run(can_paste);
           },
           weak_ptr_factory_.GetWeakPtr(), parent->id(), std::move(callback)));
+}
+
+void BookmarkBridge::PasteFromClipboard(JNIEnv* env,
+                                        const JavaRef<jobject>& j_parent_id_obj,
+                                        int32_t index) {
+  PasteFromClipboardImpl(GetNormalBookmarkNode(env, j_parent_id_obj), index);
+}
+
+void BookmarkBridge::PasteFromClipboardImpl(const BookmarkNode* parent,
+                                            int32_t index) {
+  if (!CanPasteIntoParent(parent)) {
+    return;
+  }
+
+  bookmarks::BookmarkNodeData::ReadFromClipboard(
+      ui::ClipboardBuffer::kCopyPaste,
+      base::BindOnce(&BookmarkBridge::OnReadBookmarkDataForPaste,
+                     weak_ptr_factory_.GetWeakPtr(), parent->id(), index));
+}
+
+void BookmarkBridge::OnReadBookmarkDataForPaste(
+    int64_t parent_id,
+    int32_t index,
+    std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data) {
+  const BookmarkNode* parent =
+      bookmarks::GetBookmarkNodeByID(bookmark_model_, parent_id);
+  if (!CanPasteIntoParent(parent)) {
+    return;
+  }
+
+  // Note: On Android S+, `ClipboardImpl.getUrl()` uses `TextClassifier` and
+  // returns only the first URL from a multiline text clip, so `bookmark_data`
+  // will be non-null and this plain-text fallback will not run for lines 2..N.
+  if (!bookmark_data) {
+    bookmarks::BookmarkNodeData::ReadFromTextClipboard(
+        ui::ClipboardBuffer::kCopyPaste, /*notify_if_restricted=*/true,
+        base::BindOnce(&BookmarkBridge::OnReadTextForPaste,
+                       weak_ptr_factory_.GetWeakPtr(), parent_id, index));
+    return;
+  }
+
+  PasteBookmarkNodeData(parent, index, std::move(bookmark_data),
+                        /*disambiguate_all_urls=*/false);
+}
+
+void BookmarkBridge::OnReadTextForPaste(
+    int64_t parent_id,
+    int32_t index,
+    std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data) {
+  const BookmarkNode* parent =
+      bookmarks::GetBookmarkNodeByID(bookmark_model_, parent_id);
+  if (!CanPasteIntoParent(parent) || !bookmark_data) {
+    return;
+  }
+
+  PasteBookmarkNodeData(parent, index, std::move(bookmark_data),
+                        /*disambiguate_all_urls=*/true);
+}
+
+void BookmarkBridge::PasteBookmarkNodeData(
+    const BookmarkNode* parent,
+    int32_t index,
+    std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data,
+    bool disambiguate_all_urls) {
+  CHECK(parent);
+  CHECK(bookmark_data);
+
+  size_t insert_index = index < 0 ? parent->children().size()
+                                  : std::min(static_cast<size_t>(index),
+                                             parent->children().size());
+
+  // ClipboardAndroid::ReadURL leaves url_info.title empty, so default empty URL
+  // titles to the URL spec before unique-title disambiguation.
+  for (bookmarks::BookmarkNodeData::Element& element :
+       bookmark_data->elements) {
+    if (element.is_url && element.title.empty()) {
+      element.title = base::UTF8ToUTF16(element.url.spec());
+    }
+  }
+
+  bookmarks::ScopedGroupBookmarkActions group_paste(bookmark_model_);
+  if (disambiguate_all_urls) {
+    for (bookmarks::BookmarkNodeData::Element& element :
+         bookmark_data->elements) {
+      if (element.is_url && bookmark_model_->IsBookmarked(element.url)) {
+        bookmarks::MakeTitleUnique(parent, element.url, &element.title);
+      }
+      bookmarks::CloneBookmarkNode(bookmark_model_, {element}, parent,
+                                   insert_index, /*reset_node_times=*/true);
+      ++insert_index;
+    }
+    return;
+  }
+
+  if (bookmark_data->size() == 1 && bookmark_data->elements[0].is_url &&
+      bookmark_model_->IsBookmarked(bookmark_data->elements[0].url)) {
+    bookmarks::MakeTitleUnique(parent, bookmark_data->elements[0].url,
+                               &bookmark_data->elements[0].title);
+  }
+  bookmarks::CloneBookmarkNode(bookmark_model_, bookmark_data->elements, parent,
+                               insert_index, /*reset_node_times=*/true);
 }
 
 void BookmarkBridge::RemoveAllUserBookmarks(JNIEnv* env) {
