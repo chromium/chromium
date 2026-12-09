@@ -4,6 +4,7 @@
 
 #include "content/browser/android/java/gin_java_bridge_dispatcher_host.h"
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -135,6 +136,21 @@ GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::operator=(
 GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::
     ~PendingInitialEmptyDocument() = default;
 
+GinJavaBridgeDispatcherHost::ObjectReceiverContext::ObjectReceiverContext(
+    const blink::DocumentToken& document_token,
+    GinJavaBoundObject::ObjectID object_id)
+    : document_token(document_token), object_id(object_id) {}
+
+GinJavaBridgeDispatcherHost::ObjectReceiverContext::ObjectReceiverContext(
+    ObjectReceiverContext&&) = default;
+
+GinJavaBridgeDispatcherHost::ObjectReceiverContext&
+GinJavaBridgeDispatcherHost::ObjectReceiverContext::operator=(
+    ObjectReceiverContext&&) = default;
+
+GinJavaBridgeDispatcherHost::ObjectReceiverContext::~ObjectReceiverContext() =
+    default;
+
 GinJavaBridgeDispatcherHost::GinJavaBridgeDispatcherHost(
     WebContents* web_contents,
     const base::android::JavaRef<jobject>& retained_object_set)
@@ -244,7 +260,7 @@ void GinJavaBridgeDispatcherHost::RemoveDocumentOnBackgroundThread(
   }
   for (const auto& [receiver_id, context] :
        object_receivers_.GetAllContexts()) {
-    if (context->first == document_token) {
+    if (context->document_token == document_token) {
       object_receivers_.Remove(receiver_id);
     }
   }
@@ -435,39 +451,55 @@ void GinJavaBridgeDispatcherHost::WebContentsDestroyed() {
       base::BindOnce(&GinJavaBridgeDispatcherHost::ClearAllReceivers, this));
 }
 
-GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddObject(
-    const base::android::JavaRef<jobject>& object,
-    const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    std::optional<blink::DocumentToken> holder) {
-  // Can be called on any thread. Calls come from the UI thread via
-  // AddNamedObject, and from the background thread, when injected Java
-  // object's method returns a Java object.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::AutoLock locker(objects_lock_);
-  auto iter = FindObjectLocked(env, object);
-  if (iter != objects_.end()) {
-    if (!holder.has_value()) {
-      iter->second->AddName();
-    } else {
-      iter->second->AddHolder(holder.value());
-    }
-    return iter->first;
-  }
-
-  scoped_refptr<GinJavaBoundObject> new_object =
-      !holder.has_value()
-          ? GinJavaBoundObject::CreateNamed(
-                JavaObjectWeakGlobalRef(env, object), safe_annotation_clazz)
-          : GinJavaBoundObject::CreateTransient(
-                JavaObjectWeakGlobalRef(env, object), safe_annotation_clazz,
-                holder.value());
-  GinJavaBoundObject::ObjectID object_id = next_object_id_++;
-  objects_.emplace(object_id, std::move(new_object));
+void GinJavaBridgeDispatcherHost::AddObjectToRetainedSetLocked(
+    JNIEnv* env,
+    const base::android::JavaRef<jobject>& object) {
   base::android::ScopedJavaLocalRef<jobject> retained_object_set =
       retained_object_set_.get(env);
   if (!retained_object_set.is_null()) {
     jni_zero::CollectionAdd(env, retained_object_set, object);
   }
+}
+
+GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddNamedObject(
+    const base::android::JavaRef<jobject>& object,
+    const base::android::JavaRef<jclass>& safe_annotation_clazz) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  base::AutoLock locker(objects_lock_);
+  auto iter = FindObjectLocked(env, object);
+  if (iter != objects_.end()) {
+    iter->second->AddName();
+    return iter->first;
+  }
+
+  scoped_refptr<GinJavaBoundObject> new_object =
+      GinJavaBoundObject::CreateNamed(JavaObjectWeakGlobalRef(env, object),
+                                      safe_annotation_clazz);
+  GinJavaBoundObject::ObjectID object_id = next_object_id_++;
+  objects_.emplace(object_id, std::move(new_object));
+  AddObjectToRetainedSetLocked(env, object);
+  return object_id;
+}
+
+GinJavaBoundObject::ObjectID
+GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
+    const base::android::JavaRef<jobject>& object,
+    const base::android::JavaRef<jclass>& safe_annotation_clazz,
+    const blink::DocumentToken& holder) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  base::AutoLock locker(objects_lock_);
+  auto iter = FindObjectLocked(env, object);
+  if (iter != objects_.end()) {
+    iter->second->AddHolder(holder);
+    return iter->first;
+  }
+
+  scoped_refptr<GinJavaBoundObject> new_object =
+      GinJavaBoundObject::CreateTransient(JavaObjectWeakGlobalRef(env, object),
+                                          safe_annotation_clazz, holder);
+  GinJavaBoundObject::ObjectID object_id = next_object_id_++;
+  objects_.emplace(object_id, std::move(new_object));
+  AddObjectToRetainedSetLocked(env, object);
   return object_id;
 }
 
@@ -527,7 +559,7 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
     RemoveNamedObject(iter->first);
   }
   GinJavaBoundObject::ObjectID object_id =
-      FindOrAddObject(object, safe_annotation_clazz, std::nullopt);
+      FindOrAddNamedObject(object, safe_annotation_clazz);
 
   // We use the serialized string of the matcher and reconstruct it
   // in the render process. We pass this around like this because we can
@@ -673,9 +705,9 @@ void GinJavaBridgeDispatcherHost::OnInvokeMethod(
   if (result->HoldsPrimitiveResult()) {
     *wrapped_result = result->GetPrimitiveResult().Clone();
   } else if (!result->GetObjectResult().is_null()) {
-    GinJavaBoundObject::ObjectID returned_object_id =
-        FindOrAddObject(result->GetObjectResult(),
-                        result->GetSafeAnnotationClass(), document_token);
+    GinJavaBoundObject::ObjectID returned_object_id = FindOrAddTransientObject(
+        result->GetObjectResult(), result->GetSafeAnnotationClass(),
+        document_token);
     wrapped_result->Append(base::Value::FromUniquePtrValue(
         GinJavaBridgeValue::CreateObjectIDValue(returned_object_id)));
   } else {
@@ -719,7 +751,7 @@ void GinJavaBridgeDispatcherHost::GetObject(
         &GinJavaBridgeDispatcherHost::ObjectDisconnected, this));
   }
   object_receivers_.Add(this, std::move(receiver),
-                        std::make_pair(document_token, object_id));
+                        ObjectReceiverContext(document_token, object_id));
 
   // Add a holder reference because the object may become unnamed
   // yet the renderer can still hold a reference to it. See
@@ -743,8 +775,8 @@ void GinJavaBridgeDispatcherHost::GetMethods(GetMethodsCallback callback) {
     std::move(callback).Run({});
     return;
   }
-  scoped_refptr<GinJavaBoundObject> object =
-      FindObject(object_receivers_.current_context().second);
+  const ObjectReceiverContext& context = object_receivers_.current_context();
+  scoped_refptr<GinJavaBoundObject> object = FindObject(context.object_id);
   if (object.get()) {
     std::set<std::string> result = object->GetMethodNames();
     std::move(callback).Run({result.begin(), result.end()});
@@ -756,8 +788,8 @@ void GinJavaBridgeDispatcherHost::GetMethods(GetMethodsCallback callback) {
 void GinJavaBridgeDispatcherHost::HasMethod(const std::string& method_name,
                                             HasMethodCallback callback) {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  scoped_refptr<GinJavaBoundObject> object =
-      FindObject(object_receivers_.current_context().second);
+  const ObjectReceiverContext& context = object_receivers_.current_context();
+  scoped_refptr<GinJavaBoundObject> object = FindObject(context.object_id);
   bool result = false;
   if (object.get()) {
     result = object->HasMethod(method_name);
@@ -769,19 +801,19 @@ void GinJavaBridgeDispatcherHost::InvokeMethod(const std::string& method_name,
                                                base::ListValue arguments,
                                                InvokeMethodCallback callback) {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  const auto& [document_token, object_id] = object_receivers_.current_context();
+  const ObjectReceiverContext& context = object_receivers_.current_context();
 
   base::ListValue wrapped_result;
   content::mojom::GinJavaBridgeError error_code;
-  OnInvokeMethod(document_token, object_id, method_name, arguments,
-                 &wrapped_result, &error_code);
+  OnInvokeMethod(context.document_token, context.object_id, method_name,
+                 arguments, &wrapped_result, &error_code);
   std::move(callback).Run(error_code, std::move(wrapped_result));
 }
 
 void GinJavaBridgeDispatcherHost::ObjectDisconnected() {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  const auto& [document_token, object_id] = object_receivers_.current_context();
-  OnObjectWrapperDeleted(document_token, object_id);
+  const ObjectReceiverContext& context = object_receivers_.current_context();
+  OnObjectWrapperDeleted(context.document_token, context.object_id);
 }
 
 }  // namespace content

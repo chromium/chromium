@@ -8,9 +8,7 @@
 #include <stdint.h>
 
 #include <map>
-#include <optional>
 #include <set>
-#include <utility>
 
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
@@ -119,6 +117,16 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
     bool was_unowned_main_frame = false;
   };
 
+  struct ObjectReceiverContext {
+    ObjectReceiverContext(const blink::DocumentToken& document_token,
+                          GinJavaBoundObject::ObjectID object_id);
+    ObjectReceiverContext(ObjectReceiverContext&&);
+    ObjectReceiverContext& operator=(ObjectReceiverContext&&);
+    ~ObjectReceiverContext();
+
+    blink::DocumentToken document_token;
+    GinJavaBoundObject::ObjectID object_id;
+  };
   typedef std::map<GinJavaBoundObject::ObjectID,
                    scoped_refptr<GinJavaBoundObject>> ObjectMap;
 
@@ -158,16 +166,23 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
                               GinJavaBoundObject::ObjectID object_id);
 
   // Run on any thread.
-  GinJavaBoundObject::ObjectID FindOrAddObject(
+  GinJavaBoundObject::ObjectID FindOrAddNamedObject(
+      const base::android::JavaRef<jobject>& object,
+      const base::android::JavaRef<jclass>& safe_annotation_clazz);
+  GinJavaBoundObject::ObjectID FindOrAddTransientObject(
       const base::android::JavaRef<jobject>& object,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      std::optional<blink::DocumentToken> holder);
+      const blink::DocumentToken& holder);
   scoped_refptr<GinJavaBoundObject> FindObject(
       GinJavaBoundObject::ObjectID object_id);
   scoped_refptr<GinJavaBoundObject> FindObjectLocked(
       GinJavaBoundObject::ObjectID object_id)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
   ObjectMap::iterator FindObjectLocked(
+      JNIEnv* env,
+      const base::android::JavaRef<jobject>& object)
+      EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
+  void AddObjectToRetainedSetLocked(
       JNIEnv* env,
       const base::android::JavaRef<jobject>& object)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
@@ -219,9 +234,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   bool allow_object_contents_inspection_ = true;
 
   mojo::ReceiverSet<mojom::GinJavaBridgeHost, blink::DocumentToken> receivers_;
-  mojo::ReceiverSet<
-      mojom::GinJavaBridgeRemoteObject,
-      std::pair<blink::DocumentToken, GinJavaBoundObject::ObjectID>>
+  mojo::ReceiverSet<mojom::GinJavaBridgeRemoteObject, ObjectReceiverContext>
       object_receivers_;
 
   const bool mojo_skip_clear_on_main_document_;
