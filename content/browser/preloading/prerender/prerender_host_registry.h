@@ -154,6 +154,10 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
   // the new WebContents manages the started host, and `this`
   // PrerenderHostRegistry manages PrerenderNewTabHandle that owns the
   // WebContents (see `prerender_new_tab_handle_by_id_`).
+  // If starting the host fails while `this` is alive and its WebContents is
+  // not being destroyed, destruction of the created PrerenderNewTabHandle
+  // (and its WebContents) is deferred to a non-nestable posted task and
+  // bounded by `~PrerenderHostRegistry()` (guarded by a kill switch).
   PrerenderHostId CreateAndStartHostForNewTab(
       const PrerenderAttributes& attributes,
       const PreloadingPredictor& creating_predictor,
@@ -356,6 +360,10 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
 
   void DeleteAbandonedHosts();
 
+  void ScheduleToDeleteAbandonedNewTabHandle(
+      std::unique_ptr<PrerenderNewTabHandle> handle);
+  void DeleteAbandonedNewTabHandles();
+
   void NotifyTrigger(const GURL& url);
   void NotifyRetriggerable(PrerenderHostId host_id,
                            const PrerenderCancellationReason& reason);
@@ -472,6 +480,12 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
   // could let the hosts and their FrameTrees outlive WebContentsImpl (the owner
   // of the registry) and results in UAF.
   std::vector<std::unique_ptr<PrerenderHost>> to_be_deleted_hosts_;
+
+  // Unstarted PrerenderNewTabHandles scheduled for asynchronous destruction.
+  // Owned here rather than passed to DeleteSoon() so `~PrerenderHostRegistry()`
+  // destroys them before BrowserContext teardown.
+  std::vector<std::unique_ptr<PrerenderNewTabHandle>>
+      to_be_deleted_new_tab_handles_;
 
   // The list of hosts which are scheduled to be deleted when
   // `DeletePendingDeletionHosts` is called. This list is for avoiding

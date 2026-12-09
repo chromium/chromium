@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -53,8 +55,10 @@
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/preloading_test_util.h"
 #include "content/public/test/prerender_test_util.h"
@@ -3668,6 +3672,279 @@ TEST_F(PrerenderHostRegistryTest, TimeoutNoVarySearchHintResumesSynchronously) {
   navigation->Commit();
   EXPECT_EQ(contents()->GetPrimaryMainFrame()->GetLastCommittedURL(),
             kActivationUrl);
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       CreateAndStartHostForNewTabDefersTeardownOnFailure) {
+  contents()->WasOccluded();
+
+  std::vector<base::WeakPtr<WebContents>> created_web_contents;
+  auto creation_subscription = RegisterWebContentsCreationCallback(
+      base::BindLambdaForTesting([&](WebContents* web_contents) {
+        created_web_contents.push_back(web_contents->GetWeakPtr());
+      }));
+
+  // First new-tab prerender succeeds while the initiator is occluded.
+  const GURL kFirstUrl("https://example.com/first");
+  const PrerenderHostId first_host_id = registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kFirstUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100});
+  ASSERT_TRUE(first_host_id);
+  ASSERT_TRUE(registry().HasNewTabHandleByIdForTesting(first_host_id));
+  ASSERT_EQ(created_web_contents.size(), 1u);
+  EXPECT_TRUE(created_web_contents[0]);
+
+  // Second new-tab prerender fails because the initiator is in the background
+  // and already has an active new-tab prerender. Its WebContents is torn down
+  // asynchronously rather than inline during CreateAndStartHostForNewTab().
+  const GURL kSecondUrl("https://example.com/second");
+  const PrerenderHostId second_host_id = registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kSecondUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100});
+  EXPECT_FALSE(second_host_id);
+  ASSERT_EQ(created_web_contents.size(), 2u);
+  EXPECT_TRUE(created_web_contents[1]);
+
+  // Deferred cleanup destroys the unused WebContents on a subsequent task,
+  // while leaving the active new-tab prerender intact.
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_FALSE(created_web_contents[1]);
+  EXPECT_TRUE(created_web_contents[0]);
+  EXPECT_TRUE(registry().HasNewTabHandleByIdForTesting(first_host_id));
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       CreateAndStartHostForNewTabDeferredHandleDestroyedWithRegistry) {
+  contents()->WasHidden();
+
+  // First new-tab prerender succeeds; second fails and stays owned by the
+  // registry until the posted cleanup runs or the registry is destroyed.
+  const GURL kFirstUrl("https://example.com/first");
+  ASSERT_TRUE(registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kFirstUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100}));
+
+  base::WeakPtr<WebContents> failed_new_tab_wc;
+  auto creation_subscription = RegisterWebContentsCreationCallback(
+      base::BindLambdaForTesting([&](WebContents* web_contents) {
+        failed_new_tab_wc = web_contents->GetWeakPtr();
+      }));
+
+  const GURL kSecondUrl("https://example.com/second");
+  EXPECT_FALSE(registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kSecondUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100}));
+  ASSERT_TRUE(failed_new_tab_wc);
+
+  class RegistryDestroyedObserver final
+      : public PrerenderHostRegistry::Observer {
+   public:
+    RegistryDestroyedObserver(PrerenderHostRegistry* registry,
+                              base::WeakPtr<WebContents> failed_web_contents)
+        : failed_web_contents_(std::move(failed_web_contents)) {
+      observation_.Observe(registry);
+    }
+
+    void OnRegistryDestroyed() override {
+      registry_destroyed_ = true;
+      destroyed_before_notification_ = !failed_web_contents_;
+      observation_.Reset();
+    }
+
+    bool registry_destroyed() const { return registry_destroyed_; }
+    bool destroyed_before_notification() const {
+      return destroyed_before_notification_;
+    }
+
+   private:
+    base::ScopedObservation<PrerenderHostRegistry,
+                            PrerenderHostRegistry::Observer>
+        observation_{this};
+    base::WeakPtr<WebContents> failed_web_contents_;
+    bool registry_destroyed_ = false;
+    bool destroyed_before_notification_ = false;
+  };
+
+  // Destroying the initiator WebContents drains deferred failed handles inside
+  // ~PrerenderHostRegistry() before notifying observers or BrowserContext
+  // teardown.
+  RegistryDestroyedObserver observer(&registry(), failed_new_tab_wc);
+  DeleteContents();
+  EXPECT_TRUE(observer.registry_destroyed());
+  EXPECT_TRUE(observer.destroyed_before_notification());
+  EXPECT_FALSE(failed_new_tab_wc);
+
+  // Flush the posted DeleteSoon/cleanup tasks before TearDown resets
+  // BrowserContext.
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       CreateAndStartHostForNewTabCoalescesMultipleFailures) {
+  contents()->WasOccluded();
+
+  std::vector<base::WeakPtr<WebContents>> created_web_contents;
+  auto creation_subscription = RegisterWebContentsCreationCallback(
+      base::BindLambdaForTesting([&](WebContents* web_contents) {
+        created_web_contents.push_back(web_contents->GetWeakPtr());
+      }));
+
+  const GURL kFirstUrl("https://example.com/first");
+  const PrerenderHostId first_host_id = registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kFirstUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100});
+  ASSERT_TRUE(first_host_id);
+
+  // Two subsequent failures queue into the same deferred cleanup task.
+  for (const char* url :
+       {"https://example.com/second", "https://example.com/third"}) {
+    EXPECT_FALSE(registry().CreateAndStartHostForNewTab(
+        GeneratePrerenderAttributes(
+            GURL(url), PreloadingTriggerType::kSpeculationRule, "",
+            blink::mojom::SpeculationEagerness::kImmediate,
+            contents()->GetPrimaryMainFrame()),
+        content_preloading_predictor::kSpeculationRules,
+        content_preloading_predictor::kSpeculationRules,
+        PreloadingConfidence{100}));
+  }
+  ASSERT_EQ(created_web_contents.size(), 3u);
+  EXPECT_TRUE(created_web_contents[0]);
+  EXPECT_TRUE(created_web_contents[1]);
+  EXPECT_TRUE(created_web_contents[2]);
+
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_TRUE(created_web_contents[0]);
+  EXPECT_FALSE(created_web_contents[1]);
+  EXPECT_FALSE(created_web_contents[2]);
+  EXPECT_TRUE(registry().HasNewTabHandleByIdForTesting(first_host_id));
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       CreateAndStartHostForNewTabDeferredCleanupDestroysInitiator) {
+  contents()->WasOccluded();
+
+  std::vector<base::WeakPtr<WebContents>> created_web_contents;
+  auto creation_subscription = RegisterWebContentsCreationCallback(
+      base::BindLambdaForTesting([&](WebContents* web_contents) {
+        created_web_contents.push_back(web_contents->GetWeakPtr());
+      }));
+
+  const GURL kFirstUrl("https://example.com/first");
+  ASSERT_TRUE(registry().CreateAndStartHostForNewTab(
+      GeneratePrerenderAttributes(
+          kFirstUrl, PreloadingTriggerType::kSpeculationRule, "",
+          blink::mojom::SpeculationEagerness::kImmediate,
+          contents()->GetPrimaryMainFrame()),
+      content_preloading_predictor::kSpeculationRules,
+      content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100}));
+
+  for (const char* url :
+       {"https://example.com/second", "https://example.com/third"}) {
+    EXPECT_FALSE(registry().CreateAndStartHostForNewTab(
+        GeneratePrerenderAttributes(
+            GURL(url), PreloadingTriggerType::kSpeculationRule, "",
+            blink::mojom::SpeculationEagerness::kImmediate,
+            contents()->GetPrimaryMainFrame()),
+        content_preloading_predictor::kSpeculationRules,
+        content_preloading_predictor::kSpeculationRules,
+        PreloadingConfidence{100}));
+  }
+  ASSERT_EQ(created_web_contents.size(), 3u);
+  ASSERT_TRUE(created_web_contents[1]);
+  ASSERT_TRUE(created_web_contents[2]);
+
+  class DeleteInitiatorOnDestroy final
+      : public PrerenderHostRegistry::Observer {
+   public:
+    DeleteInitiatorOnDestroy(PrerenderHostRegistry* registry,
+                             base::RepeatingClosure on_destroyed)
+        : on_destroyed_(std::move(on_destroyed)) {
+      observation_.Observe(registry);
+    }
+
+    void OnRegistryDestroyed() override {
+      observation_.Reset();
+      on_destroyed_.Run();
+    }
+
+   private:
+    base::ScopedObservation<PrerenderHostRegistry,
+                            PrerenderHostRegistry::Observer>
+        observation_{this};
+    base::RepeatingClosure on_destroyed_;
+  };
+
+  bool initiator_deleted = false;
+  auto delete_initiator = base::BindLambdaForTesting([&]() {
+    if (!initiator_deleted) {
+      initiator_deleted = true;
+      DeleteContents();
+    }
+  });
+  DeleteInitiatorOnDestroy observer1(
+      static_cast<WebContentsImpl*>(created_web_contents[1].get())
+          ->GetPrerenderHostRegistry(),
+      delete_initiator);
+  DeleteInitiatorOnDestroy observer2(
+      static_cast<WebContentsImpl*>(created_web_contents[2].get())
+          ->GetPrerenderHostRegistry(),
+      delete_initiator);
+
+  // Destroying the first deferred WebContents tears down the initiator
+  // WebContents; ~PrerenderHostRegistry() cleans up the remaining deferred
+  // handle while the outer cleanup loop exits safely.
+  base::RunLoop cleanup_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, cleanup_loop.QuitClosure());
+  cleanup_loop.Run();
+
+  EXPECT_TRUE(initiator_deleted);
+  EXPECT_FALSE(contents());
+  EXPECT_FALSE(created_web_contents[1]);
+  EXPECT_FALSE(created_web_contents[2]);
+
+  // Flush the DeleteSoon task posted by CancelAllHosts() during
+  // DeleteContents() before TearDown resets BrowserContext.
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_FALSE(created_web_contents[0]);
 }
 
 }  // namespace

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <string_view>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/byte_size.h"
@@ -13,6 +14,7 @@
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
 #include "base/memory_coordinator/utils.h"
@@ -62,6 +64,13 @@ namespace {
 // is restarted as cross-document. This feature is enabled by default as
 // a crash fix. The feature flag is kept as a kill switch.
 BASE_FEATURE(kPrerenderCancelOnCrossDocumentRestart,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// If enabled, defers destruction of an unstarted PrerenderNewTabHandle on
+// failure in CreateAndStartHostForNewTab() to a non-nestable posted task while
+// keeping its lifetime bounded by `~PrerenderHostRegistry()`. Kept as a kill
+// switch.
+BASE_FEATURE(kPrerenderDeferFailedNewTabHandleDeletion,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 constexpr base::MemoryConsumerTraits kPrerenderHostRegistryTraits(
@@ -538,8 +547,12 @@ PrerenderHostRegistry::~PrerenderHostRegistry() {
   // Here we have to delete the prerender hosts synchronously, to ensure the
   // FrameTrees would not access the WebContents.
   CancelAllHosts(final_status);
-  DestructPrerenderHosts(to_be_deleted_hosts_);
-  DestructPrerenderHosts(pending_deletion_hosts_);
+  while (!to_be_deleted_hosts_.empty() || !pending_deletion_hosts_.empty() ||
+         !to_be_deleted_new_tab_handles_.empty()) {
+    DestructPrerenderHosts(to_be_deleted_hosts_);
+    DestructPrerenderHosts(pending_deletion_hosts_);
+    DeleteAbandonedNewTabHandles();
+  }
 
   Observe(nullptr);
   for (Observer& obs : observers_) {
@@ -919,11 +932,17 @@ PrerenderHostId PrerenderHostRegistry::CreateAndStartHostForNewTab(
               "PrerenderHostRegistry::CreateAndStartHostForNewTab",
               "attributes", attributes, "initiator_origin", recorded_url);
 
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
   auto handle = std::make_unique<PrerenderNewTabHandle>(
       attributes, *web_contents()->GetBrowserContext());
   PrerenderHostId prerender_host_id = handle->StartPrerendering(
       creating_predictor, enacting_predictor, confidence);
   if (!prerender_host_id) {
+    if (weak_this && !web_contents()->IsBeingDestroyed() &&
+        base::FeatureList::IsEnabled(
+            kPrerenderDeferFailedNewTabHandleDeletion)) {
+      ScheduleToDeleteAbandonedNewTabHandle(std::move(handle));
+    }
     return PrerenderHostId();
   }
   prerender_new_tab_handle_by_id_[prerender_host_id] = std::move(handle);
@@ -1998,6 +2017,33 @@ void PrerenderHostRegistry::ScheduleToDeleteAbandonedHost(
 
 void PrerenderHostRegistry::DeleteAbandonedHosts() {
   DestructPrerenderHosts(to_be_deleted_hosts_);
+}
+
+void PrerenderHostRegistry::ScheduleToDeleteAbandonedNewTabHandle(
+    std::unique_ptr<PrerenderNewTabHandle> handle) {
+  to_be_deleted_new_tab_handles_.push_back(std::move(handle));
+  // A task has already been scheduled to delete the abandoned handles, or
+  // `DeleteAbandonedNewTabHandles()` is running and will delete this one too.
+  if (to_be_deleted_new_tab_handles_.size() > 1) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE,
+      base::BindOnce(&PrerenderHostRegistry::DeleteAbandonedNewTabHandles,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void PrerenderHostRegistry::DeleteAbandonedNewTabHandles() {
+  // Drain one handle at a time while keeping remaining handles owned by `this`
+  // so `~PrerenderHostRegistry()` can tear them down before BrowserContext
+  // teardown.
+  base::WeakPtr<PrerenderHostRegistry> weak_this = weak_factory_.GetWeakPtr();
+  while (weak_this && !to_be_deleted_new_tab_handles_.empty()) {
+    std::unique_ptr<PrerenderNewTabHandle> handle =
+        std::move(to_be_deleted_new_tab_handles_.back());
+    to_be_deleted_new_tab_handles_.pop_back();
+    handle.reset();
+  }
 }
 
 void PrerenderHostRegistry::NotifyTrigger(const GURL& url) {
