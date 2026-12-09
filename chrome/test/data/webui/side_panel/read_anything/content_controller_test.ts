@@ -2047,7 +2047,7 @@ suite('ContentController', () => {
       // Don't await yet, so that this node can be redrawn with a new canvas
       // while the image for the old canvas is still decoding.
       const downloaded = contentController.onImageDownloaded(nodeId);
-      nodeStore.setDomNode(document.createElement('canvas'), nodeId);
+      nodeStore.replaceDomNode(canvas, document.createElement('canvas'));
       await downloaded;
       await microtasksFinished();
 

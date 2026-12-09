@@ -37,6 +37,7 @@ suite('Speech', () => {
 
   function buildDOMTree() {
     app.$.container.replaceChildren();
+    nodeStore.clearDomNodes();
 
     const p1 = document.createElement('p');
     const node3 = document.createTextNode(paragraph1.join(' '));
@@ -116,6 +117,7 @@ suite('Speech', () => {
 
     function buildSplitNodeDOM() {
       app.$.container.replaceChildren();
+      nodeStore.clearDomNodes();
 
       const p = document.createElement('p');
       nodeStore.setDomNode(p, 2);
