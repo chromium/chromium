@@ -36,6 +36,8 @@ GoogCommand = (
   goog_cdp.GetSession //
   goog_cdp.ResolveRealm //
   goog_cdp.SendCommand //
+  goog_session.RequestAccess //
+  goog_session.RevokeAccess //
   goog_session.SetAcl
 )
 
@@ -44,6 +46,7 @@ GoogResult = (
   goog_cdp.GetSessionResult /
   goog_cdp.ResolveRealmResult /
   goog_cdp.SendCommandResult /
+  goog_session.RequestAccessResult /
   goog_session.SetAclResult
 )
 
@@ -156,6 +159,58 @@ goog_cdp.EventParameters = {
 }
 
 ; `goog:session` module: restricted sessions with an access control list (ACL).
+
+; Unique identifier for a revocable access grant within a restricted session.
+goog_session.GrantId = text
+
+; An active access grant in a restricted session.
+; * `grant` is a unique grant ID for revocable grants, or `null` for
+;   unrevocable user-agent-default grants.
+; * `contexts: null` scopes the grant to commands and events that do not target
+;   a navigable; a non-empty `contexts` list scopes it to those top-level
+;   navigables.
+goog_session.AccessGrant = {
+  grant: goog_session.GrantId / null,
+  commands: [* text],
+  events: [* text],
+  contexts: [+ browsingContext.BrowsingContext] / null,
+}
+
+; Requests a new independent access grant for a restricted session.
+; * At least one of `commands` or `events` must be non-empty.
+; * When `contexts` is absent or `null`, only non-navigable commands and events
+;   are valid; when `contexts` is a non-empty list, only navigable commands and
+;   events and known top-level navigables are valid.
+; * `reason` tells the user why the access is needed; it is untrusted client
+;   text.
+; * Always allowed in restricted sessions without an ACL grant.
+goog_session.RequestAccess = (
+  method: "goog:session.requestAccess",
+  params: goog_session.RequestAccessParameters
+)
+
+goog_session.RequestAccessParameters = {
+  ? commands: [* text],
+  ? events: [* text],
+  ? contexts: [+ browsingContext.BrowsingContext] / null,
+  ? reason: text,
+}
+
+goog_session.RequestAccessResult = {
+  grant: goog_session.GrantId,
+}
+
+; Retracts active revocable grants by ID. Unknown or already-revoked IDs are
+; ignored. Returns `EmptyResult`.
+; * Always allowed in restricted sessions without an ACL grant.
+goog_session.RevokeAccess = (
+  method: "goog:session.revokeAccess",
+  params: goog_session.RevokeAccessParameters
+)
+
+goog_session.RevokeAccessParameters = {
+  grants: [+ goog_session.GrantId],
+}
 
 ; Commands allowed, and events delivered, for a navigable or for the whole
 ; session. Unsupported commands and events grant nothing.

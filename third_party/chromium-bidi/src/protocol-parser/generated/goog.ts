@@ -31,6 +31,8 @@ export const GoogCommandSchema: z.ZodLazy<
       typeof GoogCdp.GetSessionSchema,
       typeof GoogCdp.ResolveRealmSchema,
       typeof GoogCdp.SendCommandSchema,
+      typeof GoogSession.RequestAccessSchema,
+      typeof GoogSession.RevokeAccessSchema,
       typeof GoogSession.SetAclSchema,
     ]
   >
@@ -40,6 +42,8 @@ export const GoogCommandSchema: z.ZodLazy<
     GoogCdp.GetSessionSchema,
     GoogCdp.ResolveRealmSchema,
     GoogCdp.SendCommandSchema,
+    GoogSession.RequestAccessSchema,
+    GoogSession.RevokeAccessSchema,
     GoogSession.SetAclSchema,
   ]),
 );
@@ -50,6 +54,7 @@ export const GoogResultSchema: z.ZodLazy<
       typeof GoogCdp.GetSessionResultSchema,
       typeof GoogCdp.ResolveRealmResultSchema,
       typeof GoogCdp.SendCommandResultSchema,
+      typeof GoogSession.RequestAccessResultSchema,
       typeof GoogSession.SetAclResultSchema,
     ]
   >
@@ -59,6 +64,7 @@ export const GoogResultSchema: z.ZodLazy<
     GoogCdp.GetSessionResultSchema,
     GoogCdp.ResolveRealmResultSchema,
     GoogCdp.SendCommandResultSchema,
+    GoogSession.RequestAccessResultSchema,
     GoogSession.SetAclResultSchema,
   ]),
 );
@@ -255,6 +261,111 @@ export namespace GoogCdp {
       event: z.string(),
       params: z.any(),
       session: GoogCdp.SessionIdSchema.optional(),
+    }),
+  );
+}
+export namespace GoogSession {
+  export const GrantIdSchema: z.ZodLazy<z.ZodString> = z.lazy(() => z.string());
+}
+export namespace GoogSession {
+  export const AccessGrantSchema: z.ZodLazy<
+    z.ZodObject<{
+      grant: z.ZodUnion<readonly [typeof GoogSession.GrantIdSchema, z.ZodNull]>;
+      commands: z.ZodArray<z.ZodString>;
+      events: z.ZodArray<z.ZodString>;
+      contexts: z.ZodUnion<
+        readonly [
+          z.ZodArray<typeof BrowsingContext.BrowsingContextSchema>,
+          z.ZodNull,
+        ]
+      >;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      grant: z.union([GoogSession.GrantIdSchema, z.null()]),
+      commands: z.array(z.string()),
+      events: z.array(z.string()),
+      contexts: z.union([
+        z.array(BrowsingContext.BrowsingContextSchema).nonempty(),
+        z.null(),
+      ]),
+    }),
+  );
+}
+export namespace GoogSession {
+  export const RequestAccessSchema: z.ZodLazy<
+    z.ZodObject<{
+      method: z.ZodLiteral<'goog:session.requestAccess'>;
+      params: typeof GoogSession.RequestAccessParametersSchema;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      method: z.literal('goog:session.requestAccess'),
+      params: GoogSession.RequestAccessParametersSchema,
+    }),
+  );
+}
+export namespace GoogSession {
+  export const RequestAccessParametersSchema: z.ZodLazy<
+    z.ZodObject<{
+      commands: z.ZodOptional<z.ZodArray<z.ZodString>>;
+      events: z.ZodOptional<z.ZodArray<z.ZodString>>;
+      contexts: z.ZodOptional<
+        z.ZodUnion<
+          readonly [
+            z.ZodArray<typeof BrowsingContext.BrowsingContextSchema>,
+            z.ZodNull,
+          ]
+        >
+      >;
+      reason: z.ZodOptional<z.ZodString>;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      commands: z.array(z.string()).optional(),
+      events: z.array(z.string()).optional(),
+      contexts: z
+        .union([
+          z.array(BrowsingContext.BrowsingContextSchema).nonempty(),
+          z.null(),
+        ])
+        .optional(),
+      reason: z.string().optional(),
+    }),
+  );
+}
+export namespace GoogSession {
+  export const RequestAccessResultSchema: z.ZodLazy<
+    z.ZodObject<{
+      grant: typeof GoogSession.GrantIdSchema;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      grant: GoogSession.GrantIdSchema,
+    }),
+  );
+}
+export namespace GoogSession {
+  export const RevokeAccessSchema: z.ZodLazy<
+    z.ZodObject<{
+      method: z.ZodLiteral<'goog:session.revokeAccess'>;
+      params: typeof GoogSession.RevokeAccessParametersSchema;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      method: z.literal('goog:session.revokeAccess'),
+      params: GoogSession.RevokeAccessParametersSchema,
+    }),
+  );
+}
+export namespace GoogSession {
+  export const RevokeAccessParametersSchema: z.ZodLazy<
+    z.ZodObject<{
+      grants: z.ZodArray<typeof GoogSession.GrantIdSchema>;
+    }>
+  > = z.lazy(() =>
+    z.object({
+      grants: z.array(GoogSession.GrantIdSchema).nonempty(),
     }),
   );
 }

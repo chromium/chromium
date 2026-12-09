@@ -28,12 +28,15 @@ export type GoogCommand =
   | GoogCdp.GetSession
   | GoogCdp.ResolveRealm
   | GoogCdp.SendCommand
+  | GoogSession.RequestAccess
+  | GoogSession.RevokeAccess
   | GoogSession.SetAcl;
 export type GoogResult =
   | GoogBrowsingContext.GetAccessibilityTreeResult
   | GoogCdp.GetSessionResult
   | GoogCdp.ResolveRealmResult
   | GoogCdp.SendCommandResult
+  | GoogSession.RequestAccessResult
   | GoogSession.SetAclResult;
 export type GoogEvent = GoogCdp.Event | GoogSession.Changed;
 export namespace GoogBrowsingContext {
@@ -131,6 +134,51 @@ export namespace GoogCdp {
     event: string;
     params: any;
     session?: GoogCdp.SessionId;
+  };
+}
+export namespace GoogSession {
+  export type GrantId = string;
+}
+export namespace GoogSession {
+  export type AccessGrant = {
+    grant: GoogSession.GrantId | null;
+    commands: [...string[]];
+    events: [...string[]];
+    contexts:
+      | [BrowsingContext.BrowsingContext, ...BrowsingContext.BrowsingContext[]]
+      | null;
+  };
+}
+export namespace GoogSession {
+  export type RequestAccess = {
+    method: 'goog:session.requestAccess';
+    params: GoogSession.RequestAccessParameters;
+  };
+}
+export namespace GoogSession {
+  export type RequestAccessParameters = {
+    commands?: [...string[]];
+    events?: [...string[]];
+    contexts?:
+      | [BrowsingContext.BrowsingContext, ...BrowsingContext.BrowsingContext[]]
+      | null;
+    reason?: string;
+  };
+}
+export namespace GoogSession {
+  export type RequestAccessResult = {
+    grant: GoogSession.GrantId;
+  };
+}
+export namespace GoogSession {
+  export type RevokeAccess = {
+    method: 'goog:session.revokeAccess';
+    params: GoogSession.RevokeAccessParameters;
+  };
+}
+export namespace GoogSession {
+  export type RevokeAccessParameters = {
+    grants: [GoogSession.GrantId, ...GoogSession.GrantId[]];
   };
 }
 export namespace GoogSession {

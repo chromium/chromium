@@ -197,6 +197,99 @@ describe('GoogBrowsingContext', () => {
 });
 
 describe('GoogSession', () => {
+  describe('parseRequestAccessRequest', () => {
+    it('should parse a request with all fields', () => {
+      const params = {
+        commands: ['browsingContext.navigate'],
+        events: ['browsingContext.navigationCommitted'],
+        contexts: ['context-1'],
+        reason: 'Fill in the checkout form.',
+      };
+
+      const result: unknown = GoogSession.parseRequestAccessRequest(params);
+      // Full navigable request should round-trip with empty `goog:params`.
+      assert.deepEqual(result, {...params, 'goog:params': {}});
+    });
+
+    it('should parse a request with contexts null', () => {
+      const params = {
+        commands: ['browsingContext.getTree'],
+        contexts: null,
+      };
+
+      const result: unknown = GoogSession.parseRequestAccessRequest(params);
+      // Explicit `null` scopes the request to non-navigable operations.
+      assert.deepEqual(result, {...params, 'goog:params': {}});
+    });
+
+    it('should parse an empty request when all optional fields are omitted', () => {
+      const result: unknown = GoogSession.parseRequestAccessRequest({});
+      // Schema accepts `{}`; non-empty command/event rule is enforced in ACL logic.
+      assert.deepEqual(result, {'goog:params': {}});
+    });
+
+    it('should throw if contexts is an empty array', () => {
+      // CDDL requires `[+browsingContext.BrowsingContext]` when `contexts` is an array.
+      assert.throws(
+        () => GoogSession.parseRequestAccessRequest({contexts: []}),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if commands is not an array', () => {
+      // Reject non-array `commands` at the protocol schema boundary.
+      assert.throws(
+        () =>
+          GoogSession.parseRequestAccessRequest({
+            commands: 'browsingContext.getTree',
+          }),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if reason is not a string', () => {
+      // Reject non-string `reason` at the protocol schema boundary.
+      assert.throws(
+        () => GoogSession.parseRequestAccessRequest({reason: 1}),
+        InvalidArgumentException,
+      );
+    });
+  });
+
+  describe('parseRevokeAccessRequest', () => {
+    it('should parse a list of grant IDs', () => {
+      const params = {grants: ['grant-1']};
+
+      const result: unknown = GoogSession.parseRevokeAccessRequest(params);
+      // Valid grant list should round-trip with empty `goog:params`.
+      assert.deepEqual(result, {...params, 'goog:params': {}});
+    });
+
+    it('should throw if grants is an empty array', () => {
+      // CDDL requires `[+goog:session.GrantId]` so empty revoke lists fail parsing.
+      assert.throws(
+        () => GoogSession.parseRevokeAccessRequest({grants: []}),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if grants is missing', () => {
+      // `grants` is required in `RevokeAccessParameters`.
+      assert.throws(
+        () => GoogSession.parseRevokeAccessRequest({}),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if grants contains a non-string', () => {
+      // Reject non-string grant IDs at the protocol schema boundary.
+      assert.throws(
+        () => GoogSession.parseRevokeAccessRequest({grants: [123]}),
+        InvalidArgumentException,
+      );
+    });
+  });
+
   describe('parseSetAclRequest', () => {
     it('should parse an ACL with a reason', () => {
       const params = {

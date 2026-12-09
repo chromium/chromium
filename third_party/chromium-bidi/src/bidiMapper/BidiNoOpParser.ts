@@ -415,6 +415,14 @@ export class BidiNoOpParser implements BidiCommandParameterParser {
 
   // Session module
   // keep-sorted start block=yes
+  parseRequestAccessParams(
+    params: unknown,
+  ): GoogSession.RequestAccessParameters {
+    return params as GoogSession.RequestAccessParameters;
+  }
+  parseRevokeAccessParams(params: unknown): GoogSession.RevokeAccessParameters {
+    return params as GoogSession.RevokeAccessParameters;
+  }
   parseSetAclParams(params: unknown): GoogSession.SetAclParameters {
     return params as GoogSession.SetAclParameters;
   }

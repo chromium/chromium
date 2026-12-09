@@ -576,6 +576,18 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
 
       // Session module
       // keep-sorted start block=yes
+      case 'goog:session.requestAccess':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseRequestAccessParams(command.params);
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
+      case 'goog:session.revokeAccess':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseRevokeAccessParams(command.params);
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
       case 'goog:session.setAcl':
         return await this.#sessionProcessor.setAcl(
           this.#parser.parseSetAclParams(command.params),
