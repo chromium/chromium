@@ -34,10 +34,12 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace content {
 class BrowserContext;
+class NavigationHandle;
 class WebContents;
 }  // namespace content
 
@@ -294,6 +296,8 @@ class PageContextFetcher : public content::WebContentsObserver {
 
   // content::WebContentsObserver impl.
   void PrimaryPageChanged(content::Page& page) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
 
   void OnScreenshotTimeout();
 
@@ -356,6 +360,11 @@ class PageContextFetcher : public content::WebContentsObserver {
   std::optional<ScreenshotOptions> screenshot_options_;
   // Whether the primary page has changed since context fetching began.
   bool primary_page_changed_ = false;
+  // Whether to fail when a primary main-frame same-document navigation commits
+  // a URL differing (ignoring fragment) from `initial_url_`.
+  bool fail_on_same_document_url_change_ = false;
+  GURL initial_url_;
+  bool same_document_url_changed_ = false;
   std::unique_ptr<FetchPageContextResult> pending_result_;
   base::ElapsedTimer elapsed_timer_;
   base::ScopedClosureRunner capture_count_lock_;

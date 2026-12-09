@@ -188,6 +188,11 @@ struct FetchPageContextOptions {
   std::optional<PdfOptions> pdf_options = std::nullopt;
 
   blink::mojom::AIPageContentOptionsPtr annotated_page_content_options;
+
+  // If true, aborts the fetch with `FetchPageContextError::kWebContentsChanged`
+  // when a primary main-frame same-document navigation commits a URL differing
+  // (ignoring fragment) from the URL when the fetch began.
+  bool fail_on_same_document_url_change = false;
 };
 
 }  // namespace page_content_annotations

@@ -47,6 +47,7 @@
 #include "components/paint_preview/common/redaction_params.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/tracked_element_rects.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -68,6 +69,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/skia_conversions.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace page_content_annotations {
@@ -381,6 +383,13 @@ void PageContextFetcher::FetchStart(content::WebContents& aweb_contents,
   CHECK_EQ(web_contents(),
            nullptr);  // Ensure Fetch is called only once per instance.
   Observe(&aweb_contents);
+  fail_on_same_document_url_change_ = options.fail_on_same_document_url_change;
+  if (fail_on_same_document_url_change_) {
+    // Use the primary main frame's committed URL rather than
+    // `WebContents::GetLastCommittedURL()` (which returns the virtual URL)
+    // so both sides match `NavigationHandle::GetURL()`'s URL space.
+    initial_url_ = aweb_contents.GetPrimaryMainFrame()->GetLastCommittedURL();
+  }
   // TODO(crbug.com/391851902): implement kSensitiveContentAttribute error
   // checking and signaling.
   callback_ = std::move(callback);
@@ -784,6 +793,20 @@ void PageContextFetcher::PrimaryPageChanged(content::Page& page) {
   RunCallbackIfComplete();
 }
 
+void PageContextFetcher::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (!fail_on_same_document_url_change_ || same_document_url_changed_ ||
+      !navigation_handle->HasCommitted() ||
+      !navigation_handle->IsInPrimaryMainFrame() ||
+      !navigation_handle->IsSameDocument()) {
+    return;
+  }
+  if (!navigation_handle->GetURL().EqualsIgnoringRef(initial_url_)) {
+    same_document_url_changed_ = true;
+    RunCallbackIfComplete();
+  }
+}
+
 void PageContextFetcher::OnScreenshotTimeout() {
   // When any redaction is enabled, the screenshot must wait for APC to finish
   // because APC is what produces the final bounding boxes we redact.
@@ -921,7 +944,9 @@ void PageContextFetcher::RunCallbackIfComplete() {
 
   bool all_tasks_complete = (screenshot_done_ && inner_text_done_ &&
                              annotated_page_content_done_ && pdf_done_);
-  bool page_still_valid = !primary_page_changed_ && !web_contents_went_away;
+  bool page_still_valid = !primary_page_changed_ &&
+                          !same_document_url_changed_ &&
+                          !web_contents_went_away;
   if (!all_tasks_complete && page_still_valid) {
     return;
   }
@@ -939,6 +964,13 @@ void PageContextFetcher::RunCallbackIfComplete() {
   if (primary_page_changed_) {
     std::move(callback_).Run(base::unexpected(FetchPageContextErrorDetails{
         FetchPageContextError::kWebContentsChanged, "web contents changed"}));
+    return;
+  }
+
+  if (same_document_url_changed_) {
+    std::move(callback_).Run(base::unexpected(
+        FetchPageContextErrorDetails{FetchPageContextError::kWebContentsChanged,
+                                     "same-document URL changed"}));
     return;
   }
 
