@@ -65,8 +65,7 @@ const base::FilePath::CharType kCurrentDirectory[] = FILE_PATH_LITERAL("/path");
 #endif  // BUILDFLAG(IS_WIN)
 
 class LaunchWebAppWithFirstRunServiceBrowserTest
-    : public WebAppBrowserTestBase,
-      public testing::WithParamInterface<bool> {
+    : public WebAppBrowserTestBase {
  public:
   LaunchWebAppWithFirstRunServiceBrowserTest() = default;
   ~LaunchWebAppWithFirstRunServiceBrowserTest() override = default;
@@ -99,7 +98,7 @@ class LaunchWebAppWithFirstRunServiceBrowserTest
   }
 };
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     LaunchWebAppWithFirstRunServiceBrowserTest,
     LaunchInWindowWithFirstRunServiceRequiredSetupSuccessful) {
   webapps::AppId app_id = InstallWebApp(
@@ -112,7 +111,7 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_TRUE(browser);
 }
 
-IN_PROC_BROWSER_TEST_P(LaunchWebAppWithFirstRunServiceBrowserTest,
+IN_PROC_BROWSER_TEST_F(LaunchWebAppWithFirstRunServiceBrowserTest,
                        LaunchInTabWithFirstRunServiceRequiredSetupSuccessful) {
   webapps::AppId app_id = InstallWebApp(
       embedded_https_test_server().GetURL("/banners/manifest_test_page.html"));
@@ -123,10 +122,6 @@ IN_PROC_BROWSER_TEST_P(LaunchWebAppWithFirstRunServiceBrowserTest,
   BrowserWindowInterface* browser = LaunchBrowserForWebAppInTab(app_id);
   ASSERT_TRUE(browser);
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         LaunchWebAppWithFirstRunServiceBrowserTest,
-                         ::testing::Values(true, false));
 
 class LaunchWebAppCommandTest : public WebAppBrowserTestBase {
  public:
