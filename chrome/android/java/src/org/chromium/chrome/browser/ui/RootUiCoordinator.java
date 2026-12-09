@@ -1958,28 +1958,32 @@ public class RootUiCoordinator
             NativePage nativePage = tab.getNativePage();
             if (nativePage != null && nativePage.isPdf()) {
                 assert nativePage instanceof PdfPage;
-                return id == R.id.find_in_page_id
-                        ? ((PdfPage) nativePage).findInPage()
-                        : ((PdfPage) nativePage).findNext(id == R.id.find_next_id);
-            }
-
-            FindToolbarManager findToolbarManager = getOrCreateFindToolbarManager();
-            // Null only after destroy(). Report the action as handled anyway: there is nothing to
-            // show, and no other (equally torn down) handler should get a chance to act on it.
-            if (findToolbarManager == null) return true;
-            if (id == R.id.find_in_page_id) {
-                findToolbarManager.showToolbar();
+                PdfPage pdfPage = (PdfPage) nativePage;
+                boolean handled =
+                        id == R.id.find_in_page_id
+                                ? pdfPage.findInPage()
+                                : pdfPage.findNext(id == R.id.find_next_id);
+                if (!handled) return false;
             } else {
-                findToolbarManager.findNext(/* forward= */ id == R.id.find_next_id);
+                FindToolbarManager findToolbarManager = getOrCreateFindToolbarManager();
+                // Null only after destroy(). Report the action as handled anyway: there is nothing
+                // to show, and no other (equally torn down) handler should get a chance to act on
+                // it.
+                if (findToolbarManager == null) return true;
+                if (id == R.id.find_in_page_id) {
+                    findToolbarManager.showToolbar();
+                } else {
+                    findToolbarManager.findNext(/* forward= */ id == R.id.find_next_id);
+                }
             }
-
             if (fromMenu) {
                 RecordUserAction.record("MobileMenuFindInPage");
                 WebContents webContents = tab.getWebContents();
-                assert webContents != null;
-                new UkmRecorder(webContents, "MobileMenu.FindInPage")
-                        .addBooleanMetric("HasOccurred")
-                        .record();
+                if (webContents != null) {
+                    new UkmRecorder(webContents, "MobileMenu.FindInPage")
+                            .addBooleanMetric("HasOccurred")
+                            .record();
+                }
             } else if (id == R.id.find_in_page_id) {
                 RecordUserAction.record("MobileShortcutFindInPage");
             }
@@ -2023,6 +2027,7 @@ public class RootUiCoordinator
             TrackerFactory.getTrackerForProfile(tab.getProfile())
                     .notifyEvent(EventConstants.PAGE_ZOOM_OPENED);
             mPageZoomBarCoordinator.show(tab.getWebContents());
+            return true;
         } else if (id == R.id.fullscreen_button) {
             toggleImmersiveMode(fromMenu);
             return true;
@@ -3211,6 +3216,10 @@ public class RootUiCoordinator
 
     public void setScrimManagerForTesting(ScrimManager scrimManager) {
         mScrimManagerSupplier.set(scrimManager);
+    }
+
+    public void setPageZoomBarCoordinatorForTesting(PageZoomBarCoordinator pageZoomBarCoordinator) {
+        mPageZoomBarCoordinator = pageZoomBarCoordinator;
     }
 
     public @Nullable ReaderModeBottomSheetManager initReaderModeBottomSheetManagerForTesting() {

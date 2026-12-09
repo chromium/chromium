@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tabbed_mode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -68,6 +69,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
@@ -101,6 +103,7 @@ import org.chromium.chrome.browser.omaha.UpdateMenuItemHelper;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateController;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateDiscoveryEvent;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateRestartScheduler;
+import org.chromium.chrome.browser.pdf.PdfPage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeBottomSheetManager;
 import org.chromium.chrome.browser.status_indicator.StatusIndicatorCoordinator;
@@ -127,20 +130,25 @@ import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
+import org.chromium.components.browser_ui.accessibility.PageZoomBarCoordinator;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
 import org.chromium.components.browser_ui.widget.loading.LoadingFullscreenCoordinator;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
+import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.ukm.UkmRecorder;
+import org.chromium.components.ukm.UkmRecorderJni;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.ActivityKeyboardVisibilityDelegate;
@@ -202,6 +210,10 @@ public class TabbedRootUiCoordinatorUnitTest {
     @Mock private AppMenuCoordinator mAppMenuCoordinator;
     @Mock private AppMenuHandler mAppMenuHandler;
     @Mock private ActivityKeyboardVisibilityDelegate mKeyboardVisibilityDelegate;
+    @Mock private PdfPage mPdfPage;
+    @Mock private WebContents mWebContents;
+    @Mock private UkmRecorder.Natives mUkmRecorderJniMock;
+    @Mock private PageZoomBarCoordinator mPageZoomBarCoordinator;
 
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mBooleanCallbackCaptor;
@@ -1010,6 +1022,68 @@ public class TabbedRootUiCoordinatorUnitTest {
                 .setPendingBrowserImmersiveExitReasonIfUnset(
                         ImmersiveModeExitReason.KEYBOARD_SHORTCUT);
         verify(mFullscreenManager, never()).clearPendingBrowserImmersiveExitReason();
+    }
+
+    @Test
+    public void testHandleMenuOrKeyboardAction_findInPage_pdfPage_recordsMetrics() {
+        UkmRecorderJni.setInstanceForTesting(mUkmRecorderJniMock);
+        setActiveTab();
+        when(mTab.getNativePage()).thenReturn(mPdfPage);
+        when(mPdfPage.isPdf()).thenReturn(true);
+
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            when(mPdfPage.findInPage()).thenReturn(false);
+            assertFalse(
+                    mCoordinator.handleMenuOrKeyboardAction(
+                            R.id.find_in_page_id, /* fromMenu= */ true));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuFindInPage"));
+            verify(mUkmRecorderJniMock, never())
+                    .recordEventWithMultipleMetrics(any(), any(), any());
+
+            when(mPdfPage.findInPage()).thenReturn(true);
+            assertTrue(
+                    mCoordinator.handleMenuOrKeyboardAction(
+                            R.id.find_in_page_id, /* fromMenu= */ true));
+            assertEquals(1, userActionTester.getActionCount("MobileMenuFindInPage"));
+            verify(mUkmRecorderJniMock, never())
+                    .recordEventWithMultipleMetrics(any(), any(), any());
+
+            when(mTab.getWebContents()).thenReturn(mWebContents);
+            assertTrue(
+                    mCoordinator.handleMenuOrKeyboardAction(
+                            R.id.find_in_page_id, /* fromMenu= */ true));
+            assertEquals(2, userActionTester.getActionCount("MobileMenuFindInPage"));
+            verify(mUkmRecorderJniMock)
+                    .recordEventWithMultipleMetrics(
+                            eq(mWebContents), eq("MobileMenu.FindInPage"), any());
+
+            assertTrue(
+                    mCoordinator.handleMenuOrKeyboardAction(
+                            R.id.find_in_page_id, /* fromMenu= */ false));
+            assertEquals(1, userActionTester.getActionCount("MobileShortcutFindInPage"));
+        } finally {
+            userActionTester.tearDown();
+        }
+    }
+
+    @Test
+    public void testHandleMenuOrKeyboardAction_pageZoom_returnsTrue() {
+        setActiveTab();
+        when(mTab.getProfile()).thenReturn(mCurrentProfile);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mCoordinator.setPageZoomBarCoordinatorForTesting(mPageZoomBarCoordinator);
+
+        assertTrue(
+                mCoordinator.handleMenuOrKeyboardAction(R.id.page_zoom_id, /* fromMenu= */ true));
+        verify(mTracker).notifyEvent(EventConstants.PAGE_ZOOM_OPENED);
+        verify(mPageZoomBarCoordinator).show(mWebContents);
+    }
+
+    private void setActiveTab() {
+        when(mTab.getContext()).thenReturn(mActivity);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
+        mActivityTabProvider.setForTesting(mTab);
     }
 
     @Test
