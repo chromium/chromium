@@ -3254,6 +3254,12 @@ ci.thin_tester(
             "win10_intel_uhd_630_stable",
         ],
         per_test_modifications = {
+            "webgpu_blink_web_tests": targets.remove(
+                reason = "crbug.com/570690123",
+            ),
+            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
+                reason = "crbug.com/570690123",
+            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
@@ -3502,6 +3508,12 @@ ci.thin_tester(
             "win10_intel_uhd_630_stable",
         ],
         per_test_modifications = {
+            "webgpu_blink_web_tests": targets.remove(
+                reason = "crbug.com/570690123",
+            ),
+            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
+                reason = "crbug.com/570690123",
+            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
