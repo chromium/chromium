@@ -1615,7 +1615,7 @@ class TabStripModel {
       UncheckedAndDanglingUntriaged observers_;
 
   // A profile associated with this TabStripModel.
-  raw_ptr<Profile, AcrossTasksDanglingUntriaged> profile_;
+  raw_ptr<Profile> profile_;
 
   // True if all tabs are currently being closed via CloseAllTabs.
   bool closing_all_ = false;

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -144,10 +145,13 @@ class MockTabStripModelObserver : public TabStripModelObserver {
     State(WebContents* dst_contents,
           std::optional<size_t> dst_index,
           TabStripModelObserverAction action)
-        : dst_contents(dst_contents), dst_index(dst_index), action(action) {}
+        : dst_contents(reinterpret_cast<uintptr_t>(dst_contents)),
+          dst_index(dst_index),
+          action(action) {}
 
-    raw_ptr<WebContents, DanglingUntriaged> src_contents = nullptr;
-    raw_ptr<WebContents, DanglingUntriaged> dst_contents;
+    // Stored as addresses since WebContents may be destroyed before assertions.
+    uintptr_t src_contents = 0;
+    uintptr_t dst_contents;
     std::optional<size_t> src_index;
     std::optional<size_t> dst_index;
     int change_reason = CHANGE_REASON_NONE;
@@ -227,7 +231,7 @@ class MockTabStripModelObserver : public TabStripModelObserver {
                          std::optional<size_t> index,
                          int reason) {
     State s(new_contents, index, ACTIVATE);
-    s.src_contents = old_contents;
+    s.src_contents = reinterpret_cast<uintptr_t>(old_contents);
     s.change_reason = reason;
     states_.push_back(s);
   }
@@ -271,7 +275,7 @@ class MockTabStripModelObserver : public TabStripModelObserver {
                         WebContents* new_contents,
                         int index) {
     State s(new_contents, index, REPLACED);
-    s.src_contents = old_contents;
+    s.src_contents = reinterpret_cast<uintptr_t>(old_contents);
     states_.push_back(s);
   }
 
@@ -760,7 +764,7 @@ TEST_F(TabStripModelTest, TestBasicAPI) {
     State s2(raw_contents1, 0, MockTabStripModelObserver::DEACTIVATE);
     observer()->ExpectStateEquals(1, s2);
     State s3(raw_contents2, 1, MockTabStripModelObserver::ACTIVATE);
-    s3.src_contents = raw_contents1;
+    s3.src_contents = reinterpret_cast<uintptr_t>(raw_contents1);
     observer()->ExpectStateEquals(2, s3);
     State s4(raw_contents2, 1, MockTabStripModelObserver::SELECT);
     s4.src_index = 0;
@@ -794,7 +798,7 @@ TEST_F(TabStripModelTest, TestBasicAPI) {
     State s1(raw_contents2, 1, MockTabStripModelObserver::DEACTIVATE);
     observer()->ExpectStateEquals(0, s1);
     State s2(raw_contents3, 2, MockTabStripModelObserver::ACTIVATE);
-    s2.src_contents = raw_contents2;
+    s2.src_contents = reinterpret_cast<uintptr_t>(raw_contents2);
     s2.change_reason = TabStripModelObserver::CHANGE_REASON_USER_GESTURE;
     observer()->ExpectStateEquals(1, s2);
     State s3(raw_contents3, 2, MockTabStripModelObserver::SELECT);
@@ -839,7 +843,7 @@ TEST_F(TabStripModelTest, TestBasicAPI) {
     State s3(raw_contents3, 2, MockTabStripModelObserver::DEACTIVATE);
     observer()->ExpectStateEquals(2, s3);
     State s4(raw_contents2, 1, MockTabStripModelObserver::ACTIVATE);
-    s4.src_contents = raw_contents3;
+    s4.src_contents = reinterpret_cast<uintptr_t>(raw_contents3);
     s4.change_reason = TabStripModelObserver::CHANGE_REASON_NONE;
     observer()->ExpectStateEquals(3, s4);
     State s5(raw_contents2, 1, MockTabStripModelObserver::SELECT);
@@ -6111,12 +6115,12 @@ TEST_F(TabStripModelTest, ReplaceSendsSelected) {
 
   // First event should be for replaced.
   State state(raw_new_contents, 0, MockTabStripModelObserver::REPLACED);
-  state.src_contents = raw_first_contents;
+  state.src_contents = reinterpret_cast<uintptr_t>(raw_first_contents);
   observer()->ExpectStateEquals(0, state);
 
   // And the second for selected.
   state = State(raw_new_contents, 0, MockTabStripModelObserver::ACTIVATE);
-  state.src_contents = raw_first_contents;
+  state.src_contents = reinterpret_cast<uintptr_t>(raw_first_contents);
   state.change_reason = TabStripModelObserver::CHANGE_REASON_REPLACED;
   observer()->ExpectStateEquals(1, state);
 
@@ -6137,7 +6141,7 @@ TEST_F(TabStripModelTest, ReplaceSendsSelected) {
   ASSERT_EQ(1, observer()->GetStateCount());
 
   state = State(raw_new_contents, 1, MockTabStripModelObserver::REPLACED);
-  state.src_contents = raw_third_contents;
+  state.src_contents = reinterpret_cast<uintptr_t>(raw_third_contents);
   observer()->ExpectStateEquals(0, state);
 
   observer()->ClearStates();

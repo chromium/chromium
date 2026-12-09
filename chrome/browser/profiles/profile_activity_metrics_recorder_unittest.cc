@@ -103,6 +103,8 @@ class ProfileActivityMetricsRecorderTest : public testing::Test {
       GetFakeCollection()->SimulateBrowserClosed(browser.get());
     }
     mock_browsers_.clear();
+    mock_tab_strip_models_.clear();
+    mock_tab_strip_delegates_.clear();
 
     // Clean up the global state, so it can be correctly initialized for the
     // next test case.

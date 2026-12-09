@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_model_stats_recorder.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "base/check.h"
@@ -80,10 +79,6 @@ void TabStripModelStatsRecorder::TabInfo::UpdateState(TabState new_state) {
 
 void TabStripModelStatsRecorder::OnTabClosing(content::WebContents* contents) {
   TabInfo::Get(contents)->UpdateState(TabState::kClosed);
-
-  // Avoid having stale pointer in active_tab_history_
-  std::replace(active_tab_history_.begin(), active_tab_history_.end(), contents,
-               static_cast<content::WebContents*>(nullptr));
 }
 
 void TabStripModelStatsRecorder::OnActiveTabChanged(
@@ -102,14 +97,6 @@ void TabStripModelStatsRecorder::OnActiveTabChanged(
   CHECK(new_contents, base::NotFatalUntil::M162);
   TabInfo* tab_info = TabInfo::Get(new_contents);
   tab_info->UpdateState(TabState::kActive);
-
-  // A UMA Histogram must be bounded by some number.
-  // We chose 64 as our bound as 99.5% of the users open <64 tabs.
-  const int kMaxTabHistory = 64;
-  active_tab_history_.insert(active_tab_history_.begin(), new_contents);
-  if (active_tab_history_.size() > kMaxTabHistory) {
-    active_tab_history_.resize(kMaxTabHistory);
-  }
 }
 
 void TabStripModelStatsRecorder::OnTabReplaced(
@@ -117,9 +104,6 @@ void TabStripModelStatsRecorder::OnTabReplaced(
     content::WebContents* new_contents) {
   CHECK(old_contents != new_contents, base::NotFatalUntil::M162);
   *TabInfo::Get(new_contents) = *TabInfo::Get(old_contents);
-
-  std::replace(active_tab_history_.begin(), active_tab_history_.end(),
-               old_contents, new_contents);
 }
 
 void TabStripModelStatsRecorder::OnTabStripModelChanged(
