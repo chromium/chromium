@@ -1382,6 +1382,36 @@ TEST(SwisstableCollisions, LowEntropyInts) {
   }
 }
 
+// Test that placing the shard salt second avoids excessive collisions in a
+// sharded flat_hash_set.
+TEST(SwisstableCollisions, ShardedSaltSecond) {
+  static constexpr size_t kSalt = 42;
+  static constexpr size_t kNumShards = 1024;
+  static constexpr size_t kNumElements = 1024;
+  static constexpr size_t kMaxProbes =
+      16 * 16 / absl::container_internal::Group::kWidth;
+  auto check = [](auto make_key) {
+    using Key = decltype(make_key(size_t{0}));
+    absl::flat_hash_set<Key> set(kNumElements);
+    for (size_t i = 0; set.size() < kNumElements; ++i) {
+      Key key = make_key(i);
+      if (absl::HashOf(key, kSalt) % kNumShards == 0) {
+        set.insert(key);
+        ASSERT_LT(HashtableDebugAccess<decltype(set)>::GetNumProbes(set, key),
+                  kMaxProbes)
+            << i;
+      }
+    }
+  };
+  check([](size_t i) -> uint64_t { return i; });
+  check([](size_t i) -> const void* {
+    return reinterpret_cast<const void*>(uintptr_t{0x100000} + i * 8);
+  });
+  check([](size_t i) {
+    return std::pair<uint64_t, uint64_t>{i, i * 0x9e3779b97f4a7c15ULL};
+  });
+}
+
 struct NameView {
   absl::string_view first;
   absl::string_view last;

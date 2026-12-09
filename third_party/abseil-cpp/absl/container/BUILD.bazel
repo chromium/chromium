@@ -1219,6 +1219,7 @@ cc_test(
 cc_library(
     name = "btree",
     srcs = [
+        "internal/btree.cc",
         "internal/btree.h",
         "internal/btree_container.h",
     ],
@@ -1232,7 +1233,6 @@ cc_library(
     deps = [
         ":common",
         ":common_policy_traits",
-        ":compressed_tuple",
         ":container_memory",
         ":layout",
         "//absl/base:config",
@@ -1241,7 +1241,6 @@ cc_library(
         "//absl/base:raw_logging_internal",
         "//absl/base:throw_delegate",
         "//absl/hash:weakly_mixed_integer",
-        "//absl/memory",
         "//absl/meta:type_traits",
         "//absl/strings:cord",
         "//absl/strings:string_view",
@@ -1287,10 +1286,7 @@ cc_test(
         ":test_instance_tracker",
         "//absl/algorithm:container",
         "//absl/base:config",
-        "//absl/base:core_headers",
-        "//absl/base:raw_logging_internal",
         "//absl/hash:hash_testing",
-        "//absl/memory",
         "//absl/random",
         "//absl/strings",
         "//absl/strings:cord",
@@ -1320,6 +1316,7 @@ cc_test(
         ":btree",
         ":btree_test_common",
         "//absl/base:config",
+        "//absl/base:core_headers",
         "//absl/base:raw_logging_internal",
         "//absl/flags:flag",
         "//absl/strings:cord",
@@ -1374,16 +1371,28 @@ cc_library(
 )
 
 cc_library(
+    name = "raw_linked_hash_set",
+    hdrs = ["internal/raw_linked_hash_set.h"],
+    copts = ABSL_DEFAULT_COPTS,
+    linkopts = ABSL_DEFAULT_LINKOPTS,
+    deps = [
+        ":common",
+        ":flat_hash_set",
+        "//absl/base:config",
+        "//absl/base:core_headers",
+    ],
+)
+
+cc_library(
     name = "linked_hash_set",
     hdrs = ["linked_hash_set.h"],
     copts = ABSL_DEFAULT_COPTS,
     linkopts = ABSL_DEFAULT_LINKOPTS,
     visibility = ["//visibility:public"],
     deps = [
-        ":common",
-        ":flat_hash_set",
+        ":hash_container_defaults",
+        ":raw_linked_hash_set",
         "//absl/base:config",
-        "//absl/base:core_headers",
     ],
 )
 
@@ -1434,8 +1443,8 @@ cc_library(
     linkopts = ABSL_DEFAULT_LINKOPTS,
     visibility = ["//visibility:public"],
     deps = [
-        ":common",
-        ":flat_hash_set",
+        ":hash_container_defaults",
+        ":raw_linked_hash_set",
         "//absl/base:config",
         "//absl/base:core_headers",
         "//absl/base:throw_delegate",

@@ -357,27 +357,6 @@ constexpr bool SwisstableGenerationsOrDebugEnabled() {
   }
 }
 
-template <typename AllocType>
-void SwapAlloc(AllocType& lhs, AllocType& rhs,
-               std::true_type /* propagate_on_container_swap */) {
-  using std::swap;
-  swap(lhs, rhs);
-}
-template <typename AllocType>
-void SwapAlloc([[maybe_unused]] AllocType& lhs, [[maybe_unused]] AllocType& rhs,
-               std::false_type /* propagate_on_container_swap */) {
-  assert(lhs == rhs &&
-         "It's UB to call swap with unequal non-propagating allocators.");
-}
-
-template <typename AllocType>
-void CopyAlloc(AllocType& lhs, AllocType& rhs,
-               std::true_type /* propagate_alloc */) {
-  lhs = rhs;
-}
-template <typename AllocType>
-void CopyAlloc(AllocType&, AllocType&, std::false_type /* propagate_alloc */) {}
-
 template <typename T, template <typename...> class Template>
 struct is_instance_of : std::false_type {};
 template <template <typename...> class Template, typename... Args>
@@ -1044,8 +1023,6 @@ class CommonFieldsGenerationInfoEnabled {
   // 0 after a call to reserve. We also do a rehash with low probability
   // whenever reserved_growth_ is zero.
   bool should_rehash_for_bug_detection_on_insert(size_t capacity) const;
-  // Similar to above, except that we don't depend on reserved_growth_.
-  bool should_rehash_for_bug_detection_on_move(size_t capacity) const;
   void maybe_increment_generation_on_insert() {
     if (reserved_growth_ == kReservedGrowthJustRanOut) reserved_growth_ = 0;
 
@@ -1058,6 +1035,18 @@ class CommonFieldsGenerationInfoEnabled {
   void increment_generation() { *generation_ = NextGeneration(*generation_); }
   void reset_reserved_growth(size_t reservation, size_t size) {
     reserved_growth_ = reservation - size;
+  }
+  void update_for_reserve(size_t reservation, size_t size) {
+    const size_t current =
+        reserved_growth_ == kReservedGrowthJustRanOut ? 0 : reserved_growth_;
+    if (reservation > size) {
+      reserved_growth_ = (std::max)(current, reservation - size);
+    }
+    reservation_size_ = (std::max)(reservation_size_, reservation);
+  }
+  void clear_reservation() {
+    reserved_growth_ = 0;
+    reservation_size_ = 0;
   }
   size_t reserved_growth() const { return reserved_growth_; }
   void set_reserved_growth(size_t r) { reserved_growth_ = r; }
@@ -1099,10 +1088,11 @@ class CommonFieldsGenerationInfoDisabled {
       CommonFieldsGenerationInfoDisabled&&) = default;
 
   bool should_rehash_for_bug_detection_on_insert(size_t) const { return false; }
-  bool should_rehash_for_bug_detection_on_move(size_t) const { return false; }
   void maybe_increment_generation_on_insert() {}
   void increment_generation() {}
   void reset_reserved_growth(size_t, size_t) {}
+  void update_for_reserve(size_t, size_t) {}
+  void clear_reservation() {}
   size_t reserved_growth() const { return 0; }
   void set_reserved_growth(size_t) {}
   size_t reservation_size() const { return 0; }
@@ -1523,27 +1513,16 @@ class CommonFields : public CommonFieldsGenerationInfo {
   void set_infoz(HashtablezInfoHandle infoz);
 
   bool should_rehash_for_bug_detection_on_insert() const {
-    if constexpr (!SwisstableGenerationsEnabled()) {
-      return false;
-    }
     return CommonFieldsGenerationInfo::
         should_rehash_for_bug_detection_on_insert(capacity());
   }
-  bool should_rehash_for_bug_detection_on_move() const {
-    return CommonFieldsGenerationInfo::should_rehash_for_bug_detection_on_move(
-        capacity());
-  }
   void annotate_for_bug_detection_on_move(CommonFields& that,
-                                          const PolicyFunctions& policy) {
-    // We only enable moved-from validation when generations are enabled (rather
-    // than using NDEBUG) to avoid issues in which NDEBUG is enabled in some
-    // translation units but not in others.
-    if constexpr (SwisstableGenerationsEnabled()) {
-      AnnotateForBugDetectionOnMoveImpl(that, policy);
-    }
-  }
+                                          const PolicyFunctions& policy);
   void reset_reserved_growth(size_t reservation) {
     CommonFieldsGenerationInfo::reset_reserved_growth(reservation, size());
+  }
+  void update_for_reserve(size_t reservation) {
+    CommonFieldsGenerationInfo::update_for_reserve(reservation, size());
   }
 
   // Returns the number of blocked elements in the table.
@@ -1595,12 +1574,6 @@ class CommonFields : public CommonFieldsGenerationInfo {
   }
 
  private:
-  // We store the has_infoz bit in the lowest bit of size_.
-  static constexpr size_t HasInfozShift() { return 1; }
-  static constexpr size_t HasInfozMask() {
-    return (size_t{1} << HasInfozShift()) - 1;
-  }
-
   void* GrowthInfoOverflowAddress() const {
     return reinterpret_cast<void*>(
         reinterpret_cast<uintptr_t>(control()) -
@@ -1632,8 +1605,6 @@ class CommonFields : public CommonFieldsGenerationInfo {
 
   void AssertInSooModeImpl() const;
   void AssertNotDebugCapacityImpl() const;
-  void AnnotateForBugDetectionOnMoveImpl(CommonFields& that,
-                                         const PolicyFunctions& policy);
 
   HashtableInlineData inline_data_;
 
@@ -1942,23 +1913,48 @@ struct FindInfo {
   size_t probe_length;
 };
 
-struct ProbeCapacity {
-  size_t capacity;
+// Encapsulates capacity-dependent probe indexing operations: initial probe
+// offset, modular wrap, and probe distance.
+class ProbeCapacity {
+ public:
+  explicit constexpr ProbeCapacity(size_t capacity) : mask_(capacity) {}
+  explicit constexpr ProbeCapacity(HashtableCapacity c)
+      : mask_(c.capacity()) {}
+
+  constexpr size_t capacity() const { return mask_; }
+
+  // Maps `h1` to an initial probe offset in `[0, capacity()]`.
+  constexpr size_t H1ToOffset(size_t h1) const { return h1 & mask_; }
+
+  // Wraps `pos < 2 * (capacity() + 1)` into `[0, capacity()]`.
+  constexpr size_t Wrap(size_t pos) const {
+    ABSL_SWISSTABLE_ASSERT(pos < 2 * (mask_ + 1));
+    return pos & mask_;
+  }
+
+  // Probe distance from `from` to `pos` around the table.
+  constexpr size_t Distance(size_t from, size_t pos) const {
+    ABSL_SWISSTABLE_ASSERT(from <= mask_ && pos <= mask_);
+    return (pos - from) & mask_;
+  }
+
+ private:
+  size_t mask_;
 };
 
 // The state for a probe sequence.
 //
 // Currently, the sequence is a triangular progression of the form
 //
-//   p(i) := Width * (i^2 + i)/2 + hash (mod mask + 1)
+//   p(i) := Width * (i^2 + i)/2 + offset (mod capacity + 1)
 //
 // The use of `Width` ensures that each probe step does not overlap groups;
 // the sequence effectively outputs the addresses of *groups* (although not
 // necessarily aligned to any boundary). The `Group` machinery allows us
 // to check an entire group with minimal branching.
 //
-// Wrapping around at `mask + 1` is important, but not for the obvious reason.
-// As described above, the first few entries of the control byte array
+// Wrapping around at `capacity + 1` is important, but not for the obvious
+// reason. As described above, the first few entries of the control byte array
 // are mirrored at the end of the array, which `Group` will find and use
 // for selecting candidates. However, when those candidates' slots are
 // actually inspected, there are no corresponding slots for the cloned bytes,
@@ -1970,42 +1966,45 @@ struct ProbeCapacity {
 template <size_t Width>
 class probe_seq {
  public:
-  // Creates a new probe sequence using `hash` as the initial value of the
-  // sequence and `capacity` as the mask to apply to each value in the
-  // progression.
-  probe_seq(ProbeCapacity capacity, size_t hash)
-      : capacity_(capacity.capacity), offset_(hash & capacity_) {}
+  // Creates a new probe sequence starting at initial probe offset `offset`.
+  probe_seq(ProbeCapacity capacity, size_t offset)
+      : capacity_(capacity), offset_(offset) {
+    ABSL_SWISSTABLE_ASSERT(offset <= capacity.capacity());
+  }
 
   // The offset within the table, i.e., the value `p(i)` above.
   size_t offset() const { return offset_; }
-  size_t offset(size_t i) const { return (offset_ + i) & capacity_; }
+  size_t offset(size_t i) const { return capacity_.Wrap(offset_ + i); }
 
   void next() {
-    ABSL_SWISSTABLE_ASSERT(next_index_ <= capacity_ && "full table!");
-    offset_ += next_index_;
-    offset_ &= capacity_;
+    ABSL_SWISSTABLE_ASSERT(next_index_ <= capacity_.capacity() &&
+                           "full table!");
+    offset_ = capacity_.Wrap(offset_ + next_index_);
     next_index_ += Width;
   }
   // 0-based probe index, a multiple of `Width`.
   size_t index() const { return next_index_ - Width; }
 
  private:
-  size_t capacity_;
+  ProbeCapacity capacity_;
   size_t offset_;
   // We keep track of the next index rather than the current index to get better
   // generated code. See e.g. https://godbolt.org/z/6jvWd135G.
   size_t next_index_ = Width;
 };
 
-// Begins a probing operation on `common.control`, using `hash`.
-inline probe_seq<Group::kWidth> probe_h1(ProbeCapacity capacity, size_t h1) {
-  return probe_seq<Group::kWidth>(capacity, h1);
+// Begins a probing operation on `common.control`, starting at `offset` (see
+// `ProbeCapacity::H1ToOffset`) or using `hash`.
+inline probe_seq<Group::kWidth> probe_from_offset(ProbeCapacity capacity,
+                                                  size_t offset) {
+  return probe_seq<Group::kWidth>(capacity, offset);
 }
-inline probe_seq<Group::kWidth> probe(ProbeCapacity capacity, size_t hash) {
-  return probe_h1(capacity, H1(hash));
+inline probe_seq<Group::kWidth> probe(ProbeCapacity capacity,
+                                      size_t hash) {
+  return probe_from_offset(capacity, capacity.H1ToOffset(H1(hash)));
 }
 inline probe_seq<Group::kWidth> probe(const CommonFields& common, size_t hash) {
-  return probe(ProbeCapacity{common.capacity()}, hash);
+  return probe(ProbeCapacity(common.capacity_impl()), hash);
 }
 
 constexpr size_t kProbedElementIndexSentinel = ~size_t{};
@@ -2179,6 +2178,21 @@ struct AllocPolicy::S {
 using TransferNFn = void (*)(void* set, void* dst_slot, void* src_slot,
                              size_t count);
 
+// Outlined callback wrapper for probed elements during growth. Passes
+// `probed_storage` and `encode_probed_element` via a single pointer so
+// `TransferUnprobedElementsToNextCapacity` keeps only one pointer live across
+// the hot loop while sharing one outlined stub across all instantiations.
+struct ProbedElementEncoderRef {
+  void* probed_storage;
+  void (*encode_probed_element)(void* probed_storage, size_t hash,
+                                size_t source_offset);
+
+  ABSL_ATTRIBUTE_NOINLINE void operator()(size_t hash,
+                                          size_t source_offset) const {
+    encode_probed_element(probed_storage, hash, source_offset);
+  }
+};
+
 // PolicyFunctions bundles together some information for a particular
 // raw_hash_set<T, ...> instantiation. This information is passed to
 // type-erased functions that want to do small amounts of type-specific
@@ -2203,16 +2217,14 @@ struct PolicyFunctions {
   // Initializes the new control bytes except mirrored bytes and kSentinel.
   // Caller must finish the initialization.
   // All slots corresponding to the full control bytes are transferred.
-  // Probed elements are reported by `encode_probed_element` callback.
-  // encode_probed_element may overwrite old_ctrl buffer till source_offset.
+  // Probed elements are reported via `encode_probed_element`.
+  // `encode_probed_element` may overwrite old_ctrl buffer till source_offset.
   // Different encoding is used depending on the capacity of the table.
   // See ProbedItem*Bytes classes for details.
   void (*transfer_unprobed_elements_to_next_capacity)(
-      CommonFields& common, const ctrl_t* old_ctrl,
-      // TODO(b/382423690): Try to use absl::FunctionRef here.
-      void* probed_storage, void* old_slots, size_t old_capacity,
-      void (*encode_probed_element)(void* probed_storage, size_t hash,
-                                    size_t source_offset));
+      CommonFields& common, const ctrl_t* old_ctrl, void* old_slots,
+      size_t old_capacity,
+      const ProbedElementEncoderRef& encode_probed_element);
 
   // Returns the pointer to the hash function stored in the set.
   const void* hash_fn(const CommonFields& common) const {
@@ -2349,11 +2361,6 @@ constexpr size_t MaxValidSize(size_t key_size, size_t slot_size) {
 // I.e. it allows inserting the second element at either index 0 or 2.
 constexpr size_t SooSlotIndex() { return 1; }
 
-// Maximum capacity for the algorithm for small table after SOO.
-// Note that typical size after SOO is 3, but we allow up to 7.
-// Allowing till 16 would require additional store that can be avoided.
-constexpr size_t MaxSmallAfterSooCapacity() { return 7; }
-
 // Type erased version of raw_hash_set::reserve. Requires:
 //   1. `new_size > policy.soo_capacity`.
 //   2. `new_size <= kMaxValidSize`.
@@ -2363,6 +2370,10 @@ void ReserveTableToFitNewSize(CommonFields& common,
 // Type erased version of raw_hash_set::rehash.
 // Requires: `n <= MaxValidCapacity()`.
 void Rehash(CommonFields& common, const PolicyFunctions& policy, size_t n);
+
+// Type erased version of GtlReclaimExcessCapacity.
+void ReclaimExcessCapacityImpl(CommonFields& common,
+                               const PolicyFunctions& policy);
 
 // Type erased version of copy constructor.
 void Copy(CommonFields& common, const PolicyFunctions& policy,
@@ -2498,9 +2509,8 @@ ABSL_ATTRIBUTE_NOINLINE void TransferNRelocatable(void*, void* dst, void* src,
 template <class Traits>
 void TransferUnprobedElementsToNextCapacity(
     CommonFields& __restrict common, const ctrl_t* old_ctrl,
-    void* probed_storage, void* __restrict old_slots, size_t old_capacity,
-    void (*encode_probed_element)(void* probed_storage, size_t hash,
-                                  size_t source_offset)) {
+    void* __restrict old_slots, size_t old_capacity,
+    const ProbedElementEncoderRef& encode_probed_element) {
   constexpr size_t kSlotSize = Traits::kSlotSize;
   ABSL_ASSUME(old_capacity + 1 >= Group::kWidth);
   ABSL_ASSUME((old_capacity + 1) % Group::kWidth == 0);
@@ -2533,7 +2543,7 @@ void TransferUnprobedElementsToNextCapacity(
       // Note that encode_probed_element is allowed to use old_ctrl buffer
       // till and included the old_index.
       if (ABSL_PREDICT_FALSE(new_index == kProbedElementIndexSentinel)) {
-        encode_probed_element(probed_storage, hash, old_index);
+        encode_probed_element(hash, old_index);
         continue;
       }
       ABSL_SWISSTABLE_ASSERT((new_index & old_capacity) <= old_index);
@@ -2757,21 +2767,6 @@ class raw_hash_set_base {
     return is_soo<kSooEnabled>() && !empty_when_small();
   }
 
-  template <size_t kKeySize, size_t kSlotSize, bool kSooEnabled>
-  size_t capacity() const {
-    const size_t cap = common().capacity();
-    // Compiler complains when using functions in ASSUME so use local variables.
-    [[maybe_unused]] const bool kIsValid = IsValidCapacity(cap);
-    [[maybe_unused]] constexpr size_t kDefaultCapacity =
-        kSooEnabled ? SooCapacity() : 0;
-    [[maybe_unused]] const size_t kMaxValidCapacity =
-        SizeToCapacity(container_internal::MaxValidSize(kKeySize, kSlotSize));
-    ABSL_ASSUME(kIsValid || cap == 0);
-    ABSL_ASSUME(cap >= kDefaultCapacity);
-    ABSL_ASSUME(cap <= kMaxValidCapacity);
-    return cap;
-  }
-
   template <bool kSooEnabled, bool kIsDefaultAlloc>
   void* single_slot() {
     ABSL_SWISSTABLE_ASSERT(is_small());
@@ -2870,9 +2865,10 @@ class raw_hash_set_base {
         reinterpret_cast<const char*>(this) + kEqOffset);
     const size_t hash =
         hash_of<typename SlotEq::SlotKeyType, Hash, kHasherOffset>(key);
-    const size_t cap = common().capacity();
+    const ProbeCapacity probe_capacity(common().capacity_impl());
+    const size_t cap = probe_capacity.capacity();
     ABSL_ASSUME(cap > kMaxSmallCapacity);
-    auto seq = probe(ProbeCapacity{cap}, hash);
+    auto seq = probe(probe_capacity, hash);
     const h2_t h2 = H2(hash);
     ctrl_t* ctrl = control<kIsDefaultAlloc>();
     auto* slot_array = sized_slot_array<kSlotSize, kIsDefaultAlloc>(cap);
@@ -2895,9 +2891,8 @@ class raw_hash_set_base {
 
   // `policy` is a runtime argument so that tables that differ only in other
   // policy functions share one instantiation.
-  template <class Key, size_t kSlotSize, bool kIsDefaultAlloc, bool kSooEnabled,
-            class Hash, size_t kHasherOffset, class Eq, size_t kEqOffset,
-            class SlotEq>
+  template <class Key, size_t kSlotSize, bool kIsDefaultAlloc, class Hash,
+            size_t kHasherOffset, class Eq, size_t kEqOffset, class SlotEq>
   std::pair<void*, bool> find_or_prepare_insert_large(
       const PolicyFunctions& policy, Key key) {
     using SlotKeyType = typename SlotEq::SlotKeyType;
@@ -2906,8 +2901,10 @@ class raw_hash_set_base {
     const Eq& eq_ref = *reinterpret_cast<const Eq*>(
         reinterpret_cast<const char*>(this) + kEqOffset);
     const size_t hash = hash_of<SlotKeyType, Hash, kHasherOffset>(key);
-    const size_t cap = capacity<sizeof(SlotKeyType), kSlotSize, kSooEnabled>();
-    auto seq = probe(ProbeCapacity{cap}, hash);
+    const ProbeCapacity probe_capacity(common().capacity_impl());
+    const size_t cap = probe_capacity.capacity();
+    ABSL_ASSUME(cap > kMaxSmallCapacity);
+    auto seq = probe(probe_capacity, hash);
     const h2_t h2 = H2(hash);
     const ctrl_t* ctrl = control<kIsDefaultAlloc>();
     auto* slot_array = sized_slot_array<kSlotSize, kIsDefaultAlloc>(cap);
@@ -3061,15 +3058,11 @@ class raw_hash_set : public raw_hash_set_base {
                 "`Hash::operator()` should return a `size_t`");
 
   using AllocTraits = std::allocator_traits<allocator_type>;
-  using SlotAlloc = typename std::allocator_traits<
-      allocator_type>::template rebind_alloc<slot_type>;
   // People are often sloppy with the exact type of their allocator (sometimes
   // it has an extra const or is missing the pair, but rebinds made it work
   // anyway).
   using CharAlloc =
       typename std::allocator_traits<Alloc>::template rebind_alloc<char>;
-  using SlotAllocTraits = typename std::allocator_traits<
-      allocator_type>::template rebind_traits<slot_type>;
   constexpr static bool kIsDefaultAlloc =
       std::is_same_v<CharAlloc, std::allocator<char>>;
 
@@ -3089,11 +3082,6 @@ class raw_hash_set : public raw_hash_set_base {
   using EnableElementMoveFrom = std::bool_constant<
       std::is_pointer_v<T*> &&
       !type_traits_internal::IsAllocMoveSameAsCopy<T, Alloc>::value>;
-
-  // RequiresNotInit is a workaround for gcc prior to 7.1.
-  // See https://godbolt.org/g/Y4xsUh.
-  template <class T>
-  using RequiresNotInit = std::enable_if_t<!std::is_same_v<T, init_type>, int>;
 
   template <class... Ts>
   using IsDecomposable = IsDecomposable<void, PolicyTraits, Hash, Eq, Ts...>;
@@ -3334,10 +3322,7 @@ class raw_hash_set : public raw_hash_set_base {
   // the copy constructor is meant to be called.
   //
   //   absl::flat_hash_set<int> a, b{a};
-  //
-  // RequiresNotInit<T> is a workaround for gcc prior to 7.1.
-  template <class T, RequiresNotInit<T> = 0,
-            std::enable_if_t<Insertable<T>::value, int> = 0>
+  template <class T, std::enable_if_t<Insertable<T>::value, int> = 0>
   raw_hash_set(std::initializer_list<T> init, size_t reservation_size = 0,
                const hasher& hash = hasher(), const key_equal& eq = key_equal(),
                const allocator_type& alloc = allocator_type())
@@ -3351,8 +3336,7 @@ class raw_hash_set : public raw_hash_set_base {
       : raw_hash_set(init.begin(), init.end(), reservation_size, hash, eq,
                      alloc) {}
 
-  template <class T, RequiresNotInit<T> = 0,
-            std::enable_if_t<Insertable<T>::value, int> = 0>
+  template <class T, std::enable_if_t<Insertable<T>::value, int> = 0>
   raw_hash_set(std::initializer_list<T> init, size_t reservation_size,
                const hasher& hash, const allocator_type& alloc)
       : raw_hash_set(init, reservation_size, hash, key_equal(), alloc) {}
@@ -3361,8 +3345,7 @@ class raw_hash_set : public raw_hash_set_base {
                const hasher& hash, const allocator_type& alloc)
       : raw_hash_set(init, reservation_size, hash, key_equal(), alloc) {}
 
-  template <class T, RequiresNotInit<T> = 0,
-            std::enable_if_t<Insertable<T>::value, int> = 0>
+  template <class T, std::enable_if_t<Insertable<T>::value, int> = 0>
   raw_hash_set(std::initializer_list<T> init, size_t reservation_size,
                const allocator_type& alloc)
       : raw_hash_set(init, reservation_size, hasher(), key_equal(), alloc) {}
@@ -3371,8 +3354,7 @@ class raw_hash_set : public raw_hash_set_base {
                const allocator_type& alloc)
       : raw_hash_set(init, reservation_size, hasher(), key_equal(), alloc) {}
 
-  template <class T, RequiresNotInit<T> = 0,
-            std::enable_if_t<Insertable<T>::value, int> = 0>
+  template <class T, std::enable_if_t<Insertable<T>::value, int> = 0>
   raw_hash_set(std::initializer_list<T> init, const allocator_type& alloc)
       : raw_hash_set(init, 0, hasher(), key_equal(), alloc) {}
 
@@ -3449,9 +3431,7 @@ class raw_hash_set : public raw_hash_set_base {
     // TODO(sbenza): We should only use the operations from the noexcept clause
     // to make sure we actually adhere to that contract.
     // NOLINTNEXTLINE: not returning *this for performance.
-    return move_assign(
-        std::move(that),
-        typename AllocTraits::propagate_on_container_move_assignment());
+    return move_assign(std::move(that));
   }
 
   ~raw_hash_set() {
@@ -3495,8 +3475,15 @@ class raw_hash_set : public raw_hash_set_base {
     return size;
   }
   size_t capacity() const {
-    return raw_hash_set_base::capacity<sizeof(key_type), sizeof(slot_type),
-                                       SooEnabled()>();
+    const size_t cap = common().capacity();
+    // Compiler complains when using functions in ASSUME so use local variables.
+    [[maybe_unused]] const bool kIsValid = IsValidCapacity(cap);
+    [[maybe_unused]] constexpr size_t kDefaultCapacity = DefaultCapacity();
+    [[maybe_unused]] const size_t kMaxValidCapacity = MaxValidCapacity();
+    ABSL_ASSUME(kIsValid || cap == 0);
+    ABSL_ASSUME(cap >= kDefaultCapacity);
+    ABSL_ASSUME(cap <= kMaxValidCapacity);
+    return cap;
   }
   size_t max_size() const { return MaxValidSize(); }
 
@@ -3623,8 +3610,7 @@ class raw_hash_set : public raw_hash_set_base {
     insert_range(first, last);
   }
 
-  template <class T, RequiresNotInit<T> = 0,
-            std::enable_if_t<Insertable<const T&>::value, int> = 0>
+  template <class T, std::enable_if_t<Insertable<const T&>::value, int> = 0>
   void insert(std::initializer_list<T> ilist) {
     insert_range(ilist.begin(), ilist.end());
   }
@@ -3879,8 +3865,12 @@ class raw_hash_set : public raw_hash_set_base {
     swap_common(that);
     swap(hash_ref(), that.hash_ref());
     swap(eq_ref(), that.eq_ref());
-    SwapAlloc(char_alloc_ref(), that.char_alloc_ref(),
-              typename AllocTraits::propagate_on_container_swap{});
+    if constexpr (AllocTraits::propagate_on_container_swap::value) {
+      swap(char_alloc_ref(), that.char_alloc_ref());
+    } else {
+      assert(char_alloc_ref() == that.char_alloc_ref() &&
+             "It's UB to call swap with unequal non-propagating allocators.");
+    }
   }
 
   void rehash(size_t n) {
@@ -3891,6 +3881,13 @@ class raw_hash_set : public raw_hash_set_base {
     if (ABSL_PREDICT_TRUE(n > DefaultCapacity())) {
       ReserveTableToFitNewSize(common(), GetPolicyFunctions(), n);
     }
+  }
+
+  // Customization point for `gtl::ReclaimExcessCapacity`. Do not call this
+  // function directly; call `gtl::ReclaimExcessCapacity(container)` instead.
+  friend void GtlReclaimExcessCapacity(raw_hash_set& container) {
+    ReclaimExcessCapacityImpl(container.common(),
+                              container.GetPolicyFunctions());
   }
 
   // Extension API: support for heterogeneous keys.
@@ -3965,9 +3962,7 @@ class raw_hash_set : public raw_hash_set_base {
   template <class K = key_type>
   std::pair<const_iterator, const_iterator> equal_range(
       const_key_arg<K> key) const ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    auto it = find(key);
-    if (!it.unchecked_is_end()) return {it, std::next(it)};
-    return {it, it};
+    return const_cast<raw_hash_set*>(this)->equal_range(key);
   }
 
   hasher hash_function() const { return hash_ref(); }
@@ -3978,9 +3973,9 @@ class raw_hash_set : public raw_hash_set_base {
 
   friend bool operator==(const raw_hash_set& a, const raw_hash_set& b) {
     if (a.size() != b.size()) return false;
-    const raw_hash_set* outer = &a;
-    const raw_hash_set* inner = &b;
-    if (outer->capacity() > inner->capacity()) std::swap(outer, inner);
+    const bool a_is_larger = a.capacity() > b.capacity();
+    const raw_hash_set* outer = a_is_larger ? &b : &a;
+    const raw_hash_set* inner = a_is_larger ? &a : &b;
     for (const value_type& elem : *outer) {
       auto it = PolicyTraits::apply(FindElement{*inner}, elem);
       if (unchecked_is_end(it)) return false;
@@ -3991,6 +3986,7 @@ class raw_hash_set : public raw_hash_set_base {
       // could ignore some fields that aren't ignored by operator==.
       static constexpr bool kKeyEqIsValueEq =
           std::is_same_v<key_type, value_type> &&
+          !HasAbslContainerEq<key_type>::value &&
           std::is_same_v<key_equal, hash_default_eq<key_type>>;
       if (!kKeyEqIsValueEq && !(unchecked_deref(it) == elem)) return false;
     }
@@ -4033,7 +4029,13 @@ class raw_hash_set : public raw_hash_set_base {
   struct EmplaceDecomposable {
     template <class K, class... Args>
     std::pair<iterator, bool> operator()(const K& key, Args&&... args) const {
-      auto res = s.find_or_prepare_insert<KeyParam<K>>(key);
+      using Param = KeyParam<std::conditional_t<
+          std::is_convertible_v<const K&, KeyParam<const_key_arg<K>>>,
+          // Convert once when implicitly convertible.
+          const_key_arg<K>,
+          // Otherwise pass through as is, since it cannot convert implicitly.
+          K>>;
+      auto res = s.find_or_prepare_insert<Param>(static_cast<Param>(key));
       if (res.second) {
         s.emplace_at(res.first, std::forward<Args>(args)...);
       }
@@ -4171,10 +4173,10 @@ class raw_hash_set : public raw_hash_set_base {
   ABSL_ATTRIBUTE_ALWAYS_INLINE size_t hash_of(const K& key) const {
     return raw_hash_set_base::hash_of<key_type, hasher, HasherOffset()>(key);
   }
-  ABSL_ATTRIBUTE_ALWAYS_INLINE size_t hash_of(slot_type* slot) const {
+  ABSL_ATTRIBUTE_ALWAYS_INLINE size_t hash_of(slot_type* slot,
+                                              size_t seed) const {
     return PolicyTraits::apply(
-        HashElement<hasher, kIsAbslHash, kSeedShift>{hash_ref(),
-                                                     common().seed().seed()},
+        HashElement<hasher, kIsAbslHash, kSeedShift>{hash_ref(), seed},
         PolicyTraits::element(slot));
   }
 
@@ -4189,7 +4191,7 @@ class raw_hash_set : public raw_hash_set_base {
                           CommonFields& lhs, CommonFields&& rhs) {
     if (PolicyTraits::transfer_uses_memcpy() || !rhs_is_full_soo) {
       lhs = std::move(rhs);
-    } else {
+    } else if constexpr (!PolicyTraits::transfer_uses_memcpy()) {
       lhs.move_non_heap_or_soo_fields(rhs);
       ReentranceGuard lhs_guard(lhs);
       ReentranceGuard rhs_guard(rhs);
@@ -4217,8 +4219,10 @@ class raw_hash_set : public raw_hash_set_base {
     }
   }
 
-  // Only references `GetPolicyFunctions()` when generations are enabled, so
-  // that the `PolicyFunctions` instance is not kept alive otherwise.
+  // We only enable moved-from validation when generations are enabled (rather
+  // than using NDEBUG) to avoid issues in which NDEBUG is enabled in some
+  // translation units but not in others. Guarding here also avoids referencing
+  // `GetPolicyFunctions()` when generations are disabled.
   void annotate_for_bug_detection_on_move(raw_hash_set& that) {
     if constexpr (SwisstableGenerationsEnabled()) {
       common().annotate_for_bug_detection_on_move(that.common(),
@@ -4240,8 +4244,9 @@ class raw_hash_set : public raw_hash_set_base {
                 std::move(that.common()));
     hash_ref() = that.hash_ref();
     eq_ref() = that.eq_ref();
-    CopyAlloc(char_alloc_ref(), that.char_alloc_ref(),
-              std::bool_constant<propagate_alloc>());
+    if constexpr (propagate_alloc) {
+      char_alloc_ref() = that.char_alloc_ref();
+    }
     that.common() = CommonFields::CreateDefault<SooEnabled()>();
     annotate_for_bug_detection_on_move(that);
     return *this;
@@ -4265,28 +4270,27 @@ class raw_hash_set : public raw_hash_set_base {
     return *this;
   }
 
-  raw_hash_set& move_assign(raw_hash_set&& that,
-                            std::true_type /*propagate_alloc*/) {
-    return assign_impl<true>(std::move(that));
-  }
-  raw_hash_set& move_assign(raw_hash_set&& that,
-                            std::false_type /*propagate_alloc*/) {
-    if (char_alloc_ref() == that.char_alloc_ref()) {
-      return assign_impl<false>(std::move(that));
+  raw_hash_set& move_assign(raw_hash_set&& that) {
+    if constexpr (AllocTraits::propagate_on_container_move_assignment::value) {
+      return assign_impl<true>(std::move(that));
+    } else {
+      if (char_alloc_ref() == that.char_alloc_ref()) {
+        return assign_impl<false>(std::move(that));
+      }
+      // Aliasing can't happen here because allocs would compare equal above.
+      assert(this != &that);
+      destructor_impl();
+      // destructor_impl() leaves common() pointing at the freed backing array
+      // (or at the stale small-table state), so reset it to the default state
+      // before re-inserting elements.
+      common() = CommonFields::CreateDefault<SooEnabled()>();
+      // We can't take over that's memory so we need to move each element.
+      // While moving elements, this should have that's hash/eq so copy hash/eq
+      // before moving elements.
+      hash_ref() = that.hash_ref();
+      eq_ref() = that.eq_ref();
+      return move_elements_allocs_unequal(std::move(that));
     }
-    // Aliasing can't happen here because allocs would compare equal above.
-    assert(this != &that);
-    destructor_impl();
-    // destructor_impl() leaves common() pointing at the freed backing array
-    // (or at the stale small-table state), so reset it to the default state
-    // before re-inserting elements.
-    common() = CommonFields::CreateDefault<SooEnabled()>();
-    // We can't take over that's memory so we need to move each element.
-    // While moving elements, this should have that's hash/eq so copy hash/eq
-    // before moving elements.
-    hash_ref() = that.hash_ref();
-    eq_ref() = that.eq_ref();
-    return move_elements_allocs_unequal(std::move(that));
   }
 
   template <class K>
@@ -4325,18 +4329,19 @@ class raw_hash_set : public raw_hash_set_base {
     static_assert(std::is_same_v<K, KeyParam<K>>);
     if constexpr (SooEnabled()) {
       return find_or_prepare_insert_soo<K>(key);
-    }
-    if (!empty_when_small()) {
-      if (equal_to<K>(key, single_slot())) {
-        return {single_slot(), false};
+    } else {
+      if (!empty_when_small()) {
+        if (equal_to<K>(key, single_slot())) {
+          return {single_slot(), false};
+        }
       }
+      using Hasher = HashKeyFor<K>;
+      Hasher hash_key{hash_ref(), key};
+      return {to_slot(PrepareInsertSmallNonSoo(common(), GetPolicyFunctions(),
+                                               hash_key.data(),
+                                               Hasher::get_hash_fn())),
+              true};
     }
-    using Hasher = HashKeyFor<K>;
-    Hasher hash_key{hash_ref(), key};
-    return {to_slot(PrepareInsertSmallNonSoo(common(), GetPolicyFunctions(),
-                                             hash_key.data(),
-                                             Hasher::get_hash_fn())),
-            true};
   }
 
   template <class K>
@@ -4344,8 +4349,8 @@ class raw_hash_set : public raw_hash_set_base {
       absl::type_identity_t<K> key) {
     static_assert(std::is_same_v<K, FindLargeKey<K>>);
     auto [slot, inserted] = raw_hash_set_base::find_or_prepare_insert_large<
-        K, sizeof(slot_type), kIsDefaultAlloc, SooEnabled(), hasher,
-        HasherOffset(), key_equal, EqOffset(), typename PolicyTraits::SlotEq>(
+        K, sizeof(slot_type), kIsDefaultAlloc, hasher, HasherOffset(),
+        key_equal, EqOffset(), typename PolicyTraits::SlotEq>(
         GetPolicyFunctions(), key);
     return {to_slot(slot), inserted};
   }
@@ -4517,10 +4522,6 @@ class raw_hash_set : public raw_hash_set_base {
     ABSL_SWISSTABLE_IGNORE_UNINITIALIZED_RETURN(
         static_cast<slot_type*>(common().soo_data()));
   }
-  const slot_type* soo_slot() const {
-    ABSL_SWISSTABLE_IGNORE_UNINITIALIZED_RETURN(
-        const_cast<raw_hash_set*>(this)->soo_slot());
-  }
   slot_type* single_slot() {
     return to_slot(
         raw_hash_set_base::single_slot<SooEnabled(), kIsDefaultAlloc>());
@@ -4585,6 +4586,15 @@ class raw_hash_set : public raw_hash_set_base {
     }
   }
 
+  // `if constexpr` avoids instantiating the unused function.
+  static constexpr TransferNFn get_transfer_n_slots_fn() {
+    if constexpr (PolicyTraits::transfer_uses_memcpy()) {
+      return &TransferNRelocatable<sizeof(slot_type)>;
+    } else {
+      return &raw_hash_set::transfer_n_slots_fn;
+    }
+  }
+
   static void copy_slot_fn(void* set, void* dst, const void* src) {
     // TODO(b/413598253): type erase for trivially copyable types via
     // PolicyTraits.
@@ -4598,9 +4608,11 @@ class raw_hash_set : public raw_hash_set_base {
     h->destroy(to_slot(slot));
   }
   static constexpr DestroySlotFn get_destroy_slot_fn() {
-    return PolicyTraits::template destroy_is_trivial<Alloc>()
-               ? nullptr
-               : &raw_hash_set::destroy_slot_fn_impl;
+    if constexpr (PolicyTraits::template destroy_is_trivial<Alloc>()) {
+      return nullptr;
+    } else {
+      return &raw_hash_set::destroy_slot_fn_impl;
+    }
   }
 
   static constexpr DeallocBackingArrayFn get_dealloc_backing_array_fn() {
@@ -4657,8 +4669,9 @@ class raw_hash_set : public raw_hash_set_base {
   // not trivially relocatable.
   struct TransferTraits {
     static constexpr size_t kSlotSize = sizeof(slot_type);
-    static size_t HashSlot(CommonFields& common, void* slot, size_t) {
-      return reinterpret_cast<raw_hash_set&>(common).hash_of(to_slot(slot));
+    static size_t HashSlot(CommonFields& common, void* slot, size_t seed) {
+      return reinterpret_cast<raw_hash_set&>(common).hash_of(to_slot(slot),
+                                                             seed);
     }
     static void TransferSlot(CommonFields& common, void* dst_slot,
                              void* src_slot) {
@@ -4691,9 +4704,7 @@ class raw_hash_set : public raw_hash_set_base {
           static_cast<uint32_t>(sizeof(slot_type)),
           static_cast<uint32_t>(HasherOffset()),
           get_hash_slot_fn(),
-          PolicyTraits::transfer_uses_memcpy()
-              ? &TransferNRelocatable<sizeof(slot_type)>
-              : &raw_hash_set::transfer_n_slots_fn,
+          get_transfer_n_slots_fn(),
           &GetAllocPolicy(),
           &TransferUnprobedElementsToNextCapacity<Traits>};
       return value;

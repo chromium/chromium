@@ -126,21 +126,19 @@ CpuType GetIntelCpuType() {
   // 16-19 (extended model)
   // 20-27 (extended family)
 
-  int family = (cpu_info[0] >> 8) & 0x0f;
-  int model_num = (cpu_info[0] >> 4) & 0x0f;
-  int ext_family = (cpu_info[0] >> 20) & 0xff;
-  int ext_model_num = (cpu_info[0] >> 16) & 0x0f;
+  const int base_family = (cpu_info[0] >> 8) & 0x0f;
+  const int base_model = (cpu_info[0] >> 4) & 0x0f;
+  const int ext_family = (cpu_info[0] >> 20) & 0xff;
+  const int ext_model = (cpu_info[0] >> 16) & 0x0f;
 
-  int brand_id = cpu_info[1] & 0xff;
+  const int brand_id = cpu_info[1] & 0xff;
 
   // Process the extended family and model info if necessary
-  if (family == 0x0f) {
-    family += ext_family;
-  }
-
-  if (family == 0x0f || family == 0x6) {
-    model_num += (ext_model_num << 4);
-  }
+  const int family =
+      (base_family == 0x0f) ? (base_family + ext_family) : base_family;
+  const int model_num = (base_family == 0x0f || base_family == 0x6)
+                            ? (base_model + (ext_model << 4))
+                            : base_model;
 
   switch (brand_id) {
     case 0:  // no brand ID, so parse CPU family/model
@@ -175,6 +173,13 @@ CpuType GetIntelCpuType() {
               return CpuType::kIntelEmeraldrapids;
             case 0xad:  // Granite Rapids
               return CpuType::kIntelGraniterapids;
+            default:
+              return CpuType::kUnknown;
+          }
+        case 0x13:
+          switch (model_num) {
+            case 0x01:  // Diamond Rapids
+              return CpuType::kIntelDiamondrapids;
             default:
               return CpuType::kUnknown;
           }
@@ -243,11 +248,12 @@ CpuType GetAmdCpuType() {
       }
       break;
     case 0x1A:
+      if (model_num >= 0x50 && model_num <= 0x5F) {
+        return CpuType::kAmdVenice;
+      }
       switch (model_num) {
         case 0x2:
           return CpuType::kAmdTurin;
-        case 0x50:
-          return CpuType::kAmdVenice;
         default:
           return CpuType::kUnknown;
       }
@@ -377,6 +383,18 @@ CpuType GetCpuType() {
         switch (part_number) {
           case 0x010:
             return CpuType::kNvidiaVera;
+          default:
+            return CpuType::kUnknown;
+        }
+        break;
+      case 0x51:
+        switch (part_number) {
+          case 0x001:
+            return CpuType::kQualcommOryon;
+          case 0x002:
+            return CpuType::kQualcommOryonV3;
+          case 0x003:
+            return CpuType::kQualcommOryonV4;
           default:
             return CpuType::kUnknown;
         }

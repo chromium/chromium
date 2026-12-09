@@ -760,8 +760,8 @@ TEST(Util, GrowthAndCapacity) {
 }
 
 TEST(Util, probe_seq) {
-  size_t capacity = 127;
-  probe_seq<16> seq(ProbeCapacity{capacity}, /*hash=*/0);
+  const ProbeCapacity capacity(127);
+  probe_seq<16> seq(capacity, /*offset=*/0);
   auto gen = [&]() {
     seq.next();
     return seq.offset();
@@ -770,10 +770,27 @@ TEST(Util, probe_seq) {
   offsets[0] = seq.offset();
   std::generate_n(offsets.begin() + 1, 7, gen);
   EXPECT_THAT(offsets, ElementsAre(0, 16, 48, 96, 32, 112, 80, 64));
-  seq = probe_seq<16>(ProbeCapacity{capacity}, /*hash=*/128);
+  seq = probe_seq<16>(capacity, capacity.H1ToOffset(H1(/*hash=*/128)));
   offsets[0] = seq.offset();
   std::generate_n(offsets.begin() + 1, 7, gen);
   EXPECT_THAT(offsets, ElementsAre(0, 16, 48, 96, 32, 112, 80, 64));
+  EXPECT_EQ(probe(capacity, /*hash=*/128).offset(), 0);
+}
+
+TEST(Util, ProbeCapacity) {
+  for (size_t cap : {size_t{15}, size_t{31}, size_t{127}}) {
+    const ProbeCapacity pc{HashtableCapacity(cap)};
+    EXPECT_EQ(pc.capacity(), cap);
+    const size_t n = cap + 1;
+    for (size_t pos = 0; pos < 2 * n; ++pos) {
+      EXPECT_EQ(pc.Wrap(pos), pos % n);
+    }
+    for (size_t from = 0; from < n; ++from) {
+      for (size_t pos = 0; pos < n; ++pos) {
+        EXPECT_EQ(pc.Distance(from, pos), (pos + n - from) % n);
+      }
+    }
+  }
 }
 
 TEST(HashtableDataTest, HashtableCapacity) {
@@ -2094,10 +2111,10 @@ TYPED_TEST(SooTest, LargeTable) {
 
 // Timeout if copy is quadratic as it was in Rust. See b/34756399.
 TYPED_TEST(SooTest, EnsureNonQuadraticAsInRust) {
-  static const size_t kLargeSize = 1 << 15;
+  static const ptrdiff_t kLargeSize = 1 << 15;
 
   TypeParam t;
-  for (size_t i = 0; i != kLargeSize; ++i) {
+  for (ptrdiff_t i = 0; i != kLargeSize; ++i) {
     t.insert(i);
   }
 
@@ -2113,15 +2130,15 @@ TYPED_TEST(SooTest, ClearBug) {
 
   TypeParam t;
   constexpr size_t capacity = container_internal::Group::kWidth - 1;
-  constexpr size_t max_size = capacity / 2 + 1;
-  for (size_t i = 0; i < max_size; ++i) {
+  constexpr ptrdiff_t max_size = static_cast<ptrdiff_t>(capacity / 2 + 1);
+  for (ptrdiff_t i = 0; i < max_size; ++i) {
     t.insert(i);
   }
   ASSERT_EQ(capacity, t.capacity());
   intptr_t original = reinterpret_cast<intptr_t>(&*t.find(2));
   t.erase(t.begin(), t.end());
   ASSERT_EQ(capacity, t.capacity());
-  for (size_t i = 0; i < max_size; ++i) {
+  for (ptrdiff_t i = 0; i < max_size; ++i) {
     t.insert(i);
   }
   ASSERT_EQ(capacity, t.capacity());
@@ -2374,13 +2391,15 @@ TYPED_TEST(SooTest, ReplacingDeletedSlotDoesNotRehash) {
     TypeParam t;
     t.emplace(0);
     size_t c = t.bucket_count();
-    for (n = 1; c == t.bucket_count(); ++n) t.emplace(n);
+    for (n = 1; c == t.bucket_count(); ++n) {
+      t.emplace(static_cast<int64_t>(n));
+    }
     --n;
   }
   TypeParam t;
   t.rehash(n);
   const size_t c = t.bucket_count();
-  for (size_t i = 0; i != n; ++i) t.emplace(i);
+  for (size_t i = 0; i != n; ++i) t.emplace(static_cast<int64_t>(i));
   EXPECT_EQ(c, t.bucket_count()) << "rehashing threshold = " << n;
   t.erase(0);
   t.emplace(0);
@@ -2453,7 +2472,7 @@ template <typename T>
 T MakeSimpleTable(size_t size, bool do_reserve) {
   T t;
   if (do_reserve) t.reserve(size);
-  while (t.size() < size) t.insert(t.size());
+  while (t.size() < size) t.insert(static_cast<int64_t>(t.size()));
   return t;
 }
 
@@ -2677,7 +2696,7 @@ TYPED_TEST(SooTest, EraseIfNone) {
   for (size_t size = 0; size < 100; ++size) {
     absl::container_internal::EraseIf(pred, &t);
     ASSERT_EQ(t.size(), size);
-    t.insert(size);
+    t.insert(static_cast<int64_t>(size));
   }
 }
 
@@ -3126,6 +3145,7 @@ void TestDecomposeRangeInsert() {
 }
 
 struct TransparentHashIntOverload {
+  using is_transparent = void;
   size_t operator()(const DecomposeType& a) const {
     return static_cast<size_t>(a.i);
   }
@@ -3133,6 +3153,7 @@ struct TransparentHashIntOverload {
 };
 
 struct TransparentEqIntOverload {
+  using is_transparent = void;
   bool operator()(const DecomposeType& a, const DecomposeType& b) const {
     return a.i == b.i;
   }
@@ -3156,17 +3177,15 @@ void TestDecomposeNonTransparent() {
   set.insert(DecomposeType{2});
 
   decompose_constructed = 0;
-  // Miss converts for lookup and constructs once in the slot.
+  // Miss converts once for lookup and constructs once in the slot.
   set.insert(1);
-  EXPECT_GE(decompose_constructed, 2);
+  EXPECT_EQ(decompose_constructed, 2);
 
   const int one = 1;
-  // TODO(b/413633804): Tighten to EXPECT_EQ(..., 1) once EmplaceDecomposable
-  // converts non-transparent keys at the lookup boundary.
   auto check_hit = [&](absl::FunctionRef<void(Set&, int)> fn) {
     decompose_constructed = 0;
     fn(set, one);
-    EXPECT_GE(decompose_constructed, 1);
+    EXPECT_EQ(decompose_constructed, 1);
   };
   check_hit([](Set& s, int) { s.insert(1); });
   check_hit([](Set& s, int v) { s.insert(v); });
@@ -3203,6 +3222,39 @@ TEST(Table, EmplaceHeterogeneousKeyHitDoesNotMoveValue) {
   EXPECT_FALSE(m.emplace(1, std::move(p)).second);
   EXPECT_NE(p, nullptr);
   EXPECT_EQ(*m[1], 42);
+}
+
+TEST(Table, EmplaceExplicitlyConvertibleKeyWithOverloadedFunctors) {
+  struct Key {
+    int v;
+  };
+  struct ExplicitProxy {
+    int v;
+    int* conversions;
+    explicit operator Key() const {
+      ++*conversions;
+      return Key{v};
+    }
+  };
+  struct OverloadedHash {
+    size_t operator()(const Key& k) const { return static_cast<size_t>(k.v); }
+    size_t operator()(const ExplicitProxy& p) const {
+      return static_cast<size_t>(p.v);
+    }
+  };
+  struct OverloadedEq {
+    bool operator()(const Key& a, const Key& b) const { return a.v == b.v; }
+    bool operator()(const Key& a, const ExplicitProxy& b) const {
+      return a.v == b.v;
+    }
+  };
+
+  absl::flat_hash_set<Key, OverloadedHash, OverloadedEq> set;
+  int conversions = 0;
+  EXPECT_TRUE(set.emplace(ExplicitProxy{42, &conversions}).second);
+  EXPECT_EQ(conversions, 1);
+  EXPECT_FALSE(set.emplace(ExplicitProxy{42, &conversions}).second);
+  EXPECT_EQ(conversions, 1);
 }
 
 TEST(Table, DecomposeRangeInsert) {
@@ -3893,6 +3945,40 @@ TEST(Table, Equality3) {
   u.insert(std::begin(v2), std::end(v2));
   EXPECT_NE(u, t);
 }
+
+struct KeyWithCustomContainerEq {
+  int id;
+  int payload;
+
+  struct Hash {
+    using is_transparent = void;
+    size_t operator()(const KeyWithCustomContainerEq& k) const {
+      return absl::HashOf(k.id);
+    }
+  };
+  struct Eq {
+    using is_transparent = void;
+    bool operator()(const KeyWithCustomContainerEq& a,
+                    const KeyWithCustomContainerEq& b) const {
+      return a.id == b.id;
+    }
+  };
+  using absl_container_hash = Hash;
+  using absl_container_eq = Eq;
+
+  bool operator==(const KeyWithCustomContainerEq& other) const {
+    return id == other.id && payload == other.payload;
+  }
+};
+
+TEST(Table, EqualityComparesValueWhenUsingAbslContainerEq) {
+  absl::flat_hash_set<KeyWithCustomContainerEq> a = {{1, 10}};
+  absl::flat_hash_set<KeyWithCustomContainerEq> b = {{1, 20}};
+  absl::flat_hash_set<KeyWithCustomContainerEq> c = {{1, 10}};
+  EXPECT_NE(a, b);
+  EXPECT_EQ(a, c);
+}
+
 TEST(Table, NoThrowMoveConstruct) {
   ASSERT_TRUE(
       std::is_nothrow_copy_constructible_v<absl::Hash<absl::string_view>>);
@@ -4845,6 +4931,25 @@ TYPED_TEST(RawHashSamplerTest, ReportsCapacityMinusBlockedElements) {
   ASSERT_NE(copy_info, nullptr);
   EXPECT_EQ(copy_info->capacity, 2);
   EXPECT_EQ(copy_info->size, 2);
+}
+
+TEST(RawHashSamplerTest, GtlReclaimExcessCapacityRecordsCompaction) {
+  std::vector<const HashtablezInfo*> infos =
+      SampleNonSooMutation([](NonSooIntTable& t) {
+        t.reserve(64);
+        t.insert(1);
+        const size_t old_cap = t.capacity();
+        GtlReclaimExcessCapacity(t);
+        EXPECT_LT(t.capacity(), old_cap);
+      });
+
+  for (const HashtablezInfo* info : infos) {
+    EXPECT_EQ(info->capacity.load(std::memory_order_relaxed),
+              NextCapacity(SizeToCapacity(1)));
+    EXPECT_EQ(info->num_compactions.load(std::memory_order_relaxed), 1);
+    EXPECT_GT(info->bytes_reclaimed.load(std::memory_order_relaxed), 0);
+    EXPECT_EQ(info->max_reserve.load(std::memory_order_relaxed), 64);
+  }
 }
 
 #endif  // ABSL_INTERNAL_HASHTABLEZ_SAMPLE
@@ -6047,6 +6152,297 @@ TEST(Table, GrowthWithSharedPolicyFunctions) {
   // Non-canonical hasher that forces probing on every growth.
   test(absl::flat_hash_set<int32_t, ZeroHash>());
 }
+
+TEST(Table, SmallerReservePreservesPriorReservationAndDoesNotUnderflow) {
+  {
+    // A smaller reserve(M) after reserve(N) (with size <= M < N) must not
+    // shrink reserved_growth_ or reservation_size_ below the active N-element
+    // guarantee.
+    IntTable t;
+    t.reserve(20);
+    t.insert(0);
+    t.insert(1);
+    const int64_t* p0 = &*t.find(0);
+    t.reserve(5);
+    for (int i = 2; i < 20; ++i) {
+      t.insert(i);
+    }
+    EXPECT_EQ(&*t.find(0), p0);
+
+    // erase(begin(), end()) must restore reserved_growth_ to 20, not 5.
+    t.erase(t.begin(), t.end());
+    t.insert(0);
+    p0 = &*t.find(0);
+    for (int i = 1; i < 20; ++i) {
+      t.insert(i);
+    }
+    EXPECT_EQ(&*t.find(0), p0);
+  }
+  {
+    // reserve(size - 1) must not underflow reserved_growth_ to
+    // kReservedGrowthJustRanOut and force a spurious rehash on the next insert.
+    IntTable t;
+    t.reserve(20);
+    for (int i = 0; i < 10; ++i) {
+      t.insert(i);
+    }
+    const int64_t* p0 = &*t.find(0);
+    t.reserve(9);
+    t.insert(10);
+    EXPECT_EQ(&*t.find(0), p0);
+  }
+  if (SwisstableGenerationsEnabled()) {
+    // reserve(size - 2) on an unreserved table must not wrap reserved_growth_
+    // to ~size_t{0} - 1 and suppress iterator-invalidation generation checks.
+    IntTable t;
+    for (int i = 0; i < 4; ++i) {
+      t.insert(i);
+    }
+    t.reserve(2);
+    auto it = t.begin();
+    t.insert(4);
+    EXPECT_DEATH_IF_SUPPORTED((void)*it, InvalidIteratorMatcher());
+  }
+}
+
+TEST(Table, RehashZeroClearsStaleReservation) {
+  if (!SwisstableGenerationsEnabled()) {
+    GTEST_SKIP() << "Generations disabled.";
+  }
+  IntTable t;
+  t.reserve(50);
+  t.insert(1);
+  t.insert(2);
+  t.rehash(0);
+  // After shrinking via rehash(0), subsequent insertions are no longer covered
+  // by the old reserve(50) guarantee and must advance the generation counter.
+  auto it = t.begin();
+  t.insert(3);
+  EXPECT_DEATH_IF_SUPPORTED((void)*it, InvalidIteratorMatcher());
+}
+
+TEST(Table, GtlReclaimExcessCapacityEmptySoo) {
+  // Small slot type (`sizeof(slot_type) <= 4`) guarantees SOO on both 32-bit
+  // and 64-bit platforms.
+  absl::flat_hash_map<uint8_t, uint8_t> soo_map;
+  for (int i = 0; i < 200; ++i) {
+    soo_map[static_cast<uint8_t>(i)] = static_cast<uint8_t>(i * 2);
+  }
+  EXPECT_GT(soo_map.capacity(), 100);
+  for (int i = 0; i < 200; ++i) {
+    soo_map.erase(static_cast<uint8_t>(i));
+  }
+  EXPECT_TRUE(soo_map.empty());
+  EXPECT_GT(soo_map.capacity(), 100);
+
+  GtlReclaimExcessCapacity(soo_map);
+  EXPECT_TRUE(soo_map.empty());
+  EXPECT_LE(soo_map.capacity(), NextCapacity(SooCapacity()));
+
+  // Back-to-back call on an already compacted empty SOO table is a no-op.
+  const size_t compacted_soo_cap = soo_map.capacity();
+  GtlReclaimExcessCapacity(soo_map);
+  EXPECT_EQ(soo_map.capacity(), compacted_soo_cap);
+}
+
+TEST(Table, GtlReclaimExcessCapacityEmptyNonSoo) {
+  NonSooIntTable non_soo;
+  for (int i = 0; i < 200; ++i) {
+    non_soo.insert(i);
+  }
+  for (int i = 0; i < 200; ++i) {
+    non_soo.erase(i);
+  }
+  EXPECT_TRUE(non_soo.empty());
+  EXPECT_GT(non_soo.capacity(), 100);
+
+  GtlReclaimExcessCapacity(non_soo);
+  EXPECT_TRUE(non_soo.empty());
+  EXPECT_EQ(non_soo.capacity(), 0);
+
+  // Back-to-back call on an already empty non-SOO table is a no-op.
+  GtlReclaimExcessCapacity(non_soo);
+  EXPECT_EQ(non_soo.capacity(), 0);
+}
+
+TEST(Table, GtlReclaimExcessCapacitySingleElementSoo) {
+  absl::flat_hash_set<uint8_t> soo_set;
+  for (int i = 0; i < 200; ++i) {
+    soo_set.insert(static_cast<uint8_t>(i));
+  }
+  const size_t peak_capacity = soo_set.capacity();
+  EXPECT_GT(peak_capacity, 100);
+
+  for (int i = 1; i < 200; ++i) {
+    soo_set.erase(static_cast<uint8_t>(i));
+  }
+  EXPECT_EQ(soo_set.size(), 1);
+  EXPECT_EQ(soo_set.capacity(), peak_capacity);
+
+  GtlReclaimExcessCapacity(soo_set);
+  EXPECT_THAT(soo_set, UnorderedElementsAre(0));
+  // Unsampled SOO tables shrink to inline SOO (`1`); sampled SOO tables retain
+  // `NextCapacity(SooCapacity())` (`3`).
+  EXPECT_LE(soo_set.capacity(), NextCapacity(SooCapacity()));
+
+  const size_t compacted_soo_cap = soo_set.capacity();
+  GtlReclaimExcessCapacity(soo_set);
+  EXPECT_EQ(soo_set.capacity(), compacted_soo_cap);
+}
+
+TEST(Table, GtlReclaimExcessCapacitySingleElementNonSoo) {
+  StringTable non_soo_map;
+  for (int i = 0; i < 200; ++i) {
+    non_soo_map.emplace(std::to_string(i), "payload");
+  }
+  EXPECT_GT(non_soo_map.capacity(), 100);
+  for (int i = 1; i < 200; ++i) {
+    non_soo_map.erase(std::to_string(i));
+  }
+  EXPECT_EQ(non_soo_map.size(), 1);
+
+  GtlReclaimExcessCapacity(non_soo_map);
+  const size_t compacted_non_soo_cap = non_soo_map.capacity();
+  EXPECT_EQ(compacted_non_soo_cap, NextCapacity(SizeToCapacity(1)));
+  const std::string* val_ptr_before = &non_soo_map.find("0")->second;
+  // Back-to-back call on a compacted 1-element non-SOO table must not rehash or
+  // invalidate references.
+  GtlReclaimExcessCapacity(non_soo_map);
+  EXPECT_EQ(non_soo_map.capacity(), compacted_non_soo_cap);
+  EXPECT_EQ(&non_soo_map.find("0")->second, val_ptr_before);
+}
+
+TEST(Table, GtlReclaimExcessCapacityThreshold) {
+  absl::flat_hash_map<int, int> map;
+  map.reserve(100);
+  const size_t peak_capacity = map.capacity();
+  const size_t compacted_capacity = PreviousCapacity(peak_capacity);
+  const size_t shrink_size =
+      CapacityToGrowth(PreviousCapacity(compacted_capacity));
+  const size_t no_shrink_size = shrink_size + 1;
+
+  for (int i = 0; i < static_cast<int>(no_shrink_size); ++i) {
+    map[i] = i;
+  }
+  GtlReclaimExcessCapacity(map);
+  EXPECT_EQ(map.capacity(), peak_capacity);
+
+  // Removing one more element crosses the shrink threshold and compacts to
+  // `NextCapacity(SizeToCapacity(shrink_size))`.
+  map.erase(static_cast<int>(no_shrink_size - 1));
+  EXPECT_EQ(map.size(), shrink_size);
+  GtlReclaimExcessCapacity(map);
+  EXPECT_EQ(map.capacity(), compacted_capacity);
+}
+
+TEST(Table, GtlReclaimExcessCapacityPreservesGrowthHeadroom) {
+  StringTable table;
+  table.reserve(100);
+  for (int i = 0; i < 20; ++i) {
+    table.emplace(std::to_string(i), "payload");
+  }
+  const size_t peak_capacity = table.capacity();
+
+  GtlReclaimExcessCapacity(table);
+  const size_t compacted_capacity = table.capacity();
+  EXPECT_LT(compacted_capacity, peak_capacity);
+  EXPECT_EQ(compacted_capacity, NextCapacity(SizeToCapacity(table.size())));
+  const std::string* val_ptr = &table.find("0")->second;
+
+  // Calling again without intervening mutations does not rehash again.
+  GtlReclaimExcessCapacity(table);
+  EXPECT_EQ(table.capacity(), compacted_capacity);
+  EXPECT_EQ(&table.find("0")->second, val_ptr);
+
+  // Inserting and erasing elements around the compacted size does not rehash.
+  table.emplace("extra", "payload");
+  EXPECT_EQ(table.capacity(), compacted_capacity);
+  if (!SwisstableGenerationsEnabled()) {
+    EXPECT_EQ(&table.find("0")->second, val_ptr);
+  }
+  val_ptr = &table.find("0")->second;
+  table.erase("extra");
+  GtlReclaimExcessCapacity(table);
+  EXPECT_EQ(table.capacity(), compacted_capacity);
+  EXPECT_EQ(&table.find("0")->second, val_ptr);
+}
+
+TEST(Table, GtlReclaimExcessCapacityBelowMinimumCapacityDoesNotShrink) {
+  StringTable small_map;
+  small_map.reserve(5);
+  small_map.emplace("a", "1");
+  const size_t initial_capacity = small_map.capacity();
+  ASSERT_TRUE(is_single_group(initial_capacity));
+  ASSERT_GT(initial_capacity, NextCapacity(SizeToCapacity(small_map.size())));
+  const std::string* val_ptr = &small_map.find("a")->second;
+  GtlReclaimExcessCapacity(small_map);
+  EXPECT_EQ(small_map.capacity(), initial_capacity);
+  EXPECT_EQ(&small_map.find("a")->second, val_ptr);
+
+  absl::flat_hash_set<uint8_t> small_soo;
+  small_soo.insert(1);
+  small_soo.insert(2);
+  small_soo.erase(2);
+  const size_t initial_soo_capacity = small_soo.capacity();
+  ASSERT_TRUE(is_single_group(initial_soo_capacity));
+  ASSERT_GT(initial_soo_capacity, SooCapacity());
+  GtlReclaimExcessCapacity(small_soo);
+  EXPECT_EQ(small_soo.capacity(), initial_soo_capacity);
+}
+
+#if defined(ABSL_INTERNAL_HASHTABLEZ_SAMPLE)
+
+TEST_F(RawHashSooSamplerTest,
+       GtlReclaimExcessCapacityUnsampledSooDoesNotResample) {
+  DisableSampling();
+  SooInt32Table empty_after_reclaim;
+  empty_after_reclaim.insert(1);
+  empty_after_reclaim.insert(2);
+  empty_after_reclaim.erase(1);
+  empty_after_reclaim.erase(2);
+  GtlReclaimExcessCapacity(empty_after_reclaim);
+  EXPECT_EQ(empty_after_reclaim.capacity(), SooCapacity());
+  EXPECT_EQ(HashtablezInfoHandlePeer::GetInfo(empty_after_reclaim), nullptr);
+
+  SooInt32Table full_after_reclaim;
+  full_after_reclaim.reserve(100);
+  full_after_reclaim.insert(1);
+  GtlReclaimExcessCapacity(full_after_reclaim);
+  EXPECT_EQ(full_after_reclaim.capacity(), SooCapacity());
+  full_after_reclaim.erase(1);
+
+  SampleEveryTable sample_all;
+  empty_after_reclaim.insert(1);
+  EXPECT_EQ(empty_after_reclaim.capacity(), SooCapacity());
+  EXPECT_EQ(HashtablezInfoHandlePeer::GetInfo(empty_after_reclaim), nullptr);
+
+  full_after_reclaim.insert(2);
+  EXPECT_EQ(full_after_reclaim.capacity(), SooCapacity());
+  EXPECT_EQ(HashtablezInfoHandlePeer::GetInfo(full_after_reclaim), nullptr);
+}
+
+TEST(RawHashSamplerTest, SooTableRepeatedInsertEraseReclaimDoesNotResample) {
+  if (SooInt32Table().capacity() != SooCapacity()) {
+    CHECK_LT(sizeof(void*), 8) << "missing SOO coverage";
+    GTEST_SKIP() << "not SOO on this platform";
+  }
+  std::vector<const HashtablezInfo*> infos =
+      SampleSooMutation([](SooInt32Table& t) {
+        for (int i = 0; i < 10; ++i) {
+          t.insert(1);
+          t.erase(1);
+          GtlReclaimExcessCapacity(t);
+        }
+      });
+  for (const HashtablezInfo* info : infos) {
+    EXPECT_EQ(info->capacity.load(std::memory_order_relaxed), SooCapacity());
+    EXPECT_EQ(info->size.load(std::memory_order_relaxed), 0);
+    EXPECT_EQ(info->num_compactions.load(std::memory_order_relaxed), 0);
+    EXPECT_EQ(info->bytes_reclaimed.load(std::memory_order_relaxed), 0);
+  }
+}
+
+#endif  // ABSL_INTERNAL_HASHTABLEZ_SAMPLE
 
 }  // namespace
 }  // namespace container_internal

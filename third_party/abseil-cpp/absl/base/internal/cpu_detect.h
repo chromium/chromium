@@ -41,6 +41,7 @@ enum class CpuType {
   kIntelSapphirerapids,
   kIntelEmeraldrapids,
   kIntelGraniterapids,
+  kIntelDiamondrapids,
   kIntelSkylake,
   kIntelIvybridge,
   kIntelSandybridge,
@@ -55,6 +56,11 @@ enum class CpuType {
   kArmNeoverseN4,
   kNvidiaGrace,
   kNvidiaVera,
+  // Both 1st- and 2nd-gen Qualcomm Oryon share MIDR_EL1 part number 0x001;
+  // 3rd- and 4th-gen use 0x002 and 0x003 (matching pytorch/cpuinfo naming).
+  kQualcommOryon,
+  kQualcommOryonV3,
+  kQualcommOryonV4,
 };
 
 // Returns the type of host CPU this code is running on.  Returns kUnknown if

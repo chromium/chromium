@@ -35,8 +35,11 @@
 #endif
 #include <unistd.h>
 
-#if !defined(__UCLIBC__) && defined(__GLIBC__) && \
-    (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 16))
+#if !defined(__UCLIBC__) &&                                            \
+    ((defined(__GLIBC__) &&                                            \
+      (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 16))) || \
+     (defined(__ANDROID__) && defined(__ANDROID_API__) &&              \
+      __ANDROID_API__ >= 18))
 #define ABSL_HAVE_GETAUXVAL
 #endif
 

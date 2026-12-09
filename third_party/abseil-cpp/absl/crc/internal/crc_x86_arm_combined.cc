@@ -1218,6 +1218,7 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
     case CpuType::kIntelSapphirerapids:
     case CpuType::kIntelEmeraldrapids:
     case CpuType::kIntelGraniterapids:
+    case CpuType::kIntelDiamondrapids:
 #if defined(ABSL_CRC_INTERNAL_HAVE_VPCLMUL)
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
           3, 3, PclmulStreamType::VPCLMUL>();
@@ -1259,6 +1260,23 @@ CRCImpl* TryNewCRC32AcceleratedX86ARMCombined() {
       return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
           1, 2, PclmulStreamType::NEON_PCLMUL_EOR3>();
 #if defined(__aarch64__)
+    case CpuType::kQualcommOryon:
+    case CpuType::kQualcommOryonV3:
+    case CpuType::kQualcommOryonV4:
+      // Guard with AT_HWCAP even on recognized MIDR_EL1 values because VMs or
+      // restricted SKUs can mask optional ISA extensions.
+      if (!SupportsArmCRC32PMULL()) {
+        return nullptr;
+      }
+      // NEON_PCLMUL_EOR3 uses the 3-way XOR instruction EOR3, which is part of
+      // Armv8.2-A FEAT_SHA3:
+      // https://developer.arm.com/documentation/ddi0602/2026-03/SIMD-FP-Instructions/EOR3--Three-way-exclusive-OR-
+      if (SupportsArmSHA3()) {
+        return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
+            3, 3, PclmulStreamType::NEON_PCLMUL_EOR3>();
+      }
+      return new CRC32AcceleratedX86ARMCombinedMultipleStreams<
+          3, 3, PclmulStreamType::NEON_PCLMUL>();
     default:
       // Not all ARM processors support the needed instructions, so check here
       // before trying to use an accelerated implementation.

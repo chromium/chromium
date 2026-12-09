@@ -186,6 +186,7 @@ absl_cc_library(
   SRCS
     "discrete_distribution.cc"
     "gaussian_distribution.cc"
+    "poisson_distribution.cc"
   HDRS
     "bernoulli_distribution.h"
     "beta_distribution.h"
@@ -203,7 +204,7 @@ absl_cc_library(
   LINKOPTS
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
-    absl::base_internal
+    absl::algorithm_container
     absl::config
     absl::core_headers
     absl::random_internal_distribution_caller
@@ -268,6 +269,7 @@ absl_cc_test(
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
     absl::random_distributions
+    absl::random_internal_distribution_test_util
     absl::random_internal_pcg_engine
     absl::random_internal_sequence_urbg
     absl::random_random
@@ -348,6 +350,7 @@ absl_cc_test(
   LINKOPTS
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
+    absl::int128
     absl::log
     absl::random_distributions
     absl::random_internal_distribution_test_util
@@ -393,6 +396,7 @@ absl_cc_test(
   DEPS
     absl::core_headers
     absl::flat_hash_map
+    absl::int128
     absl::log
     absl::random_distributions
     absl::random_internal_distribution_test_util
@@ -1263,6 +1267,7 @@ absl_cc_test(
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
     absl::random_internal_iostream_state_saver
+    GTest::gmock
     GTest::gtest_main
 )
 

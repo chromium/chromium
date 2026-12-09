@@ -115,14 +115,11 @@ void* Allocate(Alloc* alloc, size_t n) {
 // Returns true if the destruction of the value with given Allocator will be
 // trivial.
 template <class Allocator, class ValueType>
-constexpr auto IsDestructionTrivial() {
-  constexpr bool result =
-      std::is_trivially_destructible_v<ValueType> &&
-      std::is_same_v<typename std::allocator_traits<
-                         Allocator>::template rebind_alloc<char>,
-                     std::allocator<char>>;
-  return std::bool_constant<result>();
-}
+using IsDestructionTrivial = std::conditional_t<
+    std::is_same_v<
+        typename std::allocator_traits<Allocator>::template rebind_alloc<char>,
+        std::allocator<char>>,
+    std::is_trivially_destructible<ValueType>, std::false_type>;
 
 // The pointer must have been previously obtained by calling
 // Allocate<Alignment>(alloc, n).
@@ -143,32 +140,6 @@ void Deallocate(Alloc* alloc, void* p, size_t n) {
 
 namespace memory_internal {
 
-// Constructs T into uninitialized storage pointed by `ptr` using the args
-// specified in the tuple.
-template <class Alloc, class T, class Tuple, size_t... I>
-void ConstructFromTupleImpl(Alloc* alloc, T* ptr, Tuple&& t,
-                            std::index_sequence<I...>) {
-  std::allocator_traits<Alloc>::construct(
-      *alloc, ptr, std::get<I>(std::forward<Tuple>(t))...);
-}
-
-template <class T, class F>
-struct WithConstructedImplF {
-  template <class... Args>
-  decltype(std::declval<F>()(std::declval<T>())) operator()(
-      Args&&... args) const {
-    return std::forward<F>(f)(T(std::forward<Args>(args)...));
-  }
-  F&& f;
-};
-
-template <class T, class Tuple, size_t... Is, class F>
-decltype(std::declval<F>()(std::declval<T>())) WithConstructedImpl(
-    Tuple&& t, std::index_sequence<Is...>, F&& f) {
-  return WithConstructedImplF<T, F>{std::forward<F>(f)}(
-      std::get<Is>(std::forward<Tuple>(t))...);
-}
-
 template <class T, size_t... Is>
 auto TupleRefImpl(T&& t, std::index_sequence<Is...>)
     -> decltype(std::forward_as_tuple(std::get<Is>(std::forward<T>(t))...)) {
@@ -187,24 +158,18 @@ auto TupleRef(T&& t) -> decltype(TupleRefImpl(
       std::make_index_sequence<std::tuple_size_v<std::decay_t<T>>>());
 }
 
-template <class F, class K, class V>
-decltype(std::declval<F>()(std::declval<const K&>(), std::piecewise_construct,
-                           std::declval<std::tuple<K>>(), std::declval<V>()))
-DecomposePairImpl(F&& f, std::pair<std::tuple<K>, V> p) {
-  const auto& key = std::get<0>(p.first);
-  return std::forward<F>(f)(key, std::piecewise_construct, std::move(p.first),
-                            std::move(p.second));
-}
-
 }  // namespace memory_internal
 
 // Constructs T into uninitialized storage pointed by `ptr` using the args
 // specified in the tuple.
 template <class Alloc, class T, class Tuple>
 void ConstructFromTuple(Alloc* alloc, T* ptr, Tuple&& t) {
-  memory_internal::ConstructFromTupleImpl(
-      alloc, ptr, std::forward<Tuple>(t),
-      std::make_index_sequence<std::tuple_size_v<std::decay_t<Tuple>>>());
+  std::apply(
+      [&](auto&&... args) {
+        std::allocator_traits<Alloc>::construct(
+            *alloc, ptr, std::forward<decltype(args)>(args)...);
+      },
+      std::forward<Tuple>(t));
 }
 
 // Constructs T using the args specified in the tuple and calls F with the
@@ -212,10 +177,11 @@ void ConstructFromTuple(Alloc* alloc, T* ptr, Tuple&& t) {
 template <class T, class Tuple, class F>
 decltype(std::declval<F>()(std::declval<T>())) WithConstructed(Tuple&& t,
                                                                F&& f) {
-  return memory_internal::WithConstructedImpl<T>(
-      std::forward<Tuple>(t),
-      std::make_index_sequence<std::tuple_size_v<std::decay_t<Tuple>>>(),
-      std::forward<F>(f));
+  return std::apply(
+      [&](auto&&... args) -> decltype(auto) {
+        return std::forward<F>(f)(T(std::forward<decltype(args)>(args)...));
+      },
+      std::forward<Tuple>(t));
 }
 
 // Given arguments of an std::pair's constructor, PairArgs() returns a pair of
@@ -503,7 +469,7 @@ struct map_slot_policy {
   template <class Allocator, class... Args>
   static void construct(Allocator* alloc, slot_type* slot, Args&&... args) {
     emplace(slot);
-    if (kMutableKeys::value) {
+    if constexpr (kMutableKeys::value) {
       std::allocator_traits<Allocator>::construct(*alloc, &slot->mutable_value,
                                                   std::forward<Args>(args)...);
     } else {
@@ -516,7 +482,7 @@ struct map_slot_policy {
   template <class Allocator>
   static void construct(Allocator* alloc, slot_type* slot, slot_type* other) {
     emplace(slot);
-    if (kMutableKeys::value) {
+    if constexpr (kMutableKeys::value) {
       std::allocator_traits<Allocator>::construct(
           *alloc, &slot->mutable_value, std::move(other->mutable_value));
     } else {
@@ -535,46 +501,50 @@ struct map_slot_policy {
   }
 
   template <class Allocator>
-  static auto destroy(Allocator* alloc, slot_type* slot) {
-    if (kMutableKeys::value) {
+  static IsDestructionTrivial<Allocator, value_type> destroy(Allocator* alloc,
+                                                             slot_type* slot) {
+    if constexpr (kMutableKeys::value) {
       std::allocator_traits<Allocator>::destroy(*alloc, &slot->mutable_value);
     } else {
       std::allocator_traits<Allocator>::destroy(*alloc, &slot->value);
     }
-    return IsDestructionTrivial<Allocator, value_type>();
+    return {};
   }
 
   template <class Allocator>
-  static auto transfer(Allocator* alloc, slot_type* new_slot,
-                       slot_type* old_slot) {
+  static std::bool_constant<
+      absl::is_trivially_relocatable<typename std::conditional_t<
+          false, Allocator, value_type>::first_type>::value &&
+      absl::is_trivially_relocatable<typename std::conditional_t<
+          false, Allocator, value_type>::second_type>::value>
+  transfer(Allocator* alloc, slot_type* new_slot, slot_type* old_slot) {
+    emplace(new_slot);
+
     // This should really just be
     // typename absl::is_trivially_relocatable<value_type>::type()
     // but std::pair is not trivially copyable in C++23 in some standard
     // library versions.
     // See https://github.com/llvm/llvm-project/pull/95444 for instance.
-    auto is_relocatable = typename std::conjunction<
-        absl::is_trivially_relocatable<typename value_type::first_type>,
-        absl::is_trivially_relocatable<typename value_type::second_type>>::
-        type();
-
-    emplace(new_slot);
-    if (is_relocatable) {
+    if constexpr (absl::is_trivially_relocatable<
+                      typename value_type::first_type>::value &&
+                  absl::is_trivially_relocatable<
+                      typename value_type::second_type>::value) {
       // TODO(b/247130232,b/251814870): remove casts after fixing warnings.
       std::memcpy(static_cast<void*>(std::launder(&new_slot->value)),
                   static_cast<const void*>(&old_slot->value),
                   sizeof(value_type));
-      return is_relocatable;
-    }
-
-    if (kMutableKeys::value) {
-      std::allocator_traits<Allocator>::construct(
-          *alloc, &new_slot->mutable_value, std::move(old_slot->mutable_value));
     } else {
-      std::allocator_traits<Allocator>::construct(*alloc, &new_slot->value,
-                                                  std::move(old_slot->value));
+      if constexpr (kMutableKeys::value) {
+        std::allocator_traits<Allocator>::construct(
+            *alloc, &new_slot->mutable_value,
+            std::move(old_slot->mutable_value));
+      } else {
+        std::allocator_traits<Allocator>::construct(*alloc, &new_slot->value,
+                                                    std::move(old_slot->value));
+      }
+      destroy(alloc, old_slot);
     }
-    destroy(alloc, old_slot);
-    return is_relocatable;
+    return {};
   }
 };
 
@@ -610,9 +580,10 @@ struct HashElement {
       // "absl::hash_internal::SupportsHashWithSeed" is directly included`.
       // Maybe we should make "internal/hash.h" be a separate library.
       return absl::hash_internal::HashWithSeed().hash(hash, key, seed);
+    } else {
+      // NOLINTNEXTLINE(clang-diagnostic-sign-conversion)
+      return hash(key) ^ seed;
     }
-    // NOLINTNEXTLINE(clang-diagnostic-sign-conversion)
-    return hash(key) ^ seed;
   }
   ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS
   type_traits_internal::AddConstRefIfExpensiveToCopy<Hash> hash;
@@ -664,6 +635,20 @@ struct EqualElement {
   type_traits_internal::AddConstRefIfExpensiveToCopy<KeyEqual> eq;
 };
 
+template <class T, bool kDerefSlot>
+const T& DerefSlot(const void* slot) {
+  if constexpr (kDerefSlot) {
+    const T* node;
+    // Copy the pointer via memcpy to avoid a strict-aliasing violation when
+    // `slot` has type `std::pair<const T, mapped_type>**`, which cannot be
+    // dereferenced as `const T**` (`first` is at offset 0 of the pair).
+    std::memcpy(&node, slot, sizeof(node));
+    return *node;
+  } else {
+    return *static_cast<const T*>(slot);
+  }
+}
+
 // Type-erased slot equality functor with the key at offset 0 of `slot` (or
 // `*slot` if `kDerefSlot` is true).
 template <class SlotKey, bool kDerefSlot>
@@ -672,38 +657,35 @@ struct SlotEqFn {
 
   template <class Eq, class SearchKey>
   bool operator()(const Eq& eq, const void* slot, const SearchKey& key) const {
-    if constexpr (kDerefSlot) {
-      const void* node;
-      // Copy the pointer to avoid strict aliasing issues.
-      std::memcpy(&node, slot, sizeof(node));
-      slot = node;
-    }
-    return EqualElement<SearchKey, Eq>{key,
-                                       eq}(*static_cast<const SlotKey*>(slot));
+    return EqualElement<SearchKey, Eq>{key, eq}(
+        DerefSlot<SlotKey, kDerefSlot>(slot));
   }
 };
 
 // Type erased function for computing hash of the slot.
 using HashSlotFn = size_t (*)(const void* hash_fn, void* slot, size_t seed);
 
-// Type erased function to apply `Fn` to data inside of the `slot`.
-// The data is expected to have type `T`.
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift>
+// Type erased function to apply `Fn` to data inside of `slot` (or `*slot` if
+// `kDerefSlot` is true). The data is expected to have type `T`.
+template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,
+          bool kDerefSlot = false>
 size_t TypeErasedApplyToSlotFn(const void* fn, void* slot, size_t seed) {
   const auto* f = static_cast<const Fn*>(fn);
-  return HashElement<Fn, kIsAbsl, kSeedShift>{
-      *f, seed}(*static_cast<const T*>(slot));
+  return HashElement<Fn, kIsAbsl, kSeedShift>{*f, seed}(
+      DerefSlot<T, kDerefSlot>(slot));
 }
 
-// Type erased function to apply `CanonicalHasher` to data inside of the `slot`.
-template <class CanonicalHasher>
+// Type erased function to apply `CanonicalHasher` to data inside of `slot` (or
+// `*slot` if `kDerefSlot` is true).
+template <class CanonicalHasher, bool kDerefSlot = false>
 size_t TypeErasedApplyAbslHashToSlotFn(const void*, void* slot, size_t seed) {
   using T = typename CanonicalHasher::KeyType;
   return absl::hash_internal::HashWithSeed().hash(
-      CanonicalHasher(), *static_cast<const T*>(slot), seed);
+      CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), seed);
 }
 
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift>
+template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,
+          bool kDerefSlot = false>
 constexpr HashSlotFn GetTypeErasedApplyToSlotFn() {
   using NonConstT = std::remove_const_t<T>;
   // Use the canonical `absl::Hash<NonConstT>` implementation when `Fn` is
@@ -711,49 +693,12 @@ constexpr HashSlotFn GetTypeErasedApplyToSlotFn() {
   // that hashes `NonConstT` identically.
   if constexpr (kIsAbsl && std::is_invocable_v<Fn, const NonConstT&>) {
     return &TypeErasedApplyAbslHashToSlotFn<
-        decltype(absl::hash_internal::CanonicalHasher<NonConstT>())>;
+        decltype(absl::hash_internal::CanonicalHasher<NonConstT>()),
+        kDerefSlot>;
+  } else {
+    return &TypeErasedApplyToSlotFn<Fn, NonConstT, kIsAbsl, kSeedShift,
+                                    kDerefSlot>;
   }
-  return &TypeErasedApplyToSlotFn<Fn, NonConstT, kIsAbsl, kSeedShift>;
-}
-
-// Type erased function to apply `Fn` to data inside of the `*slot_ptr`.
-// The data is expected to have type `T`.
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift>
-size_t TypeErasedDerefAndApplyToSlotFn(const void* fn, void* slot_ptr,
-                                       size_t seed) {
-  const auto* f = static_cast<const Fn*>(fn);
-  const T* slot;
-  // We use memcpy to avoid a strict-aliasing violation when this is called from
-  // NodeHashMapPolicy::get_hash_slot_fn(). In that case, slot_ptr has type
-  // `std::pair<const T, mapped_type>**`, which is not safe to dereference as
-  // `const T**`. Note that it is safe to dereference `slot` afterwards because
-  // `std::pair<const T, mapped_type>::first` is at offset 0.
-  std::memcpy(&slot, slot_ptr, sizeof(slot));
-  return HashElement<Fn, kIsAbsl, kSeedShift>{*f, seed}(*slot);
-}
-
-// Type erased function to apply `CanonicalHasher` to data inside of the
-// `*slot_ptr`.
-template <class CanonicalHasher>
-size_t TypeErasedDerefAndApplyAbslHashToSlotFn(const void*, void* slot_ptr,
-                                               size_t seed) {
-  using T = typename CanonicalHasher::KeyType;
-  const T* slot;
-  // See comment in `TypeErasedDerefAndApplyToSlotFn`.
-  std::memcpy(&slot, slot_ptr, sizeof(slot));
-  return absl::hash_internal::HashWithSeed().hash(CanonicalHasher(), *slot,
-                                                  seed);
-}
-
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift>
-constexpr HashSlotFn GetTypeErasedDerefAndApplyToSlotFn() {
-  using NonConstT = std::remove_const_t<T>;
-  // See comment in `GetTypeErasedApplyToSlotFn`.
-  if constexpr (kIsAbsl && std::is_invocable_v<Fn, const NonConstT&>) {
-    return &TypeErasedDerefAndApplyAbslHashToSlotFn<
-        decltype(absl::hash_internal::CanonicalHasher<NonConstT>())>;
-  }
-  return &TypeErasedDerefAndApplyToSlotFn<Fn, NonConstT, kIsAbsl, kSeedShift>;
 }
 
 }  // namespace container_internal
