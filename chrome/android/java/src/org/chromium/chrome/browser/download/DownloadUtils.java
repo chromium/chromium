@@ -44,6 +44,7 @@ import org.chromium.base.FileUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 import org.chromium.base.PackageManagerUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.StrictModeContext;
 import org.chromium.base.TriState;
 import org.chromium.build.annotations.NullMarked;
@@ -57,7 +58,6 @@ import org.chromium.chrome.browser.download.DownloadMetrics.OpenWithExternalApps
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.media.MediaViewerUtils;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -617,14 +617,16 @@ public class DownloadUtils {
         boolean isAutomotive = DeviceInfo.isAutomotive();
         boolean isAutomotiveProjected = BrowserUiUtils.isAndroidAutoProjected(req.mContext);
         Intent intent =
-                MediaViewerUtils.getMediaViewerIntent(
-                        /* displayUri= */ fileUri,
-                        /* contentUri= */ contentUri,
-                        normalizedMimeType,
-                        /* allowExternalAppHandlers= */ !isAutomotive && !isAutomotiveProjected,
-                        /* allowShareAction= */ !isAutomotive,
-                        OtrProfileId.isOffTheRecord(req.mOtrProfileId),
-                        req.mContext);
+                assumeNonNull(ServiceLoaderUtil.maybeCreate(MediaViewerIntentHelper.class))
+                        .getMediaViewerIntent(
+                                /* displayUri= */ fileUri,
+                                /* contentUri= */ contentUri,
+                                normalizedMimeType,
+                                /* allowExternalAppHandlers= */ !isAutomotive
+                                        && !isAutomotiveProjected,
+                                /* allowShareAction= */ !isAutomotive,
+                                OtrProfileId.isOffTheRecord(req.mOtrProfileId),
+                                req.mContext);
         if (intent != null) {
             try {
                 IntentHandler.startActivityForTrustedIntent(req.mContext, intent);

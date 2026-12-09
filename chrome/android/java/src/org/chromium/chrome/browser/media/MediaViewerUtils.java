@@ -35,12 +35,14 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.download.DownloadIntentUtils;
+import org.chromium.chrome.browser.download.MediaViewerIntentHelper;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.util.ColorUtils;
 
@@ -60,6 +62,29 @@ public class MediaViewerUtils {
 
     @GuardedBy("sMediaLauncherLock")
     private static boolean sIsMediaLauncherActivityForceEnabledForTest;
+
+    /** Stateless {@link MediaViewerIntentHelper} delegating to {@link MediaViewerUtils}. */
+    @ServiceImpl(MediaViewerIntentHelper.class)
+    public static final class MediaViewerIntentHelperImpl implements MediaViewerIntentHelper {
+        @Override
+        public Intent getMediaViewerIntent(
+                @Nullable Uri displayUri,
+                @Nullable Uri contentUri,
+                @Nullable String mimeType,
+                boolean allowExternalAppHandlers,
+                boolean allowShareAction,
+                boolean isIncognito,
+                Context context) {
+            return MediaViewerUtils.getMediaViewerIntent(
+                    displayUri,
+                    contentUri,
+                    mimeType,
+                    allowExternalAppHandlers,
+                    allowShareAction,
+                    isIncognito,
+                    context);
+        }
+    }
 
     /**
      * Creates an Intent that allows viewing the given file in an internal media viewer.

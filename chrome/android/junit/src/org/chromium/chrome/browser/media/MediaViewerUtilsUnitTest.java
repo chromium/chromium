@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.media;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,8 +19,10 @@ import static org.mockito.Mockito.withSettings;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.RestrictionsManager;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 
 import org.junit.Before;
@@ -28,11 +31,19 @@ import org.junit.runner.RunWith;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.SysUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
+import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
+import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.download.MediaViewerIntentHelper;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -335,5 +346,39 @@ public class MediaViewerUtilsUnitTest {
         assertEquals(
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 mPackageManager.getComponentEnabledSetting(mAudioComponent));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.OPEN_DOWNLOAD_IN_NEW_TAB)
+    public void testMediaViewerIntentHelperServiceImpl_BuildsMediaViewerCustomTabIntent() {
+        ContextUtils.initApplicationContextForTests(RuntimeEnvironment.getApplication());
+        DeviceInfo.setIsDesktopForTesting(false);
+        MediaViewerIntentHelper helper =
+                ServiceLoaderUtil.maybeCreate(MediaViewerIntentHelper.class);
+        assertNotNull(helper);
+        assertTrue(helper instanceof MediaViewerUtils.MediaViewerIntentHelperImpl);
+
+        Uri displayUri = Uri.parse("file:///storage/emulated/0/photo.png");
+        Uri contentUri = Uri.parse("content://media/external/images/media/1");
+        Intent intent =
+                helper.getMediaViewerIntent(
+                        displayUri,
+                        contentUri,
+                        "image/png",
+                        /* allowExternalAppHandlers= */ false,
+                        /* allowShareAction= */ false,
+                        /* isIncognito= */ false,
+                        RuntimeEnvironment.getApplication());
+
+        assertNotNull(intent);
+        assertEquals(ChromeLauncherActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(contentUri, intent.getData());
+        assertEquals(
+                CustomTabsUiType.MEDIA_VIEWER,
+                intent.getIntExtra(
+                        CustomTabIntentDataProvider.EXTRA_UI_TYPE, CustomTabsUiType.DEFAULT));
+        assertEquals(
+                displayUri.toString(),
+                intent.getStringExtra(CustomTabIntentDataProvider.EXTRA_MEDIA_VIEWER_URL));
     }
 }

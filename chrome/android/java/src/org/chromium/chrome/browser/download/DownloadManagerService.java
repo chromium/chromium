@@ -33,6 +33,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.task.AsyncTask;
@@ -44,7 +45,6 @@ import org.chromium.chrome.browser.download.DownloadManagerBridge.DownloadEnqueu
 import org.chromium.chrome.browser.download.DownloadManagerBridge.DownloadEnqueueResponse;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.media.MediaViewerUtils;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
@@ -670,14 +670,15 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
 
             // Redirect the user to an internal media viewer.  The file path is necessary to show
             // the real file path to the user instead of a content:// download ID.
-            return MediaViewerUtils.getMediaViewerIntent(
-                    fileUri,
-                    contentUri,
-                    mimeType,
-                    /* allowExternalAppHandlers= */ !isAutomotive,
-                    /* allowShareAction= */ !isAutomotive,
-                    isIncognito,
-                    ContextUtils.getApplicationContext());
+            return assumeNonNull(ServiceLoaderUtil.maybeCreate(MediaViewerIntentHelper.class))
+                    .getMediaViewerIntent(
+                            fileUri,
+                            contentUri,
+                            mimeType,
+                            /* allowExternalAppHandlers= */ !isAutomotive,
+                            /* allowShareAction= */ !isAutomotive,
+                            isIncognito,
+                            ContextUtils.getApplicationContext());
         }
         return DownloadIntentUtils.createViewIntentForUri(
                 contentUri, mimeType, originalUrl, referrer);
