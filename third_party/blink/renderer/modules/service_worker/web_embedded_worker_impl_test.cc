@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/exported/web_embedded_worker_impl.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -318,7 +319,7 @@ class TestDataUploader : public network::mojom::blink::ChunkedDataPipeGetter {
   }
 
   void CallGetSizeCallback() {
-    std::move(get_size_callback_).Run(0, upload_contents_.size());
+    std::move(get_size_callback_).Run(upload_contents_.size());
   }
 
  private:
@@ -369,7 +370,7 @@ class TestDataPipeReader {
             }));
 
     chunked_data_pipe_getter_->GetSize(
-        base::BindLambdaForTesting([](int32_t status, uint64_t size) {}));
+        base::BindLambdaForTesting([](std::optional<uint64_t> size) {}));
     chunked_data_pipe_getter_->StartReading(std::move(producer_));
   }
   TestDataPipeReader(TestDataPipeReader&&) = default;

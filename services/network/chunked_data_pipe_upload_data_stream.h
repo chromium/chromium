@@ -75,7 +75,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ChunkedDataPipeUploadDataStream
   // - could be called before any of the body is read, could be called after the
   // entire body is read, could end up not being called, in the case the other
   // end of the pipe is torn down before the entire upload body is received.
-  void OnSizeReceived(int32_t status, uint64_t size);
+  // `size` is nullopt on error.
+  void OnSizeReceived(std::optional<uint64_t> size);
 
   // Called by |handle_watcher_| when data is available or the pipe was closed,
   // and there's a pending Read() call.
@@ -98,14 +99,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ChunkedDataPipeUploadDataStream
   scoped_refptr<net::IOBuffer> buf_;
   int buf_len_ = 0;
 
-  // Total size of input, as passed to ReadCallback(). nullptr until size is
-  // received.
+  // Total size of input, as passed to the GetSize() callback. nullopt until
+  // size is received.
   std::optional<uint64_t> size_;
 
   size_t bytes_read_ = 0;
 
-  // Set to a net::Error other than net::OK if the DataPipeGetter returns an
-  // error.
+  // Set to a net::Error other than net::OK if the upload fails, e.g., if the
+  // DataPipeGetter reports an error.
   int status_ = net::OK;
 
   // Variables used for EnableCache().

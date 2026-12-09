@@ -4,6 +4,10 @@
 
 #include "services/network/chunked_data_pipe_upload_data_stream.h"
 
+#include <stdint.h>
+
+#include <optional>
+
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -12,7 +16,6 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "mojo/public/c/system/types.h"
-#include "mojo/public/cpp/bindings/message.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 
@@ -49,8 +52,8 @@ bool ChunkedDataPipeUploadDataStream::AllowHTTP1() const {
 
 int ChunkedDataPipeUploadDataStream::InitInternal(
     const net::NetLogWithSource& net_log) {
-  // If there was an error either passed to the ReadCallback or as a result of
-  // closing the DataPipeGetter pipe, fail the read.
+  // If there was an error either passed to the GetSize() callback or as a
+  // result of closing the DataPipeGetter pipe, fail the read.
   if (status_ != net::OK)
     return status_;
 
@@ -89,8 +92,8 @@ int ChunkedDataPipeUploadDataStream::ReadInternal(net::IOBuffer* buf,
   CHECK(buf);
   DCHECK_GT(buf_len, 0);
 
-  // If there was an error either passed to the ReadCallback or as a result of
-  // closing the DataPipeGetter pipe, fail the read.
+  // If there was an error either passed to the GetSize() callback or as a
+  // result of closing the DataPipeGetter pipe, fail the read.
   if (status_ != net::OK)
     return status_;
 
@@ -172,34 +175,21 @@ void ChunkedDataPipeUploadDataStream::ResetInternal() {
   data_pipe_.reset();
 }
 
-void ChunkedDataPipeUploadDataStream::OnSizeReceived(int32_t status,
-                                                     uint64_t size) {
+void ChunkedDataPipeUploadDataStream::OnSizeReceived(
+    std::optional<uint64_t> size) {
   DCHECK(!size_);
   DCHECK_EQ(net::OK, status_);
 
-  // `status` must be a final net error.
-  if (status > 0 || status == net::ERR_IO_PENDING) {
-    mojo::ReportBadMessage("Only net::Errors allowed.");
-    status = net::ERR_INVALID_ARGUMENT;
-  } else if (status != net::OK) {
-    // `status` may come from an untrusted process, and some errors have special
-    // meaning to the network stack (e.g., ERR_LOCAL_NETWORK_PERMISSION_MISSING
-    // may restart the request), so map all errors to ERR_FAILED. If any other
-    // errors need to be passed through, they should only be added to an
-    // allowlist if they're safe to return from an upload body read at any
-    // point in a request.
-    status = net::ERR_FAILED;
-  }
-
-  status_ = status;
-  if (status == net::OK) {
+  if (!size) {
+    status_ = net::ERR_FAILED;
+  } else {
     size_ = size;
-    if (size == bytes_read_) {
+    if (*size == bytes_read_) {
       // Only set this as a final chunk if there's a read in progress. Setting
       // it asynchronously could result in confusing consumers.
       if (buf_)
         SetIsFinalChunk();
-    } else if (size < bytes_read_ || (buf_ && !data_pipe_.is_valid())) {
+    } else if (*size < bytes_read_ || (buf_ && !data_pipe_.is_valid())) {
       // If more data was received than was expected, or there's a pending read
       // and data pipe was closed without passing in as many bytes as expected,
       // the upload can't continue.  If there's no pending read but the pipe was
@@ -259,7 +249,7 @@ void ChunkedDataPipeUploadDataStream::OnDataPipeGetterClosed() {
   // Otherwise, this will only be a problem if/when InitInternal() tries to
   // start reading again, so do nothing.
   if (status_ == net::OK && !size_)
-    OnSizeReceived(net::ERR_FAILED, 0);
+    OnSizeReceived(std::nullopt);
 }
 
 void ChunkedDataPipeUploadDataStream::EnableCache(size_t dst_window_size) {

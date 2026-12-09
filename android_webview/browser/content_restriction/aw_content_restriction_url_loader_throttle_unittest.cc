@@ -105,7 +105,7 @@ class FakeChunkedDataPipeGetter : public network::mojom::ChunkedDataPipeGetter {
     return remote;
   }
 
-  void set_start_error(int32_t start_error) { start_error_ = start_error; }
+  void set_get_size_fails() { get_size_fails_ = true; }
   void set_stream_on_demand(bool stream_on_demand) {
     stream_on_demand_ = stream_on_demand;
   }
@@ -115,14 +115,16 @@ class FakeChunkedDataPipeGetter : public network::mojom::ChunkedDataPipeGetter {
 
   // network::mojom::ChunkedDataPipeGetter:
   void GetSize(GetSizeCallback callback) override {
-    const uint64_t size =
-        total_size_.has_value() ? total_size_.value() : data_.size();
-    std::move(callback).Run(start_error_, size);
+    if (get_size_fails_) {
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+    std::move(callback).Run(total_size_.value_or(data_.size()));
   }
 
   // network::mojom::ChunkedDataPipeGetter:
   void StartReading(mojo::ScopedDataPipeProducerHandle pipe) override {
-    if (start_error_ != net::OK) {
+    if (get_size_fails_) {
       return;
     }
     if (stream_on_demand_) {
@@ -151,7 +153,7 @@ class FakeChunkedDataPipeGetter : public network::mojom::ChunkedDataPipeGetter {
 
  private:
   std::string data_;
-  int32_t start_error_ = net::OK;
+  bool get_size_fails_ = false;
   bool stream_on_demand_ = false;
   std::optional<uint64_t> total_size_;
   mojo::ScopedDataPipeProducerHandle pipe_;
@@ -682,7 +684,7 @@ TEST_F(AwContentRestrictionURLLoaderThrottleTest,
 
   const std::string body_data(kTestRequestPayloadContent);
   auto fake_getter = std::make_unique<FakeChunkedDataPipeGetter>(body_data);
-  fake_getter->set_start_error(net::ERR_FAILED);
+  fake_getter->set_get_size_fails();
   network::ResourceRequest request = CreatePostRequestWithElements(
       network::DataElement(network::DataElementChunkedDataPipe(
           fake_getter->Bind(),

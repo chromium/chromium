@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/fetch/bytes_uploader.h"
 
+#include <optional>
 #include <tuple>
 
 #include "base/compiler_specific.h"
@@ -11,7 +12,6 @@
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
-#include "net/base/net_errors.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -174,7 +174,7 @@ void BytesUploader::WriteDataOnPipe() {
 void BytesUploader::Close() {
   DVLOG(3) << this << " Close(). total_size=" << total_size_;
   if (get_size_callback_)
-    std::move(get_size_callback_).Run(net::OK, total_size_);
+    std::move(get_size_callback_).Run(total_size_);
   consumer_->Cancel();
   if (Client* client = client_) {
     client_ = nullptr;
@@ -186,7 +186,7 @@ void BytesUploader::Close() {
 void BytesUploader::CloseOnError() {
   DVLOG(3) << this << " CloseOnError(). total_size=" << total_size_;
   if (get_size_callback_)
-    std::move(get_size_callback_).Run(net::ERR_FAILED, total_size_);
+    std::move(get_size_callback_).Run(std::nullopt);
   consumer_->Cancel();
   if (Client* client = client_) {
     client_ = nullptr;

@@ -92,7 +92,7 @@ void UpstreamLoader::AppendChunkToUpload(std::string_view data,
     // itself into a single frame.
     has_last_chunk_ = is_last_chunk;
     if (get_size_callback_)
-      std::move(get_size_callback_).Run(net::OK, upload_body_.size());
+      std::move(get_size_callback_).Run(upload_body_.size());
   }
 
   SendData();
@@ -114,7 +114,7 @@ void UpstreamLoader::OnComplete(
 
 void UpstreamLoader::GetSize(GetSizeCallback get_size_callback) {
   if (has_last_chunk_) {
-    std::move(get_size_callback).Run(net::OK, upload_body_.size());
+    std::move(get_size_callback).Run(upload_body_.size());
   } else {
     get_size_callback_ = std::move(get_size_callback);
   }

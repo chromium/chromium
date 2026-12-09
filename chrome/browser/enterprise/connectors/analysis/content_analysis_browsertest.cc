@@ -35,7 +35,6 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
-#include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -64,7 +63,7 @@ class FakeChunkedDataPipeGetter : public network::mojom::ChunkedDataPipeGetter {
 
   // network::mojom::ChunkedDataPipeGetter:
   void GetSize(GetSizeCallback callback) override {
-    std::move(callback).Run(net::OK, data_.size());
+    std::move(callback).Run(data_.size());
   }
   void StartReading(mojo::ScopedDataPipeProducerHandle pipe) override {
     was_read_ = true;

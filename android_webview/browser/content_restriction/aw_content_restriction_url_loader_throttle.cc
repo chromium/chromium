@@ -461,7 +461,7 @@ class AwContentRestrictionURLLoaderThrottle::ProxyChunkedDataPipeGetter
     if (original_remote_) {
       original_remote_->GetSize(std::move(callback));
     } else {
-      std::move(callback).Run(net::OK, 0);
+      std::move(callback).Run(0u);
     }
   }
 

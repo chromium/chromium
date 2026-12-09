@@ -4,10 +4,11 @@
 
 #include "third_party/blink/renderer/core/fetch/bytes_uploader.h"
 
+#include <optional>
+
 #include "base/containers/span.h"
 #include "base/test/mock_callback.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "net/base/net_errors.h"
 #include "services/network/public/mojom/chunked_data_pipe_getter.mojom-blink.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -117,7 +118,7 @@ TEST_F(BytesUploaderTest, ReadEmpty) {
     EXPECT_CALL(*mock_bytes_consumer, BeginRead(_))
         .WillOnce(Return(BytesConsumer::Result::kDone));
     EXPECT_CALL(*mock_bytes_consumer, Cancel());
-    EXPECT_CALL(get_size_callback, Run(net::OK, 0u));
+    EXPECT_CALL(get_size_callback, Run(testing::Optional(0u)));
 
     EXPECT_CALL(checkpoint, Call(3));
   }
@@ -157,7 +158,7 @@ TEST_F(BytesUploaderTest, ReadSmall) {
     EXPECT_CALL(*mock_bytes_consumer, EndRead(6u))
         .WillOnce(Return(BytesConsumer::Result::kDone));
     EXPECT_CALL(*mock_bytes_consumer, Cancel());
-    EXPECT_CALL(get_size_callback, Run(net::OK, 6u));
+    EXPECT_CALL(get_size_callback, Run(testing::Optional(6u)));
 
     EXPECT_CALL(checkpoint, Call(3));
   }
@@ -218,7 +219,7 @@ TEST_F(BytesUploaderTest, ReadOverPipeCapacity) {
     EXPECT_CALL(*mock_bytes_consumer, EndRead(2u))
         .WillOnce(Return(BytesConsumer::Result::kDone));
     EXPECT_CALL(*mock_bytes_consumer, Cancel());
-    EXPECT_CALL(get_size_callback, Run(net::OK, 12u));
+    EXPECT_CALL(get_size_callback, Run(testing::Optional(12u)));
   }
 
   checkpoint.Call(1);
@@ -277,7 +278,7 @@ TEST_F(BytesUploaderTest, PipeClosedDuringWriteCallsEndReadBeforeCancel) {
     EXPECT_CALL(*mock_bytes_consumer, EndRead(0u))
         .WillOnce(Return(BytesConsumer::Result::kOk));
     EXPECT_CALL(*mock_bytes_consumer, Cancel());
-    EXPECT_CALL(get_size_callback, Run(net::ERR_FAILED, 0u));
+    EXPECT_CALL(get_size_callback, Run(testing::Eq(std::nullopt)));
   }
 
   InitializeBytesUploader(mock_bytes_consumer);

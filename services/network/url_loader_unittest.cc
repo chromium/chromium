@@ -3494,7 +3494,7 @@ TEST_F(URLLoaderTest, UploadChunkedDataPipe) {
       data_pipe_getter.WaitForGetSize();
   mojo::BlockingCopyFromString(kRequestBody,
                                data_pipe_getter.WaitForStartReading());
-  std::move(get_size_callback).Run(net::OK, kRequestBody.size());
+  std::move(get_size_callback).Run(kRequestBody.size());
   delete_run_loop.Run();
   client()->RunUntilComplete();
 
@@ -3528,7 +3528,7 @@ TEST_F(URLLoaderTest, UploadChunkedDataPipeOverHTTP2) {
       data_pipe_getter.WaitForGetSize();
   mojo::BlockingCopyFromString(kRequestBody,
                                data_pipe_getter.WaitForStartReading());
-  std::move(get_size_callback).Run(net::OK, kRequestBody.size());
+  std::move(get_size_callback).Run(kRequestBody.size());
   delete_run_loop.Run();
   client()->RunUntilComplete();
 
@@ -3577,7 +3577,7 @@ TEST_F(URLLoaderTest, UploadChunkedDataPipeReadOnceStream) {
       data_pipe_getter.WaitForGetSize();
   mojo::BlockingCopyFromString(kRequestBody,
                                data_pipe_getter.WaitForStartReading());
-  std::move(get_size_callback).Run(net::OK, kRequestBody.size());
+  std::move(get_size_callback).Run(kRequestBody.size());
   delete_run_loop.Run();
   client()->RunUntilComplete();
 

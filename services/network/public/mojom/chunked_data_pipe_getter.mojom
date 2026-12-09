@@ -20,11 +20,10 @@ module network.mojom;
 interface ChunkedDataPipeGetter {
   // Requests the total size of the data that will be provided by the data pipe.
   // The Getter may invoke the callback any time, before, during, or after
-  // providing data through the pipe. On error, |status| should be populated
-  // with a net::Error value.
+  // providing data through the pipe. On error, `size` should be null.
   //
   // Will be called only once, before StartReading() is invoked.
-  GetSize() => (int32 status, uint64 size);
+  GetSize() => (uint64? size);
 
   // Starts reading from the beginning of the wrapped stream and writing it into
   // the producer handle |pipe|. Will only be called after GetSize(), but unlike

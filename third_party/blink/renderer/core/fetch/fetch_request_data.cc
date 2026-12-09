@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/fetch/fetch_request_data.h"
 
+#include <optional>
+
 #include "base/unguessable_token.h"
 #include "net/base/request_priority.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
@@ -71,14 +73,12 @@ void SignalError(Persistent<DataPipeBytesConsumer::CompletionNotifier> notifier,
 void SignalSize(
     std::unique_ptr<mojo::Remote<network::mojom::blink::ChunkedDataPipeGetter>>,
     Persistent<DataPipeBytesConsumer::CompletionNotifier> notifier,
-    int32_t status,
-    uint64_t size) {
-  if (status != 0) {
-    // error case
+    std::optional<uint64_t> size) {
+  if (!size) {
     notifier->SignalError(BytesConsumer::Error());
     return;
   }
-  notifier->SignalSize(size);
+  notifier->SignalSize(*size);
 }
 
 }  // namespace
