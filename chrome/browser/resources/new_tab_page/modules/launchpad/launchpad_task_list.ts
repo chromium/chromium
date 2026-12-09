@@ -37,13 +37,14 @@ export class LaunchpadTaskListElement extends CrLitElement {
 
   static override get properties() {
     return {
-      disableRunTask: {type: Boolean},
+      isRefreshing: {type: Boolean},
       tasks: {type: Array},
     };
   }
 
-  // Forwarded to task items to disable agent actuation while refreshing.
-  accessor disableRunTask: boolean = false;
+  // Forwarded to task items to disable agent actuation and status mutations
+  // while the parent widget is refreshing tasks.
+  accessor isRefreshing: boolean = false;
   accessor tasks: LaunchpadTask[] = [];
 
   protected onSeeMoreLinkClick_() {

@@ -6,14 +6,16 @@ import {html, nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {LaunchpadTaskItemElement} from './launchpad_task_item.js';
 
-// TODO(b/585642638): Localize button title and aria-label strings via
-// I18nMixinLit once UX copy is finalized.
+// TODO(b/585642638): Localize button title, aria-label, and menu item strings
+// via I18nMixinLit once UX copy is finalized.
 export function getHtml(this: LaunchpadTaskItemElement) {
   return html`<!--_html_template_start_-->
 <div id="taskCard">
   <cr-icon-button id="completeButton" class="no-overlap"
       iron-icon="launchpad:radio-button-unchecked" title="Mark complete"
-      aria-label="Mark ${this.task.title} as complete">
+      aria-label="Mark ${this.task.title} as complete"
+      ?disabled="${this.isStatusMutationDisabled_()}"
+      @click="${this.onCompleteButtonClick_}">
   </cr-icon-button>
   <div id="taskInfo">
     <div id="title" title="${this.task.title}">${this.task.title}</div>
@@ -26,7 +28,7 @@ export function getHtml(this: LaunchpadTaskItemElement) {
       <cr-button id="autoBrowseButton" class="tonal-button"
           title="Complete this task agentically"
           aria-label="Complete ${this.task.title} agentically"
-          ?disabled="${this.disableRunTask || this.isInvokingTask_}"
+          ?disabled="${this.isRefreshing || this.isInvokingTask_}"
           @click="${this.onAgentActuationClick_}">
         <cr-icon icon="launchpad:cursor-spark" aria-hidden="true"></cr-icon>
       </cr-button>
@@ -39,8 +41,18 @@ export function getHtml(this: LaunchpadTaskItemElement) {
     </cr-button>
   </div>
   <cr-icon-button id="moreActionsButton" class="icon-more-vert no-overlap"
-      title="More actions" aria-label="More actions for ${this.task.title}">
+      title="More actions" aria-label="More actions for ${this.task.title}"
+      aria-haspopup="menu" aria-expanded="${this.isMenuOpen_}"
+      ?disabled="${this.isStatusMutationDisabled_()}"
+      @click="${this.onMoreActionsButtonClick_}">
   </cr-icon-button>
 </div>
+<cr-action-menu id="menu" @close="${this.onMenuClose_}">
+  <button id="dismissButton" class="dropdown-item"
+      ?disabled="${this.isStatusMutationDisabled_()}"
+      @click="${this.onDismissButtonClick_}">
+    Dismiss to-do
+  </button>
+</cr-action-menu>
 <!--_html_template_end_-->`;
 }

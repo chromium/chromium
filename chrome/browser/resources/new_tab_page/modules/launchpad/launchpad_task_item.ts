@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import './icons.html.js';
 
+import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
@@ -73,6 +75,8 @@ export interface LaunchpadTaskItemElement {
     completeButton: CrIconButtonElement,
     ctaButton: CrButtonElement,
     description: HTMLElement,
+    dismissButton: HTMLButtonElement,
+    menu: CrActionMenuElement,
     moreActionsButton: CrIconButtonElement,
     taskActions: HTMLElement,
     taskCard: HTMLElement,
@@ -98,17 +102,20 @@ export class LaunchpadTaskItemElement extends CrLitElement {
 
   static override get properties() {
     return {
-      disableRunTask: {type: Boolean},
+      isRefreshing: {type: Boolean},
       task: {type: Object},
       browserTaskPrompt_: {type: String},
       isInvokingTask_: {type: Boolean},
+      isMenuOpen_: {type: Boolean},
       isOpeningTabs_: {type: Boolean},
+      isUpdatingStatus_: {type: Boolean},
       openTabAction_: {type: Object},
     };
   }
 
-  // Disables agent actuation while the parent widget is refreshing tasks.
-  accessor disableRunTask: boolean = false;
+  // Disables agent actuation and status mutations while the parent widget is
+  // refreshing tasks.
+  accessor isRefreshing: boolean = false;
   accessor task: LaunchpadTask = {
     id: '',
     title: '',
@@ -121,20 +128,106 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   };
   protected accessor browserTaskPrompt_: string = '';
   protected accessor isInvokingTask_: boolean = false;
+  protected accessor isMenuOpen_: boolean = false;
   protected accessor isOpeningTabs_: boolean = false;
   protected accessor openTabAction_: OpenTabAction|null = null;
+  private accessor isUpdatingStatus_: boolean = false;
+  private statusUpdateEpoch_: number = 0;
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.statusUpdateEpoch_++;
+    this.isUpdatingStatus_ = false;
+    this.isMenuOpen_ = false;
+    if (this.hasUpdated && this.$.menu.open) {
+      this.$.menu.close();
+    }
+  }
 
   // Recomputes derived action button state before rendering whenever `task`
-  // changes, avoiding an extra update cycle.
+  // changes, avoiding an extra update cycle. Also invalidates any in-flight
+  // status mutation if `task` is reassigned to a different task ID.
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
+    let taskIdChanged = false;
     if (changedProperties.has('task')) {
+      const previousTask = changedProperties.get('task');
+      taskIdChanged = Boolean(previousTask && previousTask.id !== this.task.id);
+      if (taskIdChanged) {
+        this.statusUpdateEpoch_++;
+        this.isUpdatingStatus_ = false;
+      }
       this.updateActions_();
+    }
+    if (this.isStatusMutationDisabled_() || taskIdChanged) {
+      this.isMenuOpen_ = false;
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (!this.isMenuOpen_ && this.$.menu.open) {
+      this.$.menu.close();
     }
   }
 
   protected hasTaskActions_(): boolean {
     return Boolean(this.browserTaskPrompt_ || this.openTabAction_);
+  }
+
+  protected isStatusMutationDisabled_(): boolean {
+    return this.isRefreshing || this.isUpdatingStatus_;
+  }
+
+  protected async onCompleteButtonClick_(e: Event) {
+    e.stopPropagation();
+    await this.updateTaskStatus_(TaskStatus.kCompleted);
+  }
+
+  protected onMoreActionsButtonClick_(e: Event) {
+    e.stopPropagation();
+    if (this.isStatusMutationDisabled_()) {
+      return;
+    }
+    this.$.menu.showAt(e.currentTarget as HTMLElement);
+    this.isMenuOpen_ = true;
+  }
+
+  protected onMenuClose_() {
+    this.isMenuOpen_ = this.$.menu.open;
+  }
+
+  protected async onDismissButtonClick_(e: Event) {
+    e.stopPropagation();
+    this.isMenuOpen_ = false;
+    this.$.menu.close();
+    await this.updateTaskStatus_(TaskStatus.kDismissed);
+  }
+
+  // Updates this task's status via `LaunchpadPageHandler.updateTaskStatus()`
+  // and reports NTP usage. Disables status controls while the IPC is in flight
+  // to prevent duplicate mutations from rapid clicks.
+  private async updateTaskStatus_(status: TaskStatus) {
+    if (!this.isConnected || !this.task.id ||
+        this.isStatusMutationDisabled_()) {
+      return;
+    }
+    const epoch = ++this.statusUpdateEpoch_;
+    this.fire('usage');
+    this.isUpdatingStatus_ = true;
+    try {
+      // TODO(b/585642152): Surface status update failures (`!success` or
+      // rejected IPC) via an error banner or toast once UX specifies the error
+      // handling.
+      await launchpadProxyFactory.getInstance().handler.updateTaskStatus(
+          this.task.id, status);
+    } catch {
+      // Swallow rejected IPC so controls re-enable cleanly; see TODO above.
+    } finally {
+      if (epoch === this.statusUpdateEpoch_) {
+        this.isUpdatingStatus_ = false;
+      }
+    }
   }
 
   // Opens the CTA target as a single tab or tab group and reports NTP usage.
@@ -169,7 +262,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // duplicate invocations from rapid double-clicks.
   protected async onAgentActuationClick_(e: Event) {
     e.stopPropagation();
-    if (!canActOnWeb() || !this.browserTaskPrompt_ || this.disableRunTask ||
+    if (!canActOnWeb() || !this.browserTaskPrompt_ || this.isRefreshing ||
         this.isInvokingTask_) {
       return;
     }

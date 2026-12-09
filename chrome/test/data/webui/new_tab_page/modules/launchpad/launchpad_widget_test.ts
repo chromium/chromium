@@ -124,6 +124,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     handler.setResultFor(
         'openUrlsInTabGroup', Promise.resolve({success: true}));
     handler.setResultFor('runTask', Promise.resolve({success: true}));
+    handler.setResultFor('updateTaskStatus', Promise.resolve({success: true}));
     const {instance, remote} = launchpadProxyFactory.createForTest(handler);
     callbackRemote = remote;
     launchpadProxyFactory.setInstance(instance);
@@ -1951,7 +1952,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         item.shadowRoot.querySelector<CrButtonElement>('#autoBrowseButton')!;
     assertFalse(autoBrowseButton.disabled);
 
-    // Disabled while parent widget is refreshing (disableRunTask=true).
+    // Disabled while parent widget is refreshing (isRefreshing=true).
     await pushMetadata({isGenerating: true});
     assertTrue(autoBrowseButton.disabled);
     autoBrowseButton.click();
@@ -2084,6 +2085,362 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         `More actions for ${title}`,
         item.$.moreActionsButton.getAttribute('aria-label'));
   });
+
+  test(
+      'completes and dismisses tasks via updateTaskStatus and updates list',
+      async () => {
+        const task1 = createTask({id: 'task-1', title: 'Task 1', score: 0.9});
+        const task2 = createTask({id: 'task-2', title: 'Task 2', score: 0.8});
+        const task3 = createTask({id: 'task-3', title: 'Task 3', score: 0.7});
+        const task4 = createTask({id: 'task-4', title: 'Task 4', score: 0.6});
+        const tasks: LaunchpadTask[] = [task1, task2, task3, task4];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+
+        assertEquals(
+            'You have 4 to-dos to catch up on',
+            normalizeText(module.$.greeting));
+        let items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item'));
+        assertDeepEquals(
+            ['Task 1', 'Task 2', 'Task 3'],
+            items.map(el => el.$.title.textContent.trim()));
+
+        // Clicking completeButton fires usage and calls updateTaskStatus.
+        const completeUsageFired = eventToPromise('usage', module);
+        items[0]!.$.completeButton.click();
+        await completeUsageFired;
+        assertDeepEquals(
+            ['task-1', LaunchpadTaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+
+        const afterCompleteTasks: LaunchpadTask[] = [
+          {...task1, status: LaunchpadTaskStatus.kCompleted},
+          task2,
+          task3,
+          task4,
+        ];
+        await pushTasks(afterCompleteTasks);
+
+        assertEquals(
+            'You have 3 to-dos to catch up on',
+            normalizeText(module.$.greeting));
+        items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item'));
+        assertDeepEquals(
+            ['Task 2', 'Task 3', 'Task 4'],
+            items.map(el => el.$.title.textContent.trim()));
+
+        // Opening moreActionsButton menu and clicking dismissButton closes the
+        // menu, fires usage, and calls updateTaskStatus with kDismissed.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        const task2Item = items[0]!;
+        assertEquals(
+            'menu',
+            task2Item.$.moreActionsButton.getAttribute('aria-haspopup'));
+        assertEquals(
+            'false',
+            task2Item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertFalse(task2Item.$.menu.open);
+        task2Item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(task2Item.$.menu.open);
+        assertEquals(
+            'true',
+            task2Item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertEquals(
+            'Dismiss to-do', task2Item.$.dismissButton.textContent.trim());
+
+        const dismissUsageFired = eventToPromise('usage', module);
+        task2Item.$.dismissButton.click();
+        await dismissUsageFired;
+        assertDeepEquals(
+            ['task-2', LaunchpadTaskStatus.kDismissed],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertFalse(task2Item.$.menu.open);
+        assertEquals(
+            'false',
+            task2Item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        // Removing all remaining active tasks transitions to empty state.
+        const allResolvedTasks: LaunchpadTask[] = [
+          {...task1, status: LaunchpadTaskStatus.kCompleted},
+          {...task2, status: LaunchpadTaskStatus.kDismissed},
+          {...task3, status: LaunchpadTaskStatus.kCompleted},
+          {...task4, status: LaunchpadTaskStatus.kDismissed},
+        ];
+        await pushTasks(allResolvedTasks);
+
+        assertEquals('You’re all caught up', normalizeText(module.$.greeting));
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.taskList));
+      });
+
+  test(
+      'disables status controls while updateTaskStatus is in flight',
+      async () => {
+        loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+        const tasks: LaunchpadTask[] = [
+          createTask({
+            id: 'task-inflight',
+            title: 'Inflight Task',
+            actions: [createBrowserTaskAction(
+                'https://example.com/act', 'Act on page', 'Open')],
+          }),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+
+        const item = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+        const autoBrowseButton = item.shadowRoot.querySelector<CrButtonElement>(
+            '#autoBrowseButton')!;
+
+        const resolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', resolver.promise);
+
+        item.$.completeButton.click();
+        // Rapid clicks before Lit flushes `disabled` exercise the synchronous
+        // `isUpdatingStatus_` guards and must not open the menu or issue RPCs.
+        item.$.completeButton.click();
+        item.$.moreActionsButton.click();
+        item.$.dismissButton.click();
+        await microtasksFinished();
+
+        assertFalse(item.$.menu.open);
+        assertEquals(
+            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertEquals(1, handler.getCallCount('updateTaskStatus'));
+        assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.moreActionsButton.disabled);
+        assertTrue(item.$.dismissButton.disabled);
+        assertFalse(item.$.ctaButton.disabled);
+        assertFalse(autoBrowseButton.disabled);
+
+        resolver.resolve({success: false});
+        await microtasksFinished();
+
+        assertFalse(item.$.completeButton.disabled);
+        assertFalse(item.$.moreActionsButton.disabled);
+        assertFalse(item.$.dismissButton.disabled);
+
+        // Programmatic complete click while the menu is open closes the menu
+        // and updates aria-expanded; rejected RPC also re-enables controls.
+        item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+        assertEquals(
+            'true', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        const rejectResolver = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', rejectResolver.promise);
+        item.$.completeButton.click();
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertEquals(
+            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertTrue(item.$.completeButton.disabled);
+
+        rejectResolver.reject(new Error('rpc error'));
+        await microtasksFinished();
+        assertFalse(item.$.completeButton.disabled);
+        assertFalse(item.$.moreActionsButton.disabled);
+        assertFalse(item.$.dismissButton.disabled);
+      });
+
+  test(
+      'disables status controls while refreshing and guards empty task id',
+      async () => {
+        const tasks: LaunchpadTask[] = [
+          createTask({id: 'task-guarded', title: 'Guarded Task'}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+
+        const item = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+
+        // Closing the menu directly (e.g. Escape / backdrop) syncs
+        // aria-expanded via the menu's `close` event.
+        item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+        assertEquals(
+            'true', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        const menuClosed = eventToPromise('close', item.$.menu);
+        item.$.menu.close();
+        await menuClosed;
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertEquals(
+            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        // Reopening before the queued `close` event fires keeps the menu open
+        // and `aria-expanded` synced with `menu.open`; starting an in-place
+        // refresh then closes the menu and disables controls.
+        item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+        const staleMenuClosed = eventToPromise('close', item.$.menu);
+        item.$.menu.close();
+        item.$.moreActionsButton.click();
+        await staleMenuClosed;
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+        assertEquals(
+            'true', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        await pushMetadata({isGenerating: true});
+        assertFalse(item.$.menu.open);
+        assertEquals(
+            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
+        assertTrue(item.$.completeButton.disabled);
+        assertTrue(item.$.moreActionsButton.disabled);
+        assertTrue(item.$.dismissButton.disabled);
+
+        item.$.completeButton.click();
+        item.$.moreActionsButton.click();
+        item.$.dismissButton.click();
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+        await pushMetadata({isGenerating: false});
+        assertFalse(item.$.completeButton.disabled);
+        assertFalse(item.$.moreActionsButton.disabled);
+        assertFalse(item.$.dismissButton.disabled);
+
+        // Setting `isRefreshing` guards handlers synchronously before Lit
+        // flushes `disabled` onto the controls.
+        item.isRefreshing = true;
+        item.$.completeButton.click();
+        item.$.moreActionsButton.click();
+        item.$.dismissButton.click();
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+        // Empty task ID skips updateTaskStatus RPC.
+        item.isRefreshing = false;
+        item.task = {...tasks[0]!, id: ''};
+        await microtasksFinished();
+        item.$.completeButton.click();
+        item.$.dismissButton.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+      });
+
+  test(
+      'closes menu and guards in-flight status updates on disconnect or ' +
+          'task reassignment',
+      async () => {
+        const task1 = createTask({id: 'task-1', title: 'Task 1', score: 0.9});
+        const task2 = createTask({id: 'task-2', title: 'Task 2', score: 0.8});
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [task1, task2],
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+
+        // Removing a task via backend push while its menu is open closes the
+        // menu on disconnect.
+        const initialItems =
+            Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+                'ntp-launchpad-task-item'));
+        const removedItem = initialItems[0]!;
+        removedItem.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(removedItem.$.menu.open);
+
+        await pushTasks([task2]);
+        assertFalse(removedItem.isConnected);
+        assertFalse(removedItem.$.menu.open);
+
+        // Reassigning `task` to a different ID closes any open menu and
+        // invalidates any in-flight update so its completion cannot clear a
+        // newer update's lock.
+        const item = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+        item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+        assertEquals(
+            'true', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        item.task = createTask({id: 'task-3', title: 'Task 3'});
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertEquals(
+            'false', item.$.moreActionsButton.getAttribute('aria-expanded'));
+
+        const staleTaskResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', staleTaskResolver.promise);
+        item.$.completeButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        item.task = createTask({id: 'task-4', title: 'Task 4'});
+        await microtasksFinished();
+        assertFalse(item.$.completeButton.disabled);
+
+        const freshTaskResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', freshTaskResolver.promise);
+        item.$.completeButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        staleTaskResolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        freshTaskResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(item.$.completeButton.disabled);
+
+        // Disconnecting and reconnecting resets the lock and ignores stale
+        // completions from before disconnect.
+        const disconnectResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', disconnectResolver.promise);
+        item.$.completeButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        const parent = item.parentElement!;
+        const nextSibling = item.nextSibling;
+        parent.removeChild(item);
+        parent.insertBefore(item, nextSibling);
+        await microtasksFinished();
+        assertFalse(item.$.completeButton.disabled);
+
+        const reconnectedResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', reconnectedResolver.promise);
+        item.$.completeButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        disconnectResolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(item.$.completeButton.disabled);
+
+        reconnectedResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(item.$.completeButton.disabled);
+      });
 
   test(
       'adapts task card layout and reading flow across responsive widths',

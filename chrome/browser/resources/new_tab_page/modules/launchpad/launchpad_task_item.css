@@ -126,6 +126,10 @@ cr-icon-button {
   --cr-icon-button-size: 28px;
 }
 
+#menu {
+  --cr-menu-shadow: var(--ntp-menu-shadow);
+}
+
 /* 2-column widget widths (460px–727px widget / 444px–711px card): keep
  * horizontal row layout while capping CTA width to preserve title/description
  * space. Wide NTP modules (728px widget / 712px card) keep the 180px cap. */
