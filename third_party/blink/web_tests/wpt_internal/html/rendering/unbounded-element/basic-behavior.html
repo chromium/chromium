@@ -136,8 +136,10 @@ promise_test(async t => {
   assert_approx_equals(rect.top, 80, 1, 'Does not flip block against escaped iframe');
   await popup.hideUnboundedElement();
 
-  // Also verify explicit named anchor(--btn ...) without a default anchor or
-  // position-area evaluates position-try-fallbacks against escaped bounds.
+  // Explicit named anchor(--btn ...) without a default anchor (`position-anchor:
+  // none`) does not use the expanded unbounded containing block, so it flips
+  // against the 100x100 local iframe viewport (matching CSS Anchor Positioning's
+  // scrollable containing block gating on a resolvable default anchor).
   await test_driver.bless('show named-anchor iframe unbounded');
   popup.style.positionAnchor = 'none';
   popup.style.left = 'anchor(--btn left)';
@@ -145,12 +147,33 @@ promise_test(async t => {
   await popup.showUnboundedElement();
   const namedRect = popup.getBoundingClientRect();
   assert_approx_equals(
-      namedRect.left, 60, 1,
-      'Named anchor without position-anchor does not flip inline against escaped iframe');
+      namedRect.left, 20, 1,
+      'Named anchor without default anchor flips inline against local iframe');
   assert_approx_equals(
-      namedRect.top, 80, 1,
-      'Named anchor without position-anchor does not flip block against escaped iframe');
+      namedRect.top, 10, 1,
+      'Named anchor without default anchor flips block against local iframe');
   await popup.hideUnboundedElement();
+
+  // Non-anchored `position: fixed` unbounded elements resolve viewport-relative
+  // insets against the local iframe viewport rather than the outer viewport,
+  // even when `position-try-fallbacks` is set. Use a fresh element so prior
+  // fallback hysteresis on `#popup` does not carry over.
+  const nonAnchored = childDoc.createElement('div');
+  nonAnchored.unbounded = true;
+  nonAnchored.style.cssText =
+      'position: fixed; left: 0px; top: 0px; width: 70px; height: 50px; ' +
+      'position-try-fallbacks: flip-block;';
+  childDoc.body.appendChild(nonAnchored);
+  await test_driver.bless('show non-anchored iframe unbounded');
+  await nonAnchored.showUnboundedElement();
+  const nonAnchoredRect = nonAnchored.getBoundingClientRect();
+  assert_approx_equals(
+      nonAnchoredRect.left, 0, 1,
+      'Non-anchored fixed unbounded element resolves left against local viewport');
+  assert_approx_equals(
+      nonAnchoredRect.top, 0, 1,
+      'Non-anchored fixed unbounded element resolves top against local viewport');
+  await nonAnchored.hideUnboundedElement();
 }, 'Verify active unbounded element evaluates position-try-fallbacks against escaped bounds rather than local iframe viewport.');
 
 promise_test(async t => {

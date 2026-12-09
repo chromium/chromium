@@ -970,7 +970,13 @@ OutOfFlowLayoutPart::GetUnboundedViewportContainingBlockInfo(
   }
   const WritingModeConverter converter(
       info.writing_direction, container_builder_.SizeForAnchorQueries());
-  info.rect = converter.ToLogical(PhysicalRect(*constraining_bounds));
+  // Keep `info.rect` as the local frame viewport (`(0, 0)` origin in viewport
+  // space) so non-anchored insets like `left: 0; top: 0` resolve against the
+  // local viewport. Placing `constraining_bounds` in `scroll_rect` lets
+  // `TryCalculateOffset` and `AdjustedContainingBlockRect` switch to the
+  // unbounded constraining bounds only when a default anchor actually resolves
+  // (matching CSS Position 4's scrollable containing block).
+  info.scroll_rect = converter.ToLogical(PhysicalRect(*constraining_bounds));
   info.scroll_limit_rect = std::nullopt;
   return info;
 }
