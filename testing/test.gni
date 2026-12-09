@@ -265,6 +265,12 @@ template("mixed_test") {
                      "/" + _fuzzer_binary_name),
                  "--output",
                  rebase_path(_output_name),
+
+                 # Long fuzzer names exceed `MAX_PATH` (260) on Windows
+                 # `CreateProcess`. Check on every platform so that local
+                 # builds catch it too.
+                 "--target_name",
+                 _fuzztest_target_name,
                  "--fuzztests",
                ] + invoker.fuzztests
       }
@@ -273,8 +279,11 @@ template("mixed_test") {
     # Make a wrapper executable for each individual fuzz test
     if (use_fuzztest_wrapper) {
       foreach(fuzztest_unit, invoker.fuzztests) {
+        # LINT.IfChange(FuzzTestWrapperName)
         _fuzzer_name = target_name + "_" +
                        string_replace(fuzztest_unit, ".", "_") + "_fuzzer"
+
+        # LINT.ThenChange(//testing/libfuzzer/confirm_fuzztests.py:FuzzTestWrapperName)
 
         # We generate an actual executable because currently our fuzz
         # builder recipes use `gn refs --type=executable` to find things

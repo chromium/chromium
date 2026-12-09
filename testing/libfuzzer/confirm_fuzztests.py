@@ -25,6 +25,57 @@ sys.path.append(
 )
 import action_helpers
 
+# On Windows, `CreateProcess` has a `MAX_PATH` (260) character limit on
+# executable paths. Because fuzz targets executables are named
+# (`<target>_<Suite>_<Test>_fuzzer.exe`), long names can push past the limit and
+# cause the fuzzer to not be launched, like on ClusterFuzz.
+_MAX_FUZZTEST_WRAPPER_NAME_LENGTH = 100
+
+# Existing fuzzers that are already over the limit.
+# TODO(crbug.com/584792954): Shorten these fuzzer names and remove this list.
+_GRANDFATHERED_LONG_FUZZTEST_WRAPPER_NAMES = {
+  'components_unittests_LocalDomainsStorageMigrationFuzzTest_'
+  'MigrationAndMutationsMatchLegacyAdapter_fuzzer',
+  'language_detection_util_fuzztest_LanguageDetectionUtilFuzzTest_'
+  'DeterminePageLanguageDoesNotCrash_fuzzer',
+  'net_unittests_QuicInlinedStringViewFuzzTest_'
+  'NonEmptyStringHasDifferentDataPointerWhenInlined16_fuzzer',
+  'net_unittests_QuicInlinedStringViewFuzzTest_'
+  'NonEmptyStringHasDifferentDataPointerWhenInlined24_fuzzer',
+  'net_unittests_QuicInlinedStringViewFuzzTest_'
+  'NonEmptyStringHasDifferentDataPointerWhenInlined254_fuzzer',
+  'webnn_ort_epcontext_model_validator_fuzzer_EpcontextModelValidatorFuzzTest_'
+  'ValidateNeverCrashes_fuzzer',
+}
+
+
+def _WrapperName(target_name, fuzztest):
+  """Returns the wrapper name generated for `fuzztest` by //testing/test.gni."""
+  # LINT.IfChange(FuzzTestWrapperName)
+  return f'{target_name}_{fuzztest.replace(".", "_")}_fuzzer'
+  # LINT.ThenChange(//testing/test.gni:FuzzTestWrapperName)
+
+
+def _CheckWrapperNameLengths(target_name, fuzztests):
+  """Exits with an error if any generated wrapper name is too long."""
+  too_long = []
+  for fuzztest in fuzztests:
+    name = _WrapperName(target_name, fuzztest)
+    if len(name) <= _MAX_FUZZTEST_WRAPPER_NAME_LENGTH:
+      continue
+    if name in _GRANDFATHERED_LONG_FUZZTEST_WRAPPER_NAMES:
+      continue
+    too_long.append(name)
+  too_long.sort()
+  if too_long:
+    print(
+      'FuzzTest fuzzer names must be at most '
+      f'{_MAX_FUZZTEST_WRAPPER_NAME_LENGTH} characters due to limits on '
+      'Windows. Shorten the test target, test suite or test name for:\n'
+      + '\n'.join(f'  {name} ({len(name)})' for name in too_long)
+    )
+    sys.exit(1)
+
 
 def CreateArgumentParser():
   """Creates an argparse.ArgumentParser instance."""
@@ -37,6 +88,11 @@ def CreateArgumentParser():
     help='Path to the output file (which will be intentionally blank).',
   )
   parser.add_argument(
+    '--target_name',
+    help='GN target name of the test, which prefixes the generated wrapper '
+    'names.',
+  )
+  parser.add_argument(
     '--fuzztests', nargs='+', help='List of fuzztests we expect to find.'
   )
   return parser
@@ -47,6 +103,7 @@ def main():
   args = parser.parse_args()
 
   expected_tests = set(args.fuzztests)
+  _CheckWrapperNameLengths(args.target_name, args.fuzztests)
 
   env = os.environ
   env['ASAN_OPTIONS'] = 'detect_odr_violation=0'
