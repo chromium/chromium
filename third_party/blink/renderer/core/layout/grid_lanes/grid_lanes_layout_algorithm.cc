@@ -565,14 +565,12 @@ const LayoutResult* GridLanesLayoutAlgorithm::Layout() {
       gap_geometry_state.stacking_gap =
           StackingAxisGap(style, grid_lanes_available_size_);
     }
-    const bool has_main_gap_decorations =
-        gap_accumulator && gap_accumulator->HasMainGaps();
 
     if (!grid_items->IsEmpty()) {
       GridLanesRunningPositions running_positions(
           track_collection, style,
           ResolveFitToleranceForGridLanes(style, grid_lanes_available_size_),
-          grid_items->HasStackingAxisAlignment(), has_main_gap_decorations);
+          grid_items->HasStackingAxisAlignment());
 
       const bool has_visual_reading_flow =
           style.ReadingFlow() == EReadingFlow::kGridLanesTrack ||
@@ -595,11 +593,6 @@ const LayoutResult* GridLanesLayoutAlgorithm::Layout() {
           grid_layout_subtree, *layout_data, running_positions,
           &total_intrinsic_block_size, SizingConstraint::kLayout,
           out_grid_lanes, gap_accumulator ? &gap_geometry_state : nullptr);
-
-      if (has_main_gap_decorations) {
-        gap_accumulator->CaptureEmptyOpenings(running_positions,
-                                              gap_geometry_state);
-      }
     }
 
     // TODO(layout-dev): This isn't great but matches legacy. Ideally this
@@ -1429,15 +1422,15 @@ void GridLanesLayoutAlgorithm::PlaceGridLanesItems(
                                 content_alignment_translation, is_fill_reverse);
   }
 
-  // Placement is complete, so finalize the track openings used by stacking-axis
-  // alignment and gap decorations.
-  if (running_positions.IsTrackingAlignmentCandidates()) {
+  // Placement is complete, so finalize track openings and apply stacking-axis
+  // alignment.
+  if (running_positions.IsStackingAxisAlignmentSet()) {
     running_positions.FinalizeTrackOpenings(effective_stacking_axis_size,
                                             stacking_axis_gap);
+    ApplyStackingAxisAlignment(
+        running_positions, out_grid_lanes,
+        is_fragmentation_collection ? nullptr : &placed_items);
   }
-  ApplyStackingAxisAlignment(
-      running_positions, out_grid_lanes,
-      is_fragmentation_collection ? nullptr : &placed_items);
 
   if (!is_fragmentation_collection) {
     for (const GridLanesPlacedItem& placed_item : placed_items) {
@@ -2267,9 +2260,7 @@ void GridLanesLayoutAlgorithm::ApplyStackingAxisAlignment(
     GridLanesRunningPositions& running_positions,
     GridLanesDataVector* grid_lanes,
     HeapVector<GridLanesPlacedItem>* placed_items) {
-  if (!running_positions.IsStackingAxisAlignmentSet()) {
-    return;
-  }
+  CHECK(running_positions.IsStackingAxisAlignmentSet());
 
   const auto& style = Style();
   const auto grid_axis_direction = style.GridLanesTrackSizingDirection();
@@ -2870,18 +2861,18 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
               block_alignment, grid_lanes_item.IsOverflowSafe(kForRows)));
     }
 
+    const LayoutUnit forward_stacking_end =
+        start_offset_in_stacking_axis + fragment_stacking_axis_contribution;
+
     // If the item was not placed in an earlier track opening, update
     // `running_positions` of the tracks that the items spans to include the
     // size of the item, the size of the opening in the stacking axis, and the
     // margin.
     if (!item_moved_to_earlier_opening) {
-      auto new_running_position =
-          start_offset_in_stacking_axis + fragment_stacking_axis_contribution;
-
       // Input the maximum running position of the tracks our items span, so
       // that any new openings that may form can be tracked.
       running_positions.UpdateRunningPositionsForSpan(
-          grid_lanes_item, new_running_position, stacking_size,
+          grid_lanes_item, forward_stacking_end, stacking_size,
           /*max_running_position_for_span=*/start_offset_in_stacking_axis,
           item_index, child_layout_subtree, out_grid_lanes);
 
@@ -2968,10 +2959,11 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
                     result->HasDescendantThatDependsOnPercentageBlockSize()),
                 margins.block_start, margins.block_end);
 
-        // Store the item start in forward order. The gap accumulator applies
-        // fill-reverse and content alignment later.
+        // Store the item's placement bounds in forward order. The gap
+        // accumulator applies fill-reverse and content alignment later.
         grid_lanes_placement_data->forward_stacking_start =
             start_offset_in_stacking_axis;
+        grid_lanes_placement_data->forward_stacking_end = forward_stacking_end;
         grid_lanes_placement_data->stacking_axis_length = stacking_size;
 
         if (is_fragmentation_collection) {

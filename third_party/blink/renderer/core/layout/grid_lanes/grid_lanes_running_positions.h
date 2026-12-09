@@ -36,8 +36,7 @@ class CORE_EXPORT GridLanesRunningPositions {
   GridLanesRunningPositions(const GridLayoutTrackCollection& track_collection,
                             const ComputedStyle& style,
                             LayoutUnit tie_threshold,
-                            bool is_stacking_axis_alignment_set = false,
-                            bool has_main_gap_decorations = false)
+                            bool is_stacking_axis_alignment_set = false)
       : track_collection_openings_(
             /*size=*/track_collection.EndLineOfImplicitGrid(),
             HeapVector<TrackOpening>(
@@ -51,8 +50,7 @@ class CORE_EXPORT GridLanesRunningPositions {
         grid_axis_direction_(style.GridLanesTrackSizingDirection()),
         is_dense_packing_(style.IsGridLanesPackDense()),
         is_reverse_track_direction_(style.IsReverseGridLanesTrackDirection()),
-        is_stacking_axis_alignment_set_(is_stacking_axis_alignment_set),
-        has_main_gap_decorations_(has_main_gap_decorations) {
+        is_stacking_axis_alignment_set_(is_stacking_axis_alignment_set) {
     // To avoid placing items in collapsed tracks, set such tracks to the max
     // size.
     for (wtf_size_t index : track_collection.CollapsedTrackIndexes()) {
@@ -76,9 +74,8 @@ class CORE_EXPORT GridLanesRunningPositions {
   // item is placed across. The new running position accounts for the gap
   // between items if the user has specified one.
   //
-  // If stacking axis alignment or gap decoration tracking is enabled,
-  // `grid_lanes_item` will be set as the item above the last unbounded opening
-  // in the track.
+  // If stacking axis alignment is enabled, `grid_lanes_item` will be set as
+  // the item above the last unbounded opening in the track.
   //
   // `max_running_position_for_span` is the current maximum running position of
   // the tracks the item spans. This does not include the size of the item that
@@ -231,12 +228,6 @@ class CORE_EXPORT GridLanesRunningPositions {
     return is_stacking_axis_alignment_set_;
   }
 
-  // Whether alignment candidates and their alignment spaces are recorded. Gap
-  // decorations use them to find empty openings, even when no item aligns.
-  bool IsTrackingAlignmentCandidates() const {
-    return is_stacking_axis_alignment_set_ || has_main_gap_decorations_;
-  }
-
   // Clamp the end position of the last (unbounded) `TrackOpening` in each
   // track to the actual stacking axis size, and subtract the trailing gap
   // from the start position in the last opening of each track, since we account
@@ -245,11 +236,6 @@ class CORE_EXPORT GridLanesRunningPositions {
   // space of the item above it.
   void FinalizeTrackOpenings(LayoutUnit stacking_axis_size,
                              LayoutUnit stacking_axis_gap);
-
-  const HeapVector<TrackOpening>& GetTrackOpenings(
-      wtf_size_t track_index) const {
-    return track_collection_openings_[track_index];
-  }
 
   // Iterates over track openings one at a time, returning an item if it's the
   // last item above a track opening or if it's the last item in its track, and
@@ -288,20 +274,8 @@ class CORE_EXPORT GridLanesRunningPositions {
   friend class GridLanesLayoutAlgorithmTest;
 
   bool IsTrackingOpenings() const {
-    return is_dense_packing_ || IsTrackingAlignmentCandidates();
+    return is_dense_packing_ || is_stacking_axis_alignment_set_;
   }
-
-  // Records `item` as the item directly above `opening`. If stacking-axis
-  // alignment is set, the full alignment candidate is built. Otherwise, only
-  // the item and its alignment space are stored, which is all gap decorations
-  // need.
-  void SetItemAboveOpening(TrackOpening& opening,
-                           GridItemData& item,
-                           AlignmentSpace* alignment_space,
-                           LayoutUnit original_stacking_size,
-                           wtf_size_t item_index,
-                           GridLayoutSubtree* layout_subtree,
-                           const ItemIndexPath* item_index_path);
 
   // This struct is used to hold a path of eligible track openings.
   // `starting_track_index` refers to the first track index in the path, and
@@ -440,16 +414,6 @@ class CORE_EXPORT GridLanesRunningPositions {
   // axis or any individual item requires alignment in the stacking
   // axis.
   bool is_stacking_axis_alignment_set_{false};
-
-  // TODO(javiercon): Look into consolidating how alignment candidates are
-  // recorded for stacking-axis alignment and gap decorations, for example by
-  // always building the full alignment candidate and marking whether it needs
-  // to be aligned after placement.
-  //
-  // True when the container paints main gap decorations. Every opening is then
-  // kept with the item above it, so gap decorations can tell which openings are
-  // empty after placement.
-  bool has_main_gap_decorations_{false};
 };
 
 }  // namespace blink

@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GRID_LANES_TRACK_OPENING_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GRID_LANES_TRACK_OPENING_H_
 
+#include <algorithm>
+
+#include "base/check_op.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/geometry/layout_unit.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -32,6 +35,41 @@ struct TrackOpeningCoordinates {
   LayoutUnit end_position;
 };
 
+// Returns the finalized trailing opening for a lane whose last item ended at
+// `running_position` (which includes the trailing `stacking_gap`). Both
+// `GridLanesRunningPositions::FinalizeTrackOpenings` and
+// `GridLanesGapAccumulator` use this so trailing opening sizes and overflow
+// behavior stay in sync.
+inline TrackOpeningCoordinates TrailingTrackOpeningCoordinates(
+    LayoutUnit running_position,
+    LayoutUnit stacking_axis_size,
+    LayoutUnit stacking_gap) {
+  return {running_position - stacking_gap, stacking_axis_size};
+}
+
+// Tracks the smallest opening directly below an item across the lanes it spans.
+// Unset until at least one opening is accommodated.
+class ItemAlignmentSpace {
+  DISALLOW_NEW();
+
+ public:
+  // Updates the available alignment space with an opening directly below the
+  // item, keeping the smallest size.
+  void Accommodate(LayoutUnit opening_size) {
+    space_ = std::min(space_, opening_size);
+  }
+
+  LayoutUnit Value() const {
+    CHECK_NE(space_, LayoutUnit::Max());
+    return space_;
+  }
+
+  bool HasSpace() const { return Value() > LayoutUnit(); }
+
+ private:
+  LayoutUnit space_ = LayoutUnit::Max();
+};
+
 // Available alignment space of one item. It is shared by the item's alignment
 // candidates in all of the lanes that the item spans, and is updated while the
 // track openings change. It is the smallest opening directly below the item
@@ -39,21 +77,17 @@ struct TrackOpeningCoordinates {
 // below the item.
 class AlignmentSpace final : public GarbageCollected<AlignmentSpace> {
  public:
-  // Updates the available alignment space with an opening directly below the
-  // item, keeping the smallest size.
   void AccommodateNewOpeningSize(LayoutUnit opening_size) {
-    alignment_space_ = std::min(alignment_space_, opening_size);
+    space_.Accommodate(opening_size);
   }
 
-  LayoutUnit Value() const {
-    DCHECK_NE(alignment_space_, LayoutUnit::Max());
-    return alignment_space_;
-  }
+  LayoutUnit Value() const { return space_.Value(); }
+  bool HasSpace() const { return space_.HasSpace(); }
 
   void Trace(Visitor*) const {}
 
  private:
-  LayoutUnit alignment_space_ = LayoutUnit::Max();
+  ItemAlignmentSpace space_;
 };
 
 // Holds per-item data needed for stacking-axis alignment adjustment. More on
@@ -78,7 +112,7 @@ struct CORE_EXPORT AlignmentCandidate {
   }
 
   bool HasAvailableAlignmentSpace() const {
-    return AvailableAlignmentSpace() > LayoutUnit();
+    return alignment_space->HasSpace();
   }
 
   void Trace(Visitor* visitor) const;
@@ -110,14 +144,6 @@ struct CORE_EXPORT TrackOpening {
       : coordinates{start_position, end_position} {}
 
   LayoutUnit Size() const { return coordinates.Size(); }
-
-  // Returns whether this opening is empty for gap decorations. It is empty
-  // unless the item above it could align into it. Requires alignment
-  // candidates to be tracked and the track openings to be finalized.
-  bool IsEmptyForGapDecorations() const {
-    return !alignment_candidate.IsValid() ||
-           !alignment_candidate.HasAvailableAlignmentSpace();
-  }
 
   void Trace(Visitor* visitor) const;
 

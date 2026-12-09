@@ -20,7 +20,6 @@ class ComputedStyle;
 class CrossGap;
 class GapGeometry;
 class GridLanesGapGeometry;
-class GridLanesRunningPositions;
 class GridLayoutTrackCollection;
 struct GridLanesOccupancyEvent;
 struct LogicalRect;
@@ -60,15 +59,8 @@ class CORE_EXPORT GridLanesGapAccumulator {
 
   bool HasMainGaps() const;
 
-  // Stores placement openings and items with available alignment space in
-  // every non-collapsed lane.
-  // We consider an opening empty if no item is above it, or if the item above
-  // it has no available alignment space across its whole span. Otherwise the
-  // whole opening is occupied.
-  void CaptureEmptyOpenings(const GridLanesRunningPositions& running_positions,
-                            const GridLanesGapGeometryState& state);
-
-  // Builds `CrossGap` geometry from the placed-item lane graph.
+  // Builds `CrossGap` geometry and empty openings from the placed-item lane
+  // graph.
   const GapGeometry* FinalizeGapGeometry(const GridLanesDataVector& grid_lanes,
                                          const GridLanesGapGeometryState& state,
                                          LayoutUnit stacking_content_start,
@@ -76,19 +68,23 @@ class CORE_EXPORT GridLanesGapAccumulator {
                                          const BoxFragmentBuilder& builder);
 
  private:
-  // Per-lane item summary used to build artificial boundaries and spanner
-  // blocking without reading back into the lane graph.
+  // Per-lane item summary used to build empty openings, artificial boundaries,
+  // and spanner blocking without reading back into the lane graph.
   struct LaneItem {
     wtf_size_t child_index;
+    LayoutUnit forward_stacking_start;
+    // Placement end in forward stacking order (includes trailing stacking gap).
+    LayoutUnit forward_stacking_end;
     bool is_item_start;
     bool is_spanner;
-    bool has_alignment_space;
   };
   struct Lane {
     Vector<LaneItem> items;
     Vector<CrossGap> gutters;
   };
-  using AlignmentItems = HeapVector<Member<const GridItemData>>;
+  // Minimum opening size directly below each item across its spanned lanes,
+  // indexed by builder child index.
+  using ItemAlignmentSpaces = Vector<ItemAlignmentSpace>;
 
   // Final stacking-axis offset of the gutter preceding `item`.
   LayoutUnit FinalGutterCenter(const GridLanesItemData& item,
@@ -101,6 +97,21 @@ class CORE_EXPORT GridLanesGapAccumulator {
   LogicalRect FinalItemBounds(wtf_size_t child_index,
                               const BoxFragmentBuilder& builder) const;
 
+  // Computes each item's minimum available stacking-axis alignment space across
+  // its spanned lanes, matching `GridLanesRunningPositions`'s alignment rules.
+  ItemAlignmentSpaces ComputeItemAlignmentSpaces(
+      const Vector<Lane>& lanes,
+      const GridLanesGapGeometryState& state,
+      wtf_size_t item_count) const;
+
+  // Stores empty placement openings in every non-collapsed lane.
+  // We consider an opening empty if no item is above it, or if the item above
+  // it has no available alignment space across its whole span. Otherwise the
+  // whole opening is occupied.
+  void BuildEmptyOpenings(const Vector<Lane>& lanes,
+                          const ItemAlignmentSpaces& item_alignment_spaces,
+                          const GridLanesGapGeometryState& state);
+
   // Builds ordered cross gaps for final item bounds and positions one stacking
   // gap before and after spanners. Redundant spanner offsets are filtered
   // before creating cross gaps. Item-boundary types require available alignment
@@ -110,6 +121,7 @@ class CORE_EXPORT GridLanesGapAccumulator {
   Vector<CrossGap> BuildArtificialCrossGaps(
       wtf_size_t compact_track_index,
       const Vector<Lane>& lanes,
+      const ItemAlignmentSpaces& item_alignment_spaces,
       const GridLanesGapGeometryState& state,
       const BoxFragmentBuilder& builder,
       Vector<GridLanesOccupancyEvent>& occupancy,
@@ -147,15 +159,13 @@ class CORE_EXPORT GridLanesGapAccumulator {
 
   // Builds real and artificial `CrossGap`s grouped by track in ascending track
   // order, and records spanner-blocked ranges between neighboring lanes.
-  const GapGeometry* BuildCrossGaps(const Vector<Lane>& lanes,
-                                    const GridLanesGapGeometryState& state,
-                                    const BoxFragmentBuilder& builder);
+  const GapGeometry* BuildCrossGaps(
+      const Vector<Lane>& lanes,
+      const ItemAlignmentSpaces& item_alignment_spaces,
+      const GridLanesGapGeometryState& state,
+      const BoxFragmentBuilder& builder);
 
   GridLanesGapGeometry* gap_geometry_;
-
-  // Items with available alignment space, in each lane's placement-opening
-  // order. Their final bounds supply additional item-boundary cross gaps.
-  HeapVector<AlignmentItems> items_with_alignment_space_;
 
   const GridLayoutTrackCollection* tracks_ = nullptr;
 };
