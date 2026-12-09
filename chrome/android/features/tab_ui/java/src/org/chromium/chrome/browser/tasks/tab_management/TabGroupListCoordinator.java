@@ -9,9 +9,7 @@ import static org.chromium.chrome.browser.tasks.tab_management.TabGroupListPrope
 import static org.chromium.chrome.browser.tasks.tab_management.TabGroupListProperties.ON_IS_SCROLLED_CHANGED;
 
 import android.content.Context;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.annotation.IntDef;
 import androidx.core.util.Consumer;
@@ -35,7 +33,6 @@ import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider;
 import org.chromium.chrome.browser.tab_ui.TabListMode;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
-import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.messaging.MessagingBackendService;
@@ -43,14 +40,9 @@ import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
-import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 import org.chromium.ui.modaldialog.ModalDialogManager;
-import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
-import org.chromium.ui.modelutil.MVCListAdapter.ViewBuilder;
 import org.chromium.ui.modelutil.PropertyModel;
-import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
-import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -66,12 +58,10 @@ public class TabGroupListCoordinator {
         int VERSION_OUT_OF_DATE = 2;
     }
 
-    private final TabGroupListView mView;
-    private final SimpleRecyclerViewAdapter mSimpleRecyclerViewAdapter;
+    private final TabGroupListViewCoordinator mViewCoordinator;
     private final TabListFaviconProvider mTabListFaviconProvider;
 
     private final TabGroupListMediator mTabGroupListMediator;
-    private EdgeToEdgePadAdjuster mEdgeToEdgePadAdjuster;
 
     /**
      * @param context Used to load resources and views.
@@ -95,48 +85,14 @@ public class TabGroupListCoordinator {
             MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeSupplier,
             DataSharingTabManager dataSharingTabManager) {
         ModelList modelList = new ModelList();
-        mSimpleRecyclerViewAdapter =
-                new SimpleRecyclerViewAdapter(modelList) {
-                    @Override
-                    public void onViewRecycled(SimpleRecyclerViewAdapter.ViewHolder holder) {
-                        if (holder.getItemViewType() == RowType.TAB_GROUP) {
-                            TabGroupRowViewBinder.onViewRecycled((TabGroupRowView) holder.itemView);
-                        }
-                        super.onViewRecycled(holder);
-                    }
-                };
-
         PropertyModel.Builder builder = new PropertyModel.Builder(TabGroupListProperties.ALL_KEYS);
         builder.with(ON_IS_SCROLLED_CHANGED, onIsScrolledChanged);
         builder.with(ENABLE_CONTAINMENT, true);
         PropertyModel propertyModel = builder.build();
 
-        ViewBuilder<TabGroupRowView> innerBuilder = new LayoutViewBuilder<>(R.layout.tab_group_row);
-        ViewBuilder<TabGroupRowView> tabGroupRowLayoutBuilder =
-                (ViewGroup parent) -> {
-                    TabGroupRowView view = innerBuilder.buildView(parent);
-                    view.setupForContainment();
-                    return view;
-                };
-
-        mSimpleRecyclerViewAdapter.registerType(
-                RowType.TAB_GROUP, tabGroupRowLayoutBuilder, TabGroupRowViewBinder::bind);
-
-        mSimpleRecyclerViewAdapter.registerType(
-                RowType.TAB_GROUP_REMOVED,
-                new LayoutViewBuilder<MessageCardView>(R.layout.tab_grid_message_card_item),
-                MessageCardViewBinder::bind);
-        mSimpleRecyclerViewAdapter.registerType(
-                RowType.VERSION_OUT_OF_DATE,
-                new LayoutViewBuilder<MessageCardView>(R.layout.tab_grid_message_card_item),
-                MessageCardViewBinder::bind);
-
-        mView =
-                (TabGroupListView)
-                        LayoutInflater.from(context)
-                                .inflate(R.layout.tab_group_list, /* root= */ null);
-        PropertyModelChangeProcessor.create(propertyModel, mView, TabGroupListViewBinder::bind);
-        mView.setRecyclerViewAdapter(mSimpleRecyclerViewAdapter);
+        mViewCoordinator =
+                new TabGroupListViewCoordinator(
+                        context, modelList, propertyModel, edgeToEdgeSupplier);
 
         Profile profile = profileProvider.getOriginalProfile();
         mTabListFaviconProvider =
@@ -191,26 +147,17 @@ public class TabGroupListCoordinator {
                         dataSharingTabManager,
                         tabGroupRemovedMessageMediator,
                         persistentVersioningMessageMediator);
-
-        mEdgeToEdgePadAdjuster =
-                EdgeToEdgeControllerFactory.createForViewAndObserveSupplier(
-                        mView.getRecyclerView(), edgeToEdgeSupplier);
     }
 
     /** Returns the root view of this component, allowing the parent to anchor in the hierarchy. */
     public View getView() {
-        return mView;
+        return mViewCoordinator.getView();
     }
 
     /** Permanently cleans up this component. */
-    @SuppressWarnings("NullAway")
     public void destroy() {
         mTabGroupListMediator.destroy();
-        mSimpleRecyclerViewAdapter.destroy();
-        if (mEdgeToEdgePadAdjuster != null) {
-            mEdgeToEdgePadAdjuster.destroy();
-            mEdgeToEdgePadAdjuster = null;
-        }
+        mViewCoordinator.destroy();
         mTabListFaviconProvider.destroy();
     }
 }
