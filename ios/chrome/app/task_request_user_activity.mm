@@ -741,9 +741,9 @@ void OpenSpotlightURL(spotlight::Domain domain,
     return;
   }
   SceneState* sceneState = self.sceneState;
-  CHECK(sceneState);
+  CHECK(sceneState, base::NotFatalUntil::M170);
   Browser* browser = sceneState.browserProviderInterface.currentBrowser;
-  CHECK(browser);
+  CHECK(browser, base::NotFatalUntil::M170);
 
   PrefService* prefs = sceneState.profileState.profile->GetPrefs();
   _targetMode = IsIncognitoModeForced(prefs)
@@ -785,7 +785,7 @@ void OpenSpotlightURL(spotlight::Domain domain,
           }
         },
         std::move(callback), browser->AsWeakPtr()));
-    CHECK(completion);
+    CHECK(completion, base::NotFatalUntil::M170);
   }
 
   // Handle the case where no URLS needs to be opened but there is a callback.
@@ -809,8 +809,8 @@ void OpenSpotlightURL(spotlight::Domain domain,
     return;
   }
 
-  CHECK_EQ(URLs.size(), 1u);
-  CHECK(URLs.back().is_valid());
+  CHECK_EQ(URLs.size(), 1u, base::NotFatalUntil::M170);
+  CHECK(URLs.back().is_valid(), base::NotFatalUntil::M170);
 
   // User activities handled here include Siri shortcuts, which are allowed to
   // open the dino game.

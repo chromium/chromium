@@ -190,7 +190,7 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
           base::BindOnce(&ShowGoogleOneForURL, weakSceneState, googleOneURL);
     } else {
       ProfileIOS* profile = sceneState.profileState.profile;
-      CHECK(profile);
+      CHECK(profile, base::NotFatalUntil::M170);
       NSString* sourceAppID = self.URLContext.options.sourceApplication;
       if (ShouldFetchAppSwitcherParam(sourceAppID, profile->GetPrefs())) {
         // The execution completes once the tab is opened. The request is

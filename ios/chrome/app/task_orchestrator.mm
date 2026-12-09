@@ -97,7 +97,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
 
 - (instancetype)init {
   if ((self = [super init])) {
-    CHECK(IsEnableNewStartupFlowEnabled());
+    CHECK(IsEnableNewStartupFlowEnabled(), base::NotFatalUntil::M170);
   }
   return self;
 }
@@ -110,7 +110,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   }
 
   const std::string sceneKey = GetSceneIdentifier(task.scene);
-  CHECK(!sceneKey.empty());
+  CHECK(!sceneKey.empty(), base::NotFatalUntil::M170);
 
   SceneInfo& sceneInfo = _sceneInfos[sceneKey];
   sceneInfo.scene = task.scene;

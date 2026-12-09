@@ -276,7 +276,7 @@
 @implementation SceneState (TaskManagement)
 
 - (void)addPendingTask:(TaskRequest*)task {
-  CHECK(task);
+  CHECK(task, base::NotFatalUntil::M170);
   [_pendingTasks addObject:task];
 }
 

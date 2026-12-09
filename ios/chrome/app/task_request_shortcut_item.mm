@@ -161,9 +161,9 @@ bool IsValidShortcutItem(ShortcutItemType shortcut_item_type) {
   }
 
   SceneState* sceneState = self.sceneState;
-  CHECK(sceneState);
+  CHECK(sceneState, base::NotFatalUntil::M170);
   Browser* browser = sceneState.browserProviderInterface.currentBrowser;
-  CHECK(browser);
+  CHECK(browser, base::NotFatalUntil::M170);
 
   PrefService* prefService = browser->GetProfile()->GetPrefs();
 

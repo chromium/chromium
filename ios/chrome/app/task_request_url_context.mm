@@ -180,7 +180,7 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
                    targetMode:(ApplicationModeForTabOpening)targetMode
             postOpeningAction:(TabOpeningPostOpeningAction)postOpeningAction
         postOpeningCompletion:(ProceduralBlock)postOpeningCompletion {
-  CHECK(!postOpeningAction || !postOpeningCompletion)
+  CHECK(!postOpeningAction || !postOpeningCompletion, base::NotFatalUntil::M170)
       << "Can't provide both postOpeningAction and postOpeningCompletion";
 
   ApplicationModeForTabOpening resolvedMode =
@@ -196,7 +196,7 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
     completion = base::CallbackToBlock(base::BindOnce(
         &TriggerPostOpeningAction, weakTabOpener, postOpeningAction));
   }
-  CHECK(completion);
+  CHECK(completion, base::NotFatalUntil::M170);
 
   [tabOpener dismissModalsAndMaybeOpenSelectedTabInMode:resolvedMode
                                       withUrlLoadParams:urlLoadParams
@@ -210,7 +210,7 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
 
 - (void)execute {
   SceneState* sceneState = self.sceneState;
-  CHECK(sceneState);
+  CHECK(sceneState, base::NotFatalUntil::M170);
 
   if (!self.isColdStart) {
     NSSet* URLContextSet = [NSSet setWithObject:_URLContext];

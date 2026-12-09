@@ -124,7 +124,7 @@ ApplicationModeForTabOpening ApplicationModeForAppSwitcherParams(
   if (params.is_incognito) {
     // When the `applicationMode` needs changing the error associated to the
     // response must be nil.
-    CHECK(!params.error);
+    CHECK(!params.error, base::NotFatalUntil::M170);
     return ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO;
   }
   if (params.error) {

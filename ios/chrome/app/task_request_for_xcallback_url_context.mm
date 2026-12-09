@@ -423,7 +423,7 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
 - (void)transcodeAndSearchImageWithLens:(NSData*)imageData
                              sceneState:(SceneState*)sceneState
                     executionCompletion:(base::OnceClosure)executionCompletion {
-  CHECK(!_imageTranscoder);
+  CHECK(!_imageTranscoder, base::NotFatalUntil::M170);
   if (!sceneState) {
     return;
   }
