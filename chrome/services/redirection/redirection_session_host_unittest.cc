@@ -174,10 +174,11 @@ class RedirectionSessionHostTest : public ::testing::Test {
 
     writer.Write(base::span(*buffer),
                  base::BindOnce([](bool success) { EXPECT_TRUE(success); }));
-    base::test::TestFuture<void> frame_consumed;
+    base::test::TestFuture<bool> frame_consumed;
     sender->SendFrame(media::mojom::DecoderBuffer::From(*buffer),
                       frame_consumed.GetCallback());
     ASSERT_TRUE(frame_consumed.Wait());
+    EXPECT_TRUE(frame_consumed.Get());
   }
 
   std::unique_ptr<media::MojoDataPipeWriter> CreateDataPipe(

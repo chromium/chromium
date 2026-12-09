@@ -4,9 +4,13 @@
 
 #include "media/remoting/demuxer_stream_adapter.h"
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
+#include "base/containers/circular_deque.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
@@ -14,8 +18,11 @@
 #include "base/test/task_environment.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/demuxer_stream.h"
+#include "media/mojo/mojom/media_types.mojom.h"
 #include "media/remoting/fake_media_resource.h"
 #include "media/remoting/fake_remoter.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/system/data_pipe.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -96,6 +103,8 @@ class MockDemuxerStreamAdapter {
   openscreen::cast::RpcMessage* last_received_rpc() const {
     return last_received_rpc_.get();
   }
+
+  void ResetLastReceivedRpc() { last_received_rpc_.reset(); }
 
  private:
   void OnSendMessageToSink(std::vector<uint8_t> message) {
@@ -328,6 +337,472 @@ TEST_F(DemuxerStreamAdapterTest, ClosingDataPipeCausesWriteError) {
   demuxer_stream_adapter_->TakeErrors(&errors);
   ASSERT_EQ(1u, errors.size());
   EXPECT_EQ(DATA_PIPE_WRITE_ERROR, errors[0]);
+}
+
+namespace {
+
+struct RecordedFrame {
+  bool is_eos = false;
+  std::vector<uint8_t> data;
+  int64_t timestamp_ms = 0;
+  bool is_key_frame = false;
+};
+
+struct PendingSendFrame {
+  bool is_eos = false;
+  uint32_t expected_bytes = 0;
+  int64_t timestamp_ms = 0;
+  bool is_key_frame = false;
+  mojom::RemotingDataStreamSender::SendFrameCallback callback;
+};
+
+// Test stream sender that lets tests explicitly control when Mojo data pipe
+// bytes are drained and when SendFrame() callbacks are resolved.
+class ControllableRemotingDataStreamSender final
+    : public mojom::RemotingDataStreamSender {
+ public:
+  ControllableRemotingDataStreamSender(
+      mojo::PendingReceiver<mojom::RemotingDataStreamSender> stream_sender,
+      mojo::ScopedDataPipeConsumerHandle consumer_handle)
+      : receiver_(this, std::move(stream_sender)),
+        consumer_handle_(std::move(consumer_handle)) {}
+
+  ControllableRemotingDataStreamSender(
+      const ControllableRemotingDataStreamSender&) = delete;
+  ControllableRemotingDataStreamSender& operator=(
+      const ControllableRemotingDataStreamSender&) = delete;
+
+  ~ControllableRemotingDataStreamSender() override = default;
+
+  // mojom::RemotingDataStreamSender implementation.
+  void SendFrame(mojom::DecoderBufferPtr buffer,
+                 SendFrameCallback callback) override {
+    EXPECT_TRUE(pending_frames_.empty())
+        << "Multiple concurrent SendFrame() calls violate single-flight "
+           "contract";
+    PendingSendFrame pending;
+    if (buffer->is_eos()) {
+      pending.is_eos = true;
+    } else {
+      const auto& data = buffer->get_data();
+      pending.expected_bytes = data->data_size;
+      pending.timestamp_ms = data->timestamp.InMilliseconds();
+      pending.is_key_frame = data->is_key_frame;
+    }
+    pending.callback = std::move(callback);
+    pending_frames_.push_back(std::move(pending));
+  }
+
+  void CancelInFlightData() override { ++cancel_in_flight_count_; }
+
+  size_t ReadAvailableBytes() {
+    size_t total_read = 0;
+    std::array<uint8_t, 4096> scratch;
+    while (true) {
+      size_t bytes_read = 0;
+      MojoResult result = consumer_handle_->ReadData(MOJO_READ_DATA_FLAG_NONE,
+                                                     scratch, bytes_read);
+      if (result != MOJO_RESULT_OK) {
+        break;
+      }
+      current_read_bytes_.insert(current_read_bytes_.end(), scratch.begin(),
+                                 scratch.begin() + bytes_read);
+      total_read += bytes_read;
+    }
+    return total_read;
+  }
+
+  void DrainCurrentFrameAndAck(base::RepeatingClosure run_pending_tasks,
+                               bool enqueued = true) {
+    ASSERT_FALSE(pending_frames_.empty());
+    PendingSendFrame pending = std::move(pending_frames_.front());
+    pending_frames_.pop_front();
+
+    if (!pending.is_eos) {
+      constexpr int kMaxIterations = 1000;
+      for (int i = 0; i < kMaxIterations &&
+                      current_read_bytes_.size() < pending.expected_bytes;
+           ++i) {
+        ReadAvailableBytes();
+        run_pending_tasks.Run();
+      }
+      ReadAvailableBytes();
+      EXPECT_EQ(current_read_bytes_.size(), pending.expected_bytes);
+    }
+
+    RecordedFrame recorded;
+    recorded.is_eos = pending.is_eos;
+    recorded.timestamp_ms = pending.timestamp_ms;
+    recorded.is_key_frame = pending.is_key_frame;
+    if (!pending.is_eos) {
+      const size_t take =
+          std::min<size_t>(current_read_bytes_.size(), pending.expected_bytes);
+      recorded.data.assign(current_read_bytes_.begin(),
+                           current_read_bytes_.begin() + take);
+      current_read_bytes_.erase(current_read_bytes_.begin(),
+                                current_read_bytes_.begin() + take);
+    }
+    recorded_frames_.push_back(std::move(recorded));
+
+    std::move(pending.callback).Run(enqueued);
+    run_pending_tasks.Run();
+  }
+
+  bool has_pending_send_frame() const { return !pending_frames_.empty(); }
+  size_t pending_frame_count() const { return pending_frames_.size(); }
+  uint32_t cancel_in_flight_count() const { return cancel_in_flight_count_; }
+  const std::vector<RecordedFrame>& recorded_frames() const {
+    return recorded_frames_;
+  }
+  size_t current_read_bytes_size() const { return current_read_bytes_.size(); }
+
+ private:
+  mojo::Receiver<mojom::RemotingDataStreamSender> receiver_;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle_;
+  base::circular_deque<PendingSendFrame> pending_frames_;
+  std::vector<uint8_t> current_read_bytes_;
+  std::vector<RecordedFrame> recorded_frames_;
+  uint32_t cancel_in_flight_count_ = 0;
+};
+
+void ExpectPatternBytes(const std::vector<uint8_t>& data,
+                        size_t expected_size) {
+  ASSERT_EQ(data.size(), expected_size);
+  for (size_t i = 0; i < expected_size; ++i) {
+    ASSERT_EQ(data[i], static_cast<uint8_t>(i & 0xFF))
+        << "Mismatch at byte offset " << i;
+  }
+}
+
+}  // namespace
+
+class DemuxerStreamAdapterControllableTest : public ::testing::Test {
+ public:
+  DemuxerStreamAdapterControllableTest() = default;
+  DemuxerStreamAdapterControllableTest(
+      const DemuxerStreamAdapterControllableTest&) = delete;
+  DemuxerStreamAdapterControllableTest& operator=(
+      const DemuxerStreamAdapterControllableTest&) = delete;
+  ~DemuxerStreamAdapterControllableTest() override = default;
+
+  void SetUp() override {
+    constexpr size_t kDataPipeCapacity = 256;
+    demuxer_stream_ = std::make_unique<FakeDemuxerStream>(true);
+    const MojoCreateDataPipeOptions data_pipe_options{
+        sizeof(MojoCreateDataPipeOptions), MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1,
+        kDataPipeCapacity};
+    mojo::PendingRemote<mojom::RemotingDataStreamSender> stream_sender;
+    mojo::ScopedDataPipeProducerHandle producer_end;
+    mojo::ScopedDataPipeConsumerHandle consumer_end;
+    CHECK_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&data_pipe_options,
+                                                  producer_end, consumer_end));
+
+    controllable_sender_ =
+        std::make_unique<ControllableRemotingDataStreamSender>(
+            stream_sender.InitWithNewPipeAndPassReceiver(),
+            std::move(consumer_end));
+    demuxer_stream_adapter_ = std::make_unique<MockDemuxerStreamAdapter>(
+        task_environment_.GetMainThreadTaskRunner(),
+        task_environment_.GetMainThreadTaskRunner(), "test",
+        demuxer_stream_.get(), std::move(stream_sender),
+        std::move(producer_end));
+    RunPendingTasks();
+  }
+
+  void TearDown() override { base::RunLoop().RunUntilIdle(); }
+
+  void RunPendingTasks() { base::RunLoop().RunUntilIdle(); }
+
+ protected:
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  std::unique_ptr<FakeDemuxerStream> demuxer_stream_;
+  std::unique_ptr<ControllableRemotingDataStreamSender> controllable_sender_;
+  std::unique_ptr<MockDemuxerStreamAdapter> demuxer_stream_adapter_;
+};
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       FlushDuringPartialWriteFollowedByEosDoesNotUseAfterFree) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _))
+      .WillOnce(Invoke(demuxer_stream_.get(), &FakeDemuxerStream::FakeRead))
+      .WillOnce([](uint32_t, DemuxerStream::ReadCB cb) {
+        std::move(cb).Run(DemuxerStream::kOk,
+                          {DecoderBuffer::CreateEOSBuffer()});
+      });
+
+  // Start sending an oversized frame (> 256-byte pipe capacity) so the write
+  // pauses mid-buffer.
+  demuxer_stream_->CreateFakeFrame(1024, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+  EXPECT_EQ(controllable_sender_->current_read_bytes_size(), 0u);
+
+  // Flush and unflush while the pipe write is still in progress.
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+  EXPECT_EQ(controllable_sender_->cancel_in_flight_count(), 1u);
+
+  // Requesting the next frame returns EOS. Before the fix, this replaced
+  // `pending_frame_` and freed the oversized frame while MojoDataPipeWriter
+  // still held a raw_span into its payload.
+  demuxer_stream_adapter_->FakeReadUntil(1, 101);
+  RunPendingTasks();
+
+  // Draining 256 bytes makes the pipe writable again and triggers
+  // MojoDataPipeWriter::TryWriteData() on the remaining bytes.
+  EXPECT_EQ(controllable_sender_->ReadAvailableBytes(), 256u);
+  RunPendingTasks();
+
+  // Finish draining the cancelled frame; its bytes must still be intact.
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/false);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 1u);
+  EXPECT_FALSE(controllable_sender_->recorded_frames()[0].is_eos);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[0].data, 1024);
+
+  // After the cancelled frame finishes draining, EOS is sent and acked.
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 2u);
+  EXPECT_TRUE(controllable_sender_->recorded_frames()[1].is_eos);
+
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 101);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 1u);
+}
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       FlushDuringPartialWriteFollowedByFramePreservesPipeFraming) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _)).Times(2);
+
+  demuxer_stream_->CreateFakeFrame(1024, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+
+  demuxer_stream_->CreateFakeFrame(512, false, 2 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 101);
+  RunPendingTasks();
+  EXPECT_EQ(controllable_sender_->pending_frame_count(), 1u);
+
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/false);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 1u);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[0].data, 1024);
+
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 2u);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[1].data, 512);
+  EXPECT_EQ(controllable_sender_->recorded_frames()[1].timestamp_ms, 2);
+
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 101);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 1u);
+}
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       FlushAfterPipeWriteBeforeSendAckDoesNotPrematurelyFreeNextFrame) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _)).Times(2);
+
+  // Send a small frame that fits completely in the 256-byte pipe, so
+  // MojoDataPipeWriter finishes synchronously while SendFrame() stays pending.
+  demuxer_stream_->CreateFakeFrame(100, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+
+  // Queue an oversized second frame and request a read while F1's SendFrame
+  // callback is still unacked.
+  demuxer_stream_->CreateFakeFrame(1024, true, 2 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 101);
+  RunPendingTasks();
+  EXPECT_EQ(controllable_sender_->pending_frame_count(), 1u);
+
+  // Ack F1. F2 must start only after F1 has completely finished.
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/false);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 1u);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[0].data, 100);
+
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 2u);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[1].data, 1024);
+  EXPECT_EQ(controllable_sender_->recorded_frames()[1].timestamp_ms, 2);
+
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 101);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 1u);
+}
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       DoubleFlushDuringPartialWriteResumesCleanly) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _)).Times(2);
+
+  demuxer_stream_->CreateFakeFrame(1024, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+  demuxer_stream_adapter_->ResetLastReceivedRpc();
+
+  // Flush, request a read, then flush a second time before F1 drains.
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  demuxer_stream_adapter_->FakeReadUntil(1, 101);
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+
+  // Drain F1. Because request 101 was flushed away, no demuxer read or callback
+  // should happen.
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/false);
+  EXPECT_FALSE(controllable_sender_->has_pending_send_frame());
+  EXPECT_FALSE(demuxer_stream_adapter_->last_received_rpc());
+
+  // Subsequent ReadUntil resumes cleanly with count still starting from 0.
+  demuxer_stream_->CreateFakeFrame(100, true, 2 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 102);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+  ASSERT_EQ(controllable_sender_->recorded_frames().size(), 2u);
+  ExpectPatternBytes(controllable_sender_->recorded_frames()[1].data, 100);
+  EXPECT_EQ(controllable_sender_->recorded_frames()[1].timestamp_ms, 2);
+
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 102);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 1u);
+}
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       RacedFlushWithEnqueuedFrameKeepsFrameCountInSync) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _)).Times(2);
+
+  demuxer_stream_->CreateFakeFrame(100, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  // Flush and unflush before F1's SendFrame reply arrives, while the sender
+  // had already enqueued F1 before CancelInFlightData() took effect.
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+
+  // Next ReadUntil requesting up to count 2 must advance `last_count_` to 2.
+  demuxer_stream_->CreateFakeFrame(100, true, 2 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(2, 101);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 101);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 2u);
+}
+
+TEST_F(DemuxerStreamAdapterControllableTest,
+       RacedFlushWithEnqueuedFrameSatisfiesQueuedReadUntil) {
+  EXPECT_CALL(*demuxer_stream_, Read(_, _)).Times(1);
+
+  demuxer_stream_->CreateFakeFrame(100, true, 1 /* pts */);
+  demuxer_stream_adapter_->FakeReadUntil(1, 100);
+  RunPendingTasks();
+  ASSERT_TRUE(controllable_sender_->has_pending_send_frame());
+
+  demuxer_stream_adapter_->SignalFlush(true);
+  demuxer_stream_adapter_->SignalFlush(false);
+  RunPendingTasks();
+
+  // Receiver issues ReadUntil(1) before F1's enqueued=true reply arrives.
+  demuxer_stream_adapter_->FakeReadUntil(1, 101);
+  RunPendingTasks();
+
+  controllable_sender_->DrainCurrentFrameAndAck(
+      base::BindRepeating(
+          &DemuxerStreamAdapterControllableTest::RunPendingTasks,
+          base::Unretained(this)),
+      /*enqueued=*/true);
+
+  EXPECT_FALSE(controllable_sender_->has_pending_send_frame());
+  openscreen::cast::RpcMessage* last_rpc =
+      demuxer_stream_adapter_->last_received_rpc();
+  ASSERT_TRUE(last_rpc);
+  EXPECT_EQ(last_rpc->proc(),
+            openscreen::cast::RpcMessage::RPC_DS_READUNTIL_CALLBACK);
+  EXPECT_EQ(last_rpc->handle(), 101);
+  EXPECT_EQ(last_rpc->demuxerstream_readuntilcb_rpc().count(), 1u);
 }
 
 }  // namespace remoting

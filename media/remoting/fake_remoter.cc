@@ -104,7 +104,7 @@ void FakeRemotingDataStreamSender::SendFrame(
     media::mojom::DecoderBufferPtr buffer,
     SendFrameCallback callback) {
   if (!decoder_buffer_reader_) {
-    std::move(callback).Run();
+    std::move(callback).Run(/*enqueued=*/false);
     return;
   }
 
@@ -119,7 +119,7 @@ void FakeRemotingDataStreamSender::OnFrameRead(
   DCHECK(send_frame_callback_);
 
   decoder_buffer_reader_->ReadBufferAsync();
-  std::move(send_frame_callback_).Run();
+  std::move(send_frame_callback_).Run(/*enqueued=*/true);
 
   ++send_frame_count_;
   received_frame_list_.push_back(std::move(buffer));

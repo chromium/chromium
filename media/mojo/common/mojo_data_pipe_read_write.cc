@@ -6,6 +6,8 @@
 
 #include <memory>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -138,7 +140,12 @@ bool MojoDataPipeReader::IsPipeValid() const {
 }
 
 void MojoDataPipeReader::Close() {
+  pipe_watcher_.Cancel();
   consumer_handle_.reset();
+  current_buffer_ = nullptr;
+  current_buffer_size_ = 0;
+  bytes_read_ = 0;
+  done_cb_.Reset();
 }
 
 // MojoDataPipeWriter
@@ -170,8 +177,8 @@ void MojoDataPipeWriter::Write(base::span<const uint8_t> buffer,
                                DoneCB done_cb) {
   DVLOG(3) << __func__;
   // Write() can not be called when another writing request is in process.
-  DCHECK(current_buffer_.empty());
-  DCHECK(done_cb);
+  CHECK(current_buffer_.empty());
+  CHECK(done_cb);
   if (buffer.empty()) {
     std::move(done_cb).Run(true);
     return;
@@ -197,7 +204,7 @@ void MojoDataPipeWriter::TryWriteData(MojoResult result) {
     return;
   }
 
-  DCHECK(!current_buffer_.empty());
+  CHECK(!current_buffer_.empty());
   size_t actually_written_bytes = 0;
   result = producer_handle_->WriteData(
       current_buffer_, MOJO_WRITE_DATA_FLAG_NONE, actually_written_bytes);
@@ -218,7 +225,7 @@ void MojoDataPipeWriter::TryWriteData(MojoResult result) {
 
 void MojoDataPipeWriter::CompleteCurrentWrite() {
   DVLOG(4) << __func__;
-  DCHECK(done_cb_);
+  CHECK(done_cb_);
   current_buffer_ = base::span<const uint8_t>();
   std::move(done_cb_).Run(true);
 }
@@ -227,13 +234,14 @@ void MojoDataPipeWriter::OnPipeError(MojoResult result) {
   DVLOG(1) << __func__ << "(" << result << ")";
   DCHECK(IsPipeReadWriteError(result));
 
+  pipe_watcher_.Cancel();
   producer_handle_.reset();
 
   if (!current_buffer_.empty()) {
     DVLOG(1) << __func__ << ": writing to data pipe failed. result=" << result
              << ", current_buffer_.size()=" << current_buffer_.size();
     current_buffer_ = base::span<const uint8_t>();
-    DCHECK(done_cb_);
+    CHECK(done_cb_);
     std::move(done_cb_).Run(false);
   }
 }
@@ -243,7 +251,10 @@ bool MojoDataPipeWriter::IsPipeValid() const {
 }
 
 void MojoDataPipeWriter::Close() {
+  pipe_watcher_.Cancel();
   producer_handle_.reset();
+  current_buffer_ = {};
+  done_cb_.Reset();
 }
 
 }  // namespace media

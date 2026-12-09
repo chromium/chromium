@@ -123,6 +123,7 @@ class MojoSenderWrapper {
                  base::OnceCallback<void()> on_read_complete) {
     ASSERT_FALSE(is_frame_in_flight_);
     is_frame_in_flight_ = true;
+    last_frame_enqueued_.reset();
 
     data_pipe_writer_.Write(
         *buffer, base::BindOnce(&MojoSenderWrapper::OnPipeWriteComplete,
@@ -134,13 +135,35 @@ class MojoSenderWrapper {
                        std::move(on_read_complete)));
   }
 
+  void StartFrameWithoutPipeWrite(scoped_refptr<media::DecoderBuffer> buffer) {
+    ASSERT_FALSE(is_frame_in_flight_);
+    is_frame_in_flight_ = true;
+    last_frame_enqueued_.reset();
+    stream_sender_->SendFrame(
+        media::mojom::DecoderBuffer::From(*buffer),
+        base::BindOnce(&MojoSenderWrapper::OnFrameReadComplete,
+                       weak_factory_.GetWeakPtr(),
+                       base::OnceCallback<void()>{}));
+  }
+
+  void WriteFrameToPipe(scoped_refptr<media::DecoderBuffer> buffer) {
+    data_pipe_writer_.Write(
+        *buffer, base::BindOnce(&MojoSenderWrapper::OnPipeWriteComplete,
+                                weak_factory_.GetWeakPtr()));
+  }
+
   void CancelInFlightData() { stream_sender_->CancelInFlightData(); }
 
   bool is_frame_in_flight() const { return is_frame_in_flight_; }
+  std::optional<bool> last_frame_enqueued() const {
+    return last_frame_enqueued_;
+  }
 
  private:
-  void OnFrameReadComplete(base::OnceCallback<void()> on_read_complete) {
+  void OnFrameReadComplete(base::OnceCallback<void()> on_read_complete,
+                           bool enqueued) {
     is_frame_in_flight_ = false;
+    last_frame_enqueued_ = enqueued;
     if (on_read_complete) {
       std::move(on_read_complete).Run();
     }
@@ -149,6 +172,7 @@ class MojoSenderWrapper {
   void OnPipeWriteComplete(bool success) { ASSERT_TRUE(success); }
 
   bool is_frame_in_flight_ = false;
+  std::optional<bool> last_frame_enqueued_;
 
   media::MojoDataPipeWriter data_pipe_writer_;
   mojo::Remote<media::mojom::RemotingDataStreamSender> stream_sender_;
@@ -245,6 +269,7 @@ TEST_F(RemotingSenderTest, SendsFramesViaMojoDataPipe) {
   EXPECT_TRUE(mojo_sender_wrapper_->is_frame_in_flight());
   RunPendingTasks();
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), true);
 
   EXPECT_CALL(*sender_, GetUnacknowledgedFrameCount).WillOnce(Return(0));
   EXPECT_CALL(*sender_, EnqueueFrame(_))
@@ -253,6 +278,7 @@ TEST_F(RemotingSenderTest, SendsFramesViaMojoDataPipe) {
   EXPECT_TRUE(mojo_sender_wrapper_->is_frame_in_flight());
   RunPendingTasks();
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), true);
 
   EXPECT_CALL(*sender_, GetUnacknowledgedFrameCount).WillOnce(Return(0));
   EXPECT_CALL(*sender_, EnqueueFrame(_))
@@ -261,6 +287,7 @@ TEST_F(RemotingSenderTest, SendsFramesViaMojoDataPipe) {
   EXPECT_TRUE(mojo_sender_wrapper_->is_frame_in_flight());
   RunPendingTasks();
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), true);
 }
 
 TEST_F(RemotingSenderTest, CancelsUnsentFrame) {
@@ -274,6 +301,7 @@ TEST_F(RemotingSenderTest, CancelsUnsentFrame) {
   mojo_sender_wrapper_->CancelInFlightData();
   RunPendingTasks();
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), false);
 
   SendFrameCancelled(first_frame_id_);
   RunPendingTasks();
@@ -339,6 +367,7 @@ TEST_F(RemotingSenderTest, FramesDroppedWhenEnqueueFailsRepeatedly) {
   }
 
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), false);
   RunPendingTasks();
 }
 
@@ -350,6 +379,34 @@ TEST_F(RemotingSenderTest, FramesDroppedWhenEnqueueFailsDueToFormatting) {
   mojo_sender_wrapper_->SendFrame(first_buffer_);
   RunPendingTasks();
   EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), false);
+}
+
+TEST_F(RemotingSenderTest, CancelsFrameDuringPipeRead) {
+  auto stale_buffer =
+      media::DecoderBuffer::CopyFrom(std::vector<uint8_t>(4096, 0x5A));
+  stale_buffer->set_duration(base::Seconds(1));
+  stale_buffer->set_timestamp(base::Seconds(1));
+  stale_buffer->set_is_key_frame(true);
+
+  mojo_sender_wrapper_->StartFrameWithoutPipeWrite(stale_buffer);
+  mojo_sender_wrapper_->CancelInFlightData();
+  RunPendingTasks();
+  EXPECT_TRUE(mojo_sender_wrapper_->is_frame_in_flight());
+
+  mojo_sender_wrapper_->WriteFrameToPipe(stale_buffer);
+  RunPendingTasks();
+  EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), false);
+
+  EXPECT_CALL(*sender_, GetUnacknowledgedFrameCount).WillOnce(Return(0));
+  EXPECT_CALL(*sender_, EnqueueFrame(_))
+      .WillOnce(AreEqualFirstFrame(first_buffer_, &task_environment()));
+  mojo_sender_wrapper_->SendFrame(first_buffer_);
+  EXPECT_TRUE(mojo_sender_wrapper_->is_frame_in_flight());
+  RunPendingTasks();
+  EXPECT_FALSE(mojo_sender_wrapper_->is_frame_in_flight());
+  EXPECT_EQ(mojo_sender_wrapper_->last_frame_enqueued(), true);
 }
 
 }  // namespace mirroring

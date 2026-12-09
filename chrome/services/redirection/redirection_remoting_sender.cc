@@ -79,6 +79,7 @@ void RedirectionRemotingSender::OnFrameRead(
   CHECK(read_complete_cb_);
   CHECK(!decoder_buffer_reader_->is_read_pending());
 
+  const bool discarded = discard_in_flight_frame_;
   HRESULT hr = S_OK;
   if (discard_in_flight_frame_) {
     // Discarding the current in flight frame and not sending it to the
@@ -122,7 +123,7 @@ void RedirectionRemotingSender::OnFrameRead(
   }
 
   decoder_buffer_reader_->ReadBufferAsync();
-  std::move(read_complete_cb_).Run();
+  std::move(read_complete_cb_).Run(/*enqueued=*/!discarded);
 }
 
 void RedirectionRemotingSender::OnRemotingDataStreamError() {

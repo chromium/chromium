@@ -132,7 +132,7 @@ class DemuxerStreamAdapter {
   // following both of the above.
   void WriteFrame();
   void OnFrameWritten(bool success);
-  void OnWrittenFrameRead();
+  void OnWrittenFrameRead(bool enqueued);
   void TryCompleteFrameWrite();
   void ResetPendingFrame();
 
@@ -187,6 +187,13 @@ class DemuxerStreamAdapter {
   // writing of a frame to the mojo pipe and the acknowledgement of its reading.
   bool was_pending_frame_written_ = false;
   bool was_pending_frame_read_ = false;
+  bool was_pending_frame_enqueued_ = false;
+
+  // True if SignalFlush(true) occurred while `pending_frame_` was still in
+  // flight. The frame continues draining to keep Mojo data-pipe framing intact,
+  // but its completion is discarded instead of advancing `last_count_` or
+  // sending a ReadUntil callback.
+  bool pending_frame_cancelled_ = false;
 
   // Current frame count issued by RPC_DS_READUNTIL RPC message. It should send
   // all frame data with count id smaller than |read_until_count_| before

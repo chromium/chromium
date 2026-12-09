@@ -97,8 +97,9 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) RemotingSender final
   // Called when |stream_sender_| is disconnected.
   void OnRemotingDataStreamError();
 
-  // Clears the current frame and requests a new one be sent.
-  void ClearCurrentFrame();
+  // Clears the current frame and requests a new one be sent. `enqueued`
+  // indicates whether the cleared frame was enqueued for transmission.
+  void ClearCurrentFrame(bool enqueued);
 
   // Returns true if OnRemotingDataStreamError was called.
   bool HadError() const {
@@ -141,6 +142,12 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) RemotingSender final
   // CancelInFlightData() operation just completed. This causes TrySendFrame()
   // to mark the next frame as the start of a new sequence.
   bool flow_restart_pending_ = true;
+
+  // Set to true when CancelInFlightData() arrives while
+  // |decoder_buffer_reader_| is still reading a frame from the data pipe (so
+  // |next_frame_| is not populated yet). The frame is discarded in
+  // OnFrameRead() instead of being enqueued.
+  bool discard_in_flight_frame_ = false;
 
   // Number of EnqueueFrame() calls that have failed since the last successful
   // call.
