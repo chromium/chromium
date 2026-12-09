@@ -147,4 +147,6 @@ message SignerSet {
   // List of all mirrors accepted (or in the process of being accepted) by
   // Chrome.
   repeated Signer mirrors = 6;
+  // Internal field, do not use.
+  reserved 7;
 }
