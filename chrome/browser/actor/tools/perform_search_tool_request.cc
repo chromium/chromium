@@ -110,6 +110,12 @@ std::optional<ToolDefinition> PerformSearchToolRequest::GetToolDefinition() {
       .Build();
 }
 
+// Uses the navigate tool, which can run on a crashed tab and recover it by
+// loading the search results page.
+bool PerformSearchToolRequest::ActsOnWebContents() const {
+  return false;
+}
+
 // Uses the navigate tool, which is tab scoped, but navigates away from the
 // current URL.
 bool PerformSearchToolRequest::RequiresUrlCheckInCurrentTab() const {

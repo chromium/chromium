@@ -58,6 +58,7 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   static std::optional<ToolDefinition> GetToolDefinition();
 
   // ToolRequest:
+  bool ActsOnWebContents() const override;
   bool RequiresUrlCheckInCurrentTab() const override;
   CreateToolResult CreateTool(TaskId task_id,
                               ToolDelegate& tool_delegate) const override;

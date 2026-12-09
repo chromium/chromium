@@ -110,6 +110,30 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
 }
 
+// Verifies that PerformSearch can run on a crashed tab and recover it by
+// navigating to the search results page.
+IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
+                       PerformSearch_CrashedTab) {
+  constexpr char kQuery[] = "test query";
+  SetDefaultSearchProviderUrl(
+      embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
+
+  const GURL url_start =
+      embedded_https_test_server().GetURL("a.test", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  content::CrashTab(web_contents());
+  ASSERT_TRUE(web_contents()->IsCrashed());
+
+  std::unique_ptr<ToolRequest> action =
+      MakePerformSearchRequest(*active_tab(), kQuery);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_FALSE(web_contents()->IsCrashed());
+  EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
+}
+
 // Verifies that PerformSearch grants the default search provider's origin
 // because the NavigationConfirmationRequest handler is stubbed to fail-open
 // without GLIC.

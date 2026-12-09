@@ -144,6 +144,32 @@ IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
                                    u"opensearch query"));
 }
 
+// Verifies that SiteBasedSearch can run on a crashed tab and recover it by
+// navigating to the site's search results page.
+IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,
+                       SearchesSiteOnCrashedTab) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("example.com", kStartUrlPath);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const TemplateURL* site_turl = AddSiteSearch("example.com");
+  ASSERT_TRUE(site_turl);
+  content::CrashTab(web_contents());
+  ASSERT_TRUE(web_contents()->IsCrashed());
+
+  std::unique_ptr<ToolRequest> action = MakeSiteBasedSearchRequest(
+      *active_tab(), embedded_https_test_server().GetURL("example.com", "/"),
+      "opensearch query");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_FALSE(web_contents()->IsCrashed());
+  EXPECT_EQ(
+      web_contents()->GetLastCommittedURL(),
+      site_turl->GenerateSearchURL(template_url_service()->search_terms_data(),
+                                   u"opensearch query"));
+}
+
 // An http:// site URL matches the site's https:// search template, even when
 // the template is on a different host of the same site (here, www.).
 IN_PROC_BROWSER_TEST_F(ActorSiteBasedSearchToolBrowserTest,

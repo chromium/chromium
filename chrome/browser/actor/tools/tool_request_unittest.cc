@@ -261,6 +261,10 @@ TEST_F(ToolRequestTest, ActsOnWebContents) {
   non_web_contents_tools.push_back(std::make_unique<OpenUrlToolRequest>(
       actor_surface_handle_, GURL("https://example.com"),
       OpenUrlToolRequest::TargetTab::kExistingTab));
+  non_web_contents_tools.push_back(std::make_unique<PerformSearchToolRequest>(
+      actor_surface_handle_, "test query"));
+  non_web_contents_tools.push_back(std::make_unique<SiteBasedSearchToolRequest>(
+      actor_surface_handle_, GURL("https://example.com"), "test query"));
 #if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
   non_web_contents_tools.push_back(
       std::make_unique<ActivateTabToolRequest>(actor_surface_handle_));

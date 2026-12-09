@@ -271,6 +271,12 @@ std::optional<ToolDefinition> SiteBasedSearchToolRequest::GetToolDefinition() {
       .Build();
 }
 
+// Delegates to navigation/search tools that can run on a crashed tab and
+// recover it by loading the search results page.
+bool SiteBasedSearchToolRequest::ActsOnWebContents() const {
+  return false;
+}
+
 // Navigates away from the current page (to the site or its search results),
 // rather than acting within it.
 bool SiteBasedSearchToolRequest::RequiresUrlCheckInCurrentTab() const {

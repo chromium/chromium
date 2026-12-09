@@ -47,6 +47,7 @@ class PerformSearchToolRequest : public TabToolRequest {
       Profile& profile,
       std::string_view query);
 
+  bool ActsOnWebContents() const override;
   bool RequiresUrlCheckInCurrentTab() const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
 
