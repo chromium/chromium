@@ -118,6 +118,7 @@ Legend: ✅ supported · ⚠️ partial / approximated · ❌ not supported
 | `[Sync]` methods | ✅ | The lite bindings have no synchronous calls, so these return a Promise like async methods. |
 | Method without a response | ✅ | Returns `.undefined`. |
 | Method with an empty response | ✅ | Returns empty `ResponseParams` struct. |
+| Method with a `result<V, E>` response | ❌ | The profile wraps `V` and `E` into a `ResponseParams` struct. |
 
 ## Design decisions and trade-offs
 
