@@ -66,6 +66,7 @@ class CONTENT_EXPORT RenderThread : virtual public ChildThread {
       blink::LocalFrameToken& frame_token,
       base::UnguessableToken& devtools_frame_token,
       blink::DocumentToken& document_token,
+      base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken>& sandbox_origin_token) = 0;
 
   // Add/remove observers for the process.

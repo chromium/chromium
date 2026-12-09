@@ -33,6 +33,7 @@ mojom::FrameRoutingInfoPtr RenderMessageFilter::AllocateNewRoutingInfo() {
   auto result = mojom::FrameRoutingInfo::New();
   result->routing_id = render_widget_helper_->GetNextRoutingID();
   result->devtools_frame_token = base::UnguessableToken::Create();
+  result->devtools_navigation_token = base::UnguessableToken::Create();
   // This sandbox_origin_token is used to deterministically generate opaque
   // origins for newly created sandboxed frames in both browser and renderer
   // processes, ensuring consistent origin creation. It is pre-allocated here
@@ -41,7 +42,7 @@ mojom::FrameRoutingInfoPtr RenderMessageFilter::AllocateNewRoutingInfo() {
   result->sandbox_origin_token = base::UnguessableToken::Create();
   render_widget_helper_->StoreNextFrameRoutingID(
       result->routing_id, result->frame_token, result->devtools_frame_token,
-      result->document_token,
+      result->document_token, result->devtools_navigation_token,
       std::make_unique<base::UnguessableToken>(result->sandbox_origin_token));
   return result;
 }

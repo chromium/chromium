@@ -206,6 +206,10 @@ struct CreateLocalMainFrameParams {
   // frame that is not yet swapped in.
   blink.mojom.DocumentToken document_token;
 
+  // DevTools navigation token (loaderId) for the initial document in the
+  // created frame, separate from `document_token`.
+  mojo_base.mojom.UnguessableToken devtools_navigation_token;
+
   // Token used to deterministically generate the opaque origin for the initial
   // empty document of a sandboxed main frame (e.g., via `window.open()` with
   // sandbox flags). Generated in the browser by
@@ -345,6 +349,10 @@ struct CreateFrameParams {
   // fully-initialized frame always contains a document, even a provisional
   // frame that is not yet swapped in.
   blink.mojom.DocumentToken document_token;
+
+  // DevTools navigation token (loaderId) for the initial document in the
+  // created frame, separate from `document_token`.
+  mojo_base.mojom.UnguessableToken devtools_navigation_token;
 
   // A token tracking the state of the document to retrieve a corresponding
   // InitiatorNavigationState in the browser process for navigations started
@@ -622,6 +630,10 @@ struct CreateNewWindowReply {
   bool wait_for_debugger;
 
   blink.mojom.DocumentToken document_token;
+
+  // DevTools navigation token (loaderId) for the initial document of the new
+  // window, separate from `document_token`.
+  mojo_base.mojom.UnguessableToken devtools_navigation_token;
 
   // Token used to deterministically generate the opaque origin for the initial
   // empty document of a sandboxed popup (e.g., `window.open()` with sandbox

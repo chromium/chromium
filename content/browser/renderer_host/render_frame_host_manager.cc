@@ -866,6 +866,7 @@ void RenderFrameHostManager::InitRoot(
       mojo::PendingAssociatedRemote<mojom::Frame>(), blink::LocalFrameToken(),
       blink::DocumentToken(), devtools_frame_token,
       /*initiator_state_token=*/blink::InitiatorStateToken(),
+      /*devtools_navigation_token=*/base::UnguessableToken::Create(),
       renderer_initiated_creation, browsing_context_state,
       ProcessAllocationContext{ProcessAllocationSource::kRFHInitRoot}));
 
@@ -882,6 +883,7 @@ void RenderFrameHostManager::InitChild(
     const blink::DocumentToken& document_token,
     const base::UnguessableToken& devtools_frame_token,
     const blink::InitiatorStateToken& initiator_state_token,
+    const base::UnguessableToken& devtools_navigation_token,
     blink::FramePolicy frame_policy,
     std::string frame_name,
     std::string frame_unique_name) {
@@ -912,7 +914,7 @@ void RenderFrameHostManager::InitChild(
   SetRenderFrameHost(CreateRenderFrameHost(
       CreateFrameCase::kInitChild, site_instance, frame_routing_id,
       std::move(frame_remote), frame_token, document_token,
-      devtools_frame_token, initiator_state_token,
+      devtools_frame_token, initiator_state_token, devtools_navigation_token,
       /*renderer_initiated_creation=*/false, browsing_context_state,
       ProcessAllocationContext{
           ProcessAllocationSource::kNoProcessCreationExpected}));
@@ -4724,6 +4726,7 @@ RenderFrameHostManager::CreateRenderFrameHost(
     const blink::DocumentToken& document_token,
     base::UnguessableToken devtools_frame_token,
     const blink::InitiatorStateToken& initiator_state_token,
+    const base::UnguessableToken& devtools_navigation_token,
     bool renderer_initiated_creation,
     scoped_refptr<BrowsingContextState> browsing_context_state,
     const ProcessAllocationContext& process_allocation_context) {
@@ -4834,8 +4837,9 @@ RenderFrameHostManager::CreateRenderFrameHost(
       site_instance, std::move(render_view_host),
       frame_tree.render_frame_delegate(), &frame_tree, frame_tree_node_,
       frame_routing_id, std::move(frame_remote), frame_token, document_token,
-      devtools_frame_token, initiator_state_token, renderer_initiated_creation,
-      lifecycle_state, std::move(browsing_context_state));
+      devtools_frame_token, initiator_state_token, devtools_navigation_token,
+      renderer_initiated_creation, lifecycle_state,
+      std::move(browsing_context_state));
 }
 
 bool RenderFrameHostManager::CreateSpeculativeRenderFrameHost(
@@ -5010,6 +5014,7 @@ RenderFrameHostManager::CreateSpeculativeRenderFrame(
           blink::LocalFrameToken(), blink::DocumentToken(),
           render_frame_host_->devtools_frame_token(),
           /*initiator_state_token=*/blink::InitiatorStateToken(),
+          /*devtools_navigation_token=*/base::UnguessableToken::Create(),
           /*renderer_initiated_creation=*/false, browsing_context_state,
           ProcessAllocationContext{
               ProcessAllocationSource::kNoProcessCreationExpected});

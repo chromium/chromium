@@ -10,6 +10,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "content/browser/preloading/prefetch/prefetch_key.h"
 #include "content/browser/preloading/prefetch/prefetch_params.h"
 #include "content/browser/preloading/prefetch/prefetch_type.h"
@@ -67,8 +68,7 @@ class CONTENT_EXPORT PrefetchRendererInitiatorInfo final {
   PrefetchDocumentManager* prefetch_document_manager() const {
     return prefetch_document_manager_.get();
   }
-  const std::optional<base::UnguessableToken>& devtools_navigation_token()
-      const {
+  const base::UnguessableToken& devtools_navigation_token() const {
     return devtools_navigation_token_;
   }
   ukm::SourceId ukm_source_id() const { return ukm_source_id_; }
@@ -81,7 +81,7 @@ class CONTENT_EXPORT PrefetchRendererInitiatorInfo final {
   base::WeakPtr<PrefetchDocumentManager> prefetch_document_manager_;
 
   // A DevTools token used to identify initiator document.
-  std::optional<base::UnguessableToken> devtools_navigation_token_;
+  base::UnguessableToken devtools_navigation_token_;
 
   ukm::SourceId ukm_source_id_;
 };

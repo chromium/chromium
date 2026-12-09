@@ -73,6 +73,7 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
       const blink::DocumentToken& document_token,
       base::UnguessableToken devtools_frame_token,
       const blink::InitiatorStateToken& initiator_state_token,
+      const base::UnguessableToken& devtools_navigation_token,
       RenderFrameHostLifecycleStateImpl lifecycle_state,
       scoped_refptr<BrowsingContextState> browsing_context_state);
 

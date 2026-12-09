@@ -52,8 +52,10 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
       base::PassKey<RenderFrameHostImpl>,
       const blink::DocumentToken& token);
 
-  explicit DocumentAssociatedData(RenderFrameHostImpl& document,
-                                  const blink::DocumentToken& token);
+  DocumentAssociatedData(
+      RenderFrameHostImpl& document,
+      const blink::DocumentToken& token,
+      const base::UnguessableToken& devtools_navigation_token);
   ~DocumentAssociatedData() override;
   DocumentAssociatedData(const DocumentAssociatedData&) = delete;
   DocumentAssociatedData& operator=(const DocumentAssociatedData&) = delete;
@@ -157,13 +159,16 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
 
   // See comments for |RenderFrameHostImpl::GetDevToolsNavigationToken()| for
   // more details.
-  const std::optional<base::UnguessableToken>& devtools_navigation_token()
-      const {
+  const base::UnguessableToken& devtools_navigation_token() const {
     return devtools_navigation_token_;
   }
 
+  // Only for updating a reused speculative or early-swapped RenderFrameHost's
+  // DocumentAssociatedData when a cross-document navigation commits.
   void set_devtools_navigation_token(
+      base::PassKey<RenderFrameHostImpl>,
       const base::UnguessableToken& devtools_navigation_token) {
+    CHECK(!devtools_navigation_token.is_empty());
     devtools_navigation_token_ = devtools_navigation_token;
   }
 
@@ -290,7 +295,7 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
   std::vector<raw_ptr<internal::DocumentServiceBase, DanglingUntriaged>>
       services_;
   scoped_refptr<NavigationOrDocumentHandle> navigation_or_document_handle_;
-  std::optional<base::UnguessableToken> devtools_navigation_token_;
+  base::UnguessableToken devtools_navigation_token_;
   // Ref-counted to allow safe sharing between documents (e.g. initial empty
   // documents inherit the creator's id). The nonce is only cleared from the
   // network service when the last document holding a reference is destroyed.

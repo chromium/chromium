@@ -17376,7 +17376,8 @@ TEST_F(WebFrameTest, RemoteFrameCreateLocalChildSetsExplicitUniqueName) {
       mojo::NullRemote(),
       std::make_unique<WebPolicyContainer>(
           WebPolicyContainerPolicies(),
-          mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote()));
+          mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote()),
+      base::UnguessableToken::Create());
 
   ASSERT_TRUE(local_child);
   local_child_client.Bind(local_child, nullptr);

@@ -2394,6 +2394,7 @@ WebLocalFrame* WebLocalFrame::CreateMainFrame(
         interface_broker,
     const LocalFrameToken& frame_token,
     const DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     const InitiatorStateToken& initiator_state_token,
     std::unique_ptr<WebPolicyContainer> policy_container,
     WebFrame* opener,
@@ -2401,11 +2402,12 @@ WebLocalFrame* WebLocalFrame::CreateMainFrame(
     network::mojom::blink::WebSandboxFlags sandbox_flags,
     const WebURL& creator_base_url,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
+  CHECK(!devtools_navigation_token.is_empty());
   return WebLocalFrameImpl::CreateMainFrame(
       web_view, client, interface_registry, std::move(interface_broker),
       frame_token, opener, name, sandbox_flags, document_token,
       initiator_state_token, std::move(policy_container), creator_base_url,
-      std::move(sandbox_origin_token));
+      std::move(sandbox_origin_token), devtools_navigation_token);
 }
 
 WebLocalFrame* WebLocalFrame::CreateProvisional(
@@ -2417,10 +2419,11 @@ WebLocalFrame* WebLocalFrame::CreateProvisional(
     WebFrame* previous_frame,
     const FramePolicy& frame_policy,
     const WebString& name,
-    WebView* web_view) {
+    WebView* web_view,
+    const base::UnguessableToken& devtools_navigation_token) {
   return WebLocalFrameImpl::CreateProvisional(
       client, interface_registry, std::move(interface_broker), frame_token,
-      previous_frame, frame_policy, name, web_view);
+      previous_frame, frame_policy, name, web_view, devtools_navigation_token);
 }
 
 WebLocalFrameImpl* WebLocalFrameImpl::CreateMainFrame(
@@ -2436,7 +2439,8 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateMainFrame(
     const InitiatorStateToken& initiator_state_token,
     std::unique_ptr<WebPolicyContainer> policy_container,
     const WebURL& creator_base_url,
-    std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
+    std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+    const base::UnguessableToken& devtools_navigation_token) {
   auto* frame = MakeGarbageCollected<WebLocalFrameImpl>(
       base::PassKey<WebLocalFrameImpl>(),
       mojom::blink::TreeScopeType::kDocument, client, interface_registry,
@@ -2456,7 +2460,7 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateMainFrame(
       opener ? &ToCoreFrame(*opener)->window_agent_factory() : nullptr, opener,
       document_token, initiator_state_token, std::move(interface_broker),
       std::move(policy_container), storage_key, creator_base_url, sandbox_flags,
-      std::move(sandbox_origin_token));
+      std::move(sandbox_origin_token), devtools_navigation_token);
   return frame;
 }
 
@@ -2468,7 +2472,8 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateProvisional(
     WebFrame* previous_web_frame,
     const FramePolicy& frame_policy,
     const WebString& name,
-    WebView* web_view) {
+    WebView* web_view,
+    const base::UnguessableToken& devtools_navigation_token) {
   DCHECK(client);
   Frame* previous_frame = ToCoreFrame(*previous_web_frame);
   DCHECK(name.IsEmpty() || name.Equals(previous_frame->Tree().GetName()));
@@ -2503,7 +2508,9 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateProvisional(
   // provisional frame with a random DocumentToken rather than plumbing it
   // through from //content. The fact that provisional frames have an initial
   // document is a weird implementation detail and this is an attempt to
-  // minimize its visibility/usefulness.
+  // minimize its visibility/usefulness. However, `devtools_navigation_token`
+  // is plumbed from //content so early swaps (`SwapInImmediately()`) keep
+  // browser and renderer loaderId parity even when no navigation commits.
   Page* page_for_provisional_frame = To<WebViewImpl>(web_view)->GetPage();
   // Clone the current unique name so web tests that log frame unique names
   // output something meaningful. At `Swap()` time, the unique name will be
@@ -2520,7 +2527,8 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateProvisional(
       /*creator_base_url=*/NullUrl(), sandbox_flags,
       /*sandbox_origin_token=*/
       std::make_unique<base::UnguessableToken>(
-          base::UnguessableToken::Create()));
+          base::UnguessableToken::Create()),
+      devtools_navigation_token);
 
   LocalFrame* new_frame = web_frame->GetFrame();
 
@@ -2645,7 +2653,8 @@ void WebLocalFrameImpl::InitializeCoreFrame(
     const StorageKey& storage_key,
     const KURL& creator_base_url,
     network::mojom::blink::WebSandboxFlags sandbox_flags,
-    std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
+    std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+    const base::UnguessableToken& devtools_navigation_token) {
   InitializeCoreFrameInternal(
       page, owner, parent, previous_sibling, insert_type, name, unique_name,
       /*freeze_unique_name=*/false, window_agent_factory, opener,
@@ -2653,7 +2662,7 @@ void WebLocalFrameImpl::InitializeCoreFrame(
       PolicyContainer::CreateFromWebPolicyContainer(
           std::move(policy_container)),
       storage_key, ukm::kInvalidSourceId, creator_base_url, sandbox_flags,
-      std::move(sandbox_origin_token));
+      std::move(sandbox_origin_token), devtools_navigation_token);
 }
 
 void WebLocalFrameImpl::InitializeCoreFrameInternal(
@@ -2675,7 +2684,8 @@ void WebLocalFrameImpl::InitializeCoreFrameInternal(
     ukm::SourceId document_ukm_source_id,
     const KURL& creator_base_url,
     network::mojom::blink::WebSandboxFlags sandbox_flags,
-    std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
+    std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+    const base::UnguessableToken& devtools_navigation_token) {
   Frame* parent_frame = parent ? ToCoreFrame(*parent) : nullptr;
   Frame* previous_sibling_frame =
       previous_sibling ? ToCoreFrame(*previous_sibling) : nullptr;
@@ -2713,9 +2723,10 @@ void WebLocalFrameImpl::InitializeCoreFrameInternal(
 
   // We must call init() after frame_ is assigned because it is referenced
   // during init().
-  frame_->Init(opener_frame, document_token, initiator_state_token,
-               std::move(policy_container), storage_key, document_ukm_source_id,
-               creator_base_url, std::move(sandbox_origin_token));
+  frame_->Init(opener_frame, document_token, devtools_navigation_token,
+               initiator_state_token, std::move(policy_container), storage_key,
+               document_ukm_source_id, creator_base_url,
+               std::move(sandbox_origin_token));
 
   if (!owner) {
     // This trace event is needed to detect the main frame of the
@@ -2788,7 +2799,8 @@ LocalFrame* WebLocalFrameImpl::CreateChildFrame(
           const InitiatorStateToken& initiator_state_token,
           CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>
               interface_broker,
-          std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
+          std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+          const base::UnguessableToken& devtools_navigation_token) {
         // The initial empty document's credentialless bit is the union of:
         // - its parent's credentialless bit.
         // - its frame's credentialless attribute.
@@ -2810,7 +2822,7 @@ LocalFrame* WebLocalFrameImpl::CreateChildFrame(
             std::move(policy_container),
             GetFrame()->DomWindow()->GetStorageKey(), document_ukm_source_id,
             creator_base_url, network::mojom::blink::WebSandboxFlags::kNone,
-            std::move(sandbox_origin_token));
+            std::move(sandbox_origin_token), devtools_navigation_token);
       };
 
   WebLocalFrameImpl* webframe_child =
@@ -3065,6 +3077,8 @@ void WebLocalFrameImpl::CommitNavigation(
   DCHECK(!navigation_params->url.ProtocolIs("javascript"));
   if (navigation_params->is_synchronous_commit_for_bug_778318) {
     DCHECK(WebDocumentLoader::WillLoadUrlAsEmpty(navigation_params->url));
+    navigation_params->devtools_navigation_token =
+        GetFrame()->Loader().GetDocumentLoader()->GetDevToolsNavigationToken();
     navigation_params->storage_key = GetFrame()->DomWindow()->GetStorageKey();
     navigation_params->document_ukm_source_id =
         GetFrame()->DomWindow()->UkmSourceID();

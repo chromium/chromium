@@ -32,10 +32,12 @@ RenderWidgetHelper::FrameTokens::FrameTokens(
     int32_t routing_id,
     const base::UnguessableToken& devtools_frame_token,
     const blink::DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token)
     : routing_id(routing_id),
       devtools_frame_token(devtools_frame_token),
       document_token(document_token),
+      devtools_navigation_token(devtools_navigation_token),
       sandbox_origin_token(std::move(sandbox_origin_token)) {}
 
 RenderWidgetHelper::FrameTokens::FrameTokens(FrameTokens&&) = default;
@@ -79,6 +81,7 @@ bool RenderWidgetHelper::TakeStoredDataForFrameToken(
     int32_t& routing_id,
     base::UnguessableToken& devtools_frame_token,
     blink::DocumentToken& document_token,
+    base::UnguessableToken& devtools_navigation_token,
     std::unique_ptr<base::UnguessableToken>& sandbox_origin_token) {
   base::AutoLock lock(frame_token_map_lock_);
   auto iter = frame_storage_map_.find(frame_token);
@@ -88,6 +91,7 @@ bool RenderWidgetHelper::TakeStoredDataForFrameToken(
   routing_id = iter->second.routing_id;
   devtools_frame_token = iter->second.devtools_frame_token;
   document_token = iter->second.document_token;
+  devtools_navigation_token = iter->second.devtools_navigation_token;
   sandbox_origin_token = std::move(iter->second.sandbox_origin_token);
   frame_storage_map_.erase(iter);
   return true;
@@ -98,12 +102,14 @@ void RenderWidgetHelper::StoreNextFrameRoutingID(
     const blink::LocalFrameToken& frame_token,
     const base::UnguessableToken& devtools_frame_token,
     const blink::DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
   base::AutoLock lock(frame_token_map_lock_);
   bool result =
       frame_storage_map_
           .emplace(frame_token,
                    FrameTokens(routing_id, devtools_frame_token, document_token,
+                               devtools_navigation_token,
                                std::move(sandbox_origin_token)))
           .second;
   CHECK(result, base::NotFatalUntil::M158);

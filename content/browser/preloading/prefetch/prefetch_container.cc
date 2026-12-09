@@ -896,12 +896,11 @@ void PrefetchContainer::SetPrefetchStatusWithoutUpdatingTriggeringOutcome(
   if (auto* renderer_initiator_info = request().GetRendererInitiatorInfo()) {
     std::optional<PreloadingTriggeringOutcome> preloading_trigger_outcome =
         TriggeringOutcomeFromStatus(prefetch_status);
-    if (renderer_initiator_info->devtools_navigation_token().has_value() &&
-        preloading_trigger_outcome.has_value()) {
+    if (preloading_trigger_outcome.has_value()) {
       devtools_instrumentation::DidUpdatePrefetchStatus(
           FrameTreeNode::From(renderer_initiator_info->GetRenderFrameHost()),
-          renderer_initiator_info->devtools_navigation_token().value(),
-          GetURL(), request().preload_pipeline_info().id(),
+          renderer_initiator_info->devtools_navigation_token(), GetURL(),
+          request().preload_pipeline_info().id(),
           preloading_trigger_outcome.value(), prefetch_status,
           GetDevtoolsRequestId());
     }

@@ -364,13 +364,12 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   // |devtools_navigation_token_| is used to tag the navigation. This navigation
   // token is then sent into the renderer and lands on the DocumentLoader. That
   // way subsequent Blink-level frame lifecycle events can be associated with
-  // the concrete navigation.
+  // the concrete navigation (or initial document creation).
   // - The value should not be sent back to the browser.
-  // - The value on DocumentLoader may be generated in the renderer in some
-  // cases, and thus shouldn't be trusted.
+  // - Values echoed back from a renderer must never be trusted.
   // TODO(crbug.com/783506): Replace devtools navigation token with the generic
   // navigation token that can be passed from renderer to the browser.
-  const base::UnguessableToken& GetDevToolsNavigationToken() {
+  const base::UnguessableToken& GetDevToolsNavigationToken() const {
     return devtools_navigation_token_;
   }
 

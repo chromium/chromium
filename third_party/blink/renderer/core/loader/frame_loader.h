@@ -37,6 +37,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/unguessable_token.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-blink-forward.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -93,7 +94,8 @@ class CORE_EXPORT FrameLoader final {
             const StorageKey& storage_key,
             ukm::SourceId document_ukm_source_id,
             const KURL& creator_base_url,
-            std::unique_ptr<base::UnguessableToken> sandbox_origin_token);
+            std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+            const base::UnguessableToken& devtools_navigation_token);
 
   ResourceRequest ResourceRequestForReload(
       WebFrameLoadType,

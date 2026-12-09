@@ -45,6 +45,7 @@
 #include "base/observer_list.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
@@ -464,9 +465,9 @@ class CORE_EXPORT WebLocalFrameImpl final
       std::unique_ptr<blink::WebPolicyContainer> policy_container,
       const StorageKey& storage_key,
       const KURL& creator_base_url,
-      network::mojom::blink::WebSandboxFlags sandbox_flags =
-          network::mojom::blink::WebSandboxFlags::kNone,
-      std::unique_ptr<base::UnguessableToken> sandbox_origin_token = nullptr);
+      network::mojom::blink::WebSandboxFlags sandbox_flags,
+      std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+      const base::UnguessableToken& devtools_navigation_token);
   LocalFrame* GetFrame() const { return frame_.Get(); }
 
   void WillBeDetached();
@@ -486,7 +487,8 @@ class CORE_EXPORT WebLocalFrameImpl final
       const InitiatorStateToken& initiator_state_token,
       std::unique_ptr<WebPolicyContainer>,
       const WebURL& creator_base_url,
-      std::unique_ptr<base::UnguessableToken> sandbox_origin_token);
+      std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+      const base::UnguessableToken& devtools_navigation_token);
   static WebLocalFrameImpl* CreateProvisional(
       WebLocalFrameClient*,
       InterfaceRegistry*,
@@ -495,7 +497,8 @@ class CORE_EXPORT WebLocalFrameImpl final
       WebFrame* previous_frame,
       const FramePolicy&,
       const WebString& name,
-      WebView* web_view);
+      WebView* web_view,
+      const base::UnguessableToken& devtools_navigation_token);
 
   WebLocalFrameImpl(base::PassKey<WebLocalFrameImpl>,
                     mojom::blink::TreeScopeType,
@@ -734,7 +737,8 @@ class CORE_EXPORT WebLocalFrameImpl final
       ukm::SourceId document_ukm_source_id,
       const KURL& creator_base_url,
       network::mojom::blink::WebSandboxFlags sandbox_flags,
-      std::unique_ptr<base::UnguessableToken> sandbox_origin_token);
+      std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+      const base::UnguessableToken& devtools_navigation_token);
 
   // This function converts mojom::BackForwardCacheNotRestoredReasonsPtr to
   // mojom::blink::BackForwardCacheNotRestoredReasonsPtr.

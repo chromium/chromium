@@ -739,6 +739,7 @@ bool RenderThreadImpl::GenerateFrameRoutingID(
     blink::LocalFrameToken& frame_token,
     base::UnguessableToken& devtools_frame_token,
     blink::DocumentToken& document_token,
+    base::UnguessableToken& devtools_navigation_token,
     std::unique_ptr<base::UnguessableToken>& sandbox_origin_token) {
   if (!use_cached_routing_table_) {
     mojom::FrameRoutingInfoPtr info;
@@ -749,6 +750,7 @@ bool RenderThreadImpl::GenerateFrameRoutingID(
     frame_token = info->frame_token;
     devtools_frame_token = info->devtools_frame_token;
     document_token = info->document_token;
+    devtools_navigation_token = info->devtools_navigation_token;
     sandbox_origin_token =
         std::make_unique<base::UnguessableToken>(info->sandbox_origin_token);
     return true;
@@ -770,6 +772,7 @@ bool RenderThreadImpl::GenerateFrameRoutingID(
   frame_token = front->frame_token;
   devtools_frame_token = front->devtools_frame_token;
   document_token = front->document_token;
+  devtools_navigation_token = front->devtools_navigation_token;
   sandbox_origin_token =
       std::make_unique<base::UnguessableToken>(front->sandbox_origin_token);
   cached_frame_routing_.pop_front();

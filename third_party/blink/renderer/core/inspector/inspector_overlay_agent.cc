@@ -33,6 +33,7 @@
 #include <utility>
 
 #include "base/no_destructor.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "cc/layers/content_layer_client.h"
 #include "cc/layers/picture_layer.h"
@@ -1573,6 +1574,7 @@ void InspectorOverlayAgent::LoadOverlayPageResource() {
       nullptr, mojo::NullRemote());
   frame->SetView(MakeGarbageCollected<LocalFrameView>(*frame));
   frame->Init(/*opener=*/nullptr, DocumentToken(),
+              /*devtools_navigation_token=*/base::UnguessableToken::Create(),
               /*initiator_state_token=*/InitiatorStateToken(),
               /*policy_container=*/nullptr, StorageKey(),
               /*document_ukm_source_id=*/ukm::kInvalidSourceId,

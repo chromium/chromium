@@ -497,6 +497,8 @@ bool RenderViewHostImpl::CreateRenderView(
     // to create the corresponding renderer-side objects.
     local_frame_params->document_token =
         main_rfh->GetDocumentTokenIgnoringSafetyRestrictions();
+    local_frame_params->devtools_navigation_token =
+        main_rfh->document_associated_data().devtools_navigation_token();
 
     // If this is a new RenderFrameHost for a frame that has already committed a
     // document, we don't have a PolicyContainerHost yet. Indeed, in that case,

@@ -248,8 +248,8 @@ class BLINK_EXPORT WebLocalFrameClient {
   // `complete_creation()`, and return the created frame.
   //
   // `complete_creation` takes the newly-created `WebLocalFrame` as well as the
-  // `DocumentToken`, `BrowserInterfaceBroker` and `sandbox_origin_token` to use
-  // for the initial empty document.
+  // `DocumentToken`, `BrowserInterfaceBroker`, `sandbox_origin_token`, and
+  // `devtools_navigation_token` to use for the initial empty document.
   //
   // `name` is the browsing context name and `unique_name` is the pre-computed
   // quasi-stable frame unique name. `is_created_by_script` indicates whether
@@ -264,7 +264,8 @@ class BLINK_EXPORT WebLocalFrameClient {
       const DocumentToken&,
       const InitiatorStateToken& initiator_state_token,
       CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>,
-      std::unique_ptr<base::UnguessableToken> sandbox_origin_token)>;
+      std::unique_ptr<base::UnguessableToken> sandbox_origin_token,
+      const base::UnguessableToken& devtools_navigation_token)>;
   virtual WebLocalFrame* CreateChildFrame(
       mojom::TreeScopeType,
       const WebString& name,

@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/unguessable_token.h"
 #include "cc/layers/layer.h"
 #include "media/mojo/mojom/media_player.mojom-blink.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
@@ -853,8 +854,9 @@ class ScopedTestWindow {
     broker_receiver_ = broker_remote.InitWithNewPipeAndPassReceiver();
     WebLocalFrame* web_frame = WebLocalFrame::CreateMainFrame(
         web_view_, frame_client_.get(), nullptr, std::move(broker_remote),
-        LocalFrameToken(), DocumentToken(), InitiatorStateToken(),
-        /*policy_container=*/nullptr, /*opener=*/nullptr, WebString(),
+        LocalFrameToken(), DocumentToken(), base::UnguessableToken::Create(),
+        InitiatorStateToken(), /*policy_container=*/nullptr,
+        /*opener=*/nullptr, WebString(),
         network::mojom::WebSandboxFlags::kNone);
     frame_client_->Bind(web_frame, nullptr);
     frame_test_helpers::TestWebFrameWidget* widget =

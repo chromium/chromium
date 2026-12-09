@@ -45,12 +45,20 @@ RenderFrameHostImpl* DocumentAssociatedData::GetDocumentFromToken(
 
 DocumentAssociatedData::DocumentAssociatedData(
     RenderFrameHostImpl& document,
-    const blink::DocumentToken& token)
+    const blink::DocumentToken& token,
+    const base::UnguessableToken& devtools_navigation_token)
     : token_(token),
+      // Independent of `token_` so initial empty documents (and post-crash
+      // reuse) have a browser-allocated loaderId without exposing
+      // `DocumentToken` across processes. Updated via
+      // `set_devtools_navigation_token()` only when a cross-document navigation
+      // commits into a reused speculative or early-swapped RenderFrameHost.
+      devtools_navigation_token_(devtools_navigation_token),
       network_restrictions_id_(
           base::MakeRefCounted<base::RefCountedData<base::UnguessableToken>>(
               network::GetNoOpNetworkRestrictionsId())),
       weak_factory_(&document) {
+  CHECK(!devtools_navigation_token_.is_empty());
   auto [_, inserted] = GetDocumentTokenMap().insert({token_, &document});
   CHECK(inserted);
 

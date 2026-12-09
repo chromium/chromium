@@ -87,6 +87,7 @@
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/simple_url_loader_test_helper.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_frame_navigation_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_navigation_throttle.h"
@@ -893,6 +894,7 @@ class RenderFrameHostFactoryForBeforeUnloadInterceptor
       const blink::DocumentToken& document_token,
       base::UnguessableToken devtools_frame_token,
       const blink::InitiatorStateToken& initiator_state_token,
+      const base::UnguessableToken& devtools_navigation_token,
       bool renderer_initiated_creation,
       RenderFrameHostImpl::LifecycleStateImpl lifecycle_state,
       scoped_refptr<BrowsingContextState> browsing_context_state) override {
@@ -900,7 +902,7 @@ class RenderFrameHostFactoryForBeforeUnloadInterceptor
         site_instance, std::move(render_view_host), delegate, frame_tree,
         frame_tree_node, routing_id, std::move(frame_remote), frame_token,
         document_token, devtools_frame_token, initiator_state_token,
-        renderer_initiated_creation, lifecycle_state,
+        devtools_navigation_token, renderer_initiated_creation, lifecycle_state,
         std::move(browsing_context_state),
         frame_tree_node->frame_owner_element_type(), frame_tree_node->parent(),
         frame_tree_node->fenced_frame_status()));
@@ -10461,13 +10463,63 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
   EXPECT_NE(nullptr, pending_rfh->owner_);
 }
 
+namespace {
+
+class DevToolsProtocolClientForTesting : public TestDevToolsProtocolClient {
+ public:
+  using TestDevToolsProtocolClient::error;
+};
+
+// Queries the renderer's DocumentLoader::GetDevToolsNavigationToken() for `rfh`
+// via DevTools Page.getFrameTree.
+std::string GetRendererDevToolsNavigationToken(RenderFrameHostImpl* rfh) {
+  TestDevToolsProtocolClient client;
+  client.AttachToFrameTreeHost(rfh);
+  const base::DictValue* result = client.SendCommandSync("Page.getFrameTree");
+  CHECK(result);
+  const base::DictValue* frame_tree = result->FindDict("frameTree");
+  CHECK(frame_tree);
+
+  const std::string target_frame_id = rfh->GetDevToolsFrameToken().ToString();
+  auto find_loader_id =
+      [&](auto& self,
+          const base::DictValue& tree) -> std::optional<std::string> {
+    if (const base::DictValue* frame = tree.FindDict("frame")) {
+      if (frame->FindStr("id") == target_frame_id) {
+        return std::string(frame->FindStr("loaderId").value_or(""));
+      }
+    }
+    if (const base::ListValue* children = tree.FindList("childFrames")) {
+      for (const base::Value& child : *children) {
+        if (const base::DictValue* child_dict = child.GetIfDict()) {
+          if (auto found = self(self, *child_dict)) {
+            return found;
+          }
+        }
+      }
+    }
+    return std::nullopt;
+  };
+
+  std::optional<std::string> loader_id =
+      find_loader_id(find_loader_id, *frame_tree);
+  client.DetachProtocolClient();
+  CHECK(loader_id.has_value())
+      << "Frame " << target_frame_id << " not found in Page.getFrameTree";
+  return *loader_id;
+}
+
+}  // namespace
+
 // Tests that the devtools_navigation_token is set correctly after:
 // 1) Initialization of the RFH (initial empty document)
 // 2) First navigation
 IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
                        DevToolsNavigationToken_InitialNavigation) {
   RenderFrameHostImplWrapper rfh(web_contents()->GetPrimaryMainFrame());
-  EXPECT_EQ(rfh->GetDevToolsNavigationToken(), std::nullopt);
+  const base::UnguessableToken initial_dnt = rfh->GetDevToolsNavigationToken();
+  EXPECT_FALSE(initial_dnt.is_empty());
+  EXPECT_NE(initial_dnt, rfh->GetDocumentToken().value());
 
   GURL url(embedded_test_server()->GetURL("a.com", "/title1.html"));
   TestNavigationManager nav_manager(web_contents(), url);
@@ -10478,7 +10530,62 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
           ->devtools_navigation_token();
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   ASSERT_EQ(rfh.get(), web_contents()->GetPrimaryMainFrame());
+  EXPECT_NE(devtools_navigation_token, initial_dnt);
   EXPECT_EQ(rfh->GetDevToolsNavigationToken(), devtools_navigation_token);
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(rfh.get()),
+            devtools_navigation_token.ToString());
+}
+
+// Tests that a live initial empty document initialized via FrameLoader::Init()
+// has matching browser and renderer devtools_navigation_token values, including
+// after document.open() transitions it out of the initial empty document state,
+// and that Page.reload({loaderId}) accepts the initial token and rejects a
+// mismatched token.
+IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
+                       DevToolsNavigationToken_InitialEmptyDocument) {
+  RenderFrameHostImplWrapper rfh(web_contents()->GetPrimaryMainFrame());
+  web_contents()
+      ->GetPrimaryFrameTree()
+      .root()
+      ->render_manager()
+      ->InitializeMainRenderFrameForImmediateUse();
+  ASSERT_EQ(rfh.get(), web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_TRUE(rfh->is_initial_empty_document());
+
+  const base::UnguessableToken initial_dnt = rfh->GetDevToolsNavigationToken();
+  EXPECT_FALSE(initial_dnt.is_empty());
+  EXPECT_NE(initial_dnt, rfh->GetDocumentToken().value());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(rfh.get()),
+            initial_dnt.ToString());
+
+  // Verify Page.reload({loaderId}) matches the initial document's token and
+  // rejects a mismatched loaderId.
+  {
+    DevToolsProtocolClientForTesting client;
+    client.AttachToFrameTreeHost(rfh.get());
+    base::DictValue ok_params;
+    ok_params.Set("loaderId", initial_dnt.ToString());
+    EXPECT_TRUE(client.SendCommandSync("Page.reload", std::move(ok_params)));
+    EXPECT_FALSE(client.error());
+
+    base::DictValue bad_params;
+    bad_params.Set("loaderId", "mismatched-loader-id");
+    EXPECT_FALSE(client.SendCommandSync("Page.reload", std::move(bad_params)));
+    ASSERT_TRUE(client.error());
+    EXPECT_EQ(client.error()->FindStr("message"),
+              "Reload was discarded because the page already navigated");
+    client.DetachProtocolClient();
+  }
+
+  // document.open() leaves the initial empty document state without committing
+  // a cross-document navigation, so both sides keep the initial token.
+  ASSERT_TRUE(ExecJs(
+      rfh.get(), "document.open(); document.write('hi'); document.close();"));
+  EXPECT_FALSE(rfh->is_initial_empty_document());
+  EXPECT_EQ(rfh->GetDevToolsNavigationToken(), initial_dnt);
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(rfh.get()),
+            initial_dnt.ToString());
 }
 
 // Tests that the devtools_navigation_token changes after a cross-document
@@ -10497,14 +10604,14 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
 
   ASSERT_TRUE(NavigateToURL(shell(), url_a));
   RenderFrameHostImplWrapper rfh_a(web_contents()->GetPrimaryMainFrame());
-  auto dnt_a = rfh_a->GetDevToolsNavigationToken();
-  EXPECT_TRUE(dnt_a.has_value());
+  base::UnguessableToken dnt_a = rfh_a->GetDevToolsNavigationToken();
+  EXPECT_FALSE(dnt_a.is_empty());
 
   ASSERT_TRUE(NavigateToURL(shell(), url_b));
   RenderFrameHostImplWrapper rfh_b(web_contents()->GetPrimaryMainFrame());
   ASSERT_NE(rfh_a.get(), rfh_b.get());
-  auto dnt_b = rfh_b->GetDevToolsNavigationToken();
-  EXPECT_TRUE(dnt_b.has_value());
+  base::UnguessableToken dnt_b = rfh_b->GetDevToolsNavigationToken();
+  EXPECT_FALSE(dnt_b.is_empty());
 
   // The devtools_navigation_token for |rfh_b| should be different from
   // |rfh_a|'s token.
@@ -10530,16 +10637,16 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
     return;
   }
 
-  auto dnt_a = rfh_a->GetDevToolsNavigationToken();
-  EXPECT_TRUE(dnt_a.has_value());
+  base::UnguessableToken dnt_a = rfh_a->GetDevToolsNavigationToken();
+  EXPECT_FALSE(dnt_a.is_empty());
 
   DisableProactiveBrowsingInstanceSwapFor(rfh_a.get());
   ASSERT_TRUE(NavigateToURL(shell(), url_b));
   RenderFrameHostImplWrapper rfh_b(web_contents()->GetPrimaryMainFrame());
   ASSERT_EQ(rfh_a->GetSiteInstance(), rfh_b->GetSiteInstance());
   ASSERT_EQ(rfh_a.get(), rfh_b.get());
-  auto dnt_b = rfh_b->GetDevToolsNavigationToken();
-  EXPECT_TRUE(dnt_b.has_value());
+  base::UnguessableToken dnt_b = rfh_b->GetDevToolsNavigationToken();
+  EXPECT_FALSE(dnt_b.is_empty());
 
   // The devtools_navigation_token should change after the navigation commits.
   EXPECT_NE(dnt_a, dnt_b);
@@ -10552,14 +10659,14 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
   GURL url(embedded_test_server()->GetURL("a.com", "/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
   RenderFrameHostImplWrapper rfh(web_contents()->GetPrimaryMainFrame());
-  auto dnt = rfh->GetDevToolsNavigationToken();
+  base::UnguessableToken dnt = rfh->GetDevToolsNavigationToken();
 
   GURL anchor_url = GURL(url.spec() + "#anchor");
   TestNavigationManager nav_manager(web_contents(), anchor_url);
   shell()->LoadURL(anchor_url);
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   ASSERT_EQ(rfh.get(), web_contents()->GetPrimaryMainFrame());
-  auto new_dnt = rfh->GetDevToolsNavigationToken();
+  base::UnguessableToken new_dnt = rfh->GetDevToolsNavigationToken();
 
   // The devtools_navigation_token should not change after a same-document
   // navigation.
@@ -10582,7 +10689,7 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
 
   EXPECT_TRUE(NavigateToURL(shell(), url_a));
   RenderFrameHostImplWrapper rfh_a(web_contents()->GetPrimaryMainFrame());
-  auto dnt = rfh_a->GetDevToolsNavigationToken();
+  base::UnguessableToken dnt = rfh_a->GetDevToolsNavigationToken();
   EXPECT_TRUE(NavigateToURL(shell(), url_b));
   RenderFrameHostImplWrapper rfh_b(web_contents()->GetPrimaryMainFrame());
   ASSERT_TRUE(rfh_a->IsInBackForwardCache());
@@ -10595,7 +10702,8 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
   EXPECT_EQ(rfh_a->GetDevToolsNavigationToken(), dnt);
 }
 
-// Tests that the devtools_navigation_token remains null after a synchronous
+// Tests that the devtools_navigation_token is independent of the document
+// token and stays consistent between browser and renderer after a synchronous
 // about:blank navigation in an iframe.
 IN_PROC_BROWSER_TEST_F(
     RenderFrameHostImplBrowserTest,
@@ -10607,9 +10715,65 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(subframe->is_initial_empty_document());
   // Synchronous about:blank navigations are not strictly considered to be
   // "same-document" navigations; but the synchronously committed about:blank
-  // document is still considered to be the initial empty document, and the
-  // devtools_navigation_token remains null.
-  EXPECT_EQ(subframe->GetDevToolsNavigationToken(), std::nullopt);
+  // document is still considered to be the initial empty document, and keeps
+  // the initial document's devtools_navigation_token.
+  EXPECT_FALSE(subframe->GetDevToolsNavigationToken().is_empty());
+  EXPECT_NE(subframe->GetDevToolsNavigationToken(),
+            subframe->GetDocumentToken().value());
+  EXPECT_NE(
+      subframe->GetDevToolsNavigationToken(),
+      web_contents()->GetPrimaryMainFrame()->GetDevToolsNavigationToken());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(subframe.get()),
+            subframe->GetDevToolsNavigationToken().ToString());
+}
+
+// Tests that a popup opened via window.open() gets an independent
+// devtools_navigation_token that matches between browser and renderer and is
+// accepted by Page.reload({loaderId}).
+IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
+                       DevToolsNavigationToken_WindowOpenPopup) {
+  GURL url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  RenderFrameHostImplWrapper opener_rfh(web_contents()->GetPrimaryMainFrame());
+
+  ShellAddedObserver new_shell_observer;
+  ASSERT_TRUE(ExecJs(shell(), "window.open();"));
+  Shell* popup = new_shell_observer.GetShell();
+  WebContentsImpl* popup_contents =
+      static_cast<WebContentsImpl*>(popup->web_contents());
+  ASSERT_TRUE(WaitForLoadStop(popup_contents));
+
+  RenderFrameHostImplWrapper popup_rfh(popup_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(popup_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(popup_rfh->is_initial_empty_document());
+
+  const std::string popup_loader_id =
+      popup_rfh->GetDevToolsNavigationToken().ToString();
+  EXPECT_FALSE(popup_rfh->GetDevToolsNavigationToken().is_empty());
+  EXPECT_NE(popup_rfh->GetDevToolsNavigationToken(),
+            popup_rfh->GetDocumentToken().value());
+  EXPECT_NE(popup_rfh->GetDevToolsNavigationToken(),
+            opener_rfh->GetDevToolsNavigationToken());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(popup_rfh.get()),
+            popup_loader_id);
+
+  // Verify Page.reload({loaderId}) works on a window.open() popup before any
+  // cross-document navigation commits.
+  DevToolsProtocolClientForTesting client;
+  client.AttachToFrameTreeHost(popup_rfh.get());
+  base::DictValue bad_params;
+  bad_params.Set("loaderId", "mismatched-loader-id");
+  EXPECT_FALSE(client.SendCommandSync("Page.reload", std::move(bad_params)));
+  ASSERT_TRUE(client.error());
+  EXPECT_EQ(client.error()->FindStr("message"),
+            "Reload was discarded because the page already navigated");
+
+  base::DictValue ok_params;
+  ok_params.Set("loaderId", popup_loader_id);
+  EXPECT_TRUE(client.SendCommandSync("Page.reload", std::move(ok_params)));
+  EXPECT_FALSE(client.error());
+  ASSERT_TRUE(WaitForLoadStop(popup_contents));
+  client.DetachProtocolClient();
 }
 
 // Tests that the devtools_navigation_token of an RFH is updated after a
@@ -10622,7 +10786,7 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
 
   ASSERT_TRUE(NavigateToURL(shell(), url_a));
   RenderFrameHostImplWrapper rfh_a(web_contents()->GetPrimaryMainFrame());
-  auto dnt_a = rfh_a->GetDevToolsNavigationToken();
+  base::UnguessableToken dnt_a = rfh_a->GetDevToolsNavigationToken();
   RenderProcessHost* process = rfh_a->GetProcess();
   RenderProcessHostWatcher process_exit_observer(
       process, content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
@@ -10631,9 +10795,155 @@ IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
 
   ASSERT_TRUE(NavigateToURL(shell(), url_b));
   RenderFrameHostImplWrapper rfh_b(web_contents()->GetPrimaryMainFrame());
-  auto dnt_b = rfh_b->GetDevToolsNavigationToken();
+  base::UnguessableToken dnt_b = rfh_b->GetDevToolsNavigationToken();
 
   EXPECT_NE(dnt_a, dnt_b);
+}
+
+// Tests that when a crashed main RFH is reinitialized for immediate reuse
+// without a new navigation committing, browser and renderer agree on the new
+// DocumentAssociatedData's devtools_navigation_token.
+IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
+                       DevToolsNavigationToken_ReuseAfterCrash) {
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh(web_contents()->GetPrimaryMainFrame());
+  const base::UnguessableToken dnt_before_crash =
+      rfh->GetDevToolsNavigationToken();
+
+  RenderProcessHost* process = rfh->GetProcess();
+  RenderProcessHostWatcher process_exit_observer(
+      process, content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  process->Shutdown(RESULT_CODE_KILLED);
+  process_exit_observer.Wait();
+  ASSERT_FALSE(rfh->IsRenderFrameLive());
+
+  web_contents()
+      ->GetPrimaryFrameTree()
+      .root()
+      ->render_manager()
+      ->InitializeMainRenderFrameForImmediateUse();
+  ASSERT_EQ(rfh.get(), web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  EXPECT_FALSE(rfh->is_initial_empty_document());
+
+  EXPECT_FALSE(rfh->GetDevToolsNavigationToken().is_empty());
+  EXPECT_NE(rfh->GetDevToolsNavigationToken(), dnt_before_crash);
+  EXPECT_NE(rfh->GetDevToolsNavigationToken(), rfh->GetDocumentToken().value());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(rfh.get()),
+            rfh->GetDevToolsNavigationToken().ToString());
+}
+
+// Tests that when a crashed OOPIF navigates back to a process that already has
+// a proxy (taking RenderFrameImpl::CreateFrame()'s CreateProvisional branch and
+// early-swapping via SwapInImmediately()) and the navigation does not commit
+// (HTTP 204), browser and renderer agree on the swapped-in frame's
+// devtools_navigation_token.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplBrowserTest,
+    DevToolsNavigationToken_CrashedOOPIFProvisionalEarlySwap) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP() << "Early RFH swap for crashed frames is disabled.";
+  }
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  RenderFrameHostImpl* main_rfh = web_contents()->GetPrimaryMainFrame();
+  FrameTreeNode* child_node = main_rfh->child_at(0);
+  RenderFrameHostImplWrapper crashed_rfh(child_node->current_frame_host());
+  ASSERT_TRUE(crashed_rfh->IsCrossProcessSubframe());
+  const base::UnguessableToken dnt_before_crash =
+      crashed_rfh->GetDevToolsNavigationToken();
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(crashed_rfh.get()),
+            dnt_before_crash.ToString());
+
+  RenderProcessHost* child_process = crashed_rfh->GetProcess();
+  RenderProcessHostWatcher process_exit_observer(
+      child_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  child_process->Shutdown(RESULT_CODE_KILLED);
+  process_exit_observer.Wait();
+  ASSERT_FALSE(crashed_rfh->IsRenderFrameLive());
+
+  // Navigate the crashed OOPIF back to a.com (which already holds a proxy for
+  // the subframe) with HTTP 204 so the provisional frame is swapped in early
+  // without committing a navigation.
+  GURL nocontent_url(embedded_test_server()->GetURL("a.com", "/nocontent"));
+  TestNavigationManager nav_manager(web_contents(), nocontent_url);
+  ASSERT_TRUE(ExecJs(
+      main_rfh,
+      JsReplace("document.querySelector('iframe').src = $1;", nocontent_url)));
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  EXPECT_FALSE(nav_manager.was_committed());
+
+  RenderFrameHostImplWrapper new_rfh(child_node->current_frame_host());
+  ASSERT_NE(new_rfh.get(), crashed_rfh.get());
+  ASSERT_TRUE(new_rfh->IsRenderFrameLive());
+  EXPECT_EQ(new_rfh->GetProcess(), main_rfh->GetProcess());
+
+  EXPECT_FALSE(new_rfh->GetDevToolsNavigationToken().is_empty());
+  EXPECT_NE(new_rfh->GetDevToolsNavigationToken(), dnt_before_crash);
+  EXPECT_NE(new_rfh->GetDevToolsNavigationToken(),
+            new_rfh->GetDocumentToken().value());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(new_rfh.get()),
+            new_rfh->GetDevToolsNavigationToken().ToString());
+}
+
+// Tests that when a crashed OOPIF is recreated in a new process that does not
+// yet hold a proxy (taking RenderFrameImpl::CreateFrame()'s CreateLocalChild
+// branch and early-swapping) and the navigation does not commit (HTTP 204),
+// browser and renderer agree on the recreated OOPIF's
+// devtools_navigation_token.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplBrowserTest,
+    DevToolsNavigationToken_CrashedOOPIFRecreatedViaCreateLocalChild) {
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP() << "Early RFH swap for crashed frames is disabled.";
+  }
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  RenderFrameHostImpl* main_rfh = web_contents()->GetPrimaryMainFrame();
+  FrameTreeNode* child_node = main_rfh->child_at(0);
+  RenderFrameHostImplWrapper crashed_rfh(child_node->current_frame_host());
+  ASSERT_TRUE(crashed_rfh->IsCrossProcessSubframe());
+  const base::UnguessableToken dnt_before_crash =
+      crashed_rfh->GetDevToolsNavigationToken();
+
+  RenderProcessHost* child_process = crashed_rfh->GetProcess();
+  RenderProcessHostWatcher process_exit_observer(
+      child_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  child_process->Shutdown(RESULT_CODE_KILLED);
+  process_exit_observer.Wait();
+  ASSERT_FALSE(crashed_rfh->IsRenderFrameLive());
+
+  // Navigate the crashed OOPIF to c.com (a brand new process with no existing
+  // proxy, so previous_frame_token is nullopt and CreateLocalChild is used)
+  // with HTTP 204 so the recreated frame stays on its initial DocumentLoader.
+  GURL nocontent_url(embedded_test_server()->GetURL("c.com", "/nocontent"));
+  TestNavigationManager nav_manager(web_contents(), nocontent_url);
+  ASSERT_TRUE(ExecJs(
+      main_rfh,
+      JsReplace("document.querySelector('iframe').src = $1;", nocontent_url)));
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  EXPECT_FALSE(nav_manager.was_committed());
+
+  RenderFrameHostImplWrapper new_rfh(child_node->current_frame_host());
+  ASSERT_NE(new_rfh.get(), crashed_rfh.get());
+  ASSERT_TRUE(new_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(new_rfh->IsCrossProcessSubframe());
+
+  EXPECT_FALSE(new_rfh->GetDevToolsNavigationToken().is_empty());
+  EXPECT_NE(new_rfh->GetDevToolsNavigationToken(), dnt_before_crash);
+  EXPECT_NE(new_rfh->GetDevToolsNavigationToken(),
+            new_rfh->GetDocumentToken().value());
+  EXPECT_EQ(GetRendererDevToolsNavigationToken(new_rfh.get()),
+            new_rfh->GetDevToolsNavigationToken().ToString());
 }
 
 class RenderFrameHostImplNewProcessUsedBrowserTest

@@ -907,9 +907,8 @@ void PageHandler::Reload(std::optional<bool> bypassCache,
       host_->GetOutermostMainFrameOrEmbedder();
 
   if (loader_id.has_value()) {
-    auto navigation_token = outermost_main_frame->GetDevToolsNavigationToken();
-    if (!navigation_token.has_value() ||
-        *loader_id != navigation_token->ToString()) {
+    if (*loader_id !=
+        outermost_main_frame->GetDevToolsNavigationToken().ToString()) {
       callback->sendFailure(Response::InvalidParams(
           "Reload was discarded because the page already navigated"));
       return;

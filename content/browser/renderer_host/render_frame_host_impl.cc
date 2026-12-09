@@ -2584,6 +2584,7 @@ RenderFrameHostImpl::RenderFrameHostImpl(
     const blink::DocumentToken& document_token,
     base::UnguessableToken devtools_frame_token,
     const blink::InitiatorStateToken& initiator_state_token,
+    const base::UnguessableToken& devtools_navigation_token,
     bool renderer_initiated_creation_of_main_frame,
     LifecycleStateImpl lifecycle_state,
     scoped_refptr<BrowsingContextState> browsing_context_state,
@@ -2614,7 +2615,10 @@ RenderFrameHostImpl::RenderFrameHostImpl(
           RenderProcessHostImpl::kKeepAliveHandleFactoryTimeout),
       subframe_unload_timeout_(kUnloadTimeout),
       media_device_id_salt_base_(CreateRandomMediaDeviceIDSalt()),
-      document_associated_data_(std::in_place, *this, document_token),
+      document_associated_data_(std::in_place,
+                                *this,
+                                document_token,
+                                devtools_navigation_token),
       lifecycle_state_(lifecycle_state),
       cookie_observers_(
           base::BindRepeating(&RenderFrameHostImpl::NotifyCookiesAccessed,
@@ -5039,6 +5043,8 @@ bool RenderFrameHostImpl::CreateRenderFrame(
       params->associated_interface_provider_remote
           .InitWithNewEndpointAndPassReceiver());
   params->document_token = document_associated_data_->token();
+  params->devtools_navigation_token =
+      document_associated_data_->devtools_navigation_token();
   params->navigation_metrics_token = navigation_metrics_token;
   params->initiator_state_token = current_initiator_state_token_;
 
@@ -5611,6 +5617,7 @@ void RenderFrameHostImpl::OnCreateChildFrame(
     const blink::LocalFrameToken& frame_token,
     const base::UnguessableToken& devtools_frame_token,
     const blink::DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     const blink::InitiatorStateToken& initiator_state_token,
     const blink::FramePolicy& frame_policy,
     const blink::mojom::FrameOwnerProperties& frame_owner_properties,
@@ -5623,6 +5630,7 @@ void RenderFrameHostImpl::OnCreateChildFrame(
   CHECK(policy_container_bind_params->receiver.is_valid());
   CHECK(associated_interface_provider_receiver.is_valid());
   CHECK(devtools_frame_token);
+  CHECK(!devtools_navigation_token.is_empty());
 
   // The RenderFrame corresponding to this host sent an IPC message to create a
   // child, but by the time we get here, it's possible for its process to have
@@ -5653,18 +5661,19 @@ void RenderFrameHostImpl::OnCreateChildFrame(
     return;
   }
 
-  // `new_routing_id`, `frame_token`, `devtools_frame_token` and
-  // `document_token` were generated on the browser's IO thread and not taken
-  // from the renderer process.
+  // `new_routing_id`, `frame_token`, `devtools_frame_token`,
+  // `document_token`, and `devtools_navigation_token` were generated on the
+  // browser's IO thread and not taken from the renderer process.
   frame_tree_->AddFrame(
       this, GetProcess()->GetDeprecatedID(), new_routing_id,
       std::move(frame_remote), std::move(browser_interface_broker_receiver),
       std::move(policy_container_bind_params),
       std::move(associated_interface_provider_receiver), scope, frame_name,
       frame_unique_name, is_created_by_script, frame_token,
-      devtools_frame_token, document_token, initiator_state_token, frame_policy,
-      frame_owner_properties, was_discarded_, owner_type,
-      /*is_dummy_frame_for_inner_tree=*/false, std::move(sandbox_origin_token));
+      devtools_frame_token, document_token, devtools_navigation_token,
+      initiator_state_token, frame_policy, frame_owner_properties,
+      was_discarded_, owner_type, /*is_dummy_frame_for_inner_tree=*/false,
+      std::move(sandbox_origin_token));
 }
 
 void RenderFrameHostImpl::CreateChildFrame(
@@ -5687,6 +5696,7 @@ void RenderFrameHostImpl::CreateChildFrame(
   int new_routing_id = IPC::mojom::kRoutingIdNone;
   base::UnguessableToken devtools_frame_token;
   blink::DocumentToken document_token;
+  base::UnguessableToken devtools_navigation_token;
   // The sandbox_origin_token was stored by the browser process when it
   // pre-allocated the frame routing IDs, and also sent to the renderer in
   // `FrameRoutingInfo`. Both browser and renderer use this token to
@@ -5697,6 +5707,7 @@ void RenderFrameHostImpl::CreateChildFrame(
   if (!static_cast<RenderProcessHostImpl*>(GetProcess())
            ->TakeStoredDataForFrameToken(frame_token, new_routing_id,
                                          devtools_frame_token, document_token,
+                                         devtools_navigation_token,
                                          sandbox_origin_token)) {
     bad_message::ReceivedBadMessage(
         GetProcess(), bad_message::RFH_CREATE_CHILD_FRAME_TOKENS_NOT_FOUND);
@@ -5729,8 +5740,8 @@ void RenderFrameHostImpl::CreateChildFrame(
                      std::move(associated_interface_provider_receiver), scope,
                      frame_name, frame_unique_name, is_created_by_script,
                      frame_token, devtools_frame_token, document_token,
-                     initiator_state_token, frame_policy,
-                     *frame_owner_properties, owner_type,
+                     devtools_navigation_token, initiator_state_token,
+                     frame_policy, *frame_owner_properties, owner_type,
                      document_ukm_source_id, std::move(sandbox_origin_token));
 }
 
@@ -6433,20 +6444,22 @@ FrameTreeNode* RenderFrameHostImpl::AddChild(
     const blink::DocumentToken& document_token,
     base::UnguessableToken devtools_frame_token,
     const blink::InitiatorStateToken& initiator_state_token,
+    const base::UnguessableToken& devtools_navigation_token,
     const blink::FramePolicy& frame_policy,
     std::string frame_name,
     std::string frame_unique_name,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
   CHECK(lifecycle_state_ == LifecycleStateImpl::kActive ||
         lifecycle_state_ == LifecycleStateImpl::kPrerendering);
+  CHECK(!devtools_navigation_token.is_empty());
 
   // Initialize the RenderFrameHost for the new node.  We always create child
   // frames in the same SiteInstance as the current frame, and they can swap to
   // a different one if they navigate away.
   child->render_manager()->InitChild(
       GetSiteInstance(), frame_routing_id, std::move(frame_remote), frame_token,
-      document_token, devtools_frame_token, initiator_state_token, frame_policy,
-      frame_name, frame_unique_name);
+      document_token, devtools_frame_token, initiator_state_token,
+      devtools_navigation_token, frame_policy, frame_name, frame_unique_name);
 
   // Other renderer processes in this BrowsingInstance may need to find out
   // about the new frame.  Create a proxy for the child frame in all
@@ -11372,7 +11385,9 @@ void RenderFrameHostImpl::CreateNewWindow(
       new_main_rfh->GetFrameToken(), new_main_rfh->GetRoutingID(),
       new_rwh->GetRoutingID(), visual_properties, cloned_namespace->id(),
       new_main_rfh->GetDevToolsFrameToken(), wait_for_debugger,
-      new_main_rfh->GetDocumentToken(), std::move(sandbox_origin_token),
+      new_main_rfh->GetDocumentToken(),
+      new_main_rfh->GetDevToolsNavigationToken(),
+      std::move(sandbox_origin_token),
       new_main_rfh->current_initiator_state_token(),
       new_main_rfh->policy_container_host()->CreatePolicyContainerForBlink(),
       new_main_rfh->GetSiteInstance()->browsing_instance_token(),
@@ -13307,7 +13322,7 @@ void RenderFrameHostImpl::RecordNavigationSuddenTerminationHandlers() {
       NavigationSuddenTerminationDisablerType::kMaxValue * 2);
 }
 
-const std::optional<base::UnguessableToken>&
+const base::UnguessableToken&
 RenderFrameHostImpl::GetDevToolsNavigationToken() {
   // We shouldn't need to call this method while a RFH is speculative or pending
   // commit - there is a navigation in progress and its value will change
@@ -17383,8 +17398,9 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
       // RenderFrameHost commits before the navigation commits. This happens
       // when the current RenderFrameHost crashes before navigating to a new
       // URL.
-      document_associated_data_.emplace(*this,
-                                        navigation_request->GetDocumentToken());
+      document_associated_data_.emplace(
+          *this, navigation_request->GetDocumentToken(),
+          navigation_request->devtools_navigation_token());
       RecordNewDocumentInInitiatorTokenHistory(
           navigation_request->GetDocumentToken());
 
@@ -17402,12 +17418,17 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
       // avoid a mismatched token between the browser and the renderer.
       CHECK_EQ(document_associated_data_->token(),
                navigation_request->GetDocumentToken());
+      // Update the reused DocumentAssociatedData's DevTools navigation token
+      // from the speculative frame's initial token to the committing
+      // NavigationRequest's token (which was minted when the navigation started
+      // and cannot be adopted late like DocumentToken).
+      document_associated_data_->set_devtools_navigation_token(
+          base::PassKey<RenderFrameHostImpl>(),
+          navigation_request->devtools_navigation_token());
     }
 
     document_associated_data_->set_navigation_confidence(
         navigation_request->navigation_confidence());
-    document_associated_data_->set_devtools_navigation_token(
-        navigation_request->devtools_navigation_token());
     document_associated_data_->SetNetworkRestrictionsId(
         navigation_request->network_restrictions_id());
     // Stores fetch keepalive FactoryContext created before committing into
@@ -20078,7 +20099,8 @@ void RenderFrameHostImpl::ReinitializeDocumentAssociatedDataForReuseAfterCrash(
   // ensure:
   // - a) the new state set in RenderFrameCreated doesn't get deleted.
   // - b) the old state is not leaked to a new RenderFrameHost.
-  document_associated_data_.emplace(*this, blink::DocumentToken());
+  document_associated_data_.emplace(*this, blink::DocumentToken(),
+                                    base::UnguessableToken::Create());
   RecordNewDocumentInInitiatorTokenHistory(document_associated_data_->token());
 }
 
@@ -20091,7 +20113,8 @@ void RenderFrameHostImpl::ReinitializeInitiatorStateTokenAfterCrash(
 }
 
 void RenderFrameHostImpl::ReinitializeDocumentAssociatedDataForTesting() {
-  document_associated_data_.emplace(*this, blink::DocumentToken());
+  document_associated_data_.emplace(*this, blink::DocumentToken(),
+                                    base::UnguessableToken::Create());
   RecordNewDocumentInInitiatorTokenHistory(document_associated_data_->token());
 }
 

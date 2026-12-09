@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 
 #include "base/no_destructor.h"
+#include "base/unguessable_token.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -75,6 +76,7 @@ LocalFrame* SingleChildLocalFrameClient::CreateFrame(
   }
 
   child->Init(/*opener=*/nullptr, DocumentToken(),
+              /*devtools_navigation_token=*/base::UnguessableToken::Create(),
               /*initiator_state_token=*/InitiatorStateToken(),
               std::move(policy_container),
               parent_frame->DomWindow()->GetStorageKey(),

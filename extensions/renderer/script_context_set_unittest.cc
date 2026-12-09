@@ -210,7 +210,8 @@ class TestParentFrameClient : public blink::WebLocalFrameClient {
     finish_creation(child, blink::DocumentToken(), blink::InitiatorStateToken(),
                     mojo::NullRemote(),
                     std::make_unique<base::UnguessableToken>(
-                        base::UnguessableToken::Create()));
+                        base::UnguessableToken::Create()),
+                    base::UnguessableToken::Create());
     return child;
   }
 
@@ -248,7 +249,7 @@ TEST(ScriptContextSetTest, UpdateForReusedWindowPreservesSafeBuiltins) {
   blink::WebLocalFrame* main_frame = blink::WebLocalFrame::CreateMainFrame(
       view, &parent_client, nullptr, mojo::NullRemote(),
       blink::LocalFrameToken(), blink::DocumentToken(),
-      blink::InitiatorStateToken(), nullptr);
+      base::UnguessableToken::Create(), blink::InitiatorStateToken(), nullptr);
   view->DidAttachLocalMainFrame();
   view->GetSettings()->SetJavaScriptEnabled(true);
 

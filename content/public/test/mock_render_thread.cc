@@ -62,11 +62,13 @@ bool MockRenderThread::GenerateFrameRoutingID(
     blink::LocalFrameToken& frame_token,
     base::UnguessableToken& devtools_frame_token,
     blink::DocumentToken& document_token,
+    base::UnguessableToken& devtools_navigation_token,
     std::unique_ptr<base::UnguessableToken>& sandbox_origin_token) {
   routing_id = GetNextRoutingID();
   frame_token = blink::LocalFrameToken();
   devtools_frame_token = base::UnguessableToken::Create();
   document_token = blink::DocumentToken();
+  devtools_navigation_token = base::UnguessableToken::Create();
   sandbox_origin_token = std::make_unique<base::UnguessableToken>(
       base::UnguessableToken::Create());
   return true;
@@ -164,6 +166,7 @@ void MockRenderThread::OnCreateWindow(mojom::CreateNewWindowParams& params,
   reply->widget_routing_id = GetNextRoutingID();
   reply->visual_properties.screen_infos =
       display::ScreenInfos(display::ScreenInfo());
+  reply->devtools_navigation_token = base::UnguessableToken::Create();
   reply->initiator_state_token = blink::InitiatorStateToken();
 
   mojo::AssociatedRemote<blink::mojom::PageBroadcast> page_broadcast;

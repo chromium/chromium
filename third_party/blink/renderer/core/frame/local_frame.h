@@ -30,6 +30,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_LOCAL_FRAME_H_
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -221,6 +222,11 @@ class CORE_EXPORT LocalFrame final
 
   // Initialize the LocalFrame, creating and initializing its LocalDOMWindow. It
   // starts from the initial empty document.
+  // - `devtools_navigation_token` must be non-empty and identifies the initial
+  //   empty document for DevTools (`loaderId`), separate from `document_token`.
+  //   Browser-backed frames pass the browser-generated token; internal
+  //   renderer-only frames and tests without a RenderFrameHost may pass a
+  //   freshly generated token.
   // - |policy_container| is used to set the PolicyContainer of the new
   //   LocalDOMWindow. If you pass a null |policy_container|, it will be
   //   initialized to an empty, default one, which has no PolicyContainerHost
@@ -245,6 +251,7 @@ class CORE_EXPORT LocalFrame final
   void Init(
       Frame* opener,
       const DocumentToken& document_token,
+      const base::UnguessableToken& devtools_navigation_token,
       const InitiatorStateToken& initiator_state_token,
       std::unique_ptr<PolicyContainer> policy_container,
       const StorageKey& storage_key,

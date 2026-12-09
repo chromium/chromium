@@ -51,6 +51,7 @@ class MockRenderThread : public RenderThread {
       blink::LocalFrameToken& frame_token,
       base::UnguessableToken& devtools_frame_token,
       blink::DocumentToken& document_token,
+      base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken>& sandbox_origin_token) override;
 
   void AddObserver(RenderThreadObserver* observer) override;

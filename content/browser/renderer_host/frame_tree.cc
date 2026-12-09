@@ -382,6 +382,7 @@ FrameTreeNode* FrameTree::AddFrame(
     const blink::LocalFrameToken& frame_token,
     const base::UnguessableToken& devtools_frame_token,
     const blink::DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     const blink::InitiatorStateToken& initiator_state_token,
     const blink::FramePolicy& frame_policy,
     const blink::mojom::FrameOwnerProperties& frame_owner_properties,
@@ -390,6 +391,7 @@ FrameTreeNode* FrameTree::AddFrame(
     bool is_dummy_frame_for_inner_tree,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
   CHECK_NE(new_routing_id, IPC::mojom::kRoutingIdNone);
+  CHECK(!devtools_navigation_token.is_empty());
   // Normally this path is for blink adding a child local frame. But fenced
   // frames add a dummy child frame that never gets a corresponding
   // RenderFrameImpl in any renderer process, and therefore its `frame_remote`
@@ -429,8 +431,9 @@ FrameTreeNode* FrameTree::AddFrame(
   // Add the new node to the FrameTree, creating the RenderFrameHost.
   FrameTreeNode* added_node = parent->AddChild(
       std::move(new_node), new_routing_id, std::move(frame_remote), frame_token,
-      document_token, devtools_frame_token, initiator_state_token, frame_policy,
-      frame_name, frame_unique_name, std::move(sandbox_origin_token));
+      document_token, devtools_frame_token, initiator_state_token,
+      devtools_navigation_token, frame_policy, frame_name, frame_unique_name,
+      std::move(sandbox_origin_token));
 
   added_node->SetFencedFramePropertiesIfNeeded();
 
@@ -498,6 +501,7 @@ FrameTreeNode* FrameTree::CreateDelegateFrameTreeNode(
       /*frame_token=*/blink::LocalFrameToken(),
       /*devtools_frame_token=*/base::UnguessableToken::Create(),
       /*document_token=*/blink::DocumentToken(),
+      /*devtools_navigation_token=*/base::UnguessableToken::Create(),
       /*initiator_state_token=*/blink::InitiatorStateToken(),
       /*frame_policy=*/blink::FramePolicy(),
       /*frame_owner_properties=*/blink::mojom::FrameOwnerProperties(),

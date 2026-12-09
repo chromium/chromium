@@ -145,6 +145,13 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
   // Creates a main local frame for the WebView. Can only be invoked when no
   // main frame exists yet. Call Close() to release the returned frame.
   // WebLocalFrameClient may not be null.
+  //
+  // `devtools_navigation_token` must be non-empty and identifies the initial
+  // empty document for DevTools (`loaderId`), separate from `document_token`.
+  // Browser-backed frames pass the browser-generated token; standalone
+  // renderer-only WebViews and tests without a RenderFrameHost may pass a
+  // freshly generated token.
+  //
   // TODO(dcheng): The argument order should be more consistent with
   // CreateLocalChild() and CreateRemoteChild() in WebRemoteFrame... but it's so
   // painful...
@@ -155,6 +162,7 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
       CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>,
       const LocalFrameToken& frame_token,
       const DocumentToken& document_token,
+      const base::UnguessableToken& devtools_navigation_token,
       const InitiatorStateToken& initiator_state_token,
       std::unique_ptr<blink::WebPolicyContainer> policy_container,
       WebFrame* opener = nullptr,
@@ -182,6 +190,10 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
   // be an empty string (e.g. if the browsing context name needs to be cleared
   // due to Cross-Origin Opener Policy).
   //
+  // `devtools_navigation_token` must be non-empty and provides the initial
+  // document's DevTools loaderId if this provisional frame is swapped in before
+  // a navigation commits (e.g., early swap after a crash).
+  //
   // Otherwise, if the load should not commit, call Detach() to discard the
   // frame.
   static WebLocalFrame* CreateProvisional(
@@ -192,7 +204,8 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
       WebFrame* previous_web_frame,
       const FramePolicy&,
       const WebString& name,
-      WebView* web_view);
+      WebView* web_view,
+      const base::UnguessableToken& devtools_navigation_token);
 
   // Creates a new local child of this frame. Similar to the other methods that
   // create frames, the returned frame should be freed by calling Close() when

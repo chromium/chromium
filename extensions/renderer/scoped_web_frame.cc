@@ -4,6 +4,7 @@
 
 #include "extensions/renderer/scoped_web_frame.h"
 
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -36,14 +37,16 @@ ScopedWebFrame::ScopedWebFrame()
           /*color_provider_colors=*/nullptr,
           /*history_index=*/-1,
           /*history_length=*/0)),
-      frame_(blink::WebLocalFrame::CreateMainFrame(view_,
-                                                   &frame_client_,
-                                                   nullptr,
-                                                   mojo::NullRemote(),
-                                                   blink::LocalFrameToken(),
-                                                   blink::DocumentToken(),
-                                                   blink::InitiatorStateToken(),
-                                                   nullptr)) {
+      frame_(blink::WebLocalFrame::CreateMainFrame(
+          view_,
+          &frame_client_,
+          nullptr,
+          mojo::NullRemote(),
+          blink::LocalFrameToken(),
+          blink::DocumentToken(),
+          base::UnguessableToken::Create(),
+          blink::InitiatorStateToken(),
+          nullptr)) {
   view_->DidAttachLocalMainFrame();
 }
 

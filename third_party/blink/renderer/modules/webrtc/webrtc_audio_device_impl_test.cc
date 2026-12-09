@@ -11,6 +11,7 @@
 #include "base/run_loop.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "media/audio/audio_sink_parameters.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
@@ -224,8 +225,8 @@ class WebRtcAudioDeviceImplReleaseTest : public WebRtcAudioDeviceImplTest {
 
     web_local_frame_ = blink::WebLocalFrame::CreateMainFrame(
         web_view_, &web_local_frame_client_, nullptr, mojo::NullRemote(),
-        LocalFrameToken(), DocumentToken(), InitiatorStateToken(),
-        /*policy_container=*/nullptr);
+        LocalFrameToken(), DocumentToken(), base::UnguessableToken::Create(),
+        InitiatorStateToken(), /*policy_container=*/nullptr);
 
     MediaStreamComponentVector dummy_components;
     stream_descriptor_ = MakeGarbageCollected<MediaStreamDescriptor>(

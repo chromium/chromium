@@ -280,6 +280,7 @@ class WebRtcAudioRendererTest : public testing::Test {
             mojo::NullRemote(),
             LocalFrameToken(),
             DocumentToken(),
+            base::UnguessableToken::Create(),
             InitiatorStateToken(),
             /*policy_container=*/nullptr)) {
     MediaStreamComponentVector dummy_components;

@@ -80,7 +80,8 @@ class CORE_EXPORT WebRemoteFrameImpl final
       const DocumentToken& document_token,
       const InitiatorStateToken& initiator_state_token,
       CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>,
-      std::unique_ptr<blink::WebPolicyContainer> policy_container) override;
+      std::unique_ptr<blink::WebPolicyContainer> policy_container,
+      const base::UnguessableToken& devtools_navigation_token) override;
   void SetReplicatedOrigin(
       const WebSecurityOrigin&,
       bool is_potentially_trustworthy_opaque_origin) override;

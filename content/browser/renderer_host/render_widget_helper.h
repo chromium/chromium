@@ -46,6 +46,7 @@ class RenderWidgetHelper
       int32_t& routing_id,
       base::UnguessableToken& devtools_frame_token,
       blink::DocumentToken& document_token,
+      base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken>& sandbox_origin_token);
 
   // Store a set of frame tokens given a routing id. This is usually called on
@@ -56,6 +57,7 @@ class RenderWidgetHelper
       const blink::LocalFrameToken& frame_token,
       const base::UnguessableToken& devtools_frame_token,
       const blink::DocumentToken& document_token,
+      const base::UnguessableToken& devtools_navigation_token,
       std::unique_ptr<base::UnguessableToken> sandbox_origin_token);
 
   // IO THREAD ONLY -----------------------------------------------------------
@@ -73,6 +75,7 @@ class RenderWidgetHelper
     FrameTokens(int32_t routing_id,
                 const base::UnguessableToken& devtools_frame_token,
                 const blink::DocumentToken& document_token,
+                const base::UnguessableToken& devtools_navigation_token,
                 std::unique_ptr<base::UnguessableToken> sandbox_origin_token);
     FrameTokens(FrameTokens&&);
     FrameTokens& operator=(FrameTokens&&);
@@ -81,6 +84,7 @@ class RenderWidgetHelper
     int32_t routing_id;
     base::UnguessableToken devtools_frame_token;
     blink::DocumentToken document_token;
+    base::UnguessableToken devtools_navigation_token;
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token;
   };
 

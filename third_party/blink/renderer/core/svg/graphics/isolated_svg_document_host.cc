@@ -29,6 +29,7 @@
 
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
+#include "base/unguessable_token.h"
 #include "services/network/public/cpp/single_request_url_loader_factory.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatch_forbidden_scope.h"
@@ -136,6 +137,7 @@ IsolatedSVGDocumentHost::IsolatedSVGDocumentHost(
         nullptr, mojo::NullRemote());
     frame->SetView(MakeGarbageCollected<LocalFrameView>(*frame));
     frame->Init(/*opener=*/nullptr, DocumentToken(),
+                /*devtools_navigation_token=*/base::UnguessableToken::Create(),
                 /*initiator_state_token=*/InitiatorStateToken(),
                 /*policy_container=*/nullptr, StorageKey(),
                 /*document_ukm_source_id=*/ukm::kInvalidSourceId,

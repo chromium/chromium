@@ -3188,12 +3188,8 @@ void WillSendWebIdNetworkRequest(
   }
 
   // Get the DevTools navigation token from the current frame host
-  const std::optional<base::UnguessableToken>& loader_id =
+  const base::UnguessableToken& loader_id =
       ftn->current_frame_host()->GetDevToolsNavigationToken();
-
-  if (!loader_id.has_value()) {
-    return;
-  }
 
   std::optional<base::UnguessableToken> frame_token =
       ftn->current_frame_host()->devtools_frame_token();
@@ -3204,9 +3200,8 @@ void WillSendWebIdNetworkRequest(
   }
 
   DispatchToAgents(ftn, &protocol::NetworkHandler::WebIdRequestWillBeSent,
-                   request.devtools_request_id.value(),
-                   loader_id.value().ToString(), request, request_body,
-                   initiator_url,
+                   request.devtools_request_id.value(), loader_id.ToString(),
+                   request, request_body, initiator_url,
                    WebIdDestinationToInitiatorType(request.destination),
                    WebIdDestinationToResourceType(request.destination),
                    frame_token, base::TimeTicks::Now());
@@ -3226,12 +3221,8 @@ void DidReceiveWebIdNetworkResponse(
   }
 
   // Get the DevTools navigation token from the current frame host
-  const std::optional<base::UnguessableToken>& loader_id =
+  const base::UnguessableToken& loader_id =
       ftn->current_frame_host()->GetDevToolsNavigationToken();
-
-  if (!loader_id.has_value()) {
-    return;
-  }
 
   const char* resource_type = WebIdDestinationToResourceType(destination);
 
@@ -3243,7 +3234,7 @@ void DidReceiveWebIdNetworkResponse(
         ftn->current_frame_host()->devtools_frame_token();
 
     DispatchToAgents(ftn, &protocol::NetworkHandler::ResponseReceived,
-                     devtools_request_id, loader_id.value().ToString(), url,
+                     devtools_request_id, loader_id.ToString(), url,
                      resource_type, *head_info, frame_token.value().ToString());
   }
 

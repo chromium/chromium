@@ -1507,7 +1507,8 @@ RenderFrameImpl* RenderFrameImpl::CreateMainFrame(
   WebLocalFrame* web_frame = WebLocalFrame::CreateMainFrame(
       web_view, render_frame, render_frame->blink_interface_registry_.get(),
       std::move(params->interface_broker), params->frame_token,
-      params->document_token, params->initiator_state_token,
+      params->document_token, params->devtools_navigation_token,
+      params->initiator_state_token,
       ToWebPolicyContainer(std::move(params->policy_container)), opener,
       // This conversion is a little sad, as this often comes from a
       // WebString...
@@ -1614,6 +1615,7 @@ void RenderFrameImpl::CreateFrame(
     blink::mojom::FrameOwnerPropertiesPtr frame_owner_properties,
     bool is_on_initial_empty_document,
     const blink::DocumentToken& document_token,
+    const base::UnguessableToken& devtools_navigation_token,
     const blink::InitiatorStateToken& initiator_state_token,
     blink::mojom::PolicyContainerPtr policy_container,
     bool is_for_nested_main_frame) {
@@ -1672,7 +1674,8 @@ void RenderFrameImpl::CreateFrame(
         frame_owner_properties->To<blink::WebFrameOwnerProperties>(),
         frame_token, opener, document_token, initiator_state_token,
         std::move(browser_interface_broker),
-        ToWebPolicyContainer(std::move(policy_container)));
+        ToWebPolicyContainer(std::move(policy_container)),
+        devtools_navigation_token);
 
     // The RenderFrame is created and inserted into the frame tree in the above
     // call to createLocalChild.
@@ -1711,7 +1714,8 @@ void RenderFrameImpl::CreateFrame(
         render_frame, render_frame->blink_interface_registry_.get(),
         std::move(browser_interface_broker), frame_token, previous_web_frame,
         replicated_state->frame_policy,
-        WebString::FromUtf8(replicated_state->name), web_view);
+        WebString::FromUtf8(replicated_state->name), web_view,
+        devtools_navigation_token);
     // The new |web_frame| is a main frame iff the previous frame was.
     DCHECK_EQ(!previous_web_frame->Parent(), !web_frame->Parent());
   }
@@ -3513,6 +3517,7 @@ blink::WebLocalFrame* RenderFrameImpl::CreateChildFrame(
   blink::LocalFrameToken frame_token;
   base::UnguessableToken devtools_frame_token;
   blink::DocumentToken document_token;
+  base::UnguessableToken devtools_navigation_token;
   // Stored as unique_ptr to enforce move-only semantics, ensuring the token is
   // consumed exactly once. Always populated from FrameRoutingInfo
   // (pre-allocated before we know if the frame is sandboxed), but only used if
@@ -3520,7 +3525,7 @@ blink::WebLocalFrame* RenderFrameImpl::CreateChildFrame(
   std::unique_ptr<base::UnguessableToken> sandbox_origin_token;
   if (!RenderThread::Get()->GenerateFrameRoutingID(
           child_routing_id, frame_token, devtools_frame_token, document_token,
-          sandbox_origin_token)) {
+          devtools_navigation_token, sandbox_origin_token)) {
     return nullptr;
   }
   trace_event.child_frame_token = frame_token;
@@ -3564,7 +3569,7 @@ blink::WebLocalFrame* RenderFrameImpl::CreateChildFrame(
       child_render_frame->blink_interface_registry_.get(), frame_token);
   finish_creation(web_frame, document_token, initiator_state_token,
                   std::move(browser_interface_broker),
-                  std::move(sandbox_origin_token));
+                  std::move(sandbox_origin_token), devtools_navigation_token);
 
   child_render_frame->in_frame_tree_ = true;
   child_render_frame->Initialize(/*parent=*/GetWebFrame());
@@ -5338,7 +5343,8 @@ void RenderFrameImpl::SynchronouslyCommitAboutBlankForBug778318(
   // TODO(dgozman): should we follow the RFI::CommitNavigation path instead?
   auto navigation_params = WebNavigationParams::CreateFromInfo(*info);
   // This quirk is internal to the renderer, so just reuse the previous
-  // DocumentToken.
+  // DocumentToken (`devtools_navigation_token` is likewise copied from the
+  // initial DocumentLoader inside WebLocalFrameImpl::CommitNavigation()).
   navigation_params->document_token = frame_->GetDocument().Token();
   // Similarly, don't update the initiator state token.
   navigation_params->initiator_state_token = frame_->GetInitiatorStateToken();
@@ -6582,6 +6588,8 @@ WebView* RenderFrameImpl::CreateNewWindow(
   main_frame_params->frame = std::move(pending_frame_receiver);
   main_frame_params->interface_broker = std::move(browser_interface_broker);
   main_frame_params->document_token = reply->document_token;
+  main_frame_params->devtools_navigation_token =
+      reply->devtools_navigation_token;
   main_frame_params->sandbox_origin_token = reply->sandbox_origin_token;
   main_frame_params->initiator_state_token = reply->initiator_state_token;
   main_frame_params->policy_container = std::move(reply->policy_container);

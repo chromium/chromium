@@ -218,7 +218,8 @@ WebLocalFrame* WebRemoteFrameImpl::CreateLocalChild(
     const InitiatorStateToken& initiator_state_token,
     CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>
         interface_broker,
-    std::unique_ptr<WebPolicyContainer> policy_container) {
+    std::unique_ptr<WebPolicyContainer> policy_container,
+    const base::UnguessableToken& devtools_navigation_token) {
   auto* child = MakeGarbageCollected<WebLocalFrameImpl>(
       base::PassKey<WebRemoteFrameImpl>(), scope, client, interface_registry,
       frame_token);
@@ -244,7 +245,9 @@ WebLocalFrame* WebRemoteFrameImpl::CreateLocalChild(
       FrameInsertType::kInsertInConstructor, name, unique_name,
       window_agent_factory, opener, document_token, initiator_state_token,
       std::move(interface_broker), std::move(policy_container), storage_key,
-      /*creator_base_url=*/NullUrl());
+      /*creator_base_url=*/NullUrl(),
+      network::mojom::blink::WebSandboxFlags::kNone,
+      /*sandbox_origin_token=*/nullptr, devtools_navigation_token);
   DCHECK(child->GetFrame());
   return child;
 }

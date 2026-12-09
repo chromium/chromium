@@ -868,13 +868,14 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Called when this frame has added a child. This is a continuation of an IPC
   // that was partially handled on the IO thread (to allocate |new_routing_id|,
-  // |frame_token|, |devtools_frame_token|, |document_token|), and is forwarded
-  // here. The renderer has already been told to create a RenderFrame with the
-  // specified ID values. |browser_interface_broker_receiver| is the receiver
-  // end of the BrowserInterfaceBroker interface in the child frame.
-  // RenderFrameHost should bind this receiver to expose services to the
-  // renderer process. The caller takes care of sending down the client end of
-  // the pipe to the child RenderFrame to use.
+  // |frame_token|, |devtools_frame_token|, |document_token|, and
+  // |devtools_navigation_token|), and is forwarded here. The renderer has
+  // already been told to create a RenderFrame with the specified ID values.
+  // |browser_interface_broker_receiver| is the receiver end of the
+  // BrowserInterfaceBroker interface in the child frame. RenderFrameHost should
+  // bind this receiver to expose services to the renderer process. The caller
+  // takes care of sending down the client end of the pipe to the child
+  // RenderFrame to use.
   void OnCreateChildFrame(
       int new_routing_id,
       mojo::PendingAssociatedRemote<mojom::Frame> frame_remote,
@@ -890,13 +891,13 @@ class CONTENT_EXPORT RenderFrameHostImpl
       const blink::LocalFrameToken& frame_token,
       const base::UnguessableToken& devtools_frame_token,
       const blink::DocumentToken& document_token,
+      const base::UnguessableToken& devtools_navigation_token,
       const blink::InitiatorStateToken& initiator_state_token,
       const blink::FramePolicy& frame_policy,
       const blink::mojom::FrameOwnerProperties& frame_owner_properties,
       blink::FrameOwnerElementType owner_type,
       ukm::SourceId document_ukm_source_id,
       std::unique_ptr<base::UnguessableToken> sandbox_origin_token = nullptr);
-
 
   // Update this frame's state at the appropriate time when a navigation
   // commits. This is called by Navigator::DidNavigate as a helper, in the
@@ -928,6 +929,7 @@ class CONTENT_EXPORT RenderFrameHostImpl
       const blink::DocumentToken& document_token,
       base::UnguessableToken devtools_frame_token,
       const blink::InitiatorStateToken& initiator_state_token,
+      const base::UnguessableToken& devtools_navigation_token,
       const blink::FramePolicy& frame_policy,
       std::string frame_name,
       std::string frame_unique_name,
@@ -3112,15 +3114,17 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Returns the devtools_navigation_token (see
   // NavigationRequest::devtools_navigation_token()) associated with the last
-  // cross-document navigation in this RenderFrameHost. This is the same value
-  // that is stored in the DocumentLoader for the RFH's document in the renderer
-  // (and therefore it has per-document semantics). Returns std::nullopt for a
-  // RenderFrameHost that is the initial empty document (see
-  // |is_initial_empty_document_| for definition).
+  // cross-document navigation in this RenderFrameHost, or the initial
+  // browser-generated token for the current `DocumentAssociatedData` if no
+  // cross-document navigation has committed (e.g., an initial empty document,
+  // after a synchronous about:blank commit, after `document.open()` on an
+  // initial empty document, or after post-crash RenderFrameHost reuse). This is
+  // the same value that is stored in the DocumentLoader for the RFH's document
+  // in the renderer (and therefore it has per-document semantics).
   // Note: This is different from the value returned by GetDevToolsFrameToken(),
   // which is a stable identifier used by DevTools to identify frames and is
   // kept constant across navigations in a frame.
-  const std::optional<base::UnguessableToken>& GetDevToolsNavigationToken();
+  const base::UnguessableToken& GetDevToolsNavigationToken();
 
   // Returns if the RenderFrameHostImpl is loaded with the "Cache-Control:
   // no-store" header.
@@ -3261,6 +3265,7 @@ class CONTENT_EXPORT RenderFrameHostImpl
       const blink::DocumentToken& document_token,
       base::UnguessableToken devtools_frame_token,
       const blink::InitiatorStateToken& initiator_state_token,
+      const base::UnguessableToken& devtools_navigation_token,
       bool renderer_initiated_creation_of_main_frame,
       LifecycleStateImpl lifecycle_state,
       scoped_refptr<BrowsingContextState> browsing_context_state,

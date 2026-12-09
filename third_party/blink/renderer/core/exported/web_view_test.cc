@@ -44,6 +44,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "cc/trees/layer_tree_host.h"
 #include "gin/handle.h"
@@ -569,7 +570,8 @@ TEST_F(WebViewTest, SetBaseBackgroundColorBeforeMainFrame) {
   frame_test_helpers::TestWebFrameClient web_frame_client;
   WebLocalFrame* frame = WebLocalFrame::CreateMainFrame(
       web_view, &web_frame_client, nullptr, mojo::NullRemote(),
-      LocalFrameToken(), DocumentToken(), InitiatorStateToken(), nullptr);
+      LocalFrameToken(), DocumentToken(), base::UnguessableToken::Create(),
+      InitiatorStateToken(), nullptr);
   web_frame_client.Bind(frame);
 
   frame_test_helpers::TestWebFrameWidget* widget =
@@ -4515,7 +4517,8 @@ TEST_F(WebViewTest, ClientTapHandlingNullWebViewClient) {
   frame_test_helpers::TestWebFrameClient web_frame_client;
   WebLocalFrame* local_frame = WebLocalFrame::CreateMainFrame(
       web_view, &web_frame_client, nullptr, mojo::NullRemote(),
-      LocalFrameToken(), DocumentToken(), InitiatorStateToken(), nullptr);
+      LocalFrameToken(), DocumentToken(), base::UnguessableToken::Create(),
+      InitiatorStateToken(), nullptr);
   web_frame_client.Bind(local_frame);
   WebNonCompositedWidgetClient widget_client;
   frame_test_helpers::TestWebFrameWidget* widget =
@@ -6360,13 +6363,7 @@ class CreateChildCounterFrameClient
       FrameOwnerElementType,
       WebPolicyContainerBindParams policy_container_bind_params,
       ukm::SourceId document_ukm_source_id,
-      base::FunctionRef<void(
-          WebLocalFrame*,
-          const DocumentToken&,
-          const InitiatorStateToken& initiator_state_token,
-          CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>,
-          std::unique_ptr<base::UnguessableToken> sandbox_origin_token)>
-          complete_initialization) override;
+      FinishChildFrameCreationFn complete_initialization) override;
 
   int Count() const { return count_; }
 
@@ -6384,13 +6381,7 @@ WebLocalFrame* CreateChildCounterFrameClient::CreateChildFrame(
     FrameOwnerElementType frame_owner_element_type,
     WebPolicyContainerBindParams policy_container_bind_params,
     ukm::SourceId document_ukm_source_id,
-    base::FunctionRef<
-        void(WebLocalFrame*,
-             const DocumentToken&,
-             const InitiatorStateToken& initiator_state_token,
-             CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>,
-             std::unique_ptr<base::UnguessableToken> sandbox_origin_token)>
-        complete_initialization) {
+    FinishChildFrameCreationFn complete_initialization) {
   ++count_;
   return TestWebFrameClient::CreateChildFrame(
       scope, name, unique_name, is_created_by_script, frame_policy,
