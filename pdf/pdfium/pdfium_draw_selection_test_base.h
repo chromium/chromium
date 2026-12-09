@@ -82,6 +82,10 @@ class PDFiumDrawSelectionTestBase : public PDFiumTestBase {
                     uint32_t end_page_index,
                     uint32_t end_char_index);
 
+  // Draws selections and highlights. Returns a bitmap of the portion of page
+  // `page_index` that is visible in the plugin.
+  SkBitmap DrawVisibleSelections(PDFiumEngine& engine, int page_index);
+
  private:
   // Returns the page contents rect that is visible within the plugin.
   gfx::Rect GetVisiblePageContentsRect(PDFiumEngine& engine, int page_index);

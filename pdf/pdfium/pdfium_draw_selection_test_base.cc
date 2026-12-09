@@ -9,6 +9,7 @@
 
 #include <string_view>
 
+#include "base/check.h"
 #include "pdf/pdfium/pdfium_engine.h"
 #include "pdf/test/test_helpers.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -96,6 +97,15 @@ void PDFiumDrawSelectionTestBase::SetSelection(PDFiumEngine& engine,
                                                uint32_t end_char_index) {
   engine.SetSelection({start_page_index, start_char_index},
                       {end_page_index, end_char_index});
+}
+
+SkBitmap PDFiumDrawSelectionTestBase::DrawVisibleSelections(
+    PDFiumEngine& engine,
+    int page_index) {
+  const gfx::Rect visible_page_rect =
+      GetVisiblePageContentsRect(engine, page_index);
+  CHECK(!visible_page_rect.IsEmpty());
+  return Draw(engine, page_index, visible_page_rect, /*draw_caret=*/false);
 }
 
 gfx::Rect PDFiumDrawSelectionTestBase::GetVisiblePageContentsRect(

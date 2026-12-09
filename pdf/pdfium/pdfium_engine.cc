@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/check_op.h"
@@ -1132,6 +1133,7 @@ PDFiumEngine::~PDFiumEngine() {
   find_results_.clear();
   selection_.clear();
   text_fragment_highlights_.clear();
+  block_highlights_.clear();
 #if BUILDFLAG(ENABLE_PDF_INK2)
   ink_stroke_data_.clear();
   ink_text_data_.clear();
@@ -3710,6 +3712,8 @@ void PDFiumEngine::AppendBlankPages(size_t num_pages) {
   }
 
   selection_.clear();
+  // `SetBlockHighlight()` can't be called in Print Preview.
+  CHECK(block_highlights_.empty());
   pending_pages_.clear();
 
   // Delete all pages except the first one.
@@ -4010,6 +4014,10 @@ std::vector<gfx::Size> PDFiumEngine::LoadPageSizes(
     // indices.
     selection_.clear();
     saved_selection_.clear();
+    // Clear block highlights before `RemoveTextFragments()`, whose invalidator
+    // would otherwise get the screen rects of block highlights on removed
+    // pages.
+    block_highlights_.clear();
     RemoveTextFragments();
     ClearFindResults();
 
@@ -4525,8 +4533,20 @@ void PDFiumEngine::DrawSelections(size_t progressive_index,
                         kHighlightColor, highlighted_rects);
   }
 
+  // Draw block highlights like the selection. Rects already drawn for the
+  // selection are skipped, so where they overlap, the highlight isn't drawn on
+  // top of the selection.
+  for (const auto& range : block_highlights_) {
+    if (range.page_index() != page_index) {
+      continue;
+    }
+
+    DrawHighlightOnPage(range, dirty_in_screen, visible_rect, region.value(),
+                        kHighlightColor, highlighted_rects);
+  }
+
   // Draw text fragment and form highlights last. This ensures that the previous
-  // selection highlights are drawn on top.
+  // selection and block highlights are drawn on top.
   for (const PDFiumRange& range : text_fragment_highlights_) {
     if (range.page_index() != page_index) {
       continue;
@@ -4839,7 +4859,11 @@ PDFiumEngine::HighlightChangeInvalidator::~HighlightChangeInvalidator() {
 
 std::vector<gfx::Rect>
 PDFiumEngine::HighlightChangeInvalidator::GetVisibleChangeRects() const {
-  return GetVisibleScreenRectsFromRanges(engine_->text_fragment_highlights_);
+  std::vector<gfx::Rect> rects =
+      GetVisibleScreenRectsFromRanges(engine_->text_fragment_highlights_);
+  base::Extend(rects,
+               GetVisibleScreenRectsFromRanges(engine_->block_highlights_));
+  return rects;
 }
 
 PDFiumEngine::MouseDownState::MouseDownState(
@@ -5090,6 +5114,13 @@ gfx::Size PDFiumEngine::ApplyDocumentLayout(
 
   RestoreSelection();
 
+  // Like the selection, recreate the block highlight ranges, since the screen
+  // rects they cached are stale after the layout change.
+  for (PDFiumRange& range : block_highlights_) {
+    range = PDFiumRange(pages_[range.page_index()].get(), range.char_index(),
+                        range.char_count());
+  }
+
   return layout_.size();
 }
 
@@ -5188,10 +5219,14 @@ FPDF_BOOL PDFiumEngine::Pause_NeedToPauseNow(IFSDK_PAUSE* param) {
 void PDFiumEngine::SetSelection(const PageCharacterIndex& selection_start_index,
                                 const PageCharacterIndex& selection_end_index) {
   SelectionChangeInvalidator selection_invalidator(this);
-  selection_.clear();
+  selection_ = GetRangesBetween(selection_start_index, selection_end_index);
+}
 
-  PageCharacterIndex sel_start_index = selection_start_index;
-  PageCharacterIndex sel_end_index = selection_end_index;
+std::vector<PDFiumRange> PDFiumEngine::GetRangesBetween(
+    const PageCharacterIndex& start,
+    const PageCharacterIndex& end) {
+  PageCharacterIndex sel_start_index = start;
+  PageCharacterIndex sel_end_index = end;
   if (sel_end_index.page_index < sel_start_index.page_index) {
     std::swap(sel_end_index.page_index, sel_start_index.page_index);
     std::swap(sel_end_index.char_index, sel_start_index.char_index);
@@ -5202,6 +5237,7 @@ void PDFiumEngine::SetSelection(const PageCharacterIndex& selection_start_index,
     std::swap(sel_end_index.char_index, sel_start_index.char_index);
   }
 
+  std::vector<PDFiumRange> ranges;
   for (uint32_t i = sel_start_index.page_index; i <= sel_end_index.page_index;
        ++i) {
     int32_t char_count = pages_[i]->GetCharCount();
@@ -5216,9 +5252,34 @@ void PDFiumEngine::SetSelection(const PageCharacterIndex& selection_start_index,
     if (i == sel_end_index.page_index) {
       end_char_index = sel_end_index.char_index;
     }
-    selection_.push_back(PDFiumRange(pages_[i].get(), start_char_index,
-                                     end_char_index - start_char_index));
+    ranges.emplace_back(pages_[i].get(), start_char_index,
+                        end_char_index - start_char_index);
   }
+  return ranges;
+}
+
+void PDFiumEngine::SetBlockHighlight(const PageCharacterIndex& start,
+                                     const PageCharacterIndex& end) {
+  CHECK(!client_->IsPrintPreview());
+
+  if (!IsSelectionBoundaryInBounds(start) ||
+      !IsSelectionBoundaryInBounds(end)) {
+    return;
+  }
+  HighlightChangeInvalidator invalidator(this);
+  block_highlights_ = GetRangesBetween(start, end);
+  // Empty ranges draw nothing, but would keep their pages loaded.
+  std::erase_if(block_highlights_, [](const PDFiumRange& range) {
+    return range.char_count() == 0;
+  });
+}
+
+void PDFiumEngine::ClearBlockHighlight() {
+  if (block_highlights_.empty()) {
+    return;
+  }
+  HighlightChangeInvalidator invalidator(this);
+  block_highlights_.clear();
 }
 
 void PDFiumEngine::SaveSelection() {
@@ -5846,6 +5907,11 @@ FPDF_FONT PDFiumEngine::GetAddedFont(FontId font_id) {
 }
 
 void PDFiumEngine::DiscardText(InkTextId id) {
+  // Changing the text can remove or shift the characters that the block
+  // highlight refers to. Clear it while the old text can still be used to
+  // invalidate it.
+  ClearBlockHighlight();
+
   std::vector<gfx::Rect> canceled_rects = CancelPaints();
 
   auto it = ink_text_data_.find(id);
@@ -5880,6 +5946,9 @@ void PDFiumEngine::DrawText(int page_index,
                             float ascent,
                             double pdf_zoom,
                             const InkTextBoxAttributes& attributes) {
+  // See `DiscardText()`.
+  ClearBlockHighlight();
+
   std::vector<gfx::Rect> canceled_rects = CancelPaints();
 
   CHECK(PageIndexInBounds(page_index));
@@ -6325,6 +6394,9 @@ bool PDFiumEngine::PageStillHasEdits(int page_index) const {
 
 void PDFiumEngine::UpdateTextActiveAndInvalidateHelper(InkTextData& data,
                                                        bool active) {
+  // See `DiscardText()`.
+  ClearBlockHighlight();
+
   int page_index = data.page_index;
   PDFiumPage* pdfium_page = GetPage(page_index);
   CHECK(pdfium_page);

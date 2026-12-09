@@ -13,6 +13,7 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback.h"
@@ -34,6 +35,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "components/shared_highlighting/core/common/fragment_directives_constants.h"
 #include "crypto/hash.h"
 #include "pdf/accessibility_structs.h"
 #include "pdf/buildflags.h"
@@ -63,6 +65,8 @@
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/input/web_pointer_properties.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkFont.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
 #include "third_party/skia/include/core/SkFontTypes.h"
@@ -265,6 +269,33 @@ TestFont GetTestEmojiFont() {
       .serialized_font = typeface->serialize(),
       .font_id = static_cast<FontId>(typeface->uniqueID()),
   };
+}
+
+// Counts pixels in `bitmap` matching each non-white color.
+base::flat_map<SkColor, int> CountNonWhiteColors(const SkBitmap& bitmap) {
+  base::flat_map<SkColor, int> counts;
+  for (int y = 0; y < bitmap.height(); ++y) {
+    for (int x = 0; x < bitmap.width(); ++x) {
+      SkColor color = bitmap.getColor(x, y);
+      if (color != SK_ColorWHITE) {
+        ++counts[color];
+      }
+    }
+  }
+  return counts;
+}
+
+// Returns the bounding box of all non-white pixels in `bitmap`.
+gfx::Rect GetNonWhiteBounds(const SkBitmap& bitmap) {
+  gfx::Rect bounds;
+  for (int y = 0; y < bitmap.height(); ++y) {
+    for (int x = 0; x < bitmap.width(); ++x) {
+      if (bitmap.getColor(x, y) != SK_ColorWHITE) {
+        bounds.Union(gfx::Rect(x, y, 1, 1));
+      }
+    }
+  }
+  return bounds;
 }
 
 }  // namespace
@@ -2111,6 +2142,166 @@ TEST_P(PDFiumEngineDrawSelectionTest, DrawTextSelectionsBigtableMicro) {
             engine->GetSelectedText());
   DrawSelectionAndCompareWithPlatformExpectations(
       *engine, /*page_index=*/0, "bigtable_micro_selection.png");
+}
+
+// A block highlight is drawn exactly like a selection of the same text, so the
+// selection expectations are reused.
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightLikeSelection) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+
+  // The selection isn't changed.
+  EXPECT_THAT(engine->GetSelectedText(), IsEmpty());
+  DrawSelectionAndCompareWithPlatformExpectations(
+      *engine, kPageIndex, "hello_world_selection_2.png");
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightBackward) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  engine->SetBlockHighlight({kPageIndex, 3}, {kPageIndex, 0});
+
+  DrawSelectionAndCompareWithPlatformExpectations(
+      *engine, kPageIndex, "hello_world_selection_2.png");
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightMultipage) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 1000});
+
+  engine->SetBlockHighlight({0, 15}, {1, 13});
+
+  DrawSelectionAndCompareWithPlatformExpectations(
+      *engine, /*page_index=*/0, "hello_world_multipage_selection_page0.png");
+  DrawSelectionAndCompare(*engine, /*page_index=*/1,
+                          "hello_world_multipage_selection_page1.png");
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightSameAsSelection) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  // The selection and the highlight are the same text. The highlight isn't
+  // drawn on top of the selection, so it looks the same as only selecting the
+  // text, rather than darker.
+  SetSelection(*engine, /*start_page_index=*/kPageIndex, /*start_char_index=*/0,
+               /*end_page_index=*/kPageIndex, /*end_char_index=*/3);
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+
+  EXPECT_EQ("Hel", engine->GetSelectedText());
+  DrawSelectionAndCompareWithPlatformExpectations(
+      *engine, kPageIndex, "hello_world_selection_2.png");
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightContainingSelection) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  // The highlight contains the selection, as when Reading mode highlights the
+  // whole block containing the selection. The highlight isn't drawn on top of
+  // the selection, so it looks the same as only highlighting the block.
+  SetSelection(*engine, /*start_page_index=*/kPageIndex, /*start_char_index=*/1,
+               /*end_page_index=*/kPageIndex, /*end_char_index=*/2);
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+
+  EXPECT_EQ("e", engine->GetSelectedText());
+  DrawSelectionAndCompareWithPlatformExpectations(
+      *engine, kPageIndex, "hello_world_selection_2.png");
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, ClearBlockHighlight) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+
+  engine->ClearBlockHighlight();
+
+  DrawAndExpectBlank(*engine, kPageIndex,
+                     /*expected_visible_page_size=*/gfx::Size(266, 266));
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, EmptyBlockHighlightClearsBlockHighlight) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+
+  engine->SetBlockHighlight({kPageIndex, 2}, {kPageIndex, 2});
+
+  DrawAndExpectBlank(*engine, kPageIndex,
+                     /*expected_visible_page_size=*/gfx::Size(266, 266));
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, DrawBlockHighlightAfterRotation) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+  // Drawing caches the screen rects of the ranges.
+  gfx::Rect before_bounds =
+      GetNonWhiteBounds(DrawVisibleSelections(*engine, kPageIndex));
+  ASSERT_FALSE(before_bounds.IsEmpty());
+
+  // Rotating doesn't change the scroll position or the zoom, so the block
+  // highlight must not be drawn with the screen rects cached before rotating.
+  DocumentLayout::Options options;
+  options.RotatePagesClockwise();
+  engine->RotateClockwise();
+  engine->ApplyDocumentLayout(options);
+
+  gfx::Rect after_bounds =
+      GetNonWhiteBounds(DrawVisibleSelections(*engine, kPageIndex));
+  EXPECT_FALSE(after_bounds.IsEmpty());
+  EXPECT_FALSE(before_bounds.Intersects(after_bounds));
+}
+
+TEST_P(PDFiumEngineDrawSelectionTest, BlockHighlightOutOfBoundsDoesNothing) {
+  constexpr int kPageIndex = 0;
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  // There are only 2 pages.
+  engine->SetBlockHighlight({kPageIndex, 0}, {2, 0});
+  // Past the end of the page's text.
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 1000});
+
+  DrawAndExpectBlank(*engine, kPageIndex,
+                     /*expected_visible_page_size=*/gfx::Size(266, 266));
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumEngineDrawSelectionTest, testing::Bool());
@@ -4116,6 +4307,38 @@ TEST_P(PDFiumEngineInkDrawTextTest, DrawText) {
   const base::FilePath kAppliedTextFilePath(GetInkTestDataFilePath(
       GetTestDataPathWithPlatformSuffix("applied_text_hello.png")));
   CheckPdfRendering(page.GetPage(), kPageSizeInPoints, kAppliedTextFilePath);
+}
+
+TEST_P(PDFiumEngineInkDrawTextTest, DiscardTextClearsBlockHighlight) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("blank.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  constexpr int kPageIndex = 0;
+  FontId font_id = AddDefaultFont(engine.get());
+  DrawTextData text_data = GetGlyphsForText("Hello!", /*font_size=*/10.0f);
+  const InkTextBoxAttributes attributes = SampleInkTextBoxAttributes();
+  engine->DrawText(kPageIndex, InkTextId(0),
+                   {InkTextLine(InkTextInfo(
+                       font_id, text_data.glyphs, text_data.glyph_positions,
+                       /*location=*/gfx::RectF(0.0f, 0.0f, 100.0f, 20.0f),
+                       /*is_horizontal=*/true, text_data.text))},
+                   FontAscent(engine.get(), font_id, attributes.css_font_size),
+                   /*pdf_zoom=*/1.0, attributes);
+  ASSERT_EQ(u"Hello!", engine->GetPageText(kPageIndex));
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 6});
+
+  // Discarding the text removes the characters that the block highlight refers
+  // to, so the block highlight must be cleared.
+  engine->DiscardText(InkTextId(0));
+  ASSERT_THAT(engine->GetPageText(kPageIndex), IsEmpty());
+
+  // Changing the zoom makes highlights recalculate their screen rects, which
+  // would crash for ranges of removed characters.
+  engine->ZoomUpdated(2.0);
+  engine->ClearBlockHighlight();
 }
 
 TEST_P(PDFiumEngineInkDrawTextTest, DrawTextSyntheticBoldItalic) {
@@ -6589,6 +6812,42 @@ TEST_P(PDFiumEngineHighlightTextFragmentTest, OnNewTextFragmentsSearchStarted) {
     EXPECT_CALL(client, OnNewTextFragmentsSearchStarted);
     engine->FindAndHighlightTextFragments({"Google"});
   }
+}
+
+TEST_P(PDFiumEngineHighlightTextFragmentTest,
+       DrawBlockHighlightOverlappingTextFragment) {
+  constexpr int kPageIndex = 0;
+  NiceMock<SearchStringTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+  engine->PluginSizeUpdated({500, 500});
+
+  // First draw only the text fragment "Hello".
+  ASSERT_TRUE(engine->FindAndHighlightTextFragments({"Hello"}));
+  base::flat_map<SkColor, int> fragment_only_colors =
+      CountNonWhiteColors(DrawVisibleSelections(*engine, kPageIndex));
+  ASSERT_EQ(1u, fragment_only_colors.size());
+  const auto [fragment_color, fragment_only_pixels] =
+      *fragment_only_colors.begin();
+  ASSERT_EQ(
+      static_cast<SkColor>(
+          shared_highlighting::kFragmentTextBackgroundColorARGB),
+      fragment_color);
+  ASSERT_GT(fragment_only_pixels, 400);
+
+  // Now block-highlight "Hel", which partially overlaps "Hello".
+  engine->SetBlockHighlight({kPageIndex, 0}, {kPageIndex, 3});
+  base::flat_map<SkColor, int> overlapped_colors =
+      CountNonWhiteColors(DrawVisibleSelections(*engine, kPageIndex));
+
+  // Both highlight colors should be visible: the overlapping "Hel" is drawn in
+  // the block highlight color instead of the text fragment color, while the
+  // non-overlapping "lo" stays in the text fragment color.
+  ASSERT_EQ(2u, overlapped_colors.size());
+  auto it = overlapped_colors.find(fragment_color);
+  ASSERT_NE(it, overlapped_colors.end());
+  EXPECT_LT(it->second, fragment_only_pixels);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -16,6 +16,7 @@
 #include "pdf/buildflags.h"
 #include "pdf/document_attachment_info.h"
 #include "pdf/document_metadata.h"
+#include "pdf/page_character_index.h"
 #include "pdf/pdfium/pdfium_engine.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
@@ -96,6 +97,13 @@ class TestPDFiumEngine : public PDFiumEngine {
   MOCK_METHOD(bool, HasPermission, (DocumentPermission), (const override));
 
   MOCK_METHOD(void, SelectAll, (), (override));
+
+  MOCK_METHOD(void,
+              SetBlockHighlight,
+              (const PageCharacterIndex&, const PageCharacterIndex&),
+              (override));
+
+  MOCK_METHOD(void, ClearBlockHighlight, (), (override));
 
   const std::vector<DocumentAttachmentInfo>& GetDocumentAttachmentInfoList()
       const override;

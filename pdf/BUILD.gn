@@ -572,6 +572,7 @@ if (enable_pdf) {
       "//base/i18n:test_support",
       "//base/test:test_support",
       "//cc:test_support",
+      "//components/shared_highlighting/core/common",
       "//gin",
       "//mojo/core/embedder",
       "//mojo/public/cpp/bindings",

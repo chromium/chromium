@@ -432,6 +432,20 @@ class PDFiumEngine : public DocumentLoader::Client,
 
   void SetSelectionBase(const gfx::Point& base);
 
+  // Highlights the text between `start` and `end` in the selection color,
+  // without changing the selection, and replaces any previous block highlight.
+  // The highlight includes the character at the earlier index, but not the
+  // character at the later one. If `start` comes after `end`, the result is
+  // the same as if they were swapped. If `start` equals `end`, clears the block
+  // highlight, like `ClearBlockHighlight()`. Does nothing if either index is
+  // out of bounds. Used by Reading mode to show the whole blocks (e.g.
+  // paragraphs) that contain the selection when a PDF is translated.
+  virtual void SetBlockHighlight(const PageCharacterIndex& start,
+                                 const PageCharacterIndex& end);
+
+  // Removes the block highlight, if any.
+  virtual void ClearBlockHighlight();
+
   std::optional<Selection> GetSelection() const;
 
   // Remove focus from form widgets, consolidating the user input.
@@ -805,7 +819,7 @@ class PDFiumEngine : public DocumentLoader::Client,
     std::vector<gfx::Rect> GetVisibleChangeRects() const override;
   };
 
-  // Tracks and invalidates text fragment highlight changes.
+  // Tracks and invalidates text fragment and block highlight changes.
   class HighlightChangeInvalidator : public ChangeInvalidator {
    public:
     explicit HighlightChangeInvalidator(PDFiumEngine* engine);
@@ -1221,6 +1235,11 @@ class PDFiumEngine : public DocumentLoader::Client,
   void SetSelection(const PageCharacterIndex& selection_start_index,
                     const PageCharacterIndex& selection_end_index);
 
+  // Returns the per-page ranges of the text from `start` to `end`, which may
+  // be in either order. Both indices must be in bounds.
+  std::vector<PDFiumRange> GetRangesBetween(const PageCharacterIndex& start,
+                                            const PageCharacterIndex& end);
+
   void SaveSelection();
   void RestoreSelection();
 
@@ -1559,6 +1578,11 @@ class PDFiumEngine : public DocumentLoader::Client,
 
   // Text fragments or URL `#search=` matches to highlight on the PDF.
   std::vector<PDFiumRange> text_fragment_highlights_;
+
+  // The text highlighted by `SetBlockHighlight()`, drawn in the selection
+  // color. Where this overlaps `text_fragment_highlights_`, the overlap is
+  // drawn in the selection color, not the text fragment color.
+  std::vector<PDFiumRange> block_highlights_;
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
   // Map of zero-based page indices with Ink edits to page unload preventers.
