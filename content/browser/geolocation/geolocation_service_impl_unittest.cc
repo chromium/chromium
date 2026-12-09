@@ -22,7 +22,6 @@
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
-#include "content/common/features.h"
 #include "content/public/browser/device_service.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_request_description.h"
@@ -501,9 +500,6 @@ TEST_F(ApproximatePermissionGeolocationServiceTest,
 }
 
 TEST_P(GeolocationServiceTest, BrokerDisconnectDoesNotStopActivityCount) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGeolocationProxy);
-
   CreateEmbeddedFrameAndGeolocationService(
       /*allow_via_permissions_policy=*/true);
 
@@ -565,9 +561,8 @@ TEST_P(GeolocationServiceTest, BrokerDisconnectDoesNotStopActivityCount) {
 // threads start.
 struct ScopedDocumentLifetimeFeatures {
   ScopedDocumentLifetimeFeatures() {
-    feature_list.InitWithFeatures(
-        /*enabled_features=*/{features::kGeolocationProxy},
-        /*disabled_features=*/{features::kOriginKeyedProcessesByDefault});
+    feature_list.InitAndDisableFeature(
+        features::kOriginKeyedProcessesByDefault);
   }
   base::test::ScopedFeatureList feature_list;
 };

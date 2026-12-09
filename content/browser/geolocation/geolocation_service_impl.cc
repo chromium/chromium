@@ -13,7 +13,6 @@
 #include "components/content_settings/core/common/features.h"
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
-#include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/permission_controller.h"
@@ -155,15 +154,15 @@ GeolocationServiceImpl::GeolocationServiceImpl(
     : DocumentUserData<GeolocationServiceImpl>(render_frame_host) {}
 
 GeolocationServiceImpl::~GeolocationServiceImpl() {
-  DecrementActivityCount();
+  if (!active_proxies_.empty()) {
+    DecrementActivityCount();
+  }
 }
 
 void GeolocationServiceImpl::Bind(
     mojo::PendingReceiver<blink::mojom::GeolocationService> receiver) {
   receiver_set_.Add(this, std::move(receiver),
                     std::make_unique<GeolocationServiceImplContext>());
-  receiver_set_.set_disconnect_handler(base::BindRepeating(
-      &GeolocationServiceImpl::OnDisconnected, base::Unretained(this)));
 #if BUILDFLAG(IS_IOS)
   device::GeolocationSystemPermissionManager*
       geolocation_system_permission_manager =
@@ -224,32 +223,20 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
   bool has_precise_permission =
       permission_level == GeolocationPermissionLevel::kPrecise;
 
-  if (base::FeatureList::IsEnabled(features::kGeolocationProxy)) {
-    mojo::PendingRemote<device::mojom::Geolocation> geolocation_impl_remote;
-    geolocation_context->BindGeolocation(
-        geolocation_impl_remote.InitWithNewPipeAndPassReceiver(),
-        requesting_origin_,
-        device::mojom::GeolocationClientId::kGeolocationServiceImpl,
-        has_precise_permission);
+  mojo::PendingRemote<device::mojom::Geolocation> geolocation_impl_remote;
+  geolocation_context->BindGeolocation(
+      geolocation_impl_remote.InitWithNewPipeAndPassReceiver(),
+      requesting_origin_,
+      device::mojom::GeolocationClientId::kGeolocationServiceImpl,
+      has_precise_permission);
 
-    if (active_proxies_.empty()) {
-      IncrementActivityCount();
-    }
-    active_proxies_.push_back(std::make_unique<GeolocationProxy>(
-        this, std::move(geolocation_impl_remote), std::move(receiver)));
-
-    std::move(callback).Run(blink::mojom::PermissionStatus::GRANTED);
-  } else {
-    std::move(callback).Run(blink::mojom::PermissionStatus::GRANTED);
-    // NOTE: Legacy behavior may leak the active frame count if multiple
-    // connections are created. Kept as-is for compatibility.
+  active_proxies_.push_back(std::make_unique<GeolocationProxy>(
+      this, std::move(geolocation_impl_remote), std::move(receiver)));
+  if (active_proxies_.size() == 1) {
     IncrementActivityCount();
-
-    geolocation_context->BindGeolocation(
-        std::move(receiver), requesting_origin_,
-        device::mojom::GeolocationClientId::kGeolocationServiceImpl,
-        has_precise_permission);
   }
+
+  std::move(callback).Run(blink::mojom::PermissionStatus::GRANTED);
   permission_subscription_ =
       PermissionControllerImpl::FromBrowserContext(
           render_frame_host().GetBrowserContext())
@@ -278,23 +265,9 @@ void GeolocationServiceImpl::HandlePermissionResultChange(
   if (permission_level == GeolocationPermissionLevel::kDenied &&
       permission_subscription_) {
     permission_subscription_.reset();
-    // When kGeolocationProxy is enabled, DecrementActivityCount is managed
-    // by the GeolocationProxy lifecycle.
-    if (!base::FeatureList::IsEnabled(features::kGeolocationProxy)) {
-      DecrementActivityCount();
-    }
   }
   geolocation_context->OnPermissionUpdated(requesting_origin_,
                                            permission_level);
-}
-
-void GeolocationServiceImpl::OnDisconnected() {
-  // When kGeolocationProxy is enabled, we do not need to perform any cleanup
-  // here because active connection lifetimes are managed by the proxies.
-  if (!base::FeatureList::IsEnabled(features::kGeolocationProxy) &&
-      receiver_set_.empty()) {
-    DecrementActivityCount();
-  }
 }
 
 void GeolocationServiceImpl::OnProxyDisconnected(GeolocationProxy* proxy) {
@@ -307,19 +280,15 @@ void GeolocationServiceImpl::OnProxyDisconnected(GeolocationProxy* proxy) {
 }
 
 void GeolocationServiceImpl::IncrementActivityCount() {
-  is_sending_updates_ = true;
   auto* web_contents = WebContents::FromRenderFrameHost(&render_frame_host());
   static_cast<WebContentsImpl*>(web_contents)
       ->IncrementGeolocationActiveFrameCount();
 }
 
 void GeolocationServiceImpl::DecrementActivityCount() {
-  if (is_sending_updates_) {
-    is_sending_updates_ = false;
-    auto* web_contents = WebContents::FromRenderFrameHost(&render_frame_host());
-    static_cast<WebContentsImpl*>(web_contents)
-        ->DecrementGeolocationActiveFrameCount();
-  }
+  auto* web_contents = WebContents::FromRenderFrameHost(&render_frame_host());
+  static_cast<WebContentsImpl*>(web_contents)
+      ->DecrementGeolocationActiveFrameCount();
 }
 
 // Fetches the GeolocationContext from the WebContents. This is done on-demand

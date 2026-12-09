@@ -73,8 +73,6 @@ class CONTENT_EXPORT GeolocationServiceImpl
 
   void HandlePermissionResultChange(PermissionResult permission_result);
 
-  void OnDisconnected();
-
  private:
   explicit GeolocationServiceImpl(RenderFrameHost* render_frame_host);
 
@@ -106,21 +104,16 @@ class CONTENT_EXPORT GeolocationServiceImpl
   // terminate access upon permission revocation.
   url::Origin requesting_origin_;
 
-  // Along with each GeolocationService, we store a
-  // GeolocationServiceImplContext which primarily exists to manage a
-  // Permission Request ID.
+  // Along with each `GeolocationService` receiver, store a
+  // `GeolocationServiceImplContext` to track whether a permission request is
+  // currently pending on that receiver.
   mojo::ReceiverSet<blink::mojom::GeolocationService,
                     std::unique_ptr<GeolocationServiceImplContext>>
       receiver_set_;
 
-  // Whether this service is dispatching geolocation updates to its listeners.
-  // The creation/destruction of this class is usually the sign of whether
-  // the frame is updating the geolocation information. However, it can also be
-  // stopped because the permission status changed.
-  bool is_sending_updates_ = false;
-
   // Active proxies managing connections between the renderer and the backing
-  // GeolocationImpl.
+  // GeolocationImpl. When non-empty, this service is counted as active on the
+  // owning `WebContentsImpl`.
   std::vector<std::unique_ptr<GeolocationProxy>> active_proxies_;
 
   base::WeakPtrFactory<GeolocationServiceImpl> weak_factory_{this};
