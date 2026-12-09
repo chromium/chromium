@@ -860,8 +860,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
     }
 
     private static boolean shouldShowDefaultBrowserSetting() {
-        return ChromeFeatureList.sDefaultBrowserPromoEntryPoint.isEnabled()
-                && !DefaultBrowserPromoUtils.isDefaultBrowserDisabledByPolicy();
+        return !DefaultBrowserPromoUtils.isDefaultBrowserDisabledByPolicy();
     }
 
     private static boolean shouldShowDeveloperSettings() {

@@ -591,7 +591,6 @@ public abstract class ChromeFeatureList {
     public static final String DEBUG_TOOLBAR_POSITIONING = "DebugToolbarPositioning";
     public static final String DEDUPE_MEDIA_ROUTER_SESSION_REGISTRATION =
             "DedupeMediaRouterSessionRegistration";
-    public static final String DEFAULT_BROWSER_PROMO_ENTRY_POINT = "DefaultBrowserPromoEntryPoint";
     public static final String DEFAULT_BROWSER_PROMO_FRE = "DefaultBrowserPromoFre";
     public static final String DEFER_ARCHIVED_TAB_MODEL_CREATION = "DeferArchivedTabModelCreation";
     public static final String DEFER_DETACHED_NATIVE_PAGE_FREEZE = "DeferDetachedNativePageFreeze";
@@ -1242,11 +1241,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sCrossDeviceTabPaneAndroid =
             newCachedFlag(CROSS_DEVICE_TAB_PANE_ANDROID, false);
-    public static final CachedFlag sDefaultBrowserPromoEntryPoint =
-            newCachedFlag(
-                    DEFAULT_BROWSER_PROMO_ENTRY_POINT,
-                    /* defaultValue= */ true,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sDeferArchivedTabModelCreation =
             newCachedFlag(
                     DEFER_ARCHIVED_TAB_MODEL_CREATION,
@@ -1655,7 +1649,6 @@ public abstract class ChromeFeatureList {
                     sControlsInBrowserToolbarSwipeMock,
                     sCpaTabGroupingButton,
                     sCrossDeviceTabPaneAndroid,
-                    sDefaultBrowserPromoEntryPoint,
                     sDeferArchivedTabModelCreation,
                     sDensityChangeRecreationRaceFix,
                     sDesktopAndroidLinkCapturing,
@@ -2336,14 +2329,6 @@ public abstract class ChromeFeatureList {
             newIntCachedFeatureParam(
                     CLANK_STARTUP_LATENCY_INJECTION, "latency_injection_amount_millis", 0);
 
-    /*
-    A cached param that determines whether we show the menu item (entry point) in the app menu
-    (3-dot menu).
-    */
-    public static final BooleanCachedFeatureParam sDefaultBrowserPromoEntryPointShowAppMenu =
-            newBooleanCachedFeatureParam(
-                    DEFAULT_BROWSER_PROMO_ENTRY_POINT, "show_app_menu_item", true);
-
     public static final BooleanCachedFeatureParam
             sNewTabPageCustomizationThemeDebugShowColorPicker =
                     newBooleanCachedFeatureParam(
@@ -2590,7 +2575,6 @@ public abstract class ChromeFeatureList {
                     sClankOmniboxMinimizationMiniToolbarHeightDp,
                     sClankOmniboxMinimizationSuppressPullToRefreshReveal,
                     sClankStartupLatencyInjectionAmountMs,
-                    sDefaultBrowserPromoEntryPointShowAppMenu,
                     sDisablePartnerHomepageAndroidApplyToAllCountries,
                     sDisablePartnerHomepageAndroidForZeroTabs,
                     sEdgeToEdgeTabletInvisibleBottomChinMinWidth,

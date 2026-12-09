@@ -184,7 +184,6 @@ BASE_DECLARE_FEATURE(kCrossDeviceTaskHandoffPropagateFormFields);
 BASE_DECLARE_FEATURE(kCrossWindowTabGroupOperations);
 BASE_DECLARE_FEATURE(kDebugToolbarPositioning);
 BASE_DECLARE_FEATURE(kDedupeMediaRouterSessionRegistration);
-BASE_DECLARE_FEATURE(kDefaultBrowserPromoEntryPoint);
 BASE_DECLARE_FEATURE(kDefaultBrowserPromoFre);
 BASE_DECLARE_FEATURE(kDeferArchivedTabModelCreation);
 BASE_DECLARE_FEATURE(kDeferDetachedNativePageFreeze);

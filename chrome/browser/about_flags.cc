@@ -4305,12 +4305,6 @@ const FeatureEntry::FeatureVariation
         {"with clearing permission on startup",
          kAndroidDeviceSignalsDisclaimer_ClearPermissionOnStartup, nullptr}};
 
-const FeatureEntry::FeatureParam kDefaultBrowserPromoEntryPointSettingsOnly[] =
-    {{"show_app_menu_item", "false"}};
-const FeatureEntry::FeatureVariation
-    kDefaultBrowserPromoEntryPointVariations[] = {
-        {"(Settings Only - No App Menu)",
-         kDefaultBrowserPromoEntryPointSettingsOnly, nullptr}};
 const FeatureEntry::FeatureParam kDefaultBrowserPromoFrePrimerNoInstructions[] =
     {{"fre_promo_arm", "primer_no_instructions"}};
 const FeatureEntry::FeatureParam
@@ -10732,14 +10726,6 @@ const FeatureEntry kFeatureEntries[] = {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
-    {"default-browser-promo-entry-point",
-     flag_descriptions::kDefaultBrowserPromoEntryPointName,
-     flag_descriptions::kDefaultBrowserPromoEntryPointDescription, kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(
-         chrome::android::kDefaultBrowserPromoEntryPoint,
-         kDefaultBrowserPromoEntryPointVariations,
-         "DefaultBrowserPromoEntryPoint")},
-
     {"default-browser-promo-fre",
      flag_descriptions::kDefaultBrowserPromoFreName,
      flag_descriptions::kDefaultBrowserPromoFreDescription, kOsAndroid,

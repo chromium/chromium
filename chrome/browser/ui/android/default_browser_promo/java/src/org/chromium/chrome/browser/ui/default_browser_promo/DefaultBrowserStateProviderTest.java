@@ -39,7 +39,7 @@ public class DefaultBrowserStateProviderTest {
         Assert.assertEquals(
                 "Should be no default when resolve info matches no browser.",
                 DefaultBrowserState.NO_DEFAULT,
-                mProvider.getCurrentDefaultBrowserState(createResolveInfo("android", 0), false));
+                mProvider.getCurrentDefaultBrowserState(createResolveInfo("android", 0)));
     }
 
     @Test
@@ -47,7 +47,7 @@ public class DefaultBrowserStateProviderTest {
         Assert.assertEquals(
                 "Should be other default when resolve info matches another browser.",
                 DefaultBrowserState.OTHER_DEFAULT,
-                mProvider.getCurrentDefaultBrowserState(createResolveInfo("android", 1), false));
+                mProvider.getCurrentDefaultBrowserState(createResolveInfo("android", 1)));
     }
 
     @Test
@@ -56,8 +56,17 @@ public class DefaultBrowserStateProviderTest {
                 "Should be chrome default when resolve info matches current package name.",
                 DefaultBrowserState.CHROME_DEFAULT,
                 mProvider.getCurrentDefaultBrowserState(
-                        createResolveInfo(ContextUtils.getApplicationContext().getPackageName(), 1),
-                        false));
+                        createResolveInfo(
+                                ContextUtils.getApplicationContext().getPackageName(), 1)));
+    }
+
+    @Test
+    public void testGetCurrentDefaultStateForOtherChromeDefault() {
+        Assert.assertEquals(
+                "Should be other chrome default when resolve info matches another chrome channel.",
+                DefaultBrowserState.OTHER_CHROME_DEFAULT,
+                mProvider.getCurrentDefaultBrowserState(
+                        createResolveInfo(ChromePackageNameVariant.CHROME_STABLE_PACKAGE_NAME, 1)));
     }
 
     @Test

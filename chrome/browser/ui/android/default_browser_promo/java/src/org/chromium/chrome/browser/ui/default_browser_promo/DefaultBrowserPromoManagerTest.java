@@ -148,9 +148,6 @@ public class DefaultBrowserPromoManagerTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT + ":show_app_menu_item/true"
-    })
     public void testRecordOutcomeWithAppMenuSource() {
         runOutcomeTest(
                 DefaultBrowserPromoEntryPoint.APP_MENU,

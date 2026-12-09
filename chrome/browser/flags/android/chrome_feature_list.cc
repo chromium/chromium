@@ -407,7 +407,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kCrossWindowTabGroupOperations,
     &kDebugToolbarPositioning,
     &kDedupeMediaRouterSessionRegistration,
-    &kDefaultBrowserPromoEntryPoint,
     &kDefaultBrowserPromoFre,
     &kDeferArchivedTabModelCreation,
     &kDeferDetachedNativePageFreeze,
@@ -891,7 +890,6 @@ BASE_FEATURE(kCrossDeviceTaskHandoffPropagateFormFields, base::FEATURE_ENABLED_B
 BASE_FEATURE(kCrossWindowTabGroupOperations, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDebugToolbarPositioning, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDedupeMediaRouterSessionRegistration, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kDefaultBrowserPromoEntryPoint, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDefaultBrowserPromoFre, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDeferArchivedTabModelCreation, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDeferDetachedNativePageFreeze, base::FEATURE_ENABLED_BY_DEFAULT);

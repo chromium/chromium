@@ -30,22 +30,16 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.robolectric.ParameterizedRobolectricTestRunner;
-import org.robolectric.ParameterizedRobolectricTestRunner.Parameter;
-import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowRoleManager;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.FakeTimeTestRule;
-import org.chromium.base.FeatureOverrides;
-import org.chromium.base.test.BaseRobolectricTestRule;
-import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -70,11 +64,9 @@ import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.Collection;
 
 /** Unit test for {@link DefaultBrowserPromoUtils}. */
-@RunWith(ParameterizedRobolectricTestRunner.class)
+@RunWith(BaseRobolectricTestRunner.class)
 public class DefaultBrowserPromoUtilsTest {
     @Mock private DefaultBrowserPromoImpressionCounter mCounter;
     @Mock private DefaultBrowserStateProvider mProvider;
@@ -88,23 +80,12 @@ public class DefaultBrowserPromoUtilsTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
-    @Rule(order = -2)
-    public BaseRobolectricTestRule mBaseRule = new BaseRobolectricTestRule();
-
     private Activity mActivity;
     private WindowAndroid mWindowAndroid;
 
     private ShadowRoleManager mShadowRoleManager;
 
     DefaultBrowserPromoUtils mUtils;
-
-    @Parameter(0)
-    public boolean mFlagEnabled;
-
-    @Parameters
-    public static Collection<Object[]> data() {
-        return Arrays.asList(new Object[][] {{true}, {false}});
-    }
 
     private static class TestingDefaultBrowserPromoUtils extends DefaultBrowserPromoUtils {
 
@@ -146,9 +127,6 @@ public class DefaultBrowserPromoUtilsTest {
 
         mUtils = new DefaultBrowserPromoUtils(mCounter, mProvider);
         setDepsMockWithDefaultValues();
-        FeatureOverrides.newBuilder()
-                .flag(ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT, mFlagEnabled)
-                .apply();
     }
 
     @After
@@ -401,9 +379,6 @@ public class DefaultBrowserPromoUtilsTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT + ":show_app_menu_item/true"
-    })
     public void testOnAppMenuItemClick_ShowRoleManager() {
         // Promo (Role Manager Dialog) has never been shown. mShadowRoleManger is set up so that the
         // role is available but not held (Chrome is not set to default).
@@ -455,9 +430,6 @@ public class DefaultBrowserPromoUtilsTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT + ":show_app_menu_item/true"
-    })
     public void testOnMenuItemClick_FallbackToSettings_RoleHeld() {
         // Promo (Role Manager Dialog) has never been shown.
         when(mCounter.getPromoCount()).thenReturn(0);
@@ -487,9 +459,6 @@ public class DefaultBrowserPromoUtilsTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT + ":show_app_menu_item/true"
-    })
     public void testOnMenuItemClick_FallbackToSettings_PromoShownBefore() {
         // Promo Count > 0 (Already shown once). Chrome is not set to default.
         when(mCounter.getPromoCount()).thenReturn(1);
@@ -525,9 +494,6 @@ public class DefaultBrowserPromoUtilsTest {
     }
 
     @Test
-    @EnableFeatures({
-        ChromeFeatureList.DEFAULT_BROWSER_PROMO_ENTRY_POINT + ":show_app_menu_item/true"
-    })
     public void testOnMenuItemClick_FallbackToSettings_NullWindow() {
         // Promo never shown. Chrome is not set to default.
         when(mCounter.getPromoCount()).thenReturn(0);
@@ -584,7 +550,7 @@ public class DefaultBrowserPromoUtilsTest {
                         mActivity,
                         DefaultBrowserPromoUtils.DefaultBrowserPromoEntryPoint.SETTINGS));
         Assert.assertTrue(mUtils.shouldShowRoleManagerPromoForFre(mActivity));
-        Assert.assertEquals(mFlagEnabled, mUtils.shouldShowAppMenuItemEntryPoint());
+        Assert.assertTrue(mUtils.shouldShowAppMenuItemEntryPoint());
     }
 
     @Test
@@ -607,7 +573,7 @@ public class DefaultBrowserPromoUtilsTest {
                         mActivity,
                         DefaultBrowserPromoUtils.DefaultBrowserPromoEntryPoint.SETTINGS));
         Assert.assertTrue(mUtils.shouldShowRoleManagerPromoForFre(mActivity));
-        Assert.assertEquals(mFlagEnabled, mUtils.shouldShowAppMenuItemEntryPoint());
+        Assert.assertTrue(mUtils.shouldShowAppMenuItemEntryPoint());
     }
 
     @Test
@@ -731,8 +697,7 @@ public class DefaultBrowserPromoUtilsTest {
         when(mProvider.getDefaultWebBrowserActivityResolveInfo())
                 .thenReturn(createResolveInfo("android", 0));
         when(mProvider.getCurrentDefaultBrowserState()).thenCallRealMethod();
-        when(mProvider.getCurrentDefaultBrowserState(anyBoolean())).thenCallRealMethod();
-        when(mProvider.getCurrentDefaultBrowserState(any(), anyBoolean())).thenCallRealMethod();
+        when(mProvider.getCurrentDefaultBrowserState(any())).thenCallRealMethod();
 
         when(mProfile.isOffTheRecord()).thenReturn(false);
     }

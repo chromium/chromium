@@ -24,7 +24,6 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -323,13 +322,12 @@ public class DefaultBrowserPromoUtils {
     }
 
     /**
-     * @return True if: 1. sDefaultBrowserPromoEntryPoint is enabled. 2. Chrome is not the default
-     *     browser. Used by surfaces such as the app menu, in which the menu item doesn't persist.
+     * @return True if Chrome is not the default browser, not disabled by policy, and the promo
+     *     should be shown. Used by surfaces such as the app menu, in which the menu item doesn't
+     *     persist.
      */
     public boolean shouldShowAppMenuItemEntryPoint() {
-        return ChromeFeatureList.sDefaultBrowserPromoEntryPoint.isEnabled()
-                && !isDefaultBrowserDisabledByPolicy()
-                && mStateProvider.shouldShowPromo();
+        return !isDefaultBrowserDisabledByPolicy() && mStateProvider.shouldShowPromo();
     }
 
     private void openSystemDefaultAppsSettings(Context context) {

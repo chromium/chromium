@@ -1588,8 +1588,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
     }
 
     private boolean shouldShowDefaultBrowserPromo() {
-        return DefaultBrowserPromoUtils.getInstance().shouldShowAppMenuItemEntryPoint()
-                && ChromeFeatureList.sDefaultBrowserPromoEntryPointShowAppMenu.getValue();
+        return DefaultBrowserPromoUtils.getInstance().shouldShowAppMenuItemEntryPoint();
     }
 
     private ListItem buildDefaultBrowserPromoItem() {

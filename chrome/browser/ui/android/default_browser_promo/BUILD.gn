@@ -16,7 +16,6 @@ android_library("java") {
   deps = [
     "//base:base_java",
     "//chrome/browser/feature_engagement:java",
-    "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/prefs/android:java",
     "//chrome/browser/profiles/android:java",
