@@ -495,8 +495,6 @@ void ServiceWorkerNewScriptLoader::OnWriteHeadersComplete(net::Error error) {
   CHECK_EQ(WriterState::kWriting, header_writer_state_);
   CHECK_NE(net::ERR_IO_PENDING, error);
   if (error != net::OK) {
-    ServiceWorkerMetrics::CountWriteResponseResult(
-        ServiceWorkerMetrics::WRITE_HEADERS_ERROR);
     CommitCompleted(network::URLLoaderCompletionStatus(error),
                     ServiceWorkerConsts::kDatabaseErrorMessage, nullptr);
     return;
@@ -610,8 +608,6 @@ void ServiceWorkerNewScriptLoader::WriteData(
     case MOJO_RESULT_OK:
       break;
     case MOJO_RESULT_FAILED_PRECONDITION:
-      ServiceWorkerMetrics::CountWriteResponseResult(
-          ServiceWorkerMetrics::WRITE_DATA_ERROR);
       CommitCompleted(network::URLLoaderCompletionStatus(net::ERR_FAILED),
                       ServiceWorkerConsts::kServiceWorkerFetchScriptError,
                       nullptr);
@@ -651,14 +647,10 @@ void ServiceWorkerNewScriptLoader::OnWriteDataComplete(
                   request_id_, kServiceWorkerNewScriptLoaderScope));
   CHECK_NE(net::ERR_IO_PENDING, error);
   if (error != net::OK) {
-    ServiceWorkerMetrics::CountWriteResponseResult(
-        ServiceWorkerMetrics::WRITE_DATA_ERROR);
     CommitCompleted(network::URLLoaderCompletionStatus(error),
                     ServiceWorkerConsts::kDatabaseErrorMessage, nullptr);
     return;
   }
-  ServiceWorkerMetrics::CountWriteResponseResult(
-      ServiceWorkerMetrics::WRITE_OK);
 
   if (bytes_written == 0) {
     // Zero |bytes_written| with net::OK means that all data has been read from

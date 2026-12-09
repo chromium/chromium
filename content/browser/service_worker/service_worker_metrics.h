@@ -68,14 +68,6 @@ enum class ServiceWorkerAutoPreloadDispatchResult {
 class ServiceWorkerMetrics {
  public:
   // Used for UMA. Append-only.
-  enum WriteResponseResult {
-    WRITE_OK,
-    WRITE_HEADERS_ERROR,
-    WRITE_DATA_ERROR,
-    NUM_WRITE_RESPONSE_RESULT_TYPES,
-  };
-
-  // Used for UMA. Append-only.
   // Note: This enum is also used for behavioral checks, such as verifying
   // if a service worker has a pending event that allows window interaction.
   //
@@ -211,9 +203,6 @@ class ServiceWorkerMetrics {
 
   // Converts a start situation to a string. Used for tracing.
   static const char* StartSituationToString(StartSituation start_situation);
-
-  // Counts the result of writing a service worker script to storage.
-  static void CountWriteResponseResult(WriteResponseResult result);
 
   // Records the result of trying to start an installed worker.
   static void RecordStartInstalledWorkerStatus(

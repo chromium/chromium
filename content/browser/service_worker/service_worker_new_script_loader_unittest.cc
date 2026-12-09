@@ -52,8 +52,6 @@ namespace service_worker_new_script_loader_unittest {
 const char kNormalScriptURL[] = "https://example.com/normal.js";
 const char kNormalImportedScriptURL[] =
     "https://my-awesome-cdn.com/import_script.js";
-const char kHistogramWriteResponseResult[] =
-    "ServiceWorker.DiskCache.WriteResponseResult";
 
 // MockHTTPServer is a utility to provide mocked responses for
 // ServiceWorkerNewScriptLoader.
@@ -274,8 +272,6 @@ class ServiceWorkerNewScriptLoaderTest : public testing::Test {
 };
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Success) {
-  base::HistogramTester histogram_tester;
-
   const GURL kScriptURL(kNormalScriptURL);
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
@@ -293,16 +289,10 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Success) {
       mojo::BlockingCopyToString(client->response_body_release(), &response));
   EXPECT_EQ(mock_server_.Get(kScriptURL).body, response);
 
-  // WRITE_OK should be recorded once plus one as we record a single write
-  // success and the end of the body.
   EXPECT_TRUE(VerifyStoredResponse(kScriptURL));
-  histogram_tester.ExpectUniqueSample(kHistogramWriteResponseResult,
-                                      ServiceWorkerMetrics::WRITE_OK, 2);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Success_EmptyBody) {
-  base::HistogramTester histogram_tester;
-
   const GURL kScriptURL("https://example.com/empty.js");
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
@@ -322,14 +312,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Success_EmptyBody) {
 
   // The response should also be stored in the storage.
   EXPECT_TRUE(VerifyStoredResponse(kScriptURL));
-  // WRITE_OK should be recorded once as we record the end of the body.
-  histogram_tester.ExpectUniqueSample(kHistogramWriteResponseResult,
-                                      ServiceWorkerMetrics::WRITE_OK, 1);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Success_LargeBody) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -360,10 +345,6 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Success_LargeBody) {
 
   // The response should also be stored in the storage.
   EXPECT_TRUE(VerifyStoredResponse(kScriptURL));
-  // WRITE_OK should be recorded twice plus one as we record every single write
-  // success and the end of the body.
-  histogram_tester.ExpectUniqueSample(kHistogramWriteResponseResult,
-                                      ServiceWorkerMetrics::WRITE_OK, 3);
 }
 
 namespace {
@@ -488,8 +469,6 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Success_ClientConsumeBodyLater) {
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_404) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -507,13 +486,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_404) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_Redirect) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -532,13 +507,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_Redirect) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_CertificateError) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -560,13 +531,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_CertificateError) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_NoMimeType) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -584,13 +551,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_NoMimeType) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_BadMimeType) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -610,13 +573,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_BadMimeType) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Success_PathRestriction) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -647,17 +606,11 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Success_PathRestriction) {
       mojo::BlockingCopyToString(client->response_body_release(), &response));
   EXPECT_EQ(mock_server_.Get(kScriptURL).body, response);
 
-  // WRITE_OK should be recorded once plus one as we record a single write
-  // success and the end of the body.
   EXPECT_TRUE(VerifyStoredResponse(kScriptURL));
-  histogram_tester.ExpectUniqueSample(kHistogramWriteResponseResult,
-                                      ServiceWorkerMetrics::WRITE_OK, 2);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest,
        Fail_ModuleServiceWorker_PathRestriction) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -688,16 +641,10 @@ TEST_F(ServiceWorkerNewScriptLoaderTest,
       mojo::BlockingCopyToString(client->response_body_release(), &response));
   EXPECT_EQ(mock_server_.Get(kImportedScriptURL).body, response);
 
-  // WRITE_OK should be recorded once plus one as we record a single write
-  // success and the end of the body.
   EXPECT_TRUE(VerifyStoredResponse(kImportedScriptURL));
-  histogram_tester.ExpectUniqueSample(kHistogramWriteResponseResult,
-                                      ServiceWorkerMetrics::WRITE_OK, 2);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_PathRestriction) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -724,13 +671,9 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_PathRestriction) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 TEST_F(ServiceWorkerNewScriptLoaderTest, Error_RedundantWorker) {
-  base::HistogramTester histogram_tester;
-
   std::unique_ptr<network::TestURLLoaderClient> client;
   std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
 
@@ -750,8 +693,6 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, Error_RedundantWorker) {
 
   // The response shouldn't be stored in the storage.
   EXPECT_FALSE(VerifyStoredResponse(kScriptURL));
-  // No sample should be recorded since a write didn't occur.
-  histogram_tester.ExpectTotalCount(kHistogramWriteResponseResult, 0);
 }
 
 // Tests that EmbeddedWorkerInstance's |network_accessed_for_script_| flag is

@@ -427,18 +427,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ServiceWorker.DiskCache.WriteResponseResult"
-    enum="ServiceWorkerWriteResponseResult" expires_after="2024-10-28">
-  <owner>yyanagisawa@chromium.org</owner>
-  <owner>chrome-worker@google.com</owner>
-  <summary>
-    Records result of writing response into ServiceWorkerDiskCache. This is not
-    recorded when response has no body. Note that this is recorded on every
-    write operation, and can there can be multiple write operations for the same
-    response if it is large enough.
-  </summary>
-</histogram>
-
 <histogram name="ServiceWorker.EvaluateTopLevelScript.{ResultStatus}.Time"
     units="ms" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>

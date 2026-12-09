@@ -360,12 +360,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//content/browser/service_worker/service_worker_metrics.h:ServiceWorkerStartWorkerContextValidationDifference) -->
 
-<enum name="ServiceWorkerWriteResponseResult">
-  <int value="0" label="OK"/>
-  <int value="1" label="Write headers error"/>
-  <int value="2" label="Write data error"/>
-</enum>
-
 <!-- LINT.IfChange(SyntheticResponseBlockedSrcType) -->
 
 <enum name="SyntheticResponseBlockedSrcType">

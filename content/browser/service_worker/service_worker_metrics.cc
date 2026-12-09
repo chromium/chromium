@@ -226,12 +226,6 @@ const char* ServiceWorkerMetrics::StartSituationToString(
                << static_cast<int>(start_situation);
 }
 
-void ServiceWorkerMetrics::CountWriteResponseResult(
-    ServiceWorkerMetrics::WriteResponseResult result) {
-  UMA_HISTOGRAM_ENUMERATION("ServiceWorker.DiskCache.WriteResponseResult",
-                            result, NUM_WRITE_RESPONSE_RESULT_TYPES);
-}
-
 void ServiceWorkerMetrics::RecordStartInstalledWorkerStatus(
     blink::ServiceWorkerStatusCode status,
     EventType purpose) {
