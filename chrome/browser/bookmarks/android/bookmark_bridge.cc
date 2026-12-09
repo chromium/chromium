@@ -11,7 +11,6 @@
 #include <cmath>
 #include <memory>
 #include <queue>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,11 +22,14 @@
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/stack.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/string_compare.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -64,6 +66,10 @@
 #include "components/web_distiller/core/url_utils.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
+#include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -1129,18 +1135,8 @@ void BookmarkBridge::DeleteBookmarkImpl(const BookmarkNode* node, int type) {
 void BookmarkBridge::CopyToClipboard(JNIEnv* env,
                                      JavaRef<jobject> j_bookmark_id_obj,
                                      bool is_off_the_record) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI);
-  DCHECK(IsLoaded());
-  if (!bookmark_model_->loaded()) {
-    return;
-  }
-  int type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
-  if (type != BookmarkType::BOOKMARK_TYPE_NORMAL) {
-    return;
-  }
-  const BookmarkNode* node =
-      GetNodeByID(JavaBookmarkIdGetId(env, j_bookmark_id_obj), type);
-  CopyToClipboardImpl(node, is_off_the_record);
+  CopyToClipboardImpl(GetNormalBookmarkNode(env, j_bookmark_id_obj),
+                      is_off_the_record);
 }
 
 void BookmarkBridge::CopyToClipboardImpl(const BookmarkNode* node,
@@ -1154,18 +1150,8 @@ void BookmarkBridge::CopyToClipboardImpl(const BookmarkNode* node,
 void BookmarkBridge::CutToClipboard(JNIEnv* env,
                                     JavaRef<jobject> j_bookmark_id_obj,
                                     bool is_off_the_record) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI);
-  DCHECK(IsLoaded());
-  if (!bookmark_model_->loaded()) {
-    return;
-  }
-  int type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
-  if (type != BookmarkType::BOOKMARK_TYPE_NORMAL) {
-    return;
-  }
-  const BookmarkNode* node =
-      GetNodeByID(JavaBookmarkIdGetId(env, j_bookmark_id_obj), type);
-  CutToClipboardImpl(node, is_off_the_record);
+  CutToClipboardImpl(GetNormalBookmarkNode(env, j_bookmark_id_obj),
+                     is_off_the_record);
 }
 
 void BookmarkBridge::CutToClipboardImpl(const BookmarkNode* node,
@@ -1177,6 +1163,51 @@ void BookmarkBridge::CutToClipboardImpl(const BookmarkNode* node,
   bookmarks::ScopedGroupBookmarkActions group_cut(bookmark_model_);
   bookmark_model_->Remove(node, bookmarks::metrics::BookmarkEditSource::kUser,
                           FROM_HERE);
+}
+
+void BookmarkBridge::CanPasteFromClipboard(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_parent_id_obj,
+    base::OnceCallback<void(bool)> callback) {
+  CanPasteFromClipboardImpl(GetNormalBookmarkNode(env, j_parent_id_obj),
+                            std::move(callback));
+}
+
+void BookmarkBridge::CanPasteFromClipboardImpl(
+    const BookmarkNode* parent,
+    base::OnceCallback<void(bool)> callback) {
+  if (!CanPasteIntoParent(parent)) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  // Probe clipboard metadata only so opening a context menu never reads
+  // clipboard contents (avoiding the Android 12+ paste toast).
+  ui::DataTransferEndpoint data_dst(ui::EndpointType::kDefault,
+                                    {.notify_if_restricted = false});
+  ui::Clipboard::GetForCurrentThread()->GetAvailableFormats(
+      ui::ClipboardBuffer::kCopyPaste,
+      {ui::ClipboardFormatType::BookmarkEntriesType(),
+       ui::ClipboardFormatType::UrlType()},
+      data_dst,
+      base::BindOnce(
+          [](base::WeakPtr<BookmarkBridge> bridge, int64_t parent_id,
+             base::OnceCallback<void(bool)> callback,
+             base::flat_set<ui::ClipboardFormatType> formats) {
+            if (!bridge) {
+              return;
+            }
+            bool has_pasteable_format =
+                formats.contains(
+                    ui::ClipboardFormatType::BookmarkEntriesType()) ||
+                formats.contains(ui::ClipboardFormatType::UrlType());
+            bool can_paste =
+                has_pasteable_format &&
+                bridge->CanPasteIntoParent(bookmarks::GetBookmarkNodeByID(
+                    bridge->bookmark_model_, parent_id));
+            std::move(callback).Run(can_paste);
+          },
+          weak_ptr_factory_.GetWeakPtr(), parent->id(), std::move(callback)));
 }
 
 void BookmarkBridge::RemoveAllUserBookmarks(JNIEnv* env) {
@@ -1538,6 +1569,27 @@ bool BookmarkBridge::IsEditable(const BookmarkNode* node) const {
 
 bool BookmarkBridge::IsNormalBookmarkNode(const BookmarkNode* node) const {
   return bookmarks::IsDescendantOf(node, bookmark_model_->root_node());
+}
+
+const BookmarkNode* BookmarkBridge::GetNormalBookmarkNode(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_bookmark_id_obj) const {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (!bookmark_model_->loaded() || j_bookmark_id_obj.is_null()) {
+    return nullptr;
+  }
+  int type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
+  if (type != BookmarkType::BOOKMARK_TYPE_NORMAL) {
+    return nullptr;
+  }
+  return bookmarks::GetBookmarkNodeByID(
+      bookmark_model_, JavaBookmarkIdGetId(env, j_bookmark_id_obj));
+}
+
+bool BookmarkBridge::CanPasteIntoParent(const BookmarkNode* parent) const {
+  return bookmark_model_->loaded() && IsNormalBookmarkNode(parent) &&
+         parent->is_folder() && !parent->is_root() &&
+         IsEditBookmarksEnabled() && !IsManaged(parent);
 }
 
 bool BookmarkBridge::IsManaged(const BookmarkNode* node) const {

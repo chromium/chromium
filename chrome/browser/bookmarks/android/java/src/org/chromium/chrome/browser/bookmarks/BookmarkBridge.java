@@ -14,6 +14,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
@@ -697,6 +698,22 @@ class BookmarkBridge {
     }
 
     /**
+     * Checks whether the clipboard contains bookmarks or URLs that can be pasted into the given
+     * parent folder.
+     *
+     * @param parentId The ID of the target parent folder.
+     * @param callback Invoked with {@code true} if pasting into {@code parentId} is possible.
+     */
+    public void canPasteFromClipboard(BookmarkId parentId, Callback<Boolean> callback) {
+        ThreadUtils.assertOnUiThread();
+        if (mNativeBookmarkBridge == 0 || !mIsNativeBookmarkModelLoaded) {
+            callback.onResult(false);
+            return;
+        }
+        BookmarkBridgeJni.get().canPasteFromClipboard(mNativeBookmarkBridge, parentId, callback);
+    }
+
+    /**
      * Removes all the non-permanent bookmark nodes that are editable by the user. Observers are
      * only notified when all nodes have been removed. There is no notification for individual node
      * removals.
@@ -1182,6 +1199,11 @@ class BookmarkBridge {
 
         void cutToClipboard(
                 long nativeBookmarkBridge, BookmarkId bookmarkId, boolean isOffTheRecord);
+
+        void canPasteFromClipboard(
+                long nativeBookmarkBridge,
+                BookmarkId parentId,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void removeAllUserBookmarks(long nativeBookmarkBridge);
 

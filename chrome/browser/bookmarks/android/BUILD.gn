@@ -37,6 +37,8 @@ source_set("impl") {
     "//components/query_parser",
     "//components/undo",
     "//components/web_distiller/core",
+    "//ui/base/clipboard",
+    "//ui/base/data_transfer_policy",
   ]
 }
 

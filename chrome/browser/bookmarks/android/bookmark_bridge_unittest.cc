@@ -48,6 +48,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
+#include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "url/gurl.h"
 
@@ -761,6 +763,12 @@ class BookmarkBridgeClipboardTest : public BookmarkBridgeTest {
         ui::ClipboardBuffer::kCopyPaste, future.GetCallback());
     return future.Take();
   }
+
+  bool CanPasteFromClipboardSync(const BookmarkNode* parent) {
+    base::test::TestFuture<bool> future;
+    bookmark_bridge()->CanPasteFromClipboardImpl(parent, future.GetCallback());
+    return future.Get();
+  }
 };
 
 TEST_F(BookmarkBridgeClipboardTest, CopyBookmarkWritesDataAndPreservesMeta) {
@@ -959,4 +967,72 @@ TEST_F(BookmarkBridgeClipboardTest, JniCopyAndCutEntriesFilterNonNormalTypes) {
   ASSERT_TRUE(cut_data);
   ASSERT_EQ(1u, cut_data->size());
   EXPECT_EQ(cut_url, cut_data->elements[0].url);
+}
+
+TEST_F(BookmarkBridgeClipboardTest, CanPasteProbesFormatsMetadataOnly) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  EXPECT_FALSE(CanPasteFromClipboardSync(bar));
+
+  // Plain text alone does not satisfy the metadata-only probe.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"https://example.com/");
+  }
+  EXPECT_FALSE(CanPasteFromClipboardSync(bar));
+
+  // UrlType metadata and BookmarkEntriesType both satisfy the probe.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteURL(ui::ClipboardUrlInfo{.url = GURL("https://example.com/"),
+                                         .title = u""});
+  }
+  EXPECT_TRUE(CanPasteFromClipboardSync(bar));
+
+  const BookmarkNode* folder =
+      bookmark_model()->AddFolder(bar, /*index=*/0, u"Folder");
+  bookmark_bridge()->CopyToClipboardImpl(folder, /*is_off_the_record=*/false);
+  EXPECT_TRUE(CanPasteFromClipboardSync(bar));
+}
+
+TEST_F(BookmarkBridgeClipboardTest, CanPasteRejectsInvalidTargetsAndPolicy) {
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* managed_node = managed_bookmark_service_->managed_node();
+  ASSERT_THAT(managed_node, NotNull());
+  const BookmarkNode* child =
+      AddURL(bar, /*index=*/0, u"Bar", GURL("https://bar.example/"));
+  bookmark_bridge()->CopyToClipboardImpl(child, /*is_off_the_record=*/false);
+
+  EXPECT_FALSE(CanPasteFromClipboardSync(managed_node));
+  EXPECT_FALSE(CanPasteFromClipboardSync(bookmark_model()->root_node()));
+  EXPECT_FALSE(CanPasteFromClipboardSync(child));
+
+  profile_->GetPrefs()->SetBoolean(bookmarks::prefs::kEditBookmarksEnabled,
+                                   /*value=*/false);
+  EXPECT_FALSE(CanPasteFromClipboardSync(bar));
+  profile_->GetPrefs()->SetBoolean(bookmarks::prefs::kEditBookmarksEnabled,
+                                   /*value=*/true);
+  EXPECT_TRUE(CanPasteFromClipboardSync(bar));
+}
+
+TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
+  JNIEnv* const env = AttachCurrentThread();
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* node =
+      AddURL(bar, /*index=*/0, u"Source", GURL("https://jni.example/"));
+  bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
+
+  auto can_paste_jni = [&](const base::android::JavaRef<jobject>& parent_id) {
+    base::test::TestFuture<bool> future;
+    bookmark_bridge()->CanPasteFromClipboard(env, parent_id,
+                                             future.GetCallback());
+    return future.Get();
+  };
+
+  const BookmarkNode* reading_list_root =
+      local_or_syncable_reading_list_manager()->GetRoot();
+  EXPECT_FALSE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
+      env, reading_list_root->id(), bookmarks::BOOKMARK_TYPE_READING_LIST)));
+  EXPECT_FALSE(can_paste_jni(base::android::ScopedJavaLocalRef<jobject>()));
+  EXPECT_TRUE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
+      env, bar->id(), bookmarks::BOOKMARK_TYPE_NORMAL)));
 }

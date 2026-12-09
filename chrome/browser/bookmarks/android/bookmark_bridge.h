@@ -12,6 +12,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_weak_ref.h"
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
@@ -234,6 +235,24 @@ class BookmarkBridge : public ProfileObserver,
   void CutToClipboardImpl(const bookmarks::BookmarkNode* node,
                           bool is_off_the_record);
 
+  // Checks whether clipboard metadata contains pasteable bookmark/URL formats
+  // for `j_parent_id_obj`. Invokes `callback` synchronously with `false` when
+  // the parent is null/missing, invalid, or non-writable (or the model is
+  // unloaded), and otherwise runs `callback` synchronously or asynchronously
+  // with the probe result (dropped if `BookmarkBridge` is destroyed first).
+  void CanPasteFromClipboard(
+      JNIEnv* env,
+      const base::android::JavaRef<jobject>& j_parent_id_obj,
+      base::OnceCallback<void(bool)> callback);
+
+  // Checks whether clipboard metadata contains pasteable bookmark/URL formats
+  // for `parent`. Invokes `callback` synchronously with `false` when `parent`
+  // is null, invalid, or non-writable (or the model is unloaded), and otherwise
+  // runs `callback` synchronously or asynchronously with the probe result
+  // (dropped if `BookmarkBridge` is destroyed first).
+  void CanPasteFromClipboardImpl(const bookmarks::BookmarkNode* parent,
+                                 base::OnceCallback<void(bool)> callback);
+
   void RemoveAllUserBookmarks(JNIEnv* env);
 
   void MoveBookmark(JNIEnv* env,
@@ -304,6 +323,14 @@ class BookmarkBridge : public ProfileObserver,
   // Returns whether |node| belongs to the normal bookmark tree (excluding
   // partner bookmarks and reading list nodes).
   bool IsNormalBookmarkNode(const bookmarks::BookmarkNode* node) const;
+  // Returns the normal bookmark node for a Java BookmarkId, or nullptr if the
+  // model is not loaded or the ID is null, non-normal, or missing.
+  const bookmarks::BookmarkNode* GetNormalBookmarkNode(
+      JNIEnv* env,
+      const base::android::JavaRef<jobject>& j_bookmark_id_obj) const;
+  // Returns whether bookmarks can be pasted into `parent`. `parent` may be
+  // null, in which case this returns `false`.
+  bool CanPasteIntoParent(const bookmarks::BookmarkNode* parent) const;
   // Returns whether |node| is a managed bookmark.
   bool IsManaged(const bookmarks::BookmarkNode* node) const;
   bool IsReachable(const bookmarks::BookmarkNode* node) const;
