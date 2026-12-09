@@ -149,6 +149,7 @@ constexpr char kConfirmationTitle[] = "Input needed";
 constexpr char kConfirmationMessage[] = "Please confirm";
 constexpr char kConfirmationButtonText[] = "Continue";
 constexpr char kClarificationMessage[] = "Which size?";
+constexpr char kTakeoverMessage[] = "Enter payment details";
 
 // Returns the provenance attributed to tasks created by these tests.
 actor::TaskSourceInfo TestSource() {
@@ -291,6 +292,18 @@ class GeminiActorTaskStoreTest : public PlatformTest {
     InterruptForClarification(task_id, result);
     [store_ resolveInterventionWithAction:observer_.intervention.actions
                                               .firstObject];
+  }
+
+  // Interrupts `task_id` for user takeover, replying to `result`, and delivers
+  // its updates.
+  void RequestTakeover(
+      actor::ActorTaskId task_id,
+      base::test::TestFuture<
+          actor::InterventionResult<actor::InterruptTaskResult>>& result) {
+    actor_service_->InterruptTask(
+        task_id, actor::TakeoverInterrupt{.message = kTakeoverMessage},
+        result.GetCallback());
+    actor::FlushCurrentSequence();
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -1339,6 +1352,115 @@ TEST_F(GeminiActorTaskStoreTest, ActionForReplacedInterventionIsIgnored) {
   [store_ resolveInterventionWithAction:stale_action];
   EXPECT_EQ(observer_.intervention, paused_card);
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
+}
+
+// Tests that a takeover interrupt appends its message to the worklog, shows
+// a "Give back task" button, and tapping it resumes the task with
+// `kTakeoverCompleted`.
+TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  RequestTakeover(task_id_, result);
+
+  EXPECT_FALSE(result.IsReady());
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByActor);
+  EXPECT_NSEQ(HeaderPrimaryItemIdentifier(),
+              kActuationHeaderCloseItemIdentifier);
+  ActuationWorklogItem* message = observer_.items.lastObject;
+  EXPECT_EQ(message.style, ActuationWorklogItemStyle::kLabeledFreeform);
+  EXPECT_NSEQ(message.title, l10n_util::GetNSString(
+                                 IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE));
+  EXPECT_NSEQ(message.subtitle, @(kTakeoverMessage));
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
+  ASSERT_EQ(observer_.intervention.actions.count, 1u);
+  EXPECT_NSEQ(observer_.intervention.actions[0].title, @"Give back task");
+
+  [store_ resolveInterventionWithAction:observer_.intervention.actions[0]];
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_EQ(observer_.items.lastObject, message);
+
+  ASSERT_TRUE(result.Get().has_value());
+  EXPECT_EQ(result.Get().value().reply.response(),
+            actor::InterruptResponse::kTakeoverCompleted);
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
+}
+
+// Tests that a task update repeating the step before a takeover is still
+// appended after the takeover message.
+TEST_F(GeminiActorTaskStoreTest, TaskUpdateRepeatedAfterTakeoverAppends) {
+  AttachAndRegister();
+  ExecuteTool(kClick, @"Clicking button");
+  const NSUInteger count_before_takeover = observer_.items.count;
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  RequestTakeover(task_id_, result);
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  ASSERT_TRUE(result.Get().has_value());
+
+  ExecuteTool(kClick, @"Clicking button");
+  EXPECT_EQ(observer_.items.count, count_before_takeover + 2);
+  EXPECT_EQ(observer_.items.lastObject.style,
+            ActuationWorklogItemStyle::kSimple);
+  EXPECT_NSEQ(observer_.items.lastObject.title, @"Clicking button");
+}
+
+// Tests that stopping the task drops a pending takeover button while keeping
+// its message in the worklog.
+TEST_F(GeminiActorTaskStoreTest, StopDiscardsPendingTakeover) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  RequestTakeover(task_id_, result);
+  ASSERT_NE(observer_.intervention, nil);
+  const NSUInteger item_count = observer_.items.count;
+  ActuationWorklogItem* message = observer_.items.lastObject;
+
+  [store_ stopTask];
+  ASSERT_FALSE(result.Get().has_value());
+  EXPECT_EQ(result.Get().error(), actor::InterventionError::kTaskWentAway);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer_.intervention == nil; }));
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_EQ(observer_.items[item_count - 1], message);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED));
+}
+
+// Tests that resolving an intervention with `nil` or an action from a previous
+// intervention is ignored without resolving the active intervention.
+TEST_F(GeminiActorTaskStoreTest, ResolveWithNilOrStaleActionIsNoOp) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      first_result;
+  RequestTakeover(task_id_, first_result);
+  ASSERT_NE(observer_.intervention, nil);
+  ActuationInterventionAction* stale_action =
+      observer_.intervention.actions.firstObject;
+  [store_ resolveInterventionWithAction:stale_action];
+  ASSERT_TRUE(first_result.Get().has_value());
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      second_result;
+  RequestTakeover(task_id_, second_result);
+  ActuationInterventionData* active_intervention = observer_.intervention;
+  ASSERT_NE(active_intervention, nil);
+
+  [store_ resolveInterventionWithAction:nil];
+  [store_ resolveInterventionWithAction:stale_action];
+  EXPECT_EQ(observer_.intervention, active_intervention);
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(second_result.IsReady());
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByActor);
+
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  ASSERT_TRUE(second_result.Get().has_value());
+  EXPECT_EQ(second_result.Get().value().reply.response(),
+            actor::InterruptResponse::kTakeoverCompleted);
 }
 
 // Tests that pausing the task shows a card resuming the task, without adding a

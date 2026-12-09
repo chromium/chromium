@@ -42,6 +42,8 @@ NSString* const kMaskedPassword = @"••••••••";
 NSString* const kTaskPausedCardTitle = @"Task paused";
 // Label of the intervention button resuming the task paused by the user.
 NSString* const kResumeTaskButtonText = @"Resume task";
+// Label of the intervention button returning control after user takeover.
+NSString* const kGiveBackTaskButtonText = @"Give back task";
 
 // Creates an `ActuationWorklogItem` card for a non-federated credential
 // `suggestion`.
@@ -470,7 +472,7 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
   CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
-  [self appendQuestion:message];
+  [self appendHelpNeededMessage:message];
   _clarificationCompletion = callback;
   // TODO(crbug.com/573515833): Use a dedicated string for the button.
   ActuationInterventionAction* answerAction =
@@ -486,9 +488,25 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestUserTakeoverWithMessage:(NSString*)message
                           callback:(ActorTakeoverCallback)callback {
-  // TODO(crbug.com/567096140): Show the takeover message and give-back button.
   CHECK(callback);
-  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
+  CHECK_GT(message.length, 0u);
+  CHECK(!_intervention, base::NotFatalUntil::M165);
+  CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
+  CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
+  CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
+
+  [self appendHelpNeededMessage:message];
+
+  _interventionCompletion = ^(InterventionActionIdentifier actionIdentifier) {
+    if (actionIdentifier == InterventionActionIdentifier::kContinue) {
+      callback(base::ok());
+    }
+  };
+  ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
+      initWithIdentifier:InterventionActionIdentifier::kContinue
+                   title:kGiveBackTaskButtonText];
+  _intervention = [ActuationInterventionData rowItemWithActions:@[ action ]];
+  [self publishState];
 }
 
 #pragma mark - ActorTaskActionHandler
@@ -693,19 +711,19 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   return entry;
 }
 
-// Appends an item for the clarification `question` unless it repeats the last
-// entry, e.g. when the question is asked again after a pause.
-- (void)appendQuestion:(NSString*)question {
+// Appends a labeled freeform help-needed item for `message` unless it repeats
+// the last entry, e.g. when a prompt is shown again after a pause.
+- (void)appendHelpNeededMessage:(NSString*)message {
   ActuationWorklogItem* lastItem = _entries.lastObject.item;
   if (lastItem &&
       lastItem.style == ActuationWorklogItemStyle::kLabeledFreeform &&
-      [lastItem.subtitle isEqualToString:question]) {
+      [lastItem.subtitle isEqualToString:message]) {
     return;
   }
   [self appendItem:ActuationWorklogItemForClarification(
                        l10n_util::GetNSString(
                            IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE),
-                       question)
+                       message)
           toolType:std::nullopt];
 }
 
