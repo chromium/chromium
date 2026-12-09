@@ -41,6 +41,8 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPvdFetchTimeout);
 
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAccountManagedStatusTimeout);
 
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kAccessTokenFetchTimeout);
+
 inline constexpr char kAllowedAuthDomainsParamName[] = "allowed_auth_domains";
 
 // Feature param to expand the list of allowed domains for PvD and proxies for
@@ -101,6 +103,10 @@ base::TimeDelta GetPvdFetchTimeout();
 // Returns the timeout duration for resolving account managed status before
 // fetching an OAuth access token.
 base::TimeDelta GetAccountManagedStatusTimeout();
+
+// Returns the timeout duration for minting an OAuth access token after account
+// managed status has been verified.
+base::TimeDelta GetAccessTokenFetchTimeout();
 
 }  // namespace enterprise_net
 

@@ -1268,5 +1268,30 @@ TEST_F(ProxyProvisioningDomainManagerTest,
             manager->last_failure()->fetch_error->token_fetch_error);
 }
 
+TEST_F(ProxyProvisioningDomainManagerTest,
+       AccessTokenFetchTimeoutTransitionsToFailedTransientAndRetries) {
+  AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
+      "user@managed.com", signin::ConsentLevel::kSignin);
+  identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
+      account_info.GetAccountId(), account_info.GetEmail(),
+      account_info.GetGaiaId(), "managed.com", "Full Name", "Given Name",
+      "en-US", "picture_url");
+  auto auth_service = CreateAuthService();
+  auto manager = CreateManager(CreateTestPolicyConfigWithAuthAndHeaders(),
+                               auth_service.get());
+
+  WaitForFetchingState(manager.get());
+  ASSERT_TRUE(identity_test_env_.IsAccessTokenRequestPending());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+
+  task_environment_.FastForwardBy(GetAccessTokenFetchTimeout());
+
+  ExpectFailedTransientWithInitialRetry(
+      *manager, ProvisioningDomainFetchResultStatus::kTokenFetchError);
+  EXPECT_EQ(TokenFetchError::kTimeout,
+            manager->last_failure()->fetch_error->token_fetch_error);
+  EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
+}
+
 }  // namespace
 }  // namespace enterprise_net

@@ -19,6 +19,7 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "components/enterprise/net/core/types.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -61,7 +62,8 @@ enum class TokenFetchError {
   kAuthError = 6,
   kCanceled = 7,
   kInapplicableServer = 8,
-  kMaxValue = kInapplicableServer,
+  kTimeout = 9,
+  kMaxValue = kTimeout,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:EnterpriseNetworkTokenFetchError)
 
@@ -169,15 +171,18 @@ class EnterpriseNetworkAuthService : public KeyedService,
   struct PendingTokenFetch {
     PendingTokenFetch();
     PendingTokenFetch(std::unique_ptr<signin::AccessTokenFetcher> fetcher,
+                      CoreAccountId account_id,
                       AccessTokenCallback callback,
                       base::TimeTicks start_time);
-    PendingTokenFetch(PendingTokenFetch&&) noexcept;
-    PendingTokenFetch& operator=(PendingTokenFetch&&) noexcept;
+    PendingTokenFetch(const PendingTokenFetch&) = delete;
+    PendingTokenFetch& operator=(const PendingTokenFetch&) = delete;
     ~PendingTokenFetch();
 
     std::unique_ptr<signin::AccessTokenFetcher> fetcher;
+    CoreAccountId account_id;
     AccessTokenCallback callback;
     base::TimeTicks start_time;
+    base::OneShotTimer timeout_timer;
   };
 
   // Cancels all pending access token requests and responds to their
@@ -199,6 +204,8 @@ class EnterpriseNetworkAuthService : public KeyedService,
   void OnAccessTokenFetched(int fetch_id,
                             GoogleServiceAuthError error,
                             signin::AccessTokenInfo access_token_info);
+
+  void OnAccessTokenFetchTimeout(int fetch_id);
 
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<PrefService> pref_service_;

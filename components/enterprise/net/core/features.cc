@@ -52,6 +52,8 @@ constexpr base::TimeDelta kDefaultPvdFetchTimeout = base::Seconds(15);
 constexpr base::TimeDelta kDefaultAccountManagedStatusTimeout =
     base::Seconds(10);
 
+constexpr base::TimeDelta kDefaultAccessTokenFetchTimeout = base::Seconds(15);
+
 }  // namespace
 
 // Total timeout for a Provisioning Domain HTTP configuration fetch (including
@@ -69,6 +71,14 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    &kEnableDynamicRouteFetching,
                    "account_managed_status_timeout",
                    kDefaultAccountManagedStatusTimeout);
+
+// Timeout for minting an OAuth access token after account managed status has
+// been verified.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kAccessTokenFetchTimeout,
+                   &kEnableDynamicRouteFetching,
+                   "access_token_fetch_timeout",
+                   kDefaultAccessTokenFetchTimeout);
 
 const base::FeatureParam<std::string> kAllowedAuthDomainsParam{
     &kEnableDynamicRouteFetching, kAllowedAuthDomainsParamName, ""};
@@ -132,6 +142,11 @@ base::TimeDelta GetPvdFetchTimeout() {
 base::TimeDelta GetAccountManagedStatusTimeout() {
   base::TimeDelta timeout = kAccountManagedStatusTimeout.Get();
   return timeout.is_positive() ? timeout : kDefaultAccountManagedStatusTimeout;
+}
+
+base::TimeDelta GetAccessTokenFetchTimeout() {
+  base::TimeDelta timeout = kAccessTokenFetchTimeout.Get();
+  return timeout.is_positive() ? timeout : kDefaultAccessTokenFetchTimeout;
 }
 
 }  // namespace enterprise_net

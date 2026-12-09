@@ -77,6 +77,7 @@ ProvisioningDomainProxyConfig::State ClassifyFetchError(
       CHECK(error.token_fetch_error.has_value());
       switch (*error.token_fetch_error) {
         case TokenFetchError::kTransientError:
+        case TokenFetchError::kTimeout:
           return ProvisioningDomainProxyConfig::State::kFailedTransient;
         case TokenFetchError::kNoPrimaryAccount:
         case TokenFetchError::kUnmanagedUser:
