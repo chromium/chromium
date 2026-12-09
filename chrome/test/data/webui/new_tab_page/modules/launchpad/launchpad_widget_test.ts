@@ -110,6 +110,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       launchpadCanActOnWeb: false,
+      launchpadFeedbackUrl: '',
       userGivenName: '',
     });
     windowProxy = installMock(WindowProxy);
@@ -2781,6 +2782,154 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertTrue(module.getBoundingClientRect().height > 276);
         const taskListScroller = module.$.taskList.$.taskList;
         assertEquals('visible', getComputedStyle(taskListScroller).overflowY);
+      });
+
+  test('hides provide feedback link when URL is empty or invalid', async () => {
+    for (const url
+             of ['', '   ', 'http://example.com/form', 'javascript:alert(1)',
+                 'not-a-url']) {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({launchpadFeedbackUrl: url});
+      const module = await createLaunchpadWidget();
+      assertTrue(isVisible(module.$.greetingRow));
+      assertFalse(isVisible(module.$.feedbackLink));
+    }
+  });
+
+  test('renders provide feedback link and adapts across widths', async () => {
+    const feedbackUrl = 'https://docs.google.com/forms/d/e/test-form/viewform';
+    loadTimeData.overrideValues({
+      launchpadFeedbackUrl: feedbackUrl,
+      userGivenName: 'Camille',
+    });
+    const resolver = new PromiseResolver<{
+      tasks: LaunchpadTask[],
+      metadata: LaunchpadTasksGenerationMetadata,
+    }>();
+    handler.setResultFor('getTasks', resolver.promise);
+    const module = await createLaunchpadWidget();
+
+    // Hidden during initial load wait before body content is shown.
+    assertFalse(isVisible(module.$.greetingRow));
+    assertFalse(isVisible(module.$.feedbackLink));
+
+    // Still hidden during full-card initial generation shimmer.
+    resolver.resolve({
+      tasks: [],
+      metadata: createMetadata({isGenerating: true}),
+    });
+    await microtasksFinished();
+    assertFalse(isVisible(module.$.greetingRow));
+    assertFalse(isVisible(module.$.feedbackLink));
+
+    // Visible in zero/empty state once generation finishes.
+    await pushMetadata({isGenerating: false});
+    assertTrue(isVisible(module.$.greetingRow));
+    assertTrue(isVisible(module.$.feedbackLink));
+    assertEquals(feedbackUrl, module.$.feedbackLink.href);
+    assertEquals('_blank', module.$.feedbackLink.target);
+    assertEquals('noopener', module.$.feedbackLink.rel);
+    assertEquals('Provide feedback', normalizeText(module.$.feedbackLink));
+    assertEquals(
+        'Provide feedback for Chrome Launchpad',
+        module.$.feedbackLink.getAttribute('aria-label'));
+
+    // Clicking fires `usage`.
+    const usageFired = eventToPromise('usage', module);
+    const listenerOptions: AddEventListenerOptions = {once: true};
+    module.$.feedbackLink.addEventListener(
+        'click', e => e.preventDefault(), listenerOptions);
+    module.$.feedbackLink.click();
+    await usageFired;
+
+    // Remains visible in populated state and during in-place refresh.
+    await pushTasks([createTask({id: '1', title: 'Task 1'})]);
+    assertTrue(isVisible(module.$.feedbackLink));
+    await pushMetadata({
+      isGenerating: true,
+      lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+    });
+    assertTrue(isVisible(module.$.feedbackLink));
+    await pushMetadata({
+      isGenerating: false,
+      lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+    });
+
+    // Wide widths place the feedback link inline at the end of the
+    // greeting row; 1-column widths (< 460px) stack it below the greeting.
+    for (const width of ['728px', '460px']) {
+      module.style.width = width;
+      await microtasksFinished();
+      assertEquals('row', getComputedStyle(module.$.greetingRow).flexDirection);
+      assertEquals(
+          '0px', getComputedStyle(module.$.feedbackLink).marginInlineStart);
+      const greetingRect = module.$.greeting.getBoundingClientRect();
+      const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
+      assertTrue(feedbackRect.left >= greetingRect.right - 1);
+    }
+
+    for (const width of ['459px', '360px', '312px']) {
+      module.style.width = width;
+      await microtasksFinished();
+      assertEquals(
+          'column', getComputedStyle(module.$.greetingRow).flexDirection);
+      assertEquals(
+          '-6px', getComputedStyle(module.$.feedbackLink).marginInlineStart);
+      const greetingRect = module.$.greeting.getBoundingClientRect();
+      const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
+      assertTrue(feedbackRect.top >= greetingRect.bottom - 1);
+    }
+  });
+
+  test(
+      'fits provide feedback link inside 2x1 widget-platform cell',
+      async () => {
+        const feedbackUrl =
+            'https://docs.google.com/forms/d/e/test-form/viewform';
+        loadTimeData.overrideValues({
+          launchpadCanActOnWeb: true,
+          launchpadFeedbackUrl: feedbackUrl,
+          userGivenName: 'Camille',
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [
+            createTask({id: '1', title: 'Task 1', score: 0.9}),
+            createTask({id: '2', title: 'Task 2', score: 0.8}),
+            createTask({id: '3', title: 'Task 3', score: 0.7}),
+          ],
+          metadata: createMetadata(),
+        }));
+
+        const host = document.createElement('div');
+        host.setAttribute('widget-platform-enabled', '');
+        host.style.boxSizing = 'border-box';
+        host.style.display = 'flex';
+        host.style.padding = '16px 16px 10px 16px';
+        host.style.width = '632px';
+        host.style.height = '276px';
+        host.style.setProperty('--cr-animations-disabled', '1');
+        document.body.append(host);
+
+        const module =
+            await launchpadDescriptor.initialize(0) as LaunchpadWidgetElement;
+        assertTrue(!!module);
+        host.append(module);
+        await microtasksFinished();
+
+        const moduleRect = module.getBoundingClientRect();
+        const taskListScroller = module.$.taskList.$.taskList;
+        const seeMore = module.$.taskList.$.seeMore;
+        const greetingRect = module.$.greeting.getBoundingClientRect();
+        const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
+        assertTrue(isVisible(module.$.feedbackLink));
+        assertEquals(
+            '0px', getComputedStyle(module.$.greetingRow).marginInlineStart);
+        assertTrue(feedbackRect.left >= greetingRect.right - 1);
+        assertTrue(module.scrollHeight <= module.clientHeight + 1);
+        assertTrue(
+            taskListScroller.scrollHeight <= taskListScroller.clientHeight + 1);
+        assertTrue(
+            seeMore.getBoundingClientRect().bottom <= moduleRect.bottom + 1);
       });
 
   test('clicking the disable button fires a disable module event', async () => {

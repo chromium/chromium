@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +22,7 @@
 #include "chrome/browser/after_startup_task_utils.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -73,6 +75,7 @@
 #include "ui/webui/webui_allowlist.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 #include "url/url_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -118,6 +121,19 @@ bool IsThreadsRailEnabled(bool aim_eligible, bool has_lhs_rail_config) {
 #else
   return false;
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+}
+
+std::string GetLaunchpadFeedbackUrl(
+    const std::vector<ModuleIdDetail>& module_id_details) {
+  if (!std::ranges::contains(module_id_details, ntp_modules::kLaunchpadModuleId,
+                             &ModuleIdDetail::id_)) {
+    return std::string();
+  }
+  const GURL url(ntp_features::kNtpLaunchpadFeedbackUrlParam.Get());
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
+    return std::string();
+  }
+  return url.spec();
 }
 
 std::string GetUserGivenName(Profile* profile) {
@@ -871,6 +887,8 @@ base::DictValue BuildNavigationLoadTimeData(
 #else
   update.Set("launchpadCanActOnWeb", false);
 #endif  // !BUILDFLAG(IS_ANDROID)
+  update.Set("launchpadFeedbackUrl",
+             GetLaunchpadFeedbackUrl(module_id_details));
   update.Set("userGivenName", GetUserGivenName(profile));
 
   return update;

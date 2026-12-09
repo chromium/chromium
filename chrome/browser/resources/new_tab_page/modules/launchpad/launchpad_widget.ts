@@ -6,6 +6,7 @@ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 import '../module_header.js';
+import './icons.html.js';
 import './launchpad_task_list.js';
 
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
@@ -32,6 +33,22 @@ const MAX_VISIBLE_TASKS = 3;
 // loading feedback on slow cold server misses.
 const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
 const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
+
+function getFeedbackFormUrl(): string {
+  if (!loadTimeData.valueExists('launchpadFeedbackUrl')) {
+    return '';
+  }
+  const rawUrl = loadTimeData.getString('launchpadFeedbackUrl').trim();
+  if (!rawUrl) {
+    return '';
+  }
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
 
 // Converts a Mojo `Time` (microseconds since the Windows epoch)
 // to a JS `Date`, returning `null` for unset or out-of-range values.
@@ -89,10 +106,12 @@ export interface LaunchpadWidgetElement {
     emptyStateDescription: HTMLElement,
     emptyStateTitle: HTMLElement,
     errorStatus: HTMLElement,
+    feedbackLink: HTMLAnchorElement,
     generatingCard: HTMLElement,
     generatingDescription: HTMLElement,
     generatingTitle: HTMLElement,
     greeting: HTMLElement,
+    greetingRow: HTMLElement,
     headerActions: HTMLElement,
     moduleHeader: ModuleHeaderElement,
     refreshButton: CrIconButtonElement,
@@ -146,6 +165,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   protected accessor lastUpdatedText_: string = '';
   protected accessor totalActiveTaskCount_: number = 0;
   protected accessor visibleTasks_: LaunchpadTask[] = [];
+  protected readonly feedbackFormUrl_: string = getFeedbackFormUrl();
   protected readonly userName_: string =
       (loadTimeData.valueExists('userGivenName') ?
            loadTimeData.getString('userGivenName') :
@@ -293,6 +313,10 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
       message: this.i18n(
           'disableModuleToastMessage', this.i18n('modulesLaunchpadTitle')),
     });
+  }
+
+  protected onFeedbackLinkClick_() {
+    this.fire('usage');
   }
 
   // Fires `usage` and triggers a manual task refresh, ignoring clicks while a

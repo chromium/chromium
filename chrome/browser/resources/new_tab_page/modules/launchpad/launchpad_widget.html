@@ -31,17 +31,27 @@
 </ntp-module-header>
 <!-- TODO(b/585642638): Localize error status once UX copy is finalized. -->
 <p id="errorStatus" ?hidden="${!this.hasError_}">Failed to update</p>
-<!-- TODO(b/585642638): Localize greeting, generating, and empty state strings
-     once UX copy is finalized, and clean up the unused
+<!-- TODO(b/585642638): Localize greeting, feedback, generating, and empty state
+     strings once UX copy is finalized, and clean up the unused
      modulesLaunchpadZeroStateGreeting /
      IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING string. -->
-<div id="greeting" ?hidden="${this.isBodyHidden_()}">
-  ${this.userName_ ?
-    html`Hi ${this.userName_} <span aria-hidden="true">👋</span> ` :
-    ''}${this.totalActiveTaskCount_ === 0 ?
-    html`You’re <span id="caughtUpText">all caught up</span>` :
-    html`You have <span id="todoCount">${this.getTodoCountText_()}</span>
-        to catch up on`}
+<div id="greetingRow" ?hidden="${this.isBodyHidden_()}">
+  <div id="greeting">
+    ${this.userName_ ?
+      html`Hi ${this.userName_} <span aria-hidden="true">👋</span> ` :
+      ''}${this.totalActiveTaskCount_ === 0 ?
+      html`You’re <span id="caughtUpText">all caught up</span>` :
+      html`You have <span id="todoCount">${this.getTodoCountText_()}</span>
+          to catch up on`}
+  </div>
+  <a id="feedbackLink" href="${this.feedbackFormUrl_}" target="_blank"
+      rel="noopener" aria-label="Provide feedback for Chrome Launchpad"
+      ?hidden="${!this.feedbackFormUrl_}"
+      @click="${this.onFeedbackLinkClick_}">
+    <cr-icon id="feedbackIcon" icon="launchpad:feedback" aria-hidden="true">
+    </cr-icon>
+    <span>Provide feedback</span>
+  </a>
 </div>
 <div id="generatingCard" ?hidden="${!this.isRunningInitialGeneration_}">
   <p id="generatingTitle">Generating your to-dos…</p>

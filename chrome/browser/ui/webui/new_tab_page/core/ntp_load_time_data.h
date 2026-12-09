@@ -36,7 +36,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
                                   bool session_allows_drag_and_drop);
 
 // Builds the per-navigation `loadTimeData` entries (`"modulesEnabled"`,
-// `"ntpLoadDuringStartup"`, `"launchpadCanActOnWeb"`, and `"userGivenName"`).
+// `"ntpLoadDuringStartup"`, `"launchpadCanActOnWeb"`, `"launchpadFeedbackUrl"`,
+// and `"userGivenName"`).
 base::DictValue BuildNavigationLoadTimeData(
     Profile* profile,
     const std::vector<ModuleIdDetail>& module_id_details);

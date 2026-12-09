@@ -6,13 +6,17 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -119,6 +123,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   // Navigation- and theme-dependent entries are built separately.
   EXPECT_EQ(dict.FindBool("modulesEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("launchpadCanActOnWeb"), std::nullopt);
+  EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
@@ -145,6 +150,7 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
       ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
   EXPECT_EQ(update.FindBool("modulesEnabled"), false);
   EXPECT_EQ(update.FindBool("launchpadCanActOnWeb"), false);
+  EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), "");
   EXPECT_EQ(update.FindStr("userGivenName"), "");
   EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
 }
@@ -252,3 +258,114 @@ TEST_F(NtpLoadTimeDataTest, FocusModeEnabledWhenFeatureAndPrefEnabled) {
       ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
   EXPECT_EQ(update.FindBool("focusModeEnabled"), true);
 }
+
+namespace {
+
+struct LaunchpadFeedbackUrlTestCase {
+  std::string_view name;
+  // std::nullopt disables kNtpLaunchpadWidget; a value enables it with the
+  // given kNtpLaunchpadFeedbackUrlParam string.
+  std::optional<std::string_view> param_value;
+  bool launchpad_module_enabled = true;
+  std::string_view expected_url;
+};
+
+// Initializes ScopedFeatureList before ChromeRenderViewHostTestHarness starts
+// BrowserTaskEnvironment threads to avoid TSAN races.
+class LaunchpadFeedbackUrlFeatureMixin {
+ protected:
+  explicit LaunchpadFeedbackUrlFeatureMixin(
+      std::optional<std::string_view> param_value) {
+    if (param_value.has_value()) {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          ntp_features::kNtpLaunchpadWidget,
+          {{ntp_features::kNtpLaunchpadFeedbackUrlParam.name,
+            std::string(*param_value)}});
+    } else {
+      feature_list_.InitAndDisableFeature(ntp_features::kNtpLaunchpadWidget);
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class NtpLoadTimeDataLaunchpadFeedbackUrlTest
+    : public testing::WithParamInterface<LaunchpadFeedbackUrlTestCase>,
+      private LaunchpadFeedbackUrlFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeDataLaunchpadFeedbackUrlTest()
+      : LaunchpadFeedbackUrlFeatureMixin(GetParam().param_value) {}
+};
+
+TEST_P(NtpLoadTimeDataLaunchpadFeedbackUrlTest, ValidatesAndExposesUrl) {
+  std::vector<ntp::ModuleIdDetail> module_id_details;
+  if (GetParam().launchpad_module_enabled) {
+    module_id_details.emplace_back(ntp_modules::kLaunchpadModuleId, 0);
+  } else {
+    module_id_details.emplace_back(ntp_modules::kDriveModuleId, 0);
+  }
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), module_id_details);
+  EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), GetParam().expected_url);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    NtpLoadTimeDataLaunchpadFeedbackUrlTest,
+    testing::Values(
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ModuleNotEnabled",
+            .param_value = "https://docs.google.com/forms/d/e/example/viewform",
+            .launchpad_module_enabled = false,
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "FeatureDisabled",
+            .param_value = std::nullopt,
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "DefaultEmpty",
+            .param_value = "",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "WhitespaceOnly",
+            .param_value = "   ",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ValidHttpsUrl",
+            .param_value = "https://docs.google.com/forms/d/e/example/viewform",
+            .expected_url =
+                "https://docs.google.com/forms/d/e/example/viewform",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ValidHttpsUrlWithQuery",
+            .param_value = "https://docs.google.com/forms/d/e/example/"
+                           "viewform?usp=pp_url&entry.1=ntp",
+            .expected_url = "https://docs.google.com/forms/d/e/example/"
+                            "viewform?usp=pp_url&entry.1=ntp",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsHttpUrl",
+            .param_value = "http://docs.google.com/forms/example",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsJavascriptUrl",
+            .param_value = "javascript:alert(1)",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsInvalidUrl",
+            .param_value = "not-a-url",
+            .expected_url = "",
+        }),
+    [](const testing::TestParamInfo<LaunchpadFeedbackUrlTestCase>& info) {
+      return std::string(info.param.name);
+    });
+
+}  // namespace

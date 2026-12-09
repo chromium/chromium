@@ -596,6 +596,9 @@ const base::FeatureParam<base::TimeDelta> kBookmarkBarMinStalenessTimeInterval(
 const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam{
     &ntp_features::kNtpThreadsRail, "NtpThreadsRailPreloadDebounceMs", 100};
 
+const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam{
+    &ntp_features::kNtpLaunchpadWidget, "NtpLaunchpadFeedbackUrl", ""};
+
 base::TimeDelta GetModulesLoadTimeout() {
   std::string param_value = base::GetFieldTrialParamValueByFeature(
       kNtpModulesLoadTimeoutMilliseconds,

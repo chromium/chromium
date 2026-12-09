@@ -315,6 +315,10 @@ extern const base::FeatureParam<base::TimeDelta>
 // Threads Rail iframe on hover or focus, in milliseconds.
 extern const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam;
 
+// Parameter specifying the HTTPS URL opened by the "Provide feedback" link in
+// the NTP Launchpad widget. When empty or invalid, the link is hidden.
+extern const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam;
+
 // Returns the timeout after which the load of a module should be aborted.
 base::TimeDelta GetModulesLoadTimeout();
 

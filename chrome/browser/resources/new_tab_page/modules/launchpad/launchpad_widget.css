@@ -103,13 +103,61 @@ ntp-module-header {
   margin: 0 20px 6px;
 }
 
+#greetingRow {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 0 20px 8px;
+}
+
 #greeting {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 15px;
-  flex-shrink: 0;
   font-weight: 450;
   line-height: 20px;
-  margin: 0 20px 8px;
+  min-width: 0;
+}
+
+#feedbackLink {
+  align-items: center;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-link);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 28px;
+  justify-content: center;
+  line-height: 20px;
+  margin-inline-end: -10px;
+  padding-inline: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+#feedbackLink:hover {
+  background-color: var(--color-new-tab-page-control-background-hovered);
+}
+
+#feedbackLink:active {
+  background-color: var(--color-new-tab-page-active-background);
+}
+
+:host-context(.focus-outline-visible) #feedbackLink:focus,
+#feedbackLink:focus-visible {
+  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
+  outline: none;
+}
+
+#feedbackIcon {
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+  flex-shrink: 0;
 }
 
 #todoCount {
@@ -181,7 +229,7 @@ ntp-module-header {
  * prefers-reduced-motion: reduce, so animate only when animations are
  * enabled. */
 @container not style(--cr-animations-disabled: 1) {
-  #greeting:not([hidden]),
+  #greetingRow:not([hidden]),
   #emptyStateCard:not([hidden]),
   #taskList:not([hidden]) {
     animation: launchpad-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -292,11 +340,23 @@ ntp-module-header {
 }
 
 /* 1-column widget widths (< 460px, e.g. NTP narrow 312px and medium 360px):
- * compact greeting typography and hide header status text. */
+ * compact greeting typography, stack feedback link below greeting, and hide
+ * header status text. */
 @container (max-width: 459px) {
+  #greetingRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
   #greeting {
     font-size: 14px;
     line-height: 20px;
+  }
+
+  #feedbackLink {
+    margin-inline-end: 0;
+    margin-inline-start: -6px;
   }
 
   #refreshingText,
@@ -315,6 +375,10 @@ ntp-module-header {
     font-size: 14px;
   }
 
+  #feedbackLink {
+    margin-block: -4px;
+  }
+
   #emptyStateCard {
     padding: 16px 24px;
   }
@@ -326,6 +390,15 @@ ntp-module-header {
 }
 
 @media (forced-colors: active) {
+  #feedbackLink:hover {
+    text-decoration: underline;
+  }
+
+  :host-context(.focus-outline-visible) #feedbackLink:focus,
+  #feedbackLink:focus-visible {
+    outline: var(--cr-focus-outline-hcm);
+  }
+
   #refreshSpinner {
     background-color: CanvasText;
     forced-color-adjust: none;
@@ -351,6 +424,6 @@ ntp-module-header {
 }
 
 :host-context([widget-platform-enabled]) #errorStatus,
-:host-context([widget-platform-enabled]) #greeting {
+:host-context([widget-platform-enabled]) #greetingRow {
   margin-inline: 0;
 }
