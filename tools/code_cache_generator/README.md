@@ -41,8 +41,8 @@ machines:
 | --- | --- | --- |
 | Linux, Windows | Same OS and CPU as the target | `resources.pak` |
 | ChromeOS on a Linux machine (linux-chromeos) | Linux, same CPU as the target | `resources.pak` |
-| ChromeOS devices, x64 and arm64 (cros toolchains) | Linux | `resources.pak` |
-| ChromeOS devices, 32-bit arm (cros toolchains) | Linux | Not generated |
+| ChromeOS devices, x64 and arm64 official builds (cros toolchains) | Linux | `resources.pak` |
+| ChromeOS devices, non-official or 32-bit arm (cros toolchains) | Linux | Not generated |
 | Mac, either CPU | Any Mac, including an arm64 Mac building x64 | `webui_code_cache.<arch>.pak` |
 | Mac | Linux | Not generated |
 | Other cross builds | Any | Not generated |
@@ -190,9 +190,11 @@ and only adds the generation actions.
 *   Build time: Mac builds on Mac machines reuse `v8_context_snapshot_generator`
     and only add the generation actions. Mac builds on Linux machines are
     unchanged, since they skip generation.
-    ChromeOS device builds disable `use_v8_context_snapshot`, so enabling
-    generation adds a Blink build and link in `cros:v8_snapshot` for the
-    generator plus the generation actions.
+    ChromeOS device builds disable `use_v8_context_snapshot`, so
+    `cros:v8_snapshot` does not otherwise build Blink. Only official 64-bit
+    ChromeOS device builds enable code-cache generation (paying the extra
+    Blink build and link in `cros:v8_snapshot`); non-official builds skip it
+    to avoid building Blink twice.
 
 ## Testing
 
