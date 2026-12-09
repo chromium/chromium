@@ -172,6 +172,17 @@ class CORE_EXPORT GridLanesRunningPositions {
       GridItemData& grid_lanes_item,
       const GridLayoutTrackCollection& track_collection);
 
+  struct TrackBaseline {
+    DISALLOW_NEW();
+
+    enum class Type { kNatural, kSynthesized };
+
+    LayoutUnit baseline;
+    Type type = Type::kNatural;
+
+    bool IsSynthesized() const { return type == Type::kSynthesized; }
+  };
+
   // Per-track data combining sizing and baseline information.
   struct TrackData {
     DISALLOW_NEW();
@@ -189,8 +200,8 @@ class CORE_EXPORT GridLanesRunningPositions {
     // - `last_baseline`: The last baseline value for this track
     std::optional<LayoutUnit> first_item_stacking_position;
     std::optional<LayoutUnit> last_item_stacking_position;
-    std::optional<LayoutUnit> first_baseline;
-    std::optional<LayoutUnit> last_baseline;
+    std::optional<TrackBaseline> first_baseline;
+    std::optional<TrackBaseline> last_baseline;
   };
 
   wtf_size_t TrackCount() const { return track_data_.size(); }
@@ -202,7 +213,7 @@ class CORE_EXPORT GridLanesRunningPositions {
 
   void SetFirstBaseline(wtf_size_t track_index,
                         LayoutUnit stacking_position,
-                        LayoutUnit baseline) {
+                        TrackBaseline baseline) {
     DCHECK_LT(track_index, track_data_.size());
     track_data_[track_index].first_item_stacking_position = stacking_position;
     track_data_[track_index].first_baseline = baseline;
@@ -210,7 +221,7 @@ class CORE_EXPORT GridLanesRunningPositions {
 
   void SetLastBaseline(wtf_size_t track_index,
                        LayoutUnit stacking_position,
-                       LayoutUnit baseline) {
+                       TrackBaseline baseline) {
     DCHECK_LT(track_index, track_data_.size());
     track_data_[track_index].last_item_stacking_position = stacking_position;
     track_data_[track_index].last_baseline = baseline;

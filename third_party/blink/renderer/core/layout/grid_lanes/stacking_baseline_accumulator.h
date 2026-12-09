@@ -7,6 +7,7 @@
 
 #include "third_party/blink/renderer/core/layout/grid/grid_layout_utils.h"
 #include "third_party/blink/renderer/core/layout/grid_lanes/grid_lanes_running_positions.h"
+#include "third_party/blink/renderer/platform/fonts/font_baseline.h"
 
 namespace blink {
 
@@ -18,9 +19,11 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
  public:
   explicit StackingBaselineAccumulator(
       GridLanesRunningPositions& running_positions,
-      GridTrackSizingDirection grid_axis_direction)
+      GridTrackSizingDirection grid_axis_direction,
+      FontBaseline font_baseline)
       : running_positions_(running_positions),
         grid_axis_direction_(grid_axis_direction),
+        font_baseline_(font_baseline),
         first_baseline_(std::nullopt),
         last_baseline_(std::nullopt) {}
 
@@ -31,61 +34,84 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
                   const LayoutUnit block_offset,
                   LayoutUnit item_stacking_position,
                   bool item_moved_to_earlier_opening) override {
-    auto first_baseline_value = fragment.FirstBaseline();
-    auto last_baseline_value = fragment.LastBaseline();
+    using TrackBaseline = GridLanesRunningPositions::TrackBaseline;
+    const auto& span = item.resolved_position.Span(grid_axis_direction_);
 
-    if (first_baseline_value.has_value()) {
-      DCHECK(last_baseline_value.has_value());
-      const auto& span = item.resolved_position.Span(grid_axis_direction_);
+    // Select first and last items even when they have no natural baseline.
+    for (wtf_size_t track_idx = span.StartLine(); track_idx < span.EndLine();
+         ++track_idx) {
+      const auto& track_data = running_positions_.GetTrackDataAt(track_idx);
 
-      for (wtf_size_t track_idx = span.StartLine(); track_idx < span.EndLine();
-           ++track_idx) {
-        const auto& track_data = running_positions_.GetTrackDataAt(track_idx);
+      if (!track_data.first_item_stacking_position ||
+          (item_moved_to_earlier_opening &&
+           item_stacking_position < *track_data.first_item_stacking_position)) {
+        running_positions_.SetFirstBaseline(
+            track_idx, item_stacking_position,
+            {block_offset + fragment.FirstBaselineOrSynthesize(font_baseline_),
+             fragment.FirstBaseline().has_value()
+                 ? TrackBaseline::Type::kNatural
+                 : TrackBaseline::Type::kSynthesized});
+      }
 
-        if (!track_data.first_item_stacking_position ||
-            (item_moved_to_earlier_opening &&
-             item_stacking_position <
-                 *track_data.first_item_stacking_position)) {
-          running_positions_.SetFirstBaseline(
-              track_idx, item_stacking_position,
-              block_offset + *first_baseline_value);
-        }
-
-        if (!track_data.last_item_stacking_position ||
-            item_stacking_position >= *track_data.last_item_stacking_position) {
-          running_positions_.SetLastBaseline(
-              track_idx, item_stacking_position,
-              block_offset + *last_baseline_value);
-        }
+      if (!track_data.last_item_stacking_position ||
+          item_stacking_position >= *track_data.last_item_stacking_position) {
+        running_positions_.SetLastBaseline(
+            track_idx, item_stacking_position,
+            {block_offset + fragment.LastBaselineOrSynthesize(font_baseline_),
+             fragment.LastBaseline().has_value()
+                 ? TrackBaseline::Type::kNatural
+                 : TrackBaseline::Type::kSynthesized});
       }
     }
   }
 
   std::optional<LayoutUnit> FirstBaseline() const override {
+    // Take the minimum natural baseline of the first items in each track.
+    // Use the minimum synthesized baseline only if none has a natural baseline.
     if (!first_baseline_) {
+      std::optional<LayoutUnit> fallback_baseline;
       for (wtf_size_t i = 0; i < running_positions_.TrackCount(); ++i) {
         const auto& track_data = running_positions_.GetTrackDataAt(i);
-        if (track_data.first_baseline) {
-          first_baseline_.emplace(
-              std::min(first_baseline_.value_or(*track_data.first_baseline),
-                       *track_data.first_baseline));
+        if (!track_data.first_baseline) {
+          continue;
         }
+        const auto& baseline = *track_data.first_baseline;
+        if (!baseline.IsSynthesized()) {
+          first_baseline_.emplace(std::min(
+              first_baseline_.value_or(baseline.baseline), baseline.baseline));
+        } else if (!first_baseline_) {
+          fallback_baseline = std::min(
+              fallback_baseline.value_or(baseline.baseline), baseline.baseline);
+        }
+      }
+      if (!first_baseline_) {
+        first_baseline_ = fallback_baseline;
       }
     }
     return first_baseline_;
   }
 
   std::optional<LayoutUnit> LastBaseline() const override {
-    // Take the last item with a usable baseline from each track and use
-    // them to calculate the last baseline of the grid-lanes container.
+    // Take the maximum natural baseline of the last items in each track.
+    // Use the maximum synthesized baseline only if none has a natural baseline.
     if (!last_baseline_) {
+      std::optional<LayoutUnit> fallback_baseline;
       for (wtf_size_t i = 0; i < running_positions_.TrackCount(); ++i) {
         const auto& track_data = running_positions_.GetTrackDataAt(i);
-        if (track_data.last_baseline) {
-          last_baseline_.emplace(
-              std::max(last_baseline_.value_or(*track_data.last_baseline),
-                       *track_data.last_baseline));
+        if (!track_data.last_baseline) {
+          continue;
         }
+        const auto& baseline = *track_data.last_baseline;
+        if (!baseline.IsSynthesized()) {
+          last_baseline_.emplace(std::max(
+              last_baseline_.value_or(baseline.baseline), baseline.baseline));
+        } else if (!last_baseline_) {
+          fallback_baseline = std::max(
+              fallback_baseline.value_or(baseline.baseline), baseline.baseline);
+        }
+      }
+      if (!last_baseline_) {
+        last_baseline_ = fallback_baseline;
       }
     }
     return last_baseline_;
@@ -94,6 +120,7 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
  private:
   GridLanesRunningPositions& running_positions_;
   GridTrackSizingDirection grid_axis_direction_;
+  FontBaseline font_baseline_;
   mutable std::optional<LayoutUnit> first_baseline_;
   mutable std::optional<LayoutUnit> last_baseline_;
 };
