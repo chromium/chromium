@@ -4194,6 +4194,8 @@ bool StyleEngine::UpdateStyleAndLayoutTreeForOutOfFlow(
                                              abs_container_writing_direction);
   }
 
+  const EDisplay before_display = element.ComputedStyleRef().Display();
+
   if (auto* pseudo_element = DynamicTo<PseudoElement>(element)) {
     RecalcPositionTryStyleForPseudoElement(*pseudo_element, change,
                                            style_recalc_context);
@@ -4202,6 +4204,20 @@ bool StyleEngine::UpdateStyleAndLayoutTreeForOutOfFlow(
     style_recalc_root_.Update(nullptr, &element);
     RecalcStyle(change, style_recalc_context);
   }
+
+  // Verify that the computed display didn't change on the interleaving
+  // root.
+  //
+  // In principle, we could do this on any field which isn't supported [1],
+  // but we only check the display property for now. The display property is
+  // particularly fundamental, and if it changes accidentally, we are very
+  // likely to get a (D)CHECK in layout later, further away from the root
+  // cause.
+  //
+  // [1]
+  // https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties
+  CHECK_EQ(before_display, element.ComputedStyleRef().Display());
+
   if (NeedsLayoutTreeRebuild()) {
     if (layout_tree_rebuild_root_.GetRootNode()->IsDocumentNode()) {
       // Avoid traversing from outside the OOF root. We know none of the
