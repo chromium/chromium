@@ -27,6 +27,14 @@ class BackendPromoService : public KeyedService {
   // Notifies the service that the app became active in the foreground.
   virtual void NotifyBackendAppForegroundActive() {}
 
+  // Starts the service. Until then, the service does nothing. Must be called
+  // at most once.
+  virtual void Start() {}
+
+  // Stops the service. The service does nothing afterwards. Safe to call even
+  // if `Start()` was never called.
+  virtual void Stop() {}
+
   // Registers a synthetic field trial for backend promo campaigns.
   static bool RegisterSyntheticFieldTrial(std::string_view trial_name,
                                           std::string_view group_name);
