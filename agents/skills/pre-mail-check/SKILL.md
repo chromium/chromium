@@ -58,8 +58,12 @@ reviews to `code-review` or `multi-agent-code-review`.
 
 ## 3. Severity-Gated Pre-Mail Self-Review
 
-Load [references/language-checklists.md](references/language-checklists.md) only
-for the file types touched by the diff, and check each applicable area (`N/A`
+Spawn a fresh `code_reviewer` subagent (or a subagent using the
+[`code-review`](/agents/skills/code-review/SKILL.md) or
+[`multi-agent-code-review`](/agents/skills/multi-agent-code-review/SKILL.md)
+skill) to simulate a full code review by the code owners. Ask it to load
+[references/language-checklists.md](references/language-checklists.md) only for
+the file types touched by the diff and check each applicable area below (`N/A`
 where non-applicable):
 
 1. **Correctness, Safety, and Security:** Memory and lifetime safety,

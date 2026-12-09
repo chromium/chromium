@@ -13,8 +13,9 @@ Load only the sections matching files touched by the diff.
   math (`base::CheckedNumeric`).
 - **Concurrency:** Check `SEQUENCE_CHECKER`, `base::BindOnce` / `Unretained`
   lifetimes, and task runner affinity.
-- **Style:** Follow `//styleguide/c++/c++.md` (`const`, `std::string_view`,
-  early returns, `#include` what you use).
+- **Style:** Follow `//styleguide/c++/c++.md` and
+  `//styleguide/c++/c++-dos-and-donts.md` (`const`, `std::string_view`, early
+  returns, `#include` what you use).
 
 ## Mojo IPC (`*.mojom`, `*_mojom_traits.*`)
 
