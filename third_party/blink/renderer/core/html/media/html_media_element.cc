@@ -34,7 +34,6 @@
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
-#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
@@ -117,7 +116,6 @@
 #include "third_party/blink/renderer/platform/audio/audio_source_provider_client.h"
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
-#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -1186,7 +1184,6 @@ void HTMLMediaElement::InvokeLoadAlgorithm() {
   // for this element.
   load_state_ = kWaitingForSource;
   current_source_node_ = nullptr;
-  next_child_node_to_consider_ = nullptr;
 
   // 2 - Let pending tasks be a list of tasks from the media element's media
   // element task source in one of the task queues.
@@ -1464,7 +1461,9 @@ void HTMLMediaElement::SelectMediaResource() {
 }
 
 void HTMLMediaElement::LoadSourceFromObject() {
-  CHECK(HasSrcObject());
+  if (!HasSrcObject()) {
+    return;
+  }
   load_state_ = kLoadingFromSrcObject;
 
   if (src_object_media_source_handle_) {
@@ -1501,7 +1500,6 @@ void HTMLMediaElement::LoadSourceFromObject() {
 }
 
 void HTMLMediaElement::LoadSourceFromAttribute() {
-  CHECK(!HasSrcObject());
   load_state_ = kLoadingFromSrcAttr;
   const AtomicString& src_value = FastGetAttribute(html_names::kSrcAttr);
 
@@ -1528,7 +1526,6 @@ void HTMLMediaElement::LoadSourceFromAttribute() {
 }
 
 void HTMLMediaElement::LoadNextSourceChild() {
-  CHECK(!HasSrcObject());
   String content_type;
   KURL media_url = SelectNextSourceChild(&content_type, kComplain);
   if (!media_url.IsValid()) {
@@ -1564,10 +1561,6 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
 
   // The resource fetch algorithm
   SetNetworkState(kNetworkLoading);
-  CHECK_NE(load_state_, kWaitingForSource);
-
-  const bool is_media_source_handle_load =
-      load_state_ == kLoadingFromSrcObject && src_object_media_source_handle_;
 
   // Set |current_src_| *before* changing to the cache url, the fact that we are
   // loading from the app cache is an internal detail not exposed through the
@@ -1575,7 +1568,7 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
   // URL, then do not expose that URL to app, but instead hold it for use later
   // in StartPlayerLoad and elsewhere (for origin, security etc checks normally
   // done on |current_src_|.)
-  if (is_media_source_handle_load) {
+  if (src_object_media_source_handle_) {
     DCHECK(!url.IsEmpty());
     current_src_.SetSource(url,
                            SourceMetadata::SourceVisibility::kInvisibleToApp);
@@ -1618,7 +1611,7 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
 
   bool attempt_load = true;
 
-  if (is_media_source_handle_load) {
+  if (src_object_media_source_handle_) {
     media_source_attachment_ =
         src_object_media_source_handle_->TakeAttachment();
 
@@ -1646,7 +1639,7 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
       // srcObject with a MediaSourceHandle, though.
       if (base::FeatureList::IsEnabled(
               media::kRevokeMediaSourceObjectURLOnAttach) &&
-          !is_media_source_handle_load) {
+          !src_object_media_source_handle_) {
         URLFileAPI::revokeObjectURL(GetExecutionContext(), url.GetString());
       }
     } else {
@@ -1785,11 +1778,10 @@ void HTMLMediaElement::StartPlayerLoad() {
   }
 
   WebMediaPlayerSource source;
-  if (load_state_ == kLoadingFromSrcObject && src_object_stream_descriptor_) {
+  if (src_object_stream_descriptor_) {
     source =
         WebMediaPlayerSource(WebMediaStream(src_object_stream_descriptor_));
-  } else if (load_state_ == kLoadingFromSrcObject &&
-             src_object_media_source_handle_) {
+  } else if (src_object_media_source_handle_) {
     DCHECK(current_src_.GetSourceIfVisible().IsEmpty());
     const KURL& internal_url = current_src_.GetSource();
     DCHECK(!internal_url.IsEmpty());
@@ -2138,7 +2130,6 @@ bool HTMLMediaElement::IsMediaDataCorsSameOrigin() const {
 
   // MSE content is always same origin since it must be provided by JS.
   if (media_source_attachment_) {
-    CHECK(!web_media_player_->WouldTaintOrigin());
     return true;
   }
 
@@ -2341,7 +2332,6 @@ void HTMLMediaElement::MediaLoadingFailed(WebMediaPlayer::NetworkState error,
 }
 
 void HTMLMediaElement::SetNetworkState(WebMediaPlayer::NetworkState state) {
-  ScriptForbiddenScope forbid_script;
   DVLOG(3) << "setNetworkState(" << *this << ", " << static_cast<int>(state)
            << ") - current state is " << int{network_state_};
 
@@ -4186,10 +4176,17 @@ void HTMLMediaElement::SourceWasAdded(HTMLSourceElement* source) {
   SetShouldDelayLoadEvent(true);
 
   // 24. Set the networkState back to NETWORK_LOADING.
-  // SetNetworkState() defers MediaControls::NetworkStateChanged() to a
-  // microtask, so calling it during NotifyNodeInsertedInternal cannot mutate
-  // the DOM synchronously.
-  SetNetworkState(kNetworkLoading);
+  // Changing the network state might trigger media controls to add new nodes
+  // to the DOM which is forbidden while source is being inserted into this
+  // node. This is a problem as ContainerNode::NotifyNodeInsertedInternal,
+  // which is always indirectly triggering this function, prohibits event
+  // dispatch and adding new nodes will run
+  // blink::DispatchChildInsertionEvents.
+  //
+  // We still need to update the media controls. This will be done after
+  // load_timer_ fires a new event - which is setup in ScheduleNextSourceChild
+  // below so skipping that step here should be OK.
+  SetNetworkState(kNetworkLoading, false /* update_media_controls */);
 
   // 25. Jump back to the find next candidate step above.
   next_child_node_to_consider_ = source;
@@ -5107,8 +5104,8 @@ void HTMLMediaElement::CreatePlaceholderTracksIfNecessary() {
   }
 }
 
-void HTMLMediaElement::SetNetworkState(NetworkState state) {
-  ScriptForbiddenScope forbid_script;
+void HTMLMediaElement::SetNetworkState(NetworkState state,
+                                       bool update_media_controls) {
   if (network_state_ == state)
     return;
 
@@ -5121,23 +5118,8 @@ void HTMLMediaElement::SetNetworkState(NetworkState state) {
   if (network_state_ > network_state_maximum_) {
     network_state_maximum_ = network_state_;
   }
-  if (GetMediaControls() && !controls_network_state_update_pending_) {
-    controls_network_state_update_pending_ = true;
-    GetDocument().GetAgent().event_loop()->EnqueueMicrotask(
-        BindOnce(&HTMLMediaElement::NotifyMediaControlsNetworkStateChanged,
-                 WrapWeakPersistent(this)));
-  }
-}
-
-void HTMLMediaElement::NotifyMediaControlsNetworkStateChanged() {
-  controls_network_state_update_pending_ = false;
-  if (auto* context = GetExecutionContext();
-      !context || context->IsContextDestroyed()) {
-    return;
-  }
-  if (auto* controls = GetMediaControls()) {
-    controls->NetworkStateChanged();
-  }
+  if (update_media_controls && GetMediaControls())
+    GetMediaControls()->NetworkStateChanged();
 }
 
 bool HTMLMediaElement::MatchesBufferingPseudo() const {

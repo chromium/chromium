@@ -6,7 +6,6 @@
 
 #include <string_view>
 
-#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
@@ -299,7 +298,6 @@ PipelineStatus DemuxerManager::CreateDemuxer(
 
 #if BUILDFLAG(ENABLE_HLS_DEMUXER)
   if (hls_fallback_ || IsManifestDemuxerURL()) {
-    CHECK(!load_media_source);
     std::unique_ptr<Demuxer> demuxer;
     std::tie(data_source_info_, demuxer) = CreateHlsDemuxer();
     SetDemuxer(std::move(demuxer));

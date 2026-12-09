@@ -814,8 +814,7 @@ class CORE_EXPORT HTMLMediaElement
   // their track info.
   void CreatePlaceholderTracksIfNecessary();
 
-  void SetNetworkState(NetworkState);
-  void NotifyMediaControlsNetworkStateChanged();
+  void SetNetworkState(NetworkState, bool update_media_controls = true);
 
   void AudioTracksTimerFired(TimerBase*);
 
@@ -982,11 +981,6 @@ class CORE_EXPORT HTMLMediaElement
   bool processing_preference_change_ : 1 = false;
 
   bool was_always_muted_ : 1 = true;
-
-  // Coalesces MediaControls::NetworkStateChanged() notifications into a single
-  // microtask so SetNetworkState() cannot synchronously re-enter script while
-  // still updating controls before layout and paint.
-  bool controls_network_state_update_pending_ : 1 = false;
 
   // Set if the user has used the context menu to set the visibility of the
   // controls.
