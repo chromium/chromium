@@ -68,12 +68,11 @@ ImageResourceContent* StyleImageCache::CacheImageContent(
 
   const KURL url_without_fragment =
       MemoryCache::RemoveFragmentIdentifierIfNeeded(params.Url());
-  auto& image_content =
-      fetched_image_map_.insert(url_without_fragment.GetString(), nullptr)
-          .stored_value->value;
-  if (image_content && !image_content->ErrorOccurred()) {
-    if (CanReuseImageContent(*image_content, params)) {
-      return image_content.Get();
+  const auto it = fetched_image_map_.find(url_without_fragment.GetString());
+  if (it != fetched_image_map_.end() && it->value &&
+      !it->value->ErrorOccurred()) {
+    if (CanReuseImageContent(*it->value, params)) {
+      return it->value.Get();
     }
     // Defer mismatched requests (e.g. different CORS/credentials mode or
     // referrer policy) to ResourceFetcher without clobbering the valid entry.
@@ -86,11 +85,16 @@ ImageResourceContent* StyleImageCache::CacheImageContent(
       request.GetCredentialsMode(),
       request.GetReferrerPolicy(),
   };
-  image_content = ImageResourceContent::Fetch(params, fetcher);
+  // Fetch() can synchronously lay out an SVG image, which can resolve style
+  // for this document and insert into fetched_image_map_. Don't hold an
+  // iterator or reference into the map across it.
+  ImageResourceContent* image_content =
+      ImageResourceContent::Fetch(params, fetcher);
+  fetched_image_map_.Set(url_without_fragment.GetString(), image_content);
   if (image_content) {
-    cached_fetch_properties_.Set(image_content.Get(), properties);
+    cached_fetch_properties_.Set(image_content, properties);
   }
-  return image_content.Get();
+  return image_content;
 }
 
 void StyleImageCache::Trace(Visitor* visitor) const {
