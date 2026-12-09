@@ -1071,6 +1071,111 @@ TEST_F(ManifestAssetManagerTest, AutoRemoveUnusedModelsPrefControlsEviction) {
   EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
 }
 
+TEST_F(ManifestAssetManagerTest,
+       IncompleteDownloadCleanedUpWhenPriorityDecaysOnRestart) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kOnDeviceModelUsageTracking,
+        {{"recent_use_period", "15d"}, {"retention_period", "30d"}}}},
+      {});
+
+  DummyAsset asset = DummyAsset::For("compose");
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_FALSE(component_state_.IsInstalled(asset.ToInstallTarget()));
+
+  SimulateShutdown();
+  // Advance into the kRetain window (>15d recent-use, <=30d retention); an
+  // incomplete download should be cleaned up instead of resumed on startup.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(16));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  EXPECT_FALSE(component_state_.IsRegistered(asset.ToInstallTarget()));
+  EXPECT_EQ(component_state_.GetRegistrationCount(asset.public_key), 0);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
+      Manifest::UninstallReason::kIncompleteDownload, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       IncompleteDownloadCleanedUpWhenPriorityDropsMidSession) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kOnDeviceModelUsageTracking,
+        {{"recent_use_period", "15d"}, {"retention_period", "30d"}}}},
+      {});
+
+  DummyAsset asset = DummyAsset::For("compose");
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_EQ(component_state_.GetRegistrationCount(asset.public_key), 1);
+
+  // Decay priority to kRetain (>15d recent-use, <=30d retention) and trigger a
+  // registration update; the incomplete download should be cleaned up.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(16));
+  UpdateManifest(DummyManifest().Add(asset));
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  EXPECT_FALSE(component_state_.IsRegistered(asset.ToInstallTarget()));
+  EXPECT_EQ(component_state_.GetRegistrationCount(asset.public_key), 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
+      Manifest::UninstallReason::kIncompleteDownload, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       IncompleteUpgradeCleanedUpWhenPriorityDropsMidSession) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kOnDeviceModelUsageTracking,
+        {{"recent_use_period", "15d"}, {"retention_period", "30d"}}}},
+      {});
+
+  DummyAsset asset_v1 = DummyAsset::For("compose")
+                            .WithAssetId("gemma4_component")
+                            .WithVersion("1.0.0.0");
+  DummyAsset asset_v2 = asset_v1.WithVersion("2.0.0.0");
+  usage_tracker_.RaisePriority(asset_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset_v1));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset_v1.ToInstallTarget()));
+  EXPECT_EQ(ManifestAssetManager::GetModelInstallState(
+                local_state_.local_state(), OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelInstallState::kInstalled);
+
+  // Start an upgrade to v2 while offline so it stalls in kOnDemandDownloading.
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  UpdateManifest(DummyManifest().Add(asset_v2));
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset_v2.ToInstallTarget()));
+
+  // Decay priority to kRetain (>15d recent-use, <=30d retention) and trigger a
+  // registration update; the interrupted upgrade must be cleaned up with
+  // kTargetVersionChanged and recorded as kUninstalledObsolete.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(16));
+  UpdateManifest(DummyManifest().Add(asset_v2));
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset_v2.public_key));
+  EXPECT_EQ(ManifestAssetManager::GetModelInstallState(
+                local_state_.local_state(), OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelInstallState::kUninstalledObsolete);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Gemma4",
+      Manifest::UninstallReason::kTargetVersionChanged, 1);
+}
+
 TEST_F(ManifestAssetManagerTest, DoesNotInstallWhenNoEligibleUseCaseUse) {
   DummyAsset asset = DummyAsset::For("compose");
   usage_tracker_.RaisePriority(asset.use_case,
@@ -1822,7 +1927,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
     auto models = get_models();
     ASSERT_EQ(models.size(), 3u);
     EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kV3NanoCpu);
-    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kDownloading);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloading);
     EXPECT_EQ(models[0].size_bytes, 0u);
   }
 
@@ -1873,7 +1979,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
   {
     auto models = get_models();
     ASSERT_EQ(models.size(), 3u);
-    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kDownloading);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloading);
     EXPECT_EQ(models[1].status,
               OnDeviceModelControl::ModelStatus::kDownloadable);
     EXPECT_EQ(models[2].status, OnDeviceModelControl::ModelStatus::kUpdating);
@@ -1943,7 +2050,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsEmptyOnUninstallManifest) {
     manifest_broker_state_->GetModels(future.GetCallback());
     ASSERT_EQ(future.Get().size(), 1u);
     EXPECT_EQ(future.Get()[0].base_model, OnDeviceBaseModel::kGemma4);
-    EXPECT_EQ(future.Get()[0].status, OnDeviceModelControl::ModelStatus::kReady);
+    EXPECT_EQ(future.Get()[0].status,
+              OnDeviceModelControl::ModelStatus::kReady);
   }
 
   // Turning off the user setting activates an uninstall manifest with no
@@ -1987,22 +2095,23 @@ TEST_F(ManifestAssetManagerTest,
                       proto::BaseModelRecipe::BACKEND_TYPE_GPU,
                       proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
                       {}, 100)));
-  builder.Add("base_recipe_2",
-              BaseModelRecipe(
-                  FileReference(base_asset.asset_id, "weights.bin"),
-                  BaseModelRecipeArgs(
-                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
-                      proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE,
-                      {}, 100)));
+  builder.Add(
+      "base_recipe_2",
+      BaseModelRecipe(
+          FileReference(base_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
+              100)));
 
   builder.Add("ready_adapt_recipe",
               AdaptationRecipe("base_recipe_2",
                                FileReference(ready_adapt_asset.asset_id,
                                              "adaptation_weights.bin")));
 
-  builder.Add("base_1_solution",
-              SolutionRecipe("base_recipe_1",
-                             FileReference("manifest", "config.pb")));
+  builder.Add(
+      "base_1_solution",
+      SolutionRecipe("base_recipe_1", FileReference("manifest", "config.pb")));
   builder.Add("ready_adapt_solution",
               SolutionRecipe("ready_adapt_recipe",
                              FileReference("manifest", "config.pb")));

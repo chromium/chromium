@@ -189,8 +189,14 @@ void AssetLedger::ComponentContext::SetOrphaned(
   CHECK_EQ(state_, ComponentState::kNotRegistered);
   CHECK(requested_version_.empty());
   CHECK(!version || version->IsValid());
-  requested_version_ =
-      version ? version->GetString() : std::string(kUninstallingVersion);
+  if (version) {
+    requested_version_ = version->GetString();
+    install_state_ = ModelInstallState::kInstalled;
+  } else {
+    // Directory exists on disk with no single usable version; mark for cleanup
+    // without recording it as installed.
+    requested_version_ = kUninstallingVersion;
+  }
 }
 
 AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(

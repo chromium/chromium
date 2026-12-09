@@ -779,16 +779,24 @@ void ManifestAssetManager::OnLowDiskRecoveryPollEvaluated(
 
 bool ManifestAssetManager::ShouldRetain(const ComponentContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (asset_priorities_.IsAtLeast(AssetPriority::kBestEffort,
+                                  context.asset_id())) {
+    return true;
+  }
   if (!asset_priorities_.IsAtLeast(AssetPriority::kEvictable,
                                    context.asset_id())) {
     return false;
   }
-  // If the component already has the target version requested (downloading or
-  // installed), retain it unless eviction is enabled and its priority has
-  // dropped below kRetain.
-  return !IsEvictionEnabled() ||
-         asset_priorities_.IsAtLeast(AssetPriority::kRetain,
-                                     context.asset_id());
+  if (IsEvictionEnabled() && !asset_priorities_.IsAtLeast(
+                                 AssetPriority::kRetain, context.asset_id())) {
+    return false;
+  }
+  // Below `kBestEffort`, only retain weights already installed on disk (or
+  // recorded as installed in the ledger prior to startup registration).
+  return context.state() == ComponentState::kReady ||
+         (context.state() == ComponentState::kNotRegistered &&
+          context.install_state() ==
+              OnDeviceModelControl::ModelInstallState::kInstalled);
 }
 
 bool ManifestAssetManager::ShouldRegisterNewVersion(
@@ -883,10 +891,15 @@ Manifest::UninstallReason ManifestAssetManager::RecordUninstallReason(
     } else if (!asset_priorities_.IsAtLeast(AssetPriority::kEvictable,
                                             context.asset_id())) {
       log_reason = Manifest::UninstallReason::kUserRequested;
-    } else if (!ShouldRetain(context)) {
+    } else if (IsEvictionEnabled() &&
+               !asset_priorities_.IsAtLeast(AssetPriority::kRetain,
+                                            context.asset_id())) {
       log_reason = Manifest::UninstallReason::kEvicted;
-    } else {
+    } else if (context.requested_version() != component->target_version() ||
+               context.has_installed_version()) {
       log_reason = Manifest::UninstallReason::kTargetVersionChanged;
+    } else {
+      log_reason = Manifest::UninstallReason::kIncompleteDownload;
     }
   }
   base::UmaHistogramEnumeration(

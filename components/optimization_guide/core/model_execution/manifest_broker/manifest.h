@@ -70,7 +70,8 @@ class Manifest final {
     kUserRequested = 8,
     kInterruptedUninstallOrInvalidDir = 9,
     kTargetVersionChanged = 10,
-    kMaxValue = kTargetVersionChanged,
+    kIncompleteDownload = 11,
+    kMaxValue = kIncompleteDownload,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelUninstallReason)
 
