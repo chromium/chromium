@@ -99,13 +99,16 @@ class ConstrainedWindowViewsTest : public views::ViewsTestBase {
 
   ~ConstrainedWindowViewsTest() override = default;
 
+  // views::ViewsTestBase:
+  std::unique_ptr<views::TestViewsDelegate> CreateTestViewsDelegate() override {
+    return std::make_unique<TestViewsDelegateWithContext>();
+  }
+
   void SetUp() override {
-    // set_views_delegate() must be called before SetUp(), and GetContext() is
-    // null before that.
-    auto* views_delegate =
-        set_views_delegate(std::make_unique<TestViewsDelegateWithContext>());
     views::ViewsTestBase::SetUp();
-    views_delegate->set_context(GetContext());
+    // `GetContext()` is only valid after `ViewsTestBase::SetUp()`.
+    static_cast<TestViewsDelegateWithContext*>(test_views_delegate())
+        ->set_context(GetContext());
 
     delegate_ = std::make_unique<views::DialogDelegate>();
     auto contents = std::make_unique<views::StaticSizedView>();

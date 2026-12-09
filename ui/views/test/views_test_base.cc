@@ -4,6 +4,7 @@
 
 #include "ui/views/test/views_test_base.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/environment.h"
@@ -58,7 +59,7 @@ void ViewsTestBase::SetUp() {
                                   base::Unretained(this));
   }
   test_helper_ = std::make_unique<ScopedViewsTestHelper>(
-      std::move(views_delegate_for_setup_), std::move(factory),
+      CreateTestViewsDelegate(), std::move(factory),
       std::move(views_test_helper_for_setup_));
 }
 
@@ -133,6 +134,10 @@ void ViewsTestBase::SimulateDesktopNativeDestroy(Widget* widget) {
   test_helper_->SimulateDesktopNativeDestroy(widget);
 }
 #endif
+
+std::unique_ptr<TestViewsDelegate> ViewsTestBase::CreateTestViewsDelegate() {
+  return nullptr;
+}
 
 gfx::NativeWindow ViewsTestBase::GetContext() {
   return test_helper_->GetContext();

@@ -2192,20 +2192,15 @@ class DesktopWindowTreeHostWinSkipRedundantMaximizedFrameChangeTest
   }
 
   // DesktopWindowTreeHostWinTest:
-  void SetUp() override {
-    views_delegate_ =
-        set_views_delegate(std::make_unique<AutohideEdgesTestViewsDelegate>());
-    DesktopWindowTreeHostWinTest::SetUp();
-  }
-  void TearDown() override {
-    // The views delegate is destroyed in TearDown().
-    views_delegate_ = nullptr;
-    DesktopWindowTreeHostWinTest::TearDown();
+  std::unique_ptr<TestViewsDelegate> CreateTestViewsDelegate() override {
+    return std::make_unique<AutohideEdgesTestViewsDelegate>();
   }
 
   static bool skip_redundant_maximized_frame_change() { return GetParam(); }
 
-  AutohideEdgesTestViewsDelegate* views_delegate() { return views_delegate_; }
+  AutohideEdgesTestViewsDelegate* views_delegate() {
+    return static_cast<AutohideEdgesTestViewsDelegate*>(test_views_delegate());
+  }
 
   // Initializes `widget` as a maximized window with a custom frame, to which
   // OnNCCalcSize() applies auto-hide taskbar adjustments.
@@ -2222,7 +2217,6 @@ class DesktopWindowTreeHostWinSkipRedundantMaximizedFrameChangeTest
 
  private:
   base::test::ScopedFeatureList feature_list_;
-  raw_ptr<AutohideEdgesTestViewsDelegate> views_delegate_ = nullptr;
 };
 
 INSTANTIATE_TEST_SUITE_P(

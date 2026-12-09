@@ -419,6 +419,7 @@ class MenuControllerTest : public ViewsTestBase,
   // ViewsTestBase:
   void SetUp() override;
   void TearDown() override;
+  std::unique_ptr<TestViewsDelegate> CreateTestViewsDelegate() override;
 
   void ReleaseTouchId(int id);
 
@@ -668,12 +669,16 @@ class MenuControllerTest : public ViewsTestBase,
 #endif
 };
 
+std::unique_ptr<TestViewsDelegate>
+MenuControllerTest::CreateTestViewsDelegate() {
+  return std::make_unique<test::ReleaseRefTestViewsDelegate>();
+}
+
 void MenuControllerTest::SetUp() {
   if (testing::UnitTest::GetInstance()->current_test_info()->value_param()) {
     scoped_rtl_.emplace(GetParam());
   }
 
-  set_views_delegate(std::make_unique<test::ReleaseRefTestViewsDelegate>());
   ViewsTestBase::SetUp();
   ASSERT_TRUE(base::CurrentUIThread::IsSet());
 

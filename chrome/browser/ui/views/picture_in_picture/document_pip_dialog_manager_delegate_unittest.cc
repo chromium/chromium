@@ -81,7 +81,8 @@ class DocumentPipDialogManagerDelegateTest : public ChromeViewsTestBase {
  public:
   DocumentPipDialogManagerDelegateTest() = default;
 
-  void SetUp() override {
+  // ChromeViewsTestBase:
+  std::unique_ptr<views::TestViewsDelegate> CreateTestViewsDelegate() override {
     // Install a ViewsDelegate that gives context-less top-level widgets (like
     // the Document PiP widget, created by production code) the test root window
     // as their context. This lets the PiP widget use in-process
@@ -89,15 +90,16 @@ class DocumentPipDialogManagerDelegateTest : public ChromeViewsTestBase {
     // window-modal child dialogs in the headless unit_tests environment:
     // NativeWidgetAura::InitModalType just sets an aura property, whereas
     // DesktopWindowTreeHostLinux::InitModalType is NOTIMPLEMENTED.
-    ContextSupplyingViewsDelegate* context_delegate =
-        set_views_delegate(std::make_unique<ContextSupplyingViewsDelegate>());
+    return std::make_unique<ContextSupplyingViewsDelegate>();
+  }
 
+  void SetUp() override {
     ChromeViewsTestBase::SetUp();
 
     // GetContext() only returns a valid root window after the test helper is
-    // created by ChromeViewsTestBase::SetUp() above. The delegate is owned by
-    // the test helper and outlives this call.
-    context_delegate->set_default_context(GetContext());
+    // created by ChromeViewsTestBase::SetUp() above.
+    static_cast<ContextSupplyingViewsDelegate*>(test_views_delegate())
+        ->set_default_context(GetContext());
 
     opener_web_contents_ =
         content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);

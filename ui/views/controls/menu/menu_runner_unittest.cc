@@ -1235,7 +1235,7 @@ class MenuRunnerDestructionTest : public MenuRunnerTest {
       internal::MenuRunnerImpl* menu_runner);
 
   // ViewsTestBase:
-  void SetUp() override;
+  std::unique_ptr<TestViewsDelegate> CreateTestViewsDelegate() override;
 };
 
 base::WeakPtr<internal::MenuRunnerImpl>
@@ -1244,9 +1244,9 @@ MenuRunnerDestructionTest::MenuRunnerAsWeakPtr(
   return menu_runner->weak_factory_.GetWeakPtr();
 }
 
-void MenuRunnerDestructionTest::SetUp() {
-  set_views_delegate(std::make_unique<ReleaseRefTestViewsDelegate>());
-  MenuRunnerTest::SetUp();
+std::unique_ptr<TestViewsDelegate>
+MenuRunnerDestructionTest::CreateTestViewsDelegate() {
+  return std::make_unique<ReleaseRefTestViewsDelegate>();
 }
 
 // Tests that when ViewsDelegate is released that a nested Cancel of the

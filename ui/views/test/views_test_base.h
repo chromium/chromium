@@ -123,13 +123,9 @@ class ViewsTestBase : public PlatformTest {
     native_widget_type_ = native_widget_type;
   }
 
-  template <typename T>
-  T* set_views_delegate(std::unique_ptr<T> views_delegate) {
-    DCHECK(!setup_called_);
-    T* const ret = views_delegate.get();
-    views_delegate_for_setup_ = std::move(views_delegate);
-    return ret;
-  }
+  // Creates a custom `TestViewsDelegate` to be owned by `ViewsTestHelper`.
+  // Returning nullptr uses the `ViewsTestHelper`'s default delegate.
+  virtual std::unique_ptr<TestViewsDelegate> CreateTestViewsDelegate();
 
   // Replaces the default `ViewsTestHelper::Create()`, e.g. with one backed by
   // ash::Shell on ChromeOS. Must be called before `SetUp()`.
@@ -187,8 +183,6 @@ class ViewsTestBase : public PlatformTest {
   // There are exceptions, such as for modal dialog widgets, for which this
   // value is ignored.
   NativeWidgetType native_widget_type_ = NativeWidgetType::kDefault;
-
-  std::unique_ptr<TestViewsDelegate> views_delegate_for_setup_;
 
   // Moved into `test_helper_` by `SetUp()`. See `set_views_test_helper()`.
   std::unique_ptr<ViewsTestHelper> views_test_helper_for_setup_;
