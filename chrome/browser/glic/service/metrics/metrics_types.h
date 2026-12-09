@@ -300,6 +300,22 @@ enum class GlicDragAndDropContentType {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicDragAndDropContentType)
 
+// The UI surface and input mode a turn was submitted from.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(GlicTurnSource)
+enum class GlicTurnSource {
+  kUnknown = 0,
+  kSidePanelText = 1,
+  kSidePanelAudio = 2,
+  kFloatyText = 3,
+  kFloatyAudio = 4,
+  kTabText = 5,
+  kTabAudio = 6,
+  kMaxValue = kTabAudio,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicTurnSource)
+
 // This enumerates a set of possible lifecycle errors which are logged when the
 // sequence of received events was not expected.
 // LINT.IfChange(GlicInstanceMetricsError)

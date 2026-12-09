@@ -1653,7 +1653,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Tab Audio"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/glic_instance_metrics.cc:GlicTurnSource) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:GlicTurnSource) -->
 
 <!-- LINT.IfChange(GlicUnpinTrigger) -->
 

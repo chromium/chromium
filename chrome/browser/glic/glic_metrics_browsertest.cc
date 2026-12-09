@@ -11,6 +11,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -800,6 +802,15 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, FloatyDetachAttachDetach) {
   histogram_tester.ExpectBucketCount(
       "Glic.Instance.Floaty.OpenSource",
       mojom::InvocationSource::kDetachAttachButton, 2);
+
+  // 6. A turn submitted in the re-detached floaty is attributed to the floaty.
+  instance->instance_metrics().OnUserInputSubmitted(
+      mojom::WebClientMode::kAudio, mojom::PromptType::kAudio);
+  instance->instance_metrics().OnResponseStarted();
+  instance->instance_metrics().OnResponseStopped(
+      mojom::ResponseStopCause::kUnknown);
+  histogram_tester.ExpectUniqueSample("Glic.Turn.Source",
+                                      GlicTurnSource::kFloatyAudio, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,

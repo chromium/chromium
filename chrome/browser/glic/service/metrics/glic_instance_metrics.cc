@@ -132,21 +132,6 @@ EmbedderType GetEmbedderTypeFromShowOptions(const ShowOptions& options) {
   return EmbedderType::kUnknown;
 }
 
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// LINT.IfChange(GlicTurnSource)
-enum class GlicTurnSource {
-  kUnknown = 0,
-  kSidePanelText = 1,
-  kSidePanelAudio = 2,
-  kFloatyText = 3,
-  kFloatyAudio = 4,
-  kTabText = 5,
-  kTabAudio = 6,
-  kMaxValue = kTabAudio,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicTurnSource)
-
 void RecordSelectionOverlayMetrics(
     bool is_capture_region_enabled,
     const std::vector<raw_ptr<tabs::TabInterface>>& pinned_tabs,
@@ -929,13 +914,19 @@ void GlicInstanceMetrics::MaybeSetInitialInvocationSource(
 }
 
 void GlicInstanceMetrics::OnShowInFloaty(const ShowOptions& options) {
+  // Set before the check below, as in OnShowInSidePanel(): the floaty is the
+  // surface in use even if its previous open was never reported closed.
+  // TODO(b/594881910): Report the floaty closed when `GlicFloatingUi` is
+  // destroyed via `DeactivateCurrentEmbedder()` (e.g. when attaching to the
+  // side panel) so `floaty_open_time_` is cleared, `Floaty.OpenDuration` is
+  // recorded, and re-detaching does not log `kFloatyOpenedWhileAlreadyOpen`.
+  current_ui_mode_ = EmbedderType::kFloaty;
   if (!floaty_open_time_.is_null()) {
     metric_reporter_.RecordEnumeration(
         "Instance.Metrics.Error",
         GlicInstanceMetricsError::kFloatyOpenedWhileAlreadyOpen);
     return;
   }
-  current_ui_mode_ = EmbedderType::kFloaty;
   floaty_open_time_ = base::TimeTicks::Now();
   base::RecordAction(base::UserMetricsAction("Glic.Instance.Show.Floaty"));
   LogEvent(GlicInstanceEvent::kFloatyShown);

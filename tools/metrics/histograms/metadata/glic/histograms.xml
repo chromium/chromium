@@ -4475,8 +4475,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>perrier@google.com</owner>
   <summary>
     Records the source of the turn, including the UI mode (Side Panel or Floaty)
-    and the input mode (Text or Audio). Recorded at the end of each turn. Scope:
-    {GlicProvider}.
+    and the input mode (Text or Audio). Recorded at the end of each turn. Before
+    M161 a turn in a floating panel that had been attached to the side panel and
+    detached again was recorded as Side Panel. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

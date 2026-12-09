@@ -1213,6 +1213,22 @@ TEST_F(GlicInstanceMetricsTest, TurnUkm) {
       static_cast<int64_t>(mojom::WebClientMode::kText));
 }
 
+// Moving a floaty to the side panel does not report the floaty as closed, so
+// the next show in the floaty finds it still marked open. The turn must still
+// be attributed to the floaty.
+TEST_F(GlicInstanceMetricsTest, TurnSource_FloatyShownAgainAfterSidePanel) {
+  metrics_.OnShowInFloaty(ShowOptions{FloatingShowOptions{}});
+  metrics_.OnShowInSidePanel(&mock_tab_);
+  metrics_.OnShowInFloaty(ShowOptions{FloatingShowOptions{}});
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kAudio,
+                                mojom::PromptType::kAudio);
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source",
+                                       GlicTurnSource::kFloatyAudio, 1);
+}
+
 TEST_F(GlicInstanceMetricsTest, RecordSkillsWebClientEvent_RoutesOpenedMenu) {
   metrics_.RecordSkillsWebClientEvent(mojom::SkillsWebClientEvent::kOpenedMenu);
 
