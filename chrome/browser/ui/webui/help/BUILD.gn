@@ -68,13 +68,11 @@ source_set("help") {
       ]
     } else {
       sources = [ "version_updater_basic.cc" ]
-      deps += [ "//chrome/browser:browser_process" ]
     }
   }
 
   if (is_linux) {
     sources = [ "version_updater_basic.cc" ]
-    deps += [ "//chrome/browser:browser_process" ]
   }
 }
 
@@ -86,23 +84,6 @@ if (!is_android) {
       "test_version_updater.h",
     ]
     deps = [ ":help" ]
-  }
-
-  if (is_linux || (is_win && !is_chrome_branded)) {
-    source_set("unit_tests") {
-      testonly = true
-      sources = [ "version_updater_basic_unittest.cc" ]
-      deps = [
-        ":help",
-        "//base/test:test_support",
-        "//chrome/browser:browser_process",
-        "//chrome/browser/upgrade_detector",
-        "//components/version_info",
-        "//content/test:test_support",
-        "//testing/gmock",
-        "//testing/gtest",
-      ]
-    }
   }
 
   if (is_chromeos) {
