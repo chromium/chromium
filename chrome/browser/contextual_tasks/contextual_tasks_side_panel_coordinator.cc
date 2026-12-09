@@ -234,12 +234,13 @@ std::unique_ptr<content::WebContents> CreateWebContents(
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-  // Register the task `WebContents` with the side panel's single location bar.
+  // Register the task `WebContents` with the side panel's single location bar
+  // and keep it inactive until displayed in an open panel.
   if (auto* controller = contextual_tasks::ContextualTasksPanelController::From(
           browser_window);
       controller && controller->permission_controller()) {
     controller->permission_controller()->RegisterWebContents(
-        web_contents.get());
+        web_contents.get(), /*start_inactive=*/true);
   }
 
   return web_contents;
@@ -2266,14 +2267,14 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
     // to have the correct web contents, as `SetWebContents()`
     // synchronously marks `web_contents` visible and may trigger
     // `PermissionRequestManager` to query `location_bar_->GetWebContents()`.
+    const bool is_active = IsPanelOpenForContextualTask() && ShouldBeOpen();
     if (permission_controller_) {
       permission_controller_->Update(web_contents);
       // Require both host-open and per-tab `ShouldBeOpen()` so switching to a
       // closed preserved tab does not transiently activate its `WebContents`
       // before `Hide()` runs.
-      permission_controller_->SetActiveWebContents(
-          IsPanelOpenForContextualTask() && ShouldBeOpen() ? web_contents
-                                                           : nullptr);
+      permission_controller_->SetActiveWebContents(is_active ? web_contents
+                                                             : nullptr);
     }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
     if (extensions_container_) {
@@ -2285,6 +2286,12 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
       next_cache_item->last_active_time_ticks = base::TimeTicks::Now();
     }
     contextual_tasks_panel_host_->SetWebContents(web_contents);
+    // Re-apply inactive state after `SetWebContents()` because attaching a
+    // `WebContents` to Android `ThinWebView` invokes `AttachTabHelpers()` and
+    // re-enables permission requests.
+    if (permission_controller_ && web_contents && !is_active) {
+      permission_controller_->DeactivateWebContents(web_contents);
+    }
     if (prev_web_contents) {
       MaybeRemoveImplicitTabContext(prev_web_contents);
     }

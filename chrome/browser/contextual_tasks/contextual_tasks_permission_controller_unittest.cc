@@ -6,6 +6,7 @@
 
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -48,6 +49,7 @@
 #include "components/permissions/permission_util.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
+#include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/browser_thread.h"
@@ -1360,7 +1362,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
 }
 
 TEST_F(ContextualTasksPermissionControllerTest,
-       DeactivatingStopsMediaSpeechAndIsIdempotent) {
+       DeactivatingStopsMediaSpeechSuppressesNewPromptsAndIsIdempotent) {
   class RecordingSpeechRecognitionManager
       : public content::FakeSpeechRecognitionManager {
    public:
@@ -1398,7 +1400,23 @@ TEST_F(ContextualTasksPermissionControllerTest,
                                          guest_anchor,
                                          /*is_full_page=*/false);
 
+  permissions::PermissionRequestManager::CreateForWebContents(web_contents());
+  auto* prm =
+      permissions::PermissionRequestManager::FromWebContents(web_contents());
+  permissions::MockPermissionPromptFactory prompt_factory(prm);
+  prm->DocumentOnLoadCompletedInPrimaryMainFrame();
+
   controller()->SetActiveWebContents(web_contents());
+
+  // Add an in-progress permission prompt before deactivating.
+  permissions::MockPermissionRequest::MockPermissionRequestState existing_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      existing_state.GetWeakPtr()));
+  prompt_factory.WaitForPermissionBubble();
+  ASSERT_TRUE(prm->IsRequestInProgress());
 
   // Register active microphone and display capture streams.
   scoped_refptr<MediaStreamCaptureIndicator> indicator =
@@ -1464,6 +1482,159 @@ TEST_F(ContextualTasksPermissionControllerTest,
   idempotent_run_loop.Run();
   EXPECT_EQ(speech_manager.aborted_frames().size(),
             abort_count_after_first_close);
+
+  // The already-pending prompt is preserved, while new requests are cancelled.
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  EXPECT_FALSE(existing_state.cancelled);
+
+  permissions::MockPermissionRequest::MockPermissionRequestState blocked_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kGeolocation,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      blocked_state.GetWeakPtr()));
+  EXPECT_TRUE(blocked_state.cancelled);
+
+  // Re-activating lifts prompt suppression and allows new prompts again.
+  prm->Ignore(/*prompt_options=*/std::monostate());
+  EXPECT_FALSE(prm->IsRequestInProgress());
+
+  controller()->SetActiveWebContents(web_contents());
+
+  permissions::MockPermissionRequest::MockPermissionRequestState resumed_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kCameraStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      resumed_state.GetWeakPtr()));
+  EXPECT_FALSE(resumed_state.cancelled);
+  prompt_factory.WaitForPermissionBubble();
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  prm->Ignore(/*prompt_options=*/std::monostate());
+  EXPECT_FALSE(prm->IsRequestInProgress());
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       RegisterStartInactiveSuppressesPromptsUntilActivated) {
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  permissions::PermissionRequestManager::CreateForWebContents(web_contents());
+  auto* prm =
+      permissions::PermissionRequestManager::FromWebContents(web_contents());
+  permissions::MockPermissionPromptFactory prompt_factory(prm);
+  prm->DocumentOnLoadCompletedInPrimaryMainFrame();
+
+  controller()->RegisterWebContents(web_contents(), /*start_inactive=*/true);
+
+  permissions::MockPermissionRequest::MockPermissionRequestState inactive_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      inactive_state.GetWeakPtr()));
+  EXPECT_TRUE(inactive_state.cancelled);
+
+  controller()->SetActiveWebContents(web_contents());
+
+  permissions::MockPermissionRequest::MockPermissionRequestState request_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      request_state.GetWeakPtr()));
+  EXPECT_FALSE(request_state.cancelled);
+  prompt_factory.WaitForPermissionBubble();
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  prm->Ignore(/*prompt_options=*/std::monostate());
+
+  // Re-registering an already-active `WebContents` with `start_inactive = true`
+  // clears `active_web_contents_` so a subsequent `SetActiveWebContents()`
+  // re-enables prompts.
+  controller()->RegisterWebContents(web_contents(), /*start_inactive=*/true);
+  permissions::MockPermissionRequest::MockPermissionRequestState
+      reregistered_inactive_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      reregistered_inactive_state.GetWeakPtr()));
+  EXPECT_TRUE(reregistered_inactive_state.cancelled);
+
+  controller()->SetActiveWebContents(web_contents());
+  permissions::MockPermissionRequest::MockPermissionRequestState
+      reactivated_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      reactivated_state.GetWeakPtr()));
+  EXPECT_FALSE(reactivated_state.cancelled);
+  prompt_factory.WaitForPermissionBubble();
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  prm->Ignore(/*prompt_options=*/std::monostate());
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       UnregisterRestoresPermissionPromptSupportForInactiveWebContents) {
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  permissions::PermissionRequestManager::CreateForWebContents(web_contents());
+  auto* prm =
+      permissions::PermissionRequestManager::FromWebContents(web_contents());
+  permissions::MockPermissionPromptFactory prompt_factory(prm);
+  prm->DocumentOnLoadCompletedInPrimaryMainFrame();
+
+  // Detaching an inactive `WebContents` restores permission prompt support for
+  // subsequent tab requests.
+  controller()->RegisterWebContents(web_contents(), /*start_inactive=*/true);
+  permissions::MockPermissionRequest::MockPermissionRequestState inactive_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      inactive_state.GetWeakPtr()));
+  EXPECT_TRUE(inactive_state.cancelled);
+
+  controller()->UnregisterWebContents(web_contents());
+  permissions::MockPermissionRequest::MockPermissionRequestState detached_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      detached_state.GetWeakPtr()));
+  EXPECT_FALSE(detached_state.cancelled);
+  prompt_factory.WaitForPermissionBubble();
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  prm->Ignore(/*prompt_options=*/std::monostate());
+
+  // Detaching a previously deactivated `WebContents` also restores prompt
+  // support.
+  controller()->RegisterWebContents(web_contents(), /*start_inactive=*/false);
+  controller()->SetActiveWebContents(web_contents());
+  controller()->DeactivateWebContents(web_contents());
+  permissions::MockPermissionRequest::MockPermissionRequestState
+      deactivated_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kCameraStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      deactivated_state.GetWeakPtr()));
+  EXPECT_TRUE(deactivated_state.cancelled);
+
+  controller()->UnregisterWebContents(web_contents());
+  permissions::MockPermissionRequest::MockPermissionRequestState
+      re_detached_state;
+  prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kCameraStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      re_detached_state.GetWeakPtr()));
+  EXPECT_FALSE(re_detached_state.cancelled);
+  prompt_factory.WaitForPermissionBubble();
+  EXPECT_TRUE(prm->IsRequestInProgress());
+  prm->Ignore(/*prompt_options=*/std::monostate());
 }
 
 TEST_F(ContextualTasksPermissionControllerTest,

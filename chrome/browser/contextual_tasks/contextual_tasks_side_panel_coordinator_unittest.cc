@@ -4402,6 +4402,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   mock_panel_host_->SetWebContents(panel_contents);
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       panel_contents, GURL(permissions::MockPermissionRequest::kDefaultOrigin)
@@ -4462,6 +4465,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   mock_panel_host_->SetWebContents(panel_contents);
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       panel_contents, GURL(permissions::MockPermissionRequest::kDefaultOrigin)
@@ -4536,6 +4542,9 @@ TEST_F(
   mock_panel_host_->SetWebContents(panel_contents);
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       panel_contents, GURL(permissions::MockPermissionRequest::kDefaultOrigin)
@@ -4608,6 +4617,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   mock_panel_host_->SetWebContents(panel_contents);
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       panel_contents, GURL(permissions::MockPermissionRequest::kDefaultOrigin)
@@ -4673,6 +4685,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   mock_panel_host_->SetWebContents(panel_contents);
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
   // Navigate to zero-state (`HasResults()` is false) so the task is not
   // preserved on close.
@@ -7071,6 +7086,9 @@ TEST_F(
       .WillByDefault(Return(true));
   mock_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
   EXPECT_EQ(panel_contents->GetVisibility(), content::Visibility::VISIBLE);
 
   ContextualTasksPermissionController* permission_controller =
@@ -7116,9 +7134,9 @@ TEST_F(
   ASSERT_NE(rebuilt_contents, panel_contents);
   EXPECT_EQ(rebuilt_contents->GetVisibility(), content::Visibility::HIDDEN);
 
-  // A gesture-less permission request on the unattached background-rebuilt
-  // `WebContents` must stay queued/unshown (`tab_is_active_ == false`) and
-  // cannot hijack the active task's `ChipController`.
+  // A permission request on the unattached background-rebuilt `WebContents` is
+  // cancelled immediately while hidden and cannot hijack the active task's
+  // `ChipController`.
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       rebuilt_contents,
       GURL(permissions::MockPermissionRequest::kDefaultOrigin));
@@ -7126,26 +7144,41 @@ TEST_F(
       permissions::PermissionRequestManager::FromWebContents(rebuilt_contents);
   ASSERT_NE(rebuilt_prm, nullptr);
   rebuilt_prm->DocumentOnLoadCompletedInPrimaryMainFrame();
+  permissions::MockPermissionRequest::MockPermissionRequestState rebuilt_state;
   rebuilt_prm->AddRequest(
       rebuilt_contents->GetPrimaryMainFrame(),
       std::make_unique<permissions::MockPermissionRequest>(
           permissions::RequestType::kGeolocation,
-          permissions::PermissionRequestGestureType::NO_GESTURE));
+          permissions::PermissionRequestGestureType::NO_GESTURE,
+          rebuilt_state.GetWeakPtr()));
   base::RunLoop().RunUntilIdle();
 
+  EXPECT_TRUE(rebuilt_state.cancelled);
   EXPECT_EQ(rebuilt_prm->GetCurrentPrompt(), nullptr);
   EXPECT_NE(active_prm->GetCurrentPrompt(), nullptr);
   EXPECT_TRUE(request_chip->GetVisible());
   EXPECT_EQ(chip_controller->active_permission_request_manager(), active_prm);
   EXPECT_EQ(request_chip->state_token(), active_chip_token);
 
-  // Switching back to `tab_a` attaches and shows `rebuilt_contents`, allowing
-  // its queued request to display in the location bar.
+  // Switching back to `tab_a` attaches and activates `rebuilt_contents`,
+  // allowing new permission requests to display in the location bar.
   SetActiveTab(tab_a);
   coordinator_->OnActiveTabChanged(*tab_list_, tab_a);
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(rebuilt_contents->GetVisibility(), content::Visibility::VISIBLE);
+  permissions::MockPermissionRequest::MockPermissionRequestState
+      resumed_rebuilt_state;
+  rebuilt_prm->AddRequest(
+      rebuilt_contents->GetPrimaryMainFrame(),
+      std::make_unique<permissions::MockPermissionRequest>(
+          permissions::RequestType::kGeolocation,
+          permissions::PermissionRequestGestureType::GESTURE,
+          resumed_rebuilt_state.GetWeakPtr()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return rebuilt_prm->GetCurrentPrompt() != nullptr; }));
+
+  EXPECT_FALSE(resumed_rebuilt_state.cancelled);
   EXPECT_NE(rebuilt_prm->GetCurrentPrompt(), nullptr);
   EXPECT_EQ(chip_controller->active_permission_request_manager(), rebuilt_prm);
 
@@ -7292,6 +7325,76 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
   coordinator_->TransferWebContentsFromTab(task3.GetTaskId(),
                                            std::move(transferred));
   EXPECT_TRUE(audio_stopped);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
+       ReappliesInactivePromptSuppressionAfterHostSetWebContents) {
+  display::test::TestScreen test_screen(
+      /*create_display=*/true, /*register_screen=*/!display::Screen::Get());
+
+  class ThinWebViewSimulatingPanelHost
+      : public NiceMock<MockContextualTasksPanelHost> {
+   public:
+    void SetWebContents(content::WebContents* web_contents) override {
+      MockContextualTasksPanelHost::SetWebContents(web_contents);
+      if (web_contents) {
+        if (auto* prm = permissions::PermissionRequestManager::FromWebContents(
+                web_contents)) {
+          prm->set_web_contents_supports_permission_requests(true);
+        }
+      }
+    }
+  };
+
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  auto custom_host = std::make_unique<ThinWebViewSimulatingPanelHost>();
+  ON_CALL(*custom_host, IsPanelInitialized()).WillByDefault(Return(true));
+  ON_CALL(*custom_host, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+  mock_panel_host_ = custom_host.get();
+
+  coordinator_ = std::make_unique<ContextualTasksSidePanelCoordinator>(
+      browser_window_.get(), std::move(custom_host),
+      &mock_active_task_context_provider_, nullptr);
+
+  tabs::TabInterface* tab1 = CreateMockTab();
+  const SessionID tab1_id =
+      sessions::SessionTabHelper::IdForTab(tab1->GetContents());
+  ContextualTask task1(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_id))
+      .WillByDefault(Return(task1));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task1.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab1_id}));
+
+  CreateCachedWebContentsForTesting(task1.GetTaskId(), /*is_open=*/false);
+  content::WebContents* panel_wc =
+      GetWebContentsForTaskForTesting(task1.GetTaskId());
+  ASSERT_NE(panel_wc, nullptr);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      panel_wc, GURL(permissions::MockPermissionRequest::kDefaultOrigin));
+  permissions::PermissionRequestManager* prm =
+      permissions::PermissionRequestManager::FromWebContents(panel_wc);
+  ASSERT_NE(prm, nullptr);
+  prm->DocumentOnLoadCompletedInPrimaryMainFrame();
+
+  // Switching to `tab1` while the panel is closed runs `SetWebContents()`,
+  // which simulates Android `ThinWebView` re-enabling permission requests;
+  // `UpdateWebContentsForActiveTab()` must re-apply inactive suppression.
+  SetActiveTab(tab1);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+  ASSERT_EQ(mock_panel_host_->GetWebContents(), panel_wc);
+
+  permissions::MockPermissionRequest::MockPermissionRequestState request_state;
+  prm->AddRequest(panel_wc->GetPrimaryMainFrame(),
+                  std::make_unique<permissions::MockPermissionRequest>(
+                      permissions::RequestType::kMicStream,
+                      permissions::PermissionRequestGestureType::GESTURE,
+                      request_state.GetWeakPtr()));
+  EXPECT_TRUE(request_state.cancelled);
+  EXPECT_EQ(prm->GetCurrentPrompt(), nullptr);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
