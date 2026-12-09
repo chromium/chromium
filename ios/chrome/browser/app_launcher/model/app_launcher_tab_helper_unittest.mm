@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/command_line.h"
 #import "base/files/scoped_temp_dir.h"
@@ -51,6 +52,9 @@ class FakeAppLauncherTabHelperDelegate : public AppLauncherTabHelperDelegate {
   GURL GetLastLaunchedAppUrl() { return last_launched_app_url_; }
   size_t GetAppLaunchCount() { return app_launch_count_; }
   size_t GetAlertShownCount() { return alert_shown_count_; }
+  std::optional<AppLauncherAlertCause> GetLastAlertCause() const {
+    return last_alert_cause_;
+  }
   void SetShouldAcceptPrompt(bool should_accept_prompt) {
     should_accept_prompt_ = should_accept_prompt;
   }
@@ -106,6 +110,7 @@ class FakeAppLauncherTabHelperDelegate : public AppLauncherTabHelperDelegate {
                           AppLauncherAlertCause cause,
                           base::OnceCallback<void(bool)> completion) override {
     ++alert_shown_count_;
+    last_alert_cause_ = cause;
     std::move(completion).Run(should_accept_prompt_);
   }
 
@@ -116,6 +121,8 @@ class FakeAppLauncherTabHelperDelegate : public AppLauncherTabHelperDelegate {
   size_t app_launch_count_ = 0;
   // Number of times the repeated launches alert has been shown.
   size_t alert_shown_count_ = 0;
+  // Cause of the most recently shown app launch alert.
+  std::optional<AppLauncherAlertCause> last_alert_cause_;
   // Simulates the user tapping the accept button when prompted via
   // `-appLauncherTabHelper:showAlertOfRepeatedLaunchesWithCompletionHandler`.
   bool should_accept_prompt_ = false;
@@ -698,6 +705,93 @@ TEST_F(AppLauncherTabHelperTest, iTunesURL) {
                                       /*user_tapped_recently=*/true));
   EXPECT_EQ(1U, delegate_.GetAlertShownCount());
   EXPECT_EQ(1U, delegate_.GetAppLaunchCount());
+}
+
+// Tests that all Shortcuts app URL schemes require a confirmation prompt even
+// on user-initiated link taps.
+TEST_F(AppLauncherTabHelperTest, ShortcutsURLSchemesPrompt) {
+  NSArray<NSString*>* shortcuts_urls = @[
+    @"shortcuts://x-callback-url/run-shortcut?name=test",
+    @"shortcuts-production://x-callback-url/run-shortcut?name=test",
+    @"SHORTCUTS-PRODUCTION://x-callback-url/run-shortcut?name=test",
+    @"shortcuts-staging://1234",
+    @"workflow://1234",
+    @"workflow-production://1234",
+    @"workflow000000://1234",
+    @"workflow1B9AF7://1234",
+    @"workflow7B72E9://1234",
+    @"workflow49E845://1234",
+    @"workflow55DAE1://1234",
+    @"workflow3871DE://1234",
+    @"workflow19BD03://1234",
+    @"workflowA9A9A9://1234",
+    @"workflowDB49D8://1234",
+    @"workflowED4694://1234",
+    @"workflowFD6631://1234",
+    @"workflowFE9949://1234",
+    @"workflowFEC418://1234",
+    @"workflowFF4351://1234",
+    @"workflowFFD426://1234",
+  ];
+
+  // When the user rejects the prompt, the Shortcuts app is not launched.
+  delegate_.SetShouldAcceptPrompt(false);
+  size_t expected_alert_count = 0U;
+  for (NSString* url_string in shortcuts_urls) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(url_string));
+    EXPECT_FALSE(TestShouldAllowRequest(url_string,
+                                        /*target_frame_is_main=*/true,
+                                        /*target_frame_is_cross_origin=*/false,
+                                        /*target_window_is_cross_origin=*/false,
+                                        /*is_user_initiated=*/true,
+                                        /*user_tapped_recently=*/true));
+    ++expected_alert_count;
+    EXPECT_EQ(expected_alert_count, delegate_.GetAlertShownCount());
+    EXPECT_EQ(AppLauncherAlertCause::kShortcutsURL,
+              delegate_.GetLastAlertCause());
+    EXPECT_EQ(0U, delegate_.GetAppLaunchCount());
+  }
+
+  // When the user accepts the prompt, the app is launched after prompting.
+  delegate_.SetShouldAcceptPrompt(true);
+  EXPECT_FALSE(TestShouldAllowRequest(
+      @"shortcuts-production://x-callback-url/run-shortcut?name=test",
+      /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true,
+      /*user_tapped_recently=*/true));
+  EXPECT_EQ(expected_alert_count + 1U, delegate_.GetAlertShownCount());
+  EXPECT_EQ(AppLauncherAlertCause::kShortcutsURL,
+            delegate_.GetLastAlertCause());
+  EXPECT_EQ(1U, delegate_.GetAppLaunchCount());
+}
+
+// Tests that unrelated schemes with similar prefixes do not trigger the
+// Shortcuts confirmation prompt.
+TEST_F(AppLauncherTabHelperTest, NonShortcutsSimilarSchemesDoNotPrompt) {
+  NSArray<NSString*>* non_shortcuts_urls = @[
+    @"workflowy://1234",
+    @"myshortcuts://1234",
+    @"shortcuts123://1234",
+    @"workflow12345://1234",
+    @"workflow1234567://1234",
+    @"workflowzzzzzz://1234",
+  ];
+
+  size_t expected_launch_count = 0U;
+  for (NSString* url_string in non_shortcuts_urls) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(url_string));
+    EXPECT_FALSE(TestShouldAllowRequest(url_string,
+                                        /*target_frame_is_main=*/true,
+                                        /*target_frame_is_cross_origin=*/false,
+                                        /*target_window_is_cross_origin=*/false,
+                                        /*is_user_initiated=*/true,
+                                        /*user_tapped_recently=*/true));
+    ++expected_launch_count;
+    EXPECT_EQ(0U, delegate_.GetAlertShownCount());
+    EXPECT_EQ(expected_launch_count, delegate_.GetAppLaunchCount());
+  }
 }
 
 // Tests that ShouldAllowRequest only launches apps for App Urls in main frame,

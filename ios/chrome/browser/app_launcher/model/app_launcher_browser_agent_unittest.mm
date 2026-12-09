@@ -161,6 +161,46 @@ class AppLauncherBrowserAgentTest : public PlatformTest {
     return config && config->cause() == cause;
   }
 
+  // Requests an app launch for a Shortcuts `url` with
+  // `ExternalAppLaunchPolicyAllow` and verifies that the Shortcuts confirmation
+  // dialog is shown, the URL opens once allowed, and the ShortcutsURL histogram
+  // records a single `true` sample.
+  void VerifyShortcutsURLRequestShowsAlert(const GURL& url) {
+    const base::HistogramTester histogram_tester;
+    const GURL source_page_url("http://www.chromium.test");
+    web::WebState* web_state =
+        AddWebState(/*opener=*/nullptr, /*nav_item_count=*/1);
+
+    abuse_detectors_[web_state].policy = ExternalAppLaunchPolicyAllow;
+    AppLauncherTabHelper::FromWebState(web_state)->RequestToLaunchApp(
+        url, source_page_url, /*link_transition=*/true,
+        /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+
+    ASSERT_TRUE(IsShowingDialog(
+        web_state, app_launcher_overlays::AppLaunchConfirmationRequestCause::
+                       kShortcutsURL));
+
+    // Add a response allowing the navigation.
+    OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+        web_state, OverlayModality::kWebContentArea);
+    queue->front_request()->GetCallbackManager()->SetCompletionResponse(
+        OverlayResponse::CreateWithInfo<AllowAppLaunchResponse>());
+
+    // Cancel requests in the queue so that the completion callback is executed,
+    // expecting that the application will open the URL.
+    OCMExpect([application_ openURL:net::NSURLWithGURL(url)
+                            options:@{}
+                  completionHandler:[OCMArg isNotNil]]);
+    queue->CancelAllRequests();
+
+    histogram_tester.ExpectUniqueSample(
+        "Tab.ExternalApplicationOpened.ShortcutsURL",
+        /*sample=*/true, /*expected_bucket_count=*/1);
+
+    // Verify that the application attempts to open the URL.
+    [application_ verify];
+  }
+
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   SceneState* scene_state_;
@@ -430,75 +470,25 @@ TEST_F(AppLauncherBrowserAgentTest, NoUserInteractionRequestShowsAlert) {
 
 // Tests that the browser agent shows an alert when opening a shortcuts URL.
 TEST_F(AppLauncherBrowserAgentTest, ShortcutsURLRequestShowsAlert) {
-  const base::HistogramTester histogram_tester;
-  const GURL kShortcutsUrl("shortcuts://1234");
-  const GURL kSourcePageUrl("http://www.chromium.test");
-  web::WebState* web_state =
-      AddWebState(/*opener=*/nullptr, /*nav_item_count=*/1);
+  VerifyShortcutsURLRequestShowsAlert(GURL("shortcuts://1234"));
+}
 
-  // Request an app launch for kShortcutsUrl while the abuse detector returns
-  // ExternalAppLaunchPolicyPrompt.
-  abuse_detectors_[web_state].policy = ExternalAppLaunchPolicyPrompt;
-  AppLauncherTabHelper::FromWebState(web_state)->RequestToLaunchApp(
-      kShortcutsUrl, kSourcePageUrl, /*link_transition=*/true,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
-
-  // Add a response allowing the navigation.
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state, OverlayModality::kWebContentArea);
-  queue->front_request()->GetCallbackManager()->SetCompletionResponse(
-      OverlayResponse::CreateWithInfo<AllowAppLaunchResponse>());
-
-  // Cancel requests in the queue so that the completion callback is executed,
-  // expecting that the application will open the URL.
-  OCMExpect([application_ openURL:net::NSURLWithGURL(kShortcutsUrl)
-                          options:@{}
-                completionHandler:[OCMArg isNotNil]]);
-  queue->CancelAllRequests();
-
-  histogram_tester.ExpectBucketCount(
-      "Tab.ExternalApplicationOpened.ShortcutsURL",
-      /*true*/ 1, 1);
-
-  // Verify that the application attempts to open the URL.
-  [application_ verify];
+// Tests that the browser agent shows an alert when opening a
+// shortcuts-production URL.
+TEST_F(AppLauncherBrowserAgentTest, ShortcutsProductionURLRequestShowsAlert) {
+  VerifyShortcutsURLRequestShowsAlert(GURL("shortcuts-production://1234"));
 }
 
 // Tests that the browser agent shows an alert when opening a workflow
-// (Shortcuts appplication) URL.
+// (Shortcuts application) URL.
 TEST_F(AppLauncherBrowserAgentTest, WorkflowURLRequestShowsAlert) {
-  const base::HistogramTester histogram_tester;
-  const GURL kWorkflowUrl("workflow://1234");
-  const GURL kSourcePageUrl("http://www.chromium.test");
-  web::WebState* web_state =
-      AddWebState(/*opener=*/nullptr, /*nav_item_count=*/1);
+  VerifyShortcutsURLRequestShowsAlert(GURL("workflow://1234"));
+}
 
-  // Request an app launch for kShortcutsUrl while the abuse detector returns
-  // ExternalAppLaunchPolicyPrompt.
-  abuse_detectors_[web_state].policy = ExternalAppLaunchPolicyPrompt;
-  AppLauncherTabHelper::FromWebState(web_state)->RequestToLaunchApp(
-      kWorkflowUrl, kSourcePageUrl, /*link_transition=*/true,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
-
-  // Add a response allowing the navigation.
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state, OverlayModality::kWebContentArea);
-  queue->front_request()->GetCallbackManager()->SetCompletionResponse(
-      OverlayResponse::CreateWithInfo<AllowAppLaunchResponse>());
-
-  // Cancel requests in the queue so that the completion callback is executed,
-  // expecting that the application will open the URL.
-  OCMExpect([application_ openURL:net::NSURLWithGURL(kWorkflowUrl)
-                          options:@{}
-                completionHandler:[OCMArg isNotNil]]);
-  queue->CancelAllRequests();
-
-  histogram_tester.ExpectBucketCount(
-      "Tab.ExternalApplicationOpened.ShortcutsURL",
-      /*true*/ 1, 1);
-
-  // Verify that the application attempts to open the URL.
-  [application_ verify];
+// Tests that the browser agent shows an alert when opening a legacy workflow
+// hex-color (Shortcuts application) URL.
+TEST_F(AppLauncherBrowserAgentTest, WorkflowHexURLRequestShowsAlert) {
+  VerifyShortcutsURLRequestShowsAlert(GURL("workflow1B9AF7://1234"));
 }
 
 // Tests that completion is called on scene state activation
