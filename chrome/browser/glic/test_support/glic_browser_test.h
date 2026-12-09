@@ -949,7 +949,7 @@ class GlicBrowserTestMixin : public T {
     content::WebContents* contents = tab->GetContents();
     std::string link_id = "simulator-link";
     std::string script = base::StringPrintf(
-        R"(
+        R"js(
           (() => {
             const meta = document.createElement('meta');
             meta.name = 'viewport';
@@ -968,7 +968,7 @@ class GlicBrowserTestMixin : public T {
             a.style.zIndex = '9999';
             document.body.appendChild(a);
           })();
-        )",
+        )js",
         link_id.c_str());
 
     content::RenderFrameSubmissionObserver frame_observer(contents);

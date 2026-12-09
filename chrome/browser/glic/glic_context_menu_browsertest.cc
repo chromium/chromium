@@ -1395,7 +1395,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   content::RenderFrameHost* overlay_frame = controller->GetOverlayMainFrame();
   ASSERT_TRUE(overlay_frame);
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(overlay_frame, R"(
+    return content::EvalJs(overlay_frame, R"js(
       (() => {
         const app = document.querySelector('selection-overlay-app');
         const overlay =
@@ -1403,7 +1403,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
         return !!app?.getScreenshotForTesting() && !!overlay &&
                !overlay.hideHandles && !overlay.skipIntroAnimation;
       })();
-    )")
+    )js")
         .ExtractBool();
   }));
 }
@@ -1456,7 +1456,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   content::RenderFrameHost* overlay_frame = controller->GetOverlayMainFrame();
   ASSERT_TRUE(overlay_frame);
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(overlay_frame, R"(
+    return content::EvalJs(overlay_frame, R"js(
       (() => {
         const app = document.querySelector('selection-overlay-app');
         const overlay =
@@ -1464,7 +1464,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
         return !!app?.getScreenshotForTesting() && !!overlay &&
                overlay.hideHandles && overlay.skipIntroAnimation;
       })();
-    )")
+    )js")
         .ExtractBool();
   }));
 }
@@ -1478,7 +1478,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
       SelectionOverlayController::FromTabWebContents(web_contents);
   ASSERT_TRUE(controller);
 
-  ASSERT_TRUE(content::EvalJs(web_contents, R"(
+  ASSERT_TRUE(content::EvalJs(web_contents, R"js(
     new Promise((resolve) => {
       const img = document.createElement('img');
       img.style.cssText =
@@ -1487,7 +1487,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
       img.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
       document.body.appendChild(img);
     })
-  )")
+  )js")
                   .ExtractBool());
   content::WaitForCopyableViewInWebContents(web_contents);
 
@@ -1507,7 +1507,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(overlay_frame,
                            content::JsReplace(
-                               R"(
+                               R"js(
       (() => {
         const app = document.querySelector('selection-overlay-app');
         const overlay =
@@ -1526,7 +1526,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
                Math.abs(sel.width - expectedWidth) < 0.01 &&
                Math.abs(sel.height - expectedHeight) < 0.01;
       })();
-    )",
+    )js",
                                view_bounds.width(), view_bounds.height()))
         .ExtractBool();
   }));
@@ -1629,13 +1629,13 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   // WebContents, while GlicSelectionObserver ignores automatic editable
   // selections until the user explicitly invokes the context menu.
   web_contents->Focus();
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     const input = document.createElement('input');
     input.value = 'pressure';
     document.body.appendChild(input);
     input.focus();
     input.select();
-  )"));
+  )js"));
   content::WaitForCopyableViewInWebContents(web_contents);
   ASSERT_TRUE(base::test::RunUntil([web_contents]() {
     std::optional<gfx::Rect> bounds = web_contents->GetTextSelectionBounds(
@@ -1788,7 +1788,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
       SelectionOverlayController::FromTabWebContents(web_contents);
   ASSERT_TRUE(controller);
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     const a = document.createElement('a');
     a.href = 'https://example.com';
     a.style.cssText =
@@ -1796,7 +1796,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
     a.innerHTML =
         '<svg width="100" height="80"><rect width="100" height="80" fill="blue"/></svg>';
     document.body.appendChild(a);
-  )"));
+  )js"));
   content::WaitForCopyableViewInWebContents(web_contents);
 
   ContextMenuNotificationObserver menu_observer(
@@ -1815,7 +1815,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(overlay_frame,
                            content::JsReplace(
-                               R"(
+                               R"js(
       (() => {
         const app = document.querySelector('selection-overlay-app');
         const overlay =
@@ -1834,7 +1834,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
                Math.abs(sel.width - expectedWidth) < 0.01 &&
                Math.abs(sel.height - expectedHeight) < 0.01;
       })();
-    )",
+    )js",
                                view_bounds.width(), view_bounds.height()))
         .ExtractBool();
   }));
@@ -1849,13 +1849,13 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
       SelectionOverlayController::FromTabWebContents(web_contents);
   ASSERT_TRUE(controller);
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     const input = document.createElement('input');
     input.type = 'text';
     input.style.cssText =
         'position: fixed; left: 20px; top: 30px; width: 100px; height: 40px; box-sizing: border-box;';
     document.body.appendChild(input);
-  )"));
+  )js"));
   content::WaitForCopyableViewInWebContents(web_contents);
 
   ContextMenuNotificationObserver menu_observer(
@@ -1874,7 +1874,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(overlay_frame,
                            content::JsReplace(
-                               R"(
+                               R"js(
       (() => {
         const app = document.querySelector('selection-overlay-app');
         const overlay =
@@ -1893,7 +1893,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
                Math.abs(sel.width - expectedWidth) < 0.01 &&
                Math.abs(sel.height - expectedHeight) < 0.01;
       })();
-    )",
+    )js",
                                view_bounds.width(), view_bounds.height()))
         .ExtractBool();
   }));

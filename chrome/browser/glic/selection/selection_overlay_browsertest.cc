@@ -675,12 +675,12 @@ class SelectionOverlayEligibilityBrowserTest
       const GURL& url,
       optimization_guide::PageContextEligibilityStatus expected) {
     tabs::TabInterface* tab = CreateAndActivateTab(url);
-    CHECK(content::ExecJs(
-        tab->GetContents(),
-        content::JsReplace("const f = document.createElement('iframe');"
-                           "f.src = $1;"
-                           "document.body.appendChild(f);",
-                           url)));
+    CHECK(content::ExecJs(tab->GetContents(), content::JsReplace(R"js(
+          const f = document.createElement('iframe');
+          f.src = $1;
+          document.body.appendChild(f);
+        )js",
+                                                                 url)));
     CHECK(content::WaitForLoadStop(tab->GetContents()));
     auto* helper = tabs::PageContextEligibilityHelper::From(tab);
     CHECK(helper);
@@ -694,10 +694,10 @@ class SelectionOverlayEligibilityBrowserTest
   // `PageContextEligibilityObserver::RenderFrameCreated` re-evaluates
   // eligibility immediately without navigating the primary main frame.
   void MakePageIneligible(tabs::TabInterface* tab) {
-    content::ExecuteScriptAsync(
-        tab->GetContents(),
-        "window[0].history.replaceState(null, '', '/ineligible');"
-        "document.body.appendChild(document.createElement('iframe'));");
+    content::ExecuteScriptAsync(tab->GetContents(), R"js(
+      window[0].history.replaceState(null, '', '/ineligible');
+      document.body.appendChild(document.createElement('iframe'));
+    )js");
   }
 
  private:
@@ -1275,7 +1275,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
   tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
   content::WebContents* web_contents = tab->GetContents();
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -1284,7 +1284,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   auto* controller =
       SelectionOverlayController::FromTabWebContents(web_contents);
@@ -1353,7 +1353,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
   tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
   content::WebContents* web_contents = tab->GetContents();
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -1362,7 +1362,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   auto* controller =
       SelectionOverlayController::FromTabWebContents(web_contents);
@@ -1409,7 +1409,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
 
   ActivateTab(tab1);
   content::WebContents* web_contents = tab1->GetContents();
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -1418,7 +1418,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayQuickAnswersSuggestionsBrowserTest,
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   auto* controller =
       SelectionOverlayController::FromTabWebContents(web_contents);
@@ -1480,7 +1480,7 @@ IN_PROC_BROWSER_TEST_F(
   tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
   content::WebContents* web_contents = tab->GetContents();
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -1489,7 +1489,7 @@ IN_PROC_BROWSER_TEST_F(
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   AddServerSuggestionsForTesting(
       tab, {{optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
@@ -1530,7 +1530,7 @@ IN_PROC_BROWSER_TEST_F(
   AddQuickAnswersHint(eligible_url, /*is_eligible=*/true);
   ASSERT_TRUE(content::NavigateToURL(web_contents, eligible_url));
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -1539,7 +1539,7 @@ IN_PROC_BROWSER_TEST_F(
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   AddServerSuggestionsForTesting(
       tab, {{optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
@@ -3242,7 +3242,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
   CountingSelectionSuggestionTool counting_tool(tab);
   ScopedToolRegistration registration(suggestion_service, &counting_tool);
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -3251,7 +3251,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   auto* controller =
       SelectionOverlayController::FromTabWebContents(web_contents);
@@ -3290,7 +3290,7 @@ IN_PROC_BROWSER_TEST_F(
   CountingSelectionSuggestionTool counting_tool(tab);
   ScopedToolRegistration registration(suggestion_service, &counting_tool);
 
-  ASSERT_TRUE(content::ExecJs(web_contents, R"(
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
     document.body.innerText = 'Before text Selected target After text';
     const textNode = document.body.firstChild;
     const range = document.createRange();
@@ -3299,7 +3299,7 @@ IN_PROC_BROWSER_TEST_F(
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  )"));
+  )js"));
 
   auto* controller =
       SelectionOverlayController::FromTabWebContents(web_contents);
@@ -4744,13 +4744,13 @@ class SelectionOverlayVoiceInputBrowserTest : public GlicBrowserTest {
  protected:
   RecordingPromptEndpoint* prompt_endpoint() const { return prompt_endpoint_; }
 
-  static constexpr char kOverlayRootJs[] = R"(
+  static constexpr char kOverlayRootJs[] = R"js(
     (() => {
       const app = document.querySelector('selection-overlay-app');
       const overlay = app?.shadowRoot?.querySelector('glic-selection-overlay');
       return overlay?.shadowRoot ?? null;
     })()
-  )";
+  )js";
 
   struct OpenOverlayResult {
     STACK_ALLOCATED();
@@ -4937,13 +4937,13 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayVoiceInputBrowserTest,
                                            "partial text");
   EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
 
-  ASSERT_TRUE(content::ExecJs(overlay_contents, R"(
+  ASSERT_TRUE(content::ExecJs(overlay_contents, R"js(
     document.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Enter',
       bubbles: true,
       cancelable: true,
     }));
-  )"));
+  )js"));
   dictation::ExtensionWaitForStreamEnd(GetProfile(), stream_id);
   EXPECT_EQ(GetPromptInputValue(overlay_contents), "");
 

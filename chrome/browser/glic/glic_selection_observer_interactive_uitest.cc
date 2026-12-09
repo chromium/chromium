@@ -34,15 +34,15 @@ class GlicSelectionObserverInteractiveUiTest
   }
 
  protected:
-  static constexpr char kCheckContextJs[] = R"JS(
-       () => {
-          let c = document.querySelector('#additionalContextResult');
-          return !!c &&
-              c.innerText.includes('Tab ID: ') &&
-              c.innerText.includes('MIME Type: application/x-glic-selection') &&
-              c.innerText.includes('Data: This page');
-       }
-    )JS";
+  static constexpr char kCheckContextJs[] = R"js(
+    () => {
+      let c = document.querySelector('#additionalContextResult');
+      return !!c &&
+          c.innerText.includes('Tab ID: ') &&
+          c.innerText.includes('MIME Type: application/x-glic-selection') &&
+          c.innerText.includes('Data: This page');
+    }
+  )js";
 
   auto SelectAll() {
     return Do([this] {
@@ -103,14 +103,14 @@ class GlicSelectionObserverCrossOriginNavigationTest
  protected:
   // Checks the additional context received by the web client and ensures that
   // it does not context content from origin A.
-  static constexpr char kSawNoAdditionalContextFromOriginA[] = R"JS(
-       () => {
-          let c = document.querySelector('#additionalContextResult');
-          return !!c &&
-              !c.innerText.includes('application/x-glic-selection') &&
-              !c.innerText.includes('origin A content');
-       }
-    )JS";
+  static constexpr char kSawNoAdditionalContextFromOriginA[] = R"js(
+    () => {
+      let c = document.querySelector('#additionalContextResult');
+      return !!c &&
+          !c.innerText.includes('application/x-glic-selection') &&
+          !c.innerText.includes('origin A content');
+    }
+  )js";
 
   auto SelectAll() {
     return Do([this] {
