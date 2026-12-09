@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/suggestions/glic_cue_target.h"
 
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -93,7 +94,8 @@ class GlicCueTargetTest : public ChromeRenderViewHostTestHarness {
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile());
 
     // We don't strictly need these to be fully functional because
-    // IsPageEligible doesn't use them, but the constructor requires them.
+    // GetMatchedUcbTargetKeys doesn't use them, but the constructor requires
+    // them.
     mock_glic_keyed_service_ = std::make_unique<MockGlicKeyedService>(
         profile(), IdentityManagerFactory::GetForProfile(profile()),
         TestingBrowserProcess::GetGlobal()->profile_manager(),
@@ -139,6 +141,10 @@ class GlicCueTargetTest : public ChromeRenderViewHostTestHarness {
     return PageContentAnnotationsResult::CreateCategoryResults(
         {{type1, static_cast<float>(score1_percent) / 100.0f},
          {type2, static_cast<float>(score2_percent) / 100.0f}});
+  }
+
+  bool IsPageEligible(const PageContentAnnotationsResult& result) const {
+    return !target_->GetMatchedUcbTargetKeys(result, web_contents()).empty();
   }
 
  protected:
@@ -325,12 +331,12 @@ TEST_F(GlicCueTargetTest, IsEligible_VerticalFeaturesDisabled) {
 
 TEST_F(GlicCueTargetTest, IsPageEligible_LowScoreEdu) {
   auto result = CreateAnnotationResult(CategoryType::kEducation, 60);
-  EXPECT_FALSE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEdu) {
   auto result = CreateAnnotationResult(CategoryType::kEducation, 80);
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEdu_Disabled) {
@@ -339,20 +345,20 @@ TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEdu_Disabled) {
       features::kGlicContextualCuesHandleEdu);
 
   auto edu_result = CreateAnnotationResult(CategoryType::kEducation, 80);
-  EXPECT_FALSE(target_->IsPageEligible(edu_result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(edu_result));
 
   auto shopping_result = CreateAnnotationResult(CategoryType::kShopping, 70);
-  EXPECT_TRUE(target_->IsPageEligible(shopping_result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(shopping_result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_LowScoreShopping) {
   auto result = CreateAnnotationResult(CategoryType::kShopping, 50);
-  EXPECT_FALSE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreShopping) {
   auto result = CreateAnnotationResult(CategoryType::kShopping, 70);
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreShopping_Disabled) {
@@ -361,10 +367,10 @@ TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreShopping_Disabled) {
       features::kGlicContextualCuesHandleShopping);
 
   auto shopping_result = CreateAnnotationResult(CategoryType::kShopping, 70);
-  EXPECT_FALSE(target_->IsPageEligible(shopping_result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(shopping_result));
 
   auto edu_result = CreateAnnotationResult(CategoryType::kEducation, 80);
-  EXPECT_TRUE(target_->IsPageEligible(edu_result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(edu_result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreShopping_PdfDiscarded) {
@@ -374,7 +380,7 @@ TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreShopping_PdfDiscarded) {
 
   auto result = CreateAnnotationResult(CategoryType::kShopping, 80);
   // Although it's high score shopping, we discard shopping PDFs.
-  EXPECT_FALSE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEdu_PdfNotDiscarded) {
@@ -384,7 +390,7 @@ TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEdu_PdfNotDiscarded) {
 
   auto result = CreateAnnotationResult(CategoryType::kEducation, 80);
   // High score edu PDFs are still eligible.
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEduAndShopping_PdfDiscarded) {
@@ -395,7 +401,133 @@ TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreEduAndShopping_PdfDiscarded) {
   auto result = CreateMultiAnnotationResult(CategoryType::kEducation, 80,
                                             CategoryType::kShopping, 80);
   // When kDiscardShoppingPdfs is true, having shopping present disqualifies it.
-  EXPECT_FALSE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_FALSE(IsPageEligible(result));
+}
+
+TEST_F(GlicCueTargetTest,
+       IsPageEligible_ShoppingPdfStillDiscardedWhenShoppingFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kGlicContextualCuesHandleShopping);
+
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType(pdf::kPDFMimeType);
+
+  auto result = CreateMultiAnnotationResult(CategoryType::kEducation, 90,
+                                            CategoryType::kShopping, 80);
+  // Even when Shopping cues are disabled, shopping PDFs are still discarded
+  // for Edu when kDiscardShoppingPdfs is enabled.
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(result, web_contents()),
+              testing::IsEmpty());
+  EXPECT_FALSE(IsPageEligible(result));
+
+  // Non-shopping Edu PDFs (including sub-threshold shopping scores) must
+  // remain eligible for Edu while Shopping cues are disabled.
+  auto edu_only_pdf = CreateAnnotationResult(CategoryType::kEducation, 90);
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(edu_only_pdf, web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+
+  auto low_shopping_pdf = CreateMultiAnnotationResult(
+      CategoryType::kEducation, 90, CategoryType::kShopping, 50);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(low_shopping_pdf, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+}
+
+TEST_F(GlicCueTargetTest,
+       GetMatchedUcbTargetKeys_OrdersMatchedVerticalsByScore) {
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateAnnotationResult(CategoryType::kEducation, 80), web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateAnnotationResult(CategoryType::kShopping, 70), web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping));
+
+  // Dual-match returns all eligible verticals ordered by descending classifier
+  // score, breaking exact ties by vertical precedence (Shopping before Edu).
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kEducation, 85,
+                                      CategoryType::kShopping, 75),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kEducation, 75,
+                                      CategoryType::kShopping, 85),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicEdu));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kEducation, 80,
+                                      CategoryType::kShopping, 80),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicEdu));
+}
+
+TEST_F(GlicCueTargetTest, GetMatchedUcbTargetKeys_EdgeCases) {
+  // Duplicate category entries deduplicate per vertical and use the maximum
+  // score for ordering regardless of entry order.
+  auto duplicate_desc = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kEducation, 0.95f},
+       {CategoryType::kEducation, 0.75f},
+       {CategoryType::kShopping, 0.85f}});
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(duplicate_desc, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+
+  auto duplicate_asc = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kEducation, 0.75f},
+       {CategoryType::kEducation, 0.95f},
+       {CategoryType::kShopping, 0.85f}});
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(duplicate_asc, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+
+  // NaN classifier scores are rejected cleanly and do not corrupt ordering or
+  // duplicate score aggregation.
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  auto nan_categories = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kEducation, nan},
+       {CategoryType::kShopping, nan},
+       {CategoryType::kEducation, 0.85f}});
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(nan_categories, web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+
+  // Non-PDF dual-match respects disabled Edu flag and returns only Shopping.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        features::kGlicContextualCuesHandleEdu);
+    EXPECT_THAT(
+        target_->GetMatchedUcbTargetKeys(
+            CreateMultiAnnotationResult(CategoryType::kEducation, 90,
+                                        CategoryType::kShopping, 70),
+            web_contents()),
+        testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping));
+  }
+
+  // Non-shopping PDF returns matched non-shopping verticals and empty
+  // otherwise. A NaN shopping score must not discard an eligible Edu PDF.
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType(pdf::kPDFMimeType);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateAnnotationResult(CategoryType::kEducation, 80), web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(nan_categories, web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateAnnotationResult(CategoryType::kEducation, 60), web_contents()),
+      testing::IsEmpty());
 }
 
 class GlicCueTargetDoNotDiscardShoppingPdfsTest : public GlicCueTargetTest {
@@ -410,7 +542,7 @@ TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
       ->SetMainFrameMimeType(pdf::kPDFMimeType);
 
   auto result = CreateAnnotationResult(CategoryType::kEducation, 80);
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
@@ -420,7 +552,7 @@ TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
 
   auto result = CreateAnnotationResult(CategoryType::kShopping, 80);
   // When kDiscardShoppingPdfs is false, shopping PDFs are eligible.
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
 }
 
 TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
@@ -431,7 +563,18 @@ TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
   auto result = CreateMultiAnnotationResult(CategoryType::kEducation, 80,
                                             CategoryType::kShopping, 80);
   // When kDiscardShoppingPdfs is false, having both high scores is eligible.
-  EXPECT_TRUE(target_->IsPageEligible(result, web_contents()));
+  EXPECT_TRUE(IsPageEligible(result));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(result, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicEdu));
+
+  auto edu_higher = CreateMultiAnnotationResult(CategoryType::kEducation, 90,
+                                                CategoryType::kShopping, 75);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(edu_higher, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
 }
 
 }  // namespace
@@ -910,6 +1053,63 @@ TEST_F(GlicCueTargetAsyncTest,
 
   SetHistorySyncEnabled(false);
   EXPECT_FALSE(trailing_future.Get().eligible);
+}
+
+TEST_F(GlicCueTargetAsyncTest, CheckEligibility_ReturnsMatchedVerticalUcbKeys) {
+  // Async cache-miss path binds the matched Edu key atomically into the
+  // callback even if a subsequent navigation clears the cached result before
+  // the posted callback runs.
+  const GURL edu_url("https://example.com/edu");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(edu_url);
+
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      edu_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            edu_future.GetCallback());
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(edu_url), PageContentAnnotationsResult::CreateCategoryResults(
+                                {{CategoryType::kEducation, 0.9f}}));
+  // Clear cached_result_ via reload before the posted callback runs.
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(edu_url);
+
+  const auto& edu_result = edu_future.Get();
+  EXPECT_TRUE(edu_result.eligible);
+  EXPECT_THAT(edu_result.ucb_keys,
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu));
+
+  // Cache-hit path returns all matched verticals ordered by descending
+  // classifier score.
+  const GURL dual_url("https://example.com/shop-edu");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(dual_url);
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(dual_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kEducation, 0.8f}, {CategoryType::kShopping, 0.9f}}));
+
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      dual_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            dual_future.GetCallback());
+  const auto& dual_result = dual_future.Get();
+  EXPECT_TRUE(dual_result.eligible);
+  EXPECT_THAT(
+      dual_result.ucb_keys,
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicEdu));
+
+  // Ineligible cached result returns eligible=false and empty ucb_keys.
+  cue_tab_state_->OnPageContentAnnotated(CreateVisit(dual_url),
+                                         CreateIneligibleResult());
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      ineligible_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            ineligible_future.GetCallback());
+  const auto& ineligible_result = ineligible_future.Get();
+  EXPECT_FALSE(ineligible_result.eligible);
+  EXPECT_THAT(ineligible_result.ucb_keys, testing::IsEmpty());
 }
 
 TEST_F(GlicCueTargetTest, RequiresModelExecutionAndSupportsIntrusiveness) {

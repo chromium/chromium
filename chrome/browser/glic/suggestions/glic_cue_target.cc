@@ -4,8 +4,14 @@
 
 #include "chrome/browser/glic/suggestions/glic_cue_target.h"
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <tuple>
 #include <utility>
 
+#include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/notimplemented.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -50,6 +56,30 @@
 namespace glic {
 namespace {
 
+struct GlicVerticalSpec {
+  const raw_ref<const base::Feature> feature;
+  page_content_annotations::CategoryType category_type;
+  const raw_ref<const base::FeatureParam<double>> threshold;
+  contextual_cueing::UcbTargetKey ucb_key;
+};
+
+// Ordered with default-enabled verticals first so IsAnyVerticalEnabled()
+// short-circuits before default-disabled vertical flags (avoiding premature
+// field trial activation), and defines deterministic tie-breaking when
+// multiple verticals match with identical classifier scores.
+auto GetGlicVerticalSpecs() {
+  return std::to_array<GlicVerticalSpec>({
+      {raw_ref(features::kGlicContextualCuesHandleShopping),
+       page_content_annotations::CategoryType::kShopping,
+       raw_ref(contextual_cueing::kShoppingClassifierThreshold),
+       contextual_cueing::UcbTargetKey::kGlicShopping},
+      {raw_ref(features::kGlicContextualCuesHandleEdu),
+       page_content_annotations::CategoryType::kEducation,
+       raw_ref(contextual_cueing::kEduClassifierThreshold),
+       contextual_cueing::UcbTargetKey::kGlicEdu},
+  });
+}
+
 base::TimeDelta GetTimeSinceLastInvocation(Profile* profile) {
   if (!profile || !profile->GetPrefs()) {
     return base::TimeDelta::Max();
@@ -88,12 +118,10 @@ void GlicCueTarget::Register(tabs::TabInterface& tab) {
 
 // static
 bool GlicCueTarget::IsAnyVerticalEnabled() {
-  // Check Shopping (default-enabled) before Edu (default-disabled) so
-  // short-circuiting avoids activating the Edu field trial when Shopping
-  // already enables Glic contextual cues.
-  return base::FeatureList::IsEnabled(
-             features::kGlicContextualCuesHandleShopping) ||
-         base::FeatureList::IsEnabled(features::kGlicContextualCuesHandleEdu);
+  return std::ranges::any_of(
+      GetGlicVerticalSpecs(), [](const GlicVerticalSpec& spec) {
+        return base::FeatureList::IsEnabled(*spec.feature);
+      });
 }
 
 GlicCueTarget::GlicCueTarget(
@@ -137,59 +165,88 @@ void GlicCueTarget::CheckEligibility(
   cue_tab_state->CheckEligibility(intrusiveness, std::move(callback), this);
 }
 
-bool GlicCueTarget::IsPageEligible(
+std::vector<contextual_cueing::UcbTargetKey>
+GlicCueTarget::GetMatchedUcbTargetKeys(
     const page_content_annotations::PageContentAnnotationsResult& result,
     content::WebContents* active_web_contents) const {
   if (!active_web_contents) {
-    CUEING_LOG("GlicCueTarget::IsPageEligible failed: No active WebContents.");
-    return false;
+    CUEING_LOG(
+        "GlicCueTarget::GetMatchedUcbTargetKeys failed: No active "
+        "WebContents.");
+    return {};
   }
 
   if (result.GetType() !=
       page_content_annotations::AnnotationType::kCategoryClassifier) {
     CUEING_LOG(
-        "GlicCueTarget::IsPageEligible failed: invalid "
+        "GlicCueTarget::GetMatchedUcbTargetKeys failed: invalid "
         "PageContentAnnotationsResult");
-    return false;
+    return {};
   }
 
-  bool passes_edu = false;
-  bool passes_shopping = false;
+  const auto specs = GetGlicVerticalSpecs();
+  std::array<std::optional<float>, std::tuple_size_v<decltype(specs)>>
+      matched_scores;
+  bool raw_passes_shopping = false;
+
   for (const page_content_annotations::Category& category :
        result.GetCategoryResults()) {
-    if (base::FeatureList::IsEnabled(features::kGlicContextualCuesHandleEdu) &&
-        category.category_type ==
-            page_content_annotations::CategoryType::kEducation &&
-        category.score > contextual_cueing::kEduClassifierThreshold.Get()) {
-      passes_edu = true;
-    }
-    if (base::FeatureList::IsEnabled(
-            features::kGlicContextualCuesHandleShopping) &&
-        category.category_type ==
-            page_content_annotations::CategoryType::kShopping &&
-        category.score >
-            contextual_cueing::kShoppingClassifierThreshold.Get()) {
-      passes_shopping = true;
+    for (size_t i = 0; i < specs.size(); ++i) {
+      if (category.category_type != specs[i].category_type ||
+          !(category.score > specs[i].threshold->Get())) {
+        continue;
+      }
+      if (category.category_type ==
+          page_content_annotations::CategoryType::kShopping) {
+        raw_passes_shopping = true;
+      }
+      matched_scores[i] = matched_scores[i]
+                              ? std::max(*matched_scores[i], category.score)
+                              : category.score;
     }
   }
-
-  CUEING_LOG(base::StringPrintf(
-      "GlicCueTarget::IsPageEligible passes_edu=%d passes_shopping=%d",
-      passes_edu, passes_shopping));
 
   if (contextual_cueing::kDiscardShoppingPdfs.Get() &&
-      active_web_contents->GetContentsMimeType() == pdf::kPDFMimeType) {
-    CUEING_LOG("GlicCueTarget::IsPageEligible discard shopping pdf");
-    return passes_edu && !passes_shopping;
+      active_web_contents->GetContentsMimeType() == pdf::kPDFMimeType &&
+      raw_passes_shopping) {
+    CUEING_LOG("GlicCueTarget::GetMatchedUcbTargetKeys discard shopping pdf");
+    return {};
   }
-  return passes_edu || passes_shopping;
+
+  struct ScoredVertical {
+    contextual_cueing::UcbTargetKey key;
+    float score;
+  };
+  std::vector<ScoredVertical> matched_verticals;
+  for (size_t i = 0; i < specs.size(); ++i) {
+    if (matched_scores[i].has_value() &&
+        base::FeatureList::IsEnabled(*specs[i].feature)) {
+      matched_verticals.push_back({specs[i].ucb_key, *matched_scores[i]});
+    }
+  }
+
+  // Order by descending classifier score while preserving table order on ties.
+  std::ranges::stable_sort(
+      matched_verticals, [](const ScoredVertical& a, const ScoredVertical& b) {
+        return a.score > b.score;
+      });
+
+  std::vector<contextual_cueing::UcbTargetKey> keys;
+  keys.reserve(matched_verticals.size());
+  for (const ScoredVertical& vertical : matched_verticals) {
+    keys.push_back(vertical.key);
+  }
+  CUEING_LOG(base::StringPrintf(
+      "GlicCueTarget::GetMatchedUcbTargetKeys matched_count=%zu "
+      "raw_passes_shopping=%d",
+      keys.size(), raw_passes_shopping));
+  return keys;
 }
 
 bool GlicCueTarget::IsEligible() const {
   if (!IsAnyVerticalEnabled()) {
     CUEING_LOG(
-        "GlicCueTarget::IsEligible failed: Both Edu and Shopping cues "
-        "disabled.");
+        "GlicCueTarget::IsEligible failed: No Glic cue vertical enabled.");
     return false;
   }
   auto* window = tab_->GetBrowserWindowInterface();
