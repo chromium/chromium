@@ -24,4 +24,24 @@
     // The definition of this API is in progress, see
     // https://github.com/WICG/aom/issues/203
     AccessibilityProperties getAccessibilityPropertiesForAccessibilityNode(Element element, long accessibility_id);
+
+    // Runs the same AX build and protocol AXNode walk as CDP
+    // `Accessibility.getFullAXTree` for `document` (excluding CDP dispatch,
+    // `AddInspectorAgent`, response serialization, and IPC) and returns the
+    // number of serialized protocol AXNodes. Creates a temporary
+    // `kAXModeComplete` `AXContext` for the call. Unless another context (for
+    // example from `retainAXContext`) keeps the `AXObjectCache` alive,
+    // `~AXContext` tears down the cache before this call returns, so cache
+    // teardown is included in the JS timing window and trace span. To measure
+    // a cold snapshot without teardown (matching CDP `getFullAXTree`), call
+    // `retainAXContext` right before `snapshotFullAXTree` and call
+    // `releaseAXContext` outside the timed window.
+    [RaisesException] unsigned long snapshotFullAXTree(Document document);
+
+    // Retains a `kAXModeComplete` AXContext on `document` so subsequent calls
+    // to `snapshotFullAXTree` reuse the warm AXObjectCache.
+    [RaisesException] undefined retainAXContext(Document document);
+
+    // Releases any AXContext previously retained via `retainAXContext`.
+    [RaisesException] undefined releaseAXContext(Document document);
 };

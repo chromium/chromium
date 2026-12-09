@@ -31,7 +31,9 @@
 namespace blink {
 
 class AccessibilityProperties;
+class Document;
 class Element;
+class ExceptionState;
 class Internals;
 
 class InternalsAccessibility {
@@ -52,6 +54,16 @@ class InternalsAccessibility {
   getAccessibilityPropertiesForAccessibilityNode(Internals&,
                                                  const Element* element,
                                                  int32_t accessibility_id);
+
+  static uint32_t snapshotFullAXTree(Internals&,
+                                     Document* document,
+                                     ExceptionState& exception_state);
+  static void retainAXContext(Internals&,
+                              Document* document,
+                              ExceptionState& exception_state);
+  static void releaseAXContext(Internals&,
+                               Document* document,
+                               ExceptionState& exception_state);
 };
 
 }  // namespace blink

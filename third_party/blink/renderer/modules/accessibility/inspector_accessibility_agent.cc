@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
 #include "third_party/blink/renderer/modules/accessibility/inspector_type_builder_helper.h"
 #include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
+#include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/wtf/deque.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
@@ -102,9 +103,13 @@ void AddAncestors(AXObject& first_ancestor,
   }
 }
 
-std::unique_ptr<protocol::Array<AXNode>> WalkAXNodesToDepth(
-    AXObjectCacheImpl& cache,
-    int max_depth) {
+}  // namespace
+
+// static
+std::unique_ptr<protocol::Array<AXNode>>
+InspectorAccessibilityAgent::WalkAXNodesToDepth(AXObjectCacheImpl& cache,
+                                                int max_depth) {
+  TRACE_EVENT0("devtools", "InspectorAccessibilityAgent::WalkAXNodesToDepth");
   std::unique_ptr<protocol::Array<AXNode>> nodes =
       std::make_unique<protocol::Array<protocol::Accessibility::AXNode>>();
 
@@ -132,8 +137,6 @@ std::unique_ptr<protocol::Array<AXNode>> WalkAXNodesToDepth(
 
   return nodes;
 }
-
-}  // namespace
 
 using EnabledAgentsMultimap =
     HeapHashMap<WeakMember<LocalFrame>,
@@ -235,6 +238,7 @@ protocol::Response InspectorAccessibilityAgent::getFullAXTree(
     std::optional<int> depth,
     std::optional<String> frame_id,
     std::unique_ptr<protocol::Array<AXNode>>* nodes) {
+  TRACE_EVENT0("devtools", "InspectorAccessibilityAgent::getFullAXTree");
   LocalFrame* frame = FrameFromIdOrRoot(frame_id);
   if (!frame) {
     return protocol::Response::InvalidParams(
@@ -245,11 +249,18 @@ protocol::Response InspectorAccessibilityAgent::getFullAXTree(
   // Require an active document before attaching to the AX cache.
   if (!document || !document->IsActive())
     return protocol::Response::InternalError();
-  if (document->View()->NeedsLayout() || document->NeedsLayoutTreeUpdate())
+  if (document->View()->NeedsLayout() || document->NeedsLayoutTreeUpdate()) {
+    TRACE_EVENT0("devtools",
+                 "InspectorAccessibilityAgent::UpdateStyleAndLayout");
     document->UpdateStyleAndLayout(DocumentUpdateReason::kInspector);
+  }
 
   auto& cache = AttachToAXObjectCache(document);
-  cache.UpdateAXForAllDocuments();
+  {
+    TRACE_EVENT0("devtools",
+                 "InspectorAccessibilityAgent::UpdateAXForAllDocuments");
+    cache.UpdateAXForAllDocuments();
+  }
   ScopedFreezeAXCache freeze(cache);
 
   *nodes = WalkAXNodesToDepth(cache, depth.value_or(-1));

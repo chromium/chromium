@@ -423,6 +423,7 @@ source_set("unit_tests") {
     "accessibility/testing/accessibility_selection_test.h",
     "accessibility/testing/accessibility_test.cc",
     "accessibility/testing/accessibility_test.h",
+    "accessibility/testing/internals_accessibility_test.cc",
     "ai/ai_utils_test.cc",
     "ai/availability_test.cc",
     "ai/exception_helpers_test.cc",

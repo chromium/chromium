@@ -40,6 +40,12 @@ class MODULES_EXPORT InspectorAccessibilityAgent
 
   static void ProvideTo(LocalFrame* frame);
 
+  // Walks `cache` (which must be clean and frozen via `ScopedFreezeAXCache`)
+  // up to `max_depth` (-1 for unbounded) and serializes each visited
+  // `AXObject` into protocol `AXNode` entries.
+  static std::unique_ptr<protocol::Array<protocol::Accessibility::AXNode>>
+  WalkAXNodesToDepth(AXObjectCacheImpl& cache, int max_depth);
+
   // Base agent methods.
   void Trace(Visitor*) const override;
   void Restore() override;

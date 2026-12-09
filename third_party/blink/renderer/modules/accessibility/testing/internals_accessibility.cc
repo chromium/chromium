@@ -4,12 +4,24 @@
 
 #include "third_party/blink/renderer/modules/accessibility/testing/internals_accessibility.h"
 
+#include <memory>
+
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_accessibility_properties.h"
+#include "third_party/blink/renderer/core/accessibility/ax_context.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/testing/internals.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
+#include "third_party/blink/renderer/modules/accessibility/inspector_accessibility_agent.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/prefinalizer.h"
+#include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
+#include "third_party/blink/renderer/platform/supplementable.h"
 #include "ui/accessibility/ax_enum_util.h"
+#include "ui/accessibility/ax_mode.h"
 
 namespace blink {
 
@@ -110,6 +122,45 @@ AccessibilityProperties* GetAccessibilityProperties(AXObject* ax_object) {
   return props;
 }
 
+class RetainedAXContextSupplement final
+    : public GarbageCollected<RetainedAXContextSupplement>,
+      public Supplement<Document> {
+  USING_PRE_FINALIZER(RetainedAXContextSupplement, Dispose);
+
+ public:
+  static const char kSupplementName[];
+
+  explicit RetainedAXContextSupplement(Document& document)
+      : Supplement<Document>(document),
+        ax_context_(
+            std::make_unique<AXContext>(document, ui::kAXModeComplete)) {}
+
+  void Dispose() { ax_context_.reset(); }
+
+  void Trace(Visitor* visitor) const override {
+    Supplement<Document>::Trace(visitor);
+  }
+
+ private:
+  std::unique_ptr<AXContext> ax_context_;
+};
+
+// static
+const char RetainedAXContextSupplement::kSupplementName[] =
+    "RetainedAXContextSupplement";
+
+bool ValidateActiveDocument(Document* document,
+                            ExceptionState& exception_state) {
+  if (!document || !document->IsActive() || !document->View() ||
+      !document->GetLayoutView() ||
+      &document->AXObjectCacheOwner() != document) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidAccessError,
+                                      "The document provided is not active.");
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 // static
@@ -163,6 +214,75 @@ InternalsAccessibility::getAccessibilityPropertiesForAccessibilityNode(
   AXObject* ax_object = ax_object_cache->ObjectFromAXID(accessibility_id);
 
   return GetAccessibilityProperties(ax_object);
+}
+
+// static
+uint32_t InternalsAccessibility::snapshotFullAXTree(
+    Internals&,
+    Document* document,
+    ExceptionState& exception_state) {
+  TRACE_EVENT0("accessibility", "InternalsAccessibility::snapshotFullAXTree");
+  if (!ValidateActiveDocument(document, exception_state)) {
+    return 0;
+  }
+
+  if (document->View()->NeedsLayout() || document->NeedsLayoutTreeUpdate()) {
+    TRACE_EVENT0("accessibility",
+                 "InternalsAccessibility::UpdateStyleAndLayout");
+    document->UpdateStyleAndLayout(DocumentUpdateReason::kInspector);
+  }
+
+  // On a cold call without `retainAXContext`, `context` destroys the
+  // `AXObjectCache` when this function returns, so cache teardown is included
+  // in the JS timing window and trace span (unlike CDP `getFullAXTree`, which
+  // retains its `AXContext` in `document_to_context_map_`). Callers comparing
+  // cold latency without teardown should call `retainAXContext` before the
+  // timed snapshot and `releaseAXContext` afterward.
+  AXContext context(*document, ui::kAXModeComplete);
+  auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache());
+  if (!cache) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kInvalidStateError,
+        "Unable to attach AXObjectCache to document.");
+    return 0;
+  }
+
+  {
+    TRACE_EVENT0("accessibility",
+                 "InternalsAccessibility::UpdateAXForAllDocuments");
+    cache->UpdateAXForAllDocuments();
+  }
+  ScopedFreezeAXCache freeze(*cache);
+  auto nodes = InspectorAccessibilityAgent::WalkAXNodesToDepth(*cache, -1);
+  return base::checked_cast<uint32_t>(nodes->size());
+}
+
+// static
+void InternalsAccessibility::retainAXContext(Internals&,
+                                             Document* document,
+                                             ExceptionState& exception_state) {
+  if (!ValidateActiveDocument(document, exception_state)) {
+    return;
+  }
+  if (!Supplement<Document>::From<RetainedAXContextSupplement>(*document)) {
+    Supplement<Document>::ProvideTo(
+        *document,
+        MakeGarbageCollected<RetainedAXContextSupplement>(*document));
+  }
+}
+
+// static
+void InternalsAccessibility::releaseAXContext(Internals&,
+                                              Document* document,
+                                              ExceptionState& exception_state) {
+  if (!ValidateActiveDocument(document, exception_state)) {
+    return;
+  }
+  if (auto* supplement =
+          Supplement<Document>::From<RetainedAXContextSupplement>(*document)) {
+    supplement->Dispose();
+    document->RemoveSupplement<RetainedAXContextSupplement>();
+  }
 }
 
 }  // namespace blink
