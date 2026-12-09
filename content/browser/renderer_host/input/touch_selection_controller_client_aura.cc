@@ -155,7 +155,14 @@ void TouchSelectionControllerClientAura::OnScrollCompleted() {
     return;
   }
   scroll_in_progress_ = false;
+  // The active client can report new selection bounds here. That can close the
+  // quick menu, which can synchronously destroy or detach `this`.
+  base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   active_client_->DidScroll();
+  if (!weak_this || !rwhva_) {
+    return;
+  }
   rwhva_->selection_controller()->SetTemporarilyHidden(false);
   UpdateQuickMenu();
 }
@@ -188,7 +195,14 @@ bool TouchSelectionControllerClientAura::HandleContextMenu(
     } else {
       if (::features::IsTouchTextEditingRedesignEnabled() &&
           params.source_type == ui::mojom::MenuSourceType::kTouch) {
+        // Hiding the handles can close the quick menu, which can synchronously
+        // destroy or detach `this`.
+        base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+            weak_ptr_factory_.GetWeakPtr();
         rwhva_->selection_controller()->HideAndDisallowShowingAutomatically();
+        if (!weak_this || !rwhva_) {
+          return true;
+        }
         quick_menu_requested_ = false;
         UpdateQuickMenu();
         return true;
@@ -266,7 +280,15 @@ void TouchSelectionControllerClientAura::InvalidateClient(
   CHECK(client != &internal_client_, base::NotFatalUntil::M152);
   if (client == active_client_) {
     if (GetTouchSelectionController()) {
+      // Hiding the handles can close the quick menu, which can synchronously
+      // destroy or detach `this`. If `this` is only detached, it must still
+      // stop using `client` below.
+      base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+          weak_ptr_factory_.GetWeakPtr();
       GetTouchSelectionController()->HideAndDisallowShowingAutomatically();
+      if (!weak_this) {
+        return;
+      }
     }
     active_client_ = &internal_client_;
     active_menu_client_ = this;
@@ -641,7 +663,14 @@ void TouchSelectionControllerClientAura::ExecuteCommand(int command_id,
           std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll) &&
       command_id !=
           std::to_underlying(ui::TouchEditable::MenuCommands::kSelectWord)) {
+    // Hiding the handles can close the quick menu, which can synchronously
+    // destroy or detach `this`.
+    base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
     rwhva_->selection_controller()->HideAndDisallowShowingAutomatically();
+    if (!weak_this || !rwhva_) {
+      return;
+    }
   }
   RenderWidgetHostDelegate* host_delegate =
       rwhva_->host() ? rwhva_->host()->delegate() : nullptr;

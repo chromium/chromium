@@ -152,6 +152,7 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/selection_bound.h"
+#include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/touch_selection/touch_selection_controller.h"
 #include "ui/touch_selection/touch_selection_menu_runner.h"
 #include "ui/wm/core/coordinate_conversion.h"
@@ -10777,7 +10778,7 @@ class CallbackTouchSelectionMenuRunner : public ui::TouchSelectionMenuRunner {
 
   bool IsMenuAvailable(const ui::TouchSelectionMenuClient* client,
                        bool can_paste) const override {
-    return true;
+    return is_menu_available_;
   }
 
   void OpenMenu(base::WeakPtr<ui::TouchSelectionMenuClient> client,
@@ -10800,12 +10801,16 @@ class CallbackTouchSelectionMenuRunner : public ui::TouchSelectionMenuRunner {
   bool IsRunning() const override { return is_running_; }
 
   void set_is_running(bool is_running) { is_running_ = is_running; }
+  void set_is_menu_available(bool is_menu_available) {
+    is_menu_available_ = is_menu_available;
+  }
   int close_count() const { return close_count_; }
   int open_count() const { return open_count_; }
 
  private:
   base::RepeatingClosure on_close_;
   bool is_running_ = false;
+  bool is_menu_available_ = true;
   int close_count_ = 0;
   int open_count_ = 0;
 };
@@ -10832,6 +10837,66 @@ cc::RenderFrameMetadata MakeCenterSelectionMetadata() {
   metadata.selection.end = metadata.selection.start;
   return metadata;
 }
+
+// Stands in for the client of a child frame. Like that client, it reports its
+// selection bounds to the manager again when a scroll completes.
+class ScrollReportingSelectionClient
+    : public ui::TouchSelectionControllerClient {
+ public:
+  ScrollReportingSelectionClient(TouchSelectionControllerClientManager* manager,
+                                 ui::TouchSelectionMenuClient* menu_client)
+      : manager_(manager), menu_client_(menu_client) {}
+  ~ScrollReportingSelectionClient() override = default;
+
+  // Reports an insertion handle at `x` to the manager, which makes this the
+  // active client.
+  void ReportInsertionAt(float x) {
+    gfx::SelectionBound bound;
+    bound.set_type(gfx::SelectionBound::CENTER);
+    bound.SetEdge(gfx::PointF(x, 10), gfx::PointF(x, 30));
+    bound.SetVisibleEdge(gfx::PointF(x, 10), gfx::PointF(x, 30));
+    bound.set_visible(true);
+    manager_->UpdateClientSelectionBounds(bound, bound, this, menu_client_);
+  }
+
+  // Drops the pointers to the manager, before the manager can be destroyed.
+  void ClearManager() {
+    manager_ = nullptr;
+    menu_client_ = nullptr;
+  }
+
+  // ui::TouchSelectionControllerClient:
+  bool SupportsAnimation() const override { return false; }
+  void SetNeedsAnimate() override {}
+  void MoveCaret(const gfx::PointF& position) override {}
+  void MoveRangeSelectionExtent(const gfx::PointF& extent) override {}
+  void SelectBetweenCoordinates(const gfx::PointF& base,
+                                const gfx::PointF& extent) override {}
+  void OnSelectionEvent(ui::SelectionEventType event) override {}
+  void OnDragUpdate(const ui::TouchSelectionDraggable::Type type,
+                    const gfx::PointF& position) override {}
+  std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override {
+    return nullptr;
+  }
+  void DidScroll() override {
+    // The manager can be destroyed during this call, so drop the pointers to
+    // it first.
+    TouchSelectionControllerClientManager* manager =
+        std::exchange(manager_, nullptr);
+    ui::TouchSelectionMenuClient* menu_client =
+        std::exchange(menu_client_, nullptr);
+    gfx::SelectionBound bound;
+    bound.set_type(gfx::SelectionBound::CENTER);
+    bound.SetEdge(gfx::PointF(40, 10), gfx::PointF(40, 30));
+    bound.SetVisibleEdge(gfx::PointF(40, 10), gfx::PointF(40, 30));
+    bound.set_visible(true);
+    manager->UpdateClientSelectionBounds(bound, bound, this, menu_client);
+  }
+
+ private:
+  raw_ptr<TouchSelectionControllerClientManager> manager_;
+  raw_ptr<ui::TouchSelectionMenuClient> menu_client_;
+};
 
 }  // namespace
 
@@ -10977,6 +11042,238 @@ TEST_F(RenderWidgetHostViewAuraTest,
   popup_view->GestureEventAck(
       scroll_end, blink::mojom::InputEventResultSource::kCompositorThread,
       blink::mojom::InputEventResultState::kConsumed);
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// A touch press closes a running quick menu. The view is torn down while the
+// menu closes, and the rest of the touch dispatch must stop.
+TEST_F(RenderWidgetHostViewAuraTest, TouchPressSurvivesCloseMenuDestroy) {
+  InitViewForFrame(nullptr);
+  aura::client::ParentWindowWithContext(
+      view_->GetNativeView(), aura_test_helper_->GetContext(), gfx::Rect(),
+      display::kInvalidDisplayId);
+
+  TestWindowObserver observer(view_->GetNativeView());
+  FakeRenderWidgetHostViewAura* target_view = view_.ExtractAsDangling();
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() { target_view->DestroyOrDefer(); }));
+  menu_runner.set_is_running(true);
+
+  ui::TouchEvent press(ui::EventType::kTouchPressed, gfx::Point(30, 30),
+                       ui::EventTimeForNow(),
+                       ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  target_view->OnTouchEvent(&press);
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// Same as above, but the quick menu starts running after the press, so the
+// touch release closes it.
+TEST_F(RenderWidgetHostViewAuraTest, TouchReleaseSurvivesCloseMenuDestroy) {
+  InitViewForFrame(nullptr);
+  aura::client::ParentWindowWithContext(
+      view_->GetNativeView(), aura_test_helper_->GetContext(), gfx::Rect(),
+      display::kInvalidDisplayId);
+
+  TestWindowObserver observer(view_->GetNativeView());
+  FakeRenderWidgetHostViewAura* target_view = view_.ExtractAsDangling();
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() { target_view->DestroyOrDefer(); }));
+
+  ui::TouchEvent press(ui::EventType::kTouchPressed, gfx::Point(30, 30),
+                       ui::EventTimeForNow(),
+                       ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  target_view->OnTouchEvent(&press);
+  ASSERT_EQ(0, menu_runner.close_count());
+  ASSERT_FALSE(observer.destroyed());
+
+  menu_runner.set_is_running(true);
+
+  ui::TouchEvent release(ui::EventType::kTouchReleased, gfx::Point(30, 30),
+                         ui::EventTimeForNow(),
+                         ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  target_view->OnTouchEvent(&release);
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// A quick menu command hides the touch handles, which closes the running quick
+// menu. The popup view is torn down while the menu closes, and the command
+// must stop.
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupExecuteCommandSurvivesCloseMenuDestroy) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  ASSERT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  aura::Window* popup_window = view_->GetNativeView();
+  TestWindowObserver observer(popup_window);
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() {
+        parent_view_->OnWindowFocused(/*gained_focus=*/nullptr,
+                                      parent_view_->GetNativeView());
+      }));
+
+  // Show the insertion handle while no menu is running, so nothing is closed
+  // and the popup stays alive.
+  view_->SetRenderFrameMetadata(MakeCenterSelectionMetadata());
+  view_->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks::Now());
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            view_->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  menu_runner.set_is_running(true);
+
+  FakeRenderWidgetHostViewAura* popup_view = view_.ExtractAsDangling();
+  widget_host_ = nullptr;  // Owned by `popup_view`.
+
+  // ExecuteCommand() is private in the client. The menu reaches it through
+  // this interface.
+  ui::TouchSelectionMenuClient* menu_client =
+      popup_view->selection_controller_client();
+  menu_client->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy),
+      /*event_flags=*/0);
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// A touch context menu request hides the touch handles when the quick menu is
+// not available, which closes the running quick menu. The popup view is torn
+// down while the menu closes, and the request must stop.
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupHandleContextMenuSurvivesCloseMenuDestroy) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      ::features::kTouchTextEditingRedesign);
+
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  ASSERT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  aura::Window* popup_window = view_->GetNativeView();
+  TestWindowObserver observer(popup_window);
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() {
+        parent_view_->OnWindowFocused(/*gained_focus=*/nullptr,
+                                      parent_view_->GetNativeView());
+      }));
+
+  view_->SetRenderFrameMetadata(MakeCenterSelectionMetadata());
+  view_->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks::Now());
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            view_->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  // Without an available quick menu, the request takes the branch that hides
+  // the handles.
+  menu_runner.set_is_running(true);
+  menu_runner.set_is_menu_available(false);
+
+  FakeRenderWidgetHostViewAura* popup_view = view_.ExtractAsDangling();
+  widget_host_ = nullptr;  // Owned by `popup_view`.
+
+  ContextMenuParams params;
+  params.is_editable = true;
+  params.source_type = ui::mojom::MenuSourceType::kTouch;
+  EXPECT_TRUE(popup_view->selection_controller_client()->HandleContextMenu(
+      params, /*can_paste=*/false));
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// When a scroll completes, the active client can report moved selection
+// bounds, which closes the running quick menu. The view is torn down while the
+// menu closes, and the rest of the scroll handling must stop.
+TEST_F(RenderWidgetHostViewAuraTest, ScrollCompletedSurvivesCloseMenuDestroy) {
+  InitViewForFrame(nullptr);
+  view_->SetBounds(gfx::Rect(0, 0, 200, 200));
+  aura::client::ParentWindowWithContext(
+      view_->GetNativeView(), aura_test_helper_->GetContext(),
+      gfx::Rect(0, 0, 200, 200), display::kInvalidDisplayId);
+
+  TestWindowObserver observer(view_->GetNativeView());
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  FakeRenderWidgetHostViewAura* target_view = view_.ExtractAsDangling();
+  TouchSelectionControllerClientAura* client =
+      target_view->selection_controller_client();
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() { target_view->DestroyOrDefer(); }));
+
+  // Make the other client active while no menu is running, so nothing is
+  // closed and the view stays alive.
+  ScrollReportingSelectionClient scroll_client(client, client);
+  scroll_client.ReportInsertionAt(20);
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            target_view->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  menu_runner.set_is_running(true);
+
+  client->OnScrollCompleted();
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// Invalidating the active client hides the touch handles, which closes the
+// running quick menu. The view is torn down while the menu closes, and the
+// invalidation must stop.
+TEST_F(RenderWidgetHostViewAuraTest, InvalidateClientSurvivesCloseMenuDestroy) {
+  InitViewForFrame(nullptr);
+  view_->SetBounds(gfx::Rect(0, 0, 200, 200));
+  aura::client::ParentWindowWithContext(
+      view_->GetNativeView(), aura_test_helper_->GetContext(),
+      gfx::Rect(0, 0, 200, 200), display::kInvalidDisplayId);
+
+  TestWindowObserver observer(view_->GetNativeView());
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  FakeRenderWidgetHostViewAura* target_view = view_.ExtractAsDangling();
+  TouchSelectionControllerClientAura* client =
+      target_view->selection_controller_client();
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() { target_view->DestroyOrDefer(); }));
+
+  ScrollReportingSelectionClient other_client(client, client);
+  other_client.ReportInsertionAt(20);
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            target_view->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  menu_runner.set_is_running(true);
+
+  // `client` can be destroyed during the call below, so `other_client` must
+  // not keep pointers to it.
+  other_client.ClearManager();
+  client->InvalidateClient(&other_client);
 
   EXPECT_EQ(1, menu_runner.close_count());
   EXPECT_TRUE(observer.destroyed());

@@ -586,10 +586,21 @@ void RenderWidgetHostViewEventHandler::OnTouchEvent(ui::TouchEvent* event) {
   if (handled)
     return;
 
-  if (had_no_pointer)
+  // Each call below can close the touch selection quick menu, which can
+  // synchronously tear down the view. The caller keeps the view in memory for
+  // this dispatch, but the event must not be forwarded to a torn-down view.
+  if (had_no_pointer) {
     delegate_->selection_controller_client()->OnTouchDown();
-  if (!pointer_state_.GetPointerCount())
+    if (!host_ || host_view_->destroy_pending()) {
+      return;
+    }
+  }
+  if (!pointer_state_.GetPointerCount()) {
     delegate_->selection_controller_client()->OnTouchUp();
+    if (!host_ || host_view_->destroy_pending()) {
+      return;
+    }
+  }
 
   // It is important to always mark events as being handled asynchronously when
   // they are forwarded. This ensures that the current event does not get
