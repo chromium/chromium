@@ -520,18 +520,17 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
       target_account_.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
 
-  // Primary account changed directly (`Type::kSet`) closes the bubble.
+  // Primary account removed while keeping tokens closes the bubble.
   show_and_verify_closes_ignored([&]() {
     auto* mutator = identity_manager()->GetPrimaryAccountMutator();
     ASSERT_TRUE(mutator);
-    ASSERT_EQ(mutator->SetPrimaryAccount(
-                  third_account_.GetAccountId(), signin::ConsentLevel::kSignin,
-                  signin_metrics::AccessPoint::kStartPage),
-              signin::PrimaryAccountMutator::PrimaryAccountError::kNoError);
+    ASSERT_TRUE(mutator->RemovePrimaryAccountButKeepTokens(
+        signin_metrics::ProfileSignout::kSignoutForAccountSwitching));
   });
-  ASSERT_EQ(identity_manager()->GetPrimaryAccountMutator()->SetPrimaryAccount(
-                primary_account_.GetAccountId(), signin::ConsentLevel::kSignin,
-                signin_metrics::AccessPoint::kStartPage),
+  auto* mutator = identity_manager()->GetPrimaryAccountMutator();
+  ASSERT_EQ(mutator->SetPrimaryAccount(primary_account_.GetAccountId(),
+                                       signin::ConsentLevel::kSignin,
+                                       signin_metrics::AccessPoint::kStartPage),
             signin::PrimaryAccountMutator::PrimaryAccountError::kNoError);
   SigninPrefs(*GetProfile()->GetPrefs())
       .SetChromeLastSigninTime(primary_account_.GetGaiaId(),

@@ -353,6 +353,7 @@ TEST_P(AutofillAiMayPerformActionTest, SignedOut) {
 
 TEST_P(AutofillAiMayPerformActionTest, SignInPending) {
   AddEntity();
+  client().identity_test_environment().ClearPrimaryAccount();
   AccountInfo account =
       client().identity_test_environment().MakePrimaryAccountAvailable(
           "test@example.com", signin::ConsentLevel::kSignin);

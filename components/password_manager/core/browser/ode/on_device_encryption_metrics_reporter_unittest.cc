@@ -307,7 +307,7 @@ TEST_F(OnDeviceEncryptionMetricsReporterTest,
 }
 
 TEST_F(OnDeviceEncryptionMetricsReporterTest,
-       DirectAccountSwitchResetsUnlockStateAndMeasuresFromNewSignIn) {
+       AccountSwitchResetsUnlockStateAndMeasuresFromNewSignIn) {
   OnDeviceEncryptionStateTracker* passkey_tracker = nullptr;
   std::unique_ptr<OnDeviceEncryptionMetricsReporter> reporter =
       CreateReporterAndInitializeTrackers(&passkey_tracker);
@@ -322,6 +322,10 @@ TEST_F(OnDeviceEncryptionMetricsReporterTest,
 
   AccountInfo second_account = signin::MakeAccountAvailable(
       identity_test_env_.identity_manager(), "second@gmail.com");
+  ASSERT_TRUE(identity_test_env_.identity_manager()
+                  ->GetPrimaryAccountMutator()
+                  ->RemovePrimaryAccountButKeepTokens(
+                      signin_metrics::ProfileSignout::kTest));
   ASSERT_EQ(identity_test_env_.identity_manager()
                 ->GetPrimaryAccountMutator()
                 ->SetPrimaryAccount(second_account.GetAccountId(),

@@ -395,11 +395,15 @@ class GlicActorPolicyCheckerBrowserTestManagedBrowser
     ASSERT_TRUE(browser_management_service);
     ASSERT_TRUE(browser_management_service->IsManaged());
 
-    // This is a managed browser, so a non-enterprise account must be signed in
-    // in order to get the actuation capability.
-    SimulatePrimaryAccountChangedSignIn(&kNonEnterpriseAccount);
+    // This is a managed browser, so a non-enterprise account is signed in by
+    // default in order to get the actuation capability.
+    SimulatePrimaryAccountChangedSignIn(&GetInitialAccount());
     GetProfile()->GetPrefs()->SetInteger(
         subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  }
+
+  virtual const TestAccount& GetInitialAccount() const {
+    return kNonEnterpriseAccount;
   }
 
   void TearDownOnMainThread() override {
@@ -548,9 +552,17 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
   ExpectErrorResult(result, actor::mojom::ActionResultCode::kTaskPaused);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
-                       ManagedEnterpriseAccountDoesNotRequireTierCheck) {
-  SimulatePrimaryAccountChangedSignIn(&kEnterpriseAccount);
+class GlicActorPolicyCheckerBrowserTestManagedBrowserEnterpriseAccount
+    : public GlicActorPolicyCheckerBrowserTestManagedBrowser {
+ public:
+  const TestAccount& GetInitialAccount() const override {
+    return kEnterpriseAccount;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActorPolicyCheckerBrowserTestManagedBrowserEnterpriseAccount,
+    ManagedEnterpriseAccountDoesNotRequireTierCheck) {
   GetProfile()->GetPrefs()->SetInteger(
       subscription_eligibility::prefs::kAiSubscriptionTier, 0);
 
@@ -561,7 +573,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
 }
 
 class GlicActorPolicyCheckerBrowserTestManagedBrowserFeatureDisabled
-    : public GlicActorPolicyCheckerBrowserTestManagedBrowser {
+    : public GlicActorPolicyCheckerBrowserTestManagedBrowserEnterpriseAccount {
  public:
   GlicActorPolicyCheckerBrowserTestManagedBrowserFeatureDisabled() {
     scoped_feature_list_.InitAndDisableFeature(
@@ -578,7 +590,6 @@ class GlicActorPolicyCheckerBrowserTestManagedBrowserFeatureDisabled
 IN_PROC_BROWSER_TEST_F(
     GlicActorPolicyCheckerBrowserTestManagedBrowserFeatureDisabled,
     ManagedEnterpriseAccountRequiresTierCheckWhenFeatureDisabled) {
-  SimulatePrimaryAccountChangedSignIn(&kEnterpriseAccount);
   GetProfile()->GetPrefs()->SetInteger(
       subscription_eligibility::prefs::kAiSubscriptionTier, 0);
 

@@ -57,6 +57,7 @@
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
@@ -419,13 +420,13 @@ class GlicMessagingWebViewGuestTest : public GlicMessagingBrowserTest {
 
   void SetUpOnMainThread() override {
     GlicMessagingBrowserTest::SetUpOnMainThread();
-    SetupIdentityAndCapabilities();
+    const AccountInfo account_info = SetupIdentityAndCapabilities();
     IdentityTestEnvironmentProfileAdaptor adaptor(profile());
     adaptor.identity_test_env()->SetTestURLLoaderFactory(
         &test_url_loader_factory_);
     adaptor.identity_test_env()->SetCookieAccounts(
-        {{.email = "test@example.com",
-          .gaia_id = signin::GetTestGaiaIdForEmail("test@example.com")}});
+        {{.email = std::string(account_info.GetEmail()),
+          .gaia_id = account_info.GetGaiaId()}});
   }
 
  private:

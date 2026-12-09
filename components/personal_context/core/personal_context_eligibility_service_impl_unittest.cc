@@ -29,7 +29,10 @@
 #include "components/prefs/pref_service_factory.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/prefs/testing_pref_store.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -69,6 +72,22 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
               bool is_underaged = false,
               bool is_managed = false) {
     AccountInfo account_info = identity_test_env_.MakeAccountAvailable(email);
+    UpdateAccountInfo(account_info, is_underaged, is_managed);
+    identity_test_env_.SetPrimaryAccount(email, signin::ConsentLevel::kSignin);
+  }
+
+  void UpdatePrimaryAccount(bool is_underaged = false,
+                            bool is_managed = false) {
+    AccountInfo account_info =
+        identity_test_env_.identity_manager()->FindExtendedAccountInfo(
+            identity_test_env_.identity_manager()->GetPrimaryAccountInfo(
+                signin::ConsentLevel::kSignin));
+    UpdateAccountInfo(account_info, is_underaged, is_managed);
+  }
+
+  void UpdateAccountInfo(const AccountInfo& account_info,
+                         bool is_underaged,
+                         bool is_managed) {
     AccountInfo::Builder builder(account_info);
     if (is_managed) {
       builder.SetHostedDomain("example.com");
@@ -80,7 +99,6 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
     mutator.set_can_use_model_execution_features(!is_underaged);
     builder.UpdateAccountCapabilitiesWith(capabilities);
     identity_test_env_.UpdateAccountInfoForAccount(builder.Build());
-    identity_test_env_.SetPrimaryAccount(email, signin::ConsentLevel::kSignin);
   }
 
   void CreateService(const std::string& country_code,
@@ -196,7 +214,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest, DisabledWhenSignedOut) {
 
 // Verifies that the service is disabled for underaged users.
 TEST_F(PersonalContextEligibilityServiceImplTest, DisabledWhenUnderaged) {
-  SignIn("under@gmail.com", /*is_underaged=*/true);
+  UpdatePrimaryAccount(/*is_underaged=*/true);
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -208,7 +226,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest, DisabledWhenUnderaged) {
 
 // Verifies that the service is disabled for managed (enterprise) accounts.
 TEST_F(PersonalContextEligibilityServiceImplTest, DisabledWhenManaged) {
-  SignIn("managed@example.com", /*is_underaged=*/false, /*is_managed=*/true);
+  UpdatePrimaryAccount(/*is_underaged=*/false, /*is_managed=*/true);
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -508,7 +526,12 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
   scoped_observation.Observe(&service());
   EXPECT_CALL(observer, OnEligibilityStateChanged).Times(0);
 
+#if !BUILDFLAG(IS_CHROMEOS)
+  identity_test_env_.ClearPrimaryAccount();
   SignIn("other@gmail.com");
+#else
+  UpdatePrimaryAccount();
+#endif
   service().OnAccountSettingsLoaded();
 #if !BUILDFLAG(IS_IOS)
   pref_service_.SetInteger(

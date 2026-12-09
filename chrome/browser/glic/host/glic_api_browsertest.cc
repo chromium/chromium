@@ -5119,6 +5119,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
 class GlicApiTestWithGeminiActOnWebPolicy : public GlicApiTest {
  public:
   GlicApiTestWithGeminiActOnWebPolicy() {
+    glic_test_environment().SetForceSigninAndModelExecutionCapability(false);
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{features::kGlicActor,
           {{features::kGlicActorEnterprisePrefDefault.name,

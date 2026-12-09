@@ -5736,19 +5736,6 @@ TEST_F(ContextHubServiceProjectResumeTest, SignOutClearsCachedCards) {
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(ContextHubServiceProjectResumeTest, AccountSwitchClearsCachedCards) {
-  identity_test_environment_.MakePrimaryAccountAvailable(
-      "first@example.com", signin::ConsentLevel::kSignin);
-  ASSERT_THAT(FetchCardTitles("First"), ElementsAre("First"));
-
-  // Switch to another account without signing out in between.
-  identity_test_environment_.MakePrimaryAccountAvailable(
-      "second@example.com", signin::ConsentLevel::kSignin);
-
-  EXPECT_THAT(FetchCardTitles("Second"), ElementsAre("Second"));
-  EXPECT_EQ(request_count_, 2);
-}
-
 TEST_F(ContextHubServiceProjectResumeTest, ShutdownAnswersWaitingCallers) {
   base::test::TestFuture<ProjectResumeFetchResult> in_flight;
   service_with_store_->FetchProjectResume(/*force_refresh=*/false,

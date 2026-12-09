@@ -32,7 +32,11 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/sessions/core/session_id.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/test/data_type_store_test_util.h"
 #include "components/sync/test/mock_data_type_local_change_processor.h"
 #include "net/base/url_util.h"
@@ -286,12 +290,11 @@ TEST_F(ContextualTasksServiceImplTest, CreateTask_Persistent) {
 
 TEST_F(ContextualTasksServiceImplTest,
        CreateTaskFromUrl_MatchesPrimaryAccount) {
-  AccountInfo primary_account_info =
-      identity_test_environment_.MakePrimaryAccountAvailable(
-          "primary@example.com", signin::ConsentLevel::kSignin);
+  CoreAccountInfo primary_account_info =
+      identity_test_environment_.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
   identity_test_environment_.SetCookieAccounts(
-      {{std::string(primary_account_info.GetEmail()),
-        primary_account_info.GetGaiaId()}});
+      {{primary_account_info.email, primary_account_info.gaia}});
 
   ContextualTask task =
       service_->CreateTaskFromUrl(GURL("https://google.com?authuser=0"));
@@ -301,9 +304,6 @@ TEST_F(ContextualTasksServiceImplTest,
 
 TEST_F(ContextualTasksServiceImplTest,
        CreateTaskFromUrl_DoesNotMatchPrimaryAccount) {
-  AccountInfo primary_account_info =
-      identity_test_environment_.MakePrimaryAccountAvailable(
-          "primary@example.com", signin::ConsentLevel::kSignin);
   identity_test_environment_.SetCookieAccounts(
       {{"secondary@example.com",
         signin::GetTestGaiaIdForEmail("secondary@example.com")}});

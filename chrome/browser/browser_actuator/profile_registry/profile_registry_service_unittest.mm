@@ -67,7 +67,6 @@ namespace browser_actuator {
 namespace {
 
 constexpr char kTestEmail[] = "user@example.com";
-constexpr char kSecondEmail[] = "second@example.com";
 constexpr char kClientId1[] = "client-id-1";
 constexpr char kClientId2[] = "client-id-2";
 constexpr char kProfileDirName[] = "Profile 1";
@@ -377,41 +376,6 @@ TEST_F(ProfileRegistryServiceTest,
       ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
-}
-
-TEST_F(ProfileRegistryServiceTest,
-       DirectPrimaryAccountSwitchDeletesOldEntryAndWaitsForNewClientId) {
-  SignIn(kTestEmail);
-  local_provider()->SetLocalDeviceGuid(kClientId1,
-                                       /*notify_initialized=*/false);
-  CreateService();
-  FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
-
-  // Switching `ConsentLevel::kSignin` directly to a second account while
-  // `LocalDeviceInfo` still holds `kClientId1` must delete the first account's
-  // entry rather than associating `kClientId1` with the second account.
-  const CoreAccountInfo second_account = SignIn(kSecondEmail);
-  FlushService();
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
-
-  // Sync then clears the old `LocalDeviceInfo` and re-initializes it with a new
-  // client ID, as `DeviceInfoSyncBridge` does when the account changes.
-  local_provider()->ClearLocalDeviceInfo();
-  device_info_sync_service()->NotifyDeviceInfoChanged();
-  FlushService();
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
-
-  local_provider()->SetLocalDeviceGuid(kClientId2, /*notify_initialized=*/true);
-  FlushService();
-  std::vector<ProfileRegistryKeychainItem> items =
-      ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
-  EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId2));
-  std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
-  ASSERT_TRUE(parsed.has_value());
-  EXPECT_EQ(parsed->gaia_id(), second_account.gaia.ToString());
 }
 
 TEST_F(ProfileRegistryServiceTest,

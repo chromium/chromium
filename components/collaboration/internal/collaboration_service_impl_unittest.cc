@@ -9,6 +9,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/collaboration/internal/collaboration_controller.h"
 #include "components/collaboration/public/pref_names.h"
 #include "components/collaboration/test_support/mock_collaboration_controller_delegate.h"
@@ -238,11 +239,14 @@ TEST_F(CollaborationServiceImplTest, GetServiceStatus_ManagedAccount) {
   EXPECT_EQ(service_->GetServiceStatus().collaboration_status,
             CollaborationStatus::kDisabledForPolicy);
 
-  // Signin a consumer account re-enable the feature.
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Sign in a consumer account to re-enable the feature.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable(kConsumerUserEmail,
                                                  signin::ConsentLevel::kSignin);
   EXPECT_EQ(service_->GetServiceStatus().collaboration_status,
             CollaborationStatus::kEnabledCreateAndJoin);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 TEST_F(CollaborationServiceImplTest, StartJoinFlow) {

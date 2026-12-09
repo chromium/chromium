@@ -11,7 +11,10 @@
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
@@ -55,20 +58,25 @@ void GlicPrivateApiTestBase::SetUpCommandLine(base::CommandLine* command_line) {
   ExtensionApiTest::SetUpCommandLine(command_line);
 }
 
-void GlicPrivateApiTestBase::SetupIdentityAndCapabilities() {
-  Profile* test_profile = profile();
-  AccountInfo account_info = signin::MakePrimaryAccountAvailable(
-      IdentityManagerFactory::GetForProfile(test_profile), "test@example.com",
-      signin::ConsentLevel::kSignin);
+AccountInfo GlicPrivateApiTestBase::SetupIdentityAndCapabilities() {
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  AccountInfo account_info =
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)
+          ? identity_manager->FindExtendedAccountInfo(
+                identity_manager->GetPrimaryAccountInfo(
+                    signin::ConsentLevel::kSignin))
+          : signin::MakePrimaryAccountAvailable(identity_manager,
+                                                "test@example.com",
+                                                signin::ConsentLevel::kSignin);
 
   AccountCapabilitiesTestMutator mutator(&account_info);
   mutator.set_can_use_gemini_in_chrome(true);
   mutator.set_can_use_model_execution_features(true);
-  signin::UpdateAccountInfoForAccount(
-      IdentityManagerFactory::GetForProfile(test_profile), account_info);
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
 
-  signin::SetAutomaticIssueOfAccessTokens(
-      IdentityManagerFactory::GetForProfile(test_profile), true);
+  signin::SetAutomaticIssueOfAccessTokens(identity_manager, true);
+  return account_info;
 }
 
 // static

@@ -775,23 +775,6 @@ TEST_F(GlicDrivePickerManagerTest,
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
   ExpectOutcome(GlicDrivePickerOutcome::kChromeSignInRequired);
 }
-
-TEST_F(GlicDrivePickerManagerTest,
-       LiveAccountSwitchToIneligibleAccountAbortsWithAccountMismatch) {
-  base::test::TestFuture<ShowResult> future;
-  OpenPicker(base::UnguessableToken::Create(), future);
-
-  // Switching to an account without `can_use_gemini_in_chrome` makes
-  // `GlicEnabling` report ineligible before `DrivePickerAccountWatcher` runs;
-  // verify `OnPolicyOrEnablingChanged()` still reports `kAccountMismatch`.
-  identity_test_env()->MakePrimaryAccountAvailable(
-      "other@gmail.com", signin::ConsentLevel::kSignin);
-
-  EXPECT_EQ(future.Get(),
-            base::unexpected(GlicDrivePickerError::kAccountMismatch));
-  EXPECT_FALSE(manager_->IsPickerActiveForTesting());
-  ExpectOutcome(GlicDrivePickerOutcome::kAccountMismatch);
-}
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(GlicDrivePickerManagerTest,

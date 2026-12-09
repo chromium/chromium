@@ -928,32 +928,6 @@ TEST_P(SyncAuthManagerTest, PrimaryAccountWithNoSyncConsent) {
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-// Primary account with no sync consent is not supported on Android and iOS.
-// On CrOS the unconsented primary account can't be changed or removed, but can
-// be granted sync consent.
-TEST_P(SyncAuthManagerTest, PicksNewPrimaryAccountWithSyncConsent) {
-  std::unique_ptr<SyncAuthManager> auth_manager = CreateAuthManager();
-  auth_manager->RegisterForAuthNotifications();
-
-  ASSERT_TRUE(
-      auth_manager->GetActiveAccountInfo().account_info.account_id.empty());
-
-  // Make a primary account with no sync consent available.
-  AccountInfo unconsented_primary_account_info =
-      identity_env()->MakePrimaryAccountAvailable(
-          "test@email.com", signin::ConsentLevel::kSignin);
-  ASSERT_EQ(auth_manager->GetActiveAccountInfo().account_info.account_id,
-            unconsented_primary_account_info.GetAccountId());
-
-  // Once a primary account with sync consent becomes available, the unconsented
-  // primary account should be overridden.
-  AccountInfo primary_account_info =
-      identity_env()->MakePrimaryAccountAvailable("primary@email.com",
-                                                  /*consent_level=*/GetParam());
-  EXPECT_EQ(auth_manager->GetActiveAccountInfo().account_info.account_id,
-            primary_account_info.GetAccountId());
-}
-
 TEST_P(SyncAuthManagerTest,
        DropsAccountWhenPrimaryAccountWithNoSyncConsentGoesAway) {
   std::unique_ptr<SyncAuthManager> auth_manager = CreateAuthManager();

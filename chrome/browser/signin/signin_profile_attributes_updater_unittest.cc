@@ -184,24 +184,6 @@ TEST_F(SigninProfileAttributesUpdaterTest,
   identity_test_env_.ClearPrimaryAccount();
   CheckProfilePrefsReset(pref_service, false);
 }
-
-TEST_F(SigninProfileAttributesUpdaterTest,
-       EnablingSyncWithDifferentAccountThanUPAResetsProfilePrefs) {
-  PrefService* pref_service = profile_->GetPrefs();
-  ProfileAttributesEntry* entry =
-      profile_manager_.profile_attributes_storage()
-          ->GetProfileAttributesWithPath(profile_->GetPath());
-  ASSERT_NE(entry, nullptr);
-  AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
-      "email1@example.com", signin::ConsentLevel::kSignin);
-  EXPECT_FALSE(entry->IsAuthenticated());
-  SetProfilePrefs(pref_service);
-  // Set primary account to a different account than the UPA.
-  AccountInfo primary_account = identity_test_env_.MakePrimaryAccountAvailable(
-      "primary@example.com", signin::ConsentLevel::kSync);
-  EXPECT_TRUE(entry->IsAuthenticated());
-  CheckProfilePrefsReset(pref_service, false);
-}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class SigninProfileAttributesUpdaterWithForceSigninTest

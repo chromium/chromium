@@ -57,6 +57,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/command_line_switches.h"
 #include "components/trusted_vault/proto/vault.pb.h"
@@ -792,6 +793,7 @@ TEST_F(EnclaveManagerTest, GetAccessTokenErrorMetric_Failure) {
       GoogleServiceAuthError::State::INVALID_GAIA_CREDENTIALS, 1);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(EnclaveManagerTest, IsRegisteredForAccount) {
   auto is_registered_for_account = [this](const GaiaId& gaia_id) {
     BoolFuture future;
@@ -811,6 +813,7 @@ TEST_F(EnclaveManagerTest, IsRegisteredForAccount) {
 
   // After switching to a different, unregistered primary account, the
   // registration of the first account is still reported.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("test2@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   const GaiaId gaia2 =
@@ -830,6 +833,7 @@ TEST_F(EnclaveManagerTest, IsRegisteredForAccount) {
   EXPECT_TRUE(is_registered_for_account(gaia1));
   EXPECT_TRUE(manager_.IsLoaded());
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(EnclaveManagerTest, HasStoreKeysLock) {
   EXPECT_FALSE(manager_.has_store_keys_lock());
@@ -845,6 +849,7 @@ TEST_F(EnclaveManagerTest, HasStoreKeysLock) {
   EXPECT_FALSE(manager_.has_store_keys_lock());
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(EnclaveManagerTest, PrimaryUserChange) {
   const std::string gaia1 =
       identity_test_env_.identity_manager()
@@ -859,6 +864,7 @@ TEST_F(EnclaveManagerTest, PrimaryUserChange) {
   ASSERT_TRUE(manager_.IsRegistered());
   EXPECT_THAT(GaiaAccountsInState(), testing::UnorderedElementsAre(gaia1));
 
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("test2@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   const std::string gaia2 =
@@ -890,6 +896,7 @@ TEST_F(EnclaveManagerTest, PrimaryUserChange) {
 
   // When the primary account changes, the second account should be dropped
   // because it was removed from the cookie jar.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("test3@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   const std::string gaia3 =
@@ -923,9 +930,10 @@ TEST_F(EnclaveManagerTest, PrimaryUserChangeDiscardsActions) {
   BoolFuture register_future2;
   manager_.RegisterIfNeeded(register_future2.GetCallback());
 
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("test2@gmail.com",
                                                  signin::ConsentLevel::kSignin);
-  // `MakePrimaryAccountAvailable` should have canceled any actions.
+  // Switching the primary account should have canceled any actions.
   ASSERT_TRUE(manager_.is_idle());
   ASSERT_FALSE(manager_.has_pending_keys());
   ASSERT_FALSE(manager_.IsRegistered());
@@ -936,6 +944,7 @@ TEST_F(EnclaveManagerTest, PrimaryUserChangeDiscardsActions) {
   EXPECT_TRUE(register_future2.Wait());
   ASSERT_FALSE(register_future2.Get());
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(EnclaveManagerTest, CookieJarChangeDoesNotDiscardActions) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -952,10 +961,12 @@ TEST_F(EnclaveManagerTest, CookieJarChangeDoesNotDiscardActions) {
   EXPECT_TRUE(loaded_future.Wait());
 
   // Simulating the presence of multiple accounts in the cookie jar.
-  identity_test_env_.MakePrimaryAccountAvailable("test2@gmail.com",
-                                                 signin::ConsentLevel::kSignin);
-  identity_test_env_.MakePrimaryAccountAvailable("test3@gmail.com",
-                                                 signin::ConsentLevel::kSignin);
+  identity_test_env_.SetCookieAccounts(
+      {{.email = account.email, .gaia_id = account.gaia},
+       {.email = "test2@gmail.com",
+        .gaia_id = signin::GetTestGaiaIdForEmail("test2@gmail.com")},
+       {.email = "test3@gmail.com",
+        .gaia_id = signin::GetTestGaiaIdForEmail("test3@gmail.com")}});
   identity_test_env_.MakePrimaryAccountAvailable(account.email,
                                                  signin::ConsentLevel::kSync);
 
@@ -2531,6 +2542,7 @@ TEST_P(EnclaveManagerICloudRecoveryTest,
   manager_.RecoverWithICloudKeychain(std::move(account_state),
                                      std::move(account_state_gaia_id),
                                      recovery_future.GetCallback());
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("other@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   ASSERT_TRUE(recovery_future.Wait());
@@ -2662,6 +2674,7 @@ TEST_F(EnclaveManagerTest,
   // Changing the primary account while `EnclaveManager` is still loading from
   // disk does not cancel queued actions, so the state machine runs with the new
   // primary account and must discard the state passed for `gaia_id_`.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("other@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   ASSERT_TRUE(recovery_future.Wait());
@@ -3092,6 +3105,7 @@ TEST_F(EnclaveManagerTest, CheckGpmPinAvailabilityWhenPinIsNotAvailable) {
   EXPECT_EQ(future.Get<1>(), gaia_id_);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(EnclaveManagerTest,
        DownloadAccountStateReportsGaiaIdOfRequestedAccount) {
   ASSERT_TRUE(Register());
@@ -3100,12 +3114,14 @@ TEST_F(EnclaveManagerTest,
       GaiaId>
       future;
   auto request = manager_.DownloadAccountState(future.GetCallback());
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("other@example.com",
                                                  signin::ConsentLevel::kSignin);
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Get<1>(), gaia_id_);
   // Don't check the state: it may be an error after the account switch.
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class OpportunisticKeyRetrievalEnclaveManagerTest : public EnclaveManagerTest {
  private:
@@ -3153,6 +3169,7 @@ TEST_F(OpportunisticKeyRetrievalEnclaveManagerTest,
   EXPECT_EQ(manager_.store_keys_count(), 0u);
 
   // Signing-in with another primary account (let's call it "Account 2").
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("test2@gmail.com",
                                                  signin::ConsentLevel::kSignin);
   const CoreAccountInfo account_2 =
@@ -3185,6 +3202,7 @@ TEST_F(OpportunisticKeyRetrievalEnclaveManagerTest,
   // The call to `identity_test_env_.MakePrimaryAccountAvailable(...)` triggers
   // `EnclaveManager::HandleIdentityChange`, which should start storing the
   // opportunistically retrieved key.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable(account_1.email,
                                                  signin::ConsentLevel::kSignin);
   // Another call to `identity_test_env_.MakePrimaryAccountAvailable(...)`

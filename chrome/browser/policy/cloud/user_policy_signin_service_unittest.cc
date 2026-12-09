@@ -88,10 +88,6 @@
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "components/device_signals/core/browser/pref_names.h"
-#include "components/signin/public/base/signin_metrics.h"
-#include "components/signin/public/identity_manager/account_info.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace em = enterprise_management;
@@ -1438,7 +1434,7 @@ TEST_F(UserPolicySigninServiceTest,
 }
 
 TEST_F(UserPolicySigninServiceTest,
-       PrimaryAccountSwitchWithoutSignOutClearsDeviceSignalsConsentPrefs) {
+       RevokeSyncConsentPreservesDeviceSignalsConsentPrefs) {
   TestingProfileManager testing_profile_manager(
       TestingBrowserProcess::GetGlobal());
   ASSERT_TRUE(testing_profile_manager.SetUp());
@@ -1506,31 +1502,6 @@ TEST_F(UserPolicySigninServiceTest,
   EXPECT_TRUE(test_profile->GetPrefs()->GetBoolean(
       device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
   EXPECT_TRUE(test_profile->GetPrefs()->GetBoolean(
-      device_signals::prefs::kDeviceSignalsConsentReceived));
-
-  AccountInfo second_account =
-      test_identity_env->MakeAccountAvailable("second_user@example.com");
-
-  // Switching directly to a different primary account without a sign-out event
-  // must shut down cloud policy and clear both consent prefs.
-  EXPECT_CALL(*test_mock_store, Clear());
-  EXPECT_EQ(test_identity_env->identity_manager()
-                ->GetPrimaryAccountMutator()
-                ->SetPrimaryAccount(second_account.GetAccountId(),
-                                    signin::ConsentLevel::kSignin,
-                                    signin_metrics::AccessPoint::kWebSignin),
-            signin::PrimaryAccountMutator::PrimaryAccountError::kNoError);
-
-  EXPECT_EQ(test_identity_env->identity_manager()->GetPrimaryAccountId(
-                signin::ConsentLevel::kSignin),
-            second_account.GetAccountId());
-  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
-      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
-  EXPECT_FALSE(test_profile->GetPrefs()->GetBoolean(
-      device_signals::prefs::kDeviceSignalsConsentReceived));
-  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
-      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
-  EXPECT_FALSE(test_profile->GetPrefs()->HasPrefPath(
       device_signals::prefs::kDeviceSignalsConsentReceived));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/autofill/core/browser/data_manager/addresses/account_name_email_store_test_api.h"
 #include "components/autofill/core/browser/data_manager/addresses/test_address_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
@@ -306,9 +307,11 @@ TEST_F(AccountNameEmailStoreTest, HashPrefSaving) {
                   signin::ConsentLevel::kSignin))));
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 // Tests that old profile is removed when new primary account is used.
 TEST_F(AccountNameEmailStoreTest, RemovingProfile) {
   CreatePrimaryAccount(kTestName1, kTestEmailAddress1);
+  identity_test_env().ClearPrimaryAccount();
   CreatePrimaryAccount(kTestName2, kTestEmailAddress2);
 
   EXPECT_THAT(address_data_manager().GetProfiles(),
@@ -316,6 +319,7 @@ TEST_F(AccountNameEmailStoreTest, RemovingProfile) {
                   base::UTF8ToUTF16(kTestName2),
                   base::UTF8ToUTF16(kTestEmailAddress2))));
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Tests that the `OnExtendedAccountInfoUpdated` method will create the
 // `kAccountNameEmail` profile on signin.

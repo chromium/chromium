@@ -145,7 +145,7 @@ TEST_F(BatchUploadServiceTest, SignedPending) {
 
 TEST_F(BatchUploadServiceTest, Syncing) {
   SigninWithFullInfo();
-  signin::SetPrimaryAccount(&identity_manager(), "email",
+  signin::SetPrimaryAccount(&identity_manager(), "test@gmail.com",
                             signin::ConsentLevel::kSync);
   BatchUploadService& service = CreateService();
   base::MockCallback<base::OnceCallback<void(bool)>> opened_callback;

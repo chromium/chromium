@@ -30,7 +30,6 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_browsertest_util.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/startup/startup_types.h"
@@ -51,7 +50,6 @@
 #include "components/custom_handlers/protocol_handler.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/prefs/pref_service.h"
-#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -204,11 +202,6 @@ class GlicInteractiveContextMenuTestBase
   void SetUpOnMainThread() override {
     glic::test::InteractiveGlicTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
-    signin::IdentityManager* identity_manager =
-        IdentityManagerFactory::GetForProfile(browser()->GetProfile());
-    signin::MakePrimaryAccountAvailable(identity_manager, "foo@google.com",
-                                        signin::ConsentLevel::kSignin);
-    signin::SetRefreshTokenForPrimaryAccount(identity_manager);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {

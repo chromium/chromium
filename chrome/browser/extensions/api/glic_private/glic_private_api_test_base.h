@@ -11,6 +11,8 @@
 
 #include "chrome/browser/extensions/extension_apitest.h"
 
+class AccountInfo;
+
 namespace content {
 class URLLoaderInterceptor;
 }
@@ -27,7 +29,7 @@ class GlicPrivateApiTestBase : public ExtensionApiTest {
   void SetUpCommandLine(base::CommandLine* command_line) override;
 
  protected:
-  void SetupIdentityAndCapabilities();
+  AccountInfo SetupIdentityAndCapabilities();
 
   static std::unique_ptr<content::URLLoaderInterceptor>
   CreateMockPromptResponseInterceptor(
