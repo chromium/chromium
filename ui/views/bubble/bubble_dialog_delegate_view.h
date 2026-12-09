@@ -206,13 +206,20 @@ class VIEWS_EXPORT BubbleDialogDelegate
     : public DialogDelegate,
       public ui::AnchoredDialogRegistry::FocusTarget {
  public:
+  // Creates a bubble anchored to `anchor` with a TOP_LEFT arrow. Use
+  // SetArrow(), set_shadow_config() and SetAutosize() to configure the bubble
+  // before its widget is created.
+  explicit BubbleDialogDelegate(BubbleAnchor anchor = {});
+  explicit BubbleDialogDelegate(View* anchor_view);
+
+  // DEPRECATED: Use the constructors above with SetArrow(),
+  // set_shadow_config() and SetAutosize() instead. Existing callers will be
+  // migrated and these constructors removed.
   BubbleDialogDelegate(
       BubbleAnchor anchor,
       BubbleBorder::Arrow arrow,
       BubbleBorder::Shadow shadow = BubbleBorder::DIALOG_SHADOW,
       bool autosize = false);
-
-  // Compatibility alias for old type.
   BubbleDialogDelegate(
       View* anchor_view,
       BubbleBorder::Arrow arrow,
@@ -884,10 +891,14 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
 
   // For use with std::make_unique<>(). Callers still must be in the friend list
   // below, just as with the private constructor.
-  explicit BubbleDialogDelegateView(
+  explicit BubbleDialogDelegateView(BddvPassKey, View* anchor_view = nullptr)
+      : BubbleDialogDelegateView(BubbleAnchor(anchor_view)) {}
+  // DEPRECATED: Use the constructor above with SetArrow(), set_shadow_config()
+  // and SetAutosize() instead.
+  BubbleDialogDelegateView(
       BddvPassKey,
-      View* anchor_view = nullptr,
-      BubbleBorder::Arrow arrow = views::BubbleBorder::TOP_LEFT,
+      View* anchor_view,
+      BubbleBorder::Arrow arrow,
       BubbleBorder::Shadow shadow = BubbleBorder::DIALOG_SHADOW,
       bool autosize = false)
       : BubbleDialogDelegateView(BubbleAnchor(anchor_view),
@@ -1030,19 +1041,24 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   FRIEND_TEST_ALL_PREFIXES(test::InteractionTestUtilViewsTest, ActivateSurface);
   FRIEND_TEST_ALL_PREFIXES(test::InteractionTestUtilViewsTest, Confirm);
 
-  // |shadow| usually doesn't need to be explicitly set, just uses the default
-  // argument. Unless on Mac when the bubble needs to use Views base shadow,
-  // override it with suitable bubble border type.
-  explicit BubbleDialogDelegateView(
-      BubbleAnchor anchor = {},
-      BubbleBorder::Arrow arrow = views::BubbleBorder::TOP_LEFT,
+  // Creates a bubble anchored to `anchor` with a TOP_LEFT arrow. Use
+  // SetArrow(), set_shadow_config() and SetAutosize() to configure the bubble
+  // before its widget is created.
+  explicit BubbleDialogDelegateView(BubbleAnchor anchor = {});
+  explicit BubbleDialogDelegateView(views::View* anchor_view)
+      : BubbleDialogDelegateView(BubbleAnchor(anchor_view)) {}
+
+  // DEPRECATED: Use the constructors above with SetArrow(),
+  // set_shadow_config() and SetAutosize() instead. Existing callers will be
+  // migrated and these constructors removed.
+  BubbleDialogDelegateView(
+      BubbleAnchor anchor,
+      BubbleBorder::Arrow arrow,
       BubbleBorder::Shadow shadow = BubbleBorder::DIALOG_SHADOW,
       bool autosize = false);
-
-  // Compat alias for old type.
-  explicit BubbleDialogDelegateView(
+  BubbleDialogDelegateView(
       views::View* anchor_view,
-      BubbleBorder::Arrow arrow = views::BubbleBorder::TOP_LEFT,
+      BubbleBorder::Arrow arrow,
       BubbleBorder::Shadow shadow = BubbleBorder::DIALOG_SHADOW,
       bool autosize = false)
       : BubbleDialogDelegateView(BubbleAnchor(anchor_view),

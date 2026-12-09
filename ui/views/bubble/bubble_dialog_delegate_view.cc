@@ -545,6 +545,12 @@ BubbleDialogDelegate::BubbleDialogDelegate(BubbleAnchor anchor,
                      base::Unretained(this)));
 }
 
+BubbleDialogDelegate::BubbleDialogDelegate(BubbleAnchor anchor)
+    : BubbleDialogDelegate(anchor, BubbleBorder::TOP_LEFT) {}
+
+BubbleDialogDelegate::BubbleDialogDelegate(View* anchor_view)
+    : BubbleDialogDelegate(BubbleAnchor(anchor_view)) {}
+
 BubbleDialogDelegate::BubbleDialogDelegate(View* anchor_view,
                                            BubbleBorder::Arrow arrow,
                                            BubbleBorder::Shadow shadow,
@@ -651,6 +657,9 @@ Widget* BubbleDialogDelegateView::CreateBubble(
     Widget::InitParams::Ownership ownership) {
   return CreateBubble(base::WrapUnique(delegate_view), ownership);
 }
+
+BubbleDialogDelegateView::BubbleDialogDelegateView(BubbleAnchor anchor)
+    : BubbleDialogDelegateView(anchor, BubbleBorder::TOP_LEFT) {}
 
 BubbleDialogDelegateView::BubbleDialogDelegateView(BubbleAnchor anchor,
                                                    BubbleBorder::Arrow arrow,

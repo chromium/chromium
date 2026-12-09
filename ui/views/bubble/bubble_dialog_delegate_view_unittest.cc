@@ -100,6 +100,13 @@ class TestBubbleDialogDelegateView : public BubbleDialogDelegateView {
 
   using BubbleDialogDelegateView::SetAnchorView;
 
+  // Creates a plain BubbleDialogDelegateView with the anchor-only constructor.
+  static std::unique_ptr<BubbleDialogDelegateView> CreateWithAnchorOnly(
+      View* anchor_view) {
+    return std::make_unique<BubbleDialogDelegateView>(CreatePassKey(),
+                                                      anchor_view);
+  }
+
   // BubbleDialogDelegateView overrides:
   View* GetInitiallyFocusedView() override { return view_; }
   gfx::Size CalculatePreferredSize(
@@ -275,6 +282,34 @@ BEGIN_METADATA(SwallowsWindowClosingBubbleDelegate)
 END_METADATA
 
 }  // namespace
+
+TEST_F(BubbleDialogDelegateViewTest, AnchorOnlyConstructorDefaults) {
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  std::unique_ptr<BubbleDialogDelegateView> bubble =
+      TestBubbleDialogDelegateView::CreateWithAnchorOnly(
+          anchor_widget->GetContentsView());
+  EXPECT_EQ(anchor_widget->GetContentsView(), bubble->GetAnchorView());
+  EXPECT_EQ(BubbleBorder::TOP_LEFT, bubble->arrow());
+  EXPECT_EQ(BubbleBorder::DIALOG_SHADOW, bubble->shadow_config().shadow_type);
+  EXPECT_FALSE(bubble->is_autosized());
+}
+
+TEST_F(BubbleDialogDelegateViewTest,
+       BubbleDialogDelegateAnchorOnlyConstructorDefaults) {
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  BubbleDialogDelegate delegate(anchor_widget->GetContentsView());
+  EXPECT_EQ(anchor_widget->GetContentsView(), delegate.GetAnchorView());
+  EXPECT_EQ(BubbleBorder::TOP_LEFT, delegate.arrow());
+  EXPECT_EQ(BubbleBorder::DIALOG_SHADOW, delegate.shadow_config().shadow_type);
+  EXPECT_FALSE(delegate.is_autosized());
+
+  // An unanchored delegate can be default-constructed.
+  BubbleDialogDelegate unanchored_delegate;
+  EXPECT_EQ(nullptr, unanchored_delegate.GetAnchorView());
+  EXPECT_EQ(BubbleBorder::TOP_LEFT, unanchored_delegate.arrow());
+}
 
 TEST_F(BubbleDialogDelegateViewTest, SetAutosize) {
   std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
