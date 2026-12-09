@@ -113,8 +113,6 @@
 }
 
 #browseIcon {
-  --iron-icon-height: 18px;
-  --iron-icon-width: 18px;
   flex-shrink: 0;
   height: 18px;
   width: 18px;

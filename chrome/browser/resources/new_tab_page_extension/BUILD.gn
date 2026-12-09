@@ -78,6 +78,15 @@ generate_grd("build_tab_groups_icons_grdp") {
   resource_path_prefix = "new_tab_page_extension/modules/tab_groups/icons"
 }
 
+generate_grd("build_widget_platform_icons_grdp") {
+  grd_prefix = "new_tab_page_extension_widget_platform"
+  out_grd = "$target_gen_dir/widget_platform_icons_resources.grdp"
+  input_files = widget_platform_icons_files
+  input_files_base_dir =
+      rebase_path("../new_tab_page/modules/widget_platform/icons", "//")
+  resource_path_prefix = "new_tab_page_extension/modules/widget_platform/icons"
+}
+
 if (!optimize_webui) {
   generate_grd("build_shared_grdp") {
     grd_prefix = "new_tab_page_extension_shared"
@@ -107,6 +116,7 @@ build_webui("build") {
     ":build_icons_grdp",
     ":build_manifest_grdp",
     ":build_tab_groups_icons_grdp",
+    ":build_widget_platform_icons_grdp",
   ]
   extra_grdp_files = [
     "$target_gen_dir/authentication_icons_resources.grdp",
@@ -114,6 +124,7 @@ build_webui("build") {
     "$target_gen_dir/icons_resources.grdp",
     "$target_gen_dir/manifest.grdp",
     "$target_gen_dir/tab_groups_icons_resources.grdp",
+    "$target_gen_dir/widget_platform_icons_resources.grdp",
   ]
   if (!optimize_webui) {
     extra_grdp_deps += [ ":build_shared_grdp" ]

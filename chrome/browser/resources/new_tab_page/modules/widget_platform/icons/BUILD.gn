@@ -3,14 +3,12 @@
 # found in the LICENSE file.
 
 import("//ui/webui/resources/tools/generate_grd.gni")
+import("../widget_platform.gni")
 
 generate_grd("build_grdp") {
   grd_prefix = "widget_platform"
   out_grd = "$target_gen_dir/resources.grdp"
-  input_files = [
-    "preset_classic.png",
-    "preset_productivity.png",
-  ]
+  input_files = widget_platform_icons_files
   input_files_base_dir = rebase_path(".", "//")
   resource_path_prefix = "modules/widget_platform/icons"
 }

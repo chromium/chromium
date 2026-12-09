@@ -2,9 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import './browse_widgets_icons.html.js';
 
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -18,6 +16,7 @@ export interface BrowseWidgetsElement {
   $: {
     art: SVGSVGElement,
     browseButton: HTMLElement,
+    browseIcon: SVGSVGElement,
     closeButton: CrIconButtonElement,
     container: HTMLElement,
     copy: HTMLElement,

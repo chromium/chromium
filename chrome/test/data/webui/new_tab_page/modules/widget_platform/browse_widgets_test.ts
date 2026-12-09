@@ -48,6 +48,14 @@ suite('NewTabPageModulesBrowseWidgetsTest', () => {
         browseWidgets.$.container.getAttribute('aria-label'));
     assertEquals('true', browseWidgets.$.art.getAttribute('aria-hidden'));
     assertEquals(
+        'modules/widget_platform/icons/browse_art.svg#EXPORT_art',
+        browseWidgets.$.art.querySelector('use')?.getAttribute('href'));
+    assertEquals(
+        'true', browseWidgets.$.browseIcon.getAttribute('aria-hidden'));
+    assertEquals(
+        'modules/widget_platform/icons/browse.svg#EXPORT_browse',
+        browseWidgets.$.browseIcon.querySelector('use')?.getAttribute('href'));
+    assertEquals(
         loadTimeData.getString('browseWidgetsDismissAriaLabel'),
         browseWidgets.$.closeButton.getAttribute('aria-label'));
     assertEquals(
