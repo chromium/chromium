@@ -12,6 +12,7 @@ import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.animation.Animator;
 import android.content.res.Resources;
@@ -20,6 +21,7 @@ import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -67,7 +69,7 @@ public class ToolbarProgressBarTest {
 
     @Before
     public void setUp() {
-        mShadowLooper = ShadowLooper.shadowMainLooper();
+        mShadowLooper = shadowOf(Looper.getMainLooper());
 
         mActivityScenario =
                 ActivityScenario.launch(TestActivity.class)

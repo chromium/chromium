@@ -859,6 +859,75 @@ class A {
         self._check()
 
     @java("""
+import org.robolectric.shadows.ShadowLooper;
+class A {
+    void f() {
+        ShadowLooper.shadowMainLooper().idle();
+    }
+}
+""")
+    def test_RobolectricShadowMainLooper(self):
+        self._check(
+            'ShadowLooper.shadowMainLooper() and getShadowMainLooper() are '
+            'deprecated.'
+        )
+
+    @java("""
+import org.robolectric.shadows.ShadowLooper;
+class A {
+    void f() {
+        ShadowLooper.getShadowMainLooper().idle();
+    }
+}
+""")
+    def test_RobolectricShadowMainLooper_legacyGetter(self):
+        self._check(
+            'ShadowLooper.shadowMainLooper() and getShadowMainLooper() are '
+            'deprecated.'
+        )
+
+    @java("""
+import android.os.Looper;
+import org.robolectric.Shadows;
+class A {
+    // ShadowLooper.shadowMainLooper() is mentioned in a comment only.
+    void f() {
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+    }
+}
+""")
+    def test_RobolectricShadowMainLooper_good(self):
+        self._check()
+
+    @java("""
+import org.robolectric.shadows.ShadowLooper;
+class A {
+    void f() {
+        ShadowLooper.idleMainLooper(100);
+    }
+}
+""")
+    def test_RobolectricIdleMainLooper(self):
+        self._check('1-arg ShadowLooper.idleMainLooper(long) is deprecated.')
+
+    @java("""
+import java.util.concurrent.TimeUnit;
+import org.robolectric.shadows.ShadowLooper;
+class A {
+    long getDelay() {
+        return 100;
+    }
+    void f() {
+        ShadowLooper.idleMainLooper();
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper(getDelay(), TimeUnit.MILLISECONDS);
+    }
+}
+""")
+    def test_RobolectricIdleMainLooper_good(self):
+        self._check()
+
+    @java("""
 import androidx.annotation.Nullable;
 import org.chromium.build.annotations.NullMarked;
 @NullMarked class MarkImportsAsUsed<T extends @Nullable Object> {}

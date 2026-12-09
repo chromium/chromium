@@ -94,7 +94,8 @@ public class ConfirmQuitHelperUnitTest {
 
         // Advance the remainder of the hold duration to verify quit still succeeds.
         ShadowLooper.idleMainLooper(
-                ConfirmQuitHelper.HOLD_DURATION_MS - (ConfirmQuitHelper.DOUBLE_TAP_DELTA_MS + 50));
+                ConfirmQuitHelper.HOLD_DURATION_MS - (ConfirmQuitHelper.DOUBLE_TAP_DELTA_MS + 50),
+                TimeUnit.MILLISECONDS);
         verify(mObserver).onTerminate(false);
     }
 

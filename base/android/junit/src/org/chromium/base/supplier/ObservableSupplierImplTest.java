@@ -10,8 +10,10 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.os.Handler;
+import android.os.Looper;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -117,7 +119,7 @@ public class ObservableSupplierImplTest {
         Callback<String> supplierObserver = ignored -> called.set(true);
 
         mSupplier.addSyncObserverAndCallIfNonNull(supplierObserver); // !NotifyBehavior.POST_ON_ADD
-        boolean idle = ShadowLooper.shadowMainLooper().isIdle();
+        boolean idle = shadowOf(Looper.getMainLooper()).isIdle();
         assertTrue(idle);
     }
 
@@ -128,11 +130,11 @@ public class ObservableSupplierImplTest {
         Callback<String> supplierObserver = ignored -> called.set(true);
 
         mSupplier.addSyncObserver(supplierObserver); // !NotifyBehavior.POST_ON_CHANGE
-        boolean idle = ShadowLooper.shadowMainLooper().isIdle();
+        boolean idle = shadowOf(Looper.getMainLooper()).isIdle();
         assertTrue(idle);
 
         mSupplier.set(TEST_STRING_2);
-        idle = ShadowLooper.shadowMainLooper().isIdle();
+        idle = shadowOf(Looper.getMainLooper()).isIdle();
         assertTrue(idle);
     }
 

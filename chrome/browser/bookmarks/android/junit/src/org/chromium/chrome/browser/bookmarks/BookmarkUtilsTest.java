@@ -613,7 +613,7 @@ public class BookmarkUtilsTest {
         setUpDesktopPopup();
         View locationBar = addLocationBar();
         View anchorView = addToolbarAnchor();
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         addOrEditBookmarkWithAnchor(anchorView);
 
@@ -633,7 +633,7 @@ public class BookmarkUtilsTest {
         setUpDesktopPopup();
         addLocationBar().setVisibility(View.GONE);
         View anchorView = addToolbarAnchor();
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         addOrEditBookmarkWithAnchor(anchorView);
 
@@ -648,10 +648,10 @@ public class BookmarkUtilsTest {
     public void testShowSaveFlow_desktopPopup_contentFallbackDoesNotAlignWithLocationBar() {
         setUpDesktopPopup();
         addLocationBar();
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         addOrEditBookmarkWithAnchor(/* anchorView= */ null);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         // Default positioning against full-window android.R.id.content does not align to
         // location_bar (whereas removing the content guard shrinks the anchor to location_bar's
@@ -1352,7 +1352,7 @@ public class BookmarkUtilsTest {
     }
 
     private PopupWindow getShownPopup() {
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
         PopupWindow popup =
                 Shadows.shadowOf(RuntimeEnvironment.getApplication()).getLatestPopupWindow();
         assertNotNull(popup);

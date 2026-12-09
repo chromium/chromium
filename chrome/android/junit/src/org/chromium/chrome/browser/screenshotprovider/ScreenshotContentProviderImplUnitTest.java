@@ -9,10 +9,12 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -104,7 +106,7 @@ public class ScreenshotContentProviderImplUnitTest {
 
     @After
     public void tearDown() {
-        ShadowLooper.shadowMainLooper().runToEndOfTasks();
+        shadowOf(Looper.getMainLooper()).runToEndOfTasks();
     }
 
     @Test

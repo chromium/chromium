@@ -25,6 +25,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.os.Looper;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -2264,14 +2267,14 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
 
         NavigationHandle navigation = startNavigation(destinationUrl);
         assertVisibilityConstraints(delegate, BrowserControlsState.BOTH);
-        assertNotEquals(Duration.ZERO, ShadowLooper.shadowMainLooper().getNextScheduledTaskTime());
+        assertNotEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).getNextScheduledTaskTime());
 
         // Detaching the tab mid-navigation cancels the slow-load fallback and locks the delegate.
         mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
         assertVisibilityConstraints(delegate, BrowserControlsState.SHOWN);
         verifyControlsLockedShown();
         ShadowLooper.idleMainLooper();
-        assertEquals(Duration.ZERO, ShadowLooper.shadowMainLooper().getNextScheduledTaskTime());
+        assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).getNextScheduledTaskTime());
 
         finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
         assertPostLoadLockExpiresAfterDelay(delegate);

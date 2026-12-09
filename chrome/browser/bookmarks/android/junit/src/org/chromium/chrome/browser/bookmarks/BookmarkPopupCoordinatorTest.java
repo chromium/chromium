@@ -114,7 +114,7 @@ public class BookmarkPopupCoordinatorTest {
         assertTrue(mCoordinator.getPopupWindowForTesting().isShowing());
 
         mAnchor.layout(0, 0, 500, 500);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         assertFalse(mCoordinator.getPopupWindowForTesting().isShowing());
     }
@@ -171,7 +171,7 @@ public class BookmarkPopupCoordinatorTest {
         rightHalfAnchor.setPadding(/* left= */ 8, /* top= */ 0, /* right= */ 6, /* bottom= */ 0);
         View leftHalfAnchor = addAnchor(root, /* left= */ 500, /* width= */ 48);
         mActivity.setContentView(root);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         showAndAssertAligned(starAnchor, omnibox, /* expectedEndX= */ 900).destroy();
         showAndAssertAligned(rightHalfAnchor, omnibox, /* expectedEndX= */ 1042).destroy();
@@ -191,7 +191,7 @@ public class BookmarkPopupCoordinatorTest {
         rightHalfAnchor.setPaddingRelative(
                 /* start= */ 14, /* top= */ 0, /* end= */ 2, /* bottom= */ 0);
         mActivity.setContentView(root);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         showAndAssertAligned(starAnchor, omnibox, /* expectedEndX= */ 380).destroy();
         showAndAssertAligned(leftHalfAnchor, omnibox, /* expectedEndX= */ 202).destroy();
@@ -204,7 +204,7 @@ public class BookmarkPopupCoordinatorTest {
         FrameLayout root = new FrameLayout(mActivity);
         View anchor = addAnchor(root, /* left= */ 500, /* width= */ 48);
         mActivity.setContentView(root);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         BookmarkPopupCoordinator coordinator = createAndShowPopup(anchor, /* omnibox= */ null);
 
@@ -234,7 +234,7 @@ public class BookmarkPopupCoordinatorTest {
         FrameLayout omnibox = addOmnibox(root, /* left= */ 100, /* height= */ 96);
         View menuAnchor = addAnchor(root, /* left= */ 1000, /* width= */ 48);
         mActivity.setContentView(root);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         BookmarkPopupCoordinator coordinator =
                 showAndAssertAligned(menuAnchor, omnibox, /* expectedEndX= */ 1048);
@@ -243,9 +243,9 @@ public class BookmarkPopupCoordinatorTest {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) omnibox.getLayoutParams();
         params.height = 48;
         omnibox.setLayoutParams(params);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
         menuAnchor.getViewTreeObserver().dispatchOnPreDraw();
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         assertPopupTopAlignedWithOmnibox(omnibox, coordinator.getViewForTesting());
         coordinator.destroy();
@@ -265,7 +265,7 @@ public class BookmarkPopupCoordinatorTest {
         root.addView(omnibox);
         root.addView(buttonAnchor);
         mActivity.setContentView(root);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
 
         Rect bgPadding = new Rect(/* left= */ 11, /* top= */ 7, /* right= */ 13, /* bottom= */ 19);
         int verticalOffset = 5;
@@ -291,7 +291,7 @@ public class BookmarkPopupCoordinatorTest {
                 outRect);
 
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
         BookmarkPopupCoordinator.computeOmniboxAlignedRect(
                 buttonAnchor,
                 omnibox,
@@ -324,7 +324,7 @@ public class BookmarkPopupCoordinatorTest {
                 new BookmarkId(/* id= */ 1, BookmarkType.NORMAL),
                 BookmarkPopupLaunchType.BOOKMARK,
                 /* isNewBookmark= */ true);
-        ShadowLooper.shadowMainLooper().idle();
+        ShadowLooper.idleMainLooper();
         assertTrue(coordinator.getPopupWindowForTesting().isShowing());
         return coordinator;
     }
