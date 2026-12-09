@@ -160,6 +160,11 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         return mIsDestroyed;
     }
 
+    /** Returns whether this orchestrator belongs to a recreated activity. */
+    public boolean isFromRecreating() {
+        return mIsFromRecreating;
+    }
+
     @EnsuresNonNull({
         "mTabPersistentStore",
         "mTabPersistencePolicy",

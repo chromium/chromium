@@ -40,6 +40,9 @@ import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.night_mode.ThemeType;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -105,6 +108,8 @@ public class TabArchiverUnitTest {
 
     @After
     public void tearDown() {
+        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.UI_THEME_SETTING);
+        mTabArchiver.onArchivePassSkipped();
         TabStateExtractor.resetTabStatesForTesting();
     }
 
@@ -638,5 +643,31 @@ public class TabArchiverUnitTest {
         shadowOf(Looper.getMainLooper()).idle();
         verify(observer, never()).onDeclutterPassCompleted();
         verify(observer, never()).onArchivePersistedTabDataCreated();
+    }
+
+    @Test
+    public void testOnArchivePassSkipped_UpdatesUiThemeSetting() {
+        when(mTabArchiveSettings.getMaxSimultaneousArchives()).thenReturn(1);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.UI_THEME_SETTING, ThemeType.LIGHT);
+        mTabArchiver.onArchivePassSkipped();
+
+        // Changing the theme without calling onArchivePassSkipped() skips the archive pass.
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.UI_THEME_SETTING, ThemeType.DARK);
+        mTabArchiver.doArchivePass(mTabModelSelector);
+        verify(mArchivedTabCreator, never())
+                .createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE));
+
+        // Drain the posted broadcastDeclutterComplete() task, then change theme again and sync via
+        // onArchivePassSkipped() so the subsequent archive pass is not skipped.
+        shadowOf(Looper.getMainLooper()).idle();
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.UI_THEME_SETTING, ThemeType.LIGHT);
+        mTabArchiver.onArchivePassSkipped();
+        mTabArchiver.doArchivePass(mTabModelSelector);
+
+        verify(mArchivedTabCreator, times(1))
+                .createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE));
     }
 }

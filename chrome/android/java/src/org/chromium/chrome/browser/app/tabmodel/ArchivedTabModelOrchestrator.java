@@ -640,17 +640,29 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     }
 
     /**
-     * Registers an orchestrator as active for declutter. Runs a declutter pass, and schedules a
+     * Registers an orchestrator as active for declutter. Runs a declutter pass (skipping the
+     * initial archive pass when the orchestrator belongs to a recreated activity), and schedules a
      * recurring pass for long-running chrome instances (e.g. chrome is open but in the background
      * for weeks).
      */
     public void registerTabModelOrchestrator(TabbedModeTabModelOrchestrator orchestrator) {
         registerActivityOrchestrator(orchestrator);
         assertNativeReady();
-        if (getTabArchiveSettings().getArchiveEnabled()) {
-            doDeclutterPass(orchestrator);
-        } else {
+        if (!getTabArchiveSettings().getArchiveEnabled()) {
             rescueArchivedTabs(orchestrator);
+        } else if (orchestrator.isFromRecreating()) {
+            TabModelUtils.runOnTabStateInitialized(
+                    mCallbackController.makeCancelable(
+                            () -> {
+                                if (mIsDestroyed || orchestrator.isDestroyed()) return;
+                                assertNativeReady();
+                                mTabArchiver.onArchivePassSkipped();
+                                orchestrator.onDeclutterPassCompleted();
+                            }),
+                    mTabModelSelector,
+                    assertNonNull(orchestrator.getTabModelSelector()));
+        } else {
+            doDeclutterPass(orchestrator);
         }
     }
 

@@ -45,6 +45,9 @@ public interface TabArchiver extends Destroyable {
      */
     void doArchivePass(TabModelSelector selectorToArchive);
 
+    /** Notifies the archiver that an archive pass was skipped (e.g., on activity recreation). */
+    void onArchivePassSkipped();
+
     /** Delete eligible archived tabs. */
     void doAutodeletePass();
 

@@ -156,6 +156,11 @@ public class TabArchiverImpl implements TabArchiver {
         broadcastDeclutterComplete();
     }
 
+    @Override
+    public void onArchivePassSkipped() {
+        sUiThemeSetting = NightModeUtils.getThemeSetting();
+    }
+
     @VisibleForTesting
     List<Tab> getTabsToArchive(TabModel regularTabModel) {
         List<Tab> tabsToArchive = new ArrayList<>();

@@ -1395,6 +1395,41 @@ public class ArchivedTabModelOrchestratorUnitTest {
         verify(historicalObserver).addSecondaryTabModelSupplier(newSupplier);
     }
 
+    @Test
+    @DisableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testRegisterTabModelOrchestrator_FromRecreating_SkipsInitialArchivePass() {
+        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
+        var orchestrator =
+                createProfileOrchestrator(/* tabStateInitialized= */ true, mMockTabArchiver);
+        orchestrator.getTabArchiveSettings().setArchiveEnabled(true);
+
+        TabbedModeTabModelOrchestrator recreatedOrch =
+                createMockActivityOrchestrator(
+                        /* tabStateInitialized= */ false,
+                        mMockProfile,
+                        mock(TabContentManager.class));
+        when(recreatedOrch.isFromRecreating()).thenReturn(true);
+
+        ArgumentCaptor<TabModelSelectorObserver> selectorObs =
+                ArgumentCaptor.forClass(TabModelSelectorObserver.class);
+        orchestrator.registerTabModelOrchestrator(recreatedOrch);
+        verify(recreatedOrch.getTabModelSelector()).addObserver(selectorObs.capture());
+        verify(mMockTabArchiver, never()).doArchivePass(any());
+        verify(mMockTabArchiver, never()).onArchivePassSkipped();
+        verify(recreatedOrch, never()).onDeclutterPassCompleted();
+
+        when(recreatedOrch.getTabModelSelector().isTabStateInitialized()).thenReturn(true);
+        selectorObs.getValue().onTabStateInitialized();
+
+        verify(mMockTabArchiver, never()).doArchivePass(any());
+        verify(mMockTabArchiver).onArchivePassSkipped();
+        verify(recreatedOrch).onDeclutterPassCompleted();
+
+        // Subsequent recurring declutter pass on the same recreated orchestrator still archives.
+        orchestrator.doDeclutterPass(recreatedOrch);
+        verify(mMockTabArchiver).doArchivePass(recreatedOrch.getTabModelSelector());
+    }
+
     private static class UnarchiveUndoTestFixture {
         public final List<TabModelSelectorObserver> selectorObservers = new ArrayList<>();
         public ArchivedTabModelOrchestrator orchestrator;
