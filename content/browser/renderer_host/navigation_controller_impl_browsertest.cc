@@ -25869,9 +25869,16 @@ class NavigationControllerSkipUrlInvalidationBrowserTest
       public ::testing::WithParamInterface<bool> {
  public:
   NavigationControllerSkipUrlInvalidationBrowserTest() {
-    feature_list_.InitWithFeatureState(
-        features::kSkipUrlInvalidationForUnchangedSameDocumentReplacement,
-        IsFeatureEnabled());
+    if (IsFeatureEnabled()) {
+      feature_list_.InitWithFeatures(
+          {features::kSkipUrlInvalidationForUnchangedSameDocumentReplacement},
+          {features::kSkipAllInvalidationsForUnchangedSameDocumentReplacement});
+    } else {
+      feature_list_.InitWithFeatures(
+          {},
+          {features::kSkipUrlInvalidationForUnchangedSameDocumentReplacement,
+           features::kSkipAllInvalidationsForUnchangedSameDocumentReplacement});
+    }
   }
 
   bool IsFeatureEnabled() const { return GetParam(); }

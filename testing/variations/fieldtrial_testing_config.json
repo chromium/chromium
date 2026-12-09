@@ -19428,8 +19428,9 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_20261029_CANARY_DEV",
+                    "name": "EnabledSkipAllInvalidations",
                     "enable_features": [
+                        "SkipAllInvalidationsForUnchangedSameDocumentReplacement",
                         "SkipUrlInvalidationForUnchangedSameDocumentReplacement"
                     ]
                 }
