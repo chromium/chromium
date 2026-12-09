@@ -102,6 +102,12 @@ bool IsSigninAvailable(const Profile* profile);
 // toggle to `profile`.
 bool ShouldShowSearchAggregatorSuggest(Profile* profile);
 
+#if !BUILDFLAG(IS_CHROMEOS)
+// Returns whether Settings shows the "Create desktop shortcut" toggle to
+// `profile`.
+bool IsProfileShortcutSettingVisible(const Profile* profile);
+#endif
+
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);
 

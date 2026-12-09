@@ -32,11 +32,16 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_shortcut_manager.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#endif
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/test/base/testing_browser_process.h"
-#include "chrome/test/base/testing_profile_manager.h"
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -372,6 +377,64 @@ TEST_F(SettingsSearchPeopleSectionTest,
   profile().GetPrefs()->SetList(spellcheck::prefs::kSpellCheckDictionaries,
                                 base::ListValue());
   EXPECT_THAT(GetIds(), Not(Contains(kSpellCheckId)));
+}
+#endif
+
+#if !BUILDFLAG(IS_CHROMEOS)
+class FakeProfileShortcutManager : public ProfileShortcutManager {
+ public:
+  explicit FakeProfileShortcutManager(bool can_create)
+      : can_create_(can_create) {}
+  ~FakeProfileShortcutManager() override = default;
+
+  void CreateOrUpdateProfileIcon(const base::FilePath& profile_path) override {}
+  void CreateProfileShortcut(const base::FilePath& profile_path) override {}
+  void RemoveProfileShortcuts(const base::FilePath& profile_path) override {}
+  void HasProfileShortcuts(const base::FilePath& profile_path,
+                           base::OnceCallback<void(bool)> callback) override {}
+  void GetShortcutProperties(const base::FilePath& profile_path,
+                             base::CommandLine* command_line,
+                             std::wstring* name,
+                             base::FilePath* icon_path) override {}
+  bool CanCreateProfileShortcut(const base::FilePath& profile_path) override {
+    return can_create_;
+  }
+
+ private:
+  bool can_create_;
+};
+
+TEST_F(SettingsSearchPeopleSectionTest,
+       CreateProfileShortcutFollowsProfileCount) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  // Destroy `section_` before `profile_manager` tears down its
+  // `ProfileAttributesStorage`, even if an assertion fails early.
+  base::ScopedClosureRunner reset_section(base::BindOnce(
+      &SettingsSearchPeopleSectionTest::ResetSection, base::Unretained(this)));
+  ASSERT_TRUE(profile_manager.SetUp());
+  profile_manager.profile_manager()->SetProfileShortcutManagerForTesting(
+      std::make_unique<FakeProfileShortcutManager>(/*can_create=*/true));
+
+  TestingProfile* profile = profile_manager.CreateTestingProfile("p1");
+  RegisterItems(profile);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kCreateProfileShortcut)));
+
+  // Adding a second profile registers the item without reconstructing.
+  profile_manager.CreateTestingProfile("p2");
+  EXPECT_THAT(GetIds(), Contains(SettingId::kCreateProfileShortcut));
+  const SettingsSearchItem& item = GetItem(SettingId::kCreateProfileShortcut);
+  EXPECT_EQ("/manageProfile", item.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_CREATE_SHORTCUT),
+            item.GetTitle());
+  EXPECT_THAT(
+      item.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_CUSTOMIZE_PROFILE)));
+  EXPECT_THAT(item.GetSynonyms(), IsEmpty());
+
+  // Removing the second profile removes it again.
+  profile_manager.DeleteTestingProfile("p2");
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kCreateProfileShortcut)));
 }
 #endif
 

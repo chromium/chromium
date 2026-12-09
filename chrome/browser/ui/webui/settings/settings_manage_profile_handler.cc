@@ -23,6 +23,7 @@
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
+#include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/url_constants.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -173,19 +174,10 @@ void ManageProfileHandler::HandleRequestProfileShortcutStatus(
   CHECK_EQ(1U, args.size());
   const std::string& callback_id = args[0].GetString();
 
-  // Don't show the add/remove desktop shortcut button in the single user case.
-  ProfileAttributesStorage& storage =
-      g_browser_process->profile_manager()->GetProfileAttributesStorage();
-  if (storage.GetNumberOfProfiles() <= 1u) {
-    ResolveJavascriptCallback(base::Value(callback_id),
-                              base::Value(kProfileShortcutSettingHidden));
-    return;
-  }
-
   ProfileShortcutManager* shortcut_manager =
       g_browser_process->profile_manager()->profile_shortcut_manager();
   CHECK(shortcut_manager, base::NotFatalUntil::M162);
-  if (!shortcut_manager->CanCreateProfileShortcut(profile_->GetPath())) {
+  if (!settings_utils::IsProfileShortcutSettingVisible(profile_)) {
     ResolveJavascriptCallback(base::Value(callback_id),
                               base::Value(kProfileShortcutSettingHidden));
     return;

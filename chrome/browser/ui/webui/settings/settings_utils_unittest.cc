@@ -43,10 +43,15 @@
 #include "third_party/blink/public/public_buildflags.h"
 #include "url/gurl.h"
 
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_shortcut_manager.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#endif
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/test/base/testing_profile_manager.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -490,5 +495,68 @@ TEST(SettingsUtilsTest, ShouldShowSearchAggregatorSuggest) {
   service->Add(std::make_unique<TemplateURL>(data));
   EXPECT_TRUE(ShouldShowSearchAggregatorSuggest(&profile));
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+namespace {
+
+class FakeProfileShortcutManager : public ProfileShortcutManager {
+ public:
+  explicit FakeProfileShortcutManager(bool can_create)
+      : can_create_(can_create) {}
+  ~FakeProfileShortcutManager() override = default;
+
+  void CreateOrUpdateProfileIcon(const base::FilePath& profile_path) override {}
+  void CreateProfileShortcut(const base::FilePath& profile_path) override {}
+  void RemoveProfileShortcuts(const base::FilePath& profile_path) override {}
+  void HasProfileShortcuts(const base::FilePath& profile_path,
+                           base::OnceCallback<void(bool)> callback) override {}
+  void GetShortcutProperties(const base::FilePath& profile_path,
+                             base::CommandLine* command_line,
+                             std::wstring* name,
+                             base::FilePath* icon_path) override {}
+  bool CanCreateProfileShortcut(const base::FilePath& profile_path) override {
+    return can_create_;
+  }
+
+  void set_can_create(bool can_create) { can_create_ = can_create; }
+
+ private:
+  bool can_create_;
+};
+
+}  // namespace
+
+TEST(SettingsUtilsTest, IsProfileShortcutSettingVisible) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile* profile = profile_manager.CreateTestingProfile("p1");
+
+  // Hidden without a ProfileShortcutManager.
+  EXPECT_FALSE(IsProfileShortcutSettingVisible(profile));
+
+  auto shortcut_manager =
+      std::make_unique<FakeProfileShortcutManager>(/*can_create=*/true);
+  FakeProfileShortcutManager* raw_shortcut_manager = shortcut_manager.get();
+  profile_manager.profile_manager()->SetProfileShortcutManagerForTesting(
+      std::move(shortcut_manager));
+
+  // Hidden with only one profile.
+  EXPECT_FALSE(IsProfileShortcutSettingVisible(profile));
+
+  // Shown once a second profile exists and shortcuts can be created.
+  profile_manager.CreateTestingProfile("p2");
+  EXPECT_TRUE(IsProfileShortcutSettingVisible(profile));
+
+  // Hidden when CanCreateProfileShortcut() returns false.
+  raw_shortcut_manager->set_can_create(false);
+  EXPECT_FALSE(IsProfileShortcutSettingVisible(profile));
+
+  // Hidden again once the second profile is removed.
+  raw_shortcut_manager->set_can_create(true);
+  profile_manager.DeleteTestingProfile("p2");
+  EXPECT_FALSE(IsProfileShortcutSettingVisible(profile));
+}
+#endif
 
 }  // namespace settings_utils

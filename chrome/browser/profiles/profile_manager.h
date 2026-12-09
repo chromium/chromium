@@ -321,6 +321,8 @@ class ProfileManager : public Profile::Delegate {
   // Returns a ProfileShortcut Manager that enables the caller to create
   // profile specfic desktop shortcuts.
   ProfileShortcutManager* profile_shortcut_manager();
+  void SetProfileShortcutManagerForTesting(
+      std::unique_ptr<ProfileShortcutManager> manager);
 
   // Searches for the latest active profile that respects |predicate|, already
   // loaded preferably. Returns nullopt if no existing profile respects all the

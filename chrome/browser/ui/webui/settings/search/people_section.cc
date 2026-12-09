@@ -9,18 +9,20 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/grit/branded_strings.h"
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "base/functional/bind.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/spellcheck/browser/pref_names.h"
@@ -89,6 +91,13 @@ void PeopleSection::RegisterSearchItems() {
   manage_profile.Add(SettingId::kProfileThemeColor,
                      IDS_SETTINGS_PICK_A_THEME_COLOR);
   manage_profile.Add(SettingId::kProfileAvatar, IDS_SETTINGS_PICK_AN_AVATAR);
+
+  if (ProfileManager* profile_manager = g_browser_process->profile_manager();
+      profile_manager && profile_manager->profile_shortcut_manager()) {
+    profile_attributes_observation_.Observe(
+        &profile_manager->GetProfileAttributesStorage());
+    UpdateCreateProfileShortcutItem();
+  }
 #endif
 
   Page google_services(registry(), chrome::kGoogleServicesSubpage,
@@ -133,6 +142,31 @@ void PeopleSection::RegisterSearchItems() {
   UpdateEnhancedSpellCheckItem();
 #endif
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+void PeopleSection::OnProfileAdded(const base::FilePath& profile_path) {
+  UpdateCreateProfileShortcutItem();
+}
+
+void PeopleSection::OnProfileWasRemoved(const base::FilePath& profile_path,
+                                        const std::u16string& profile_name) {
+  UpdateCreateProfileShortcutItem();
+}
+
+void PeopleSection::UpdateCreateProfileShortcutItem() {
+  const bool shown = settings_utils::IsProfileShortcutSettingVisible(profile_);
+  if (shown == create_profile_shortcut_shown_) {
+    return;
+  }
+  create_profile_shortcut_shown_ = shown;
+  if (!shown) {
+    registry()->RemoveItem(SettingId::kCreateProfileShortcut);
+    return;
+  }
+  Page(registry(), chrome::kManageProfileSubPage, kManageProfileBreadcrumbs)
+      .Add(SettingId::kCreateProfileShortcut, IDS_SETTINGS_CREATE_SHORTCUT);
+}
+#endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 void PeopleSection::UpdateEnhancedSpellCheckItem() {

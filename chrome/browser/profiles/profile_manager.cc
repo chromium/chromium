@@ -1169,6 +1169,11 @@ ProfileShortcutManager* ProfileManager::profile_shortcut_manager() {
   return profile_shortcut_manager_.get();
 }
 
+void ProfileManager::SetProfileShortcutManagerForTesting(
+    std::unique_ptr<ProfileShortcutManager> manager) {
+  profile_shortcut_manager_ = std::move(manager);
+}
+
 void ProfileManager::AutoloadProfiles() {
   // If running in the background is disabled for the browser, do not autoload
   // any profiles.

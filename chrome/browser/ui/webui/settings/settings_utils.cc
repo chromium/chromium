@@ -40,10 +40,14 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_shortcut_manager.h"
+#endif
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #endif
 
@@ -199,6 +203,22 @@ bool ShouldShowSearchAggregatorSuggest(Profile* profile) {
   return template_url_service &&
          template_url_service->GetEnterpriseSearchAggregatorEngine();
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+bool IsProfileShortcutSettingVisible(const Profile* profile) {
+  CHECK(profile);
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  if (!profile_manager ||
+      profile_manager->GetProfileAttributesStorage().GetNumberOfProfiles() <=
+          1u) {
+    return false;
+  }
+  ProfileShortcutManager* shortcut_manager =
+      profile_manager->profile_shortcut_manager();
+  return shortcut_manager &&
+         shortcut_manager->CanCreateProfileShortcut(profile->GetPath());
+}
+#endif
 
 bool FixupAndValidateStartupPage(const std::string& url_string,
                                  GURL* fixed_url) {
