@@ -277,10 +277,12 @@ export class SettingsPersonalizationOptionsElement extends
     }
   }
 
+  // LINT.IfChange(ShowSpellCheckControlToggle)
   protected showSpellCheckControlToggle_(): boolean {
     return !!this.spellCheckDictionariesPref_ &&
         this.spellCheckDictionariesPref_.value.length > 0;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:ShowSpellCheckControl)
   // </if><!-- not chromeos -->
 
   // <if expr="is_chromeos">
@@ -290,10 +292,12 @@ export class SettingsPersonalizationOptionsElement extends
         loadTimeData.getString('osSettingsPrivacyHubSubpageUrl'));
   }
 
+  // LINT.IfChange(ShowSpellCheckControlLink)
   protected showSpellCheckControlLink_(): boolean {
     return !!this.spellCheckDictionariesPref_ &&
         this.spellCheckDictionariesPref_.value.length > 0;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:ShowSpellCheckControl)
 
   protected onUseSpellingServiceLinkClick_() {
     OpenWindowProxyImpl.getInstance().openUrl(

@@ -39,7 +39,9 @@ source_set("search") {
     "//chrome/browser/ui/webui/settings",
     "//chrome/common",
     "//components/metrics",
+    "//components/prefs",
     "//components/search",
+    "//components/spellcheck/browser",
     "//components/strings",
     "//third_party/blink/public:buildflags",
     "//ui/base",
@@ -55,7 +57,6 @@ source_set("search") {
 
   if (is_linux) {
     deps += [
-      "//components/prefs",
       "//ui/color:color_provider_key",
       "//ui/ozone",
     ]
@@ -102,6 +103,7 @@ source_set("unit_tests") {
     "//components/search",
     "//components/search_engines",
     "//components/signin/public/base:signin_buildflags",
+    "//components/spellcheck/browser",
     "//components/strings",
     "//components/universal_optout",
     "//content/public/common",

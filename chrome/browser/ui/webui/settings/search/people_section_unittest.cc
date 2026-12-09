@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
@@ -39,7 +40,10 @@
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "base/values.h"
 #include "components/metrics/metrics_features.h"
+#include "components/prefs/pref_service.h"
+#include "components/spellcheck/browser/pref_names.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -60,6 +64,9 @@ using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
 
 class SettingsSearchPeopleSectionTest : public testing::Test {
+ public:
+  void ResetSection() { section_.reset(); }
+
  protected:
   void RegisterItems() { RegisterItems(&profile_); }
 
@@ -258,6 +265,8 @@ TEST_F(SettingsSearchPeopleSectionTest, GoogleServicesSubpageItemMetadata) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 TEST_F(SettingsSearchPeopleSectionTest, SigninAvailableGating) {
   TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  base::ScopedClosureRunner reset_section(base::BindOnce(
+      &SettingsSearchPeopleSectionTest::ResetSection, base::Unretained(this)));
   ASSERT_TRUE(profile_manager.SetUp());
   TestingProfile* managed_profile = profile_manager.CreateTestingProfile("p1");
 
@@ -285,7 +294,8 @@ TEST_F(SettingsSearchPeopleSectionTest, SigninAvailableGating) {
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-TEST_F(SettingsSearchPeopleSectionTest, MetricsReportingHiddenUnderConsentRestructure) {
+TEST_F(SettingsSearchPeopleSectionTest,
+       MetricsReportingHiddenUnderConsentRestructure) {
   base::test::ScopedFeatureList feature_list{
       metrics::features::kRestructureMetricsConsentSettings};
   RegisterItems();
@@ -329,6 +339,41 @@ TEST_F(SettingsSearchPeopleSectionTest, SearchAggregatorSuggest) {
                               IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE)));
   EXPECT_THAT(item.GetSynonyms(), IsEmpty());
 }
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+TEST_F(SettingsSearchPeopleSectionTest,
+       EnhancedSpellCheckFollowsDictionariesPref) {
+#if BUILDFLAG(IS_CHROMEOS)
+  constexpr SettingId kSpellCheckId =
+      SettingId::kOpenChromeOsEnhancedSpellCheck;
+#else
+  constexpr SettingId kSpellCheckId = SettingId::kEnhancedSpellCheck;
+#endif
+  profile().GetPrefs()->SetList(spellcheck::prefs::kSpellCheckDictionaries,
+                                base::ListValue());
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Not(Contains(kSpellCheckId)));
+
+  // Adding a dictionary registers the item without reconstructing the section.
+  profile().GetPrefs()->SetList(spellcheck::prefs::kSpellCheckDictionaries,
+                                base::ListValue().Append("en-US"));
+  EXPECT_THAT(GetIds(), Contains(kSpellCheckId));
+  const SettingsSearchItem& item = GetItem(kSpellCheckId);
+  EXPECT_EQ("/googleServices", item.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SPELLING_PREF),
+            item.GetTitle());
+  EXPECT_THAT(item.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                          l10n_util::GetStringUTF16(
+                              IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE)));
+  EXPECT_THAT(item.GetSynonyms(), IsEmpty());
+
+  // Clearing dictionaries removes it again.
+  profile().GetPrefs()->SetList(spellcheck::prefs::kSpellCheckDictionaries,
+                                base::ListValue());
+  EXPECT_THAT(GetIds(), Not(Contains(kSpellCheckId)));
+}
+#endif
 
 TEST_F(SettingsSearchPeopleSectionTest, GuestRegistersNothing) {
 #if BUILDFLAG(IS_CHROMEOS)

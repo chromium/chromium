@@ -19,7 +19,11 @@
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "base/functional/bind.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
+#include "components/prefs/pref_service.h"
+#include "components/spellcheck/browser/pref_names.h"
 #endif
 
 namespace settings_search {
@@ -36,20 +40,28 @@ constexpr int kManageProfileBreadcrumbs[] = {IDS_SETTINGS_HOME,
 constexpr int kGoogleServicesBreadcrumbs[] = {
     IDS_SETTINGS_HOME, IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE};
 
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if BUILDFLAG(IS_CHROMEOS)
+constexpr SettingId kSpellCheckId = SettingId::kOpenChromeOsEnhancedSpellCheck;
+#else
+constexpr SettingId kSpellCheckId = SettingId::kEnhancedSpellCheck;
+#endif
+#endif
+
 }  // namespace
 
 PeopleSection::PeopleSection(SettingsSearchRegistry* registry, Profile* profile)
-    : SettingsSection(registry) {
-  CHECK(profile);
-  RegisterSearchItems(profile);
+    : SettingsSection(registry), profile_(profile) {
+  CHECK(profile_);
+  RegisterSearchItems();
 }
 
 PeopleSection::~PeopleSection() = default;
 
-void PeopleSection::RegisterSearchItems(Profile* profile) {
+void PeopleSection::RegisterSearchItems() {
   // Mirrors page_visibility.ts: guests don't get the People (or Home) page on
   // any platform.
-  if (settings_utils::IsGuest(profile)) {
+  if (settings_utils::IsGuest(profile_)) {
     return;
   }
 
@@ -83,7 +95,7 @@ void PeopleSection::RegisterSearchItems(Profile* profile) {
                        kGoogleServicesBreadcrumbs);
 #if !BUILDFLAG(IS_CHROMEOS)
   // Mirrors loadTimeData "signinAvailable".
-  if (settings_utils::IsSigninAvailable(profile)) {
+  if (settings_utils::IsSigninAvailable(profile_)) {
     google_services.Add(SettingId::kAllowChromeSignin,
                         IDS_SETTINGS_SIGNIN_ALLOWED);
   }
@@ -107,10 +119,43 @@ void PeopleSection::RegisterSearchItems(Profile* profile) {
                       IDS_SETTINGS_SUGGEST_PREF);
 
   // Mirrors loadTimeData "showSearchAggregatorSuggest".
-  if (settings_utils::ShouldShowSearchAggregatorSuggest(profile)) {
+  if (settings_utils::ShouldShowSearchAggregatorSuggest(profile_)) {
     google_services.Add(SettingId::kSearchAggregatorSuggest,
                         IDS_SETTINGS_SEARCH_AGGREGATOR_PREF);
   }
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  pref_change_registrar_.Init(profile_->GetPrefs());
+  pref_change_registrar_.Add(
+      spellcheck::prefs::kSpellCheckDictionaries,
+      base::BindRepeating(&PeopleSection::UpdateEnhancedSpellCheckItem,
+                          base::Unretained(this)));
+  UpdateEnhancedSpellCheckItem();
+#endif
 }
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+void PeopleSection::UpdateEnhancedSpellCheckItem() {
+  // LINT.IfChange(ShowSpellCheckControl)
+  // Mirrors showSpellCheckControlToggle_() / showSpellCheckControlLink_() in
+  // personalization_options.ts.
+  const bool shown = !profile_->GetPrefs()
+                          ->GetList(spellcheck::prefs::kSpellCheckDictionaries)
+                          .empty();
+  // LINT.ThenChange(
+  //     //chrome/browser/resources/settings/privacy_page/personalization_options.ts:ShowSpellCheckControlToggle,
+  //     //chrome/browser/resources/settings/privacy_page/personalization_options.ts:ShowSpellCheckControlLink)
+  if (shown == enhanced_spell_check_shown_) {
+    return;
+  }
+  enhanced_spell_check_shown_ = shown;
+  if (!shown) {
+    registry()->RemoveItem(kSpellCheckId);
+    return;
+  }
+  Page(registry(), chrome::kGoogleServicesSubpage, kGoogleServicesBreadcrumbs)
+      .Add(kSpellCheckId, IDS_SETTINGS_SPELLING_PREF);
+}
+#endif
 
 }  // namespace settings_search
