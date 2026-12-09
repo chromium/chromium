@@ -110,18 +110,6 @@ void ReportResourceSourceUsage(TransferableResource::ResourceSource source,
   }
 }
 
-class ScopedBatchResourcesReleaseImpl
-    : public ClientResourceProvider::ScopedBatchResourcesRelease {
- public:
-  using ScopedBatchResourcesRelease::ScopedBatchResourcesRelease;
-  explicit ScopedBatchResourcesReleaseImpl(
-      base::OnceClosure batch_release_callback);
-};
-
-ScopedBatchResourcesReleaseImpl::ScopedBatchResourcesReleaseImpl(
-    base::OnceClosure batch_release_callback)
-    : ScopedBatchResourcesRelease(std::move(batch_release_callback)) {}
-
 }  // namespace
 
 struct ClientResourceProvider::ImportedResource {
@@ -182,22 +170,6 @@ struct ClientResourceProvider::ImportedResource {
   }
 };
 
-ClientResourceProvider::ScopedBatchResourcesRelease::
-    ScopedBatchResourcesRelease(
-        ClientResourceProvider::ScopedBatchResourcesRelease&& other) = default;
-
-ClientResourceProvider::ScopedBatchResourcesRelease::
-    ~ScopedBatchResourcesRelease() {
-  if (batch_release_callback_) {
-    std::move(batch_release_callback_).Run();
-  }
-}
-
-ClientResourceProvider::ScopedBatchResourcesRelease::
-    ScopedBatchResourcesRelease(
-        base::OnceCallback<void()> batch_release_callback)
-    : batch_release_callback_(std::move(batch_release_callback)) {}
-
 ClientResourceProvider::ClientResourceProvider() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 }
@@ -221,10 +193,6 @@ ClientResourceProvider::~ClientResourceProvider() {
   // ShutdownAndReleaseAllResources() will help, as it will report which
   // resources were imported without being removed as well.
   DCHECK(imported_resources_.empty());
-
-  // It is possible that we were deleted while a `ScopedBatchResourcesRelease`
-  // was still being held. This ensures the callbacks are ran.
-  BatchResourceRelease();
 }
 
 void ClientResourceProvider::PrepareSendToParent(
@@ -370,18 +338,12 @@ void ClientResourceProvider::RemoveImportedResource(ResourceId id) {
   // been returned. Which could occur after the lifetime of the importer.
   imported.evicted_callback = ResourceEvictedCallback();
   if (imported.exported_count == 0) {
-    TakeOrRunResourceReleases(batch_release_callbacks_, imported);
+    imported.RunReleaseCallbacks();
     imported_resources_.erase(it);
   }
 }
 
 void ClientResourceProvider::ReleaseAllExportedResources(bool lose) {
-  const bool batch =
-      base::FeatureList::IsEnabled(features::kBatchResourceRelease);
-  if (batch) {
-    batch_main_release_callbacks_.reserve(imported_resources_.size());
-  }
-
   for (auto it = imported_resources_.begin();
        it != imported_resources_.end();) {
     ImportedResource& imported = it->second;
@@ -399,21 +361,13 @@ void ClientResourceProvider::ReleaseAllExportedResources(bool lose) {
       continue;
     }
 
-    TakeOrRunResourceReleases(batch, imported);
+    imported.RunReleaseCallbacks();
     // Was exported and removed by the client, so erase it.
     it = imported_resources_.erase(it);
   }
-
-  BatchResourceRelease();
 }
 
 void ClientResourceProvider::ShutdownAndReleaseAllResources() {
-  const bool batch =
-      base::FeatureList::IsEnabled(features::kBatchResourceRelease);
-  if (batch) {
-    batch_main_release_callbacks_.reserve(imported_resources_.size());
-  }
-
   for (auto& pair : imported_resources_) {
     ImportedResource& imported = pair.second;
 
@@ -429,10 +383,9 @@ void ClientResourceProvider::ShutdownAndReleaseAllResources() {
 #endif
 
     imported.returned_lost = true;
-    TakeOrRunResourceReleases(batch, imported);
+    imported.RunReleaseCallbacks();
   }
   imported_resources_.clear();
-  BatchResourceRelease();
 }
 
 void ClientResourceProvider::ValidateResource(ResourceId id) const {
@@ -462,20 +415,6 @@ void ClientResourceProvider::SetVisible(bool visible) {
   }
   visible_ = visible;
   HandleEviction();
-}
-
-ClientResourceProvider::ScopedBatchResourcesRelease
-ClientResourceProvider::CreateScopedBatchResourcesRelease() {
-  // Typically `batch_release_callbacks_` will remain `true` until the callback
-  // `BatchResourceRelease` is called.
-  //
-  // However other internal batching can lead to this being `false` as bot
-  // `ReleaseAllExportedResources` and `ShutdownAndReleaseAllResources`.
-  batch_release_callbacks_ =
-      base::FeatureList::IsEnabled(features::kBatchResourceRelease);
-  return ScopedBatchResourcesReleaseImpl(
-      base::BindOnce(&ClientResourceProvider::BatchResourceRelease,
-                     weak_factory_.GetWeakPtr()));
 }
 
 void ClientResourceProvider::HandleEviction() {
@@ -556,32 +495,6 @@ void ClientResourceProvider::BatchMainReleaseCallbacks(
     for (auto& cb : release_callbacks) {
       std::move(cb).Run();
     }
-  }
-}
-
-void ClientResourceProvider::BatchResourceRelease() {
-  batch_release_callbacks_ = false;
-  if (!batch_main_release_callbacks_.empty()) {
-    BatchMainReleaseCallbacks(std::move(batch_main_release_callbacks_));
-  }
-  batch_main_release_callbacks_.clear();
-}
-
-void ClientResourceProvider::TakeOrRunResourceReleases(
-    bool batch,
-    ImportedResource& imported) {
-  if (batch) {
-    if (imported.impl_release_callback) {
-      std::move(imported.impl_release_callback)
-          .Run(imported.returned_sync_token, imported.returned_lost);
-    }
-    if (imported.main_thread_release_callback) {
-      batch_main_release_callbacks_.push_back(
-          base::BindOnce(std::move(imported.main_thread_release_callback),
-                         imported.returned_sync_token, imported.returned_lost));
-    }
-  } else {
-    imported.RunReleaseCallbacks();
   }
 }
 
