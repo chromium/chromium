@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -265,12 +266,18 @@ TestResultsTracker::~TestResultsTracker() {
   using TestCaseMap = std::map<std::string_view, TestSuiteData>;
   TestCaseMap test_case_map;
 
+  auto last_case_it = test_case_map.end();
   TestSuiteResultsAggregator all_tests_aggregator;
   for (const PerIterationData::ResultsMap::value_type& i :
        per_iteration_data_[iteration_].results) {
     // Use the last test result as the final one.
     const TestResult& result = i.second.test_results.back();
-    TestSuiteData& suite_data = test_case_map[result.GetTestCaseName()];
+    const std::string_view test_case_name = result.GetTestCaseName();
+    if (last_case_it == test_case_map.end() ||
+        last_case_it->first != test_case_name) {
+      last_case_it = test_case_map.try_emplace(test_case_name).first;
+    }
+    TestSuiteData& suite_data = last_case_it->second;
     suite_data.results.emplace_back(result);
     suite_data.aggregator.Add(result);
     all_tests_aggregator.Add(result);
@@ -421,13 +428,10 @@ void TestResultsTracker::AddTestResult(const TestResult& result) {
 
   PerIterationData::ResultsMap& results_map =
       per_iteration_data_[iteration_].results;
-  std::string test_name_without_disabled_prefix =
-      TestNameWithoutDisabledPrefix(result.full_name);
-  auto it = results_map.find(test_name_without_disabled_prefix);
-
   // Record disabled test names without DISABLED_ prefix so that they are easy
   // to compare with regular test names, e.g. before or after disabling.
-  AggregateTestResult& aggregate_test_result = it->second;
+  std::string test_name_without_disabled_prefix =
+      TestNameWithoutDisabledPrefix(result.full_name);
 
   // If the current test_result is a PRE test and it failed, insert its result
   // in the corresponding non-PRE test's place.
@@ -435,18 +439,22 @@ void TestResultsTracker::AddTestResult(const TestResult& result) {
   ReplaceSubstringsAfterOffset(&test_name_without_pre_prefix, 0, "PRE_", "");
   if (test_name_without_pre_prefix != test_name_without_disabled_prefix) {
     if (result.status != TestResult::TEST_SUCCESS) {
-      it = results_map.find(test_name_without_pre_prefix);
-      if (!it->second.test_results.empty() &&
-          it->second.test_results.back().status == TestResult::TEST_NOT_RUN) {
+      std::vector<TestResult>& test_results =
+          results_map.at(test_name_without_pre_prefix).test_results;
+      if (!test_results.empty() &&
+          test_results.back().status == TestResult::TEST_NOT_RUN) {
         // Also need to remove the non-PRE test's placeholder.
-        it->second.test_results.pop_back();
+        test_results.pop_back();
       }
-      it->second.test_results.push_back(result);
+      test_results.push_back(result);
     }
     // We quit early here and let the non-PRE test detect this result and
     // modify its result appropriately.
     return;
   }
+
+  AggregateTestResult& aggregate_test_result =
+      results_map.at(test_name_without_disabled_prefix);
 
   // If the last test result is a placeholder, then get rid of it now that we
   // have real results.
@@ -489,7 +497,9 @@ void TestResultsTracker::AddLeakedItems(
 void TestResultsTracker::GeneratePlaceholderIteration() {
   CHECK(thread_checker_.CalledOnValidThread());
 
-  for (auto& full_test_name : test_placeholders_) {
+  PerIterationData::ResultsMap& results =
+      per_iteration_data_[iteration_].results;
+  for (const std::string& full_test_name : test_placeholders_) {
     std::string test_name = TestNameWithoutDisabledPrefix(full_test_name);
 
     TestResult test_result;
@@ -498,37 +508,14 @@ void TestResultsTracker::GeneratePlaceholderIteration() {
 
     // There shouldn't be any existing results when we generate placeholder
     // results.
-    CHECK(
-        per_iteration_data_[iteration_].results[test_name].test_results.empty())
-        << test_name;
-    per_iteration_data_[iteration_].results[test_name].test_results.push_back(
-        test_result);
+    std::vector<TestResult>& test_results =
+        results[std::move(test_name)].test_results;
+    CHECK(test_results.empty()) << test_result.full_name;
+    test_results.push_back(std::move(test_result));
   }
 }
 
-void TestResultsTracker::PrintSummaryOfCurrentIteration() const {
-  TestStatusMap tests_by_status(GetTestStatusMapForCurrentIteration());
-
-  PrintTests(tests_by_status[TestResult::TEST_FAILURE].begin(),
-             tests_by_status[TestResult::TEST_FAILURE].end(), "failed");
-  PrintTests(tests_by_status[TestResult::TEST_FAILURE_ON_EXIT].begin(),
-             tests_by_status[TestResult::TEST_FAILURE_ON_EXIT].end(),
-             "failed on exit");
-  PrintTests(tests_by_status[TestResult::TEST_EXCESSIVE_OUTPUT].begin(),
-             tests_by_status[TestResult::TEST_EXCESSIVE_OUTPUT].end(),
-             "produced excessive output");
-  PrintTests(tests_by_status[TestResult::TEST_TIMEOUT].begin(),
-             tests_by_status[TestResult::TEST_TIMEOUT].end(), "timed out");
-  PrintTests(tests_by_status[TestResult::TEST_CRASH].begin(),
-             tests_by_status[TestResult::TEST_CRASH].end(), "crashed");
-  PrintTests(tests_by_status[TestResult::TEST_SKIPPED].begin(),
-             tests_by_status[TestResult::TEST_SKIPPED].end(), "skipped");
-  PrintTests(tests_by_status[TestResult::TEST_UNKNOWN].begin(),
-             tests_by_status[TestResult::TEST_UNKNOWN].end(),
-             "had unknown result");
-  PrintTests(tests_by_status[TestResult::TEST_NOT_RUN].begin(),
-             tests_by_status[TestResult::TEST_NOT_RUN].end(), "not run");
-
+void TestResultsTracker::MaybePrintLeaks() const {
   if (print_temp_leaks_) {
     for (const auto& leaking_tests :
          per_iteration_data_.back().leaked_temp_items) {
@@ -545,25 +532,7 @@ void TestResultsTracker::PrintSummaryOfAllIterations() const {
   fprintf(stdout, "Summary of all test iterations:\n");
   fflush(stdout);
 
-  PrintTests(tests_by_status[TestResult::TEST_FAILURE].begin(),
-             tests_by_status[TestResult::TEST_FAILURE].end(), "failed");
-  PrintTests(tests_by_status[TestResult::TEST_FAILURE_ON_EXIT].begin(),
-             tests_by_status[TestResult::TEST_FAILURE_ON_EXIT].end(),
-             "failed on exit");
-  PrintTests(tests_by_status[TestResult::TEST_EXCESSIVE_OUTPUT].begin(),
-             tests_by_status[TestResult::TEST_EXCESSIVE_OUTPUT].end(),
-             "produced excessive output");
-  PrintTests(tests_by_status[TestResult::TEST_TIMEOUT].begin(),
-             tests_by_status[TestResult::TEST_TIMEOUT].end(), "timed out");
-  PrintTests(tests_by_status[TestResult::TEST_CRASH].begin(),
-             tests_by_status[TestResult::TEST_CRASH].end(), "crashed");
-  PrintTests(tests_by_status[TestResult::TEST_SKIPPED].begin(),
-             tests_by_status[TestResult::TEST_SKIPPED].end(), "skipped");
-  PrintTests(tests_by_status[TestResult::TEST_UNKNOWN].begin(),
-             tests_by_status[TestResult::TEST_UNKNOWN].end(),
-             "had unknown result");
-  PrintTests(tests_by_status[TestResult::TEST_NOT_RUN].begin(),
-             tests_by_status[TestResult::TEST_NOT_RUN].end(), "not run");
+  PrintSummaryByStatus(tests_by_status);
 
   fprintf(stdout, "End of the summary.\n");
   fflush(stdout);
@@ -614,24 +583,29 @@ bool TestResultsTracker::SaveSummaryAsJSON(
   for (int i = 0; i <= max_iteration; i++) {
     DictValue current_iteration_data;
 
-    for (const auto& j : per_iteration_data_[i].results) {
-      ListValue test_results;
-      std::map<std::string, ListValue> name_to_test_results;
+    for (const auto& [test_name, aggregate_result] :
+         per_iteration_data_[i].results) {
+      if (aggregate_result.test_results.empty()) {
+        continue;
+      }
 
-      for (const TestResult& test_result : j.second.test_results) {
-        name_to_test_results[j.first].Append(
-            CreateTestResultValue(test_result));
+      ListValue test_results;
+      std::map<std::string, ListValue> sub_test_results_map;
+
+      for (const TestResult& test_result : aggregate_result.test_results) {
+        test_results.Append(CreateTestResultValue(test_result));
 
         // Add each SubTestResult as an individual test result.
         for (const SubTestResult& sub_test_result :
              test_result.sub_test_results) {
-          name_to_test_results[sub_test_result.FullName()].Append(
+          sub_test_results_map[sub_test_result.FullName()].Append(
               CreateSubTestResultValue(test_result, sub_test_result));
         }
       }
 
-      for (auto& p : name_to_test_results) {
-        current_iteration_data.Set(p.first, std::move(p.second));
+      current_iteration_data.Set(test_name, std::move(test_results));
+      for (auto& [sub_test_name, sub_test_results] : sub_test_results_map) {
+        current_iteration_data.Set(sub_test_name, std::move(sub_test_results));
       }
     }
     per_iteration_data.Append(std::move(current_iteration_data));
@@ -705,10 +679,35 @@ TestResultsTracker::GetTestStatusMapForAllIterations() const {
 
 void TestResultsTracker::GetTestStatusForIteration(int iteration,
                                                    TestStatusMap* map) const {
+  auto last_status_it = map->end();
   for (const auto& j : per_iteration_data_[iteration].results) {
     // Use the last test result as the final one.
     const TestResult& result = j.second.test_results.back();
-    (*map)[result.status].insert(result.full_name);
+    if (last_status_it == map->end() ||
+        last_status_it->first != result.status) {
+      last_status_it = map->try_emplace(result.status).first;
+    }
+    last_status_it->second.insert(result.full_name);
+  }
+}
+
+void TestResultsTracker::PrintSummaryByStatus(
+    const TestStatusMap& tests_by_status) const {
+  static constexpr auto kStatuses =
+      std::to_array<std::pair<TestResult::Status, const char*>>({
+          {TestResult::TEST_FAILURE, "failed"},
+          {TestResult::TEST_FAILURE_ON_EXIT, "failed on exit"},
+          {TestResult::TEST_EXCESSIVE_OUTPUT, "produced excessive output"},
+          {TestResult::TEST_TIMEOUT, "timed out"},
+          {TestResult::TEST_CRASH, "crashed"},
+          {TestResult::TEST_SKIPPED, "skipped"},
+          {TestResult::TEST_UNKNOWN, "had unknown result"},
+          {TestResult::TEST_NOT_RUN, "not run"},
+      });
+  for (const auto& [status, description] : kStatuses) {
+    if (auto it = tests_by_status.find(status); it != tests_by_status.end()) {
+      PrintTests(it->second.begin(), it->second.end(), description);
+    }
   }
 }
 

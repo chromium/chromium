@@ -2406,11 +2406,12 @@ void TestLauncher::MaybeSaveSummaryAsJSON(
 void TestLauncher::OnTestIterationFinished() {
   TestResultsTracker::TestStatusMap tests_by_status(
       results_tracker_.GetTestStatusMapForCurrentIteration());
-  if (!tests_by_status[TestResult::TEST_UNKNOWN].empty()) {
+  if (tests_by_status.contains(TestResult::TEST_UNKNOWN)) {
     results_tracker_.AddGlobalTag(kUnreliableResultsTag);
   }
 
-  results_tracker_.PrintSummaryOfCurrentIteration();
+  results_tracker_.PrintSummaryByStatus(tests_by_status);
+  results_tracker_.MaybePrintLeaks();
 }
 
 void TestLauncher::OnOutputTimeout() {

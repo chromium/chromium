@@ -208,11 +208,49 @@ TEST(TestResultsTrackerTest, RepeatDisabledTests) {
   }
   TestResultsTracker::TestStatusMap results =
       tracker.GetTestStatusMapForAllIterations();
-  ASSERT_TRUE(results[TestResult::TEST_SUCCESS].find(TEST_NAME) ==
-              results[TestResult::TEST_SUCCESS].end());
-  ASSERT_TRUE(
-      results[TestResult::TEST_SUCCESS].find(TEST_NAME_WITHOUT_PREFIX) !=
-      results[TestResult::TEST_SUCCESS].end());
+  auto it = results.find(TestResult::TEST_SUCCESS);
+  ASSERT_NE(it, results.end());
+  ASSERT_FALSE(it->second.contains(TEST_NAME));
+  ASSERT_TRUE(it->second.contains(TEST_NAME_WITHOUT_PREFIX));
+}
+
+TEST(TestResultsTrackerTest, PreTestResults) {
+  TestResultsTracker tracker;
+  tracker.AddTestPlaceholder("Suite.PassingTest");
+  tracker.AddTestPlaceholder("Suite.FailingPreTest");
+  tracker.OnTestIterationStarting();
+  tracker.GeneratePlaceholderIteration();
+
+  TestResult passing_pre;
+  passing_pre.full_name = "Suite.PRE_PassingTest";
+  passing_pre.status = TestResult::TEST_SUCCESS;
+  tracker.AddTestResult(passing_pre);
+
+  TestResult passing_final;
+  passing_final.full_name = "Suite.PassingTest";
+  passing_final.status = TestResult::TEST_SUCCESS;
+  tracker.AddTestResult(passing_final);
+
+  TestResult failing_pre;
+  failing_pre.full_name = "Suite.PRE_FailingPreTest";
+  failing_pre.status = TestResult::TEST_FAILURE;
+  tracker.AddTestResult(failing_pre);
+
+  TestResult passing_after_failing_pre;
+  passing_after_failing_pre.full_name = "Suite.FailingPreTest";
+  passing_after_failing_pre.status = TestResult::TEST_SUCCESS;
+  tracker.AddTestResult(passing_after_failing_pre);
+
+  TestResultsTracker::TestStatusMap results =
+      tracker.GetTestStatusMapForCurrentIteration();
+  auto success_it = results.find(TestResult::TEST_SUCCESS);
+  ASSERT_NE(success_it, results.end());
+  EXPECT_TRUE(success_it->second.contains("Suite.PassingTest"));
+  EXPECT_FALSE(success_it->second.contains("Suite.FailingPreTest"));
+
+  auto failure_it = results.find(TestResult::TEST_FAILURE);
+  ASSERT_NE(failure_it, results.end());
+  EXPECT_TRUE(failure_it->second.contains("Suite.FailingPreTest"));
 }
 
 TEST(TestResultsTrackerTest, WriteXmlOutputOnDestruction) {
