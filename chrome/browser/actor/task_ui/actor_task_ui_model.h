@@ -133,6 +133,10 @@ class ActorTaskUiModel {
     std::optional<TaskId> actor_task_id;
     // The server-side task ID, when the task came from the server.
     std::optional<std::string> server_task_id;
+    // What the task is doing, for example "Book a flight", ready to show.
+    // Empty when the caller gave no title. Doesn't change for the task's
+    // lifetime.
+    std::string title;
 
     // Where the task is in its life.
     Lifecycle lifecycle = Lifecycle::kStarting;

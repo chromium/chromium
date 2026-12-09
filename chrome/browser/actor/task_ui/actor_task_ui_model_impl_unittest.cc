@@ -40,6 +40,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/common/actor/action_result.h"
+#include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -155,6 +156,17 @@ TEST_F(ActorTaskUiModelImplTest, AddsTaskWhenCreated) {
   EXPECT_EQ(observer_.updated[0].actor_task_id, id);
   EXPECT_EQ(observer_.updated[0].lifecycle, Lifecycle::kStarting);
   EXPECT_EQ(model().GetTask(observer_.updated[0].id)->actor_task_id, id);
+}
+
+TEST_F(ActorTaskUiModelImplTest, CopiesTaskTitle) {
+  ActorTaskOptions options;
+  options.webui_task_options = webui::mojom::TaskOptions::New();
+  options.webui_task_options->title = "Book a flight";
+  const TaskId id =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options))
+          .id();
+
+  EXPECT_EQ(TaskViewOf(id).title, "Book a flight");
 }
 
 TEST_F(ActorTaskUiModelImplTest, IgnoresTasksFromOtherClients) {

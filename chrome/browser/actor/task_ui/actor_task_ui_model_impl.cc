@@ -299,6 +299,7 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view = &it->second;
     task_view->id = id;
     task_view->actor_task_id = task.id();
+    task_view->title = task.title();
     task_view->start_time = base::Time::Now();
   }
   const Lifecycle lifecycle = GetLifecycle(task);

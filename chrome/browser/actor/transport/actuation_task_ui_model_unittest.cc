@@ -221,6 +221,7 @@ TEST_F(ActuationTaskUiModelTest, StartTaskListsStartingTask) {
 
   const TaskView task = GetOnlyTask();
   EXPECT_EQ(task.actor_task_id, task_id);
+  EXPECT_EQ(task.title, "Checkout");
   EXPECT_EQ(task.lifecycle, Lifecycle::kStarting);
   EXPECT_FALSE(task.user_request.has_value());
   EXPECT_EQ(task.allowed_controls,
