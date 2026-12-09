@@ -800,7 +800,18 @@ void RemoveSharedTab(NSString* title) {
   OpenCoBrowse(_defaultURL);
 
   // Wait for the assistant to appear.
+  AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  WaitForDetent(initialDetent);
+
+  // When ChromeNext is disabled and the assistant opens directly in the Large
+  // detent (e.g. iPhone landscape), minimize it first so the dimmed sheet does
+  // not cover the top toolbar's Tab Grid button.
+  if (initialDetent == AssistantContainerDetent::kLarge &&
+      ![ChromeEarlGrey isChromeNextEnabled]) {
+    TapGrabberAndWaitForDetent(AssistantContainerDetent::kMinimized);
+  }
+
   // Enter Tab Grid.
   [ChromeEarlGreyUI openTabGrid];
 
@@ -1139,6 +1150,11 @@ void RemoveSharedTab(NSString* title) {
 // Tests that the assistant starts in large state when `kAssistantAimLargeState`
 // is enabled, while keeping medium available and preserved across re-show.
 - (void)testLargeStateWhenFlagEnabled {
+  if ([self defaultExpandedDetent] == AssistantContainerDetent::kLarge) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Assistant already defaults to Large detent in compact height.");
+  }
+
   OpenCoBrowse(_defaultURL);
 
   // Wait for the assistant to appear and verify it starts in large state.
@@ -1485,7 +1501,7 @@ void RemoveSharedTab(NSString* title) {
   // toolbar, which would open the Tab Grid.
   [[EarlGrey selectElementWithMatcher:MainWebStateScrollView()]
       performAction:grey_swipeSlowInDirectionWithStartPoint(kGREYDirectionUp,
-                                                            0.5, 0.2)];
+                                                            0.5, 0.5)];
 
   // Verify that the toolbar is hidden.
   [ChromeEarlGreyUI waitForToolbarVisible:NO];
@@ -2216,7 +2232,17 @@ void RemoveSharedTab(NSString* title) {
 // when returning to the tab when `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnEnterTabGrid {
   OpenCoBrowse(_defaultURL);
+  AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  WaitForDetent(initialDetent);
+
+  // When ChromeNext is disabled and the assistant opens directly in the Large
+  // detent (e.g. iPhone landscape), minimize it first so the dimmed sheet does
+  // not cover the top toolbar's Tab Grid button.
+  if (initialDetent == AssistantContainerDetent::kLarge &&
+      ![ChromeEarlGrey isChromeNextEnabled]) {
+    TapGrabberAndWaitForDetent(AssistantContainerDetent::kMinimized);
+  }
 
   [ChromeEarlGreyUI openTabGrid];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::RegularTabGrid()]
@@ -2480,6 +2506,69 @@ void RemoveSharedTab(NSString* title) {
     [ChromeEarlGrey
         resetDataForLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
   }];
+}
+
+@end
+
+#pragma mark - Landscape Tests
+
+// Test suite for Assistant AIM in landscape orientation. Inherits all tests
+// from `AssistantAIMTestCase`.
+@interface AssistantAIMLandscapeTestCase : AssistantAIMTestCase
+@end
+
+@implementation AssistantAIMLandscapeTestCase
+
+- (AssistantContainerDetent)defaultExpandedDetent {
+  return [ChromeEarlGrey isIPadIdiom] ? AssistantContainerDetent::kMedium
+                                      : AssistantContainerDetent::kLarge;
+}
+
+- (void)setUp {
+  [super setUp];
+  [self addTeardownBlock:^{
+    [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                     error:nil];
+  }];
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
+                                   error:nil];
+}
+
+- (void)coldStartApp {
+  // Clean shutdown backgrounds the app to portrait-only `SpringBoard` first.
+  // Without rotating beforehand, that orientation change causes
+  // `gracefulTerminate` to time out and hard-kill the app before background
+  // prefs are saved.
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                   error:nil];
+  [super coldStartApp];
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
+                                   error:nil];
+}
+
+// Tests that opening the assistant in portrait, rotating to landscape, and
+// rotating back to portrait transitions the assistant from Medium to Large
+// detent and preserves the Large detent on iPhone.
+- (void)testRotateFromPortraitToLandscape {
+  if ([ChromeEarlGrey isIPadIdiom]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Compact-height landscape detent change applies to iPhone.");
+  }
+
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                   error:nil];
+
+  OpenCoBrowse(self.defaultURL);
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  WaitForDetent(AssistantContainerDetent::kMedium);
+
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
+                                   error:nil];
+  WaitForDetent(AssistantContainerDetent::kLarge);
+
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                   error:nil];
+  WaitForDetent(AssistantContainerDetent::kLarge);
 }
 
 @end
