@@ -4,9 +4,15 @@
 
 #include "chrome/browser/headless/test/headless_mode_browsertest.h"
 
+#include "base/command_line.h"
+#include "base/test/scoped_command_line.h"
+#include "base/threading/thread_restrictions.h"
+#include "chrome/browser/headless/headless_mode_init.h"
 #include "chrome/browser/headless/test/headless_mode_browsertest_utils.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/common/chrome_switches.h"
+#include "components/password_manager/core/browser/password_manager_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host_platform.h"
@@ -76,6 +82,52 @@ IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest, PlatformWindowCantCapture) {
   ui::PlatformWindow* platform_window = GetPlatformWindow(browser());
   platform_window->SetCapture();
   EXPECT_FALSE(platform_window->HasCapture());
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest,
+                       EphemeralUserDataDirUsesBasicPasswordStore) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::test::ScopedCommandLine scoped_command_line;
+  base::CommandLine* command_line = scoped_command_line.GetProcessCommandLine();
+  command_line->RemoveSwitch(::switches::kUserDataDir);
+  command_line->RemoveSwitch(password_manager::kPasswordStore);
+
+  auto handle_expected = headless::InitHeadlessMode();
+  ASSERT_TRUE(handle_expected.has_value()) << handle_expected.error();
+  EXPECT_EQ(command_line->GetSwitchValueASCII(password_manager::kPasswordStore),
+            "basic");
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest,
+                       ExplicitUserDataDirOrPasswordStorePreserved) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    base::CommandLine* command_line =
+        scoped_command_line.GetProcessCommandLine();
+    ASSERT_TRUE(command_line->HasSwitch(::switches::kUserDataDir));
+    command_line->RemoveSwitch(password_manager::kPasswordStore);
+
+    auto handle_expected = headless::InitHeadlessMode();
+    ASSERT_TRUE(handle_expected.has_value()) << handle_expected.error();
+    EXPECT_FALSE(command_line->HasSwitch(password_manager::kPasswordStore));
+  }
+
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    base::CommandLine* command_line =
+        scoped_command_line.GetProcessCommandLine();
+    command_line->RemoveSwitch(::switches::kUserDataDir);
+    command_line->RemoveSwitch(password_manager::kPasswordStore);
+    command_line->AppendSwitchASCII(password_manager::kPasswordStore,
+                                    "gnome-libsecret");
+
+    auto handle_expected = headless::InitHeadlessMode();
+    ASSERT_TRUE(handle_expected.has_value()) << handle_expected.error();
+    EXPECT_EQ(
+        command_line->GetSwitchValueASCII(password_manager::kPasswordStore),
+        "gnome-libsecret");
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(

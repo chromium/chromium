@@ -26,8 +26,9 @@
 
 #if BUILDFLAG(IS_LINUX)
 #include "components/headless/gpu_util/headless_gpu_util.h"  // nogncheck
-#include "ui/gl/gl_switches.h"                               // nogncheck
-#include "ui/ozone/public/ozone_switches.h"                  // nogncheck
+#include "components/password_manager/core/browser/password_manager_switches.h"  // nogncheck
+#include "ui/gl/gl_switches.h"               // nogncheck
+#include "ui/ozone/public/ozone_switches.h"  // nogncheck
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -92,6 +93,15 @@ class HeadlessModeHandleImpl : public HeadlessModeHandle {
         return base::unexpected("Missing headless user data directory.");
       }
       command_line.AppendSwitchPath(switches::kUserDataDir, user_data_dir);
+#if BUILDFLAG(IS_LINUX)
+      // Ephemeral headless profiles have no persisted encrypted data to read,
+      // and querying the desktop keyring on an inherited D-Bus session bus can
+      // block network startup indefinitely if the keyring is locked.
+      if (!command_line.HasSwitch(password_manager::kPasswordStore)) {
+        command_line.AppendSwitchASCII(password_manager::kPasswordStore,
+                                       "basic");
+      }
+#endif  // BUILDFLAG(IS_LINUX)
     }
 
 #if BUILDFLAG(IS_LINUX)
