@@ -679,7 +679,8 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
                     isIncognito,
                     ContextUtils.getApplicationContext());
         }
-        return MediaViewerUtils.createViewIntentForUri(contentUri, mimeType, originalUrl, referrer);
+        return DownloadIntentUtils.createViewIntentForUri(
+                contentUri, mimeType, originalUrl, referrer);
     }
 
     /**

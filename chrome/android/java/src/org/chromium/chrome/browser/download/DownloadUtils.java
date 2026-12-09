@@ -561,7 +561,7 @@ public class DownloadUtils {
                 ContentUriUtils.isContentUri(req.mFilePath)
                         ? Uri.parse(req.mFilePath)
                         : getUriForOtherApps(req.mFilePath);
-        return MediaViewerUtils.createViewIntentForUri(
+        return DownloadIntentUtils.createViewIntentForUri(
                 uri, req.mMimeType, req.mOriginalUrl, req.mReferrer);
     }
 
@@ -967,7 +967,8 @@ public class DownloadUtils {
                             ? Uri.parse(filePath)
                             : getUriForOtherApps(filePath);
             Intent viewIntent =
-                    MediaViewerUtils.createViewIntentForUri(uri, mimeType, originalUrl, referrer);
+                    DownloadIntentUtils.createViewIntentForUri(
+                            uri, mimeType, originalUrl, referrer);
             context.startActivity(viewIntent);
             DownloadMetrics.recordOpenDownloadWithExternalAppsSource(source);
             return true;
