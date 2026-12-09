@@ -218,9 +218,9 @@ class MetricsServiceClient {
   // Checks if the user has forced metrics collection on via the override flag.
   bool IsMetricsReportingForceEnabled() const;
 
-  // Returns whether UKM debug data (e.g., for chrome://ukm and
+  // Returns whether metrics debug data (e.g., for chrome://ukm and
   // chrome://metrics-internals) is allowed to be exposed.
-  virtual bool IsUkmDebugDataAllowed() const;
+  virtual bool IsMetricsDebugDataAllowed() const;
 
 // If expanding user-level metrics to other platforms, then, in addition to
 // implementing the functions below, remember to modify the callers of the

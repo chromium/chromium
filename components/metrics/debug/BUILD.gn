@@ -78,18 +78,29 @@ static_library("debug") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "runtime_mutable_features_handler_base_unittest.cc" ]
+  sources = [
+    "metrics_internals_handler_base_unittest.cc",
+    "runtime_mutable_features_handler_base_unittest.cc",
+  ]
 
   deps = [
     ":debug",
     "//base",
     "//base/test:test_support",
+    "//components/metrics",
     "//components/metrics:test_support",
     "//components/prefs:test_support",
+    "//components/ukm",
+    "//components/ukm:ukm_test_helper",
     "//components/variations:test_support",
     "//components/variations/proto",
     "//components/variations/service",
+    "//services/metrics/public/cpp:metrics_cpp",
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",
   ]
+
+  if (structured_metrics_debug_enabled) {
+    deps += [ "//components/metrics/debug/structured:unit_tests" ]
+  }
 }

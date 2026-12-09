@@ -11,6 +11,7 @@
 #include "base/i18n/number_formatting.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "components/metrics/structured/event_validator.h"
@@ -186,12 +187,37 @@ StructuredMetricsDebugProvider::~StructuredMetricsDebugProvider() {
   service_->recorder()->RemoveEventsObserver(this);
 }
 
+const base::ListValue& StructuredMetricsDebugProvider::GetEvents() const {
+  if (!IsDebugDataAllowed()) {
+    static const base::NoDestructor<base::ListValue> kEmptyEvents;
+    return *kEmptyEvents;
+  }
+  return events_;
+}
+
+bool StructuredMetricsDebugProvider::IsDebugDataAllowed() const {
+  return service_->IsDebugDataAllowed();
+}
+
 void StructuredMetricsDebugProvider::OnEventRecorded(
     const StructuredEventProto& event) {
+  if (!IsDebugDataAllowed()) {
+    // Multi-user session (ChromeOS): do not buffer events for a debug page,
+    // since they may belong to a different signed-in user's activity.
+    events_.clear();
+    return;
+  }
   events_.Append(CreateEventDict(event));
 }
 
+void StructuredMetricsDebugProvider::OnEventsPurged() {
+  events_.clear();
+}
+
 void StructuredMetricsDebugProvider::LoadRecordedEvents() {
+  if (!IsDebugDataAllowed()) {
+    return;
+  }
   EventsProto proto;
   service_->recorder()->event_storage()->CopyEvents(&proto);
   for (const auto& event : proto.events()) {

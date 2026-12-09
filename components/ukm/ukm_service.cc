@@ -313,7 +313,7 @@ void UkmService::RemoveLogsObserver(
 }
 
 bool UkmService::IsDebugDataAllowed() const {
-  return client_->IsUkmDebugDataAllowed();
+  return client_->IsMetricsDebugDataAllowed();
 }
 
 void UkmService::Initialize() {

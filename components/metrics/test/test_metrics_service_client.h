@@ -66,6 +66,7 @@ class TestMetricsServiceClient : public MetricsServiceClient {
   std::string GetAppPackageNameIfLoggable() override;
   bool ShouldResetClientIdsOnClonedInstall() override;
   MetricsLogStore::StorageLimits GetStorageLimits() const override;
+  bool IsMetricsDebugDataAllowed() const override;
 
   // Adds/removes |user_id| from the set of user ids that have metrics consent
   // as true.
@@ -109,6 +110,9 @@ class TestMetricsServiceClient : public MetricsServiceClient {
       variations::SyntheticTrialRegistry* registry) {
     synthetic_trial_registry_ = registry;
   }
+  void set_metrics_debug_data_allowed(bool allowed) {
+    metrics_debug_data_allowed_ = allowed;
+  }
 
  private:
   std::string client_id_{"0a94430b-18e5-43c8-a657-580f7e855ce1"};
@@ -119,6 +123,7 @@ class TestMetricsServiceClient : public MetricsServiceClient {
   bool is_extended_stable_channel_ = false;
   EnableMetricsDefault enable_default_ = EnableMetricsDefault::DEFAULT_UNKNOWN;
   bool should_reset_client_ids_on_cloned_install_ = false;
+  bool metrics_debug_data_allowed_ = true;
   MetricsLogStore::StorageLimits storage_limits_ =
       MetricsServiceClient::GetStorageLimits();
   std::set<uint64_t> allowed_user_ids_;

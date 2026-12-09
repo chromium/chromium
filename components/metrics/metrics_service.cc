@@ -1514,6 +1514,15 @@ void MetricsService::RemoveLogsObserver(
   logs_event_manager_.RemoveObserver(observer);
 }
 
+bool MetricsService::IsDebugDataAllowed() const {
+  return client_->IsMetricsDebugDataAllowed();
+}
+
+void MetricsService::NotifyLogsCleared() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  logs_event_manager_.NotifyLogsCleared();
+}
+
 void MetricsService::SetPersistentSystemProfile(
     const std::string& serialized_proto,
     bool complete) {

@@ -30,10 +30,18 @@ class StructuredMetricsDebugProvider
 
   // StructuredMetricsRecorder::Observer:
   void OnEventRecorded(const StructuredEventProto& event) override;
+  void OnEventsPurged() override;
 
-  const base::ListValue& events() const { return events_; }
+  // Returns buffered events when debug data is allowed, or an empty list
+  // otherwise.
+  const base::ListValue& GetEvents() const;
 
  private:
+  // Returns whether structured metrics debug data may currently be exposed to
+  // the debug page. On ChromeOS this is false while more than one user is
+  // signed in, so that a debug page owned by one user cannot observe events
+  // recorded during another user's activity.
+  bool IsDebugDataAllowed() const;
   // Loads the events that are recorded before the page is loaded.
   void LoadRecordedEvents();
 

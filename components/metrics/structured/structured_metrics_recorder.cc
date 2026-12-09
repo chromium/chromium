@@ -24,6 +24,8 @@
 
 namespace metrics::structured {
 
+void StructuredMetricsRecorder::Observer::OnEventsPurged() {}
+
 StructuredMetricsRecorder::StructuredMetricsRecorder(
     std::unique_ptr<KeyDataProvider> key_data_provider,
     std::unique_ptr<EventStorage<StructuredEventProto>> event_storage)
@@ -176,6 +178,9 @@ void StructuredMetricsRecorder::Purge() {
 
   unhashed_events_.clear();
   unhashed_profile_events_.clear();
+  for (Observer& watcher : watchers_) {
+    watcher.OnEventsPurged();
+  }
 }
 
 void StructuredMetricsRecorder::RecordEventBeforeInitialization(

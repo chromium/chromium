@@ -129,6 +129,10 @@ MetricsLogStore::StorageLimits TestMetricsServiceClient::GetStorageLimits()
   return storage_limits_;
 }
 
+bool TestMetricsServiceClient::IsMetricsDebugDataAllowed() const {
+  return metrics_debug_data_allowed_;
+}
+
 void TestMetricsServiceClient::AllowMetricUploadForUserId(uint64_t user_id) {
   allowed_user_ids_.insert(user_id);
 }

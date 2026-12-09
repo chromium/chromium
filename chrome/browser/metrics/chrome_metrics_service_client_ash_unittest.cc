@@ -3,9 +3,15 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <utility>
 
+#include "base/files/file_path.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/ash/login/demo_mode/demo_session.h"
@@ -32,6 +38,13 @@
 #include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_service_observer.h"
 #include "components/metrics/metrics_state_manager.h"
+#include "components/metrics/structured/recorder.h"
+#include "components/metrics/structured/structured_events.h"
+#include "components/metrics/structured/structured_metrics_client.h"
+#include "components/metrics/structured/structured_metrics_recorder.h"
+#include "components/metrics/structured/structured_metrics_service.h"
+#include "components/metrics/structured/test/test_event_storage.h"
+#include "components/metrics/structured/test/test_key_data_provider.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/metrics/unsent_log_store.h"
 #include "components/prefs/testing_pref_service.h"
@@ -44,6 +57,7 @@
 #include "components/ukm/unsent_log_store_metrics_impl.h"
 #include "components/unified_consent/pref_names.h"
 #include "components/unified_consent/unified_consent_service.h"
+#include "components/user_manager/user_manager.h"
 #include "components/variations/synthetic_trial_registry.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -198,6 +212,16 @@ struct IndependentAppMetricsTestParams {
 
   ukm::UkmConsentType tested_type;
   ukm::UkmConsentType other_type;
+};
+
+class TestStructuredMetricsRecorderDelegate
+    : public metrics::structured::StructuredMetricsClient::RecordingDelegate {
+ public:
+  // metrics::structured::StructuredMetricsClient::RecordingDelegate:
+  void RecordEvent(metrics::structured::Event&& event) override {
+    metrics::structured::Recorder::GetInstance()->RecordEvent(std::move(event));
+  }
+  bool IsReadyToRecord() const override { return true; }
 };
 
 }  // namespace
@@ -647,6 +671,9 @@ TEST_F(ChromeMetricsServiceClientTestDemoModeRecordAppMetrics,
 }
 
 TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics, PurgeOnUserSwitch) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
   sync_preferences::TestingPrefServiceSyncable prefs;
   auto chrome_metrics_service_client = Init(prefs);
 
@@ -654,9 +681,55 @@ TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics, PurgeOnUserSwitch) {
   // Call InitPerUserMetrics to register the observer.
   chrome_metrics_service_client->InitPerUserMetrics();
 
+  metrics::MetricsService* metrics_service =
+      chrome_metrics_service_client->GetMetricsService();
+  metrics::structured::StructuredMetricsService* structured_metrics_service =
+      chrome_metrics_service_client->GetStructuredMetricsService();
+  ASSERT_TRUE(metrics_service);
+  ASSERT_TRUE(structured_metrics_service);
+
+  // Attach a test Structured Metrics recorder so events can be recorded and
+  // flushed during `ActiveUserChanged()`.
+  metrics::structured::Recorder::GetInstance()->SetUiTaskRunner(
+      task_environment_.GetMainThreadTaskRunner());
+  TestStructuredMetricsRecorderDelegate structured_recorder_delegate;
+  metrics::structured::StructuredMetricsClient::Get()->SetDelegate(
+      &structured_recorder_delegate);
+  base::ScopedClosureRunner unset_structured_delegate(base::BindOnce([]() {
+    metrics::structured::StructuredMetricsClient::Get()->UnsetDelegate();
+    metrics::structured::Recorder::GetInstance()->SetUiTaskRunner(nullptr);
+  }));
+
+  auto key_data_provider =
+      std::make_unique<metrics::structured::TestKeyDataProvider>(
+          temp_dir.GetPath().Append(FILE_PATH_LITERAL("device_keys")));
+  auto* raw_key_data_provider = key_data_provider.get();
+  structured_metrics_service->SetRecorderForTest(
+      std::make_unique<metrics::structured::StructuredMetricsRecorder>(
+          std::move(key_data_provider),
+          std::make_unique<metrics::structured::TestEventStorage>()));
+  raw_key_data_provider->OnProfileAdded(
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("profile_keys")));
+  structured_metrics_service->EnableRecording();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return structured_metrics_service->recorder()->CanProvideMetrics() &&
+           raw_key_data_provider->IsReady() &&
+           raw_key_data_provider->IsProfileReady();
+  }));
+
   metrics::MetricsServiceObserver ukm_logs_observer(
       metrics::MetricsServiceObserver::MetricsServiceType::UKM);
   GetUkmService()->AddLogsObserver(&ukm_logs_observer);
+  base::ScopedClosureRunner remove_ukm_observer(base::BindOnce(
+      &ukm::UkmService::RemoveLogsObserver, base::Unretained(GetUkmService()),
+      base::Unretained(&ukm_logs_observer)));
+
+  metrics::MetricsServiceObserver uma_logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UMA);
+  metrics_service->AddLogsObserver(&uma_logs_observer);
+  base::ScopedClosureRunner remove_uma_observer(base::BindOnce(
+      &metrics::MetricsService::RemoveLogsObserver,
+      base::Unretained(metrics_service), base::Unretained(&uma_logs_observer)));
 
   // 1. Record some UKM data before any user logs in.
   RecordTestEvent1(ukm::SourceIdType::NAVIGATION_ID);
@@ -670,7 +743,39 @@ TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics, PurgeOnUserSwitch) {
                                 /*set_profile_created_flag=*/false);
   test_user_manager_->SwitchActiveUser(account_id1);
   EXPECT_FALSE(GetUkmService()->entries_for_testing().empty());
+  EXPECT_TRUE(chrome_metrics_service_client->IsMetricsDebugDataAllowed());
   EXPECT_TRUE(GetUkmService()->IsDebugDataAllowed());
+  EXPECT_TRUE(metrics_service->IsDebugDataAllowed());
+  EXPECT_TRUE(structured_metrics_service->IsDebugDataAllowed());
+
+  // Fail closed when UserManager is uninitialized.
+  {
+    user_manager::UserManager* user_manager = user_manager::UserManager::Get();
+    user_manager->user_manager::UserManager::Destroy();
+    base::ScopedClosureRunner restore_user_manager(base::BindOnce(
+        [](user_manager::UserManager* manager) {
+          manager->user_manager::UserManager::Initialize();
+        },
+        user_manager));
+    ASSERT_FALSE(user_manager::UserManager::IsInitialized());
+    EXPECT_FALSE(chrome_metrics_service_client->IsMetricsDebugDataAllowed());
+  }
+
+  // Populate UMA observer and pending Structured Metrics data while only
+  // User A is logged in.
+  metrics_service->LogStoreForTest()->StoreLog(
+      "uma_log_user_a", metrics::MetricsLog::ONGOING_LOG,
+      metrics::LogMetadata(),
+      metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_FALSE(uma_logs_observer.logs_for_testing()->empty());
+
+  metrics::structured::StructuredMetricsClient::Record(std::move(
+      metrics::structured::events::v2::test_project_one::TestEventOne()
+          .SetTestMetricTwo(1)));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return structured_metrics_service->recorder()->event_storage()->HasEvents();
+  }));
+  ASSERT_FALSE(structured_metrics_service->log_store()->has_unsent_logs());
 
   // 3. Setup User B and switch to User B.
   AccountId account_id2 = AccountId::FromUserEmail("user2@gmail.com");
@@ -678,21 +783,25 @@ TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics, PurgeOnUserSwitch) {
   test_user_manager_->LoginUser(account_id2,
                                 /*set_profile_created_flag=*/false);
 
-  // This should trigger ActiveUserChanged in ChromeMetricsServiceClient.
+  // This should trigger `ActiveUserChanged()` in `ChromeMetricsServiceClient`.
   test_user_manager_->SwitchActiveUser(account_id2);
 
-  // 4. Verify that User A's data was flushed to the persistent log store.
-  // The log store should now have 1 log.
-  metrics::UnsentLogStore* log_store =
-      GetUkmService()->reporting_service()->ukm_log_store();
-  EXPECT_EQ(log_store->size(), 1ul);
+  // 4. Verify that User A's pending UKM and Structured Metrics data were
+  // flushed to their persistent log stores.
+  EXPECT_EQ(GetUkmService()->reporting_service()->ukm_log_store()->size(), 1ul);
+  EXPECT_FALSE(
+      structured_metrics_service->recorder()->event_storage()->HasEvents());
+  EXPECT_TRUE(structured_metrics_service->log_store()->has_unsent_logs());
 
   // 5. Verify that in-memory recordings and in-memory log observers are purged,
-  // and that UKM debug data is disallowed while multiple users are logged in.
+  // and that metrics debug data is disallowed while multiple users are logged
+  // in.
   EXPECT_TRUE(GetUkmService()->entries_for_testing().empty());
   EXPECT_TRUE(GetUkmService()->sources_for_testing().empty());
   EXPECT_TRUE(ukm_logs_observer.logs_for_testing()->empty());
+  EXPECT_TRUE(uma_logs_observer.logs_for_testing()->empty());
+  EXPECT_FALSE(chrome_metrics_service_client->IsMetricsDebugDataAllowed());
   EXPECT_FALSE(GetUkmService()->IsDebugDataAllowed());
-
-  GetUkmService()->RemoveLogsObserver(&ukm_logs_observer);
+  EXPECT_FALSE(metrics_service->IsDebugDataAllowed());
+  EXPECT_FALSE(structured_metrics_service->IsDebugDataAllowed());
 }

@@ -4,6 +4,7 @@
 
 #include "components/metrics/debug/metrics_internals_handler_base.h"
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
@@ -65,14 +66,14 @@ MetricsInternalsHandlerBase::MetricsInternalsHandlerBase(
       metrics_service_(metrics_service),
       ukm_service_(ukm_service),
       metrics_services_manager_(metrics_services_manager) {
-  if (metrics_service_) {
+  if (metrics_service_ && metrics_service_->IsDebugDataAllowed()) {
     if (!ShouldUseMetricsServiceObserver()) {
       uma_log_observer_ = std::make_unique<MetricsServiceObserver>(
           MetricsServiceObserver::MetricsServiceType::UMA);
       metrics_service_->AddLogsObserver(uma_log_observer_.get());
     }
   }
-  if (ukm_service_) {
+  if (ukm_service_ && ukm_service_->IsDebugDataAllowed()) {
     if (!ShouldUseUkmServiceObserver()) {
       ukm_log_observer_ = std::make_unique<MetricsServiceObserver>(
           MetricsServiceObserver::MetricsServiceType::UKM);
@@ -92,15 +93,17 @@ MetricsInternalsHandlerBase::~MetricsInternalsHandlerBase() {
 }
 
 void MetricsInternalsHandlerBase::StartObserving() {
-  if (metrics_service_ && !uma_log_notified_subscription_) {
+  if (auto* observer = GetUmaObserver();
+      observer && !uma_log_notified_subscription_) {
     uma_log_notified_subscription_ =
-        GetUmaObserver()->AddNotifiedCallback(base::BindRepeating(
+        observer->AddNotifiedCallback(base::BindRepeating(
             &MetricsInternalsHandlerBase::OnUmaLogCreatedOrEvent,
             weak_ptr_factory_.GetWeakPtr()));
   }
-  if (ukm_service_ && !ukm_log_notified_subscription_) {
+  if (auto* observer = GetUkmObserver();
+      observer && !ukm_log_notified_subscription_) {
     ukm_log_notified_subscription_ =
-        GetUkmObserver()->AddNotifiedCallback(base::BindRepeating(
+        observer->AddNotifiedCallback(base::BindRepeating(
             &MetricsInternalsHandlerBase::OnUkmLogCreatedOrEvent,
             weak_ptr_factory_.GetWeakPtr()));
   }
@@ -168,7 +171,19 @@ void MetricsInternalsHandlerBase::HandleFetchUmaLogsData(
     bool include_log_proto_data) {
   std::string logs_json;
   auto* observer = GetUmaObserver();
-  if (observer) {
+  // Apply the same multi-user gate as `HandleFetchUkmLogsData()`: on ChromeOS,
+  // `IsDebugDataAllowed()` is false while several users are signed in, and UMA
+  // logs closed during another user's activity must not be exported either.
+  // Also emit empty JSON when `observer` was skipped at construction so the
+  // WebUI does not pass an empty string to `JSON.parse()`.
+  if (metrics_service_ &&
+      (!metrics_service_->IsDebugDataAllowed() || !observer)) {
+    MetricsServiceObserver empty_observer(
+        MetricsServiceObserver::MetricsServiceType::UMA);
+    bool result =
+        empty_observer.ExportLogsAsJson(include_log_proto_data, &logs_json);
+    CHECK(result);
+  } else if (observer) {
     bool result =
         observer->ExportLogsAsJson(include_log_proto_data, &logs_json);
     DCHECK(result);
@@ -186,13 +201,14 @@ void MetricsInternalsHandlerBase::HandleFetchUkmLogsData(
     const base::Value& callback_id,
     bool include_log_proto_data) {
   std::string logs_json;
-  if (ukm_service_ && !ukm_service_->IsDebugDataAllowed()) {
+  auto* observer = GetUkmObserver();
+  if (ukm_service_ && (!ukm_service_->IsDebugDataAllowed() || !observer)) {
     MetricsServiceObserver empty_observer(
         MetricsServiceObserver::MetricsServiceType::UKM);
     bool result =
         empty_observer.ExportLogsAsJson(include_log_proto_data, &logs_json);
-    DCHECK(result);
-  } else if (auto* observer = GetUkmObserver()) {
+    CHECK(result);
+  } else if (observer) {
     bool result =
         observer->ExportLogsAsJson(include_log_proto_data, &logs_json);
     DCHECK(result);
@@ -228,10 +244,16 @@ void MetricsInternalsHandlerBase::HandleIsUsingUkmServiceObserver(
 }
 
 void MetricsInternalsHandlerBase::OnUmaLogCreatedOrEvent() {
+  if (metrics_service_ && !metrics_service_->IsDebugDataAllowed()) {
+    return;
+  }
   delegate_->FireWebUIListener("uma-log-created-or-event");
 }
 
 void MetricsInternalsHandlerBase::OnUkmLogCreatedOrEvent() {
+  if (ukm_service_ && !ukm_service_->IsDebugDataAllowed()) {
+    return;
+  }
   delegate_->FireWebUIListener("ukm-log-created-or-event");
 }
 

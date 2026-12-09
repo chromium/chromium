@@ -142,7 +142,7 @@ class ChromeMetricsServiceClient
   base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
       base::OnceClosure callback) override;
 #if BUILDFLAG(IS_CHROMEOS)
-  bool IsUkmDebugDataAllowed() const override;
+  bool IsMetricsDebugDataAllowed() const override;
   bool ShouldUploadMetricsForUserId(const uint64_t user_id) override;
   void InitPerUserMetrics() override;
   void UpdateCurrentUserMetricsChoice(bool user_choice) override;

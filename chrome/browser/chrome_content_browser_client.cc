@@ -10221,6 +10221,17 @@ bool ChromeContentBrowserClient::ShouldSkipBeforeUnloadDialog(
       url.host() == content::kChromeUIUkmHost) {
     return true;
   }
+#if BUILDFLAG(IS_CHROMEOS)
+  // chrome://metrics-internals registers a beforeunload warning because leaving
+  // discards accumulated logs. Skip it only in multi-user sessions, where
+  // `ActiveUserChanged()` reloads the page to clear cross-user data.
+  if (url.SchemeIs(content::kChromeUIScheme) &&
+      url.host() == chrome::kChromeUIMetricsInternalsHost &&
+      user_manager::UserManager::IsInitialized() &&
+      user_manager::UserManager::Get()->GetLoggedInUsers().size() > 1) {
+    return true;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 #if !BUILDFLAG(IS_ANDROID)
   if (!base::FeatureList::IsEnabled(
           actor::kGlicSkipBeforeUnloadDialogAndNavigate)) {

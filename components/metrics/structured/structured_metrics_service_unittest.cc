@@ -10,6 +10,8 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_simple_task_runner.h"
 #include "build/build_config.h"
@@ -20,6 +22,7 @@
 #include "components/metrics/structured/reporting/structured_metrics_reporting_service.h"
 #include "components/metrics/structured/structured_events.h"
 #include "components/metrics/structured/structured_metrics_client.h"
+#include "components/metrics/structured/structured_metrics_features.h"
 #include "components/metrics/structured/structured_metrics_prefs.h"
 #include "components/metrics/structured/structured_metrics_recorder.h"
 #include "components/metrics/structured/test/test_event_storage.h"
@@ -388,6 +391,48 @@ TEST_F(StructuredMetricsServiceTest, FlushWithNoEvents) {
   Wait();
 
   EXPECT_THAT(GetPersistedLogCount(), 0);
+}
+
+// Verifies that `Flush()` exits before delegating to `ProvideEventMetrics()`
+// when the `kStructuredMetrics` feature is disabled.
+TEST_F(StructuredMetricsServiceTest, FlushWhenStructuredMetricsDisabledIsNoOp) {
+  class DisallowedFlushRecorder : public StructuredMetricsRecorder {
+   public:
+    using StructuredMetricsRecorder::StructuredMetricsRecorder;
+
+    // StructuredMetricsRecorder:
+    void ProvideEventMetrics(
+        base::OnceCallback<void(StructuredDataProto)> consumer) override {
+      ADD_FAILURE() << "ProvideEventMetrics() must not run when disabled.";
+    }
+  };
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      metrics::features::kStructuredMetrics);
+  Init();
+  service_->SetRecorderForTest(std::make_unique<DisallowedFlushRecorder>(
+      std::make_unique<TestKeyDataProvider>(DeviceKeyFilePath()),
+      std::make_unique<TestEventStorage>()));
+
+  StructuredEventProto event;
+  event.set_project_name_hash(kProjectOneHash);
+  event.set_event_name_hash(12345);
+  service_->recorder()->event_storage()->AddEvent(std::move(event));
+
+  service_->Flush(metrics::MetricsLogsEventManager::CreateReason::kFlush);
+  Wait();
+  EXPECT_TRUE(service_->recorder()->event_storage()->HasEvents());
+  EXPECT_EQ(GetPersistedLogCount(), 0);
+}
+
+// Verifies that `IsDebugDataAllowed()` forwards the client's policy check.
+TEST_F(StructuredMetricsServiceTest, IsDebugDataAllowedDelegatesToClient) {
+  Init();
+  client_.set_metrics_debug_data_allowed(true);
+  EXPECT_TRUE(service_->IsDebugDataAllowed());
+  client_.set_metrics_debug_data_allowed(false);
+  EXPECT_FALSE(service_->IsDebugDataAllowed());
 }
 
 TEST_F(StructuredMetricsServiceTest, TimerRestartsAfterEmptyRotation) {

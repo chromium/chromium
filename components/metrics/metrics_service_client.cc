@@ -278,7 +278,7 @@ bool MetricsServiceClient::IsMetricsReportingForceEnabled() const {
   return ::metrics::IsMetricsReportingForceEnabled();
 }
 
-bool MetricsServiceClient::IsUkmDebugDataAllowed() const {
+bool MetricsServiceClient::IsMetricsDebugDataAllowed() const {
   return true;
 }
 

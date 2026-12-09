@@ -85,6 +85,10 @@ class StructuredMetricsService final {
 
   MetricsServiceClient* GetMetricsServiceClient() const;
 
+  // Returns whether structured metrics debug data (e.g., for
+  // chrome://metrics-internals) is allowed to be exposed.
+  bool IsDebugDataAllowed() const;
+
   bool reporting_active() const {
     return reporting_service_->reporting_active();
   }
@@ -100,6 +104,9 @@ class StructuredMetricsService final {
   reporting::StructuredMetricsReportingService* reporting_service() {
     return reporting_service_.get();
   }
+
+  // Sets the instance of the recorder used for test.
+  void SetRecorderForTest(std::unique_ptr<StructuredMetricsRecorder> recorder);
 
  private:
   friend class StructuredMetricsServiceTest;
@@ -117,9 +124,6 @@ class StructuredMetricsService final {
   FRIEND_TEST_ALL_PREFIXES(metrics::TestStructuredMetricsService, CreateLogs);
   FRIEND_TEST_ALL_PREFIXES(metrics::TestStructuredMetricsServiceDisabled,
                            ValidStateWhenDisabled);
-
-  // Sets the instance of the recorder used for test.
-  void SetRecorderForTest(std::unique_ptr<StructuredMetricsRecorder> recorder);
 
   // Callback function to get the upload interval.
   base::TimeDelta GetUploadTimeInterval();

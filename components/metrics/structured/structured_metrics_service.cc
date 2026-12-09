@@ -178,6 +178,9 @@ void StructuredMetricsService::OnAppEnterForeground() {
 void StructuredMetricsService::Flush(
     metrics::MetricsLogsEventManager::CreateReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!structured_metrics_enabled_) {
+    return;
+  }
   // The log should not be built if there aren't any events to log.
   if (!recorder_->event_storage()->HasEvents()) {
     return;
@@ -308,6 +311,10 @@ void StructuredMetricsService::SetRecorderForTest(
 MetricsServiceClient* StructuredMetricsService::GetMetricsServiceClient()
     const {
   return client_;
+}
+
+bool StructuredMetricsService::IsDebugDataAllowed() const {
+  return client_->IsMetricsDebugDataAllowed();
 }
 
 void StructuredMetricsService::ManualUpload() {

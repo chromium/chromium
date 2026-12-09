@@ -344,6 +344,13 @@ class MetricsService {
     return logs_event_observer_.get();
   }
 
+  // Returns whether debug data (e.g. for chrome://metrics-internals) is allowed
+  // to be exposed.
+  bool IsDebugDataAllowed() const;
+
+  // Notifies log event observers that logs have been cleared.
+  void NotifyLogsCleared();
+
   MetricsReportingService* reporting_service() { return &reporting_service_; }
 
   // Creates a new MetricsLog instance with the given |log_type|.

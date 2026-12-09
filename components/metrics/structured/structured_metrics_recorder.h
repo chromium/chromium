@@ -51,6 +51,7 @@ class StructuredMetricsRecorder
   class Observer : public base::CheckedObserver {
    public:
     virtual void OnEventRecorded(const StructuredEventProto& event) = 0;
+    virtual void OnEventsPurged();
   };
 
   StructuredMetricsRecorder(

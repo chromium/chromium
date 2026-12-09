@@ -7,3 +7,9 @@ include_rules = [
   "+third_party/abseil-cpp/absl/time/time.h",
   "+third_party/federated_compute/src/fcp/confidentialcompute/cose.h",
 ]
+
+specific_include_rules = {
+  "metrics_internals_handler_base_unittest\\.cc": [
+    "+services/metrics/public/cpp/ukm_source_id.h",
+  ],
+}

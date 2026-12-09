@@ -140,6 +140,7 @@
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/test_web_ui.h"
@@ -264,12 +265,13 @@
 #include "chromeos/ash/components/dbus/debug_daemon/debug_daemon_client.h"
 #include "chromeos/components/kiosk/kiosk_test_utils.h"
 #include "chromeos/components/kiosk/kiosk_utils.h"
+#include "components/account_id/account_id.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/user_manager/fake_user_manager.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/variations/service/test_variations_service.h"
-#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "google_apis/api_key_cache.h"
 #include "google_apis/default_api_keys.h"
 #include "google_apis/google_api_keys.h"
@@ -1245,6 +1247,58 @@ TEST_F(ChromeContentSettingsRedirectTest, RedirectDebugURL) {
   dest_url = debug_url;
   test_content_browser_client.HandleWebUI(&dest_url, &profile_);
   EXPECT_EQ(debug_url, dest_url);
+}
+
+// Verifies that `ShouldSkipBeforeUnloadDialog()` preserves the beforeunload
+// warning on `chrome://metrics-internals` except in ChromeOS multi-user
+// sessions, while continuing to skip it on `chrome://ukm`.
+TEST_F(ChromeContentBrowserClientTest,
+       ShouldSkipBeforeUnloadDialogForMetricsInternals) {
+  // `chrome://ukm` is an internal-only WebUI.
+  TestingBrowserProcess::GetGlobal()->local_state()->SetBoolean(
+      chrome_urls::kInternalOnlyUisEnabled, true);
+  const GURL metrics_internals_url("chrome://metrics-internals/");
+  const GURL structured_url("chrome://metrics-internals/structured");
+  // Unregister `MetricsInternalsUIConfig` so `NavigateAndCommit()` does not
+  // instantiate `MetricsInternalsUI` against unset metrics/variations services
+  // in `TestingBrowserProcess`.
+  content::ScopedWebUIConfigRegistration remove_metrics_internals_config(
+      metrics_internals_url);
+  content::RenderViewHostTestEnabler rvh_enabler;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  ChromeContentBrowserClient client;
+
+  auto should_skip = [&](const GURL& url) {
+    content::WebContentsTester::For(web_contents.get())->NavigateAndCommit(url);
+    EXPECT_EQ(web_contents->GetPrimaryMainFrame()->GetLastCommittedURL(), url);
+    return client.ShouldSkipBeforeUnloadDialog(
+        web_contents->GetPrimaryMainFrame());
+  };
+
+  EXPECT_TRUE(should_skip(GURL("chrome://ukm/")));
+  EXPECT_FALSE(should_skip(metrics_internals_url));
+  EXPECT_FALSE(should_skip(structured_url));
+
+#if BUILDFLAG(IS_CHROMEOS)
+  user_manager::TypedScopedUserManager<user_manager::FakeUserManager>
+      fake_user_manager(std::make_unique<user_manager::FakeUserManager>(
+          TestingBrowserProcess::GetGlobal()->local_state()));
+  const AccountId user1 =
+      AccountId::FromUserEmailGaiaId("user1@example.com", GaiaId("1"));
+  fake_user_manager->AddGaiaUser(user1, user_manager::UserType::kRegular);
+  fake_user_manager->UserLoggedIn(user1, "user1_hash");
+  EXPECT_FALSE(should_skip(metrics_internals_url));
+
+  const AccountId user2 =
+      AccountId::FromUserEmailGaiaId("user2@example.com", GaiaId("2"));
+  fake_user_manager->AddGaiaUser(user2, user_manager::UserType::kRegular);
+  fake_user_manager->UserLoggedIn(user2, "user2_hash");
+  EXPECT_TRUE(should_skip(metrics_internals_url));
+  EXPECT_TRUE(should_skip(structured_url));
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  EXPECT_FALSE(should_skip(GURL("https://example.com/")));
 }
 
 // chrome://omnibox is the former name of chrome://omnibox-internals.

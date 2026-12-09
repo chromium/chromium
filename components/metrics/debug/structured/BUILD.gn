@@ -15,3 +15,20 @@ static_library("debug") {
     "//third_party/metrics_proto",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "structured_metrics_debug_unittest.cc" ]
+  deps = [
+    ":debug",
+    "//base",
+    "//base/test:test_support",
+    "//components/metrics",
+    "//components/metrics:test_support",
+    "//components/metrics/structured",
+    "//components/metrics/structured:structured_events",
+    "//components/metrics/structured:test_support",
+    "//components/prefs:test_support",
+    "//testing/gtest",
+  ]
+}

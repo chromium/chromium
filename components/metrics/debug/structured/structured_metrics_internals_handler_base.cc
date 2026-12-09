@@ -27,7 +27,7 @@ void StructuredMetricsInternalsHandlerBase::HandleFetchStructuredMetricsEvents(
   const base::ListValue empty_events;
   delegate_->ResolvePageCallback(
       callback_id, structured_metrics_debug_provider_
-                       ? structured_metrics_debug_provider_->events()
+                       ? structured_metrics_debug_provider_->GetEvents()
                        : empty_events);
 }
 
