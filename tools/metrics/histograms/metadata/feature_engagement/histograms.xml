@@ -1009,15 +1009,6 @@ chromium-metrics-reviews@google.com.
   <token key="IPHFeature" variants="IPHFeature"/>
 </histogram>
 
-<histogram name="InProductHelp.SnoozeAction" enum="InProductHelpSnoozeAction"
-    expires_after="2025-02-10">
-  <owner>haileywang@chromium.org</owner>
-  <owner>shaktisahu@chromium.org</owner>
-  <summary>
-    Records the action taken by the user on a snoozable in-product help bubble.
-  </summary>
-</histogram>
-
 <histogram name="InProductHelp.TextBubble.ShownTime" units="ms"
     expires_after="2025-05-11">
   <owner>haileywang@chromium.org</owner>

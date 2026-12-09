@@ -467,8 +467,6 @@ void TrackerImpl::DismissedWithSnooze(
     GetEventModelWriter()->DismissSnooze(feature_config.trigger.name);
   }
   Dismissed(feature);
-  if (snooze_action.has_value())
-    stats::RecordUserSnoozeAction(snooze_action.value());
 }
 
 std::unique_ptr<DisplayLockHandle> TrackerImpl::AcquireDisplayLock() {

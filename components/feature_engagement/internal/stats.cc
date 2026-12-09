@@ -181,10 +181,6 @@ void RecordUserDismiss() {
   base::RecordAction(base::UserMetricsAction("InProductHelp.Dismissed"));
 }
 
-void RecordUserSnoozeAction(Tracker::SnoozeAction snooze_action) {
-  base::UmaHistogramEnumeration("InProductHelp.SnoozeAction", snooze_action);
-}
-
 void RecordEventDbLoadEvent(bool success, const std::vector<Event>& events) {
   std::string histogram_name =
       "InProductHelp.Db.Load." + ToDbHistogramSuffix(StoreType::EVENTS_STORE);

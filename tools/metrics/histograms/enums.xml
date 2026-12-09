@@ -5980,12 +5980,6 @@ shown properly on the user-facing crash UI.
   <int value="5" label="kFailedToWrite"/>
 </enum>
 
-<enum name="InProductHelpSnoozeAction">
-  <int value="0" label="Unknown"/>
-  <int value="1" label="Snooze"/>
-  <int value="2" label="Dismiss"/>
-</enum>
-
 <enum name="InputHintInitializationResult">
   <int value="0" label="Success"/>
   <int value="1" label="Failure"/>
