@@ -170,21 +170,22 @@ class ExecutableTestRunner(TestRunner):
                 '--test-launcher-filter-file='
                 + ';'.join(test_launcher_filter_files)
             )
+        if args.test_args:
+            child_args.extend(args.test_args)
         # flatbuffers_unittests fails if it receives unrecognized arguments
         # (like --use-vulkan), so we must not pass them.
         if self._test_name != 'flatbuffers_unittests':
-            if get_host_arch() == 'x64':
-                # TODO(crbug.com/40202294) Remove once Vulkan is enabled by
-                # default.
-                child_args.append('--use-vulkan=native')
-            else:
+            if get_host_arch() != 'x64':
                 # TODO(crbug.com/42050042, crbug.com/42050537) Remove
                 # swiftshader once the vulkan is enabled by default.
                 child_args.extend(
                     ['--use-vulkan=swiftshader', '--ozone-platform=headless']
                 )
-        if args.test_args:
-            child_args.extend(args.test_args)
+            elif '--ozone-platform=headless' not in child_args:
+                # Headless Ozone lacks native Vulkan surface support.
+                # TODO(crbug.com/40202294) Remove once Vulkan is enabled by
+                # default.
+                child_args.append('--use-vulkan=native')
         has_screen_info = any(
             arg.startswith(('--ozone-override-screen-size=', '--screen-info='))
             for arg in child_args
