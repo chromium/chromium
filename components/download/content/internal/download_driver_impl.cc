@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -18,6 +19,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "components/download/internal/background_service/driver_entry.h"
+#include "components/download/internal/background_service/entry_utils.h"
 #include "components/download/network/download_http_utils.h"
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
@@ -118,9 +120,11 @@ DriverEntry DownloadDriverImpl::CreateDriverEntry(
 }
 
 DownloadDriverImpl::DownloadDriverImpl(
-    SimpleDownloadManagerCoordinator* download_manager_coordinator)
+    SimpleDownloadManagerCoordinator* download_manager_coordinator,
+    const base::FilePath& files_storage_dir)
     : client_(nullptr),
-      download_manager_coordinator_(download_manager_coordinator) {
+      download_manager_coordinator_(download_manager_coordinator),
+      files_storage_dir_(files_storage_dir.StripTrailingSeparators()) {
   DCHECK(download_manager_coordinator_);
   DETACH_FROM_SEQUENCE(sequence_checker_);
 }
@@ -183,16 +187,21 @@ void DownloadDriverImpl::Start(
     const base::FilePath& file_path,
     scoped_refptr<network::ResourceRequestBody> post_body,
     const net::NetworkTrafficAnnotationTag& traffic_annotation) {
-  DCHECK(!request_params.url.is_empty());
-  DCHECK(!guid.empty());
-  if (!download_manager_coordinator_)
+  if (!download_manager_coordinator_ || guid.empty()) {
     return;
+  }
+  if (!request_params.url.is_valid() ||
+      !request_params.url.SchemeIsHTTPOrHTTPS() ||
+      !util::IsValidDownloadTargetFilePath(files_storage_dir_, guid,
+                                           file_path) ||
+      download_manager_coordinator_->GetDownloadByGuid(guid) != nullptr) {
+    PostStartFailure(guid);
+    return;
+  }
 
   std::unique_ptr<DownloadUrlParameters> download_url_params(
       new DownloadUrlParameters(request_params.url, traffic_annotation));
 
-  // TODO(xingliu): Make content::DownloadManager handle potential guid
-  // collision and return an error to fail the download cleanly.
   for (net::HttpRequestHeaders::Iterator it(request_params.request_headers);
        it.GetNext();) {
     // Range and If-Range are managed by download core instead.
@@ -208,19 +217,17 @@ void DownloadDriverImpl::Start(
           net::HttpRequestHeaders::kRange)) {
     std::optional<net::HttpByteRange> byte_range =
         ParseRangeHeader(request_params.request_headers);
-    if (byte_range.has_value()) {
-      download_url_params->set_use_if_range(false);
-      if (byte_range->IsSuffixByteRange()) {
-        download_url_params->set_range_request_offset(
-            kInvalidRange, byte_range->suffix_length());
-      } else {
-        download_url_params->set_range_request_offset(
-            byte_range->first_byte_position(),
-            byte_range->last_byte_position());
-      }
+    if (!byte_range.has_value()) {
+      PostStartFailure(guid);
+      return;
+    }
+    download_url_params->set_use_if_range(false);
+    if (byte_range->IsSuffixByteRange()) {
+      download_url_params->set_range_request_offset(
+          kInvalidRange, byte_range->suffix_length());
     } else {
-      // The request headers are validated in ControllerImpl::StartDownload.
-      NOTREACHED() << "Failed to parse Range request header.";
+      download_url_params->set_range_request_offset(
+          byte_range->first_byte_position(), byte_range->last_byte_position());
     }
   }
 
@@ -261,6 +268,15 @@ void DownloadDriverImpl::Start(
 }
 
 void DownloadDriverImpl::Remove(const std::string& guid, bool remove_file) {
+  if (guid.empty()) {
+    return;
+  }
+  if (download_manager_coordinator_) {
+    DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
+    if (item && !IsValidServiceDownloadItem(item)) {
+      return;
+    }
+  }
   guid_to_remove_.emplace(guid);
 
   // DownloadItem::Remove will cause the item object removed from memory, post
@@ -276,21 +292,25 @@ void DownloadDriverImpl::DoRemoveDownload(const std::string& guid,
   if (!download_manager_coordinator_)
     return;
   DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
-  // Cancels the download and removes the persisted records in content layer.
-  if (item) {
-    // Remove the download file for completed download.
-    if (remove_file)
-      item->DeleteFile(base::DoNothing());
-    item->Remove();
+  if (!item) {
+    return;
   }
+  if (!IsValidServiceDownloadItem(item)) {
+    guid_to_remove_.erase(guid);
+    return;
+  }
+  // Cancels the download and removes the persisted records in content layer.
+  // Remove the download file for completed download.
+  if (remove_file) {
+    item->DeleteFile(base::DoNothing());
+  }
+  item->Remove();
 }
 
 void DownloadDriverImpl::Pause(const std::string& guid) {
-  if (!download_manager_coordinator_)
-    return;
-  DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
-  if (item)
+  if (DownloadItem* item = GetValidServiceDownloadItem(guid)) {
     item->Pause();
+  }
 }
 
 void DownloadDriverImpl::ResumeWithFactory(
@@ -298,10 +318,7 @@ void DownloadDriverImpl::ResumeWithFactory(
     scoped_refptr<network::SharedURLLoaderFactory> factory,
     const std::optional<url::Origin>& request_initiator,
     const std::optional<net::IsolationInfo>& isolation_info) {
-  if (!download_manager_coordinator_)
-    return;
-  DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
-  if (item) {
+  if (DownloadItem* item = GetValidServiceDownloadItem(guid)) {
     if (factory) {
       item->SetURLLoaderFactory(std::move(factory));
     }
@@ -316,11 +333,9 @@ void DownloadDriverImpl::ResumeWithFactory(
 }
 
 std::optional<DriverEntry> DownloadDriverImpl::Find(const std::string& guid) {
-  if (!download_manager_coordinator_)
-    return std::nullopt;
-  DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
-  if (item)
+  if (DownloadItem* item = GetValidServiceDownloadItem(guid)) {
     return CreateDriverEntry(item);
+  }
   return std::nullopt;
 }
 
@@ -333,6 +348,9 @@ std::set<std::string> DownloadDriverImpl::GetActiveDownloads() {
   download_manager_coordinator_->GetAllDownloads(&items);
 
   for (download::DownloadItem* item : items) {
+    if (guid_to_remove_.contains(item->GetGuid())) {
+      continue;
+    }
     DriverEntry::State state = ToDriverEntryState(item->GetState());
     if (state == DriverEntry::State::IN_PROGRESS)
       guids.insert(item->GetGuid());
@@ -343,6 +361,66 @@ std::set<std::string> DownloadDriverImpl::GetActiveDownloads() {
 
 size_t DownloadDriverImpl::EstimateMemoryUsage() const {
   return base::trace_event::EstimateMemoryUsage(guid_to_remove_);
+}
+
+bool DownloadDriverImpl::IsValidServiceDownloadItem(
+    const DownloadItem* item) const {
+  if (!item || files_storage_dir_.empty() || !item->IsTransient() ||
+      !util::IsValidDownloadGuid(item->GetGuid())) {
+    return false;
+  }
+  const base::FilePath& full_path = item->GetFullPath();
+  if (!full_path.empty() &&
+      !(item->GetState() == DownloadItem::COMPLETE
+            ? util::IsValidDownloadTargetFilePath(files_storage_dir_,
+                                                  item->GetGuid(), full_path)
+            : util::IsPathInDownloadDirectory(files_storage_dir_, full_path))) {
+    return false;
+  }
+  const base::FilePath& target_path = item->GetTargetFilePath();
+  if (!target_path.empty() &&
+      !util::IsValidDownloadTargetFilePath(files_storage_dir_, item->GetGuid(),
+                                           target_path)) {
+    return false;
+  }
+  const base::FilePath& forced_path = item->GetForcedFilePath();
+  if (!forced_path.empty() &&
+      !util::IsValidDownloadTargetFilePath(files_storage_dir_, item->GetGuid(),
+                                           forced_path)) {
+    return false;
+  }
+  return item->GetState() != DownloadItem::COMPLETE || !target_path.empty();
+}
+
+DownloadItem* DownloadDriverImpl::GetValidServiceDownloadItem(
+    const std::string& guid) {
+  if (!download_manager_coordinator_ || guid.empty()) {
+    return nullptr;
+  }
+  DownloadItem* item = download_manager_coordinator_->GetDownloadByGuid(guid);
+  return IsValidServiceDownloadItem(item) ? item : nullptr;
+}
+
+void DownloadDriverImpl::PostStartFailure(const std::string& guid) {
+  if (!client_) {
+    return;
+  }
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&DownloadDriverImpl::NotifyClientOfNonRecoverableFailure,
+                     weak_ptr_factory_.GetWeakPtr(), guid));
+}
+
+void DownloadDriverImpl::NotifyClientOfNonRecoverableFailure(
+    const std::string& guid) {
+  if (!client_ || guid_to_remove_.contains(guid)) {
+    return;
+  }
+  DriverEntry entry;
+  entry.guid = guid;
+  entry.state = DriverEntry::State::CANCELLED;
+  entry.done = true;
+  client_->OnDownloadFailed(entry, FailureType::NOT_RECOVERABLE);
 }
 
 void DownloadDriverImpl::OnDownloadUpdated(
@@ -356,22 +434,29 @@ void DownloadDriverImpl::OnDownloadUpdated(
   using DownloadState = DownloadItem::DownloadState;
   DownloadState state = item->GetState();
   download::DownloadInterruptReason reason = item->GetLastReason();
+  const bool valid_service_item = IsValidServiceDownloadItem(item);
   DriverEntry entry = CreateDriverEntry(item);
 
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&DownloadDriverImpl::NotifyClientOfUpdatedState,
-                     weak_ptr_factory_.GetWeakPtr(), entry, state, reason));
+      FROM_HERE, base::BindOnce(&DownloadDriverImpl::NotifyClientOfUpdatedState,
+                                weak_ptr_factory_.GetWeakPtr(), entry, state,
+                                reason, valid_service_item));
 }
 
 void DownloadDriverImpl::NotifyClientOfUpdatedState(
     const DriverEntry& entry,
     download::DownloadItem::DownloadState state,
-    download::DownloadInterruptReason reason) {
-  if (!client_) {
+    download::DownloadInterruptReason reason,
+    bool valid_service_item) {
+  if (!client_ || guid_to_remove_.contains(entry.guid)) {
     return;
   }
-  if (guid_to_remove_.find(entry.guid) != guid_to_remove_.end()) {
+  // Untracked non-service downloads are still forwarded below so the controller
+  // can throttle background downloads while external downloads are active.
+  // Tracked downloads with invalid DownloadItems must fail cleanly instead of
+  // publishing or hanging.
+  if (!valid_service_item && client_->IsTrackingDownload(entry.guid)) {
+    NotifyClientOfNonRecoverableFailure(entry.guid);
     return;
   }
 
@@ -420,6 +505,7 @@ void DownloadDriverImpl::OnDownloadCreated(
     }
   }
 
+  const bool valid_service_item = IsValidServiceDownloadItem(item);
   DriverEntry entry = CreateDriverEntry(item);
 
   // Only notifies the client about new downloads. Existing download data will
@@ -428,15 +514,19 @@ void DownloadDriverImpl::OnDownloadCreated(
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&DownloadDriverImpl::NotifyClientOfCreatedState,
-                       weak_ptr_factory_.GetWeakPtr(), entry));
+                       weak_ptr_factory_.GetWeakPtr(), entry,
+                       valid_service_item));
   }
 }
 
-void DownloadDriverImpl::NotifyClientOfCreatedState(const DriverEntry& entry) {
-  if (!client_) {
+void DownloadDriverImpl::NotifyClientOfCreatedState(const DriverEntry& entry,
+                                                    bool valid_service_item) {
+  if (!client_ || guid_to_remove_.contains(entry.guid)) {
     return;
   }
-  if (guid_to_remove_.find(entry.guid) != guid_to_remove_.end()) {
+  // Forward untracked external downloads for throttling, but drop invalid items
+  // that collide with a tracked service GUID.
+  if (!valid_service_item && client_->IsTrackingDownload(entry.guid)) {
     return;
   }
   if (IsReady()) {

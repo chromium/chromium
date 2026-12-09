@@ -152,6 +152,7 @@ class FakeDownloadItem : public download::DownloadItem {
   void SetURL(const GURL& url);
   void SetUrlChain(const std::vector<GURL>& url_chain);
   void SetTargetFilePath(const base::FilePath& file_path);
+  void SetForcedFilePath(const base::FilePath& file_path);
   void SetFileExternallyRemoved(bool is_file_externally_removed);
   void SetStartTime(base::Time start_time);
   void SetEndTime(base::Time end_time);
@@ -186,6 +187,7 @@ class FakeDownloadItem : public download::DownloadItem {
   GURL url_;
   std::vector<GURL> url_chain_;
   base::FilePath file_path_;
+  base::FilePath forced_file_path_;
   bool is_file_externally_removed_ = false;
   bool removed_ = false;
   base::Time start_time_;

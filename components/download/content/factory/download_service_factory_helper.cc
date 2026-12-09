@@ -111,8 +111,9 @@ std::unique_ptr<BackgroundDownloadService> BuildDownloadService(
     std::unique_ptr<TaskScheduler> task_scheduler) {
   auto config = Configuration::CreateFromFinch();
 
-  auto driver =
-      std::make_unique<DownloadDriverImpl>(download_manager_coordinator);
+  auto files_storage_dir = storage_dir.Append(kFilesStorageDir);
+  auto driver = std::make_unique<DownloadDriverImpl>(
+      download_manager_coordinator, files_storage_dir);
 
   auto entry_db_storage_dir = storage_dir.Append(kEntryDBStorageDir);
 
@@ -121,7 +122,6 @@ std::unique_ptr<BackgroundDownloadService> BuildDownloadService(
       background_task_runner);
   auto store = std::make_unique<DownloadStore>(std::move(entry_db));
 
-  auto files_storage_dir = storage_dir.Append(kFilesStorageDir);
   auto file_monitor = std::make_unique<FileMonitorImpl>(files_storage_dir,
                                                         background_task_runner);
 

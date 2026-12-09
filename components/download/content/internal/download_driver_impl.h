@@ -32,9 +32,11 @@ class DownloadDriverImpl : public DownloadDriver,
   // Creates a driver entry based on a download item.
   static DriverEntry CreateDriverEntry(const download::DownloadItem* item);
 
-  // Create the driver.
+  // Creates the driver. Service-managed `DownloadItem`s must be transient and
+  // have paths contained within the non-empty `files_storage_dir`.
   DownloadDriverImpl(
-      SimpleDownloadManagerCoordinator* download_manager_coordinator);
+      SimpleDownloadManagerCoordinator* download_manager_coordinator,
+      const base::FilePath& files_storage_dir);
 
   DownloadDriverImpl(const DownloadDriverImpl&) = delete;
   DownloadDriverImpl& operator=(const DownloadDriverImpl&) = delete;
@@ -75,10 +77,29 @@ class DownloadDriverImpl : public DownloadDriver,
   void OnDownloadRemoved(SimpleDownloadManagerCoordinator* coordinator,
                          download::DownloadItem* item) override;
 
+  // Returns true if `item` is non-null and represents a transient service
+  // download with a valid GUID and paths contained within `files_storage_dir_`
+  // (with a non-empty target path once complete). Returns false if `item` is
+  // `nullptr`.
+  bool IsValidServiceDownloadItem(const download::DownloadItem* item) const;
+
+  // Returns the DownloadItem for `guid` if it exists and satisfies
+  // `IsValidServiceDownloadItem()`, or nullptr otherwise.
+  download::DownloadItem* GetValidServiceDownloadItem(const std::string& guid);
+
+  // Posts a task to notify `client_` of a non-recoverable failure for `guid`.
+  void PostStartFailure(const std::string& guid);
+
+  // Notifies `client_` of a non-recoverable failure for `guid` unless it is
+  // already queued for removal.
+  void NotifyClientOfNonRecoverableFailure(const std::string& guid);
+
   void NotifyClientOfUpdatedState(const DriverEntry& entry,
                                   download::DownloadItem::DownloadState state,
-                                  download::DownloadInterruptReason reason);
-  void NotifyClientOfCreatedState(const DriverEntry& entry);
+                                  download::DownloadInterruptReason reason,
+                                  bool valid_service_item);
+  void NotifyClientOfCreatedState(const DriverEntry& entry,
+                                  bool valid_service_item);
 
   void OnUploadProgress(const std::string& guid, uint64_t bytes_uploaded);
 
@@ -98,6 +119,9 @@ class DownloadDriverImpl : public DownloadDriver,
   // Coordinator for handling the actual download when |download_manager_| is
   // no longer used.
   raw_ptr<SimpleDownloadManagerCoordinator> download_manager_coordinator_;
+
+  // Directory containing files managed by BackgroundDownloadService.
+  const base::FilePath files_storage_dir_;
 
   // Whether this object is ready to handle download requests.
   bool is_ready_ = false;

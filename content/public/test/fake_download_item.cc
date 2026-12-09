@@ -427,7 +427,11 @@ const base::FilePath& FakeDownloadItem::GetFullPath() const {
 }
 
 const base::FilePath& FakeDownloadItem::GetForcedFilePath() const {
-  NOTREACHED();
+  return forced_file_path_;
+}
+
+void FakeDownloadItem::SetForcedFilePath(const base::FilePath& file_path) {
+  forced_file_path_ = file_path;
 }
 
 base::FilePath FakeDownloadItem::GetTemporaryFilePath() const {
