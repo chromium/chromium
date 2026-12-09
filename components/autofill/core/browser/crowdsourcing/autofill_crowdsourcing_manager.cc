@@ -840,7 +840,99 @@ bool AutofillCrowdsourcingManager::StartUploadRequest(
   if (upload_contents.empty()) {
     return false;
   }
+  if (!base::FeatureList::IsEnabled(
+          features::kAutofillBetterMetadataRandomizationAndThrottling)) {
+    return StartUploadRequestWithLegacyThrottling(std::move(upload_contents),
+                                                  form_submission_source,
+                                                  is_password_manager_upload);
+  }
 
+  PrefService* prefs = client_->GetPrefs();
+  LogManager* log_manager = client_->GetCurrentLogManager();
+
+  bool any_upload_allowed = false;
+  bool all_allowed_succeeded = true;
+  for (AutofillUploadContents& upload : upload_contents) {
+    const FormSignature form_signature(upload.form_signature());
+    const FormSignature structural_form_signature(
+        upload.structural_form_signature());
+    // Autofill vote uploads are limited via throttling so that only one vote is
+    // uploaded per form_submission_source and form signature in a given period
+    // of time.
+    // Password Manager votes uploaded via specific first occurrences and do not
+    // participate in the pref-service tracked throttling mechanism. Always
+    // allow Password Manager vote uploads.
+    const bool allow_upload =
+        is_password_manager_upload ||
+        !ShouldThrottleUpload(form_signature, UploadType::kVote,
+                              throttle_reset_period_, prefs,
+                              form_submission_source) ||
+        !base::FeatureList::IsEnabled(
+            features::debug::kAutofillUploadThrottling);
+
+    // In cases where the main form signature has been seen within the last
+    // `throttle_reset_period_` but the structural signature or metadata has
+    // not, calling `ShouldThrottleUpload()` on them would contaminate their
+    // throttling caches and mark them as uploaded. Therefore,
+    // `ShouldThrottleUpload()` is called only for uploads that will be sent.
+    // Structural form signature throttling does not cancel the upload, but only
+    // clears the structural form signature.
+    if (allow_upload && structural_form_signature &&
+        ShouldThrottleUpload(
+            structural_form_signature, UploadType::kStructuralFormSignature,
+            throttle_reset_period_, prefs, form_submission_source)) {
+      upload.clear_structural_form_signature();
+    }
+
+    // Metadata throttling does not cancel the upload, but only clears all
+    // metadata related entries.
+    if (allow_upload &&
+        ShouldThrottleUpload(
+            form_signature, UploadType::kMetadata, throttle_reset_period_,
+            prefs,
+            /*form_submission_source_for_vote_upload=*/std::nullopt)) {
+      upload.clear_randomized_form_metadata();
+      for (AutofillUploadContents::Field& field :
+           *upload.mutable_field_data()) {
+        field.clear_randomized_field_metadata();
+      }
+    }
+
+    // For debugging purposes, even throttled uploads are logged.
+    LOG_AF(log_manager) << LoggingScope::kAutofillServer
+                        << LogMessage::kSendAutofillUpload << Br{}
+                        << "Allow upload?: " << allow_upload << Br{}
+                        << "Data: " << Br{} << upload;
+
+    if (!allow_upload) {
+      continue;
+    }
+
+    any_upload_allowed = true;
+
+    // Get the POST payload that contains upload data.
+    std::optional<std::string> payload = GetUploadPayloadForApi(upload);
+    if (!payload) {
+      all_allowed_succeeded = false;
+      continue;
+    }
+
+    all_allowed_succeeded &= StartRequest(FormRequestData{
+        .form_signatures = {form_signature},
+        .request_type = CrowdsourcingRequestType::kRequestUpload,
+        .isolation_info = std::nullopt,
+        .payload = std::move(payload).value(),
+    });
+  }
+  // The submission counts as sent if at least one of its uploads was allowed.
+  AutofillMetrics::LogUploadEvent(form_submission_source, any_upload_allowed);
+  return any_upload_allowed && all_allowed_succeeded;
+}
+
+bool AutofillCrowdsourcingManager::StartUploadRequestWithLegacyThrottling(
+    std::vector<AutofillUploadContents> upload_contents,
+    mojom::SubmissionSource form_submission_source,
+    bool is_password_manager_upload) {
   PrefService* prefs = client_->GetPrefs();
   const FormSignature form_signature(upload_contents[0].form_signature());
   const FormSignature secondary_form_signature(

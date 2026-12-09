@@ -152,6 +152,14 @@ class AutofillCrowdsourcingManager {
   // Note: |request_data| takes ownership of request_data, call with std::move.
   bool StartRequest(FormRequestData request_data);
 
+  // Legacy batch-level upload throttling path used when
+  // `kAutofillBetterMetadataRandomizationAndThrottling` is disabled.
+  // TODO(crbug.com/574379538): Remove once the feature is rolled out.
+  bool StartUploadRequestWithLegacyThrottling(
+      std::vector<AutofillUploadContents> upload_contents,
+      mojom::SubmissionSource form_submission_source,
+      bool is_password_manager_upload);
+
   // Caches query request. `payload` is the serialized query request payload.
   // `query_data` is the successful data returned over the wire.
   void CacheQueryRequest(std::string payload, std::string_view query_data);

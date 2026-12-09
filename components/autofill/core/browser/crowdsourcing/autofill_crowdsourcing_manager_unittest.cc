@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/containers/to_vector.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -83,8 +84,13 @@ using ::net::test_server::EmbeddedTestServer;
 using ::net::test_server::HttpRequest;
 using ::net::test_server::HttpResponse;
 using test::CreateTestFormField;
+using ::testing::AllOf;
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
+using ::testing::Matcher;
+using ::testing::Property;
+using ::testing::ResultOf;
 using ::testing::SizeIs;
 
 constexpr int METHOD_GET = 0;
@@ -170,6 +176,59 @@ bool DeserializeAutofillPageQueryRequest(std::string_view serialized_content,
   return true;
 }
 
+// Returns the form of an iframe that hosts a single field.
+FormData MakeIframeForm(
+    std::string action = "https://iframe.example/submit.html") {
+  return test::GetFormData(
+      {.fields = {{.name = u"iframe_field"}}, .action = std::move(action)});
+}
+
+// Returns a flattened form containing a main-frame field and the field of
+// `iframe_form` attributed to `iframe_form`, so that `EncodeUploadRequest()`
+// emits a flattened upload followed by a subform upload for `iframe_form`.
+FormData MakeFlattenedForm(const FormData& iframe_form) {
+  FormData form = test::GetFormData(
+      {.fields = {{.name = u"main_frame_field"}, {.name = u"iframe_field"}}});
+  test_api(form).field(1).set_host_form_signature(
+      CalculateFormSignature(iframe_form));
+  return form;
+}
+
+// Matches an upload of a form with the signature of `form`.
+Matcher<const AutofillUploadContents&> IsUploadOf(const FormData& form) {
+  return Property("form_signature", &AutofillUploadContents::form_signature,
+                  CalculateFormSignature(form).value());
+}
+
+// Matches an upload that carries a structural form signature iff `present`.
+Matcher<const AutofillUploadContents&> HasStructuralFormSignature(
+    bool present) {
+  return Property("has_structural_form_signature",
+                  &AutofillUploadContents::has_structural_form_signature,
+                  present);
+}
+
+// Matches an upload that carries randomized form metadata iff `present`.
+Matcher<const AutofillUploadContents&> HasFormMetadata(bool present) {
+  return Property("has_randomized_form_metadata",
+                  &AutofillUploadContents::has_randomized_form_metadata,
+                  present);
+}
+
+// Matches an upload whose fields carry randomized field metadata exactly where
+// `presence` is true, in field order.
+Matcher<const AutofillUploadContents&> HasFieldMetadata(
+    std::vector<bool> presence) {
+  return ResultOf(
+      "randomized field metadata presence",
+      [](const AutofillUploadContents& upload) {
+        return base::ToVector(
+            upload.field_data(),
+            &AutofillUploadContents::Field::has_randomized_field_metadata);
+      },
+      ElementsAreArray(std::move(presence)));
+}
+
 class AutofillCrowdsourcingManagerWithCustomPayloadSize
     : public AutofillCrowdsourcingManager {
  public:
@@ -250,6 +309,36 @@ class AutofillCrowdsourcingManagerTest
     responses().push_back({.type_of_response = ResponseType::kQuerySuccessful,
                            .signature = {},
                            .response = std::move(response->response)});
+  }
+
+  struct UploadBatchResult {
+    bool succeeded = false;
+    std::vector<AutofillUploadContents> uploads;
+  };
+
+  // Encodes `form` with randomized metadata and simulates an upload. Returns
+  // the upload's success status and all uploaded `AutofillUploadContents`. The
+  // order in which they were encoded from `form` is preserved.
+  UploadBatchResult UploadForm(
+      const FormData& form,
+      SubmissionSource submission_source = SubmissionSource::FORM_SUBMISSION) {
+    EncodeUploadRequestOptions options;
+    options.encoder = RandomizedEncoder::Create(autofill_client().GetPrefs());
+    options.observed_submission = true;
+    const size_t num_requests_before =
+        url_loader_factory().pending_requests()->size();
+    UploadBatchResult result;
+    result.succeeded = crowdsourcing_manager().StartUploadRequest(
+        EncodeUploadRequest(FormStructure(form), options), submission_source,
+        /*is_password_manager_upload=*/false);
+    for (size_t i = num_requests_before;
+         i < url_loader_factory().pending_requests()->size(); ++i) {
+      AutofillUploadRequest request;
+      EXPECT_TRUE(GetUploadRequestProtoFromRequest(
+          url_loader_factory().GetPendingRequest(i), &request));
+      result.uploads.push_back(std::move(*request.mutable_upload()));
+    }
+    return result;
   }
 
   AutofillCrowdsourcingManager& crowdsourcing_manager() {
@@ -2371,6 +2460,148 @@ TEST_F(AutofillCrowdsourcingManagerTest,
       AutofillCrowdsourcingManager::kUmaUniqueFormSignaturesCount, 0);
   histogram.ExpectTotalCount(
       AutofillCrowdsourcingManager::kUmaUniqueStructuralSignaturesCount, 0);
+}
+
+class AutofillCrowdsourcingManagerPerUploadThrottlingTest
+    : public AutofillCrowdsourcingManagerTest {
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      features::kAutofillBetterMetadataRandomizationAndThrottling};
+};
+
+// Tests that throttling an iframe form's metadata strips metadata only from
+// the iframe's own upload while leaving the flattened upload's metadata intact.
+TEST_F(AutofillCrowdsourcingManagerPerUploadThrottlingTest,
+       UploadThrottlingKeepsFlattenedMetadataWhenIframeIsThrottled) {
+  const FormData iframe_form = MakeIframeForm();
+  const FormData flattened_form = MakeFlattenedForm(iframe_form);
+  ASSERT_TRUE(
+      UploadForm(iframe_form, SubmissionSource::FORM_SUBMISSION).succeeded);
+
+  // A different submission source keeps the iframe form's vote unthrottled.
+  UploadBatchResult result =
+      UploadForm(flattened_form, SubmissionSource::XHR_SUCCEEDED);
+  EXPECT_TRUE(result.succeeded);
+  EXPECT_THAT(
+      result.uploads,
+      ElementsAre(
+          AllOf(IsUploadOf(flattened_form), HasStructuralFormSignature(true),
+                HasFormMetadata(true), HasFieldMetadata({true, true})),
+          AllOf(IsUploadOf(iframe_form), HasFieldMetadata({false}))));
+}
+
+// Tests that vote uploads are throttled independently, so the iframe upload is
+// still sent when the flattened form is throttled.
+TEST_F(AutofillCrowdsourcingManagerPerUploadThrottlingTest,
+       UploadThrottlingThrottlesVotesPerUpload) {
+  const FormData first_iframe =
+      MakeIframeForm("https://iframe1.example/submit.html");
+  const FormData second_iframe =
+      MakeIframeForm("https://iframe2.example/submit.html");
+  const FormData first_flattened_form = MakeFlattenedForm(first_iframe);
+  const FormData second_flattened_form = MakeFlattenedForm(second_iframe);
+  ASSERT_EQ(CalculateFormSignature(first_flattened_form),
+            CalculateFormSignature(second_flattened_form));
+  ASSERT_NE(CalculateFormSignature(first_iframe),
+            CalculateFormSignature(second_iframe));
+
+  ASSERT_TRUE(UploadForm(first_flattened_form).succeeded);
+
+  UploadBatchResult first_result = UploadForm(second_flattened_form);
+  EXPECT_TRUE(first_result.succeeded);
+  EXPECT_THAT(first_result.uploads, ElementsAre(IsUploadOf(second_iframe)));
+
+  // A subsequent upload is now throttled for both forms.
+  UploadBatchResult second_result = UploadForm(second_flattened_form);
+  EXPECT_FALSE(second_result.succeeded);
+  EXPECT_THAT(second_result.uploads, IsEmpty());
+}
+
+// Tests that throttling an iframe form's vote drops only the iframe's upload
+// while keeping the flattened form's upload.
+TEST_F(AutofillCrowdsourcingManagerPerUploadThrottlingTest,
+       UploadThrottlingThrottlesIframeVoteIndependently) {
+  const FormData iframe_form = MakeIframeForm();
+  const FormData flattened_form = MakeFlattenedForm(iframe_form);
+  ASSERT_TRUE(UploadForm(iframe_form).succeeded);
+
+  UploadBatchResult result = UploadForm(flattened_form);
+  EXPECT_TRUE(result.succeeded);
+  EXPECT_THAT(result.uploads, ElementsAre(IsUploadOf(flattened_form)));
+}
+
+// Tests that throttling the flattened form's metadata leaves iframe upload
+// metadata intact.
+TEST_F(AutofillCrowdsourcingManagerPerUploadThrottlingTest,
+       UploadThrottlingThrottlesMetadataPerUpload) {
+  const FormData first_iframe =
+      MakeIframeForm("https://iframe1.example/submit.html");
+  const FormData second_iframe =
+      MakeIframeForm("https://iframe2.example/submit.html");
+  const FormData first_flattened_form = MakeFlattenedForm(first_iframe);
+  const FormData second_flattened_form = MakeFlattenedForm(second_iframe);
+  ASSERT_EQ(CalculateFormSignature(first_flattened_form),
+            CalculateFormSignature(second_flattened_form));
+  ASSERT_NE(CalculateFormSignature(first_iframe),
+            CalculateFormSignature(second_iframe));
+
+  ASSERT_TRUE(
+      UploadForm(first_flattened_form, SubmissionSource::FORM_SUBMISSION)
+          .succeeded);
+
+  // A different submission source keeps the flattened form's vote unthrottled.
+  UploadBatchResult result =
+      UploadForm(second_flattened_form, SubmissionSource::XHR_SUCCEEDED);
+  EXPECT_TRUE(result.succeeded);
+  EXPECT_THAT(
+      result.uploads,
+      ElementsAre(
+          AllOf(IsUploadOf(second_flattened_form),
+                HasStructuralFormSignature(false), HasFormMetadata(false),
+                HasFieldMetadata({false, false})),
+          AllOf(IsUploadOf(second_iframe), HasFieldMetadata({true}))));
+}
+
+// Tests that a vote-throttled upload does not record its structural form
+// signature as uploaded, leaving it available for a different form with the
+// same structure.
+TEST_F(AutofillCrowdsourcingManagerPerUploadThrottlingTest,
+       UploadThrottlingSkipsStructuralSignatureHistoryWhenVoteIsThrottled) {
+  // Form signatures depend on field names while structural signatures depend on
+  // field control types.
+  const FormData form_a_text = test::GetFormData(
+      {.fields = {
+           {.name = u"a", .form_control_type = FormControlType::kInputText}}});
+  const FormData form_a_email = test::GetFormData(
+      {.fields = {
+           {.name = u"a", .form_control_type = FormControlType::kInputEmail}}});
+  const FormData form_b_email = test::GetFormData(
+      {.fields = {
+           {.name = u"b", .form_control_type = FormControlType::kInputEmail}}});
+  ASSERT_EQ(CalculateFormSignature(form_a_text),
+            CalculateFormSignature(form_a_email));
+  ASSERT_NE(CalculateFormSignature(form_a_email),
+            CalculateFormSignature(form_b_email));
+  ASSERT_NE(CalculateStructuralFormSignature(form_a_text),
+            CalculateStructuralFormSignature(form_a_email));
+  ASSERT_EQ(CalculateStructuralFormSignature(form_a_email),
+            CalculateStructuralFormSignature(form_b_email));
+
+  ASSERT_TRUE(UploadForm(form_a_text).succeeded);
+
+  // `form_a_email` shares `form_a_text`'s form signature, so its vote is
+  // throttled, and its structural signature is not marked as uploaded.
+  UploadBatchResult throttled_result = UploadForm(form_a_email);
+  EXPECT_FALSE(throttled_result.succeeded);
+  EXPECT_THAT(throttled_result.uploads, IsEmpty());
+
+  // `form_b_email` has a distinct form signature but shares `form_a_email`'s
+  // structural signature.
+  UploadBatchResult second_form_result = UploadForm(form_b_email);
+  EXPECT_TRUE(second_form_result.succeeded);
+  EXPECT_THAT(second_form_result.uploads,
+              ElementsAre(AllOf(IsUploadOf(form_b_email),
+                                HasStructuralFormSignature(true))));
 }
 
 }  // namespace
