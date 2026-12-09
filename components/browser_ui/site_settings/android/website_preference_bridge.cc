@@ -15,6 +15,7 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -23,6 +24,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "components/browser_ui/site_settings/android/site_settings_jni_headers/GeolocationSetting_jni.h"
@@ -1331,24 +1333,31 @@ JNI_WebsitePreferenceBridge_ToDomainWildcardPattern(JNIEnv* env,
   std::string pattern_string = ConvertJavaStringToUTF8(env, pattern);
   ContentSettingsPattern original_pattern =
       ContentSettingsPattern::FromString(pattern_string);
+  CHECK(original_pattern.IsValid(), base::NotFatalUntil::M162);
   ContentSettingsPattern domain_wildcard_pattern =
       ContentSettingsPattern::ToDomainWildcardPattern(original_pattern);
-  std::string domain_wildcard_pattern_string =
-      domain_wildcard_pattern.IsValid()
-          ? domain_wildcard_pattern.ToString()
-          : ContentSettingsPattern::ToHostOnlyPattern(original_pattern)
-                .ToString();
-  return ConvertUTF8ToJavaString(env, domain_wildcard_pattern_string);
+  if (domain_wildcard_pattern.IsValid()) {
+    return ConvertUTF8ToJavaString(env, domain_wildcard_pattern.ToString());
+  }
+  ContentSettingsPattern host_only_pattern =
+      ContentSettingsPattern::ToHostOnlyPattern(original_pattern);
+  return host_only_pattern.IsValid()
+             ? ConvertUTF8ToJavaString(env, host_only_pattern.ToString())
+             : ScopedJavaLocalRef<jstring>(pattern);
 }
 
 static ScopedJavaLocalRef<jstring>
 JNI_WebsitePreferenceBridge_ToHostOnlyPattern(JNIEnv* env,
                                               JavaRef<jstring> pattern) {
   std::string pattern_string = ConvertJavaStringToUTF8(env, pattern);
+  ContentSettingsPattern original_pattern =
+      ContentSettingsPattern::FromString(pattern_string);
+  CHECK(original_pattern.IsValid(), base::NotFatalUntil::M162);
   ContentSettingsPattern host_only_pattern =
-      ContentSettingsPattern::ToHostOnlyPattern(
-          ContentSettingsPattern::FromString(pattern_string));
-  return ConvertUTF8ToJavaString(env, host_only_pattern.ToString());
+      ContentSettingsPattern::ToHostOnlyPattern(original_pattern);
+  return host_only_pattern.IsValid()
+             ? ConvertUTF8ToJavaString(env, host_only_pattern.ToString())
+             : ScopedJavaLocalRef<jstring>(pattern);
 }
 
 static void JNI_WebsitePreferenceBridge_RecordContentSettingsHistogram(

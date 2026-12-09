@@ -209,4 +209,43 @@ public class WebsitePreferenceBridgeTest {
                                     browserContext, url.getSpec(), type));
                 });
     }
+
+    @Test
+    @SmallTest
+    public void testToDomainWildcardAndHostOnlyPattern() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertEquals(
+                            "[*.]google.com",
+                            WebsitePreferenceBridge.toDomainWildcardPattern(
+                                    "https://maps.google.com:8080/test"));
+                    assertEquals(
+                            "maps.google.com",
+                            WebsitePreferenceBridge.toHostOnlyPattern(
+                                    "https://maps.google.com:8080/test"));
+
+                    assertEquals(
+                            "127.0.0.1",
+                            WebsitePreferenceBridge.toDomainWildcardPattern(
+                                    "http://127.0.0.1:8080/test"));
+                    assertEquals(
+                            "127.0.0.1",
+                            WebsitePreferenceBridge.toHostOnlyPattern(
+                                    "http://127.0.0.1:8080/test"));
+
+                    assertEquals(
+                            SITE_WILDCARD,
+                            WebsitePreferenceBridge.toDomainWildcardPattern(SITE_WILDCARD));
+                    assertEquals(
+                            SITE_WILDCARD,
+                            WebsitePreferenceBridge.toHostOnlyPattern(SITE_WILDCARD));
+
+                    String filePattern = "file:///sdcard/test.html";
+                    assertEquals(
+                            filePattern,
+                            WebsitePreferenceBridge.toDomainWildcardPattern(filePattern));
+                    assertEquals(
+                            filePattern, WebsitePreferenceBridge.toHostOnlyPattern(filePattern));
+                });
+    }
 }
