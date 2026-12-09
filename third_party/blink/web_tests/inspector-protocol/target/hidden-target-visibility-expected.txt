@@ -1,0 +1,6 @@
+Tests that hidden targets report visible document state to avoid background timer throttling.
+Initial visibilityState: visible
+Initial hidden: false
+After navigation visibilityState: visible
+After navigation hidden: false
+

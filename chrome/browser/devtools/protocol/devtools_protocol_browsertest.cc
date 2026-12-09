@@ -3152,7 +3152,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   AttachToBrowserTarget();
 
   // Create a new target via CDP `Target.createTarget` with `hidden: true`.
-  // This explicitly creates a headless/hidden WebContents.
+  // This creates a never-composited WebContents omitted from the tab strip.
   base::DictValue params;
   params.Set("url", "data:text/html,hidden");
   params.Set("hidden", true);
@@ -3188,13 +3188,14 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                 ->GetPrimaryMainFrame()
                 ->GetProcess());
 
-  // Verify two key properties of the hidden target:
-  // 1. It remains visually hidden (Visibility::HIDDEN), avoiding unnecessary
-  //    rendering/compositing work.
-  // 2. Its underlying renderer process runs at foreground (kUserBlocking) OS
-  //    scheduling priority, bypassing the aggressive background throttling that
-  //    PerformanceManager normally applies to hidden WebContents.
-  EXPECT_EQ(hidden_contents->GetVisibility(), content::Visibility::HIDDEN);
+  // Never-composited skips GPU/compositor work without hiding from Blink.
+  EXPECT_TRUE(hidden_contents->IsNeverComposited());
+  // Visible state keeps OS priority at foreground and avoids freezing.
+  EXPECT_EQ(hidden_contents->GetVisibility(), content::Visibility::VISIBLE);
+  // Confirm Blink's Page received visible state, which disables 1 Hz clamping.
+  EXPECT_EQ("visible",
+            content::EvalJs(hidden_contents, "document.visibilityState"));
+  // Visible WebContents keeps OS process priority at foreground automatically.
   EXPECT_EQ(hidden_contents->GetPrimaryMainFrame()->GetProcess()->GetPriority(),
             base::Process::Priority::kUserBlocking);
 }

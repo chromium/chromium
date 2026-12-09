@@ -26,9 +26,9 @@ std::string HiddenTargetManager::CreateHiddenTarget(
     const GURL& url,
     BrowserContext* browser_context) {
   WebContents::CreateParams create_params(browser_context);
-  // Keep the WebContents hidden (`Visibility::HIDDEN`) so the compositor
-  // pipeline does not run unless explicitly captured (e.g. for screenshots).
-  create_params.initially_hidden = true;
+  // Skip GPU/compositor work while keeping visibility active for foreground
+  // priority and unthrottled timers.
+  create_params.is_never_composited = true;
   std::unique_ptr<WebContents> web_contents =
       WebContents::Create(create_params);
   // Required for the hidden WebContents to be properly disposed.
@@ -47,10 +47,8 @@ std::string HiddenTargetManager::CreateHiddenTarget(
   // otherwise be treated as a freely-reusable allows-any-site host and
   // unrelated web content could be co-scheduled with it at the process limit.
   // Mark the process used so IsSuitableHost() rejects it for sites that
-  // require a dedicated process, and keep its scheduling priority at
-  // foreground across any main-frame RenderProcessHost transitions.
+  // require a dedicated process.
   web_contents->GetPrimaryMainFrame()->GetProcess()->SetIsUsed();
-  web_contents->BoostBackgroundExecution();
 
   std::string target_id =
       content::DevToolsAgentHost::GetOrCreateFor(web_contents.get())->GetId();
