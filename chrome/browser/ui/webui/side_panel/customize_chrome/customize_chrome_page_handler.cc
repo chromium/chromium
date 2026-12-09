@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -144,14 +145,25 @@ CustomizeChromePageHandler::CustomizeChromePageHandler(
   OnBrowserWindowInterfaceChanged();
 
   pref_change_registrar_.Init(profile_->GetPrefs());
-  pref_change_registrar_.Add(
-      prefs::kNtpModulesVisible,
-      base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kNtpDisabledModules,
-      base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
-                          base::Unretained(this)));
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    pref_change_registrar_.Add(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+                            base::Unretained(this)));
+  } else {
+    pref_change_registrar_.Add(
+        prefs::kNtpModulesVisible,
+        base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+                            base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kNtpDisabledModules,
+        base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+                            base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kNtpHiddenModules,
+        base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+                            base::Unretained(this)));
+  }
   pref_change_registrar_.Add(
       ntp_prefs::kNtpCustomLinksVisible,
       base::BindRepeating(
@@ -177,10 +189,6 @@ CustomizeChromePageHandler::CustomizeChromePageHandler(
       base::BindRepeating(
           &CustomizeChromePageHandler::UpdateMostVisitedSettings,
           base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kNtpHiddenModules,
-      base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
-                          base::Unretained(this)));
 
   ntp_custom_background_service_observation_.Observe(
       ntp_custom_background_service_.get());
@@ -657,16 +665,22 @@ void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
 }
 
 void CustomizeChromePageHandler::UpdateModulesSettings() {
-  std::vector<std::string> disabled_module_ids;
-  for (const auto& id :
-       profile_->GetPrefs()->GetList(prefs::kNtpDisabledModules)) {
-    disabled_module_ids.push_back(id.GetString());
-  }
+  const PrefService* prefs = profile_->GetPrefs();
+  const bool widget_platform_enabled =
+      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform);
 
+  std::set<std::string> enabled_module_ids;
+  std::vector<std::string> disabled_module_ids;
   std::vector<std::string> hidden_module_ids;
-  for (const auto& id :
-       profile_->GetPrefs()->GetList(prefs::kNtpHiddenModules)) {
-    hidden_module_ids.push_back(id.GetString());
+  if (widget_platform_enabled) {
+    enabled_module_ids = ntp::GetEnabledWidgetModuleIds(prefs);
+  } else {
+    for (const auto& id : prefs->GetList(prefs::kNtpDisabledModules)) {
+      disabled_module_ids.push_back(id.GetString());
+    }
+    for (const auto& id : prefs->GetList(prefs::kNtpHiddenModules)) {
+      hidden_module_ids.push_back(id.GetString());
+    }
   }
 
   std::vector<side_panel::mojom::ModuleSettingsPtr> modules_settings;
@@ -675,21 +689,28 @@ void CustomizeChromePageHandler::UpdateModulesSettings() {
     module_settings->id = module_id_detail.id_;
     module_settings->name =
         l10n_util::GetStringUTF8(module_id_detail.name_message_id_);
-    auto description_message_id = module_id_detail.description_message_id_;
-    if (description_message_id.has_value()) {
-      module_settings->description =
-          l10n_util::GetStringUTF8(description_message_id.value());
+    if (module_id_detail.description_message_id_.has_value()) {
+      module_settings->description = l10n_util::GetStringUTF8(
+          module_id_detail.description_message_id_.value());
     }
-    module_settings->enabled =
-        !std::ranges::contains(disabled_module_ids, module_settings->id);
-    module_settings->visible =
-        !std::ranges::contains(hidden_module_ids, module_settings->id);
+    if (widget_platform_enabled) {
+      module_settings->enabled =
+          enabled_module_ids.contains(module_settings->id);
+      module_settings->visible = true;
+    } else {
+      module_settings->enabled =
+          !std::ranges::contains(disabled_module_ids, module_settings->id);
+      module_settings->visible =
+          !std::ranges::contains(hidden_module_ids, module_settings->id);
+    }
     modules_settings.push_back(std::move(module_settings));
   }
-  page_->SetModulesSettings(
-      std::move(modules_settings),
-      profile_->GetPrefs()->IsManagedPreference(prefs::kNtpModulesVisible),
-      profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible));
+
+  const bool managed = prefs->IsManagedPreference(prefs::kNtpModulesVisible);
+  const bool visible = (!widget_platform_enabled || managed)
+                           ? prefs->GetBoolean(prefs::kNtpModulesVisible)
+                           : true;
+  page_->SetModulesSettings(std::move(modules_settings), managed, visible);
 }
 
 void CustomizeChromePageHandler::UpdateScrollToSection() {

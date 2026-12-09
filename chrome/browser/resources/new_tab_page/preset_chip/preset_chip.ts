@@ -13,6 +13,8 @@ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {WidgetPlatformProxy} from '../modules/widget_platform/widget_platform_proxy.js';
+
 import {getCss} from './preset_chip.css.js';
 import {getHtml} from './preset_chip.html.js';
 
@@ -55,6 +57,29 @@ export class PresetChipElement extends PresetChipElementBase {
   accessor presets: PresetItem[] = [];
   accessor activePresetId: string = '';
   protected accessor menuOpen_: boolean = false;
+
+  private removeStateListener_: (() => void)|null = null;
+  private removePresetDetailsListener_: (() => void)|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    const proxy = WidgetPlatformProxy.getInstance();
+    this.removeStateListener_ = proxy.addStateListener(state => {
+      this.activePresetId = state.activePresetId ?? '';
+    });
+    this.removePresetDetailsListener_ =
+        proxy.addPresetDetailsListener(presets => {
+          this.presets = presets.map(({id, label}) => ({id, label}));
+        });
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.removePresetDetailsListener_?.();
+    this.removePresetDetailsListener_ = null;
+    this.removeStateListener_?.();
+    this.removeStateListener_ = null;
+  }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -122,7 +147,8 @@ export class PresetChipElement extends PresetChipElementBase {
     }
     this.getMenu_()?.close();
     this.menuOpen_ = false;
-    this.fire('preset-selected', {presetId});
+    WidgetPlatformProxy.getInstance().handler.setActiveWidgetPreset(
+        presetId, /*previewing=*/ false);
   }
 
   protected onManagePresetsClick_() {

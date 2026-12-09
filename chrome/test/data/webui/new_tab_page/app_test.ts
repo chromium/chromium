@@ -3,12 +3,12 @@
 // found in the LICENSE file.
 
 import {VoiceSearchAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module, PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
-import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module} from 'chrome://new-tab-page/lazy_load.js';
+import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -6857,23 +6857,6 @@ suite('NewTabPageAppTest', () => {
           loadTimeData.getBoolean('searchboxShowComposebox');
     });
 
-    function createPresetDetails(id: string, label: string): PresetDetails {
-      return {
-        id,
-        label,
-        description: `${label} description`,
-        onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
-      };
-    }
-
-    function createDefaultPresetDetails(): PresetDetails[] {
-      // These labels can only come from preset details, not from the IDs.
-      return [
-        createPresetDetails('classic', 'Classic preset'),
-        createPresetDetails('productivity', 'Productivity preset'),
-      ];
-    }
-
     setup(() => {
       widgetPlatformHandler =
           installMock(WidgetPlatformPageHandlerRemote, mock => {
@@ -6882,6 +6865,7 @@ suite('NewTabPageAppTest', () => {
             widgetPlatformProxyFactory.setInstance(instance);
             widgetPlatformCallbackRouterRemote = remote;
           });
+      WidgetPlatformProxy.resetInstanceForTesting();
     });
     teardown(() => {
       loadTimeData.overrideValues({
@@ -6951,160 +6935,23 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
-        'requests preset details and widget platform state to seed preset chip',
+        'preset chip and modules share a single updateWidgetPlatformState call',
         async () => {
           loadTimeData.overrideValues({
             widgetPlatformEnabled: true,
+            modulesEnabled: true,
           });
+          handler.setResultFor('getModulesIdNames', {data: []});
+          moduleRegistry.setResultFor('initializeWidgetPlatformModules', []);
           await recreateApp();
 
+          assertTrue(!!app.shadowRoot.querySelector('ntp-preset-chip'));
+          assertTrue(!!app.shadowRoot.querySelector('ntp-modules'));
           assertEquals(
               1,
               widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
           assertEquals(
               1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
-
-          // State arrives before details, so the chip has no presets to show
-          // until details arrive.
-          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-            activePresetId: 'classic',
-            layout: [],
-            previewing: false,
-          });
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          const presetChip = app.shadowRoot.querySelector<PresetChipElement>(
-              'ntp-preset-chip');
-          assertTrue(!!presetChip);
-          assertEquals('classic', presetChip.activePresetId);
-          assertDeepEquals([], presetChip.presets);
-
-          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
-              createDefaultPresetDetails());
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          assertEquals('classic', presetChip.activePresetId);
-          assertDeepEquals(
-              [
-                {id: 'classic', label: 'Classic preset'},
-                {id: 'productivity', label: 'Productivity preset'},
-              ],
-              presetChip.presets);
-
-          // Later state updates keep the latest pushed preset details.
-          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-            activePresetId: 'productivity',
-            layout: [],
-            previewing: false,
-          });
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          assertEquals('productivity', presetChip.activePresetId);
-          assertEquals(
-              1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
-
-          // Later preset detail pushes update the chip live.
-          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails([
-            ...createDefaultPresetDetails(),
-            createPresetDetails('custom', 'Custom preset'),
-          ]);
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          assertDeepEquals(
-              [
-                {id: 'classic', label: 'Classic preset'},
-                {id: 'productivity', label: 'Productivity preset'},
-                {id: 'custom', label: 'Custom preset'},
-              ],
-              presetChip.presets);
-        });
-
-    test('handles null activePresetId from browser', async () => {
-      loadTimeData.overrideValues({
-        widgetPlatformEnabled: true,
-      });
-      await recreateApp();
-
-      widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
-          createDefaultPresetDetails());
-      widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-        activePresetId: null,
-        layout: [],
-        previewing: false,
-      });
-      await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-      await microtasksFinished();
-
-      const presetChip =
-          app.shadowRoot.querySelector<PresetChipElement>('ntp-preset-chip');
-      assertTrue(!!presetChip);
-      assertEquals('', presetChip.activePresetId);
-      assertDeepEquals(
-          [
-            {id: 'classic', label: 'Classic preset'},
-            {id: 'productivity', label: 'Productivity preset'},
-          ],
-          presetChip.presets);
-    });
-
-    test(
-        'preset chip calls setActiveWidgetPreset on preset-selected',
-        async () => {
-          loadTimeData.overrideValues({
-            widgetPlatformEnabled: true,
-          });
-          await recreateApp();
-
-          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
-              createDefaultPresetDetails());
-          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-            activePresetId: 'classic',
-            layout: [],
-            previewing: true,
-          });
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          const presetChip =
-              app.shadowRoot.querySelector<PresetChipElement>(
-                  'ntp-preset-chip');
-          assertTrue(!!presetChip);
-          assertEquals('classic', presetChip.activePresetId);
-
-          presetChip.shadowRoot.querySelector<HTMLButtonElement>(
-                                   '#presetButton')!.click();
-          await microtasksFinished();
-
-          const rows =
-              presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
-                  '.preset-row');
-          assertDeepEquals(
-              ['classic', 'productivity'],
-              Array.from(rows, row => row.dataset['presetId']));
-          rows[1]!.click();
-          await microtasksFinished();
-
-          assertDeepEquals(
-              ['productivity', false],
-              await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
-
-          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
-            activePresetId: 'productivity',
-            layout: [],
-            previewing: false,
-          });
-          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
-          await microtasksFinished();
-
-          assertEquals('productivity', presetChip.activePresetId);
-          assertEquals(
-              'Productivity preset',
-              presetChip.shadowRoot.querySelector(
-                                       '.preset-label')!.textContent.trim());
         });
 
     test(

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -1688,6 +1689,7 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
   handler().SetModuleDisabled(kTabResumptionId, /*disabled=*/false);
   handler().SetModuleDisabled(kTabResumptionId, /*disabled=*/true);
   mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
 
   EXPECT_TRUE(profile()
                   .GetPrefs()
@@ -1701,7 +1703,20 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
                   .empty());
 
   // With an active preset set, enabling a module updates
-  // `kNtpWidgetPlatformPresets` without writing `kNtpDisabledModules`.
+  // `kNtpWidgetPlatformPresets` without writing `kNtpDisabledModules`, and
+  // pushes updated module settings from `kNtpWidgetPlatformPresets`.
+  std::vector<side_panel::mojom::ModuleSettingsPtr> pushed_settings;
+  bool pushed_managed = false;
+  bool pushed_visible = false;
+  EXPECT_CALL(mock_page_, SetModulesSettings)
+      .WillRepeatedly(
+          [&](std::vector<side_panel::mojom::ModuleSettingsPtr> settings,
+              bool managed, bool visible) {
+            pushed_settings = std::move(settings);
+            pushed_managed = managed;
+            pushed_visible = visible;
+          });
+
   profile().GetPrefs()->SetDict(
       ntp_prefs::kNtpWidgetPlatformPresets,
       base::DictValue()
@@ -1735,8 +1750,17 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
   EXPECT_THAT((*layout)[0].GetDict().FindString(ntp::kWidgetIdKey),
               testing::Pointee(testing::Eq(kTabResumptionId)));
   EXPECT_EQ((*layout)[0].GetDict().FindBool(ntp::kWidgetEnabledKey), true);
+  EXPECT_FALSE(pushed_managed);
+  EXPECT_TRUE(pushed_visible);
+  ASSERT_FALSE(pushed_settings.empty());
+  auto enabled_it = std::ranges::find(
+      pushed_settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(enabled_it, pushed_settings.end());
+  EXPECT_TRUE((*enabled_it)->enabled);
 
-  // Disabling flips `enabled` back to false in `kNtpWidgetPlatformPresets`.
+  // Disabling flips `enabled` back to false in `kNtpWidgetPlatformPresets` and
+  // pushes `enabled == false` via `SetModulesSettings`.
   handler().SetModuleDisabled(kTabResumptionId, /*disabled=*/true);
   mock_page_.FlushForTesting();
 
@@ -1753,4 +1777,88 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
   ASSERT_EQ(updated_layout->size(), 1u);
   EXPECT_EQ((*updated_layout)[0].GetDict().FindBool(ntp::kWidgetEnabledKey),
             false);
+  auto disabled_it = std::ranges::find(
+      pushed_settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(disabled_it, pushed_settings.end());
+  EXPECT_FALSE((*disabled_it)->enabled);
+}
+
+TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
+       UpdateModulesSettingsReadsWidgetPlatformPresets) {
+  const std::string kTabResumptionId(
+      ntp_modules::kMostRelevantTabResumptionModuleId);
+  // Populate legacy disabled/hidden/visible prefs and confirm writing them does
+  // not trigger `SetModulesSettings` when `kNtpWidgetPlatform` is enabled.
+  EXPECT_CALL(mock_page_, SetModulesSettings).Times(0);
+  profile().GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, false);
+  profile().GetPrefs()->SetList(prefs::kNtpDisabledModules,
+                                base::ListValue().Append(kTabResumptionId));
+  profile().GetPrefs()->SetList(prefs::kNtpHiddenModules,
+                                base::ListValue().Append(kTabResumptionId));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Updating `kNtpWidgetPlatformPresets` pushes settings derived from the
+  // active preset rather than the legacy prefs above.
+  std::vector<side_panel::mojom::ModuleSettingsPtr> settings;
+  bool managed = true;
+  bool visible = false;
+  EXPECT_CALL(mock_page_, SetModulesSettings)
+      .WillOnce(
+          [&](std::vector<side_panel::mojom::ModuleSettingsPtr> s, bool m,
+              bool v) {
+            settings = std::move(s);
+            managed = m;
+            visible = v;
+          });
+  profile().GetPrefs()->SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      base::DictValue()
+          .Set(ntp::kWidgetPlatformActivePresetIdKey,
+               ntp::kClassicWidgetPresetId)
+          .Set(ntp::kWidgetPlatformPresetsKey,
+               base::DictValue().Set(
+                   ntp::kClassicWidgetPresetId,
+                   base::DictValue().Set(
+                       ntp::kWidgetPresetLayoutKey,
+                       base::ListValue().Append(
+                           base::DictValue()
+                               .Set(ntp::kWidgetIdKey, kTabResumptionId)
+                               .Set(ntp::kWidgetColSpanKey, 1)
+                               .Set(ntp::kWidgetRowSpanKey, 1)
+                               .Set(ntp::kWidgetEnabledKey, true))))));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_FALSE(managed);
+  EXPECT_TRUE(visible);
+  auto it = std::ranges::find(
+      settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(it, settings.end());
+  EXPECT_TRUE((*it)->enabled);
+  EXPECT_TRUE((*it)->visible);
+
+  // Explicit `UpdateModulesSettings()` returns the same widget platform state.
+  settings.clear();
+  EXPECT_CALL(mock_page_, SetModulesSettings)
+      .WillOnce(
+          [&](std::vector<side_panel::mojom::ModuleSettingsPtr> s, bool m,
+              bool v) {
+            settings = std::move(s);
+            managed = m;
+            visible = v;
+          });
+  handler().UpdateModulesSettings();
+  mock_page_.FlushForTesting();
+
+  EXPECT_FALSE(managed);
+  EXPECT_TRUE(visible);
+  auto refreshed_it = std::ranges::find(
+      settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(refreshed_it, settings.end());
+  EXPECT_TRUE((*refreshed_it)->enabled);
+  EXPECT_TRUE((*refreshed_it)->visible);
 }

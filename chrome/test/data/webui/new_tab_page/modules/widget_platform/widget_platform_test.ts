@@ -765,13 +765,18 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
   test('renders the parent order if a drop is not applied', async () => {
     const grid = await createGrid(['a', 'b', 'c'], 1280);
-    const emitted = trackOrderChanges(grid, /* apply= */ false);
+    const emittedDetails: Array<{moduleIds: string[], movedModuleId: string}> =
+        [];
+    grid.addEventListener(
+        'widget-order-changed',
+        (e: WidgetOrderChangedEvent) => emittedDetails.push(e.detail));
 
     const {x, y} = await liftCardOver(grid, 'a', 'b');
     assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
     await finishPointerDrag(grid, x, y);
 
-    assertDeepEquals([['b', 'a', 'c']], emitted);
+    assertDeepEquals(
+        [{moduleIds: ['b', 'a', 'c'], movedModuleId: 'a'}], emittedDetails);
     assertDeepEquals(['a', 'b', 'c'], getVisualOrder(grid));
   });
 

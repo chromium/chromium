@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {ModuleDescriptor, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
-import {newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {ModuleIdName, PageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import {ModuleDescriptor, ModuleRegistry, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
+import {newTabPageProxyFactory, PageHandlerRemote, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import type {ModuleIdName, PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -283,5 +283,73 @@ suite('NewTabPageModulesModuleRegistryTest', () => {
       assertEquals('buz', modules[4]!.descriptor.id);
       assertDeepEquals(buzModule, modules[4]!.elements[0]);
     });
+  });
+
+  suite('widget platform', () => {
+    let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
+    let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
+
+    setup(() => {
+      widgetPlatformHandler =
+          installMock(WidgetPlatformPageHandlerRemote, mock => {
+            const {instance, remote} =
+                widgetPlatformProxyFactory.createForTest(mock);
+            widgetPlatformProxyFactory.setInstance(instance);
+            widgetPlatformCallbackRouterRemote = remote;
+          });
+      WidgetPlatformProxy.resetInstanceForTesting();
+    });
+
+    teardown(() => {
+      WidgetPlatformProxy.resetInstanceForTesting();
+    });
+
+    test(
+        'initializes enabled modules in layout order without legacy pref calls',
+        async () => {
+          const fooElement = createElement();
+          const barElement = createElement();
+          const descriptors = [
+            new ModuleDescriptor('foo', () => Promise.resolve(fooElement)),
+            new ModuleDescriptor('bar', () => Promise.resolve(barElement)),
+            new ModuleDescriptor('baz', initNullModule),
+            new ModuleDescriptor('disabled_mod', initNullModule),
+          ];
+
+          const moduleRegistry = new ModuleRegistry(descriptors);
+          const modulesPromise =
+              moduleRegistry.initializeWidgetPlatformModules(0);
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: 'productivity',
+            layout: [
+              {moduleId: 'bar', size: {colSpan: 1, rowSpan: 1}, enabled: true},
+              {
+                moduleId: 'disabled_mod',
+                size: {colSpan: 1, rowSpan: 1},
+                enabled: false,
+              },
+              {
+                moduleId: 'unknown_id',
+                size: {colSpan: 1, rowSpan: 1},
+                enabled: true,
+              },
+              {moduleId: 'baz', size: {colSpan: 1, rowSpan: 1}, enabled: true},
+              {moduleId: 'foo', size: {colSpan: 2, rowSpan: 1}, enabled: true},
+            ],
+            previewing: false,
+          });
+          const modules = await modulesPromise;
+
+          assertEquals(
+              1,
+              widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+          assertEquals(0, handler.getCallCount('updateDisabledModules'));
+          assertEquals(0, handler.getCallCount('getModulesOrder'));
+          assertEquals(2, modules.length);
+          assertEquals('bar', modules[0]!.descriptor.id);
+          assertDeepEquals(barElement, modules[0]!.elements[0]);
+          assertEquals('foo', modules[1]!.descriptor.id);
+          assertDeepEquals(fooElement, modules[1]!.elements[0]);
+        });
   });
 });

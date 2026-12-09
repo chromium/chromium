@@ -48,9 +48,8 @@ import {browserProxyFactory as newTabPageProxyFactory, NtpBackgroundImageSource}
 import type {NtpComposeboxElement} from './ntp_composebox.js';
 import {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPromosResult} from './ntp_promo.mojom-webui.js';
 import type {NtpSearchboxElement} from './ntp_searchbox.js';
-import type {PresetItem} from './preset_chip/preset_chip.js';
 import {$$, ActionChipsRetrievalState} from './utils.js';
-import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface, PresetDetails, WidgetPlatformState} from './widget_platform.mojom-webui.js';
+import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface} from './widget_platform.mojom-webui.js';
 import {browserProxyFactory as widgetPlatformProxyFactory} from './widget_platform.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
@@ -326,8 +325,6 @@ export class AppElement extends AppElementBase {
       },
 
       rhsWidth_: {type: Number},
-      activePresetId_: {type: String},
-      presets_: {type: Array},
       browseWidgetsDismissed_: {type: Boolean},
       focusModeEnabled_: {type: Boolean, reflect: true},
 
@@ -476,8 +473,6 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled');
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   protected accessor rhsWidth_: number|null = null;
-  protected accessor activePresetId_: string = '';
-  protected accessor presets_: PresetItem[] = [];
   private accessor browseWidgetsDismissed_: boolean = false;
   protected accessor focusModeEnabled_: boolean = this.widgetPlatformEnabled_ &&
       loadTimeData.valueExists('focusModeEnabled') &&
@@ -496,8 +491,6 @@ export class AppElement extends AppElementBase {
       WidgetPlatformPageCallbackRouter|null = null;
   private widgetPlatformHandler_: WidgetPlatformPageHandlerInterface|null =
       null;
-  private setWidgetPlatformStateListenerId_: number|null = null;
-  private setWidgetPresetDetailsListenerId_: number|null = null;
   private backgroundManager_: BackgroundManager;
   private connectMicrosoftAuthToParentDocumentListenerId_: number|null = null;
   private setThemeListenerId_: number|null = null;
@@ -640,20 +633,6 @@ export class AppElement extends AppElementBase {
       const widgetPlatformProxy = widgetPlatformProxyFactory.getInstance();
       this.widgetPlatformCallbackRouter_ = widgetPlatformProxy.callbackRouter;
       this.widgetPlatformHandler_ = widgetPlatformProxy.handler;
-      this.setWidgetPlatformStateListenerId_ =
-          this.widgetPlatformCallbackRouter_.setWidgetPlatformState.addListener(
-              (state: WidgetPlatformState) => {
-                this.activePresetId_ = state.activePresetId ?? '';
-              });
-      this.widgetPlatformHandler_.updateWidgetPlatformState();
-      this.setWidgetPresetDetailsListenerId_ =
-          this.widgetPlatformCallbackRouter_.setWidgetPresetDetails.addListener(
-              (presets: PresetDetails[]) => {
-                this.presets_ = presets.map(({id, label}) => ({id, label}));
-              });
-      // The chip shows the first preset until it has an active ID, so request
-      // the presets after the state.
-      this.widgetPlatformHandler_.updatePresetDetails();
       this.setFocusModeEnabledListenerId_ =
           this.widgetPlatformCallbackRouter_.setFocusModeEnabled.addListener(
               enabled => {
@@ -731,18 +710,6 @@ export class AppElement extends AppElementBase {
     this.customizeButtonsCallbackRouter_.removeListener(
         this.setCustomizeChromeSidePanelVisibilityListener_!);
     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
-    if (this.setWidgetPresetDetailsListenerId_ !== null) {
-      assert(this.widgetPlatformCallbackRouter_);
-      this.widgetPlatformCallbackRouter_.removeListener(
-          this.setWidgetPresetDetailsListenerId_);
-      this.setWidgetPresetDetailsListenerId_ = null;
-    }
-    if (this.setWidgetPlatformStateListenerId_) {
-      assert(this.widgetPlatformCallbackRouter_);
-      this.widgetPlatformCallbackRouter_.removeListener(
-          this.setWidgetPlatformStateListenerId_);
-      this.setWidgetPlatformStateListenerId_ = null;
-    }
     if (this.setFocusModeEnabledListenerId_ !== null) {
       this.widgetPlatformCallbackRouter_?.removeListener(
           this.setFocusModeEnabledListenerId_);
@@ -2065,11 +2032,6 @@ export class AppElement extends AppElementBase {
         },
       },
     }));
-  }
-
-  protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
-    this.widgetPlatformHandler_?.setActiveWidgetPreset(
-        e.detail.presetId, /*previewing=*/ false);
   }
 
   protected async onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {

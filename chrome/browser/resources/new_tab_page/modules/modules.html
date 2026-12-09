@@ -6,7 +6,8 @@ ${this.widgetPlatformEnabled_ ? html`
       @disable-module="${this.onDisableModule_}"
       @dismiss-module-element="${this.onDismissModuleElement_}"
       @dismiss-module-instance="${this.onDismissModuleInstance_}"
-      @widget-order-changed="${this.onWidgetOrderChanged_}">
+      @widget-order-changed="${this.onWidgetOrderChanged_}"
+      @widget-resize-committed="${this.onWidgetResizeCommitted_}">
     <slot id="trailingSlot"></slot>
   </ntp-widget-platform>
 ` : html`

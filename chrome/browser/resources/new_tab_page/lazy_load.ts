@@ -108,6 +108,8 @@ export {computePackWaste, findBestOrder, isSameOrder, pickOptimalColumns, placeG
 export type {DragPhase, DragState, GridPlacement, WidgetDragHost} from './modules/widget_platform/widget_drag_controller.js';
 export {GRID_GAP_WIDTH, GRID_NARROW_COLUMN_WIDTH, GRID_ROW_HEIGHT, WidgetPlatformElement} from './modules/widget_platform/widget_platform.js';
 export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_platform.js';
+export {WidgetPlatformProxy} from './modules/widget_platform/widget_platform_proxy.js';
+export type {PresetDetailsListener, WidgetPlatformStateListener} from './modules/widget_platform/widget_platform_proxy.js';
 export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';

@@ -188,6 +188,26 @@ void SavePresetLayout(PrefService* pref_service,
 
 namespace ntp {
 
+std::set<std::string> GetEnabledWidgetModuleIds(
+    const PrefService* pref_service) {
+  CHECK(pref_service);
+  const base::DictValue& current =
+      pref_service->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::optional<std::string> active_preset_id =
+      GetStoredActivePresetId(current);
+  if (!active_preset_id.has_value()) {
+    return {};
+  }
+
+  std::set<std::string> enabled_ids;
+  for (const auto& item : ReadPresetLayout(current, *active_preset_id)) {
+    if (item->enabled) {
+      enabled_ids.insert(item->module_id);
+    }
+  }
+  return enabled_ids;
+}
+
 void SetWidgetModulesDisabled(PrefService* pref_service,
                               const std::vector<std::string>& module_ids,
                               bool disabled) {

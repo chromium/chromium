@@ -4,27 +4,67 @@
 
 import 'chrome://new-tab-page/lazy_load.js';
 
-import type {PresetChipElement, PresetItem} from 'chrome://new-tab-page/lazy_load.js';
+import type {PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
+import {WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
+import type {PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import {WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-const TEST_PRESETS: PresetItem[] = [
-  {id: 'classic', label: 'Classic'},
-  {id: 'productivity', label: 'Productivity'},
-  {id: 'zen', label: 'Zen'},
+import {installMock} from '../test_support.js';
+
+function createPresetDetails(id: string, label: string): PresetDetails {
+  return {
+    id,
+    label,
+    description: `${label} description`,
+    onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+  };
+}
+
+const TEST_PRESET_DETAILS: PresetDetails[] = [
+  createPresetDetails('classic', 'Classic'),
+  createPresetDetails('productivity', 'Productivity'),
+  createPresetDetails('zen', 'Zen'),
 ];
 
 suite('NewTabPagePresetChipTest', () => {
   let presetChip: PresetChipElement;
+  let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
+  let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
+
+  async function pushState(activePresetId: string|null, previewing = false) {
+    widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+      activePresetId,
+      layout: [],
+      previewing,
+    });
+    await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
+
+  async function pushPresetDetails(presets: PresetDetails[]) {
+    widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(presets);
+    await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    widgetPlatformHandler =
+        installMock(WidgetPlatformPageHandlerRemote, mock => {
+          const {instance, remote} =
+              widgetPlatformProxyFactory.createForTest(mock);
+          widgetPlatformProxyFactory.setInstance(instance);
+          widgetPlatformCallbackRouterRemote = remote;
+        });
+    WidgetPlatformProxy.resetInstanceForTesting();
     presetChip = document.createElement('ntp-preset-chip');
-    presetChip.presets = [...TEST_PRESETS];
-    presetChip.activePresetId = 'classic';
     document.body.appendChild(presetChip);
-    await microtasksFinished();
+    await pushState('classic');
+    await pushPresetDetails(TEST_PRESET_DETAILS);
   });
 
   function getPresetButton(): HTMLButtonElement|null {
@@ -48,18 +88,76 @@ suite('NewTabPagePresetChipTest', () => {
   }
 
   test(
-      'does not render button or menu when presets list is empty', async () => {
-        presetChip.presets = [];
-        presetChip.activePresetId = '';
+      'requests preset details and widget platform state on connect',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        WidgetPlatformProxy.resetInstanceForTesting();
+        widgetPlatformHandler.reset();
+        presetChip = document.createElement('ntp-preset-chip');
+        document.body.appendChild(presetChip);
         await microtasksFinished();
+
+        assertEquals(
+            1, widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+        assertEquals(
+            1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
+        assertEquals(null, getPresetButton());
+
+        // State arrives before details, so the chip has no presets to show
+        // until details arrive.
+        await pushState('classic');
+        assertEquals('classic', presetChip.activePresetId);
+        assertDeepEquals([], presetChip.presets);
+        assertEquals(null, getPresetButton());
+
+        await pushPresetDetails([
+          createPresetDetails('classic', 'Classic preset'),
+          createPresetDetails('productivity', 'Productivity preset'),
+        ]);
+        assertEquals('classic', presetChip.activePresetId);
+        assertDeepEquals(
+            [
+              {id: 'classic', label: 'Classic preset'},
+              {id: 'productivity', label: 'Productivity preset'},
+            ],
+            presetChip.presets);
+
+        // Later state updates keep the latest pushed preset details.
+        await pushState('productivity');
+        assertEquals('productivity', presetChip.activePresetId);
+        assertEquals(
+            1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
+
+        // Later preset detail pushes update the chip live.
+        await pushPresetDetails([
+          createPresetDetails('classic', 'Classic preset'),
+          createPresetDetails('productivity', 'Productivity preset'),
+          createPresetDetails('custom', 'Custom preset'),
+        ]);
+        assertDeepEquals(
+            [
+              {id: 'classic', label: 'Classic preset'},
+              {id: 'productivity', label: 'Productivity preset'},
+              {id: 'custom', label: 'Custom preset'},
+            ],
+            presetChip.presets);
+
+        // Null activePresetId resets activePresetId to empty string.
+        await pushState(null);
+        assertEquals('', presetChip.activePresetId);
+      });
+
+  test(
+      'does not render button or menu when presets list is empty', async () => {
+        await pushPresetDetails([]);
+        await pushState(null);
 
         assertEquals(null, getPresetButton());
         assertEquals(null, getPresetsMenu());
 
         // Restoring presets renders the button again with closed state.
-        presetChip.presets = [...TEST_PRESETS];
-        presetChip.activePresetId = 'classic';
-        await microtasksFinished();
+        await pushPresetDetails(TEST_PRESET_DETAILS);
+        await pushState('classic');
 
         const button = getPresetButton();
         assertTrue(!!button);
@@ -151,23 +249,22 @@ suite('NewTabPagePresetChipTest', () => {
       });
 
   test(
-      'clicking preset closes menu and fires preset-selected without ' +
+      'clicking preset closes menu and calls setActiveWidgetPreset without ' +
           'mutating activePresetId',
       async () => {
         const button = getPresetButton()!;
         button.click();
         await microtasksFinished();
 
-        const selectedPromise = eventToPromise('preset-selected', presetChip);
         const rows = getPresetRows();
         const productivityRow = rows[1]!;
         assertEquals('productivity', productivityRow.dataset['presetId']);
         productivityRow.click();
-
-        const event = await selectedPromise as CustomEvent<{presetId: string}>;
         await microtasksFinished();
 
-        assertDeepEquals({presetId: 'productivity'}, event.detail);
+        assertDeepEquals(
+            ['productivity', false],
+            await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
         assertEquals('classic', presetChip.activePresetId);
         assertEquals(
             'Classic',
@@ -178,26 +275,21 @@ suite('NewTabPagePresetChipTest', () => {
       });
 
   test(
-      'updating activePresetId from parent updates chip and menu state',
-      async () => {
+      'updating state from browser updates chip and menu state', async () => {
         const button = getPresetButton()!;
-        presetChip.addEventListener(
-            'preset-selected', ((e: CustomEvent<{
-                                  presetId: string,
-                                }>) => {
-                                 presetChip.activePresetId = e.detail.presetId;
-                               }) as EventListener);
 
         button.click();
         await microtasksFinished();
 
-        const productivitySelected =
-            eventToPromise('preset-selected', presetChip);
         const productivityRow = getPresetRows()[1]!;
         assertEquals('productivity', productivityRow.dataset['presetId']);
         productivityRow.click();
-        await productivitySelected;
         await microtasksFinished();
+
+        assertDeepEquals(
+            ['productivity', false],
+            await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
+        await pushState('productivity');
 
         assertEquals('productivity', presetChip.activePresetId);
         assertEquals(
@@ -214,13 +306,16 @@ suite('NewTabPagePresetChipTest', () => {
         assertEquals('true', updatedRows[1]!.getAttribute('aria-checked'));
         assertEquals('false', updatedRows[2]!.getAttribute('aria-checked'));
 
-        // Select Zen and verify parent update propagates.
-        const zenSelected = eventToPromise('preset-selected', presetChip);
+        // Select Zen and verify browser update propagates.
         const zenRow = updatedRows[2]!;
         assertEquals('zen', zenRow.dataset['presetId']);
         zenRow.click();
-        await zenSelected;
         await microtasksFinished();
+
+        assertDeepEquals(
+            ['zen', false],
+            widgetPlatformHandler.getArgs('setActiveWidgetPreset')[1]);
+        await pushState('zen');
 
         assertEquals('zen', presetChip.activePresetId);
         assertEquals(

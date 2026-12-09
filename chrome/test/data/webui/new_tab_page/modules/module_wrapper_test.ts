@@ -487,6 +487,100 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
         });
 
     test(
+        'pointer resize fires widget-resize-committed once on end when span ' +
+            'changed',
+        async () => {
+          const module: ModuleInstance = {
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          };
+          const moduleWrapper = createModuleWrapper(module);
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.maxColSpan = 4;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          const committed: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener('widget-resize-committed', e => {
+            committed.push(e.detail);
+          });
+
+          const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+              '#resizeHandle')!;
+          // Dragging through multiple spans only commits once on pointer end.
+          handle.dispatchEvent(new PointerEvent('pointerdown', {
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            clientX: 220,
+            clientY: 276,
+          }));
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 460,
+            clientY: 570,
+          }));
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 700,
+            clientY: 570,
+          }));
+          await microtasksFinished();
+          assertDeepEquals([], committed);
+
+          handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1}));
+          await microtasksFinished();
+          assertDeepEquals([{colSpan: 3, rowSpan: 2}], committed);
+
+          // Dragging out and back to the starting span does not commit.
+          handle.dispatchEvent(new PointerEvent('pointerdown', {
+            button: 0,
+            buttons: 1,
+            pointerId: 2,
+            clientX: 700,
+            clientY: 570,
+          }));
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 2,
+            clientX: 460,
+            clientY: 570,
+          }));
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 2,
+            clientX: 700,
+            clientY: 570,
+          }));
+          handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 2}));
+          await microtasksFinished();
+          assertEquals(1, committed.length);
+
+          // Keyboard resize and double-click reset commit immediately.
+          handle.dispatchEvent(new KeyboardEvent(
+              'keydown',
+              {key: 'ArrowLeft', bubbles: true, composed: true, cancelable: true}));
+          assertDeepEquals(
+              [{colSpan: 3, rowSpan: 2}, {colSpan: 2, rowSpan: 2}], committed);
+
+          handle.dispatchEvent(
+              new MouseEvent('dblclick', {bubbles: true, composed: true}));
+          assertDeepEquals(
+              [
+                {colSpan: 3, rowSpan: 2},
+                {colSpan: 2, rowSpan: 2},
+                {colSpan: 1, rowSpan: 1},
+              ],
+              committed);
+        });
+
+    test(
         'pointer resize auto-scrolls near the bottom edge and updates row span',
         async () => {
           const scroller = document.createElement('div');

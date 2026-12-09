@@ -45,6 +45,11 @@ inline constexpr char kWidgetColSpanKey[] = "col_span";
 inline constexpr char kWidgetRowSpanKey[] = "row_span";
 inline constexpr char kWidgetEnabledKey[] = "enabled";
 
+// Returns the set of enabled module IDs in the active preset stored in
+// `ntp_prefs::kNtpWidgetPlatformPresets`, or empty if no preset is active.
+std::set<std::string> GetEnabledWidgetModuleIds(
+    const PrefService* pref_service);
+
 // Updates the `enabled` state of `module_ids` in the active preset stored in
 // `ntp_prefs::kNtpWidgetPlatformPresets`. Re-enabled modules preserve their
 // saved size and are moved to the end of the layout.

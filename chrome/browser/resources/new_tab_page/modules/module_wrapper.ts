@@ -30,6 +30,7 @@ export interface ModuleInstance {
 }
 
 export type WidgetSpanChangedEvent = CustomEvent<WidgetSpan>;
+export type WidgetResizeCommittedEvent = CustomEvent<WidgetSpan>;
 
 export interface ModuleWrapperElement {
   $: {
@@ -133,6 +134,7 @@ export class ModuleWrapperElement extends CrLitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.resizeStartSpan_ = null;
     this.resizeController_.destroy();
     this.eventTracker_.removeAll();
   }
@@ -255,6 +257,9 @@ export class ModuleWrapperElement extends CrLitElement {
       // TODO(crbug.com/584875883): Localize before launch.
       getAnnouncerInstance().announce(
           `Widget resized to ${endColSpan} by ${endRowSpan}`);
+      this.fire(
+          'widget-resize-committed',
+          {colSpan: endColSpan, rowSpan: endRowSpan});
     }
   }
 
@@ -272,6 +277,11 @@ export class ModuleWrapperElement extends CrLitElement {
     // measure the layout of the previous span.
     this.fire(
         'widget-span-changed', {colSpan: span.colSpan, rowSpan: span.rowSpan});
+    if (!this.resizing_) {
+      this.fire(
+          'widget-resize-committed',
+          {colSpan: span.colSpan, rowSpan: span.rowSpan});
+    }
   }
 
   private updateGridSpanStyles_() {
@@ -395,6 +405,7 @@ declare global {
   }
   interface HTMLElementEventMap {
     'widget-span-changed': WidgetSpanChangedEvent;
+    'widget-resize-committed': WidgetResizeCommittedEvent;
   }
 }
 

@@ -39,7 +39,8 @@ export const GRID_ROW_HEIGHT = 276;
 
 const MARGIN_WIDTH = 48;
 
-export type WidgetOrderChangedEvent = CustomEvent<{moduleIds: string[]}>;
+export type WidgetOrderChangedEvent =
+    CustomEvent<{moduleIds: string[], movedModuleId: string}>;
 
 declare global {
   interface HTMLElementEventMap {
@@ -140,7 +141,8 @@ export class WidgetPlatformElement extends CrLitElement {
         GRID_ROW_HEIGHT,
     getUpdateComplete: () => this.updateComplete,
     onDragStateChanged: (state: DragState) => this.onDragStateChanged_(state),
-    onOrderCommitted: (order: string[]) => this.onOrderCommitted_(order),
+    onOrderCommitted: (order: string[], movedKey: string) =>
+        this.onOrderCommitted_(order, movedKey),
   });
 
   override connectedCallback() {
@@ -407,7 +409,7 @@ export class WidgetPlatformElement extends CrLitElement {
    * from the current visible order, asks the parent to apply it. The parent
    * owns the order, which flows back down through `moduleInstances`.
    */
-  private onOrderCommitted_(order: string[]) {
+  private onOrderCommitted_(order: string[], movedKey: string) {
     // The drag state (and `stableEntries_`) is already cleared at this point,
     // so resolve keys against the always-current `visibleEntries_`.
     const idByKey = new Map(this.visibleEntries_.map(
@@ -421,7 +423,8 @@ export class WidgetPlatformElement extends CrLitElement {
     }
     const nextIds = [...ids];
     const currentIds = [...new Set(idByKey.values())];
-    if (!isSameOrder(nextIds, currentIds)) {
+    const movedModuleId = idByKey.get(movedKey);
+    if (movedModuleId && !isSameOrder(nextIds, currentIds)) {
       this.pendingCommitOrder_ = order;
       void this.clearPendingCommitOrder_(order);
       // Capture settled card rects while `order` is still applied so if the
@@ -430,7 +433,7 @@ export class WidgetPlatformElement extends CrLitElement {
       if (!this.prefersReducedMotion_()) {
         this.pendingDropFlipRects_ = this.captureCardRects_();
       }
-      this.fire('widget-order-changed', {moduleIds: nextIds});
+      this.fire('widget-order-changed', {moduleIds: nextIds, movedModuleId});
       // TODO(crbug.com/584876177): Localize before launch.
       getAnnouncerInstance().announce('Widget moved');
     }

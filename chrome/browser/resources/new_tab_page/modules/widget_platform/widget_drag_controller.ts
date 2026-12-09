@@ -73,7 +73,7 @@ export interface WidgetDragHost {
   getRowHeight(): number;
   getUpdateComplete(): Promise<boolean>;
   onDragStateChanged(state: DragState): void;
-  onOrderCommitted(order: string[]): void;
+  onOrderCommitted(order: string[], movedKey: string): void;
 }
 
 interface ActiveDragSession {
@@ -914,7 +914,7 @@ export class WidgetDragController {
 
     // The host owns the order: ask it to apply the dropped order.
     if (committedOrder) {
-      this.host_.onOrderCommitted(committedOrder);
+      this.host_.onOrderCommitted(committedOrder, session.key);
     }
   }
 
