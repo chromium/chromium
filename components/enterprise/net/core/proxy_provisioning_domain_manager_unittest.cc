@@ -14,6 +14,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
@@ -132,7 +133,8 @@ class ProxyProvisioningDomainManagerTest : public testing::Test {
 
   std::unique_ptr<ProxyProvisioningDomainManager> CreateManager(
       const ProvisioningDomainConfig& policy,
-      EnterpriseNetworkAuthService* auth_service) {
+      EnterpriseNetworkAuthService* auth_service,
+      const base::DictValue* cached_config_dict = nullptr) {
     auto url_loader_factory_callback = base::BindRepeating(
         [](network::TestURLLoaderFactory* test_url_loader_factory)
             -> scoped_refptr<network::SharedURLLoaderFactory> {
@@ -140,9 +142,32 @@ class ProxyProvisioningDomainManagerTest : public testing::Test {
         },
         &test_url_loader_factory_);
     return std::make_unique<ProxyProvisioningDomainManager>(
-        base::Value(ProvisioningDomainConfigToDict(policy)),
-        /*cached_config_dict=*/nullptr, auth_service,
-        std::move(url_loader_factory_callback));
+        base::Value(ProvisioningDomainConfigToDict(policy)), cached_config_dict,
+        auth_service, std::move(url_loader_factory_callback));
+  }
+
+  void SetUpPrimaryAccount(const std::string& email = "user@managed.com",
+                           const std::string& hosted_domain = "managed.com") {
+    AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
+        email, signin::ConsentLevel::kSignin);
+    identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
+        account_info.GetAccountId(), account_info.GetEmail(),
+        account_info.GetGaiaId(), hosted_domain, "Full Name", "Given Name",
+        "en-US", "picture_url");
+  }
+
+  void ExpectRoutesEvicted(ProxyProvisioningDomainManager* manager,
+                           TokenFetchError expected_error) {
+    EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedBlocked,
+              manager->state());
+    ASSERT_TRUE(manager->last_failure().has_value());
+    ASSERT_TRUE(manager->last_failure()->fetch_error.has_value());
+    EXPECT_EQ(expected_error,
+              manager->last_failure()->fetch_error->token_fetch_error);
+    EXPECT_TRUE(manager->fetched_config().proxy_endpoints.empty());
+    EXPECT_TRUE(manager->fetched_config().routing_rules.empty());
+    EXPECT_EQ(kTestDomain, manager->fetched_config().pvd_id);
+    EXPECT_TRUE(manager->ShouldEvictCachedConfig());
   }
 
   ProvisioningDomainConfig CreateTestPolicyConfig() {
@@ -1291,6 +1316,110 @@ TEST_F(ProxyProvisioningDomainManagerTest,
   EXPECT_EQ(TokenFetchError::kTimeout,
             manager->last_failure()->fetch_error->token_fetch_error);
   EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
+}
+
+TEST_F(ProxyProvisioningDomainManagerTest,
+       RestoredCachedRoutesClearedOnNoPrimaryAccountAndUnmanagedUser) {
+  auto auth_service = CreateAuthService();
+
+  // Build a valid cached config dictionary with active proxy endpoints/routes.
+  auto seed_manager =
+      CreateManager(CreateTestPolicyConfig(), auth_service.get());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl, kTestPvdJson));
+  base::DictValue cached_dict = seed_manager->ToDict();
+
+  auto expect_cached_eviction = [&](TokenFetchError expected_error) {
+    auto manager = CreateManager(CreateTestPolicyConfigWithAuthAndHeaders(),
+                                 auth_service.get(), &cached_dict);
+    EXPECT_EQ(3u, manager->fetched_config().routing_rules.size());
+    EXPECT_FALSE(manager->ShouldEvictCachedConfig());
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return manager->state() ==
+             ProvisioningDomainProxyConfig::State::kFailedBlocked;
+    }));
+    ExpectRoutesEvicted(manager.get(), expected_error);
+  };
+
+  // 1. Signed-out startup (`kNoPrimaryAccount`) clears restored cached routes.
+  expect_cached_eviction(TokenFetchError::kNoPrimaryAccount);
+
+  // 2. Unmanaged consumer account (`kUnmanagedUser`) clears cached routes.
+  SetUpPrimaryAccount("user@gmail.com", /*hosted_domain=*/"");
+  expect_cached_eviction(TokenFetchError::kUnmanagedUser);
+
+  // 3. Permanent fetch failure (`kFailedPermanent`) clears restored cached
+  // routes and requests cache eviction.
+  auto permanent_failure_manager =
+      CreateManager(CreateTestPolicyConfig(), auth_service.get(), &cached_dict);
+  EXPECT_EQ(3u,
+            permanent_failure_manager->fetched_config().routing_rules.size());
+  EXPECT_FALSE(permanent_failure_manager->ShouldEvictCachedConfig());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      GURL(kTestUrl), network::URLLoaderCompletionStatus(net::ERR_INVALID_URL),
+      network::mojom::URLResponseHead::New(), ""));
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedPermanent,
+            permanent_failure_manager->state());
+  EXPECT_TRUE(
+      permanent_failure_manager->fetched_config().proxy_endpoints.empty());
+  EXPECT_TRUE(
+      permanent_failure_manager->fetched_config().routing_rules.empty());
+  EXPECT_TRUE(permanent_failure_manager->ShouldEvictCachedConfig());
+}
+
+TEST_F(ProxyProvisioningDomainManagerTest,
+       RoutesPreservedOnInvalidCredentialsAndEvictedOnSignOut) {
+  SetUpPrimaryAccount();
+  auto auth_service = CreateAuthService();
+  auto manager = CreateManager(CreateTestPolicyConfigWithAuthAndHeaders(),
+                               auth_service.get());
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "test_token", base::Time::Max());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl, kTestPvdJson));
+  ASSERT_EQ(ProvisioningDomainProxyConfig::State::kValid, manager->state());
+  EXPECT_EQ(2u, manager->fetched_config().proxy_endpoints.size());
+  EXPECT_EQ(3u, manager->fetched_config().routing_rules.size());
+  EXPECT_FALSE(manager->ShouldEvictCachedConfig());
+
+  // 1. Credential-refresh failure (`kInvalidCredentials`) preserves active
+  // routes and does not request cache eviction.
+  manager->ForceRefresh();
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedBlocked,
+            manager->state());
+  ASSERT_TRUE(manager->last_failure().has_value());
+  ASSERT_TRUE(manager->last_failure()->fetch_error.has_value());
+  EXPECT_EQ(TokenFetchError::kInvalidCredentials,
+            manager->last_failure()->fetch_error->token_fetch_error);
+  EXPECT_EQ(2u, manager->fetched_config().proxy_endpoints.size());
+  EXPECT_EQ(3u, manager->fetched_config().routing_rules.size());
+  EXPECT_FALSE(manager->ShouldEvictCachedConfig());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // 2. Sign-out (`kNoPrimaryAccount`) clears active routes, marks the cache
+  // entry for eviction, and serializes empty proxies/matches.
+  identity_test_env_.ClearPrimaryAccount();
+  manager->ForceRefresh(ProvisioningDomainRefreshTrigger::kAccountChange);
+  ExpectRoutesEvicted(manager.get(), TokenFetchError::kNoPrimaryAccount);
+
+  base::DictValue dict_info = manager->ToDict();
+  const base::ListValue* proxies =
+      dict_info.FindListByDottedPath("fetched_config.proxies");
+  ASSERT_NE(nullptr, proxies);
+  EXPECT_TRUE(proxies->empty());
+  const base::ListValue* matches =
+      dict_info.FindListByDottedPath("fetched_config.proxy-match");
+  ASSERT_NE(nullptr, matches);
+  EXPECT_TRUE(matches->empty());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 }  // namespace

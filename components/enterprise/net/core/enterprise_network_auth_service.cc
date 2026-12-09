@@ -527,8 +527,22 @@ void EnterpriseNetworkAuthService::OnAccessTokenFetched(
   access_token_fetchers_.Remove(fetch_id);
 
   if (error.state() != GoogleServiceAuthError::NONE) {
-    TokenFetchError fetch_error =
-        GoogleServiceAuthErrorToTokenFetchError(error);
+    TokenFetchError fetch_error;
+    if (error.state() == GoogleServiceAuthError::ACCOUNT_NOT_FOUND &&
+        identity_manager_ &&
+        identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+      // `kImmediate` token requests can fail with `ACCOUNT_NOT_FOUND` while a
+      // primary account is still signed in (e.g. during startup before refresh
+      // tokens finish loading from disk, or when the refresh token is missing).
+      // Avoid reporting `kNoPrimaryAccount` here so cached routes are not
+      // evicted on startup; `OnRefreshTokensLoaded()` triggers a retry once
+      // tokens load.
+      fetch_error = identity_manager_->AreRefreshTokensLoaded()
+                        ? TokenFetchError::kInvalidCredentials
+                        : TokenFetchError::kTransientError;
+    } else {
+      fetch_error = GoogleServiceAuthErrorToTokenFetchError(error);
+    }
     RecordResultAndRunCallback(std::move(callback),
                                base::unexpected(fetch_error), start_time);
     return;

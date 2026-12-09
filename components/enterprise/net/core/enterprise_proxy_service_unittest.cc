@@ -4,10 +4,12 @@
 
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -22,6 +24,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
@@ -32,6 +35,7 @@
 #include "components/language/core/browser/pref_names.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -233,12 +237,13 @@ class EnterpriseProxyServiceTest : public testing::Test {
     return future.Take();
   }
 
-  void SetUpPrimaryAccount(const std::string& email = "user@managed.com") {
+  void SetUpPrimaryAccount(const std::string& email = "user@managed.com",
+                           const std::string& hosted_domain = "managed.com") {
     AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
         email, signin::ConsentLevel::kSignin);
     identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
         account_info.GetAccountId(), account_info.GetEmail(),
-        account_info.GetGaiaId(), "managed.com", "Full Name", "Given Name",
+        account_info.GetGaiaId(), hosted_domain, "Full Name", "Given Name",
         "en-US", "picture_url");
   }
 
@@ -264,6 +269,45 @@ class EnterpriseProxyServiceTest : public testing::Test {
       policy_domains.Append(CreateDomainPolicyEntry(domain_id, use_oauth));
     }
     pref_service_.SetList(kProxyProvisioningDomains, std::move(policy_domains));
+  }
+
+  void SimulatePvdResponsesAndWait(
+      std::initializer_list<std::pair<std::string_view, std::string_view>>
+          domain_responses) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return service_->IsRefreshInProgress(); }));
+    for (const auto& [domain, json] : domain_responses) {
+      ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+          "https://" + std::string(domain) + "/.well-known/pvd",
+          std::string(json)));
+    }
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !service_->IsRefreshInProgress(); }));
+  }
+
+  void SeedCachedConfigForDomain(const std::string& domain_id,
+                                 const std::string& pvd_json,
+                                 bool use_oauth = true) {
+    std::optional<ProvisioningDomainConfig> parsed_policy =
+        ParseProxyProvisioningDomainPolicy(
+            CreateDomainPolicyEntry(domain_id, use_oauth));
+    ASSERT_TRUE(parsed_policy.has_value());
+    const std::string policy_hash = ComputePolicyHash(*parsed_policy);
+    ASSERT_FALSE(policy_hash.empty());
+
+    std::optional<ProvisioningDomainProxyConfig> parsed_config =
+        ParseProvisioningDomainConfig(pvd_json);
+    ASSERT_TRUE(parsed_config.has_value());
+
+    base::DictValue cached_domain_dict;
+    cached_domain_dict.Set("policy_hash", policy_hash);
+    cached_domain_dict.Set("policy",
+                           ProvisioningDomainConfigToDict(*parsed_policy));
+    cached_domain_dict.Set("fetched_config",
+                           ProvisioningDomainProxyConfigToDict(*parsed_config));
+    ScopedDictPrefUpdate update(&pref_service_,
+                                kProvisioningDomainProxyConfigs);
+    update->Set(policy_hash, std::move(cached_domain_dict));
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -2276,6 +2320,85 @@ TEST_F(EnterpriseProxyServiceTest, IsolatedModeSkipsPrefCacheReadAndWrite) {
   EXPECT_FALSE(service_->GetDynamicRoutingConfig().routing_rules.empty());
   EXPECT_EQ(regular_cache,
             pref_service_.GetDict(kProvisioningDomainProxyConfigs));
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       EvictsStaleRoutesAndPrefCacheOnUnauthorizedAccount) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  // 1. Live sign-out clears active routes, evicts the persisted pref cache, and
+  // leaves zero routes on subsequent service startup.
+  SetUpPrimaryAccount();
+  CreateService();
+  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/true);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "token_user_1", base::Time::Max());
+  SimulatePvdResponsesAndWait({{kTestDomain1, kValidPvdJson1}});
+  EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_EQ(1u, pref_service_.GetDict(kProvisioningDomainProxyConfigs).size());
+
+  identity_test_env_.ClearPrimaryAccount();
+
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  ASSERT_EQ(1u, service_->GetProvisioningDomainConfigs().size());
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedBlocked,
+            service_->GetProvisioningDomainConfigs()[0].state);
+  EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
+
+  service_.reset();
+  CreateService();
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  service_.reset();
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/true);
+  auto verify_startup_evicts_cache = [&]() {
+    service_.reset();
+    SeedCachedConfigForDomain(kTestDomain1, kValidPvdJson1, /*use_oauth=*/true);
+    CreateService();
+    EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+    EXPECT_TRUE(service_->IsRefreshInProgress());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !service_->IsRefreshInProgress(); }));
+    EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+    EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
+  };
+
+  // 2. Signed-out startup with leftover disk cache clears stale routes and
+  // evicts the pref cache entry.
+  verify_startup_evicts_cache();
+
+  // 3. Startup with an unmanaged consumer account similarly evicts leftover
+  // cached routes.
+  SetUpPrimaryAccount("user@gmail.com", /*hosted_domain=*/"");
+  verify_startup_evicts_cache();
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       EvictsStaleRoutesAndPrefCacheOnPermanentFailure) {
+  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/false);
+  SeedCachedConfigForDomain(kTestDomain1, kValidPvdJson1, /*use_oauth=*/false);
+  CreateService();
+  EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_EQ(1u, pref_service_.GetDict(kProvisioningDomainProxyConfigs).size());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      GURL("https://" + std::string(kTestDomain1) + "/.well-known/pvd"),
+      network::URLLoaderCompletionStatus(net::ERR_INVALID_URL),
+      network::mojom::URLResponseHead::New(), ""));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !service_->IsRefreshInProgress(); }));
+
+  ASSERT_EQ(1u, service_->GetProvisioningDomainConfigs().size());
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedPermanent,
+            service_->GetProvisioningDomainConfigs()[0].state);
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
 }
 
 }  // namespace

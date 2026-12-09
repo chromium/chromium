@@ -371,8 +371,11 @@ TEST_F(ProvisioningDomainFetcherTest, MapsOAuthFetchErrors) {
     GoogleServiceAuthError auth_error;
     TokenFetchError expected_token_error;
   } kGaiaErrorCases[] = {
+      // With a signed-in primary account and loaded refresh tokens,
+      // `ACCOUNT_NOT_FOUND` maps to `kInvalidCredentials` (not
+      // `kNoPrimaryAccount`) so cached routes are not evicted.
       {GoogleServiceAuthError::CreateAccountNotFound(),
-       TokenFetchError::kNoPrimaryAccount},
+       TokenFetchError::kInvalidCredentials},
       {GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
            GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN),
        TokenFetchError::kInvalidCredentials},

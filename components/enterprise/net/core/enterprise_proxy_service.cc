@@ -517,7 +517,9 @@ void EnterpriseProxyService::UpdateManagerRefreshStateAndCache(
   }
 
   // Only persist valid or refresh-needed states; do not overwrite previously
-  // cached configurations with in-flight fetches or failure states.
+  // cached configurations with in-flight fetches or transient/recoverable
+  // failure states, while evicting entries whose routes were explicitly
+  // cleared.
   const ProvisioningDomainProxyConfig::State state = domain_manager->state();
   if (state == ProvisioningDomainProxyConfig::State::kValid ||
       state == ProvisioningDomainProxyConfig::State::kRefreshNeeded) {
@@ -526,6 +528,15 @@ void EnterpriseProxyService::UpdateManagerRefreshStateAndCache(
       ScopedDictPrefUpdate update(pref_service_,
                                   kProvisioningDomainProxyConfigs);
       update->Set(policy_hash, domain_manager->ToDict());
+    }
+  } else if (domain_manager->ShouldEvictCachedConfig()) {
+    std::string policy_hash = ComputePolicyHash(domain_manager->policy());
+    if (!policy_hash.empty() &&
+        pref_service_->GetDict(kProvisioningDomainProxyConfigs)
+            .contains(policy_hash)) {
+      ScopedDictPrefUpdate update(pref_service_,
+                                  kProvisioningDomainProxyConfigs);
+      update->Remove(policy_hash);
     }
   }
 }

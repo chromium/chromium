@@ -292,8 +292,11 @@ TEST_F(EnterpriseNetworkAuthServiceTest, MapsGoogleServiceAuthErrors) {
       {GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
            GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN),
        TokenFetchError::kInvalidCredentials},
+      // With a signed-in primary account and loaded refresh tokens,
+      // `ACCOUNT_NOT_FOUND` maps to `kInvalidCredentials` (not
+      // `kNoPrimaryAccount`) so cached routes are not evicted.
       {GoogleServiceAuthError::CreateAccountNotFound(),
-       TokenFetchError::kNoPrimaryAccount},
+       TokenFetchError::kInvalidCredentials},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -1221,6 +1224,49 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
   histogram_tester.ExpectUniqueSample(kTestHistogramName,
                                       TokenFetchError::kCanceled, 2);
+}
+
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       AccountNotFoundWithPrimaryAccountDoesNotReportNoPrimaryAccount) {
+  SetUpManagedPrimaryAccount();
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+
+  // Case 1: Primary account exists and refresh tokens are already loaded ->
+  // `ACCOUNT_NOT_FOUND` reports `kInvalidCredentials` (not `kNoPrimaryAccount`)
+  // so active cached routes are not evicted.
+  {
+    base::HistogramTester histogram_tester;
+    AccessTokenResult result = FetchAccessTokenAsyncFailure(
+        *auth_service, AuthScope::kCloudSecureGateway,
+        GoogleServiceAuthError::CreateAccountNotFound());
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(TokenFetchError::kInvalidCredentials, result.error());
+    histogram_tester.ExpectUniqueSample(
+        kTestHistogramName, TokenFetchError::kInvalidCredentials, 1);
+  }
+
+  // Case 2: Primary account exists while refresh tokens are not loaded ->
+  // `ACCOUNT_NOT_FOUND` reports `kTransientError` so cached routes stay intact
+  // until `OnRefreshTokensLoaded()` triggers a refresh.
+  {
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<AccessTokenResult> future;
+    auth_service->FetchAccessToken(AuthScope::kCloudSecureGateway,
+                                   GURL(kTestDestinationUrl),
+                                   future.GetCallback());
+    ASSERT_TRUE(identity_test_env_.IsAccessTokenRequestPending());
+    identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+    ASSERT_FALSE(
+        identity_test_env_.identity_manager()->AreRefreshTokensLoaded());
+    identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+        GoogleServiceAuthError::CreateAccountNotFound());
+    AccessTokenResult result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(TokenFetchError::kTransientError, result.error());
+    histogram_tester.ExpectUniqueSample(kTestHistogramName,
+                                        TokenFetchError::kTransientError, 1);
+  }
 }
 
 }  // namespace

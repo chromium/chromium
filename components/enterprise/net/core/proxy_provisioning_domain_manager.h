@@ -101,6 +101,11 @@ class ProxyProvisioningDomainManager {
     return fetcher_ != nullptr || is_initial_refresh_pending_;
   }
 
+  // Returns true if active routes were cleared due to a missing/unmanaged
+  // primary account or a permanent failure, indicating that any persisted
+  // cache entry for this domain should also be evicted.
+  bool ShouldEvictCachedConfig() const;
+
   bool IsExpirationTimerRunningForTesting() const {
     return expiration_timer_.IsRunning();
   }

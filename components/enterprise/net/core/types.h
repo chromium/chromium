@@ -107,8 +107,10 @@ struct ProvisioningDomainProxyConfig {
     kFailedTransient,
     // A blocking condition occurred (e.g. invalid credentials, unparsable
     // server responses, certificate errors, or non-retryable HTTP 4xx errors
-    // such as 400/404). Active routes are preserved and refreshes will be
-    // retried upon applicable changes (network, account, manual refresh etc).
+    // such as 400/404). Active routes are preserved (except when token
+    // acquisition fails due to a missing or unmanaged primary account, in which
+    // case stale routes are cleared) and refreshes will be retried upon
+    // applicable changes (network, account, manual refresh etc).
     kFailedBlocked,
     // An unrecoverable policy or configuration error occurred (e.g. malformed
     // policy dictionary, invalid URL, or unsupported scope).
