@@ -23,6 +23,7 @@
 #include "components/autofill/core/browser/webdata/autofill_webdata_service.h"
 #include "components/autofill/core/browser/webdata/autofill_webdata_service_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/base/data_type.h"
 #include "components/webdata/common/web_data_results.h"
@@ -43,7 +44,8 @@ class ValuablesDataManager : public KeyedService,
  public:
   class Observer : public base::CheckedObserver {
    public:
-    // Triggered after all pending read operations have finished.
+    // Triggered after all pending read operations have finished, and when a
+    // pref or policy that affects which loyalty cards are returned changes.
     virtual void OnValuablesDataChanged() = 0;
   };
 
@@ -71,8 +73,11 @@ class ValuablesDataManager : public KeyedService,
   // the user's loyalty cards in settings, never to fill or suggest them.
   std::vector<LoyaltyCard> GetLoyaltyCardsForSettings() const;
 
-  // Returns the cached loyalty cards to suggest, sorted by merchant name.
-  std::vector<LoyaltyCard> GetLoyaltyCardsToSuggest() const;
+  // Returns the cached loyalty cards to suggest on the page at `url`, sorted by
+  // merchant name. Returns no cards if loyalty cards are blocked by policy for
+  // `url`.
+  std::vector<LoyaltyCard> GetLoyaltyCardsToSuggestForUrl(
+      const GURL& url) const;
 
   // Returns the loyalty card with the specified `id`, or `nullopt` if there is
   // no such loyaty card.
@@ -147,6 +152,10 @@ class ValuablesDataManager : public KeyedService,
   // The PrefService that this instance uses to read preferences.
   // Must outlive this instance.
   raw_ptr<PrefService> pref_service_ = nullptr;
+
+  // Observes the prefs that `IsAutofillLoyaltyCardsAndOffersEnabled()` depends
+  // on.
+  PrefChangeRegistrar pref_registrar_;
 
   base::WeakPtrFactory<ValuablesDataManager> weak_ptr_factory_{this};
 };

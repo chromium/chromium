@@ -31,7 +31,6 @@
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/integrators/password_form_classification.h"
-#include "components/autofill/core/browser/permissions/autofill_policy_service.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
@@ -182,7 +181,7 @@ std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
     return {};
   }
   std::vector<LoyaltyCard> all_loyalty_cards =
-      valuables_manager.GetLoyaltyCardsToSuggest();
+      valuables_manager.GetLoyaltyCardsToSuggestForUrl(main_frame_url);
   if (all_loyalty_cards.empty()) {
     return {};
   }
@@ -266,14 +265,6 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
     const AutofillField* trigger_autofill_field,
     AutofillClient& client,
     base::FunctionRef<void(ReturnedSuggestions)> callback) {
-  if (client.IsAutofillTypeBlockedByPolicy(
-          client.GetLastCommittedPrimaryMainFrameURL(),
-          AutofillPolicyService::
-              GetOffersAndLoyaltyCardsPolicyDataCategory())) {
-    callback({SuggestionDataSource::kLoyaltyCard, {}});
-    return;
-  }
-
   if (!trigger_autofill_field || !client.GetValuablesDataManager() ||
       trigger_autofill_field->Type().GetTypes().contains_none(
           {LOYALTY_MEMBERSHIP_ID, EMAIL_OR_LOYALTY_MEMBERSHIP_ID})) {
@@ -288,7 +279,8 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
   }
 
   std::vector<LoyaltyCard> all_loyalty_cards =
-      client.GetValuablesDataManager()->GetLoyaltyCardsToSuggest();
+      client.GetValuablesDataManager()->GetLoyaltyCardsToSuggestForUrl(
+          client.GetLastCommittedPrimaryMainFrameURL());
 
   if (all_loyalty_cards.empty()) {
     callback({SuggestionDataSource::kLoyaltyCard, {}});
@@ -364,7 +356,8 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
   submenu_suggestion.icon = Suggestion::Icon::kGoogleWalletMonochrome;
 #endif
   submenu_suggestion.children = CreateSuggestionsFromLoyaltyCards(
-      client.GetValuablesDataManager()->GetLoyaltyCardsToSuggest(),
+      client.GetValuablesDataManager()->GetLoyaltyCardsToSuggestForUrl(
+          client.GetLastCommittedPrimaryMainFrameURL()),
       *client.GetValuablesDataManager());
   base::Extend(suggestions,
                GetLoyaltyCardsFooterSuggestions(*trigger_autofill_field));

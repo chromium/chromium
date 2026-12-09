@@ -5,6 +5,7 @@
 #include "components/autofill/core/browser/data_manager/valuables/valuables_data_manager.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/functional/callback_helpers.h"
 #include "base/scoped_observation.h"
@@ -31,6 +32,7 @@
 #include "components/webdata/common/web_database_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace autofill {
 namespace {
@@ -74,6 +76,21 @@ class ValuablesDataManagerTest : public testing::Test {
 
   test::AutofillTestingPrefService& prefs() { return *prefs_; }
 
+  // Sets the `AutofillSettings` policy to block the `blocked_type` category on
+  // `url_pattern`.
+  void SetAutofillTypeBlocked(std::string_view url_pattern,
+                              std::string_view blocked_type) {
+    base::ListValue blocked_types;
+    blocked_types.Append(blocked_type);
+    base::DictValue entry;
+    entry.Set("url_pattern", url_pattern);
+    entry.Set("blocked_types", std::move(blocked_types));
+    base::ListValue blocked_list;
+    blocked_list.Append(std::move(entry));
+    prefs().SetManagedPref(prefs::kAutofillTypesBlocked,
+                           std::move(blocked_list));
+  }
+
  private:
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<test::AutofillTestingPrefService> prefs_;
@@ -104,7 +121,7 @@ TEST_F(ValuablesDataManagerTest, GetLoyaltyCards) {
 
 // Tests that the `ValuablesDataManager` correctly generates loyalty cards to
 // suggest ordered by merchant name.
-TEST_F(ValuablesDataManagerTest, GetLoyaltyCardsToSuggest) {
+TEST_F(ValuablesDataManagerTest, GetLoyaltyCardsToSuggestForUrl) {
   base::HistogramTester histogram_tester;
   const LoyaltyCard card1 = LoyaltyCard(
       /*loyalty_card_id=*/ValuableId("loyalty_card_id_1"),
@@ -138,12 +155,63 @@ TEST_F(ValuablesDataManagerTest, GetLoyaltyCardsToSuggest) {
                                    card3.program_logo())));
 
   helper().WaitUntilIdle();
-  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(),
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
               ElementsAre(card1, card3, card2));
   // Validate the basic count metrics.
   histogram_tester.ExpectTotalCount("Autofill.LoyaltyCard.StoredCardsCount", 1);
   histogram_tester.ExpectBucketCount("Autofill.LoyaltyCard.StoredCardsCount", 3,
                                      1);
+}
+
+// Tests that `GetLoyaltyCardsToSuggestForUrl()` applies site-specific
+// `AutofillSettings` rules for the `deals_and_rewards` category: cards are
+// blocked for matching URLs only.
+TEST_F(ValuablesDataManagerTest, GetLoyaltyCardsToSuggest_BlockedBySitePolicy) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kAutofillEnableAutofillSettingsEnterprisePolicy,
+       features::kAutofillEnableOffersAndLoyaltyCardsSettings},
+      {});
+  const LoyaltyCard card = test::CreateLoyaltyCard();
+  valuables_table().SetLoyaltyCards({card});
+  ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
+                                              &image_fetcher());
+  helper().WaitUntilIdle();
+
+  SetAutofillTypeBlocked("https://[*.]example.com", "deals_and_rewards");
+
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
+              IsEmpty());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.other.com")),
+              ElementsAre(card));
+}
+
+// Like `GetLoyaltyCardsToSuggest_BlockedBySitePolicy`, but with
+// `kAutofillEnableOffersAndLoyaltyCardsSettings` disabled, where the `payments`
+// category applies.
+TEST_F(ValuablesDataManagerTest,
+       GetLoyaltyCardsToSuggest_BlockedBySitePolicy_FlagOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kAutofillEnableAutofillSettingsEnterprisePolicy},
+      {features::kAutofillEnableOffersAndLoyaltyCardsSettings});
+  const LoyaltyCard card = test::CreateLoyaltyCard();
+  valuables_table().SetLoyaltyCards({card});
+  ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
+                                              &image_fetcher());
+  helper().WaitUntilIdle();
+
+  SetAutofillTypeBlocked("https://[*.]example.com", "payments");
+
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
+              IsEmpty());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.other.com")),
+              ElementsAre(card));
 }
 
 // Tests that loyalty cards can be fetched by ID.
@@ -226,6 +294,53 @@ TEST_F(ValuablesDataManagerTest, DataChangedBySync) {
                                      1);
 }
 
+// Tests that observers are notified when the prefs that gate loyalty cards
+// change.
+TEST_F(ValuablesDataManagerTest, PrefChangesNotifyObservers) {
+  ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
+                                              &image_fetcher());
+  helper().WaitUntilIdle();
+
+  MockValuablesDataManagerObserver observer;
+  base::ScopedObservation<ValuablesDataManager,
+                          MockValuablesDataManagerObserver>
+      observation{&observer};
+  observation.Observe(&valuables_data_manager);
+
+  EXPECT_CALL(observer, OnValuablesDataChanged);
+  prefs().SetBoolean(prefs::kAutofillOffersAndLoyaltyCardsEnabled, false);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnValuablesDataChanged);
+  prefs().SetBoolean(prefs::kAutofillCreditCardEnabled, false);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnValuablesDataChanged);
+  SetAutofillTypeBlocked("*", "deals_and_rewards");
+}
+
+// Tests that a pref change while loyalty cards are still loading notifies
+// observers right away, and again once the load has finished.
+TEST_F(ValuablesDataManagerTest, PrefChangeDuringLoad_NotifiesObservers) {
+  ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
+                                              &image_fetcher());
+  ASSERT_TRUE(valuables_data_manager.HasPendingQueries());
+
+  MockValuablesDataManagerObserver observer;
+  base::ScopedObservation<ValuablesDataManager,
+                          MockValuablesDataManagerObserver>
+      observation{&observer};
+  observation.Observe(&valuables_data_manager);
+
+  EXPECT_CALL(observer, OnValuablesDataChanged);
+  prefs().SetBoolean(prefs::kAutofillOffersAndLoyaltyCardsEnabled, false);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnValuablesDataChanged);
+  helper().WaitUntilIdle();
+  EXPECT_FALSE(valuables_data_manager.HasPendingQueries());
+}
+
 TEST_F(ValuablesDataManagerTest, GetCachedValuableImageForUrl) {
   ValuablesDataManager valuables_data_manager(&webdata_service(), &prefs(),
                                               &image_fetcher());
@@ -260,7 +375,9 @@ TEST_F(ValuablesDataManagerPaymentMethodsOffTest,
   helper().WaitUntilIdle();
 
   EXPECT_THAT(valuables_data_manager.GetLoyaltyCards(), IsEmpty());
-  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(), IsEmpty());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
+              IsEmpty());
 }
 
 // Tests that `GetLoyaltyCardsForSettings()` returns the loyalty cards even if
@@ -305,7 +422,9 @@ TEST_F(ValuablesDataManagerTest,
   helper().WaitUntilIdle();
 
   EXPECT_THAT(valuables_data_manager.GetLoyaltyCards(), IsEmpty());
-  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(), IsEmpty());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
+              IsEmpty());
 }
 
 TEST_F(ValuablesDataManagerPaymentMethodsOffTest,
@@ -335,7 +454,8 @@ TEST_F(ValuablesDataManagerPaymentMethodsOffTest,
   helper().WaitUntilIdle();
 
   EXPECT_THAT(valuables_data_manager.GetLoyaltyCards(), ElementsAre(card1));
-  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(),
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
               ElementsAre(card1));
   EXPECT_EQ(valuables_data_manager.GetLoyaltyCardById(card1.id()), card1);
 }
@@ -354,7 +474,9 @@ TEST_F(ValuablesDataManagerTest, GetLoyaltyCardsWhenOffersAndLoyaltyCardsOff) {
   helper().WaitUntilIdle();
 
   EXPECT_THAT(valuables_data_manager.GetLoyaltyCards(), IsEmpty());
-  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggest(), IsEmpty());
+  EXPECT_THAT(valuables_data_manager.GetLoyaltyCardsToSuggestForUrl(
+                  GURL("https://www.example.com")),
+              IsEmpty());
   EXPECT_EQ(valuables_data_manager.GetLoyaltyCardById(card1.id()),
             std::nullopt);
 }

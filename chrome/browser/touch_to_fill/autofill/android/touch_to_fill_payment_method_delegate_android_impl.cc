@@ -43,6 +43,7 @@
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "url/gurl.h"
 
 namespace autofill {
 
@@ -237,13 +238,15 @@ TouchToFillPaymentMethodDelegateAndroidImpl::DryRunForAffiliatedLoyaltyCard(
   if (!vdm) {
     return DryRunResult(TriggerOutcome::kNoValidPaymentMethods, {});
   }
-  std::vector<LoyaltyCard> loyalty_cards = vdm->GetLoyaltyCardsToSuggest();
+  const GURL& main_frame_url =
+      manager_->client().GetLastCommittedPrimaryMainFrameURL();
+  std::vector<LoyaltyCard> loyalty_cards =
+      vdm->GetLoyaltyCardsToSuggestForUrl(main_frame_url);
 
   // Only show the TTF surface if any loyalty card have a matching merchant
   // domain.
   if (std::ranges::any_of(loyalty_cards, [&](const LoyaltyCard& loyalty_card) {
-        return loyalty_card.GetAffiliationCategory(
-                   manager_->client().GetLastCommittedPrimaryMainFrameURL()) ==
+        return loyalty_card.GetAffiliationCategory(main_frame_url) ==
                LoyaltyCard::AffiliationCategory::kAffiliated;
       })) {
     return DryRunResult(TriggerOutcome::kShown, std::move(loyalty_cards));
@@ -355,7 +358,8 @@ bool TouchToFillPaymentMethodDelegateAndroidImpl::
   if (!vdm) {
     return false;
   }
-  std::vector<LoyaltyCard> loyalty_cards = vdm->GetLoyaltyCardsToSuggest();
+  std::vector<LoyaltyCard> loyalty_cards = vdm->GetLoyaltyCardsToSuggestForUrl(
+      manager_->client().GetLastCommittedPrimaryMainFrameURL());
   const bool shown = payments_client.ShowTouchToFillForAllLoyaltyCards(
       GetWeakPtr(), std::move(loyalty_cards));
   if (!shown) {
