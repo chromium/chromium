@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -12,8 +13,10 @@
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
 #include "base/test/values_test_util.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/driver/driver_api_test_base.h"
+#include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -409,6 +412,214 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, NoListener) {
   EXPECT_EQ(response.FindInt("id"), next_id) << response;
   EXPECT_TRUE(Succeeded(response)) << response;
   EXPECT_EQ(CountReceived(*extension, 0), "0");
+}
+
+// Default `session.new` auto-dismisses `alert()`, `confirm()`, and `prompt()`
+// before the extension can respond (`confirm()` returns `false`). Passing
+// `capabilities.alwaysMatch.unhandledPromptBehavior` with `'ignore'` keeps
+// those dialogs open so the extension can resolve them via
+// `browsingContext.handleUserPrompt`.
+IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* extension = LoadTestExtension(kDriverManifest);
+  ASSERT_TRUE(extension);
+
+  content::WebContents* tab = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(tab, embedded_test_server()->GetURL("/title1.html")));
+  content::RenderFrameHost* main_frame = tab->GetPrimaryMainFrame();
+  const std::string context_id = main_frame->GetDevToolsFrameToken().ToString();
+
+  auto* dialog_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(tab);
+  ASSERT_TRUE(dialog_manager);
+
+  constexpr char kSubscribePromptEvents[] =
+      R"({"events":["browsingContext.userPromptOpened",
+                    "browsingContext.userPromptClosed"]})";
+
+  std::map<int, base::DictValue> responses;
+  std::deque<base::DictValue> events;
+  auto read_next = [&](int port_index) {
+    base::DictValue message =
+        base::test::ParseJsonDict(TakeNext(*extension, port_index));
+    if (std::optional<int> id = message.FindInt("id")) {
+      responses[*id] = std::move(message);
+    } else {
+      events.push_back(std::move(message));
+    }
+  };
+  auto wait_for_response = [&](int port_index, int id) -> base::DictValue {
+    while (!responses.contains(id) && !HasFailure()) {
+      read_next(port_index);
+    }
+    if (!responses.contains(id)) {
+      return base::DictValue();
+    }
+    base::DictValue response = std::move(responses[id]);
+    responses.erase(id);
+    return response;
+  };
+  auto wait_for_event = [&](int port_index) -> base::DictValue {
+    while (events.empty() && !HasFailure()) {
+      read_next(port_index);
+    }
+    if (events.empty()) {
+      return base::DictValue();
+    }
+    base::DictValue event = std::move(events.front());
+    events.pop_front();
+    return event;
+  };
+
+  auto expect_opened = [&](int port_index, std::string_view type,
+                           std::string_view handler, std::string_view message,
+                           std::optional<std::string_view> default_value =
+                               std::nullopt) {
+    base::DictValue opened = wait_for_event(port_index);
+    ASSERT_EQ(opened.FindStr("method"), "browsingContext.userPromptOpened")
+        << opened;
+    ASSERT_EQ(opened.FindStrByDottedPath("params.context"), context_id)
+        << opened;
+    ASSERT_EQ(opened.FindStrByDottedPath("params.type"), type) << opened;
+    ASSERT_EQ(opened.FindStrByDottedPath("params.handler"), handler) << opened;
+    ASSERT_EQ(opened.FindStrByDottedPath("params.message"), message) << opened;
+    if (default_value.has_value()) {
+      ASSERT_EQ(opened.FindStrByDottedPath("params.defaultValue"),
+                *default_value)
+          << opened;
+    }
+  };
+  auto expect_closed = [&](int port_index, std::string_view type, bool accepted,
+                           std::optional<std::string_view> user_text =
+                               std::nullopt) {
+    base::DictValue closed = wait_for_event(port_index);
+    ASSERT_EQ(closed.FindStr("method"), "browsingContext.userPromptClosed")
+        << closed;
+    ASSERT_EQ(closed.FindStrByDottedPath("params.context"), context_id)
+        << closed;
+    ASSERT_EQ(closed.FindStrByDottedPath("params.type"), type) << closed;
+    ASSERT_EQ(closed.FindBoolByDottedPath("params.accepted"), accepted)
+        << closed;
+    if (user_text.has_value()) {
+      ASSERT_EQ(closed.FindStrByDottedPath("params.userText"), *user_text)
+          << closed;
+    }
+  };
+
+  // Phase 1: Default `session.new({capabilities: {}})` auto-dismisses prompts.
+  ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
+  ASSERT_TRUE(
+      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 0, "session.subscribe", kSubscribePromptEvents)));
+
+  ASSERT_EQ(content::EvalJs(main_frame, "alert('auto alert'); 'done'"), "done");
+  ASSERT_NO_FATAL_FAILURE(expect_opened(0, "alert", "dismiss", "auto alert"));
+  ASSERT_NO_FATAL_FAILURE(expect_closed(0, "alert", /*accepted=*/false));
+
+  ASSERT_EQ(content::EvalJs(main_frame, "confirm('auto confirm')"), false);
+  ASSERT_NO_FATAL_FAILURE(
+      expect_opened(0, "confirm", "dismiss", "auto confirm"));
+  ASSERT_NO_FATAL_FAILURE(expect_closed(0, "confirm", /*accepted=*/false));
+
+  ASSERT_EQ(
+      content::EvalJs(main_frame, "prompt('auto prompt', 'default') === null"),
+      true);
+  ASSERT_NO_FATAL_FAILURE(
+      expect_opened(0, "prompt", "dismiss", "auto prompt", "default"));
+  ASSERT_NO_FATAL_FAILURE(expect_closed(0, "prompt", /*accepted=*/false));
+
+  ASSERT_TRUE(responses.empty());
+  ASSERT_TRUE(events.empty());
+  ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
+  ASSERT_EQ(TakeNext(*extension, 0), "disconnected");
+  ASSERT_TRUE(WaitForConnectionCount(0));
+
+  // Phase 2: Requesting `unhandledPromptBehavior` `'ignore'` for `alert`,
+  // `confirm`, and `prompt` gives the extension full control.
+  constexpr char kIgnorePromptsCapabilities[] =
+      R"({"capabilities":{"alwaysMatch":{"unhandledPromptBehavior":{
+            "alert":"ignore",
+            "confirm":"ignore",
+            "prompt":"ignore"
+          }}}})";
+  ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 1, "session.new", kIgnorePromptsCapabilities)));
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 1, "session.subscribe", kSubscribePromptEvents)));
+
+  auto send_handle_prompt = [&](bool accept,
+                                std::optional<std::string_view> user_text =
+                                    std::nullopt) -> std::optional<int> {
+    base::DictValue params;
+    params.Set("context", context_id);
+    params.Set("accept", accept);
+    if (user_text.has_value()) {
+      params.Set("userText", *user_text);
+    }
+    const int id = ++last_command_id_;
+    const std::string result =
+        Send(*extension, 1,
+             Command(id, "browsingContext.handleUserPrompt",
+                     *base::WriteJson(params)));
+    EXPECT_EQ(result, "sent");
+    return result == "sent" ? std::optional<int>(id) : std::nullopt;
+  };
+
+  // `alert()` stays open until the extension handles it.
+  content::ExecuteScriptAsync(main_frame,
+                              "alert('ext alert'); window.alertDone = true;");
+  ASSERT_NO_FATAL_FAILURE(expect_opened(1, "alert", "ignore", "ext alert"));
+  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
+  {
+    const std::optional<int> handle_id = send_handle_prompt(/*accept=*/true);
+    ASSERT_TRUE(handle_id);
+    base::DictValue handle_response = wait_for_response(1, *handle_id);
+    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
+    ASSERT_NO_FATAL_FAILURE(expect_closed(1, "alert", /*accepted=*/true));
+  }
+  ASSERT_EQ(content::EvalJs(main_frame, "window.alertDone"), true);
+
+  // `confirm()` stays open and returns `true` when accepted by the extension.
+  content::ExecuteScriptAsync(main_frame,
+                              "window.confirmResult = confirm('ext confirm');");
+  ASSERT_NO_FATAL_FAILURE(expect_opened(1, "confirm", "ignore", "ext confirm"));
+  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
+  {
+    const std::optional<int> handle_id = send_handle_prompt(/*accept=*/true);
+    ASSERT_TRUE(handle_id);
+    base::DictValue handle_response = wait_for_response(1, *handle_id);
+    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
+    ASSERT_NO_FATAL_FAILURE(expect_closed(1, "confirm", /*accepted=*/true));
+  }
+  ASSERT_EQ(content::EvalJs(main_frame, "window.confirmResult"), true);
+
+  // `prompt()` stays open and receives `userText` provided by the extension.
+  content::ExecuteScriptAsync(
+      main_frame, "window.promptResult = prompt('ext prompt', 'default');");
+  ASSERT_NO_FATAL_FAILURE(
+      expect_opened(1, "prompt", "ignore", "ext prompt", "default"));
+  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
+  {
+    const std::optional<int> handle_id =
+        send_handle_prompt(/*accept=*/true, "from extension");
+    ASSERT_TRUE(handle_id);
+    base::DictValue handle_response = wait_for_response(1, *handle_id);
+    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
+    ASSERT_NO_FATAL_FAILURE(
+        expect_closed(1, "prompt", /*accepted=*/true, "from extension"));
+  }
+  ASSERT_EQ(content::EvalJs(main_frame, "window.promptResult"),
+            "from extension");
+
+  EXPECT_TRUE(responses.empty());
+  EXPECT_TRUE(events.empty());
+  ASSERT_TRUE(Succeeded(SendCommand(*extension, 1, "session.end")));
+  ASSERT_EQ(TakeNext(*extension, 1), "disconnected");
+  EXPECT_TRUE(WaitForConnectionCount(0));
+  EXPECT_EQ(CountReceived(*extension, 1), "0");
 }
 
 }  // namespace
