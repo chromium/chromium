@@ -193,4 +193,24 @@ TEST_F(MaterialNewTabPageColorMixerTest, OnboardingBannerColors) {
   }
 }
 
+TEST_F(MaterialNewTabPageColorMixerTest, LaunchpadErrorColors) {
+  for (bool dark_mode : {false, true}) {
+    ui::ColorProvider provider;
+    ui::ColorProviderKey key;
+    if (dark_mode) {
+      key.color_mode = ui::ColorProviderKey::ColorMode::kDark;
+    }
+    AddColorMixers(&provider, key);
+    AddChromeColorMixers(&provider, key);
+
+    const SkColor module_bg =
+        provider.GetColor(kColorNewTabPageModuleBackground);
+    const SkColor error_fg =
+        provider.GetColor(kColorNewTabPageModuleLaunchpadErrorForeground);
+    EXPECT_EQ(error_fg, provider.GetColor(ui::kColorSysError));
+    EXPECT_GE(color_utils::GetContrastRatio(error_fg, module_bg),
+              color_utils::kMinimumReadableContrastRatio);
+  }
+}
+
 }  // namespace

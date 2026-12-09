@@ -700,6 +700,9 @@ void AddWebThemeNewTabPageColors(ui::ColorMixer& mixer, bool dark_mode) {
       {dark_mode ? gfx::kGoogleBlue900 : gfx::kGoogleBlue100}};
   mixer[kColorNewTabPageModuleCalendarDividerColor] = {
       {dark_mode ? gfx::kGoogleBlue900 : gfx::kGoogleBlue100}};
+  mixer[kColorNewTabPageModuleLaunchpadErrorForeground] =
+      ui::PickGoogleColor(gfx::kGoogleRed700, kColorNewTabPageModuleBackground,
+                          color_utils::kMinimumReadableContrastRatio);
   mixer[kColorNewTabPageModuleLaunchpadSuccessBackground] =
       ui::SelectBasedOnDarkInput(
           kColorNewTabPageModuleItemBackground,

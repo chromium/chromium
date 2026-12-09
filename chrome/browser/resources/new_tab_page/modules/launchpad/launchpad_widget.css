@@ -72,6 +72,15 @@ ntp-module-header {
   flex-shrink: 0;
 }
 
+#errorStatus {
+  color: var(--color-new-tab-page-module-launchpad-error-foreground);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  margin: 0 20px 6px;
+}
+
 #greeting {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 18px;
@@ -299,6 +308,7 @@ ntp-module-header {
   margin: 0;
 }
 
+:host-context([widget-platform-enabled]) #errorStatus,
 :host-context([widget-platform-enabled]) #greeting {
   margin-inline: 0;
 }

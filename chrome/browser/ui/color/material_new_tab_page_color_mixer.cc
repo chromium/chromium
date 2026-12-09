@@ -164,6 +164,7 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
       ui::kColorSysTonalOutline};
   mixer[kColorNewTabPageModuleCalendarDividerColor] = {ui::kColorSysDivider};
 
+  mixer[kColorNewTabPageModuleLaunchpadErrorForeground] = {ui::kColorSysError};
   mixer[kColorNewTabPageModuleLaunchpadSuccessBackground] =
       ui::SelectBasedOnDarkInput(
           kColorNewTabPageModuleItemBackground,

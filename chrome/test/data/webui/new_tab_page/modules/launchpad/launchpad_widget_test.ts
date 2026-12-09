@@ -120,6 +120,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     handler = TestMock.fromClass(LaunchpadPageHandlerRemote);
     handler.setResultFor(
         'getTasks', Promise.resolve({tasks: [], metadata: createMetadata()}));
+    handler.setResultFor('generateTasks', Promise.resolve({success: true}));
     handler.setResultFor(
         'openUrlsInTabGroup', Promise.resolve({success: true}));
     handler.setResultFor('runTask', Promise.resolve({success: true}));
@@ -166,6 +167,17 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     return element.textContent.replace(/\s+/g, ' ').trim();
   }
 
+  function listenForAnnouncement(): Promise<CrA11yAnnouncerMessagesSentEvent> {
+    return eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+  }
+
+  async function assertAnnounced(
+      announcement: Promise<CrA11yAnnouncerMessagesSentEvent>,
+      expectedMessages: string[]) {
+    const event = await announcement;
+    assertDeepEquals(expectedMessages, event.detail.messages);
+  }
+
   test('shows zero state greeting and empty card by default', async () => {
     const module = await createLaunchpadWidget();
 
@@ -181,6 +193,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         'Refresh to-dos', module.$.refreshButton.getAttribute('aria-label'));
     assertFalse(isVisible(module.$.refreshingStatus));
     assertFalse(isVisible(module.$.updatedText));
+    assertFalse(isVisible(module.$.errorStatus));
 
     assertTrue(isVisible(module.$.greeting));
     assertEquals('You’re all caught up', normalizeText(module.$.greeting));
@@ -807,21 +820,53 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         }>();
         handler.setResultFor('getTasks', getTasksResolver.promise);
         const module = await createLaunchpadWidget();
+        const shimmerAnnounced = listenForAnnouncement();
         const shimmerTimeout = findTimeoutCall(INITIAL_LOAD_SHIMMER_DELAY_MS);
         assertTrue(!!shimmerTimeout);
         shimmerTimeout[0]();
         await microtasksFinished();
         assertTrue(isVisible(module.$.generatingCard));
+        await assertAnnounced(shimmerAnnounced, ['Generating your to-dos…']);
 
+        const errorAnnounced = listenForAnnouncement();
         getTasksResolver.reject(new Error('Mojo failure'));
         await microtasksFinished();
         assertTrue(isVisible(module.$.headerActions));
         assertTrue(isVisible(module.$.greeting));
         assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertFalse(isVisible(module.$.updatedText));
+        await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
+        module.style.width = '312px';
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+
+        // Stale getTasks() rejection after newer observer metadata arrives
+        // finishes initial load without clobbering the observer status.
+        module.remove();
+        const staleMetaResolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', staleMetaResolver.promise);
+        const staleMetaModule = await createLaunchpadWidget();
+        await pushMetadata({
+          isGenerating: false,
+          hasError: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        staleMetaResolver.reject(new Error('Stale metadata failure'));
+        await microtasksFinished();
+        assertTrue(isVisible(staleMetaModule.$.headerActions));
+        assertTrue(isVisible(staleMetaModule.$.emptyStateCard));
+        assertFalse(isVisible(staleMetaModule.$.errorStatus));
+        assertEquals(
+            'Updated just now', normalizeText(staleMetaModule.$.updatedText));
 
         // Disconnect while initial fetch + 400ms shimmer timer are in flight.
-        module.remove();
+        staleMetaModule.remove();
         const pendingResolver = new PromiseResolver<{
           tasks: LaunchpadTask[],
           metadata: LaunchpadTasksGenerationMetadata,
@@ -834,6 +879,772 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         pendingResolver.reject(new Error('Late failure'));
         await microtasksFinished();
         assertFalse(isVisible(removedModule.$.generatingCard));
+        assertTrue(removedModule.$.errorStatus.hidden);
+      });
+
+  test(
+      'clicking refresh triggers generateTasks and uses shimmer vs spinner',
+      async () => {
+        // From initial ungenerated empty state, refresh shows full shimmer.
+        const module = await createLaunchpadWidget();
+        const firstGenResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', firstGenResolver.promise);
+
+        let usageCount = 0;
+        const onUsage = () => {
+          usageCount++;
+        };
+        module.addEventListener('usage', onUsage);
+        try {
+          // Rapid duplicate clicks before Lit flushes `disabled` exercise
+          // `onRefreshButtonClick_()`'s `isGenerating_()` guard.
+          module.$.refreshButton.click();
+          module.$.refreshButton.click();
+          await microtasksFinished();
+
+          assertEquals(1, usageCount);
+          assertEquals(1, handler.getCallCount('generateTasks'));
+          assertTrue(isVisible(module.$.generatingCard));
+          assertFalse(isVisible(module.$.refreshingStatus));
+          assertTrue(module.$.refreshButton.disabled);
+
+          // Disabled-button clicks while generating are also ignored.
+          module.$.refreshButton.click();
+          await microtasksFinished();
+          assertEquals(1, usageCount);
+          assertEquals(1, handler.getCallCount('generateTasks'));
+        } finally {
+          module.removeEventListener('usage', onUsage);
+        }
+
+        // Successful generateTasks without a server timestamp does not
+        // fabricate a client-side timestamp, and observer completion settles
+        // the UI immediately even before the RPC reply resolves.
+        await pushMetadata({isGenerating: true});
+        await pushTasks([createTask({id: 'gen-1', title: 'Generated Task'})]);
+        await pushMetadata({isGenerating: false, lastGenerationTime: null});
+        assertFalse(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.taskList));
+        assertFalse(module.$.refreshButton.disabled);
+        assertFalse(isVisible(module.$.updatedText));
+
+        firstGenResolver.resolve({success: true});
+        await microtasksFinished();
+
+        assertFalse(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.taskList));
+        assertFalse(module.$.refreshButton.disabled);
+        assertFalse(isVisible(module.$.updatedText));
+
+        // With existing tasks, refresh uses the compact header spinner.
+        const secondGenResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', secondGenResolver.promise);
+        const secondUsageFired = eventToPromise('usage', module);
+        module.$.refreshButton.click();
+        await secondUsageFired;
+        await microtasksFinished();
+
+        assertEquals(2, handler.getCallCount('generateTasks'));
+        assertFalse(isVisible(module.$.generatingCard));
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.taskList));
+
+        await pushMetadata({isGenerating: true});
+        await pushMetadata({
+          isGenerating: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertFalse(module.$.refreshButton.disabled);
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        secondGenResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        // Clicks while a remote generation is already active are ignored both
+        // before #refreshButton is disabled (during initial load) and once
+        // disabled during an active remote cycle.
+        module.remove();
+        handler.resetResolver('generateTasks');
+        const pendingLoad = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', pendingLoad.promise);
+        const remoteModule = await createLaunchpadWidget();
+        let remoteUsageCount = 0;
+        const onRemoteUsage = () => {
+          remoteUsageCount++;
+        };
+        remoteModule.addEventListener('usage', onRemoteUsage);
+        try {
+          await pushMetadata({isGenerating: true});
+          assertFalse(remoteModule.$.refreshButton.disabled);
+          remoteModule.$.refreshButton.click();
+          await microtasksFinished();
+          assertEquals(0, remoteUsageCount);
+          assertEquals(0, handler.getCallCount('generateTasks'));
+
+          pendingLoad.resolve({
+            tasks: [createTask({id: 'gen-1', title: 'Generated Task'})],
+            metadata: createMetadata({
+              isGenerating: true,
+              lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+            }),
+          });
+          await microtasksFinished();
+          assertTrue(remoteModule.$.refreshButton.disabled);
+          remoteModule.$.refreshButton.click();
+          await microtasksFinished();
+          assertEquals(0, remoteUsageCount);
+          assertEquals(0, handler.getCallCount('generateTasks'));
+        } finally {
+          remoteModule.removeEventListener('usage', onRemoteUsage);
+        }
+      });
+
+  test(
+      'shows compact error status while keeping cached tasks and retry enabled',
+      async () => {
+        const cachedTasks: LaunchpadTask[] = [
+          createTask({id: 'cached-1', title: 'Cached Task'}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+          }),
+        }));
+        const module = await createLaunchpadWidget();
+        module.style.width = '728px';
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+
+        // Failed generateTasks() surfaces compact error and announces it
+        // without wiping tasks.
+        const failGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', failGen.promise);
+        const refreshAnnounced = listenForAnnouncement();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await assertAnnounced(refreshAnnounced, ['Refreshing to-dos']);
+
+        const errorAnnounced = listenForAnnouncement();
+        failGen.resolve({success: false});
+        await microtasksFinished();
+
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertTrue(isVisible(module.$.updatedText));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertFalse(module.$.refreshButton.disabled);
+        assertTrue(isVisible(module.$.taskList));
+        await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
+
+        // Error status remains visible and within bounds at 1-column widths
+        // (< 460px) where #updatedText is hidden.
+        for (const width of ['459px', '360px', '312px']) {
+          module.style.width = width;
+          assertTrue(isVisible(module.$.errorStatus));
+          assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+          assertFalse(isVisible(module.$.updatedText));
+          assertTrue(isVisible(module.$.refreshButton));
+          const moduleRect = module.getBoundingClientRect();
+          const errorRect = module.$.errorStatus.getBoundingClientRect();
+          assertTrue(errorRect.width > 0);
+          assertTrue(errorRect.right <= moduleRect.right + 1);
+        }
+        module.style.width = '728px';
+
+        // Remote error via observer also announces error and preserves cached
+        // tasks.
+        const remoteRefreshAnnounced = listenForAnnouncement();
+        await pushMetadata({isGenerating: true});
+        assertFalse(isVisible(module.$.errorStatus));
+        assertFalse(isVisible(module.$.updatedText));
+        await assertAnnounced(remoteRefreshAnnounced, ['Refreshing to-dos']);
+
+        const remoteErrorAnnounced = listenForAnnouncement();
+        await pushMetadata({
+          isGenerating: false,
+          hasError: true,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+        });
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertTrue(isVisible(module.$.taskList));
+        await assertAnnounced(
+            remoteErrorAnnounced, ['Failed to update to-dos']);
+
+        // Successful retry clears error immediately on RPC success and updates
+        // timestamp once observer metadata arrives.
+        handler.setResultFor('generateTasks', Promise.resolve({success: true}));
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
+        await pushMetadata({
+          isGenerating: false,
+          hasError: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+      });
+
+  test(
+      'ignores stale generateTasks reply superseded by remote generation',
+      async () => {
+        const lastGenerationTime = createMojoTime(FIXED_NOW_MS);
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [createTask({id: 'live-1', title: 'Live Task'})],
+          metadata: createMetadata({lastGenerationTime}),
+        }));
+        const module = await createLaunchpadWidget();
+
+        // Cycle 1 completes over observer pipe, Cycle 2 fails remotely before
+        // Cycle 1 RPC reply arrives: UI settles on each observer completion and
+        // stale success must not clear Cycle 2 error.
+        const gen1Resolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', gen1Resolver.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        await pushMetadata({isGenerating: false, lastGenerationTime});
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertFalse(module.$.refreshButton.disabled);
+
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        assertTrue(isVisible(module.$.refreshingStatus));
+        await pushMetadata(
+            {isGenerating: false, hasError: true, lastGenerationTime});
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+
+        gen1Resolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+
+        // User can start a new refresh as soon as observer reports completion,
+        // and the previous cycle's late failure reply does not interfere.
+        const firstRetry = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', firstRetry.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertEquals(2, handler.getCallCount('generateTasks'));
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        await pushMetadata(
+            {isGenerating: false, hasError: false, lastGenerationTime});
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(module.$.refreshButton.disabled);
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        const secondRetry = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', secondRetry.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertEquals(3, handler.getCallCount('generateTasks'));
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        firstRetry.resolve({success: false});
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        secondRetry.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+
+        // A late generateTasks() rejection after observer completion must not
+        // clear a subsequent remote generation or surface a false error.
+        const lateReject = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', lateReject.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        await pushMetadata(
+            {isGenerating: false, hasError: false, lastGenerationTime});
+        assertFalse(isVisible(module.$.refreshingStatus));
+
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        lateReject.reject(new Error('Late Mojo error'));
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.refreshButton));
+        assertFalse(isVisible(module.$.errorStatus));
+
+        await pushMetadata(
+            {isGenerating: false, hasError: false, lastGenerationTime});
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertTrue(isVisible(module.$.refreshButton));
+        assertFalse(isVisible(module.$.errorStatus));
+      });
+
+  test(
+      'keeps refresh active across delayed false metadata and early RPC ' +
+          'success until observer completes',
+      async () => {
+        const lastGenerationTime = createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000);
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [createTask({id: 'cached-1', title: 'Cached Task'})],
+          metadata: createMetadata({lastGenerationTime}),
+        }));
+        const module = await createLaunchpadWidget();
+
+        const genResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', genResolver.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        // Delayed isGenerating: false while generationState_ is 'local-pending'
+        // must not end the pending local refresh.
+        await pushMetadata({isGenerating: false, lastGenerationTime});
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertTrue(module.$.refreshButton.disabled);
+
+        // Early {success: true} while observer-confirmed generation is active
+        // ('local-started') keeps the spinner active until the observer reports
+        // completion.
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        genResolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertTrue(module.$.refreshButton.disabled);
+
+        await pushMetadata({
+          isGenerating: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(module.$.refreshButton.disabled);
+        assertEquals('Updated just now', normalizeText(module.$.updatedText));
+      });
+
+  test(
+      'ignores stale reconnect getTasks metadata after local refresh starts',
+      async () => {
+        const lastGenerationTime = createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000);
+        const cachedTasks: LaunchpadTask[] = [
+          createTask({id: 'cached-1', title: 'Cached Task'}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({lastGenerationTime}),
+        }));
+        const module = await createLaunchpadWidget();
+
+        // Late resolution of a superseded reconnect getTasks() while local
+        // refresh is active must not clobber generation state, timestamp, or
+        // error status.
+        module.remove();
+        const staleResolveGetTasks = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', staleResolveGetTasks.promise);
+        document.body.append(module);
+        await microtasksFinished();
+
+        const firstGenResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', firstGenResolver.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        staleResolveGetTasks.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({
+            isGenerating: false,
+            hasError: true,
+            lastGenerationTime: null,
+          }),
+        });
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
+
+        firstGenResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+
+        // Late rejection of a superseded reconnect getTasks() must not surface
+        // an error because refresh bumped generationStateEpoch_.
+        module.remove();
+        const reconnectGetTasks = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', reconnectGetTasks.promise);
+        document.body.append(module);
+        await microtasksFinished();
+
+        const secondGenResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', secondGenResolver.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        secondGenResolver.resolve({success: true});
+        await microtasksFinished();
+
+        reconnectGetTasks.reject(new Error('Stale reconnect failure'));
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+      });
+
+  test(
+      'hydrates error from getTasks metadata and suppresses error while ' +
+          'loading or retrying',
+      async () => {
+        const lastGenerationTime = createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000);
+        const hydratedErrorAnnounced = listenForAnnouncement();
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [createTask({id: 'cached-1', title: 'Cached Task'})],
+          metadata: createMetadata({hasError: true, lastGenerationTime}),
+        }));
+        const module = await createLaunchpadWidget();
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        await assertAnnounced(
+            hydratedErrorAnnounced, ['Failed to update to-dos']);
+
+        // Retrying hides #errorStatus immediately while generationState_ is
+        // 'local-pending' (before any observer update) and re-announces on
+        // failure.
+        const retryResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', retryResolver.promise);
+        const retryRefreshAnnounced = listenForAnnouncement();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
+        await assertAnnounced(retryRefreshAnnounced, ['Refreshing to-dos']);
+
+        const retryErrorAnnounced = listenForAnnouncement();
+        retryResolver.resolve({success: false});
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.errorStatus));
+        await assertAnnounced(retryErrorAnnounced, ['Failed to update to-dos']);
+
+        // Remote hasError: true stays suppressed while isBodyHidden_() is true
+        // during initial load and surfaces once getTasks() resolves.
+        module.remove();
+        const pendingGetTasks = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', pendingGetTasks.promise);
+        const loadingModule = await createLaunchpadWidget();
+        await pushMetadata({
+          isGenerating: false,
+          hasError: true,
+          lastGenerationTime,
+        });
+        assertFalse(isVisible(loadingModule.$.errorStatus));
+
+        pendingGetTasks.resolve({
+          tasks: [createTask({id: 'cached-1', title: 'Cached Task'})],
+          metadata: createMetadata({hasError: false, lastGenerationTime}),
+        });
+        await microtasksFinished();
+        assertTrue(isVisible(loadingModule.$.errorStatus));
+      });
+
+  test(
+      'surfaces error on generateTasks rejection and ignores replies after ' +
+          'disconnect',
+      async () => {
+        const cachedTasks: LaunchpadTask[] = [
+          createTask({id: 'cached-1', title: 'Cached Task'}),
+        ];
+        const lastGenerationTime = createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000);
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({lastGenerationTime}),
+        }));
+        const module = await createLaunchpadWidget();
+
+        const rejectGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', rejectGen.promise);
+        const refreshAnnounced = listenForAnnouncement();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await assertAnnounced(refreshAnnounced, ['Refreshing to-dos']);
+
+        const errorAnnounced = listenForAnnouncement();
+        rejectGen.reject(new Error('Mojo pipe closed'));
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+        assertFalse(module.$.refreshButton.disabled);
+        assertTrue(isVisible(module.$.taskList));
+        await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
+
+        // Rejecting or resolving {success: false} after
+        // onTasksGenerationStateChanged({isGenerating: true}) transitions back
+        // to idle and surfaces #errorStatus instead of wedging in the spinner
+        // state.
+        const midGenFailures:
+            Array<(resolver: PromiseResolver<{success: boolean}>) => void> = [
+              resolver =>
+                  resolver.reject(new Error('Mojo pipe closed mid-generation')),
+              resolver => resolver.resolve({success: false}),
+            ];
+        for (const failGeneration of midGenFailures) {
+          const midGenResolver = new PromiseResolver<{success: boolean}>();
+          handler.setResultFor('generateTasks', midGenResolver.promise);
+          const midGenRefreshAnnounced = listenForAnnouncement();
+          module.$.refreshButton.click();
+          await microtasksFinished();
+          await assertAnnounced(midGenRefreshAnnounced, ['Refreshing to-dos']);
+          await pushMetadata({isGenerating: true, lastGenerationTime});
+          assertTrue(isVisible(module.$.refreshingStatus));
+          assertFalse(isVisible(module.$.errorStatus));
+
+          const midGenErrorAnnounced = listenForAnnouncement();
+          failGeneration(midGenResolver);
+          await microtasksFinished();
+          assertFalse(isVisible(module.$.refreshingStatus));
+          assertTrue(isVisible(module.$.refreshButton));
+          assertFalse(module.$.refreshButton.disabled);
+          assertTrue(isVisible(module.$.errorStatus));
+          assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+          assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+          assertTrue(isVisible(module.$.taskList));
+          await assertAnnounced(
+              midGenErrorAnnounced, ['Failed to update to-dos']);
+        }
+
+        // Disconnecting during an in-flight generateTasks() clears transient
+        // loading/error state and ignores late rejections.
+        const pendingGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', pendingGen.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        module.remove();
+        await microtasksFinished();
+        assertTrue(module.$.errorStatus.hidden);
+        assertTrue(module.$.refreshingStatus.hidden);
+        assertFalse(module.$.refreshButton.disabled);
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+
+        pendingGen.reject(new Error('Disconnected'));
+        await microtasksFinished();
+        assertTrue(module.$.errorStatus.hidden);
+        assertTrue(module.$.refreshingStatus.hidden);
+        assertFalse(module.$.updatedText.hidden);
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+
+        // Synchronous disconnect inside a 'usage' listener skips the RPC.
+        const usageRemovedModule = await createLaunchpadWidget();
+        handler.resetResolver('generateTasks');
+        usageRemovedModule.addEventListener('usage', () => {
+          usageRemovedModule.remove();
+        }, {once: true});
+        usageRemovedModule.$.refreshButton.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('generateTasks'));
+        assertTrue(usageRemovedModule.$.refreshingStatus.hidden);
+
+        // Reconnecting invalidates prior generateEpoch_ even while connected.
+        const staleGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', staleGen.promise);
+        document.body.append(module);
+        await microtasksFinished();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        module.remove();
+        document.body.append(module);
+        await microtasksFinished();
+
+        staleGen.reject(new Error('Stale epoch failure'));
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.errorStatus));
+        assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
+
+        // Disconnecting during a started generation with focused #refreshButton
+        // resets generationState_ and restoreRefreshFocus_ so reconnect does
+        // not stay stuck refreshing or steal focus.
+        const activeGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', activeGen.promise);
+        module.$.refreshButton.focus();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await pushMetadata({isGenerating: true, lastGenerationTime});
+        assertTrue(isVisible(module.$.refreshingStatus));
+
+        module.remove();
+        await microtasksFinished();
+        assertTrue(module.$.refreshingStatus.hidden);
+        assertFalse(module.$.refreshButton.disabled);
+
+        const reconnectTasks = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', reconnectTasks.promise);
+        document.body.append(module);
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(module.$.refreshButton.disabled);
+
+        reconnectTasks.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({lastGenerationTime}),
+        });
+        await microtasksFinished();
+        assertFalse(module.shadowRoot.activeElement === module.$.refreshButton);
+      });
+
+  test(
+      'restores focus to refreshButton after refresh unless focus moved',
+      async () => {
+        const cachedTasks: LaunchpadTask[] = [
+          createTask({id: 'cached-1', title: 'Cached Task'}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: cachedTasks,
+          metadata: createMetadata({
+            lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+          }),
+        }));
+        const module = await createLaunchpadWidget();
+
+        // When keyboard activation drops focus to document.body while
+        // #refreshButton is hidden/disabled, focus returns on completion.
+        const firstGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', firstGen.promise);
+        module.$.refreshButton.focus();
+        assertEquals(module.$.refreshButton, module.shadowRoot.activeElement);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(module.$.refreshButton.disabled);
+        assertFalse(isVisible(module.$.refreshButton));
+
+        firstGen.resolve({success: true});
+        await microtasksFinished();
+        assertEquals(module.$.refreshButton, module.shadowRoot.activeElement);
+
+        // If the user moves focus elsewhere during refresh, do not steal it.
+        const secondGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', secondGen.promise);
+        module.$.refreshButton.focus();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+
+        const item = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+        item.$.ctaButton.focus();
+        assertEquals(item.$.ctaButton, item.shadowRoot.activeElement);
+
+        secondGen.resolve({success: true});
+        await microtasksFinished();
+        assertEquals(item.$.ctaButton, item.shadowRoot.activeElement);
+        assertFalse(module.shadowRoot.activeElement === module.$.refreshButton);
+
+        // Observer-driven completion restores focus before the RPC reply
+        // resolves, and the late reply does not steal focus if moved later.
+        const observerGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', observerGen.promise);
+        module.$.refreshButton.focus();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        await pushMetadata({isGenerating: true});
+        await pushMetadata({
+          isGenerating: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS),
+        });
+        assertEquals(module.$.refreshButton, module.shadowRoot.activeElement);
+        item.$.ctaButton.focus();
+        observerGen.resolve({success: true});
+        await microtasksFinished();
+        assertEquals(item.$.ctaButton, item.shadowRoot.activeElement);
+
+        // Error outcomes ({success: false} and rejection) also restore focus.
+        const failedGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', failedGen.promise);
+        module.$.refreshButton.focus();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        failedGen.resolve({success: false});
+        await microtasksFinished();
+        assertEquals(module.$.refreshButton, module.shadowRoot.activeElement);
+
+        const rejectedGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', rejectedGen.promise);
+        module.$.refreshButton.focus();
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        rejectedGen.reject(new Error('Mojo failure'));
+        await microtasksFinished();
+        assertEquals(module.$.refreshButton, module.shadowRoot.activeElement);
+
+        // Activating refresh when #refreshButton did not have focus must not
+        // pull focus to #refreshButton on completion.
+        module.$.refreshButton.blur();
+        assertEquals(document.body, document.activeElement);
+        const unfocusedGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', unfocusedGen.promise);
+        module.$.refreshButton.click();
+        await microtasksFinished();
+        unfocusedGen.resolve({success: true});
+        await microtasksFinished();
+        assertEquals(null, module.shadowRoot.activeElement);
+      });
+
+  test(
+      'initial-generation refresh failure shows error, announces, and ' +
+          'restores focus',
+      async () => {
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [],
+          metadata: createMetadata(),
+        }));
+        const emptyModule = await createLaunchpadWidget();
+        const emptyFailGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', emptyFailGen.promise);
+        const emptyGeneratingAnnounced = listenForAnnouncement();
+        emptyModule.$.refreshButton.focus();
+        emptyModule.$.refreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(emptyModule.$.generatingCard));
+        assertFalse(isVisible(emptyModule.$.headerActions));
+        assertFalse(isVisible(emptyModule.$.errorStatus));
+        await assertAnnounced(
+            emptyGeneratingAnnounced, ['Generating your to-dos…']);
+
+        const emptyErrorAnnounced = listenForAnnouncement();
+        emptyFailGen.resolve({success: false});
+        await microtasksFinished();
+        assertFalse(isVisible(emptyModule.$.generatingCard));
+        assertTrue(isVisible(emptyModule.$.headerActions));
+        assertTrue(isVisible(emptyModule.$.emptyStateCard));
+        assertTrue(isVisible(emptyModule.$.errorStatus));
+        assertEquals(
+            'Failed to update', normalizeText(emptyModule.$.errorStatus));
+        assertFalse(emptyModule.$.refreshButton.disabled);
+        assertEquals(
+            emptyModule.$.refreshButton, emptyModule.shadowRoot.activeElement);
+        await assertAnnounced(emptyErrorAnnounced, ['Failed to update to-dos']);
       });
 
   test('renders structured action labels and autobrowse gating', async () => {

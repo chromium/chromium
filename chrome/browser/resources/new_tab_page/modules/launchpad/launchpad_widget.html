@@ -11,7 +11,6 @@
       alt="">
   <!-- TODO(b/585642638): Localize header refresh strings once UX copy is
        finalized. -->
-  <!-- TODO(b/585642152): Wire refresh button click to Launchpad Mojom. -->
   <div id="headerActions" slot="title-actions"
       ?hidden="${this.isBodyHidden_()}">
     <div id="refreshingStatus" ?hidden="${!this.isRefreshing_}">
@@ -24,10 +23,14 @@
     </span>
     <cr-icon-button id="refreshButton" class="icon-refresh no-overlap"
         title="Refresh to-dos" aria-label="Refresh to-dos"
-        ?hidden="${this.isRefreshing_}">
+        ?disabled="${this.isRefreshing_ || this.isRunningInitialGeneration_}"
+        ?hidden="${this.isRefreshing_}"
+        @click="${this.onRefreshButtonClick_}">
     </cr-icon-button>
   </div>
 </ntp-module-header>
+<!-- TODO(b/585642638): Localize error status once UX copy is finalized. -->
+<p id="errorStatus" ?hidden="${!this.hasError_}">Failed to update</p>
 <!-- TODO(b/585642638): Localize greeting, generating, and empty state strings
      once UX copy is finalized, and clean up the unused
      modulesLaunchpadZeroStateGreeting /

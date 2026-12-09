@@ -88,6 +88,7 @@ export interface LaunchpadWidgetElement {
     emptyStateCard: HTMLElement,
     emptyStateDescription: HTMLElement,
     emptyStateTitle: HTMLElement,
+    errorStatus: HTMLElement,
     generatingCard: HTMLElement,
     generatingDescription: HTMLElement,
     generatingTitle: HTMLElement,
@@ -124,6 +125,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
 
   static override get properties() {
     return {
+      hasError_: {type: Boolean},
       isAwaitingInitialLoad_: {type: Boolean},
       isRefreshing_: {type: Boolean},
       isRunningInitialGeneration_: {type: Boolean},
@@ -133,6 +135,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     };
   }
 
+  protected accessor hasError_: boolean = false;
   private accessor isAwaitingInitialLoad_: boolean = false;
   // In-place refresh shows a compact header spinner while keeping the current
   // greeting and task list or empty state visible.
@@ -158,17 +161,29 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // Guards against stale `getTasks()` task lists when a newer `onTasksChanged`
   // notification or reconnect supersedes it.
   private loadEpoch_: number = 0;
+  // Guards against stale `generateTasks()` replies across observer completion,
+  // newer clicks, and disconnect/reconnect.
+  private generateEpoch_: number = 0;
   // Guards against stale `getTasks()` generation metadata when an observer
-  // event arrives before `getTasks()` resolves.
+  // event or local `generateTasks()` starts before `getTasks()` resolves.
   private generationStateEpoch_: number = 0;
-  // Tracks an active generation cycle and latches its presentation mode
-  // ('initial' shimmer vs. 'refresh' spinner) once initial task loading
-  // completes so receiving `onTasksChanged` shortly before
-  // `onTasksGenerationStateChanged(false)` does not flash modes or emit a
-  // duplicate announcement. Stays 'pending' if `onTasksGenerationStateChanged`
-  // arrives before `getTasks()` resolves so cached tasks are not prematurely
-  // hidden behind `#generatingCard`.
-  private activeGenerationMode_: 'none'|'pending'|'initial'|'refresh' = 'none';
+  // Tracks whether task generation is idle, awaiting the observer start of a
+  // local `generateTasks()` RPC (`'local-pending'`), running a local cycle
+  // confirmed by the observer (`'local-started'`), or running a remote cycle
+  // (`'remote'`).
+  private generationState_: 'idle'|'local-pending'|'local-started'|'remote' =
+      'idle';
+  // Underlying generation/update error state before visibility suppression.
+  private hasGenerationError_: boolean = false;
+  // Latches the presentation mode ('initial' shimmer vs. 'refresh' spinner)
+  // once initial task loading completes so receiving `onTasksChanged` shortly
+  // before `onTasksGenerationStateChanged(false)` does not flash modes or emit
+  // a duplicate announcement.
+  private activeGenerationMode_: 'none'|'initial'|'refresh' = 'none';
+  // Tracks whether `#refreshButton` had focus when activated so focus can be
+  // restored after the button is re-enabled/shown, unless the user focused
+  // another element while generation was in progress.
+  private restoreRefreshFocus_: boolean = false;
 
   // Subscribes to live task and generation state push updates, resumes the
   // relative-timestamp timer if needed, and triggers the initial `getTasks()`
@@ -199,10 +214,13 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.loadEpoch_++;
+    this.generateEpoch_++;
     this.generationStateEpoch_++;
     this.finishInitialLoad_();
     this.clearRelativeTimeTimer_();
-    this.activeGenerationMode_ = 'none';
+    this.generationState_ = 'idle';
+    this.hasGenerationError_ = false;
+    this.restoreRefreshFocus_ = false;
     this.syncGenerationState_();
     if (this.listenerIds_.length > 0) {
       const {callbackRouter} = launchpadProxyFactory.getInstance();
@@ -211,8 +229,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     }
   }
 
-  // Announces initial-generation and in-place refresh transitions to screen
-  // readers when the corresponding loading state flips to true.
+  // Announces initial-generation, in-place refresh, and error transitions to
+  // screen readers, and restores keyboard focus to `#refreshButton` once a
+  // user-initiated refresh finishes if focus was dropped to `document.body`.
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
     if (!this.isConnected) {
@@ -229,6 +248,16 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
         changedPrivateProperties.has('isRefreshing_') && this.isRefreshing_ &&
         !this.isRunningInitialGeneration_) {
       getAnnouncerInstance().announce('Refreshing to-dos');
+    } else if (changedPrivateProperties.has('hasError_') && this.hasError_) {
+      getAnnouncerInstance().announce('Failed to update to-dos');
+    }
+
+    if (this.restoreRefreshFocus_ && !this.isGenerating_() &&
+        !this.isBodyHidden_()) {
+      this.restoreRefreshFocus_ = false;
+      if (!document.activeElement || document.activeElement === document.body) {
+        this.$.refreshButton.focus({preventScroll: true});
+      }
     }
   }
 
@@ -266,6 +295,45 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     });
   }
 
+  // Fires `usage` and triggers a manual task refresh, ignoring clicks while a
+  // generation cycle is already in progress and tracking `generateEpoch_` /
+  // `generationState_` so late RPC replies do not overwrite observer-completed
+  // or newer remote generation cycles.
+  protected async onRefreshButtonClick_() {
+    if (!this.isConnected || this.isGenerating_()) {
+      return;
+    }
+    this.restoreRefreshFocus_ =
+        this.shadowRoot.activeElement === this.$.refreshButton;
+    const generateEpoch = ++this.generateEpoch_;
+    this.finishInitialLoad_();
+    this.generationState_ = 'local-pending';
+    this.generationStateEpoch_++;
+    this.syncGenerationState_();
+    this.fire('usage');
+    if (!this.isConnected || generateEpoch !== this.generateEpoch_) {
+      return;
+    }
+    let hasError = false;
+    try {
+      const {success} =
+          await launchpadProxyFactory.getInstance().handler.generateTasks();
+      hasError = !success;
+    } catch {
+      hasError = true;
+    }
+    if (!this.isConnected || generateEpoch !== this.generateEpoch_) {
+      return;
+    }
+    this.finishGenerateTasks_(hasError);
+  }
+
+  // Returns whether either a remote generation or local `generateTasks()`
+  // request is currently active.
+  private isGenerating_(): boolean {
+    return this.generationState_ !== 'idle';
+  }
+
   // Cancels any pending initial-load shimmer delay timer.
   private clearInitialLoadTimer_() {
     if (this.initialLoadTimerId_ !== null) {
@@ -290,8 +358,8 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     }
   }
 
-  // Recomputes `lastUpdatedText_` from `lastGenerationTime_` and current
-  // wall-clock time, clearing it when no server timestamp is available.
+  // Recomputes `lastUpdatedText_` relative to current wall-clock time, or
+  // clears it when no server generation timestamp is available.
   private updateLastUpdatedText_() {
     this.lastUpdatedText_ = this.lastGenerationTime_ ?
         formatRelativeTime(
@@ -326,19 +394,25 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.visibleTasks_ = activeTasks.slice(0, MAX_VISIBLE_TASKS);
   }
 
-  // Applies browser generation metadata, updating `lastUpdatedText_`, managing
-  // the 60s timestamp timer, and marking the generation cycle as active
-  // ('pending') until `syncGenerationState_()` latches its presentation mode.
+  // Applies browser generation metadata, advancing `generationState_`, managing
+  // the 60s timestamp timer, and syncing loading and error presentation state.
   private applyMetadata_(metadata: TasksGenerationMetadata) {
+    this.hasGenerationError_ = metadata.hasError;
+    if (metadata.isGenerating) {
+      this.generationState_ = this.generationState_ === 'local-pending' ||
+              this.generationState_ === 'local-started' ?
+          'local-started' :
+          'remote';
+    } else if (this.generationState_ === 'local-started') {
+      this.generationState_ = 'idle';
+      this.generateEpoch_++;
+    } else if (this.generationState_ === 'remote') {
+      this.generationState_ = 'idle';
+    }
     const nextTime = convertMojoTimeToDate(metadata.lastGenerationTime);
     const timeChanged =
         nextTime?.getTime() !== this.lastGenerationTime_?.getTime();
     this.lastGenerationTime_ = nextTime;
-    if (!metadata.isGenerating) {
-      this.activeGenerationMode_ = 'none';
-    } else if (this.activeGenerationMode_ === 'none') {
-      this.activeGenerationMode_ = 'pending';
-    }
     this.updateLastUpdatedText_();
     if (!nextTime) {
       this.clearRelativeTimeTimer_();
@@ -349,12 +423,15 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   }
 
   // Latches `activeGenerationMode_` ('initial' vs. 'refresh') once initial
-  // task loading completes, then derives `isRunningInitialGeneration_` and
-  // `isRefreshing_` while suppressing `isRefreshing_` until `#headerActions`
-  // is shown.
+  // task loading completes, then derives `isRunningInitialGeneration_`,
+  // `isRefreshing_`, and `hasError_` while suppressing `isRefreshing_` until
+  // `#headerActions` is shown.
   private syncGenerationState_() {
-    if (this.activeGenerationMode_ === 'pending' &&
-        !this.isAwaitingInitialLoad_) {
+    const isGenerating = this.isGenerating_();
+    if (!isGenerating) {
+      this.activeGenerationMode_ = 'none';
+    } else if (
+        this.activeGenerationMode_ === 'none' && !this.isAwaitingInitialLoad_) {
       this.activeGenerationMode_ =
           this.totalActiveTaskCount_ === 0 && !this.lastGenerationTime_ ?
           'initial' :
@@ -366,6 +443,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.isRefreshing_ = !this.isAwaitingInitialLoad_ &&
         !this.isRunningInitialGeneration_ &&
         this.activeGenerationMode_ === 'refresh';
+    this.hasError_ = this.isBodyHidden_() || this.isRefreshing_ ?
+        false :
+        this.hasGenerationError_;
   }
 
   // Fetches cached tasks and generation metadata from `LaunchpadPageHandler`.
@@ -414,13 +494,33 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
            generationStateEpoch !== this.generationStateEpoch_)) {
         return;
       }
-      // TODO(b/585642152): Surface fetch failures via an error banner or toast
-      // once UX specifies the error handling.
       if (loadEpoch === this.loadEpoch_) {
         this.finishInitialLoad_();
       }
+      if (generationStateEpoch === this.generationStateEpoch_) {
+        this.hasGenerationError_ = true;
+      }
       this.syncGenerationState_();
     }
+  }
+
+  // Applies the local `generateTasks()` outcome. On failure (false result or
+  // RPC rejection) before observer completion, transitions back to `'idle'`
+  // with `hasGenerationError_ = true` so the widget does not wedge in the
+  // loading state; on an early `{success: true}` while observer-confirmed
+  // generation is still running (`'local-started'`), hands off to `'remote'`
+  // until the observer reports completion.
+  private finishGenerateTasks_(hasError: boolean) {
+    if (hasError) {
+      this.hasGenerationError_ = true;
+      this.generationState_ = 'idle';
+    } else if (this.generationState_ === 'local-started') {
+      this.generationState_ = 'remote';
+    } else {
+      this.hasGenerationError_ = false;
+      this.generationState_ = 'idle';
+    }
+    this.syncGenerationState_();
   }
 }
 
