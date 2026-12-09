@@ -76,6 +76,10 @@ BASE_DECLARE_FEATURE(kEnableNotifyZeroStateRenderedCapability);
 // requests initiated from within an embedded Co-Browse <webview>.
 BASE_DECLARE_FEATURE(kContextualTasksSendFullVersionListEnabled);
 
+// If enabled, strips the interceptor-injected Authorization header when a
+// request redirects to an ineligible URL or a cross-origin subresource.
+BASE_DECLARE_FEATURE(kContextualTasksStripAuthHeaderOnRedirect);
+
 // When contextual tasks is disabled and this flag is enabled, intecept the
 // contextual tasks URL and redirect to aim URL.
 BASE_DECLARE_FEATURE(kContextualTasksUrlRedirectToAimUrl);

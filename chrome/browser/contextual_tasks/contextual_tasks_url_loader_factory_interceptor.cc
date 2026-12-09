@@ -4,6 +4,13 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_url_loader_factory_interceptor.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -25,17 +32,19 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "net/base/backoff_entry.h"
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_request_headers.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
 #include "services/network/public/cpp/header_util.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/initiator_lock_compatibility.h"
 #include "services/network/public/cpp/originating_process_id.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -48,6 +57,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
@@ -68,11 +78,14 @@ const char* const kAuthTokenDenyList[] = {
     "lh3.google.com",
 };
 
-const char kAuthorizationHeader[] = "Authorization";
 const char kBearerPrefix[] = "Bearer ";
 const char kOneGoogleIdentifier[] = "onegoogle";
 
 bool ShouldAddAuthHeader(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
+    return false;
+  }
+
   // Don't add the Authorization header to OGB URLs, since they don't support
   // OAuth. Attaching an OAuth token can result in 403 errors.
   if (url.spec().contains(kOneGoogleIdentifier)) {
@@ -117,27 +130,42 @@ bool IsPreflightError(network::mojom::CorsError error) {
   }
 }
 
-// A URLLoader that intercepts the response and retries the request without
-// the Authorization header if the preflight request fails. This is necessary
-// because adding the Authorization header transforms the request from a simple
-// request to a preflighted request, which some servers aren't expecting. If the
-// preflight request fails, it's likely because the server isn't expecting it,
-// so retrying without the Authorization header should succeed.
-class ContextualTasksURLLoader : public network::mojom::URLLoader,
-                                 public network::mojom::URLLoaderClient {
+// A self-deleting URLLoader that manages an interceptor-injected Authorization
+// header across CORS preflight failures and redirects. It retries the initial
+// request without the Authorization header if preflight fails (since adding
+// Authorization converts a simple request into a preflighted request), and
+// removes the injected Authorization header on redirects to ineligible URLs or
+// cross-origin subresource destinations.
+class ContextualTasksURLLoader final : public network::mojom::URLLoader,
+                                       public network::mojom::URLLoaderClient,
+                                       public base::SelfDeleting {
  public:
   ContextualTasksURLLoader(
+      mojo::PendingReceiver<network::mojom::URLLoader> loader_receiver,
       int32_t request_id,
       uint32_t options,
-      const network::ResourceRequest& request,
+      network::ResourceRequest request,
       mojo::PendingRemote<network::mojom::URLLoaderClient> client,
       const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
-      mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory)
-      : client_(std::move(client)),
+      mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory,
+      bool is_navigation,
+      base::SelfDeletingPassKey pass_key)
+      : base::SelfDeleting(pass_key),
+        receiver_(this, std::move(loader_receiver)),
+        client_(std::move(client)),
         request_id_(request_id),
         options_(options),
-        request_(request),
-        traffic_annotation_(traffic_annotation) {
+        request_(std::move(request)),
+        traffic_annotation_(traffic_annotation),
+        is_navigation_(is_navigation),
+        current_url_(request_.url) {
+    // Destroy `this` if either downstream pipe disconnects (e.g., caller
+    // cancelled the request or exited). base::Unretained(this) is safe because
+    // `this` owns `receiver_` and `client_`.
+    receiver_.set_disconnect_handler(base::BindOnce(
+        &ContextualTasksURLLoader::OnDisconnect, base::Unretained(this)));
+    client_.set_disconnect_handler(base::BindOnce(
+        &ContextualTasksURLLoader::OnDisconnect, base::Unretained(this)));
     target_factory_.Bind(std::move(target_factory));
     StartRequest();
   }
@@ -145,12 +173,22 @@ class ContextualTasksURLLoader : public network::mojom::URLLoader,
   ContextualTasksURLLoader(const ContextualTasksURLLoader&) = delete;
   ContextualTasksURLLoader& operator=(const ContextualTasksURLLoader&) = delete;
 
-  ~ContextualTasksURLLoader() override = default;
-
   // network::mojom::URLLoader:
   void FollowRedirect(
       network::HttpRequestHeadersUpdateParams headers_update_params,
       const std::optional<GURL>& new_url) override {
+    if (std::optional<std::string_view> error =
+            ValidateFollowRedirect(new_url)) {
+      RejectFollowRedirect(*error);
+      return;
+    }
+
+    const GURL redirect_url = std::move(*deferred_redirect_url_);
+    deferred_redirect_url_.reset();
+
+    UpdateAuthHeaderForRedirect(redirect_url, new_url, headers_update_params);
+
+    current_url_ = new_url.value_or(redirect_url);
     if (target_loader_) {
       target_loader_->FollowRedirect(std::move(headers_update_params), new_url);
     }
@@ -172,12 +210,16 @@ class ContextualTasksURLLoader : public network::mojom::URLLoader,
       network::mojom::URLResponseHeadPtr head,
       mojo::ScopedDataPipeConsumerHandle body,
       std::optional<mojo_base::BigBuffer> cached_metadata) override {
+    ClearRetryState();
+    deferred_redirect_url_.reset();
     client_->OnReceiveResponse(std::move(head), std::move(body),
                                std::move(cached_metadata));
   }
 
   void OnReceiveRedirect(const net::RedirectInfo& redirect_info,
                          network::mojom::URLResponseHeadPtr head) override {
+    ClearRetryState();
+    deferred_redirect_url_ = redirect_info.new_url;
     client_->OnReceiveRedirect(redirect_info, std::move(head));
   }
 
@@ -196,43 +238,139 @@ class ContextualTasksURLLoader : public network::mojom::URLLoader,
     if (should_retry_ && status.cors_error_status &&
         IsPreflightError(status.cors_error_status->cors_error)) {
       should_retry_ = false;
+      has_injected_auth_header_ = false;
+      deferred_redirect_url_.reset();
       // Retry without auth header.
-      request_.headers.RemoveHeader(kAuthorizationHeader);
+      request_.headers.RemoveHeader(net::HttpRequestHeaders::kAuthorization);
 
       // Reset target loader and client receiver.
       target_loader_.reset();
       client_receiver_.reset();
 
       StartRequest();
+      // No further retries are possible after the single preflight retry.
+      target_factory_.reset();
+      request_ = network::ResourceRequest();
       return;
     }
+    deferred_redirect_url_.reset();
+    target_loader_.reset();
+    client_receiver_.reset();
+    target_factory_.reset();
     client_->OnComplete(status);
+    delete this;
   }
 
  private:
+  ~ContextualTasksURLLoader() override = default;
+
   void StartRequest() {
     mojo::PendingRemote<network::mojom::URLLoaderClient> client_remote;
     client_receiver_.Bind(client_remote.InitWithNewPipeAndPassReceiver());
+    // Destroy `this` if the upstream loader disconnects without completing
+    // (e.g., network service crash) so the downstream client observes closure.
+    // base::Unretained(this) is safe because `this` owns `client_receiver_`.
+    client_receiver_.set_disconnect_handler(base::BindOnce(
+        &ContextualTasksURLLoader::OnDisconnect, base::Unretained(this)));
 
     target_factory_->CreateLoaderAndStart(
         target_loader_.BindNewPipeAndPassReceiver(), request_id_, options_,
         request_, std::move(client_remote), traffic_annotation_);
   }
 
+  void ClearRetryState() {
+    if (!should_retry_) {
+      return;
+    }
+    should_retry_ = false;
+    target_factory_.reset();
+    request_ = network::ResourceRequest();
+  }
+
+  std::optional<std::string_view> ValidateFollowRedirect(
+      const std::optional<GURL>& new_url) const {
+    if (!deferred_redirect_url_.has_value()) {
+      return "ContextualTasksURLLoader: Unexpected FollowRedirect";
+    }
+    if (!new_url.has_value()) {
+      return std::nullopt;
+    }
+    if (!new_url->is_valid() ||
+        new_url->scheme() != deferred_redirect_url_->scheme() ||
+        !url::IsSameOriginWith(*new_url, *deferred_redirect_url_)) {
+      return "ContextualTasksURLLoader: Unexpected new_url in FollowRedirect";
+    }
+    if (new_url->has_username() || new_url->has_password()) {
+      return "ContextualTasksURLLoader: new_url with credentials in "
+             "FollowRedirect";
+    }
+    return std::nullopt;
+  }
+
+  void UpdateAuthHeaderForRedirect(
+      const GURL& redirect_url,
+      const std::optional<GURL>& new_url,
+      network::HttpRequestHeadersUpdateParams& headers_update_params) {
+    if (!has_injected_auth_header_) {
+      return;
+    }
+    if (network::ContainsHeaderName(headers_update_params.removed_headers,
+                                    net::HttpRequestHeaders::kAuthorization)) {
+      has_injected_auth_header_ = false;
+      return;
+    }
+    const bool is_cross_origin_subresource =
+        !is_navigation_ && !url::IsSameOriginWith(current_url_, redirect_url);
+    const bool should_strip_auth =
+        is_cross_origin_subresource || !ShouldAddAuthHeader(redirect_url) ||
+        (new_url.has_value() && !ShouldAddAuthHeader(*new_url));
+    if (should_strip_auth && base::FeatureList::IsEnabled(
+                                 kContextualTasksStripAuthHeaderOnRedirect)) {
+      headers_update_params.removed_headers.push_back(
+          net::HttpRequestHeaders::kAuthorization);
+      has_injected_auth_header_ = false;
+    } else if (headers_update_params.modified_headers.HasHeader(
+                   net::HttpRequestHeaders::kAuthorization)) {
+      // Only `modified_headers` overwrites `request_.headers["Authorization"]`;
+      // `modified_cors_exempt_headers` merges into `cors_exempt_headers` only.
+      has_injected_auth_header_ = false;
+    }
+  }
+
+  void OnDisconnect() { delete this; }
+
+  void RejectFollowRedirect(std::string_view reason) {
+    deferred_redirect_url_.reset();
+    target_loader_.reset();
+    client_receiver_.reset();
+    target_factory_.reset();
+    client_->OnComplete(
+        network::URLLoaderCompletionStatus(net::ERR_INVALID_ARGUMENT));
+    if (!is_navigation_) {
+      receiver_.ReportBadMessage(reason);
+    }
+    delete this;
+  }
+
+  mojo::Receiver<network::mojom::URLLoader> receiver_;
   mojo::Remote<network::mojom::URLLoaderClient> client_;
   int32_t request_id_;
   uint32_t options_;
   network::ResourceRequest request_;
   net::MutableNetworkTrafficAnnotationTag traffic_annotation_;
   mojo::Remote<network::mojom::URLLoaderFactory> target_factory_;
+  const bool is_navigation_;
+  GURL current_url_;
 
   mojo::Receiver<network::mojom::URLLoaderClient> client_receiver_{this};
   mojo::Remote<network::mojom::URLLoader> target_loader_;
 
+  std::optional<GURL> deferred_redirect_url_;
+  bool has_injected_auth_header_ = true;
   bool should_retry_ = true;
 };
 
-class ContextualTasksProxyingURLLoaderFactory
+class ContextualTasksProxyingURLLoaderFactory final
     : public network::SelfDeletingURLLoaderFactory {
  public:
   ContextualTasksProxyingURLLoaderFactory(
@@ -525,14 +663,25 @@ class ContextualTasksProxyingURLLoaderFactory
     OMNIBOX_LOG("nav_trace") << "ContextualTasks navigation trace: ProxyingURLLoaderFactory "
                "OnAccessTokenReceived with token empty="
             << (token.empty() ? "true" : "false");
+    bool added_auth_header = false;
     if (!token.empty()) {
-      std::optional<std::string> existing_auth =
-          request.headers.GetHeader(kAuthorizationHeader);
       // Do not override the auth header if it already exists to avoid breaking
       // features that rely on adding their own auth header.
-      if (!existing_auth.has_value()) {
-        request.headers.SetHeader(kAuthorizationHeader, kBearerPrefix + token);
+      if (!request.headers.HasHeader(net::HttpRequestHeaders::kAuthorization)) {
+        request.headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                                  kBearerPrefix + token);
+        added_auth_header = true;
       }
+    }
+
+    // Only wrap the loader when this interceptor added the Authorization
+    // header, preserving caller-supplied Authorization headers across preflight
+    // retries and redirects.
+    if (!added_auth_header) {
+      target_factory_->CreateLoaderAndStart(std::move(loader), request_id,
+                                            options, request, std::move(client),
+                                            traffic_annotation);
+      return;
     }
 
     // Clone the target factory to pass to the custom URLLoader.
@@ -540,14 +689,13 @@ class ContextualTasksProxyingURLLoaderFactory
     target_factory_->Clone(
         target_factory_clone.InitWithNewPipeAndPassReceiver());
 
-    // Create and start a new custom URLLoader which will handle the request.
-    // Mainly, the loader will retry the request without the Authorization
-    // header if the preflight request fails.
-    mojo::MakeSelfOwnedReceiver(
-        std::make_unique<ContextualTasksURLLoader>(
-            request_id, options, request, std::move(client), traffic_annotation,
-            std::move(target_factory_clone)),
-        std::move(loader));
+    // Create and start a new custom URLLoader which retries on preflight
+    // failure and removes the injected Authorization header on ineligible
+    // redirects.
+    base::MakeSelfDeleting<ContextualTasksURLLoader>(
+        std::move(loader), request_id, options, std::move(request),
+        std::move(client), traffic_annotation, std::move(target_factory_clone),
+        is_navigation_);
   }
 
   std::string ch_ua_full_version_list_;
