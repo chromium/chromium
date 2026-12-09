@@ -142,4 +142,7 @@ bool IsSustainedPageModeEnabled() {
 BASE_FEATURE(kOptimizeWKBackForwardListAccess,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kDeferSSLStatusUpdateOnSecurityFeaturesChange,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace web::features

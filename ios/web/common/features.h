@@ -172,6 +172,10 @@ bool IsSustainedPageModeEnabled();
 // TODO(crbug.com/592225692): Remove this flag once the experiment is complete.
 BASE_DECLARE_FEATURE(kOptimizeWKBackForwardListAccess);
 
+// Defers SSL status updates when WKWebView security features change until the
+// next run loop iteration.
+BASE_DECLARE_FEATURE(kDeferSSLStatusUpdateOnSecurityFeaturesChange);
+
 }  // namespace web::features
 
 #endif  // IOS_WEB_COMMON_FEATURES_H_
