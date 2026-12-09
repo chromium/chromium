@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_REMOVE_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -39,6 +40,7 @@ import java.util.List;
                 new PropertyModel.Builder(AutofillAiAttributionVerificationSheetProperties.ALL_KEYS)
                         .with(DISMISS_HANDLER, this::onDismissed)
                         .with(ON_CONFIRM_CLICKED, () -> handleAction(mDelegate::onConfirmed))
+                        .with(ON_REMOVE_CLICKED, () -> handleAction(mDelegate::onRemoved))
                         .build();
     }
 

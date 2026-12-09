@@ -10,12 +10,14 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_REMOVE_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -55,6 +57,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
 
     @Mock private Runnable mDismissHandler;
     @Mock private Runnable mOnConfirmClicked;
+    @Mock private Runnable mOnRemoveClicked;
 
     private TestActivity mActivity;
     private PropertyModel mModel;
@@ -67,6 +70,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
                 new PropertyModel.Builder(AutofillAiAttributionVerificationSheetProperties.ALL_KEYS)
                         .with(DISMISS_HANDLER, mDismissHandler)
                         .with(ON_CONFIRM_CLICKED, mOnConfirmClicked)
+                        .with(ON_REMOVE_CLICKED, mOnRemoveClicked)
                         .build();
         mView = new AutofillAiAttributionVerificationSheetView(mActivity);
         PropertyModelChangeProcessor.create(
@@ -241,6 +245,24 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         confirmButton.performClick();
 
         verify(mOnConfirmClicked, times(1)).run();
+        verify(mOnRemoveClicked, never()).run();
+    }
+
+    @Test
+    public void testRemoveButton_displaysLabelAndInvokesCallback() {
+        ButtonCompat removeButton =
+                mView.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_remove_button);
+        assertEquals(View.VISIBLE, removeButton.getVisibility());
+        assertEquals(
+                mActivity.getString(R.string.autofill_ai_attribution_verification_sheet_remove),
+                removeButton.getText().toString());
+
+        removeButton.performClick();
+
+        verify(mOnRemoveClicked, times(1)).run();
+        verify(mOnConfirmClicked, never()).run();
     }
 
     @Test

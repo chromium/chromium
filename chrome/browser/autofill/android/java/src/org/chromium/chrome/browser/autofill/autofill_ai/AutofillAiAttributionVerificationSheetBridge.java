@@ -77,6 +77,15 @@ public class AutofillAiAttributionVerificationSheetBridge
     }
 
     @Override
+    public void onRemoved() {
+        destroyCoordinator();
+        if (mNativeBridge == null) {
+            return;
+        }
+        AutofillAiAttributionVerificationSheetBridgeJni.get().onRemoved(mNativeBridge);
+    }
+
+    @Override
     public void onDismissed() {
         destroyCoordinator();
         if (mNativeBridge == null) {
@@ -108,6 +117,8 @@ public class AutofillAiAttributionVerificationSheetBridge
     @NativeMethods
     interface Natives {
         void onConfirmed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
+
+        void onRemoved(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
 
         void onDismissed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
     }

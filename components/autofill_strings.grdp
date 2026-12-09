@@ -1895,6 +1895,9 @@ You can remove this suggestion from Chrome. Your original source won't be delete
     <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_CONFIRM" desc="Primary button label in the Autofill AI attribution verification bottom sheet on Android confirming that the autofilled information is accurate." formatter_data="android_java" translateable="false">
       Confirm
     </message>
+    <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_REMOVE" desc="Secondary button label in the Autofill AI attribution verification bottom sheet on Android that undoes the fill and removes the suggestion from Chrome." formatter_data="android_java" translateable="false">
+      Remove
+    </message>
     <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_FULL_HEIGHT" desc="Accessibility announcement read by TalkBack when the Autofill AI attribution verification bottom sheet opens at full height." formatter_data="android_java" is_accessibility_with_no_ui="true" translateable="false">
       Sheet to verify autofilled info opened at full height
     </message>

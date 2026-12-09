@@ -61,7 +61,17 @@ found in the LICENSE file.
             android:layout_marginTop=
                 "@dimen/autofill_bottom_sheet_confirm_button_top_margin"
             android:text=
-                "@string/autofill_ai_attribution_verification_sheet_confirm"
-            android:textAlignment="center" />
+                "@string/autofill_ai_attribution_verification_sheet_confirm" />
+
+        <org.chromium.ui.widget.ButtonCompat
+            android:id=
+                "@+id/autofill_ai_attribution_verification_sheet_remove_button"
+            style="@style/TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop=
+                "@dimen/autofill_bottom_sheet_spacing_extra_small"
+            android:text=
+                "@string/autofill_ai_attribution_verification_sheet_remove" />
     </LinearLayout>
 </ScrollView>

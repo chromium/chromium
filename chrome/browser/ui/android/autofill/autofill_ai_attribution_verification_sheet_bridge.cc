@@ -74,6 +74,10 @@ void AutofillAiAttributionVerificationSheetBridge::OnConfirmed() {
   ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kConfirm);
 }
 
+void AutofillAiAttributionVerificationSheetBridge::OnRemoved() {
+  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kHide);
+}
+
 void AutofillAiAttributionVerificationSheetBridge::OnDismissed() {
   ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
 }

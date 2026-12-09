@@ -7,9 +7,10 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.view.View;
@@ -110,6 +111,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mDelegate, times(1)).onDismissed();
+        verifyNoMoreInteractions(mDelegate);
     }
 
     @Test
@@ -132,7 +134,30 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
                         /* animate= */ eq(true),
                         eq(StateChangeReason.INTERACTION_COMPLETE));
         verify(mDelegate, times(1)).onConfirmed();
-        verify(mDelegate, never()).onDismissed();
+        verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testRemoveButtonClicked_hidesSheetAndNotifiesDelegateOnce() {
+        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
+        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        View removeButton =
+                view.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_remove_button);
+        removeButton.performClick();
+        removeButton.performClick();
+        view.destroy();
+
+        verify(mBottomSheetController, times(1))
+                .hideContent(
+                        eq(view),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        verify(mDelegate, times(1)).onRemoved();
+        verifyNoMoreInteractions(mDelegate);
     }
 
     @Test
@@ -145,6 +170,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         view.destroy();
 
         verify(mDelegate, times(1)).onDismissed();
+        verifyNoMoreInteractions(mDelegate);
     }
 
     @Test
@@ -157,6 +183,6 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         view.destroy();
 
         verify(mBottomSheetController).hideContent(eq(view), /* animate= */ eq(false));
-        verify(mDelegate, never()).onDismissed();
+        verifyNoInteractions(mDelegate);
     }
 }

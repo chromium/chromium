@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
@@ -138,7 +139,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
         verify(mBottomSheetController)
                 .hideContent(eq(firstCoordinator.getViewForTesting()), /* animate= */ eq(false));
-        verify(mBridgeNatives, never()).onDismissed(any());
+        verifyNoInteractions(mBridgeNatives);
     }
 
     @Test
@@ -154,6 +155,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         bridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
+        verifyNoMoreInteractions(mBridgeNatives);
         assertNull(bridge.getCoordinatorForTesting());
         bridge.destroy();
         windowWithoutController.destroy();
@@ -172,6 +174,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         bridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
+        verifyNoMoreInteractions(mBridgeNatives);
         assertNull(bridge.getCoordinatorForTesting());
         bridge.destroy();
     }
@@ -198,13 +201,46 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
                         eq(StateChangeReason.INTERACTION_COMPLETE));
         verify(mBottomSheetController, never()).hideContent(eq(view), anyBoolean());
         verify(mBridgeNatives).onConfirmed(mNativeBridge);
-        verify(mBridgeNatives, never()).onDismissed(any());
+        verifyNoMoreInteractions(mBridgeNatives);
     }
 
     @Test
     public void testOnConfirmed_whenNativeDestroyed_doesNothing() {
         mBridge.destroy();
         mBridge.onConfirmed();
+
+        verifyNoInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testOnRemoved_notifiesNativeAndClearsCoordinator() {
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+        AutofillAiAttributionVerificationSheetCoordinator coordinator =
+                mBridge.getCoordinatorForTesting();
+        assertNotNull(coordinator);
+        AutofillAiAttributionVerificationSheetView view = coordinator.getViewForTesting();
+
+        View removeButton =
+                view.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_remove_button);
+        removeButton.performClick();
+
+        assertNull(mBridge.getCoordinatorForTesting());
+        verify(mBottomSheetController, times(1))
+                .hideContent(
+                        eq(view),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        verify(mBottomSheetController, never()).hideContent(eq(view), anyBoolean());
+        verify(mBridgeNatives).onRemoved(mNativeBridge);
+        verifyNoMoreInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testOnRemoved_whenNativeDestroyed_doesNothing() {
+        mBridge.destroy();
+        mBridge.onRemoved();
 
         verifyNoInteractions(mBridgeNatives);
     }
@@ -222,7 +258,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         assertNull(mBridge.getCoordinatorForTesting());
         verify(mBottomSheetController, never()).hideContent(eq(view), anyBoolean());
         verify(mBridgeNatives).onDismissed(mNativeBridge);
-        verify(mBridgeNatives, never()).onConfirmed(any());
+        verifyNoMoreInteractions(mBridgeNatives);
     }
 
     @Test

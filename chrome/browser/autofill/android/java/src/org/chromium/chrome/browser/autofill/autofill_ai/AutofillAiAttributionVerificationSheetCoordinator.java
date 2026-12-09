@@ -33,6 +33,12 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
         void onConfirmed();
 
         /**
+         * Invoked when the user taps the remove button to undo the fill and remove the suggestion
+         * from Chrome.
+         */
+        void onRemoved();
+
+        /**
          * Invoked when the bottom sheet fails to show or is permanently dismissed without an
          * explicit button tap (including when dropped from the bottom sheet queue before becoming
          * active).

@@ -37,6 +37,7 @@ import java.util.List;
     private final TextView mSubtitleView;
     private final LinearLayout mAttributesCard;
     private final ButtonCompat mConfirmButton;
+    private final ButtonCompat mRemoveButton;
     private @Nullable Runnable mDismissHandler;
 
     AutofillAiAttributionVerificationSheetView(Context context) {
@@ -56,6 +57,9 @@ import java.util.List;
         mConfirmButton =
                 mScrollView.findViewById(
                         R.id.autofill_ai_attribution_verification_sheet_confirm_button);
+        mRemoveButton =
+                mScrollView.findViewById(
+                        R.id.autofill_ai_attribution_verification_sheet_remove_button);
     }
 
     void setDismissHandler(Runnable dismissHandler) {
@@ -64,6 +68,10 @@ import java.util.List;
 
     void setOnConfirmClicked(Runnable onConfirmClicked) {
         mConfirmButton.setOnClickListener(_ -> onConfirmClicked.run());
+    }
+
+    void setOnRemoveClicked(Runnable onRemoveClicked) {
+        mRemoveButton.setOnClickListener(_ -> onRemoveClicked.run());
     }
 
     void setTitle(String title) {

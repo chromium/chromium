@@ -50,6 +50,7 @@ class AutofillAiAttributionVerificationSheetBridge {
 
   // -- JNI calls bridged from Java --
   void OnConfirmed();
+  void OnRemoved();
   void OnDismissed();
 
  private:
