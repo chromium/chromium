@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/containers/to_vector.h"
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/readaloud/read_aloud_service_factory.h"
@@ -116,9 +117,11 @@ ReadAloudService::PlaybackMode FromJavaPlaybackMode(int mode) {
   NOTREACHED();
 }
 
-// Maps the integer values of Java Feedback.FeedbackType onto
-// ReadAloudService::FeedbackType.
-ReadAloudService::FeedbackType FromJavaFeedbackType(int feedback_type) {
+// LINT.IfChange(FromJavaAiPlaybackFeedbackType)
+// Maps Java `Feedback.FeedbackType` values onto
+// `ReadAloudService::FeedbackType`.
+ReadAloudService::FeedbackType FromJavaAiPlaybackFeedbackType(
+    int32_t feedback_type) {
   switch (feedback_type) {
     case 0:
       return ReadAloudService::FeedbackType::kNone;
@@ -129,6 +132,31 @@ ReadAloudService::FeedbackType FromJavaFeedbackType(int feedback_type) {
   }
   NOTREACHED();
 }
+// LINT.ThenChange(//chrome/android/modules/readaloud/public/java/src/org/chromium/chrome/modules/readaloud/Feedback.java:FeedbackType)
+
+// LINT.IfChange(FromJavaNegativeFeedbackReason)
+// Maps Java `Feedback.NegativeFeedbackReason` values onto
+// `ReadAloudService::NegativeFeedbackReason`.
+ReadAloudService::NegativeFeedbackReason FromJavaNegativeFeedbackReason(
+    int32_t reason) {
+  using Reason = ReadAloudService::NegativeFeedbackReason;
+  switch (reason) {
+    case 0:
+      return Reason::kNotFactuallyCorrect;
+    case 1:
+      return Reason::kBadVoice;
+    case 2:
+      return Reason::kNotEngaging;
+    case 3:
+      return Reason::kOffensiveContent;
+    case 4:
+      return Reason::kTechnicalIssue;
+    case 5:
+      return Reason::kOther;
+  }
+  NOTREACHED();
+}
+// LINT.ThenChange(//chrome/android/modules/readaloud/public/java/src/org/chromium/chrome/modules/readaloud/Feedback.java:NegativeFeedbackReason)
 
 }  // namespace
 
@@ -409,10 +437,19 @@ void ReadAloudBridge::SetHighlightingEnabled(JNIEnv* env, jboolean enabled) {
   }
 }
 
-void ReadAloudBridge::SendFeedback(JNIEnv* env, int32_t feedback_type) {
-  if (service_) {
-    service_->SendFeedback(FromJavaFeedbackType(feedback_type));
+bool ReadAloudBridge::SendAiPlaybackFeedback(
+    JNIEnv* env,
+    content::WebContents* web_contents,
+    int32_t feedback_type,
+    const std::vector<int32_t>& reasons) {
+  if (!service_) {
+    return false;
   }
+  return service_->SendAiPlaybackFeedback(
+      web_contents,
+      ReadAloudService::AiPlaybackFeedbackSurface::kAndroidReadAloud,
+      FromJavaAiPlaybackFeedbackType(feedback_type),
+      base::ToVector(reasons, &FromJavaNegativeFeedbackReason));
 }
 
 void ReadAloudBridge::CheckReadability(JNIEnv* env, const GURL& url) {

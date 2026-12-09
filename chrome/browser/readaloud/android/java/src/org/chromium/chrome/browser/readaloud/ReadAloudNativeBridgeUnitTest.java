@@ -159,8 +159,13 @@ public class ReadAloudNativeBridgeUnitTest {
         mBridge.setHighlightingEnabled(true);
         verify(mNativeBridgeNatives).setHighlightingEnabled(any(), eq(true));
 
-        mBridge.sendFeedback(2);
-        verify(mNativeBridgeNatives).sendFeedback(any(), eq(2));
+        int[] reasons = new int[] {1};
+        when(mNativeBridgeNatives.sendAiPlaybackFeedback(
+                        any(), eq(mWebContents), eq(2), eq(reasons)))
+                .thenReturn(true);
+        assertTrue(mBridge.sendAiPlaybackFeedback(mWebContents, 2, reasons));
+        verify(mNativeBridgeNatives)
+                .sendAiPlaybackFeedback(any(), eq(mWebContents), eq(2), eq(reasons));
 
         mBridge.checkReadability(TEST_GURL);
         verify(mNativeBridgeNatives).checkReadability(any(), eq(TEST_GURL));
@@ -187,7 +192,7 @@ public class ReadAloudNativeBridgeUnitTest {
         mBridge.stopVoicePreview();
         mBridge.setPlaybackMode(1);
         mBridge.setHighlightingEnabled(true);
-        mBridge.sendFeedback(2);
+        assertFalse(mBridge.sendAiPlaybackFeedback(mWebContents, 2, new int[] {1}));
         mBridge.checkReadability(TEST_GURL);
         mBridge.initVoices();
 
@@ -205,9 +210,21 @@ public class ReadAloudNativeBridgeUnitTest {
         verify(mNativeBridgeNatives, never()).stopVoicePreview(any());
         verify(mNativeBridgeNatives, never()).setPlaybackMode(any(), anyInt());
         verify(mNativeBridgeNatives, never()).setHighlightingEnabled(any(), anyBoolean());
-        verify(mNativeBridgeNatives, never()).sendFeedback(any(), anyInt());
+        verify(mNativeBridgeNatives, never()).sendAiPlaybackFeedback(any(), any(), anyInt(), any());
         verify(mNativeBridgeNatives, never()).checkReadability(any(), any());
         verify(mNativeBridgeNatives, never()).initVoices(any());
+    }
+
+    @Test
+    public void testSendAiPlaybackFeedback_nullOrDestroyedWebContents_returnsFalse() {
+        mBridge.initialize(mProfile, mController);
+
+        assertFalse(mBridge.sendAiPlaybackFeedback(null, 1, new int[0]));
+
+        when(mWebContents.isDestroyed()).thenReturn(true);
+        assertFalse(mBridge.sendAiPlaybackFeedback(mWebContents, 1, new int[0]));
+
+        verify(mNativeBridgeNatives, never()).sendAiPlaybackFeedback(any(), any(), anyInt(), any());
     }
 
     @Test

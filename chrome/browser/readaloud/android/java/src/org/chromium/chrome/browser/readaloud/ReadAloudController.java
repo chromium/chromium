@@ -209,7 +209,9 @@ public class ReadAloudController
 
                 @Override
                 public void onFailure(Throwable t) {
-                    Log.e(TAG, "Failed to send feedback.", t);
+                    // Expected when playback stopped, the per-playback cap was
+                    // reached or feedback is disallowed by policy.
+                    Log.w(TAG, "Feedback was not sent.", t);
                 }
             };
 

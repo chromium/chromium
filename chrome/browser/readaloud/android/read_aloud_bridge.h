@@ -90,7 +90,13 @@ class ReadAloudBridge : public ReadAloudService::Delegate {
   void StopVoicePreview(JNIEnv* env);
   void SetPlaybackMode(JNIEnv* env, int32_t mode);
   void SetHighlightingEnabled(JNIEnv* env, jboolean enabled);
-  void SendFeedback(JNIEnv* env, int32_t feedback_type);
+  // TODO(b/593028949): `web_contents` is currently only accepted if it matches
+  // the single tab observed by `ReadAloudService`. Revisit once multiple
+  // concurrent playbacks are supported (e.g. use it to look up the session).
+  bool SendAiPlaybackFeedback(JNIEnv* env,
+                              content::WebContents* web_contents,
+                              int32_t feedback_type,
+                              const std::vector<int32_t>& reasons);
   void CheckReadability(JNIEnv* env, const GURL& url);
   void InitVoices(JNIEnv* env);
   void Destroy(JNIEnv* env);

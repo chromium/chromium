@@ -9,6 +9,7 @@ import org.chromium.build.annotations.NullMarked;
 /** Enum definitions for Audio Overviews feedback args. */
 @NullMarked
 public class Feedback {
+    // LINT.IfChange(FeedbackType)
     public enum FeedbackType {
         NONE(0),
         POSITIVE(1),
@@ -34,6 +35,9 @@ public class Feedback {
         }
     }
 
+    // LINT.ThenChange(//chrome/browser/readaloud/android/read_aloud_bridge.cc:FromJavaAiPlaybackFeedbackType)
+
+    // LINT.IfChange(NegativeFeedbackReason)
     public enum NegativeFeedbackReason {
         NOT_FACTUALLY_CORRECT(0),
         BAD_VOICE(1),
@@ -61,4 +65,5 @@ public class Feedback {
             throw new IllegalArgumentException("Unknown value: " + value);
         }
     }
+    // LINT.ThenChange(//chrome/browser/readaloud/android/read_aloud_bridge.cc:FromJavaNegativeFeedbackReason)
 }

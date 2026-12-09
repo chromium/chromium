@@ -14,17 +14,11 @@ namespace readaloud {
 
 namespace {
 
-// Matches Java PlaybackArgs.PlaybackMode values.
+// Matches Java `PlaybackArgs.PlaybackMode` values.
 constexpr int kJavaPlaybackModeUnspecified = 0;
 constexpr int kJavaPlaybackModeClassic = 1;
 constexpr int kJavaPlaybackModeOverview = 2;
 constexpr int kInvalidPlaybackMode = 99;
-
-// Matches Java Feedback.FeedbackType values.
-constexpr int kJavaFeedbackTypeNone = 0;
-constexpr int kJavaFeedbackTypePositive = 1;
-constexpr int kJavaFeedbackTypeNegative = 2;
-constexpr int kInvalidFeedbackType = 99;
 
 }  // namespace
 
@@ -55,15 +49,43 @@ TEST_F(ReadAloudBridgeTest, SetPlaybackMode) {
                             "");
 }
 
-TEST_F(ReadAloudBridgeTest, SendFeedback) {
+TEST_F(ReadAloudBridgeTest, SendAiPlaybackFeedbackDropsWithoutWebContents) {
+  // Matches Java `Feedback.FeedbackType` values.
+  constexpr int kJavaFeedbackTypeNone = 0;
+  constexpr int kJavaFeedbackTypePositive = 1;
+  constexpr int kJavaFeedbackTypeNegative = 2;
+  // Matches Java `Feedback.NegativeFeedbackReason` values.
+  constexpr int kJavaReasonBadVoice = 1;
+
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ReadAloudBridge bridge(env, nullptr, &service_);
 
-  bridge.SendFeedback(env, kJavaFeedbackTypeNone);
-  bridge.SendFeedback(env, kJavaFeedbackTypePositive);
-  bridge.SendFeedback(env, kJavaFeedbackTypeNegative);
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+                                             kJavaFeedbackTypeNone, {}));
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+                                             kJavaFeedbackTypePositive, {}));
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+                                             kJavaFeedbackTypeNegative,
+                                             {kJavaReasonBadVoice}));
+}
 
-  EXPECT_DEATH_IF_SUPPORTED(bridge.SendFeedback(env, kInvalidFeedbackType), "");
+TEST_F(ReadAloudBridgeTest, SendAiPlaybackFeedbackCrashesOnUnknownValues) {
+  // Matches Java `Feedback.FeedbackType` values.
+  constexpr int kJavaFeedbackTypeNegative = 2;
+  constexpr int kInvalidFeedbackType = 99;
+  constexpr int kInvalidReason = 99;
+
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ReadAloudBridge bridge(env, nullptr, &service_);
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+                                    kInvalidFeedbackType, {}),
+      "");
+  EXPECT_DEATH_IF_SUPPORTED(bridge.SendAiPlaybackFeedback(
+                                env, /*web_contents=*/nullptr,
+                                kJavaFeedbackTypeNegative, {kInvalidReason}),
+                            "");
 }
 
 }  // namespace readaloud

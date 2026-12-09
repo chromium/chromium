@@ -323,14 +323,57 @@ public class NativePlaybackUnitTest {
                 FeedbackType.POSITIVE, NegativeFeedbackReason.OTHER, mFeedbackCallback);
 
         verify(mFeedbackCallback).onFailure(any(Exception.class));
+        verify(mBridgeMock, never()).sendAiPlaybackFeedback(any(), anyInt(), any());
     }
 
     @Test
-    public void testSendFeedback() {
+    public void testSendFeedback_positive_sendsNoReasonsAndReportsSuccess() {
+        when(mBridgeMock.sendAiPlaybackFeedback(any(), anyInt(), any())).thenReturn(true);
+
         mPlayback.sendFeedback(
                 FeedbackType.POSITIVE, NegativeFeedbackReason.OTHER, mFeedbackCallback);
-        verify(mBridgeMock).sendFeedback(FeedbackType.POSITIVE.getValue());
+
+        verify(mBridgeMock)
+                .sendAiPlaybackFeedback(
+                        eq(mWebContents), eq(FeedbackType.POSITIVE.getValue()), eq(new int[0]));
         verify(mFeedbackCallback).onSuccess();
+    }
+
+    @Test
+    public void testSendFeedback_negative_sendsReason() {
+        when(mBridgeMock.sendAiPlaybackFeedback(any(), anyInt(), any())).thenReturn(true);
+
+        mPlayback.sendFeedback(
+                FeedbackType.NEGATIVE, NegativeFeedbackReason.BAD_VOICE, mFeedbackCallback);
+
+        verify(mBridgeMock)
+                .sendAiPlaybackFeedback(
+                        eq(mWebContents),
+                        eq(FeedbackType.NEGATIVE.getValue()),
+                        eq(new int[] {NegativeFeedbackReason.BAD_VOICE.getValue()}));
+        verify(mFeedbackCallback).onSuccess();
+    }
+
+    @Test
+    public void testSendFeedback_dropped_reportsFailure() {
+        when(mBridgeMock.sendAiPlaybackFeedback(any(), anyInt(), any())).thenReturn(false);
+
+        mPlayback.sendFeedback(
+                FeedbackType.NEGATIVE, NegativeFeedbackReason.TECHNICAL_ISSUE, mFeedbackCallback);
+
+        verify(mFeedbackCallback).onFailure(any(Exception.class));
+        verify(mFeedbackCallback, never()).onSuccess();
+    }
+
+    @Test
+    public void testSendFeedback_nullCallback_doesNotCrash() {
+        when(mBridgeMock.sendAiPlaybackFeedback(any(), anyInt(), any())).thenReturn(true);
+
+        mPlayback.sendFeedback(FeedbackType.POSITIVE, NegativeFeedbackReason.OTHER, null);
+
+        verify(mBridgeMock)
+                .sendAiPlaybackFeedback(
+                        eq(mWebContents), eq(FeedbackType.POSITIVE.getValue()), eq(new int[0]));
     }
 
     @Test
