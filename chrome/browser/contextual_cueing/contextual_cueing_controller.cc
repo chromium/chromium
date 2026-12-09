@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/i18n/message_formatter.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros_local.h"
@@ -56,6 +57,7 @@
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #include "components/optimization_guide/core/optimization_guide_common.mojom.h"
+#include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "components/optimization_guide/proto/features/contextual_cueing.pb.h"
 #include "components/pdf/common/constants.h"
@@ -478,8 +480,9 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
     CueTargetType type = CueTargetType::kGlic;
     UcbTargetKey ucb_key = UcbTargetKey::kGlicShopping;
   };
-  std::optional<CandidateArm> winner;
-  double best_score = -std::numeric_limits<double>::infinity();
+  std::optional<CandidateArm> override_winner;
+  std::vector<CandidateArm> candidate_arms;
+  std::vector<UcbTargetKey> candidate_keys;
 
   for (size_t i = 0; i < results.size(); ++i) {
     const auto& r = results[i];
@@ -515,40 +518,29 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
           "  Target '%s' (UCB key '%s') overrides UCB scoring and "
           "automatically wins.",
           GetName(r.type), GetName(override_key)));
-      winner = CandidateArm{
+      override_winner = CandidateArm{
           .result_index = i,
           .type = r.type,
           .ucb_key = override_key,
       };
-      best_score = std::numeric_limits<double>::infinity();
       break;
     }
 
-    auto evaluate_arm = [&](UcbTargetKey ucb_key) {
-      const double score = contextual_cueing_service_->GetUcbScore(ucb_key);
-      CUEING_LOG(base::StringPrintf(
-          "  Target '%s' (UCB key '%s') eligible, UCB score: %.4f",
-          GetName(r.type), GetName(ucb_key), score));
-      if (!winner.has_value() || score > best_score) {
-        best_score = score;
-        winner = CandidateArm{
-            .result_index = i,
-            .type = r.type,
-            .ucb_key = ucb_key,
-        };
-      }
-    };
-
-    if (r.result.ucb_keys.empty()) {
-      evaluate_arm(default_key);
-    } else {
-      for (UcbTargetKey ucb_key : r.result.ucb_keys) {
-        evaluate_arm(ucb_key);
-      }
+    base::span<const UcbTargetKey> keys = r.result.ucb_keys;
+    if (keys.empty()) {
+      keys = base::span_from_ref(default_key);
+    }
+    for (UcbTargetKey ucb_key : keys) {
+      candidate_arms.push_back(CandidateArm{
+          .result_index = i,
+          .type = r.type,
+          .ucb_key = ucb_key,
+      });
+      candidate_keys.push_back(ucb_key);
     }
   }
 
-  if (!winner.has_value()) {
+  if (!override_winner.has_value() && candidate_arms.empty()) {
     if (eligible_blocked_by_side_panel) {
       CUEING_LOG(
           "Not attempting to show/generate cue because side panel is visible.");
@@ -564,26 +556,64 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
     return;
   }
 
+  CandidateArm winner;
+  double best_score = std::numeric_limits<double>::infinity();
+  bool is_reexploration = false;
+  if (override_winner.has_value()) {
+    winner = *override_winner;
+  } else {
+    if (optimization_guide_keyed_service_ &&
+        optimization_guide_keyed_service_->GetOptimizationGuideLogger() &&
+        optimization_guide_keyed_service_->GetOptimizationGuideLogger()
+            ->ShouldEnableDebugLogs()) {
+      for (const auto& arm : candidate_arms) {
+        CUEING_LOG(base::StringPrintf(
+            "  Target '%s' (UCB key '%s') eligible, UCB score: %.4f",
+            GetName(arm.type), GetName(arm.ucb_key),
+            contextual_cueing_service_->GetUcbScore(arm.ucb_key)));
+      }
+    }
+
+    std::optional<ContextualCueingService::UcbSelectionResult> selection =
+        contextual_cueing_service_->SelectUcbWinner(candidate_keys);
+    if (!selection.has_value()) {
+      RecordUcbSelectionOutcome(UcbSelectionOutcome::kSuppressed);
+      CUEING_LOG(
+          "OnAllEligibilityChecksComplete: all eligible candidates suppressed "
+          "by UCB control arm.");
+      RecordContextualCueingDecision(
+          ContextualCueingDecision::kSuppressedByUcb);
+      return;
+    }
+    RecordUcbSelectionOutcome(selection->is_reexploration
+                                  ? UcbSelectionOutcome::kReexplored
+                                  : UcbSelectionOutcome::kSelected);
+    winner = candidate_arms[selection->candidate_index];
+    best_score = selection->score;
+    is_reexploration = selection->is_reexploration;
+  }
+
   CueTarget::ContentGenerator winning_generator =
-      std::move(results[winner->result_index].result.generator);
+      std::move(results[winner.result_index].result.generator);
 
   CUEING_LOG(base::StringPrintf(
       "OnAllEligibilityChecksComplete: winner is '%s' (UCB key '%s', score "
-      "%.4f)",
-      GetName(winner->type), GetName(winner->ucb_key), best_score));
+      "%.4f%s)",
+      GetName(winner.type), GetName(winner.ucb_key), best_score,
+      is_reexploration ? ", re-explored" : ""));
 
   if (winning_generator) {
     // Target provides its own content — run the generator.
     std::move(winning_generator)
         .Run(base::BindOnce(&ContextualCueingController::OnContentGenerated,
-                            weak_ptr_factory_.GetWeakPtr(), winner->type,
-                            winner->ucb_key, intrusiveness));
+                            weak_ptr_factory_.GetWeakPtr(), winner.type,
+                            winner.ucb_key, intrusiveness));
   } else {
     // No local generator — delegate to MES.
     CHECK_EQ(intrusiveness, CueIntrusiveness::kLoud);
     const bool matched_multiple_ucb_keys =
-        results[winner->result_index].result.ucb_keys.size() > 1;
-    InitiateModelExecutionRequest(winner->type, winner->ucb_key,
+        results[winner.result_index].result.ucb_keys.size() > 1;
+    InitiateModelExecutionRequest(winner.type, winner.ucb_key,
                                   matched_multiple_ucb_keys);
   }
 }

@@ -201,6 +201,11 @@ void RecordContextualCueingDecision(
   }
 }
 
+void RecordUcbSelectionOutcome(UcbSelectionOutcome outcome) {
+  base::UmaHistogramEnumeration("ContextualCueing.V2.UcbSelectionOutcome",
+                                outcome);
+}
+
 void RecordUcbVerticalAlignment(UcbTargetKey winning_ucb_key,
                                 std::string_view suggested_cuj,
                                 bool matched_multiple_ucb_keys) {

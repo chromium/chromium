@@ -87,7 +87,10 @@ enum class ContextualCueingDecision {
   // (iOS only) The user is not eligible for contextual cues (e.g.,
   // missing account capability, or disabled by enterprise or workspace policy).
   kUserIneligible = 34,
-  kMaxValue = kUserIneligible,
+  // All eligible candidates scored below the UCB control-arm baseline threshold
+  // and were not selected for probabilistic re-exploration.
+  kSuppressedByUcb = 35,
+  kMaxValue = kSuppressedByUcb,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:ContextualCueingDecision)
 
@@ -115,6 +118,18 @@ enum class CueFormFactor {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:CueFormFactor)
 
 const char* GetName(CueFormFactor form_factor);
+
+// Outcome of a UCB scoring evaluation.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(UcbSelectionOutcome)
+enum class UcbSelectionOutcome {
+  kSelected = 0,
+  kSuppressed = 1,
+  kReexplored = 2,
+  kMaxValue = kReexplored,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:ContextualCueingUcbSelectionOutcome)
 
 }  // namespace contextual_cueing
 

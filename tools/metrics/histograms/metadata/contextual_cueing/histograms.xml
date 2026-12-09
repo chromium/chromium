@@ -453,6 +453,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualCueing.V2.UcbSelectionOutcome"
+    enum="ContextualCueingUcbSelectionOutcome" expires_after="2027-06-01">
+  <owner>sophiechang@chromium.org</owner>
+  <owner>poojita@google.com</owner>
+  <summary>
+    Recorded once per UCB scoring evaluation in ContextualCueingController when
+    at least one cue candidate is eligible and no eligible target overrides UCB
+    scoring. Tracks whether the highest-scoring candidate won normally, was
+    suppressed by the UCB control arm baseline threshold, or was selected via
+    probabilistic re-exploration.
+  </summary>
+</histogram>
+
 <histogram name="ContextualCueing.V2.UcbVerticalAlignment.{MatchScope}"
     enum="ContextualCueingUcbVerticalAlignment" expires_after="2027-06-01">
   <owner>sophiechang@chromium.org</owner>

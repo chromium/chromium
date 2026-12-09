@@ -79,6 +79,8 @@ const char* GetName(ContextualCueingDecision decision) {
       return "NoLongerActiveTabAfterEligibilityCheck";
     case ContextualCueingDecision::kUserIneligible:
       return "UserIneligible";
+    case ContextualCueingDecision::kSuppressedByUcb:
+      return "SuppressedByUcb";
   }
 }
 

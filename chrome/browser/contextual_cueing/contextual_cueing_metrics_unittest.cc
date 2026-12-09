@@ -354,4 +354,23 @@ TEST(ContextualCueingMetricsTest, RecordUcbVerticalAlignment_MultiVertical) {
   }
 }
 
+TEST(ContextualCueingMetricsTest, RecordUcbSelectionOutcome) {
+  EXPECT_STREQ(GetName(ContextualCueingDecision::kSuppressedByUcb),
+               "SuppressedByUcb");
+
+  base::HistogramTester histogram_tester;
+  RecordUcbSelectionOutcome(UcbSelectionOutcome::kSelected);
+  RecordUcbSelectionOutcome(UcbSelectionOutcome::kSuppressed);
+  RecordUcbSelectionOutcome(UcbSelectionOutcome::kReexplored);
+
+  histogram_tester.ExpectBucketCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                     UcbSelectionOutcome::kSelected, 1);
+  histogram_tester.ExpectBucketCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                     UcbSelectionOutcome::kSuppressed, 1);
+  histogram_tester.ExpectBucketCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                     UcbSelectionOutcome::kReexplored, 1);
+  histogram_tester.ExpectTotalCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                    3);
+}
+
 }  // namespace contextual_cueing

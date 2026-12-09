@@ -25,6 +25,7 @@ enum class ContextualCueingInteraction;
 enum class ContextualCueingDecision;
 enum class CueFormFactor;
 enum class CueTargetType;
+enum class UcbSelectionOutcome;
 enum class UcbTargetKey;
 
 // Agreement between the UCB-selected vertical key and the vertical inferred
@@ -64,6 +65,8 @@ void RecordContextualCueingInteraction(
 void RecordContextualCueingDecision(
     ukm::SourceId source_id,
     ContextualCueingDecision contextual_cueing_decision);
+
+void RecordUcbSelectionOutcome(UcbSelectionOutcome outcome);
 
 // Records whether the winning Glic `UcbTargetKey` matches the vertical inferred
 // from `suggested_cuj`. Must only be called for Glic MES cues.

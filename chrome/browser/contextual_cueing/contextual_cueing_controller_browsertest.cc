@@ -4837,5 +4837,216 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
   }
 }
 
+class ContextualCueingControllerUcbControlArmBrowserTest
+    : public ContextualCueingControllerBrowserTestBase {
+ public:
+  void InitializeFeatureList() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{kContextualCueingV2,
+          {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
+           {"ContextualCueingV2MinTimeBetweenNudges", "0s"},
+           {"ContextualCueingV2DismissBackoffTime", "0s"},
+           {"ContextualCueingV2MinPageCountBetweenNudges", "10"}}},
+         {kContextualCueingV2AllowOverridingUcbScoring, {}},
+         {kContextualCueingV2UcbControlArm,
+          {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.0"},
+           {"ContextualCueingV2UcbControlArmReexploreProbability", "0.05"}}}},
+        /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
+  }
+
+  [[nodiscard]] testing::AssertionResult SeedDismissalsBelowZero(
+      ContextualCueingService* service,
+      UcbTargetKey key,
+      int count = 6) {
+    SeedDismissals(service, key, count);
+    const double score = service->GetUcbScore(key);
+    if (score >= 0.0) {
+      return testing::AssertionFailure()
+             << "Expected UCB score < 0.0 after " << count
+             << " dismissals, got " << score;
+    }
+    return testing::AssertionSuccess();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbControlArmBrowserTest,
+                       SuppressedByControlArmAndReexploredRecovery) {
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  ASSERT_TRUE(SeedDismissalsBelowZero(service, UcbTargetKey::kGlicShopping));
+
+  const GURL page_url("https://www.activetab.com/shop");
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(page_url));
+  ASSERT_EQ(service->CanShowCue(page_url, CueIntrusiveness::kLoud),
+            ContextualCueingDecision::kSuccess);
+
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+
+  // Roll >= 0.05 suppresses the below-threshold lone candidate without calling
+  // MES, incrementing impressions, or triggering global backoff.
+  {
+    auto rng_reset = service->SetRandDoubleGeneratorForTesting(
+        base::BindRepeating([]() { return 0.5; }));
+    ukm::TestAutoSetUkmRecorder ukm_recorder;
+    base::HistogramTester histogram_tester;
+    contextual_cueing_controller()->EvaluateCues();
+    optimization_guide::RetryForHistogramUntilCountReached(
+        &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.Decision",
+        ContextualCueingDecision::kSuppressedByUcb, 1);
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.UcbSelectionOutcome",
+        UcbSelectionOutcome::kSuppressed, 1);
+    VerifyProactiveCueDecision(ukm_recorder,
+                               ContextualCueingDecision::kSuppressedByUcb);
+  }
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            std::nullopt);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            6);
+  EXPECT_EQ(service->CanShowCue(page_url, CueIntrusiveness::kLoud),
+            ContextualCueingDecision::kSuccess);
+
+  // Roll < 0.05 re-explores the suppressed candidate, shows the cue, logs
+  // kReexplored, applies loud backoff, and lets a user click recover the score
+  // above the baseline threshold.
+  {
+    auto rng_reset = service->SetRandDoubleGeneratorForTesting(
+        base::BindRepeating([]() { return 0.01; }));
+    base::HistogramTester histogram_tester;
+    SeedExecutionResult(MakeCompleteResponse());
+    contextual_cueing_controller()->EvaluateCues();
+    optimization_guide::RetryForHistogramUntilCountReached(
+        &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+    histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
+                                        ContextualCueingDecision::kSuccess, 1);
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.UcbSelectionOutcome",
+        UcbSelectionOutcome::kReexplored, 1);
+  }
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kGlic);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            7);
+  EXPECT_EQ(service->CanShowCue(page_url, CueIntrusiveness::kLoud),
+            ContextualCueingDecision::kNotEnoughPageLoadsSinceLastCue);
+
+  auto* action = actions::ActionManager::Get().FindAction(
+      kActionAnchoredContextualCue,
+      BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(action);
+  action->InvokeAction();
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).clicks, 1);
+  EXPECT_GT(service->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbControlArmBrowserTest,
+                       NormalSelectionRecordsSelectedOutcome) {
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/selected")));
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+
+  base::HistogramTester histogram_tester;
+  SeedExecutionResult(MakeCompleteResponse());
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
+                                      ContextualCueingDecision::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample("ContextualCueing.V2.UcbSelectionOutcome",
+                                      UcbSelectionOutcome::kSelected, 1);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kGlic);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbControlArmBrowserTest,
+                       OverridesUcbScoringBypassesControlArmSuppression) {
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  // Seed both arms with 10 dismissals so at total_impressions == 20 both remain
+  // below the 0.0 baseline threshold (~-0.12 each).
+  ASSERT_TRUE(SeedDismissalsBelowZero(service, UcbTargetKey::kTestSource,
+                                      /*count=*/10));
+  ASSERT_TRUE(SeedDismissalsBelowZero(service, UcbTargetKey::kGlicShopping,
+                                      /*count=*/10));
+  ASSERT_LT(service->GetUcbScore(UcbTargetKey::kTestSource), 0.0);
+  ASSERT_LT(service->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+  auto rng_reset = service->SetRandDoubleGeneratorForTesting(
+      base::BindRepeating([]() { return 0.99; }));
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/override")));
+  // Keep a competing non-override candidate eligible as well to confirm the
+  // override target skips UCB selection and UcbSelectionOutcome logging.
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+
+  auto override_target = std::make_unique<TestCueTarget>();
+  override_target->overrides_ucb_scoring = true;
+  override_target->requires_model_execution = false;
+  override_target->generate_result = MakeCompleteResponse().contextual_cues(0);
+  contextual_cueing_controller()->RegisterCueTarget(CueTargetType::kTestSource,
+                                                    std::move(override_target));
+
+  base::HistogramTester histogram_tester;
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
+                                      ContextualCueingDecision::kSuccess, 1);
+  histogram_tester.ExpectTotalCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                    0);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kTestSource);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbControlArmBrowserTest,
+                       SidePanelShowingSkipsUcbSelectionAndSuppression) {
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  ASSERT_TRUE(SeedDismissalsBelowZero(service, UcbTargetKey::kGlicShopping));
+  auto rng_reset = service->SetRandDoubleGeneratorForTesting(
+      base::BindRepeating([]() { return 0.99; }));
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/side-panel")));
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+
+  // Register an ineligible persistent target (like Indigo on a non-Indigo page)
+  // so IsAllowedToShowCue() bypasses the early side-panel check and reaches
+  // OnAllEligibilityChecksComplete().
+  auto persistent_target = std::make_unique<TestCueTarget>();
+  persistent_target->is_persistent = true;
+  persistent_target->eligible = false;
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(persistent_target));
+
+  ASSERT_TRUE(ShowSidePanelAndWait(SidePanelEntryId::kBookmarks));
+
+  base::HistogramTester histogram_tester;
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.V2.Decision",
+      ContextualCueingDecision::kSidePanelShowing, 1);
+  histogram_tester.ExpectTotalCount("ContextualCueing.V2.UcbSelectionOutcome",
+                                    0);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            std::nullopt);
+}
+
 }  // namespace
 }  // namespace contextual_cueing
