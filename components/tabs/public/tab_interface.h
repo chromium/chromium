@@ -13,11 +13,19 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
+#include "build/blink_buildflags.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_handle_factory.h"
-#include "content/public/browser/web_contents_user_data.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(USE_BLINK)
+#include "content/public/browser/web_contents_user_data.h"  // nogncheck
+
+namespace content {
+class WebContents;
+}  // namespace content
+#endif  // BUILDFLAG(USE_BLINK)
 
 namespace ui {
 class UnownedUserDataHost;
@@ -26,10 +34,6 @@ class UnownedUserDataHost;
 namespace base {
 class CallbackListSubscription;
 }  // namespace base
-
-namespace content {
-class WebContents;
-}  // namespace content
 
 class BrowserWindowInterface;
 class Profile;
@@ -48,6 +52,7 @@ class ScopedTabModalUI {
   virtual ~ScopedTabModalUI() = default;
 };
 
+#if BUILDFLAG(USE_BLINK)
 // This class exists to allow consumers to look up a TabInterface from an
 // instance of WebContents. This is necessary while transitioning features to
 // use TabInterface instead of WebContents.
@@ -68,6 +73,7 @@ class TabLookupFromWebContents
   raw_ptr<tabs::TabInterface> tab_interface_;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
+#endif  // BUILDFLAG(USE_BLINK)
 
 // This is the public interface for tabs in a desktop browser. Most features in
 // //chrome/browser depend on this interface, and thus to prevent circular
@@ -83,24 +89,6 @@ class TabInterface : public SupportsTabHandles {
   // Defaults to `delete this;`. Implementations with external lifecycles (such
   // as Android's Java-owned TabAndroid) can override this method to no-op.
   virtual void DeleteSelf();
-
-  // This method exists to ease the transition from WebContents to TabInterface.
-  // This method should only be called on instances of WebContents that are
-  // known to be tabs. Calling this on a non-tab will crash.
-  static TabInterface* GetFromContents(content::WebContents* web_contents);
-  static const TabInterface* GetFromContents(
-      const content::WebContents* web_contents);
-
-  // Code that references a WebContents should already know whether the
-  // WebContents is a tab, and thus should use GetFromContents(). For historical
-  // reasons, there is code in the repository that typically lives in or below
-  // //content which does not know whether it's being invoked in the context of
-  // a tab. This is an anti-pattern that should be avoided. When it is
-  // unavoidable, this method may be used. Features that live entirely above the
-  // //content layer should not use this method.
-  static TabInterface* MaybeGetFromContents(content::WebContents* web_contents);
-  static const TabInterface* MaybeGetFromContents(
-      const content::WebContents* web_contents);
 
   // Returns a weak pointer to `this`.
   //
@@ -124,6 +112,25 @@ class TabInterface : public SupportsTabHandles {
   // };
   virtual base::WeakPtr<TabInterface> GetWeakPtr() = 0;
 
+#if BUILDFLAG(USE_BLINK)
+  // This method exists to ease the transition from WebContents to TabInterface.
+  // This method should only be called on instances of WebContents that are
+  // known to be tabs. Calling this on a non-tab will crash.
+  static TabInterface* GetFromContents(content::WebContents* web_contents);
+  static const TabInterface* GetFromContents(
+      const content::WebContents* web_contents);
+
+  // Code that references a WebContents should already know whether the
+  // WebContents is a tab, and thus should use GetFromContents(). For historical
+  // reasons, there is code in the repository that typically lives in or below
+  // //content which does not know whether it's being invoked in the context of
+  // a tab. This is an anti-pattern that should be avoided. When it is
+  // unavoidable, this method may be used. Features that live entirely above the
+  // //content layer should not use this method.
+  static TabInterface* MaybeGetFromContents(content::WebContents* web_contents);
+  static const TabInterface* MaybeGetFromContents(
+      const content::WebContents* web_contents);
+
   // Returns the WebContents that is currently associated with this tab.
   //
   // Windows/Mac/Linux:
@@ -145,6 +152,7 @@ class TabInterface : public SupportsTabHandles {
   //   Windows/Mac/Linux, the recommendation is to hold a pointer to the
   //   TabInterface and call GetContents() when needed as described above.
   virtual content::WebContents* GetContents() const = 0;
+#endif  // BUILDFLAG(USE_BLINK)
 
   // Loads the WebContents of the tab if it needs to be loaded/reloaded. On
   // Android calling this will guarantee subsequent calls to `GetContents` will
@@ -172,6 +180,7 @@ class TabInterface : public SupportsTabHandles {
   // Closes the tab.
   virtual void Close() = 0;
 
+#if BUILDFLAG(USE_BLINK)
   // Register for this callback to detect changes to GetContents(). The first
   // WebContents is the contents that will be discarded. The second WebContents
   // is the new contents. The tab is guaranteed to be in the background.
@@ -179,6 +188,7 @@ class TabInterface : public SupportsTabHandles {
       void(TabInterface*, content::WebContents*, content::WebContents*)>;
   virtual base::CallbackListSubscription RegisterWillDiscardContents(
       WillDiscardContentsCallback callback) = 0;
+#endif  // BUILDFLAG(USE_BLINK)
 
   // Whether the tab is the Active Tab in its browser window (see
   // TabStripModel's SelectionModel's active index for more details about the

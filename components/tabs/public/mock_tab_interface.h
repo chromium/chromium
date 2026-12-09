@@ -11,6 +11,7 @@
 #include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/pass_key.h"
+#include "build/blink_buildflags.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
@@ -20,9 +21,11 @@
 class BrowserWindowInterface;
 class Profile;
 
+#if BUILDFLAG(USE_BLINK)
 namespace content {
 class WebContents;
 }
+#endif  // BUILDFLAG(USE_BLINK)
 
 namespace tabs {
 class TabFeatures;
@@ -33,17 +36,21 @@ class MockTabInterface : public testing::NiceMock<TabInterface> {
   ~MockTabInterface() override;
 
   MOCK_METHOD(base::WeakPtr<TabInterface>, GetWeakPtr, (), (override));
+#if BUILDFLAG(USE_BLINK)
   MOCK_METHOD(content::WebContents*, GetContents, (), (const, override));
+#endif  // BUILDFLAG(USE_BLINK)
   MOCK_METHOD(void, LoadIfNeeded, (), (override));
   MOCK_METHOD(std::u16string, GetTitle, (), (const, override));
   MOCK_METHOD(GURL, GetURL, (), (const, override));
   MOCK_METHOD(base::Time, GetLastActiveTime, (), (const, override));
   MOCK_METHOD(Profile*, GetProfile, (), (const, override));
   MOCK_METHOD(void, Close, (), (override));
+#if BUILDFLAG(USE_BLINK)
   MOCK_METHOD(base::CallbackListSubscription,
               RegisterWillDiscardContents,
               (WillDiscardContentsCallback),
               (override));
+#endif  // BUILDFLAG(USE_BLINK)
   MOCK_METHOD(bool, IsActivated, (), (const, override));
   MOCK_METHOD(base::CallbackListSubscription,
               RegisterDidActivate,

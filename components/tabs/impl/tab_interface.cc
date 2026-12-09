@@ -4,8 +4,12 @@
 
 #include "components/tabs/public/tab_interface.h"
 
+#include "build/blink_buildflags.h"
 #include "components/tabs/public/tab_collection_types.h"
-#include "content/public/browser/web_contents_user_data.h"
+
+#if BUILDFLAG(USE_BLINK)
+#include "content/public/browser/web_contents_user_data.h"  // nogncheck
+#endif  // BUILDFLAG(USE_BLINK)
 
 namespace tabs {
 
@@ -19,6 +23,7 @@ void TabInterface::DeleteSelf() {
   delete this;
 }
 
+#if BUILDFLAG(USE_BLINK)
 TabLookupFromWebContents::TabLookupFromWebContents(
     content::WebContents* contents,
     tabs::TabInterface* tab_interface)
@@ -60,5 +65,6 @@ const TabInterface* TabInterface::MaybeGetFromContents(
   }
   return lookup->model();
 }
+#endif  // BUILDFLAG(USE_BLINK)
 
 }  // namespace tabs

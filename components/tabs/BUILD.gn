@@ -5,21 +5,19 @@
 import("//build/config/features.gni")
 import("//build/config/ui.gni")
 
-# This component depends on content::WebContents so it can't be used in iOS on
-# WebKit. iOS on Blink uses content::WebContents, so assert `use_blink`.
-assert(use_blink)
-
 source_set("enum") {
   sources = [
     "public/tab_alert.h",
     "public/tab_context_menu_command.h",
-    "public/tab_network_state.h",
   ]
+
+  if (use_blink) {
+    sources += [ "public/tab_network_state.h" ]
+  }
 }
 
 source_set("public") {
   sources = [
-    "public/async_web_contents_destroyer_data.h",
     "public/direct_child_walker.h",
     "public/pinned_tab_collection.h",
     "public/split_tab_collection.h",
@@ -43,17 +41,22 @@ source_set("public") {
   public_deps = [
     ":enum",
     "//base",
+    "//build:blink_buildflags",
     "//components/split_tabs",
     "//components/tab_groups",
-    "//content/public/browser",
+    "//url",
   ]
 
   deps = [ "//ui/gfx/range" ]
+
+  if (use_blink) {
+    sources += [ "public/async_web_contents_destroyer_data.h" ]
+    public_deps += [ "//content/public/browser" ]
+  }
 }
 
 source_set("impl") {
   sources = [
-    "impl/async_web_contents_destroyer_data.cc",
     "impl/pinned_tab_collection.cc",
     "impl/split_tab_collection.cc",
     "impl/split_tab_data.cc",
@@ -64,7 +67,6 @@ source_set("impl") {
     "impl/tab_group_tab_collection.cc",
     "impl/tab_handle_factory.cc",
     "impl/tab_interface.cc",
-    "impl/tab_network_state.cc",
     "impl/tab_strip_collection.cc",
     "impl/unpinned_tab_collection.cc",
   ]
@@ -72,6 +74,13 @@ source_set("impl") {
   deps = [ "//components/split_tabs" ]
 
   public_deps = [ ":public" ]
+
+  if (use_blink) {
+    sources += [
+      "impl/async_web_contents_destroyer_data.cc",
+      "impl/tab_network_state.cc",
+    ]
+  }
 }
 
 source_set("test_support") {

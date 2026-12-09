@@ -376,6 +376,7 @@ test("components_unittests") {
     "//components/system_cpu:unit_tests",
     "//components/system_media_controls:unit_tests",
     "//components/tab_groups:unit_tests",
+    "//components/tabs:unit_tests",
     "//components/test:run_all_unittests",
     "//components/themes:unit_tests",
     "//components/translate/core/browser:unit_tests",
@@ -671,7 +672,6 @@ test("components_unittests") {
       "//components/site_isolation:unit_tests",
       "//components/spellcheck/browser:unit_tests",
       "//components/spellcheck/renderer:unit_tests",
-      "//components/tabs:unit_tests",
       "//components/user_data_importer/content:unit_tests",
       "//components/user_education/webui:unit_tests",
     ]
