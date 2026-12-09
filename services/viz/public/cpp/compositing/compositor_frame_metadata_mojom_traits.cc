@@ -57,6 +57,7 @@ StructTraits<viz::mojom::CompositorFrameMetadataDataView,
   out->may_throttle_if_undrawn_frames = data.may_throttle_if_undrawn_frames();
   out->has_shared_element_resources = data.has_shared_element_resources();
   out->is_handling_interaction = data.is_handling_interaction();
+  out->prefers_low_latency = data.prefers_low_latency();
   out->is_handling_animation = data.is_handling_animation();
   out->is_main_thread_scroll = data.is_main_thread_scroll();
   out->send_frame_token_to_embedder = data.send_frame_token_to_embedder();

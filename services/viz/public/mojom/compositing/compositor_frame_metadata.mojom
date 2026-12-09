@@ -44,6 +44,10 @@ struct CompositorFrameMetadata {
   bool may_contain_video;
   bool may_throttle_if_undrawn_frames;
   bool is_handling_interaction;
+  // Set by clients for latency-sensitive frames (such as page loads); Viz
+  // honors this only on direct child surfaces of the root surface and treats
+  // real root-surface damage as low latency directly.
+  bool prefers_low_latency;
   bool is_handling_animation;
   bool is_main_thread_scroll;
   skia.mojom.SkColor4f root_background_color;

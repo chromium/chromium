@@ -901,6 +901,7 @@ TEST_F(CompositingStructTraitsTest, CompositorFrameMetadata) {
   input.top_controls_visible_height.emplace(top_controls_visible_height);
   input.view_transition_deadline_in_frames.emplace(
       view_transition_deadline_in_frames);
+  input.prefers_low_latency = true;
 
   CompositorFrameMetadata output;
   mojo::test::SerializeAndDeserialize<mojom::CompositorFrameMetadata>(input,
@@ -932,6 +933,7 @@ TEST_F(CompositingStructTraitsTest, CompositorFrameMetadata) {
   EXPECT_EQ(*output.top_controls_visible_height, top_controls_visible_height);
   EXPECT_EQ(output.view_transition_deadline_in_frames,
             view_transition_deadline_in_frames);
+  EXPECT_TRUE(output.prefers_low_latency);
 }
 
 TEST_F(CompositingStructTraitsTest,

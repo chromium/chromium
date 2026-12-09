@@ -41,6 +41,7 @@ void CompositorFrameMetadata::AsValueInto(
   value->SetBoolean("may_throttle_if_undrawn_frames",
                     may_throttle_if_undrawn_frames);
   value->SetBoolean("is_handling_interaction", is_handling_interaction);
+  value->SetBoolean("prefers_low_latency", prefers_low_latency);
   value->SetBoolean("is_handling_animation", is_handling_animation);
   value->SetBoolean("is_main_thread_scroll", is_main_thread_scroll);
   value->SetString(
@@ -147,6 +148,7 @@ CompositorFrameMetadata::CompositorFrameMetadata(
       visible_viewport_size(other.visible_viewport_size),
       may_contain_video(other.may_contain_video),
       is_handling_interaction(other.is_handling_interaction),
+      prefers_low_latency(other.prefers_low_latency),
       is_handling_animation(other.is_handling_animation),
       is_main_thread_scroll(other.is_main_thread_scroll),
       root_background_color(other.root_background_color),

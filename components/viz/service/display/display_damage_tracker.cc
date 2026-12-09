@@ -26,6 +26,33 @@ bool ShouldAccumulateInteraction(
   }
 }
 
+bool SurfacePrefersLowLatency(SurfaceManager* surface_manager,
+                              const SurfaceId& surface_id) {
+  const Surface* const surface = surface_manager->GetSurfaceForId(surface_id);
+  return surface && surface->HasActiveFrame() &&
+         surface->GetActiveFrameMetadata().prefers_low_latency;
+}
+
+template <typename Predicate>
+bool HasMatchingLowLatencySurface(SurfaceManager* surface_manager,
+                                  const SurfaceId& root_surface_id,
+                                  bool include_root,
+                                  Predicate predicate) {
+  if (!root_surface_id.is_valid()) {
+    return false;
+  }
+  if (include_root && predicate(root_surface_id)) {
+    return true;
+  }
+  for (const SurfaceId& surface_id :
+       surface_manager->GetSurfacesReferencedByParent(root_surface_id)) {
+    if (predicate(surface_id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 DisplayDamageTracker::DisplayDamageTracker(SurfaceManager* surface_manager,
@@ -98,6 +125,23 @@ void DisplayDamageTracker::ProcessSurfaceDamage(
 
   has_surface_damage_due_to_interaction_ |=
       ShouldAccumulateInteraction(handle_interaction);
+
+  // Assume real root-surface damage (browser UI compositor) prefers low latency
+  // directly in Viz, while honoring `prefers_low_latency` metadata from child
+  // surfaces. Ignore synthetic re-damage acks (such as SetRootSurfaceDamaged on
+  // hide) so they do not re-arm low-latency from an already-drawn frame.
+  if (ack.has_damage && ack.frame_id.IsSequenceValid() &&
+      surface_id.is_valid()) {
+    if (surface_id == root_surface_id_ ||
+        SurfacePrefersLowLatency(surface_manager_, surface_id)) {
+      damaged_low_latency_surfaces_.insert(surface_id);
+    } else if (!damaged_low_latency_surfaces_.empty()) {
+      base::EraseIf(
+          damaged_low_latency_surfaces_, [&](const SurfaceId& damaged_id) {
+            return damaged_id.frame_sink_id() == surface_id.frame_sink_id();
+          });
+    }
+  }
 
   if (display_damaged) {
     for (const auto& latency : latency_info) {
@@ -188,6 +232,29 @@ bool DisplayDamageTracker::HasDamageDueToInteraction() {
   return has_surface_damage_due_to_interaction_;
 }
 
+bool DisplayDamageTracker::HasDamageForLowLatency() const {
+  if (damaged_low_latency_surfaces_.empty()) {
+    return false;
+  }
+  return HasMatchingLowLatencySurface(
+      surface_manager_, root_surface_id_, /*include_root=*/true,
+      [&](const SurfaceId& surface_id) {
+        return damaged_low_latency_surfaces_.contains(surface_id);
+      });
+}
+
+bool DisplayDamageTracker::HasActiveLowLatencySurface() const {
+  return HasMatchingLowLatencySurface(
+      surface_manager_, root_surface_id_, /*include_root=*/false,
+      [&](const SurfaceId& surface_id) {
+        return SurfacePrefersLowLatency(surface_manager_, surface_id);
+      });
+}
+
+void DisplayDamageTracker::ClearLowLatencyDamage() {
+  damaged_low_latency_surfaces_.clear();
+}
+
 std::optional<base::TimeTicks>
 DisplayDamageTracker::GetEarliestInputGenerationTimeOfDamagedSurfaces() const {
   return earliest_input_timestamp_;
@@ -202,6 +269,7 @@ void DisplayDamageTracker::DidFinishFrame() {
 
 void DisplayDamageTracker::OnSurfaceMarkedForDestruction(
     const SurfaceId& surface_id) {
+  damaged_low_latency_surfaces_.erase(surface_id);
   auto it = surface_states_.find(surface_id);
   if (it == surface_states_.end())
     return;

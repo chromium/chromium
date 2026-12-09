@@ -61,6 +61,7 @@ TEST(CompositorFrameMetadata, Clone) {
   metadata.scrollable_viewport_size = gfx::SizeF(89.0f, 12.3f);
   metadata.may_contain_video = true;
   metadata.is_handling_interaction = true;
+  metadata.prefers_low_latency = true;
   metadata.is_handling_animation = true;
   metadata.root_background_color = SkColors::kBlue;
   metadata.latency_info.emplace_back();
@@ -94,6 +95,7 @@ TEST(CompositorFrameMetadata, Clone) {
   EXPECT_EQ(clone.scrollable_viewport_size, metadata.scrollable_viewport_size);
   EXPECT_EQ(clone.may_contain_video, metadata.may_contain_video);
   EXPECT_EQ(clone.is_handling_interaction, metadata.is_handling_interaction);
+  EXPECT_EQ(clone.prefers_low_latency, metadata.prefers_low_latency);
   EXPECT_EQ(clone.is_handling_animation, metadata.is_handling_animation);
   EXPECT_EQ(clone.root_background_color, metadata.root_background_color);
 

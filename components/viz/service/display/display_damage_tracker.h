@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
@@ -72,6 +73,16 @@ class VIZ_SERVICE_EXPORT DisplayDamageTracker : public SurfaceObserver {
   // Returns true if any of the damage received was due to an ongoing scroll or
   // touch interaction.
   bool HasDamageDueToInteraction();
+
+  // Returns true if the root surface (browser UI) or one of its direct child
+  // surfaces has undrawn low-latency frame damage.
+  virtual bool HasDamageForLowLatency() const;
+  // Returns true if a direct child surface currently has an active frame with
+  // `prefers_low_latency` set. Scoped to child surfaces so root draws do not
+  // keep a tripped 10s safety cap pinned.
+  virtual bool HasActiveLowLatencySurface() const;
+  // Clears undrawn-frame low-latency damage state.
+  virtual void ClearLowLatencyDamage();
 
   // Returns the earliest input generation time among all damaged surfaces that
   // contributed to the current frame, if they are handling interaction.
@@ -152,6 +163,7 @@ class VIZ_SERVICE_EXPORT DisplayDamageTracker : public SurfaceObserver {
   std::vector<SurfaceId> surfaces_to_ack_on_next_draw_;
 
   SurfaceId root_surface_id_;
+  base::flat_set<SurfaceId> damaged_low_latency_surfaces_;
 };
 
 }  // namespace viz

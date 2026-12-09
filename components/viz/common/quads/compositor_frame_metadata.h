@@ -126,6 +126,10 @@ class VIZ_COMMON_EXPORT CompositorFrameMetadata {
   // gesture scroll events.
   bool is_handling_interaction = false;
 
+  // True when an outermost main-frame document is presenting navigation frames
+  // that prefer the earliest achievable VSync deadline.
+  bool prefers_low_latency = false;
+
   // True if this compositor frame contains animations.
   bool is_handling_animation = false;
 

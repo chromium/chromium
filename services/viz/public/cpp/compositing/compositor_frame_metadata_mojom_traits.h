@@ -102,6 +102,11 @@ struct StructTraits<viz::mojom::CompositorFrameMetadataDataView,
     return metadata.is_handling_interaction;
   }
 
+  static bool prefers_low_latency(
+      const viz::CompositorFrameMetadata& metadata) {
+    return metadata.prefers_low_latency;
+  }
+
   static bool is_handling_animation(
       const viz::CompositorFrameMetadata& metadata) {
     return metadata.is_handling_animation;

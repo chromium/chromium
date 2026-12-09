@@ -4,8 +4,11 @@
 
 #include "components/viz/service/display/display_damage_tracker.h"
 
+#include <memory>
 #include <utility>
+#include <vector>
 
+#include "base/containers/adapters.h"
 #include "base/test/null_task_runner.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
@@ -342,6 +345,276 @@ TEST_F(DisplayDamageTrackerTest, IgnoreInputFromNonDamagingSurface) {
   EXPECT_FALSE(
       damage_tracker_->GetEarliestInputGenerationTimeOfDamagedSurfaces()
           .has_value());
+}
+
+namespace {
+
+CompositorFrame MakeTestFrame(const BeginFrameId& frame_id,
+                              bool prefers_low_latency,
+                              bool is_handling_interaction = false,
+                              std::vector<SurfaceRange> referenced = {}) {
+  CompositorRenderPassList pass_list;
+  auto pass = CompositorRenderPass::Create();
+  pass->output_rect = gfx::Rect(0, 0, 100, 100);
+  pass->damage_rect = gfx::Rect(10, 10, 1, 1);
+  pass->id = CompositorRenderPassId{1u};
+  pass_list.push_back(std::move(pass));
+
+  BeginFrameAck ack;
+  ack.frame_id = frame_id;
+  ack.has_damage = true;
+
+  CompositorFrame frame = CompositorFrameBuilder()
+                              .SetRenderPassList(std::move(pass_list))
+                              .SetBeginFrameAck(ack)
+                              .SetReferencedSurfaces(std::move(referenced))
+                              .SetIsHandlingInteraction(is_handling_interaction)
+                              .Build();
+  frame.metadata.prefers_low_latency = prefers_low_latency;
+  return frame;
+}
+
+}  // namespace
+
+class DisplayDamageTrackerLowLatencyTest : public DisplayDamageTrackerTest {
+ protected:
+  void TearDown() override {
+    for (const auto& [parent, child] :
+         base::Reversed(registered_hierarchies_)) {
+      manager_.UnregisterFrameSinkHierarchy(parent, child);
+    }
+    DisplayDamageTrackerTest::TearDown();
+  }
+
+  void RegisterHierarchy(const FrameSinkId& parent, const FrameSinkId& child) {
+    manager_.RegisterFrameSinkHierarchy(parent, child);
+    registered_hierarchies_.emplace_back(parent, child);
+  }
+
+  std::vector<std::pair<FrameSinkId, FrameSinkId>> registered_hierarchies_;
+};
+
+TEST_F(DisplayDamageTrackerLowLatencyTest,
+       TracksRootAndDirectChildUndrawnDamageUntilCleared) {
+  Client main_client(&manager_, kChildFrameSinkId);
+  RegisterHierarchy(kRootFrameSinkId, kChildFrameSinkId);
+  TickBeginFrame();
+
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, main_client.surface_id())}));
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->ClearLowLatencyDamage();
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->ClearLowLatencyDamage();
+  TickBeginFrame();
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->ClearLowLatencyDamage();
+  damage_tracker_->SetRootSurfaceDamaged();
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+}
+
+TEST_F(DisplayDamageTrackerLowLatencyTest,
+       IgnoresUnembeddedAndSubframeSurfacesAndDisarms) {
+  constexpr FrameSinkId kUnembeddedSinkId(5, 5);
+  constexpr FrameSinkId kOopifSinkId(6, 6);
+  Client main_client(&manager_, kChildFrameSinkId);
+  Client unembedded_client(&manager_, kUnembeddedSinkId);
+  Client oopif_client(&manager_, kOopifSinkId);
+  RegisterHierarchy(kRootFrameSinkId, kChildFrameSinkId);
+  RegisterHierarchy(kChildFrameSinkId, kOopifSinkId);
+  TickBeginFrame();
+
+  unembedded_client.support_->SubmitCompositorFrame(
+      unembedded_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  oopif_client.support_->SubmitCompositorFrame(
+      oopif_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, oopif_client.surface_id())}));
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, main_client.surface_id())}));
+  damage_tracker_->ClearLowLatencyDamage();
+  TickBeginFrame();
+  unembedded_client.support_->SubmitCompositorFrame(
+      unembedded_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  oopif_client.support_->SubmitCompositorFrame(
+      oopif_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, oopif_client.surface_id())}));
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->ClearLowLatencyDamage();
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+}
+
+TEST_F(DisplayDamageTrackerLowLatencyTest,
+       UndrawnDisarmAndSurfaceDestructionClearLowLatencyDamage) {
+  Client main_client(&manager_, kChildFrameSinkId);
+  RegisterHierarchy(kRootFrameSinkId, kChildFrameSinkId);
+  TickBeginFrame();
+
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, main_client.surface_id())}));
+  damage_tracker_->ClearLowLatencyDamage();
+
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  damage_tracker_->DidFinishFrame();
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->ClearLowLatencyDamage();
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+
+  damage_tracker_->OnSurfaceMarkedForDestruction(main_client.surface_id());
+  EXPECT_FALSE(damage_tracker_->HasDamageForLowLatency());
+}
+
+TEST_F(DisplayDamageTrackerLowLatencyTest,
+       ReportsLowLatencyIndependentlyOfInteractionDamage) {
+  TickBeginFrame();
+
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true,
+                    /*is_handling_interaction=*/true));
+
+  EXPECT_TRUE(damage_tracker_->HasDamageDueToInteraction());
+  EXPECT_TRUE(damage_tracker_->HasDamageForLowLatency());
+}
+
+TEST_F(DisplayDamageTrackerLowLatencyTest,
+       ActiveLowLatencySurfacePersistsAcrossClearUntilDisarmedOrUnembedded) {
+  Client main_client(&manager_, kChildFrameSinkId);
+  RegisterHierarchy(kRootFrameSinkId, kChildFrameSinkId);
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, main_client.surface_id())}));
+
+  damage_tracker_->ClearLowLatencyDamage();
+  const bool damage_after_clear = damage_tracker_->HasDamageForLowLatency();
+  const bool active_after_clear = damage_tracker_->HasActiveLowLatencySurface();
+  TickBeginFrame();
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false,
+                    /*is_handling_interaction=*/false,
+                    {SurfaceRange(std::nullopt, main_client.surface_id())}));
+  const bool active_after_unrelated_root_draw =
+      damage_tracker_->HasActiveLowLatencySurface();
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/false));
+  const bool active_after_child_disarm =
+      damage_tracker_->HasActiveLowLatencySurface();
+  TickBeginFrame();
+  main_client.support_->SubmitCompositorFrame(
+      main_client.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  const bool active_before_unembed =
+      damage_tracker_->HasActiveLowLatencySurface();
+  TickBeginFrame();
+  root_client_.support_->SubmitCompositorFrame(
+      root_client_.local_surface_id_,
+      MakeTestFrame(last_begin_frame_args_.frame_id,
+                    /*prefers_low_latency=*/true));
+  const bool active_after_unembed =
+      damage_tracker_->HasActiveLowLatencySurface();
+
+  EXPECT_FALSE(damage_after_clear);
+  EXPECT_TRUE(active_after_clear);
+  EXPECT_TRUE(active_after_unrelated_root_draw);
+  EXPECT_FALSE(active_after_child_disarm);
+  EXPECT_TRUE(active_before_unembed);
+  EXPECT_FALSE(active_after_unembed);
 }
 
 }  // namespace viz
