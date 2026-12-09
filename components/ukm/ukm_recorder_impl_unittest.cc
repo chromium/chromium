@@ -704,6 +704,76 @@ TEST(UkmRecorderImplTest, WebDXFeaturesSampling) {
                   downsampling_rate)));
 }
 
+TEST(UkmRecorderImplTest, WebDXFeaturesMaxLimit) {
+  TestUkmRecorderImpl impl;
+  base::HistogramTester histogram_tester;
+
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+  impl.SetWebDXFeaturesSamplingForTesting(1);
+
+  const size_t max_sources = impl.max_sources_;
+  ASSERT_GT(max_sources, 1u);
+
+  // Fill up to `max_sources_`, including an empty feature set (empty sets are
+  // preserved so server-side aggregation can count total page loads).
+  const SourceId first_source_id =
+      ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  impl.RecordWebDXFeatures(first_source_id, {kWebDXFeature1},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  const SourceId empty_source_id =
+      ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
+  impl.RecordWebDXFeatures(empty_source_id, {},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  for (size_t i = 3; i <= max_sources; ++i) {
+    impl.RecordWebDXFeatures(ConvertToSourceId(i, SourceIdType::NAVIGATION_ID),
+                             {kWebDXFeature1},
+                             kWebDXFeatureNumberOfFeaturesForTesting);
+  }
+  EXPECT_EQ(impl.webdx_features().size(), max_sources);
+  EXPECT_TRUE(impl.webdx_features().contains(empty_source_id));
+  histogram_tester.ExpectTotalCount("UKM.WebDXFeatureSets.Dropped", 0);
+
+  // New sources beyond `max_sources_` (non-empty or empty) are dropped with
+  // MAX_HIT.
+  const SourceId overflow_source_id =
+      ConvertToSourceId(max_sources + 1, SourceIdType::NAVIGATION_ID);
+  impl.RecordWebDXFeatures(overflow_source_id, {kWebDXFeature1},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  const SourceId overflow_empty_source_id =
+      ConvertToSourceId(max_sources + 2, SourceIdType::NAVIGATION_ID);
+  impl.RecordWebDXFeatures(overflow_empty_source_id, {},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  EXPECT_EQ(impl.webdx_features().size(), max_sources);
+  EXPECT_FALSE(impl.webdx_features().contains(overflow_source_id));
+  EXPECT_FALSE(impl.webdx_features().contains(overflow_empty_source_id));
+  histogram_tester.ExpectUniqueSample("UKM.WebDXFeatureSets.Dropped",
+                                      DroppedDataReason::MAX_HIT, 2);
+
+  // Updating an already-recorded source at capacity still succeeds without
+  // growing the map or emitting a drop.
+  impl.RecordWebDXFeatures(first_source_id, {kWebDXFeature2},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  EXPECT_EQ(impl.webdx_features().size(), max_sources);
+  EXPECT_TRUE(
+      impl.webdx_features().at(first_source_id).Contains(kWebDXFeature1));
+  EXPECT_TRUE(
+      impl.webdx_features().at(first_source_id).Contains(kWebDXFeature2));
+  histogram_tester.ExpectUniqueSample("UKM.WebDXFeatureSets.Dropped",
+                                      DroppedDataReason::MAX_HIT, 2);
+
+  // After storing recordings in a report, new sources can be recorded again.
+  Report report;
+  impl.StoreRecordingsInReport(&report);
+  EXPECT_EQ(static_cast<size_t>(report.web_features_size()), max_sources);
+  EXPECT_TRUE(impl.webdx_features().empty());
+
+  impl.RecordWebDXFeatures(overflow_source_id, {kWebDXFeature1},
+                           kWebDXFeatureNumberOfFeaturesForTesting);
+  EXPECT_EQ(impl.webdx_features().size(), 1u);
+  EXPECT_TRUE(impl.webdx_features().contains(overflow_source_id));
+}
+
 TEST(UkmRecorderImplTest, GetDocumentToNavigationUrlsMap) {
   base::test::TaskEnvironment task_environment;
   TestUkmRecorderImpl impl;

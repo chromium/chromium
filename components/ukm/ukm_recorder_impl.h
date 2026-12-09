@@ -243,6 +243,7 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
                            ObserverNotifiedWhenNotRecording);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesConsent);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesSampling);
+  FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, WebDXFeaturesMaxLimit);
   FRIEND_TEST_ALL_PREFIXES(UkmRecorderImplTest, GetDocumentToNavigationUrlsMap);
   FRIEND_TEST_ALL_PREFIXES(
       UkmRecorderImplTest,
@@ -399,7 +400,7 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
   Recordings recordings_;
 
   // The maximum number of Sources we'll keep in memory before discarding any
-  // new ones being added.
+  // new ones being added. Also caps `recordings_.webdx_features`.
   size_t max_sources_ = 500;
 
   // The maximum number of Sources we can keep in memory at the end of the

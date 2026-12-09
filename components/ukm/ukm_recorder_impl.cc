@@ -1142,12 +1142,19 @@ void UkmRecorderImpl::RecordWebDXFeatures(SourceId source_id,
     return;
   }
 
-  // Create a bitset for `source_id` if there is not already one. The size of
-  // the bitset is max_feature_value + 1 since 0 is included.
-  auto result = recordings_.webdx_features.try_emplace(
-      source_id,
-      /*set_size=*/max_feature_value + 1);
-  BitSet& features_set = result.first->second;
+  auto it = recordings_.webdx_features.find(source_id);
+  if (it == recordings_.webdx_features.end()) {
+    if (recordings_.webdx_features.size() >= max_sources_) {
+      RecordDroppedWebDXFeaturesSet(DroppedDataReason::MAX_HIT);
+      return;
+    }
+    // Create a bitset for `source_id`. The size of the bitset is
+    // max_feature_value + 1 since 0 is included.
+    it = recordings_.webdx_features
+             .try_emplace(source_id, /*set_size=*/max_feature_value + 1)
+             .first;
+  }
+  BitSet& features_set = it->second;
   CHECK_EQ(features_set.set_size(), max_feature_value + 1);
 
   for (const auto& feature : features) {
