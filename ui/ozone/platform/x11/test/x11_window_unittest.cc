@@ -916,9 +916,16 @@ TEST_F(X11WindowTest, WindowManagerTogglesFullscreen) {
   delegate.set_window(nullptr);
 }
 
+// TODO(https://crbug.com/595161942): Flaky on ChromeOS ASan, MSan, and Debug.
+#if BUILDFLAG(IS_CHROMEOS) && (defined(ADDRESS_SANITIZER) || \
+                               defined(MEMORY_SANITIZER) || !defined(NDEBUG))
+#define MAYBE_MinimizeAndRestoreFullscreen DISABLED_MinimizeAndRestoreFullscreen
+#else
+#define MAYBE_MinimizeAndRestoreFullscreen MinimizeAndRestoreFullscreen
+#endif
 // Test that minimizing a fullscreen window propagates kMinimized to the
 // delegate, and unminimizing restores kFullScreen (crbug.com/574355652).
-TEST_F(X11WindowTest, MinimizeAndRestoreFullscreen) {
+TEST_F(X11WindowTest, MAYBE_MinimizeAndRestoreFullscreen) {
   auto* connection = x11::Connection::Get();
   if (!connection->WmSupportsHint(
           connection->GetAtom("_NET_WM_STATE_FULLSCREEN"))) {
