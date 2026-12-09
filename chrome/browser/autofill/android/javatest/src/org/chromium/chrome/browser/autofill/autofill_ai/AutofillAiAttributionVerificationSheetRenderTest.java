@@ -63,8 +63,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(6)
-                    .setDescription("Add Remove button below Confirm button")
+                    .setRevision(7)
+                    .setDescription("Add Undo button below Remove button")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 

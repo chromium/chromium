@@ -159,9 +159,15 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
     }
 
     @Test
+    public void testOnActionClicked_undo_whenShowing_hidesSheetAndNotifiesDelegateOnce() {
+        assertActionHidesSheetAndNotifiesDelegateOnce(AutofillAiVerificationDecision.UNDO);
+    }
+
+    @Test
     public void testOnActionClicked_ignoredWhenNotShowing() {
         mModel.get(ON_ACTION_CLICKED).onResult(AutofillAiVerificationDecision.CONFIRM);
         mModel.get(ON_ACTION_CLICKED).onResult(AutofillAiVerificationDecision.HIDE);
+        mModel.get(ON_ACTION_CLICKED).onResult(AutofillAiVerificationDecision.UNDO);
 
         verifyNoInteractions(mBottomSheetController, mDelegate);
     }

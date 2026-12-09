@@ -197,6 +197,13 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
     }
 
     @Test
+    public void testUndoButton_notifiesNativeAndClearsCoordinator() {
+        assertButtonClickNotifiesNativeAndClearsCoordinator(
+                R.id.autofill_ai_attribution_verification_sheet_undo_button,
+                AutofillAiVerificationDecision.UNDO);
+    }
+
+    @Test
     public void testOnDismissed_notifiesNativeAndClearsCoordinator() {
         mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator coordinator =

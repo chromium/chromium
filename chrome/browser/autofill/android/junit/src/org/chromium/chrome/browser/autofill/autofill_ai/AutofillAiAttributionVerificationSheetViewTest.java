@@ -265,6 +265,22 @@ public class AutofillAiAttributionVerificationSheetViewTest {
     }
 
     @Test
+    public void testUndoButton_displaysLabelAndInvokesCallback() {
+        ButtonCompat undoButton =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_undo_button);
+        assertEquals(View.VISIBLE, undoButton.getVisibility());
+        assertEquals(
+                mActivity.getString(R.string.autofill_ai_attribution_verification_sheet_undo),
+                undoButton.getText().toString());
+
+        undoButton.performClick();
+
+        verify(mOnActionClicked, times(1)).onResult(AutofillAiVerificationDecision.UNDO);
+        verifyNoMoreInteractions(mOnActionClicked);
+    }
+
+    @Test
     public void testDestroy_notifiesBoundDismissHandler() {
         mView.destroy();
 

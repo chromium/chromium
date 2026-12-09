@@ -132,6 +132,13 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     }
 
     @Test
+    public void testUndoButtonClicked_hidesSheetAndNotifiesDelegateOnce() {
+        assertButtonClickHidesSheetAndNotifiesDelegateOnce(
+                R.id.autofill_ai_attribution_verification_sheet_undo_button,
+                AutofillAiVerificationDecision.UNDO);
+    }
+
+    @Test
     public void testViewDestroyed_notifiesDelegateOnce() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
         when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);

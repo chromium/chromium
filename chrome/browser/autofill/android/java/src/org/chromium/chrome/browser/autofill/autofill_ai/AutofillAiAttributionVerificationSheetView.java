@@ -40,6 +40,7 @@ import java.util.List;
     private final LinearLayout mAttributesCard;
     private final ButtonCompat mConfirmButton;
     private final ButtonCompat mRemoveButton;
+    private final ButtonCompat mUndoButton;
     private @Nullable Runnable mDismissHandler;
 
     AutofillAiAttributionVerificationSheetView(Context context) {
@@ -62,6 +63,9 @@ import java.util.List;
         mRemoveButton =
                 mScrollView.findViewById(
                         R.id.autofill_ai_attribution_verification_sheet_remove_button);
+        mUndoButton =
+                mScrollView.findViewById(
+                        R.id.autofill_ai_attribution_verification_sheet_undo_button);
     }
 
     void setDismissHandler(Runnable dismissHandler) {
@@ -74,6 +78,8 @@ import java.util.List;
         // The Remove button maps to HIDE (undo the fill and suppress future suggestions).
         mRemoveButton.setOnClickListener(
                 _ -> onActionClicked.onResult(AutofillAiVerificationDecision.HIDE));
+        mUndoButton.setOnClickListener(
+                _ -> onActionClicked.onResult(AutofillAiVerificationDecision.UNDO));
     }
 
     void setTitle(String title) {

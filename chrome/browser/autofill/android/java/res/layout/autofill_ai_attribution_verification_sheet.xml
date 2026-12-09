@@ -73,5 +73,16 @@ found in the LICENSE file.
                 "@dimen/autofill_bottom_sheet_spacing_extra_small"
             android:text=
                 "@string/autofill_ai_attribution_verification_sheet_remove" />
+
+        <org.chromium.ui.widget.ButtonCompat
+            android:id=
+                "@+id/autofill_ai_attribution_verification_sheet_undo_button"
+            style="@style/TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop=
+                "@dimen/autofill_bottom_sheet_spacing_extra_small"
+            android:text=
+                "@string/autofill_ai_attribution_verification_sheet_undo" />
     </LinearLayout>
 </ScrollView>
