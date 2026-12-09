@@ -217,11 +217,10 @@ WindowFrameProviderGtk::WindowFrameProviderGtk(ui::FrameType type,
   // Unretained() is safe since WindowFrameProviderGtk will own the signals.
   auto callback = base::BindRepeating(&WindowFrameProviderGtk::OnThemeChanged,
                                       base::Unretained(this));
-  theme_name_signal_ = ScopedGSignal(settings, "notify::gtk-theme-name",
-                                     callback, G_CONNECT_AFTER);
-  prefer_dark_signal_ =
-      ScopedGSignal(settings, "notify::gtk-application-prefer-dark-theme",
-                    callback, G_CONNECT_AFTER);
+  for (const auto& signal : GetThemeChangedSignals(settings)) {
+    theme_signals_.emplace_back(settings, signal.c_str(), callback,
+                                G_CONNECT_AFTER);
+  }
 }
 
 WindowFrameProviderGtk::~WindowFrameProviderGtk() = default;

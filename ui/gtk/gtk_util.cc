@@ -23,6 +23,7 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_tokenizer.h"
 #include "base/strings/string_util.h"
@@ -748,6 +749,20 @@ std::string GetGtkSettingsStringProperty(GtkSettings* settings,
   std::string prop_value(g_value_get_string(&layout));
   g_value_unset(&layout);
   return prop_value;
+}
+
+std::vector<std::string> GetThemeChangedSignals(GtkSettings* settings) {
+  std::vector<std::string> signals = {
+      "notify::gtk-theme-name", "notify::gtk-application-prefer-dark-theme"};
+  // GTK 4.20+ binds these to the media features of the theme's CSS provider,
+  // so changing them restyles the theme directly.
+  for (const char* property :
+       {"gtk-interface-color-scheme", "gtk-interface-contrast"}) {
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(settings), property)) {
+      signals.push_back(base::StrCat({"notify::", property}));
+    }
+  }
+  return signals;
 }
 
 GtkIconTheme* GetDefaultIconTheme() {
