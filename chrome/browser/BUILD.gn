@@ -1858,6 +1858,7 @@ source_set("core") {
       ":shutdown_watchdog_mac",
       "//chrome/app_shim",
       "//chrome/browser/apps/app_shim",
+      "//chrome/browser/browser_actuator/local_actuation",
       "//chrome/browser/browser_actuator/profile_registry",
       "//chrome/browser/enterprise/connectors/device_trust/key_management/core/mac",
       "//chrome/browser/mac",

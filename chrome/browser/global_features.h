@@ -58,6 +58,12 @@ class ApplicationLocaleStorage;
 class AudioProcessMlModelForwarder;
 class BrowserProcess;
 
+#if BUILDFLAG(IS_MAC)
+namespace browser_actuator {
+class LocalActuationService;
+}  // namespace browser_actuator
+#endif
+
 namespace installer_downloader {
 class InstallerDownloaderController;
 }
@@ -427,6 +433,11 @@ class GlobalFeatures {
   std::unique_ptr<tabs_api::TabDragSessionManager> tab_drag_session_manager_;
 
   std::unique_ptr<GlassFrameService> glass_frame_service_;
+
+#if BUILDFLAG(IS_MAC)
+  std::unique_ptr<browser_actuator::LocalActuationService>
+      local_actuation_service_;
+#endif
 
 #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
   std::unique_ptr<request_header_integrity::ChromeCompaneroHost>

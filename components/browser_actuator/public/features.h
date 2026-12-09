@@ -19,6 +19,7 @@ BASE_DECLARE_FEATURE(kBrowserActuator);
 BASE_DECLARE_FEATURE(kBrowserActuatorInternals);
 #if BUILDFLAG(IS_MAC)
 BASE_DECLARE_FEATURE(kBrowserActuatorProfileRegistry);
+BASE_DECLARE_FEATURE(kBrowserActuatorLocalActuationService);
 #endif  // BUILDFLAG(IS_MAC)
 BASE_DECLARE_FEATURE(kEnableBrowserActuatorForGlicExperimentalTriggering);
 

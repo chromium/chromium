@@ -64,6 +64,10 @@
 #include "chrome/browser/win/installer_downloader/installer_downloader_infobar_delegate.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/browser_actuator/local_actuation/local_actuation_service.h"
+#endif
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/lifetime/scheduled_restart_manager.h"
 #endif
@@ -320,6 +324,12 @@ void GlobalFeatures::PreMainMessageLoopRun() {
         GetUserDataFactory().CreateInstance<GlassFrameService>(
             *g_browser_process, *g_browser_process);
   }
+  // This runs after the process singleton is acquired, so a browser process
+  // that hands off to a running one and exits never registers the service.
+  // Unlike the profile registry, the service also starts for a non-default
+  // user data directory, under that directory's own name.
+  local_actuation_service_ =
+      browser_actuator::LocalActuationService::MaybeCreate();
 #endif
 
   if (base::FeatureList::IsEnabled(
@@ -365,6 +375,9 @@ void GlobalFeatures::PostMainMessageLoopRun() {
   tab_drag_session_manager_.reset();
 
   glass_frame_service_.reset();
+#if BUILDFLAG(IS_MAC)
+  local_actuation_service_.reset();
+#endif
 
 #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
   chrome_companero_host_.reset();

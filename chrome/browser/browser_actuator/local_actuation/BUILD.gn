@@ -58,6 +58,30 @@ source_set("mach_server") {
   ]
 }
 
+# Owns the browser process's `MachRequestServer` and routes verified requests
+# on the UI sequence.
+source_set("local_actuation") {
+  sources = [
+    "local_actuation_service.cc",
+    "local_actuation_service.h",
+  ]
+
+  public_deps = [
+    ":mach_server",
+    "//base",
+  ]
+
+  deps = [
+    ":names",
+    ":peer_verifier",
+    ":service_name",
+    "//chrome/common:constants",
+    "//components/browser_actuator/local_actuation/proto",
+    "//components/browser_actuator/public:feature_list",
+    "//crypto",
+  ]
+}
+
 source_set("test_support") {
   testonly = true
 
@@ -84,19 +108,25 @@ source_set("unit_tests") {
   sources = [
     "local_actuation_peer_verifier_unittest.cc",
     "local_actuation_service_name_unittest.cc",
+    "local_actuation_service_unittest.cc",
     "local_actuation_wire_format_unittest.cc",
     "mach_request_server_unittest.cc",
   ]
 
   deps = [
+    ":local_actuation",
     ":mach_server",
+    ":names",
     ":peer_verifier",
     ":service_name",
     ":test_support",
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
+    "//chrome/common:constants",
     "//components/browser_actuator/local_actuation/proto",
+    "//components/browser_actuator/public:feature_list",
+    "//crypto:test_support",
     "//testing/gtest",
   ]
 }

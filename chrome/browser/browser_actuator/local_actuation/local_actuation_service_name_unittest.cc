@@ -4,6 +4,9 @@
 
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 
+#include <servers/bootstrap.h>
+
+#include <cstddef>
 #include <string>
 
 #include "base/apple/foundation_util.h"
@@ -31,6 +34,14 @@ TEST(LocalActuationServiceNameTest, IgnoresTrailingSeparators) {
       GetLocalActuationInstallId(
           kBundleId, base::FilePath(base::StrCat({kUserDataDir, "/"}))),
       GetLocalActuationInstallId(kBundleId, base::FilePath(kUserDataDir)));
+}
+
+// launchd limits a bootstrap name to `BOOTSTRAP_MAX_NAME_LEN` bytes, including
+// the terminating NUL.
+TEST(LocalActuationServiceNameTest, InstallIdFitsInBootstrapName) {
+  const std::string canary_id = GetLocalActuationInstallId(
+      "com.google.Chrome.canary", base::FilePath(kUserDataDir));
+  EXPECT_LT(canary_id.size(), static_cast<size_t>(BOOTSTRAP_MAX_NAME_LEN));
 }
 
 TEST(LocalActuationServiceNameTest, DiffersByUserDataDirAndBundleId) {
