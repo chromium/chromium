@@ -11287,6 +11287,25 @@ Worker ควรจะรับ Controller สำหรับ URL ของ BLOB
 <translation id="8028814157747157754">เปิดใช้ผู้ให้บริการค้นหาเริ่มต้นและอนุญาตให้ผู้ใช้แก้ไขรายชื่อผู้ให้บริการค้นหา</translation>
 <translation id="8029201909194194377">ระยะเวลาเซสชันสูงสุดที่อนุญาตสำหรับการเชื่อมต่อของการเข้าถึงจากระยะไกล</translation>
 <translation id="8030228699677851043">ทำให้ลักษณะการทำงานที่ SharedWorker ทำกับ URL ของ BLOB สอดคล้องกับข้อมูลจำเพาะ</translation>
+<translation id="8031430905328161822">นโยบายนี้ควบคุมฟีเจอร์การแชร์แท็บอัจฉริยะของ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ผ่านแผงด้านข้างหรือแท็บของ <ph name="PRODUCT_NAME" />
+
+โปรดทราบว่านโยบายนี้ไม่มีผลต่อ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> บนเว็บ โดยจะควบคุมเฉพาะวิธีที่ผู้ใช้แชร์ข้อมูลกับแอปเมื่อใช้ <ph name="PRODUCT_NAME" />
+
+0 = ผู้ใช้แชร์เนื้อหาในหน้าหรือไฟล์กับ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ได้
+
+1 = ผู้ใช้แชร์เนื้อหาในหน้าหรือไฟล์กับ <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> ไม่ได้ จุดแรกเข้าสำหรับการแชร์บริบทและแผงด้านข้างจะถูกปิดใช้หรือซ่อนไว้
+
+ระบบจะไม่สนใจนโยบายนี้เมื่อ <ph name="GOOGLE_SEARCH_PRODUCT_NAME" /> ไม่ใช่เครื่องมือค้นหาเริ่มต้นของผู้ใช้ เนื่องจากฟีเจอร์นี้ปิดใช้อยู่
+
+นโยบายนี้ไม่ขึ้นอยู่กับนโยบาย <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> นโยบาย <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> จะควบคุมเฉพาะจุดเริ่มต้นในแถบอเนกประสงค์หรือช่องค้นหาใน NTP ขณะที่นโยบายนี้ควบคุมการแชร์บริบทผ่านแผงด้านข้างหรือแท็บ
+
+นโยบายนี้ยังไม่ได้ควบคุมการผสานรวม <ph name="GOOGLE_GEMINI_PRODUCT_NAME" /> ซึ่ง <ph name="GEMINI_SETTINGS_POLICY_NAME" /> สามารถปิดใช้ได้
+
+โปรดทราบว่าหากปิดใช้ <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> นโยบายนี้จะไม่มีผล
+
+หากไม่ได้ตั้งค่านโยบายนี้ ระบบจะเปิดใช้ฟีเจอร์นี้ (ขึ้นอยู่กับ <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />)
+
+ดูข้อมูลเพิ่มเติมเกี่ยวกับการจัดการข้อมูลสำหรับฟีเจอร์ Generative AI ได้ที่ https://support.google.com/chrome/a?p=generative_ai_settings</translation>
 <translation id="8031651557770840616">ไม่อนุญาตให้ใช้วอลเปเปอร์ Generative AI</translation>
 <translation id="8035570672225663428">เปิดใช้รูปแบบการชาร์จแบบปรับอัตโนมัติซึ่งจะพักขั้นตอนการชาร์จไว้ชั่วคราวเพื่อยืดอายุการใช้งานแบตเตอรี่</translation>
 <translation id="8038007682032315784">ปิดใช้ <ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" /> ในหน้าเว็บทุกหน้า</translation>
