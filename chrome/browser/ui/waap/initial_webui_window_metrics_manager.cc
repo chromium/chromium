@@ -46,10 +46,10 @@ InitialWebUIWindowMetricsManager::~InitialWebUIWindowMetricsManager() {
     waap_service_->OnStartupBrowserWindowClosedBeforeFirstPaint(
         *window_show_first_requested_time_, base::TimeTicks::Now());
   } else if (!is_new_window_first_paint_recorded_ &&
-             new_window_start_time_.has_value()) {
+             window_creation_info_.has_value()) {
     waap_service_->OnNewWindowBrowserWindowClosedBeforeFirstPaint(
-        creation_source_, was_created_with_existing_windows_,
-        *new_window_start_time_, base::TimeTicks::Now());
+        window_creation_info_->source, was_created_with_existing_windows_,
+        window_creation_info_->creation_time, base::TimeTicks::Now());
   }
 }
 
@@ -145,13 +145,18 @@ void InitialWebUIWindowMetricsManager::SetWindowCreationInfo(
     waap::NewWindowCreationSource source,
     base::TimeTicks creation_time,
     base::TimeTicks trigger_time) {
-  creation_source_ = source;
-  new_window_start_time_ = creation_time;
-  new_window_trigger_time_ = trigger_time;
+  CHECK(!creation_time.is_null());
+  window_creation_info_ = WindowCreationInfo{
+      .source = source,
+      .creation_time = creation_time,
+      .trigger_time = trigger_time,
+  };
 }
 
 void InitialWebUIWindowMetricsManager::OnBrowserWindowShowRequested(
     base::TimeTicks time) {
+  CHECK(!time.is_null());
+  CHECK(window_creation_info_.has_value());
   if (browser_ && browser_->GetWindow() &&
       browser_->GetWindow()->IsMinimized()) {
     should_skip_latency_metrics_ = true;
@@ -181,9 +186,9 @@ void InitialWebUIWindowMetricsManager::OnBrowserWindowFirstPresentation(
       waap_service_->OnStartupBrowserWindowShowRequestedToFirstPaint(
           *window_show_first_requested_time_, timestamp);
     } else if (!is_new_window_first_paint_recorded_ &&
-               new_window_start_time_.has_value()) {
+               window_creation_info_.has_value()) {
       waap_service_->OnNewWindowBrowserWindowShowRequestedToFirstPaint(
-          creation_source_, was_created_with_existing_windows_,
+          window_creation_info_->source, was_created_with_existing_windows_,
           *window_show_first_requested_time_, timestamp);
     }
   }
@@ -215,11 +220,12 @@ void InitialWebUIWindowMetricsManager::OnBrowserWindowFirstPresentation(
     is_new_window_first_paint_recorded_ = true;
     waap_service_->OnBrowserWindowFirstPresentation(timestamp);
   } else if (!is_new_window_first_paint_recorded_ &&
-             new_window_start_time_.has_value()) {
+             window_creation_info_.has_value()) {
     is_new_window_first_paint_recorded_ = true;
     waap_service_->OnNewWindowBrowserWindowFirstPresentation(
-        creation_source_, was_created_with_existing_windows_,
-        *new_window_start_time_, timestamp, new_window_trigger_time_);
+        window_creation_info_->source, was_created_with_existing_windows_,
+        window_creation_info_->creation_time, timestamp,
+        window_creation_info_->trigger_time);
   }
 }
 
@@ -267,11 +273,11 @@ void InitialWebUIWindowMetricsManager::OnReloadButtonFirstPaint(
   if (is_startup) {
     is_new_window_reload_button_first_paint_recorded_ = true;
   } else if (!is_new_window_reload_button_first_paint_recorded_ &&
-             new_window_start_time_.has_value()) {
+             window_creation_info_.has_value()) {
     is_new_window_reload_button_first_paint_recorded_ = true;
     waap_service_->OnNewWindowReloadButtonFirstPaint(
-        creation_source_, was_created_with_existing_windows_,
-        *new_window_start_time_, timestamp);
+        window_creation_info_->source, was_created_with_existing_windows_,
+        window_creation_info_->creation_time, timestamp);
   }
 }
 
@@ -286,11 +292,11 @@ void InitialWebUIWindowMetricsManager::OnReloadButtonFirstContentfulPaint(
   if (is_startup) {
     is_new_window_reload_button_first_contentful_paint_recorded_ = true;
   } else if (!is_new_window_reload_button_first_contentful_paint_recorded_ &&
-             new_window_start_time_.has_value()) {
+             window_creation_info_.has_value()) {
     is_new_window_reload_button_first_contentful_paint_recorded_ = true;
     waap_service_->OnNewWindowReloadButtonFirstContentfulPaint(
-        creation_source_, was_created_with_existing_windows_,
-        *new_window_start_time_, timestamp);
+        window_creation_info_->source, was_created_with_existing_windows_,
+        window_creation_info_->creation_time, timestamp);
   }
 }
 
@@ -323,12 +329,11 @@ void InitialWebUIWindowMetricsManager::RecordPaintDeltaIfAvailable() {
   if (is_startup_reload_button_first_paint_) {
     waap_service_->OnStartupBrowserWindowToReloadButtonFirstPaintGap(
         *browser_window_first_paint_time_, *reload_button_first_paint_time_);
-  } else if (!new_window_delta_recorded_ &&
-             new_window_start_time_.has_value()) {
+  } else if (!new_window_delta_recorded_ && window_creation_info_.has_value()) {
     // Handle New Window metrics once per window.
     new_window_delta_recorded_ = true;
     waap_service_->OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
-        creation_source_, was_created_with_existing_windows_,
+        window_creation_info_->source, was_created_with_existing_windows_,
         *browser_window_first_paint_time_, *reload_button_first_paint_time_);
   }
 }

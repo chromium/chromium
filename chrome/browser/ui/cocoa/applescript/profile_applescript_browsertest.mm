@@ -129,7 +129,7 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, ProfileWindows) {
   }
 
   // Create a window for the second profile.
-  BrowserWindowInterface* browser2 = CreateBrowserWindow(
+  BrowserWindowInterface* browser2 = CreateBrowserWindowForTesting(
       BrowserWindowCreateParams(&second_profile, /*from_user_gesture=*/false));
   browser2->GetWindow()->Show();
 
