@@ -4,8 +4,8 @@ URL: https://github.com/madler/zlib/tree/master/contrib/minizip
 Version: 1.4
 Revision: 99623ef7097352da7993ba614161fd6a311e046e
 Update Mechanism: Manual
-License: Zlib
-License File: //third_party/zlib/LICENSE
+License: Zlib, Info-ZIP
+License File: src/MiniZip64_info.txt, src/LICENSE.Info-Zip
 Shipped: yes
 Security Critical: yes
 CPEPrefix: cpe:/a:minizip_project:minizip
