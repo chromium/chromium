@@ -187,10 +187,12 @@ String WebFrameSerializerImpl::PreActionBeforeSerializeOpenTag(
       param->have_added_xml_processing_directive = true;
       // Get encoding info.
       String xml_encoding = param->document->xmlEncoding();
-      if (xml_encoding.empty())
+      if (!Document::IsValidXMLEncodingName(xml_encoding)) {
         xml_encoding = param->document->EncodingName();
-      if (xml_encoding.empty())
+      }
+      if (!Document::IsValidXMLEncodingName(xml_encoding)) {
         xml_encoding = Utf8Encoding().GetName();
+      }
       result.Append("<?xml version=\"");
       result.Append(param->document->xmlVersion());
       result.Append("\" encoding=\"");

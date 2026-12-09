@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -503,6 +504,39 @@ TEST_F(XmlParserRsTest, CommentsIgnored) {
 
     ASSERT_EQ((*root->GetChildren())[0]->GetType(), Node::Type::kElement);
     EXPECT_THAT((*root->GetChildren())[0]->GetName(), Pointee(Name{"child"}));
+  }
+}
+
+TEST_F(XmlParserRsTest, XmlDeclarationSyntax) {
+  {
+    ASSERT_OK_AND_ASSIGN(
+        auto doc,
+        ParseXml(R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>)"
+                 R"(<root/>)"));
+    ASSERT_OK(doc);
+    const Node* root = doc->GetRoot();
+    ASSERT_EQ(root->GetType(), Node::Type::kElement);
+    EXPECT_THAT(root->GetName(), Pointee(Name{"root"}));
+  }
+
+  constexpr auto kInvalidInputs = std::to_array<std::string_view>({
+      R"(<?xml version="1.0" encoding="UTF-8&quot;?&gt;&lt;a/&gt;"?><root/>)",
+      R"(<?xml version="1.0" encoding="&#x55;TF-8"?><root/>)",
+      R"(<?xml version="&#x31;.0"?><root/>)",
+      R"(<?xml version="1.0" standalone="&#x79;es"?><root/>)",
+      R"(<?xml vencoding:ersion="1.0"?><root/>)",
+      R"(<?xml version="1.0" ex:ncoding="UTF-8"?><root/>)",
+      R"(<?xml version="1.0" sencoding:tandalone="yes"?><root/>)",
+      R"(<?xml version="1.0" encoding='UTF-8"'?><root/>)",
+      R"(<?xml version="1.0" encoding=""?><root/>)",
+      R"(<?xml version="1.0" encoding="1UTF-8"?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF 8"?><root/>)",
+  });
+
+  for (std::string_view input : kInvalidInputs) {
+    SCOPED_TRACE(input);
+    ASSERT_OK_AND_ASSIGN(auto doc, ParseXml(input));
+    EXPECT_FALSE(doc.has_value());
   }
 }
 

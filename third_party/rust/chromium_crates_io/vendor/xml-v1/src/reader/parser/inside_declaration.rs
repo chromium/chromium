@@ -5,9 +5,17 @@ use crate::reader::lexer::Token;
 use crate::util::Encoding;
 
 use super::{
-    DeclarationSubstate, Encountered, PullParser, QualifiedNameTarget, Result, State,
+    DeclarationSubstate, Encountered, PullParser, QualifiedNameTarget, QuoteToken, Result, State,
     DEFAULT_VERSION,
 };
+
+/// https://www.w3.org/TR/xml/#NT-EncName
+/// `[81] EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*`
+fn is_valid_enc_name(s: &str) -> bool {
+    let mut bytes = s.bytes();
+    bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
+        && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
 
 impl PullParser {
     #[inline(never)]
@@ -45,6 +53,44 @@ impl PullParser {
         }))
     }
 
+    /// Reads a quoted literal value inside an XML declaration (`version`,
+    /// `encoding`, or `standalone`). Unlike `read_attribute_value`, XML
+    /// declaration pseudo-attributes do not expand entity or character
+    /// references, do not normalize whitespace, and do not permit embedded
+    /// quotes or markup tokens.
+    fn read_declaration_value<F>(&mut self, t: Token, on_value: F) -> Option<Result>
+        where F: FnOnce(&mut Self, String) -> Option<Result> {
+        match t {
+            Token::Character(c) if self.data.quote.is_none() && is_whitespace_char(c) => None,
+
+            Token::DoubleQuote | Token::SingleQuote => match self.data.quote {
+                None => {
+                    self.data.quote = QuoteToken::from_token(t);
+                    None
+                },
+                Some(q) if q.as_token() == t => {
+                    self.data.quote = None;
+                    let value = self.take_buf();
+                    on_value(self, value)
+                },
+                _ => Some(self.error(SyntaxError::UnexpectedToken(t))),
+            },
+
+            Token::Character(c) if self.data.quote.is_some() => {
+                if !self.is_valid_xml_char_not_restricted(c) {
+                    return Some(self.error(SyntaxError::InvalidCharacterEntity(c as u32)));
+                }
+                if self.buf.len() > self.config.max_name_length.min(self.config.max_attribute_length) {
+                    return Some(self.error(SyntaxError::ExceededConfiguredLimit));
+                }
+                self.buf.push(c);
+                None
+            },
+
+            _ => Some(self.error(SyntaxError::UnexpectedToken(t))),
+        }
+    }
+
     // TODO: remove redundancy via macros or extra methods
     pub fn inside_declaration(&mut self, t: Token, s: DeclarationSubstate) -> Option<Result> {
         match s {
@@ -58,7 +104,7 @@ impl PullParser {
 
             DeclarationSubstate::InsideVersion => self.read_qualified_name(t, QualifiedNameTarget::Attribute, |this, token, name| {
                 match &*name.local_name {
-                    "ersion" if name.namespace.is_none() =>
+                    "ersion" if name.prefix.is_none() && name.namespace.is_none() =>
                         this.into_state_continue(State::InsideDeclaration(
                             if token == Token::EqualsSign {
                                 DeclarationSubstate::InsideVersionValue
@@ -78,7 +124,7 @@ impl PullParser {
                 _ => Some(self.error(SyntaxError::UnexpectedToken(t))),
             },
 
-            DeclarationSubstate::InsideVersionValue => self.read_attribute_value(t, |this, value| {
+            DeclarationSubstate::InsideVersionValue => self.read_declaration_value(t, |this, value| {
                 this.data.version = match &*value {
                     "1.0" => Some(XmlVersion::Version10),
                     "1.1" => Some(XmlVersion::Version11),
@@ -120,7 +166,7 @@ impl PullParser {
 
             DeclarationSubstate::InsideEncoding => self.read_qualified_name(t, QualifiedNameTarget::Attribute, |this, token, name| {
                 match &*name.local_name {
-                    "ncoding" if name.namespace.is_none() =>
+                    "ncoding" if name.prefix.is_none() && name.namespace.is_none() =>
                         this.into_state_continue(State::InsideDeclaration(
                             if token == Token::EqualsSign { DeclarationSubstate::InsideEncodingValue } else { DeclarationSubstate::AfterEncoding }
                         )),
@@ -136,9 +182,13 @@ impl PullParser {
                 _ => Some(self.error(SyntaxError::UnexpectedToken(t))),
             },
 
-            DeclarationSubstate::InsideEncodingValue => self.read_attribute_value(t, |this, value| {
-                this.data.encoding = Some(value);
-                this.into_state_continue(State::InsideDeclaration(DeclarationSubstate::AfterEncodingValue))
+            DeclarationSubstate::InsideEncodingValue => self.read_declaration_value(t, |this, value| {
+                if is_valid_enc_name(&value) {
+                    this.data.encoding = Some(value);
+                    this.into_state_continue(State::InsideDeclaration(DeclarationSubstate::AfterEncodingValue))
+                } else {
+                    Some(this.error(SyntaxError::InvalidEncodingName(value.into())))
+                }
             }),
 
             DeclarationSubstate::AfterEncodingValue => match t {
@@ -160,7 +210,7 @@ impl PullParser {
 
             DeclarationSubstate::InsideStandaloneDecl => self.read_qualified_name(t, QualifiedNameTarget::Attribute, |this, token, name| {
                 match &*name.local_name {
-                    "tandalone" if name.namespace.is_none() =>
+                    "tandalone" if name.prefix.is_none() && name.namespace.is_none() =>
                         this.into_state_continue(State::InsideDeclaration(
                             if token == Token::EqualsSign {
                                 DeclarationSubstate::InsideStandaloneDeclValue
@@ -180,7 +230,7 @@ impl PullParser {
                 _ => Some(self.error(SyntaxError::UnexpectedToken(t))),
             },
 
-            DeclarationSubstate::InsideStandaloneDeclValue => self.read_attribute_value(t, |this, value| {
+            DeclarationSubstate::InsideStandaloneDeclValue => self.read_declaration_value(t, |this, value| {
                 let standalone = match &*value {
                     "yes" => Some(true),
                     "no"  => Some(false),

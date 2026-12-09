@@ -16,6 +16,7 @@
 #include <libxslt/xsltInternals.h>
 #include <libxslt/xsltutils.h>
 
+#include <array>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -29,6 +30,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/editing/serializers/serialization.h"
 #include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser_rs.h"
@@ -1091,6 +1093,205 @@ TEST(XMLDocumentParserTest, XsltXmlCdataSectionElementsPreserved) {
         out.serialized.find("<![CDATA[<span id=\"inner\">sample</span>]]>"),
         std::string::npos);
   }
+}
+
+TEST_P(XMLDocumentParserParameterizedTest, XMLDeclarationEncodingSyntax) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  execution_context.GetExecutionContext().SetUpSecurityContextForTesting();
+
+  ScopedXMLRustForNonXsltForTest scoped_non_xslt(GetParam());
+
+  constexpr auto kInvalidInputs = std::to_array<std::string_view>({
+      R"(<?xml version="1.0" encoding="UTF-8&quot;?&gt;&lt;a/&gt;"?><root/>)",
+      R"(<?xml version="1.0" encoding='UTF-8"?><a/>'?><root/>)",
+      R"(<?xml version="1.0" encoding="&#x55;TF-8"?><root/>)",
+      R"(<?xml version="1.0" encoding="&#85;TF-8"?><root/>)",
+      R"(<?xml version="&#x31;.0"?><root/>)",
+      R"(<?xml version="&#49;.0" encoding="UTF-8"?><root/>)",
+      R"(<?xml version="1.&#48;" encoding="UTF-8"?><root/>)",
+      R"(<?xml version="1.0" standalone="&#x79;es"?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF-8" standalone="&#121;es"?><root/>)",
+      R"(<?xml version="1.0" encoding='UTF-8" standalone="yes'?><root/>)",
+      R"(<?xml version="1.0" encoding="'UTF-8"?><root/>)",
+      R"(<?xml vencoding:ersion="1.0"?><root/>)",
+      R"(<?xml version="1.0" ex:ncoding="ISO-8859-1"?><root/>)",
+      R"(<?xml version="1.0" sencoding:tandalone="yes"?><root/>)",
+      R"(<?xml version="1.0" encoding=""?><root/>)",
+      R"(<?xml version="1.0" encoding="1UTF-8"?><root/>)",
+      R"(<?xml version="1.0" encoding="-UTF-8"?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF 8"?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF-8 "?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF-8?>"?><root/>)",
+      R"(<?xml version="1.0" encoding="UTF-8>"?><root/>)",
+      "<?xml version=\"1.0\" encoding=\"\u00DCTF-8\"?><root/>",
+  });
+
+  for (std::string_view input : kInvalidInputs) {
+    auto& doc =
+        *Document::CreateForTest(execution_context.GetExecutionContext());
+    doc.SetContent(String::FromUtf8(input));
+    EXPECT_EQ(doc.UsingRustXmlParserForTesting(), GetParam()) << input;
+    EXPECT_FALSE(doc.WellFormed()) << input;
+    EXPECT_FALSE(doc.HasXMLDeclaration()) << input;
+    ASSERT_TRUE(doc.documentElement()) << input;
+    EXPECT_NE(doc.documentElement()->localName(), "root") << input;
+    EXPECT_NE(doc.QuerySelector(AtomicString("parsererror")), nullptr) << input;
+    EXPECT_TRUE(doc.xmlEncoding().empty()) << input;
+    String serialized = CreateMarkup(&doc);
+    EXPECT_EQ(serialized.find("<a/>"), kNotFound) << input;
+  }
+
+  struct ValidCase {
+    std::string_view input;
+    const char* expected_encoding;
+    const char* expected_prefix;
+  };
+  constexpr auto kValidCases = std::to_array<ValidCase>({
+      {R"(<?xml version="1.0" encoding="UTF-8"?><root/>)", "UTF-8",
+       R"(<?xml version="1.0" encoding="UTF-8"?>)"},
+      {R"(<?xml version='1.0' encoding='ISO-8859-1'?><root/>)", "ISO-8859-1",
+       R"(<?xml version="1.0" encoding="ISO-8859-1"?>)"},
+      {R"(<?xml version="1.0" encoding="windows-1251" standalone="yes"?><root/>)",
+       "windows-1251",
+       R"(<?xml version="1.0" encoding="windows-1251" standalone="yes"?>)"},
+      {"<?xml\tversion=\"1.0\"\nencoding=\"windows-1251\"?>\n<root/>",
+       "windows-1251", R"(<?xml version="1.0" encoding="windows-1251"?>)"},
+      {R"(<?xml version="1.0" encoding="Shift_JIS"?><root/>)", "Shift_JIS",
+       R"(<?xml version="1.0" encoding="Shift_JIS"?>)"},
+      {R"(<?xml version="1.0" encoding="ISO-8859-1.1987"?><root/>)",
+       "ISO-8859-1.1987",
+       R"(<?xml version="1.0" encoding="ISO-8859-1.1987"?>)"},
+      {R"(<?xml version="1.0" encoding="a0._-Z"?><root/>)", "a0._-Z",
+       R"(<?xml version="1.0" encoding="a0._-Z"?>)"},
+      {R"(<?xml version="1.0"?><root encoding="custom_value"/>)", nullptr,
+       R"(<?xml version="1.0"?><root encoding="custom_value"/>)"},
+  });
+
+  for (const auto& test_case : kValidCases) {
+    auto& doc =
+        *Document::CreateForTest(execution_context.GetExecutionContext());
+    doc.SetContent(String::FromUtf8(test_case.input));
+    EXPECT_EQ(doc.UsingRustXmlParserForTesting(), GetParam())
+        << test_case.input;
+    EXPECT_TRUE(doc.WellFormed()) << test_case.input;
+    EXPECT_TRUE(doc.HasXMLDeclaration()) << test_case.input;
+    ASSERT_TRUE(doc.documentElement()) << test_case.input;
+    EXPECT_EQ(doc.documentElement()->localName(), "root") << test_case.input;
+    if (test_case.expected_encoding) {
+      EXPECT_EQ(doc.xmlEncoding(), test_case.expected_encoding)
+          << test_case.input;
+    } else {
+      EXPECT_TRUE(doc.xmlEncoding().empty()) << test_case.input;
+    }
+    String serialized = CreateMarkup(&doc);
+    EXPECT_TRUE(serialized.starts_with(test_case.expected_prefix))
+        << serialized;
+  }
+}
+
+TEST_P(XMLDocumentParserParameterizedTest, XMLDeclarationEncodingChunked) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  execution_context.GetExecutionContext().SetUpSecurityContextForTesting();
+  ScopedXMLRustForNonXsltForTest scoped_non_xslt(GetParam());
+
+  auto parse_chunks = [&](const auto& chunks, const char* expected_encoding) {
+    SCOPED_TRACE(chunks.front());
+    auto& doc =
+        *Document::CreateForTest(execution_context.GetExecutionContext());
+    doc.open();
+    ScriptableDocumentParser* parser = doc.GetScriptableDocumentParser();
+    ASSERT_TRUE(parser);
+    EXPECT_EQ(doc.UsingRustXmlParserForTesting(), GetParam());
+    for (std::string_view chunk : chunks) {
+      parser->Append(String::FromUtf8(chunk));
+    }
+    parser->Finish();
+    if (expected_encoding) {
+      EXPECT_TRUE(parser->WellFormed());
+      EXPECT_TRUE(doc.HasXMLDeclaration());
+      EXPECT_EQ(doc.xmlEncoding(), expected_encoding);
+      ASSERT_TRUE(doc.documentElement());
+      EXPECT_EQ(doc.documentElement()->localName(), "root");
+    } else {
+      EXPECT_FALSE(parser->WellFormed());
+      EXPECT_FALSE(doc.HasXMLDeclaration());
+      EXPECT_TRUE(doc.xmlEncoding().empty());
+    }
+  };
+
+  parse_chunks(std::to_array<std::string_view>({
+                   R"(<?xml version="1.0" encoding="UTF-)",
+                   R"(8&quot;?&gt;"?><root/>)",
+               }),
+               /*expected_encoding=*/nullptr);
+  parse_chunks(std::to_array<std::string_view>({
+                   R"(<?xml version="1.&#48;" standalone="&#121;es")",
+                   "?><root/>",
+               }),
+               /*expected_encoding=*/nullptr);
+  parse_chunks(std::to_array<std::string_view>({
+                   R"(<?xml version="1.0" encoding="windows-)",
+                   R"(1251"?)",
+                   "><root/>",
+               }),
+               "windows-1251");
+  parse_chunks(std::to_array<std::string_view>({
+                   "\uFEFF<?xml\tversion=\"1.0\"\r\n",
+                   R"(encoding="ISO-8859-1"?)",
+                   "><root/>",
+               }),
+               "ISO-8859-1");
+}
+
+TEST(XMLDocumentParserTest, XMLDeclarationEncodingSerializationInvariant) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  execution_context.GetExecutionContext().SetUpSecurityContextForTesting();
+  auto& doc = *Document::CreateForTest(execution_context.GetExecutionContext());
+  doc.SetContent("<root/>");
+  doc.SetHasXMLDeclaration(true);
+
+  constexpr auto kInvalidEncodings = std::to_array<std::string_view>({
+      R"(UTF-8"?><a/>)",
+      "UTF 8",
+      "1UTF-8",
+      "-UTF-8",
+      R"(UTF-8")",
+      "UTF-8>",
+  });
+
+  for (std::string_view encoding : kInvalidEncodings) {
+    doc.SetXMLEncoding(String::FromUtf8(encoding));
+    EXPECT_TRUE(doc.xmlEncoding().empty()) << encoding;
+    String serialized = CreateMarkup(&doc);
+    EXPECT_EQ(serialized, "<?xml version=\"1.0\"?><root/>") << encoding;
+  }
+
+  doc.SetXMLEncoding("windows-1251");
+  EXPECT_EQ(doc.xmlEncoding(), "windows-1251");
+  EXPECT_EQ(CreateMarkup(&doc),
+            "<?xml version=\"1.0\" encoding=\"windows-1251\"?><root/>");
+}
+
+TEST(XMLDocumentParserTest, XMLDeclarationEncodingStartDocumentBoundary) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  execution_context.GetExecutionContext().SetUpSecurityContextForTesting();
+  ScopedXMLParsingRustForTest scoped_rust(true);
+
+  auto& doc = *Document::CreateForTest(execution_context.GetExecutionContext());
+  auto* parser = MakeGarbageCollected<XMLDocumentParserRs>(doc, nullptr);
+
+  parser->StartDocument("1.0", R"(UTF-8"?><a/>)",
+                        xml_ffi::StandaloneInfo::kStandaloneYes);
+
+  EXPECT_FALSE(parser->WellFormed());
+  EXPECT_FALSE(doc.HasXMLDeclaration());
+  EXPECT_TRUE(doc.xmlEncoding().empty());
+  EXPECT_FALSE(doc.xmlStandalone());
+  EXPECT_EQ(doc.XmlStandaloneStatus(), Document::kStandaloneUnspecified);
 }
 
 }  // namespace blink

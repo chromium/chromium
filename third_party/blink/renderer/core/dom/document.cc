@@ -425,6 +425,7 @@
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
+#include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/code_point_iterator.h"
@@ -1966,6 +1967,36 @@ void Document::SetContentLanguage(const AtomicString& language) {
   GetStyleEngine().MarkViewportStyleDirty();
   GetStyleEngine().MarkAllElementsForStyleRecalc(
       StyleChangeReasonForTracing::Create(style_change_reason::kLanguage));
+}
+
+// https://www.w3.org/TR/xml/#NT-EncName
+// [81] EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*
+bool Document::IsValidXMLEncodingName(const StringView& encoding) {
+  if (encoding.empty()) {
+    return false;
+  }
+  return VisitCharacters(encoding, [](auto chars) {
+    if (!IsAsciiAlpha(chars.front())) {
+      return false;
+    }
+    for (auto c : chars.subspan(1u)) {
+      if (!IsAsciiAlphanumeric(c) && c != '.' && c != '_' && c != '-') {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+void Document::SetXMLEncoding(const String& encoding) {
+  if (encoding.empty()) {
+    xml_encoding_ = String();
+    return;
+  }
+  if (!IsValidXMLEncodingName(encoding)) {
+    return;
+  }
+  xml_encoding_ = encoding;
 }
 
 void Document::setXMLVersion(const String& version,

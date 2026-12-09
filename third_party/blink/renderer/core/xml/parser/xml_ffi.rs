@@ -7,7 +7,7 @@ mod entities;
 use std::io::Cursor;
 use xml::{
     attribute::OwnedAttribute,
-    common::{Position, TextPosition},
+    common::{is_whitespace_char, Position, TextPosition},
     reader::{
         ErrorKind, EventReader as XmlEventReader, ImmutableEntitiesError,
         XmlEvent::{
@@ -134,18 +134,22 @@ fn dispatch_event(read_state: &XmlReadState) {
                 let version: &str = version.as_str();
 
                 let (standalone, encoding) = {
+                    // XMLDecl must start at byte 0
+                    // (https://www.w3.org/TR/xml/#NT-prolog);
+                    // `append_to_source()` already strips any leading BOM.
+                    const XML_DECL_PREFIX: &[u8] = b"<?xml";
+                    const XML_DECL_END: &[u8] = b"?>";
                     let reader = read_state.event_reader.borrow();
                     let buffer = reader.source().get_ref();
-                    let xml_declaration_view =
-                        read_state.last_event_position.get().and_then(|pos| {
-                            let start_index = pos.column as usize;
-                            if buffer[start_index..].starts_with(b"<?xml ") {
-                                buffer[start_index..].iter().position(|&c| c == b'>').map(
-                                    |end_offset| &buffer[start_index..start_index + end_offset + 1],
-                                )
-                            } else {
-                                None
-                            }
+                    let xml_declaration_view = buffer
+                        .strip_prefix(XML_DECL_PREFIX)
+                        .filter(|rest| {
+                            rest.first().is_some_and(|&b| is_whitespace_char(char::from(b)))
+                        })
+                        .and_then(|rest| {
+                            rest.windows(XML_DECL_END.len())
+                                .position(|w| w == XML_DECL_END)
+                                .map(|end_offset| &rest[..end_offset])
                         });
 
                     let standalone = standalone

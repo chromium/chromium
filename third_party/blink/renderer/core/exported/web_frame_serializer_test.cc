@@ -305,4 +305,37 @@ TEST_F(WebFrameSerializerTest, RewriteLinksAndFrameSources) {
   EXPECT_EQ(actual_html.find("srcdoc"), String::npos);
 }
 
+TEST_F(WebFrameSerializerTest, XmlDeclarationEncodingFallback) {
+  KURL parsed_url("http://www.test.com/doc.xml");
+  RegisterMockedFileURLLoad(parsed_url, "frameserialization/entities.xml",
+                            "application/xhtml+xml");
+  frame_test_helpers::LoadFrame(MainFrameImpl(),
+                                parsed_url.GetString().Utf8().c_str());
+  Document* doc = MainFrameImpl()->GetFrame()->GetDocument();
+  ASSERT_TRUE(doc);
+
+  HashMap<KURL, base::FilePath> url_map;
+  url_map.insert(parsed_url, base::FilePath(FILE_PATH_LITERAL("local")));
+
+  // Invalid EncName values must be ignored, preserving a prior non-UTF-8
+  // encoding rather than emitting invalid characters in the declaration.
+  doc->SetXMLEncoding("ISO-8859-1");
+  doc->SetXMLEncoding("UTF-8\"?><a/>");
+  EXPECT_EQ(doc->xmlEncoding(), "ISO-8859-1");
+  String actual =
+      SerializeFrame(MainFrameImpl()->GetFrame(), url_map, {}, false);
+  EXPECT_TRUE(
+      actual.starts_with("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>"));
+  EXPECT_EQ(actual.find("<a/>"), String::npos);
+
+  // Clearing xmlEncoding() must fall back to the document's EncodingName()
+  // (UTF-8 for entities.xml).
+  doc->SetXMLEncoding(String());
+  EXPECT_TRUE(doc->xmlEncoding().empty());
+  String fallback =
+      SerializeFrame(MainFrameImpl()->GetFrame(), url_map, {}, false);
+  EXPECT_TRUE(
+      fallback.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
+}
+
 }  // namespace blink

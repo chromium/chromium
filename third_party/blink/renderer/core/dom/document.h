@@ -602,9 +602,14 @@ class CORE_EXPORT Document : public ContainerNode,
   }
   bool HasXMLDeclaration() const { return has_xml_declaration_; }
 
-  void SetXMLEncoding(const String& encoding) {
-    xml_encoding_ = encoding;
-  }  // read-only property, only to be set from XMLDocumentParser
+  // Returns true if `encoding` matches the XML `EncName` production.
+  // https://www.w3.org/TR/xml/#NT-EncName
+  static bool IsValidXMLEncodingName(const StringView& encoding);
+  // Sets the XML declaration encoding. An empty `encoding` clears it; values
+  // that are not a valid `EncName` (see `IsValidXMLEncodingName()`) are
+  // ignored and the current value is kept. Only to be set from
+  // XMLDocumentParser.
+  void SetXMLEncoding(const String& encoding);
   void setXMLVersion(const String&, ExceptionState&);
   void setXMLStandalone(bool, ExceptionState&);
   void SetHasXMLDeclaration(bool has_xml_declaration) {

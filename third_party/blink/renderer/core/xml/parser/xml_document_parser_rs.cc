@@ -381,6 +381,13 @@ void XMLDocumentParserRs::StartDocument(
     return;
   }
 
+  String encoding = RustStrToWtfString(encoding_rust);
+  if (encoding.length() && !Document::IsValidXMLEncodingName(encoding)) {
+    HandleError(XMLErrors::kErrorTypeFatal,
+                "Invalid encoding name in XML declaration.", GetTextPosition());
+    return;
+  }
+
   String xml_version = RustStrToWtfString(version);
   // Comment in XmlDocumentParser:
   // Silently ignore XML version mismatch in the prologue.
@@ -401,7 +408,6 @@ void XMLDocumentParserRs::StartDocument(
         standalone_info == xml_ffi::StandaloneInfo::kStandaloneYes,
         ASSERT_NO_EXCEPTION);
   }
-  String encoding = RustStrToWtfString(encoding_rust);
   if (encoding.length()) {
     GetDocument()->SetXMLEncoding(encoding);
   }

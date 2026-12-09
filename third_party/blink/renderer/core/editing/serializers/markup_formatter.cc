@@ -286,7 +286,7 @@ void MarkupFormatter::AppendXmlDeclaration(const Document& document,
   result.Append("<?xml version=\"");
   result.Append(document.xmlVersion());
   const String& encoding = document.xmlEncoding();
-  if (!encoding.empty()) {
+  if (Document::IsValidXMLEncodingName(encoding)) {
     result.Append("\" encoding=\"");
     result.Append(encoding);
   }
