@@ -3326,6 +3326,86 @@ TEST_P(D3DImageBackingFactoryTest,
   device_context->Unmap(staging_texture.Get(), 0);
 }
 
+// Verifies that ProduceGLTexturePassthrough() flushes any deferred Graphite
+// write so the underlying D3D11 texture is initialized even if a GLES2
+// passthrough client reads it without calling BeginScopedAccess().
+TEST_P(D3DImageBackingFactoryTest,
+       ProduceGLTexturePassthroughFlushesDeferredGraphiteWrite) {
+  if (!context_state_->IsGraphiteDawnD3D11()) {
+    GTEST_SKIP();
+  }
+
+  const auto mailbox = Mailbox::Generate();
+  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
+  const gfx::Size size(16, 16);
+  const auto color_space = gfx::ColorSpace::CreateSRGB();
+  const auto usage = SHARED_IMAGE_USAGE_RASTER_WRITE |
+                     SHARED_IMAGE_USAGE_GLES2_READ |
+                     SHARED_IMAGE_USAGE_GLES2_WRITE;
+
+  auto backing = shared_image_factory_->CreateSharedImage(
+      mailbox,
+      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
+       usage, "TestDeferredGraphiteGLProduce"},
+      kNullSurfaceHandle, /*is_thread_safe=*/false);
+  ASSERT_NE(backing, nullptr);
+
+  auto factory_ref = shared_image_manager_.Register(std::move(backing),
+                                                    memory_type_tracker_.get());
+
+  // Record a Graphite clear to green without forcing a synchronous submit.
+  {
+    auto skia_representation =
+        shared_image_representation_factory_->ProduceSkia(mailbox,
+                                                          context_state_);
+    ASSERT_NE(skia_representation, nullptr);
+
+    auto scoped_write_access = skia_representation->BeginScopedWriteAccess(
+        /*begin_semaphores=*/nullptr, /*end_semaphores=*/nullptr,
+        SharedImageRepresentation::AllowUnclearedAccess::kYes);
+    ASSERT_TRUE(scoped_write_access);
+
+    scoped_write_access->surface()->getCanvas()->clear(SkColors::kGreen);
+    context_state_->FlushWriteAccess(scoped_write_access.get());
+    EXPECT_FALSE(scoped_write_access->NeedGraphiteContextSubmit());
+    context_state_->SubmitIfNecessary(
+        /*signal_semaphores=*/{},
+        scoped_write_access->NeedGraphiteContextSubmit());
+    skia_representation->SetCleared();
+  }
+
+  // Produce the GL texture passthrough representation and read it back in GL
+  // without calling BeginScopedAccess().
+  auto gl_representation =
+      shared_image_representation_factory_->ProduceGLTexturePassthrough(
+          mailbox);
+  ASSERT_NE(gl_representation, nullptr);
+
+  GLuint fbo = 0;
+  glGenFramebuffersEXT(1, &fbo);
+  glBindFramebufferEXT(GL_FRAMEBUFFER, fbo);
+  glFramebufferTexture2DEXT(
+      GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+      gl_representation->GetTexturePassthrough()->service_id(), 0);
+  ASSERT_EQ(glCheckFramebufferStatusEXT(GL_FRAMEBUFFER),
+            static_cast<GLenum>(GL_FRAMEBUFFER_COMPLETE));
+
+  std::vector<uint8_t> pixels(size.width() * size.height() * 4, 0);
+  glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_BYTE,
+               pixels.data());
+  EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
+
+  for (size_t i = 0; i < pixels.size(); i += 4) {
+    EXPECT_EQ(pixels[i + 0], 0u);
+    EXPECT_EQ(pixels[i + 1], 255u);
+    EXPECT_EQ(pixels[i + 2], 0u);
+    EXPECT_EQ(pixels[i + 3], 255u);
+  }
+
+  glBindFramebufferEXT(GL_FRAMEBUFFER, 0);
+  glDeleteFramebuffersEXT(1, &fbo);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     All,
     D3DImageBackingFactoryTest,

@@ -2336,6 +2336,10 @@ D3DImageBacking::ProduceGLTexturePassthrough(SharedImageManager* manager,
     AutoLock auto_lock(this);
     DCHECK_GE(gl_texture_holders_.size(), number_of_planes);
 
+    // Flush any previously deferred Graphite commands so that initializing
+    // writes are submitted before the GL texture can be sampled.
+    FlushGraphiteCommandsIfNeeded();
+
     // If DXGI shared handle is present, the |d3d11_texture_| might belong to a
     // different device with Graphite so retrieve the ANGLE specific D3D11
     // texture from the |dxgi_shared_handle_state_|. Native D3D12 textures
