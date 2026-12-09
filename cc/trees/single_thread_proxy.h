@@ -74,7 +74,8 @@ class CC_EXPORT SingleThreadProxy : public Proxy,
   void DismissUnboundedFrameSink() override;
   void SetUnboundedLocalSurfaceId(
       const viz::LocalSurfaceId& local_surface_id) override;
-  void DetachInputDelegateAndRenderFrameObserver() override;
+  void DetachInputDelegateAndRenderFrameObserver(
+      bool wait_for_completion) override;
   bool RequestedAnimatePending() override;
   void SetDeferMainFrameUpdate(bool defer_main_frame_update) override;
   void SetPauseRendering(bool pause_rendering,

@@ -1103,7 +1103,9 @@ void ProxyImpl::SetRenderFrameObserver(
 void ProxyImpl::DetachInputDelegateAndRenderFrameObserver(
     CompletionEvent* completion_event) {
   host_impl_->DetachInputDelegateAndRenderFrameObserver();
-  completion_event->Signal();
+  if (completion_event) {
+    completion_event->Signal();
+  }
 }
 
 ProxyImpl::DataForCommit::DataForCommit(

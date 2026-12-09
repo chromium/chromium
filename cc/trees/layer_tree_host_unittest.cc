@@ -12213,6 +12213,16 @@ class LayerTreeHostTestDetachInputDelegateAndRenderFrameObserver
     EndTest();
   }
 
+ protected:
+  void AssertDestroyedOnImpl(CompletionEvent* event) {
+    EXPECT_TRUE(did_shutdown_input_handler_);
+    EXPECT_TRUE(did_shutdown_render_frame_observer_);
+    event->Signal();
+  }
+
+  // Can be accessed on both threads.
+  scoped_refptr<base::SingleThreadTaskRunner> impl_task_runner_;
+
  private:
   class FakeRenderFrameMetadataObserver : public RenderFrameMetadataObserver {
    public:
@@ -12261,20 +12271,49 @@ class LayerTreeHostTestDetachInputDelegateAndRenderFrameObserver
     event->Signal();
   }
 
-  void AssertDestroyedOnImpl(CompletionEvent* event) {
-    EXPECT_TRUE(did_shutdown_input_handler_);
-    EXPECT_TRUE(did_shutdown_render_frame_observer_);
-    event->Signal();
-  }
-
-  // Can be accessed on both threads.
-  scoped_refptr<base::SingleThreadTaskRunner> impl_task_runner_;
-
   // Accessed only on the impl thread.
   bool did_shutdown_input_handler_ = false;
   bool did_shutdown_render_frame_observer_ = false;
 };
 MULTI_THREAD_TEST_F(LayerTreeHostTestDetachInputDelegateAndRenderFrameObserver);
+
+class LayerTreeHostTestDetachInputDelegateAndRenderFrameObserverAsync
+    : public LayerTreeHostTestDetachInputDelegateAndRenderFrameObserver {
+ public:
+  void DidCommit() override {
+    // Pause the impl thread before starting async detach so we verify the
+    // main thread returns without deadlocking behind a busy impl thread.
+    CompletionEvent impl_paused;
+    CompletionEvent release_impl;
+    impl_task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](CompletionEvent* paused, CompletionEvent* release) {
+              paused->Signal();
+              release->Wait();
+            },
+            base::Unretained(&impl_paused), base::Unretained(&release_impl)));
+    impl_paused.Wait();
+
+    layer_tree_host()->DetachInputDelegateAndRenderFrameObserver(
+        /*wait_for_completion=*/false);
+
+    // Unblock the impl thread and queue a FIFO barrier to verify the async
+    // detach task completed teardown on the impl thread.
+    release_impl.Signal();
+    CompletionEvent event;
+    impl_task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &LayerTreeHostTestDetachInputDelegateAndRenderFrameObserverAsync::
+                AssertDestroyedOnImpl,
+            base::Unretained(this), base::Unretained(&event)));
+    event.Wait();
+    EndTest();
+  }
+};
+MULTI_THREAD_TEST_F(
+    LayerTreeHostTestDetachInputDelegateAndRenderFrameObserverAsync);
 
 class LayerTreeHostTestSetMaxSafeAreaInsets : public LayerTreeHostTest {
  public:

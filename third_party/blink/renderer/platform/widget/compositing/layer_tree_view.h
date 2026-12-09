@@ -65,7 +65,9 @@ class PLATFORM_EXPORT LayerTreeView
   void Disconnect();
 
   // Drops any references back to the delegate without releasing compositor
-  // resources, for when the destruction of this class is delayed.
+  // resources, for when the destruction of this class is delayed. Callers must
+  // keep the input handler client alive until this `LayerTreeView` is
+  // destroyed.
   void ClearDelegate();
 
   cc::AnimationHost* animation_host() { return animation_host_.get(); }

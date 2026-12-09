@@ -71,12 +71,23 @@ class TestWidgetBaseClient : public StubWidgetBaseClient {
   std::optional<display::ScreenInfos> emulated_original_screen_infos_;
 };
 
+std::vector<base::test::FeatureRef> MakeEnabledFeatures(
+    const std::vector<base::test::FeatureRef>& extra_enabled_features) {
+  std::vector<base::test::FeatureRef> enabled_features = {
+      features::kDelayLayerTreeViewDeletionOnLocalSwap,
+      features::kUpdateCompositorMemoryPolicyOnScreenChange};
+  enabled_features.insert(enabled_features.end(),
+                          extra_enabled_features.begin(),
+                          extra_enabled_features.end());
+  return enabled_features;
+}
+
 class WidgetBaseTest : public testing::Test {
  public:
   explicit WidgetBaseTest(
-      const std::vector<base::test::FeatureRef>& disabled_features = {})
-      : feature_list_({features::kDelayLayerTreeViewDeletionOnLocalSwap,
-                       features::kUpdateCompositorMemoryPolicyOnScreenChange},
+      const std::vector<base::test::FeatureRef>& disabled_features = {},
+      const std::vector<base::test::FeatureRef>& extra_enabled_features = {})
+      : feature_list_(MakeEnabledFeatures(extra_enabled_features),
                       disabled_features) {}
 
   void SetUp() override {
@@ -146,6 +157,41 @@ TEST_F(WidgetBaseTest, ReleasingLayerTreeViewFlushesGpuChannel) {
   task_environment_.FastForwardBy(base::Milliseconds(1));
   EXPECT_EQ(platform_->flush_count(), 1);
 }
+
+class WidgetBaseAsyncDetachTest : public WidgetBaseTest,
+                                  public testing::WithParamInterface<bool> {
+ public:
+  WidgetBaseAsyncDetachTest()
+      : WidgetBaseTest(
+            /*disabled_features=*/
+            GetParam()
+                ? std::vector<base::test::FeatureRef>{}
+                : std::vector<
+                      base::test::
+                          FeatureRef>{features::
+                                          kAsyncDetachInputDelegateOnDelayedRelease},
+            /*extra_enabled_features=*/
+            GetParam()
+                ? std::vector<
+                      base::test::
+                          FeatureRef>{features::
+                                          kAsyncDetachInputDelegateOnDelayedRelease}
+                : std::vector<base::test::FeatureRef>{}) {}
+};
+
+TEST_P(WidgetBaseAsyncDetachTest, DelayedReleaseCompletesCleanly) {
+  const base::TimeDelta delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+
+  widget_base_->Shutdown(/*delay_release=*/true);
+  client_.set_widget_base(nullptr);
+  widget_base_.reset();
+
+  task_environment_.FastForwardBy(delay);
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(All, WidgetBaseAsyncDetachTest, testing::Bool());
 
 // WidgetBaseTest with the flush disabled by its kill switch.
 class WidgetBaseKillSwitchTest : public WidgetBaseTest {

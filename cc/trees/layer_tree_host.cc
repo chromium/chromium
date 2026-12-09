@@ -1336,9 +1336,10 @@ LayerTreeHost::GetDelegateForInput() const {
   return compositor_delegate_weak_ptr_;
 }
 
-void LayerTreeHost::DetachInputDelegateAndRenderFrameObserver() {
+void LayerTreeHost::DetachInputDelegateAndRenderFrameObserver(
+    bool wait_for_completion) {
   DCHECK(IsMainThread());
-  proxy_->DetachInputDelegateAndRenderFrameObserver();
+  proxy_->DetachInputDelegateAndRenderFrameObserver(wait_for_completion);
 }
 
 void LayerTreeHost::UpdateBrowserControlsState(

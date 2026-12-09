@@ -39,6 +39,7 @@
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/common/quads/compositor_frame_metadata.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/strings/grit/blink_strings.h"
@@ -123,7 +124,15 @@ void LayerTreeView::ClearDelegate() {
   // compositor from producing frames which require an input delegate. See also
   // https://crbug.com/41496745 for more details.
   layer_tree_host_->SetVisible(false);
-  layer_tree_host_->DetachInputDelegateAndRenderFrameObserver();
+  // WidgetBase::Shutdown keeps the WidgetInputHandlerManager and LayerTreeView
+  // alive until the delayed cleanup task runs ProxyMain::Stop(). Posting the
+  // detach asynchronously behind SetVisible(false) preserves impl-thread
+  // ordering without blocking the main thread on SetVisibleOnImpl(false) tile
+  // cleanup during navigation commit.
+  const bool should_wait_for_detach = !base::FeatureList::IsEnabled(
+      features::kAsyncDetachInputDelegateOnDelayedRelease);
+  layer_tree_host_->DetachInputDelegateAndRenderFrameObserver(
+      should_wait_for_detach);
   layer_tree_host_->StopDeferringCommits();
   for (uint32_t i = 0;
        i <= static_cast<uint32_t>(cc::EventListenerClass::kLast); ++i) {

@@ -404,7 +404,8 @@ void SingleThreadProxy::SetUnboundedLocalSurfaceId(
   host_impl_->SetUnboundedLocalSurfaceId(local_surface_id);
 }
 
-void SingleThreadProxy::DetachInputDelegateAndRenderFrameObserver() {
+void SingleThreadProxy::DetachInputDelegateAndRenderFrameObserver(
+    bool wait_for_completion) {
   DCHECK(task_runner_provider_->IsMainThread());
 
   DebugScopedSetImplThread impl(task_runner_provider_);

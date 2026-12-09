@@ -67,9 +67,12 @@ class CC_EXPORT Proxy {
       const viz::LocalSurfaceId& target_local_surface_id) = 0;
   virtual void SetMemoryPolicy(const ManagedMemoryPolicy& policy) = 0;
 
-  // Detaches the InputDelegateForCompositor (InputHandler) bound on the
-  // compositor thread.
-  virtual void DetachInputDelegateAndRenderFrameObserver() = 0;
+  // Detaches the InputDelegateForCompositor (InputHandler) and
+  // RenderFrameMetadataObserver bound on the compositor thread. When
+  // `wait_for_completion` is false, the detach runs asynchronously on the
+  // compositor thread without blocking the main thread.
+  virtual void DetachInputDelegateAndRenderFrameObserver(
+      bool wait_for_completion) = 0;
 
   // Returns true if an animate or commit has been requested, and hasn't
   // completed yet.

@@ -46,6 +46,11 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kAIPageContentIncludePopupWindows);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
     kAIPageContentMissingSubframesFailSilently);
 
+// Detaches the compositor input delegate and RenderFrameMetadataObserver
+// asynchronously when releasing a LayerTreeView without reattaching.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kAsyncDetachInputDelegateOnDelayedRelease);
+
 // Avoids copying ResourceRequest::TrustedParams when possible.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kAvoidTrustedParamsCopies);
 

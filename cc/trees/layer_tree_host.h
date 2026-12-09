@@ -464,8 +464,12 @@ class CC_EXPORT LayerTreeHost : public MutatorHostDelegate {
   const base::WeakPtr<CompositorDelegateForInput>& GetDelegateForInput() const;
 
   // Detaches the InputDelegateForCompositor (InputHandler) and
-  // RenderFrameMetadataObserver bound on the compositor thread synchronously.p
-  void DetachInputDelegateAndRenderFrameObserver();
+  // RenderFrameMetadataObserver bound on the compositor thread. When
+  // `wait_for_completion` is false, the detach runs asynchronously on the
+  // compositor thread, and callers must keep the input handler client alive
+  // until LayerTreeHost is destroyed or an impl-thread barrier completes.
+  void DetachInputDelegateAndRenderFrameObserver(
+      bool wait_for_completion = true);
 
   // Debugging and benchmarks ---------------------------------
   void SetDebugState(const LayerTreeDebugState& debug_state);

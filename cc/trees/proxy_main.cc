@@ -790,8 +790,16 @@ void ProxyMain::SetMemoryPolicy(const ManagedMemoryPolicy& policy) {
                                 base::Unretained(proxy_impl_.get()), policy));
 }
 
-void ProxyMain::DetachInputDelegateAndRenderFrameObserver() {
+void ProxyMain::DetachInputDelegateAndRenderFrameObserver(
+    bool wait_for_completion) {
   DCHECK(IsMainThread());
+  if (!wait_for_completion) {
+    ImplThreadTaskRunner()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&ProxyImpl::DetachInputDelegateAndRenderFrameObserver,
+                       base::Unretained(proxy_impl_.get()), nullptr));
+    return;
+  }
   auto completion_event = std::make_unique<CompletionEvent>(
       base::WaitableEvent::ResetPolicy::MANUAL);
   ImplThreadTaskRunner()->PostTask(
