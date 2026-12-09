@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "chrome/browser/picture_in_picture/auto_pip_setting_overlay_view.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.h"
@@ -31,7 +32,6 @@
 #include "chrome/browser/ui/views/overlay/toggle_microphone_button.h"
 #include "chrome/browser/ui/views/overlay/toggle_mute_button.h"
 #include "chrome/test/base/testing_profile.h"
-#include "chrome/test/views/chrome_views_test_base.h"
 #include "components/global_media_controls/public/views/media_progress_view.h"
 #include "components/live_caption/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -42,6 +42,7 @@
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "media/base/media_switches.h"
 #include "services/media_session/public/cpp/media_position.h"
@@ -183,17 +184,23 @@ class TestVideoPictureInPictureWindowController
   gfx::Rect source_bounds_;
 };
 
-class VideoOverlayWindowViewsTest : public ChromeViewsTestBase {
+// Uses `views::ViewsTestBase` directly with `BrowserTaskEnvironment`: this test
+// installs its own `TestScreen` and `ChromeLayoutProvider` and does not need
+// `ChromeViewsTestBase`'s additional setup or widget allocation.
+class VideoOverlayWindowViewsTest : public views::ViewsTestBase {
  public:
-  VideoOverlayWindowViewsTest() = default;
-  // ChromeViewsTestBase:
+  VideoOverlayWindowViewsTest()
+      : views::ViewsTestBase(std::unique_ptr<base::test::TaskEnvironment>(
+            std::make_unique<content::BrowserTaskEnvironment>(
+                content::BrowserTaskEnvironment::MainThreadType::UI,
+                content::BrowserTaskEnvironment::TimeSource::MOCK_TIME))) {}
+
+  // views::ViewsTestBase:
   void SetUp() override {
     enabled_features_.push_back(media::kPictureInPictureOcclusionTracking);
     feature_list_.InitWithFeatures(enabled_features_, disabled_features_);
     display::Screen::SetScreenInstance(&test_screen_);
 
-    // Purposely skip ChromeViewsTestBase::SetUp() as that creates ash::Shell
-    // on ChromeOS, which we don't want.
     ViewsTestBase::SetUp();
     test_views_delegate()->set_layout_provider(
         ChromeLayoutProvider::CreateLayoutProvider());
