@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 """File for testing run_test.py."""
 
+import json
 import os
 import sys
 import unittest
@@ -102,13 +103,59 @@ class RunTestUnittests(unittest.TestCase):
                 mock_orch.assert_not_called()
                 mock_runner.assert_called_once()
 
-    def test_bundled_test_runner_falls_back_to_homemade(self) -> None:
+    def test_orchestrate_supports_bundled_test_runner(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
             sys,
             'argv',
             [
-                'bundled_test_runner.py',
+                'run_tests.py',
                 '--orchestrate',
+                '--out-dir=/abs/out',
+                '--logs-dir=/tmp/logs',
+                '--code-coverage-dir=/tmp/cov',
+                '--test-realm=/core/testing/system-tests',
+                '--packages=/abs/out/a.far',
+            ],
+        ), mock.patch('run_test.get_host_arch', return_value='x64'), mock.patch(
+            'run_test.run_tests_with_orchestrate', return_value=0
+        ) as mock_orch:
+            os.environ.pop('FUCHSIA_NODENAME', None)
+            tests = [
+                bundled_test_runner.TestCase(
+                    package='fuchsia-pkg://fuchsia.com/a#meta/a.cm',
+                    args='--gtest_filter=-Foo.*',
+                ),
+                bundled_test_runner.TestCase(
+                    package='fuchsia-pkg://fuchsia.com/b#meta/b.cm'
+                ),
+            ]
+            self.assertEqual(bundled_test_runner.run_tests(tests), 0)
+            mock_orch.assert_called_once()
+            out_dir, packages, target_cmd, logs_dir = mock_orch.call_args[0]
+            self.assertEqual(out_dir, os.path.realpath('/abs/out'))
+            self.assertEqual(packages, ['/abs/out/a.far', 'b.far'])
+            self.assertEqual(logs_dir, os.path.realpath('/tmp/logs'))
+            self.assertEqual(
+                target_cmd[0],
+                os.path.join(
+                    os.path.dirname(run_test.__file__),
+                    'bundled_test_runner.py',
+                ),
+            )
+            self.assertIn('--test-realm', target_cmd)
+            self.assertIn('/core/testing/system-tests', target_cmd)
+            self.assertIn('--code-coverage-dir', target_cmd)
+            self.assertIn('/tmp/cov', target_cmd)
+            self.assertIn('/abs/out/a.far', target_cmd)
+            self.assertIn('b.far', target_cmd)
+            self.assertIn('--tests=' + json.dumps(tests), target_cmd)
+
+    def test_bundled_test_runner_homemade_fallback(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
+            sys,
+            'argv',
+            [
+                'run_tests.py',
                 '--out-dir=/abs/out',
                 '--packages=pkg.far',
             ],
@@ -226,6 +273,29 @@ class RunTestUnittests(unittest.TestCase):
             mock_resolve.assert_not_called()
             mock_start_log.assert_called_once()
             mock_runner.return_value.run_test.assert_called_once()
+
+    def test_parse_args_and_double_dash_test_args(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
+            sys,
+            'argv',
+            [
+                'run_test.py',
+                'base_unittests',
+                '--orchestrate',
+                '--out-dir=/abs/out',
+                '--',
+                '--gtest_filter=Foo.Bar',
+            ],
+        ), mock.patch('run_test.get_host_arch', return_value='x64'), mock.patch(
+            'run_test.read_package_paths', return_value=['base_unittests.far']
+        ), mock.patch(
+            'run_test.run_tests_with_orchestrate', return_value=0
+        ) as mock_orch:
+            os.environ.pop('FUCHSIA_NODENAME', None)
+            self.assertEqual(run_test.main(), 0)
+            target_cmd = mock_orch.call_args[0][2]
+            self.assertNotIn('--', target_cmd)
+            self.assertIn('--gtest_filter=Foo.Bar', target_cmd)
 
 
 if __name__ == '__main__':

@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from contextlib import ExitStack
-from typing import List
+from typing import List, Tuple
 
 import monitors
 
@@ -84,17 +84,10 @@ def _get_test_runner(
     return create_executable_test_runner(runner_args, test_args)
 
 
-def main():
-    """E2E method for installing packages and running a test."""
-    # Always add time stamps to the logs.
-    logging.basicConfig(format='%(levelname)s %(asctime)s %(message)s')
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        'test_type',
-        help='The type of test to run. Options include \'blink\', \'gpu\', '
-        'or in the case of executable tests, the test name.',
-    )
+def parse_args(
+    parser: argparse.ArgumentParser,
+) -> Tuple[argparse.Namespace, List[str]]:
+    """Registers and parses common run_test.py command-line arguments."""
     parser.add_argument(
         '--device',
         '-d',
@@ -118,7 +111,6 @@ def main():
         'resolution.',
     )
 
-    # Register arguments
     register_common_args(parser)
     register_device_args(parser)
     register_emulator_args(parser)
@@ -129,13 +121,27 @@ def main():
     register_serve_args(parser)
 
     # Treat unrecognized arguments as test specific arguments.
-    runner_args, test_args = parser.parse_known_args()
-    # Strip the '--' separator if it was captured in test_args, so we don't
+    runner_args, extra_args = parser.parse_known_args()
+    # Strip the '--' separator if it was captured in extra_args, so we don't
     # pass it as a literal argument to the target test binary.
-    if ['--'] == test_args[:1]:
-        test_args.pop(0)
-
+    if ['--'] == extra_args[:1]:
+        extra_args.pop(0)
     runner_args.device = runner_args.device or bool(runner_args.target_id)
+    return runner_args, extra_args
+
+
+def main():
+    """E2E method for installing packages and running a test."""
+    # Always add time stamps to the logs.
+    logging.basicConfig(format='%(levelname)s %(asctime)s %(message)s')
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        'test_type',
+        help='The type of test to run. Options include \'blink\', \'gpu\', '
+        'or in the case of executable tests, the test name.',
+    )
+    runner_args, test_args = parse_args(parser)
 
     use_orchestrate = (
         runner_args.orchestrate
@@ -149,7 +155,6 @@ def main():
         and runner_args.test_type
         not in {
             'blink',
-            'bundled-tests',
             'gpu',
             'perf',
             'perf_gtest',
@@ -182,6 +187,8 @@ def main():
                     str(os.getpid()),
                 ]
                 packages = runner_args.packages or []
+                for package in packages:
+                    target_cmd.extend(['--packages', package])
             else:
                 target_cmd = [
                     os.path.join(
@@ -196,6 +203,12 @@ def main():
             target_cmd.extend(['--out-dir', runner_args.out_dir])
             if runner_args.logs_dir:
                 target_cmd.extend(['--logs-dir', runner_args.logs_dir])
+            if runner_args.code_coverage_dir:
+                target_cmd.extend(
+                    ['--code-coverage-dir', runner_args.code_coverage_dir]
+                )
+            if runner_args.test_realm:
+                target_cmd.extend(['--test-realm', runner_args.test_realm])
             if test_args:
                 target_cmd.extend(test_args)
             logging.info(

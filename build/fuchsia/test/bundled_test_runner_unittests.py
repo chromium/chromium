@@ -5,8 +5,13 @@
 # found in the LICENSE file.
 """Tests of BundledTestRunner."""
 
+import json
+import os
+import sys
 import unittest
+from unittest import mock
 
+import bundled_test_runner
 from bundled_test_runner import _BundledTestRunner, TestCase
 
 # Test names should be self-explained, no point of adding function docstring.
@@ -160,6 +165,84 @@ class BundledTestRunnerTests(unittest.TestCase):
                 ],
                 None,
             )
+
+    def test_main_runs_serialized_test_cases(self):
+        with mock.patch.dict(
+            os.environ, {'FUCHSIA_NODENAME': 'fuchsia-emulator-99'}, clear=False
+        ), mock.patch.object(
+            sys,
+            'argv',
+            [
+                'bundled_test_runner.py',
+                '--mypid',
+                '1234',
+                '--out-dir',
+                '/abs/out',
+                '--logs-dir',
+                '/tmp/logs',
+                '--code-coverage-dir',
+                '/tmp/cov',
+                '--test-realm',
+                '/core/testing/system-tests',
+                '--packages',
+                '/abs/out/a.far',
+                '--tests='
+                + json.dumps(
+                    [
+                        TestCase(
+                            package='fuchsia-pkg://fuchsia.com/a#meta/a.cm',
+                            args='--flag1 --flag2',
+                        ),
+                        TestCase(
+                            package='fuchsia-pkg://fuchsia.com/b#meta/b.cm'
+                        ),
+                    ]
+                ),
+            ],
+        ), mock.patch(
+            'bundled_test_runner.ExecutableTestRunner'
+        ) as mock_exec_runner:
+            mock_exec_runner.return_value.run_test.side_effect = [
+                mock.MagicMock(returncode=0),
+                mock.MagicMock(returncode=2),
+            ]
+            self.assertEqual(bundled_test_runner.main(), 2)
+            self.assertEqual(mock_exec_runner.call_count, 2)
+            self.assertEqual(
+                mock_exec_runner.call_args_list[0][0],
+                (
+                    os.path.realpath('/abs/out'),
+                    ['--flag1', '--flag2'],
+                    'fuchsia-pkg://fuchsia.com/a#meta/a.cm',
+                    'fuchsia-emulator-99',
+                    '/tmp/cov',
+                    os.path.realpath('/tmp/logs'),
+                    {
+                        'a': '/abs/out/a.far',
+                        'b': os.path.join(
+                            os.path.realpath('/abs/out'), 'b.far'
+                        ),
+                    },
+                    '/core/testing/system-tests',
+                ),
+            )
+            self.assertEqual(
+                mock_exec_runner.call_args_list[1][0][1:3],
+                ([], 'fuchsia-pkg://fuchsia.com/b#meta/b.cm'),
+            )
+
+    def test_main_requires_out_dir(self):
+        with mock.patch.object(
+            sys,
+            'argv',
+            [
+                'bundled_test_runner.py',
+                '--tests='
+                + json.dumps([BundledTestRunnerTests._default_test_case()]),
+            ],
+        ):
+            with self.assertRaises(ValueError):
+                bundled_test_runner.main()
 
 
 if __name__ == '__main__':

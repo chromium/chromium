@@ -1,3 +1,4 @@
+#!/usr/bin/env vpython3
 # Copyright 2024 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
@@ -11,6 +12,7 @@ cycle-dependency.
 Use of this test runner may break sharding."""
 
 import argparse
+import json
 import logging
 import os
 import sys
@@ -33,6 +35,19 @@ class TestCase(NamedTuple):
     # Optional arguments to pass to the test run. It can include multiple
     # arguments separated by any whitespaces.
     args: str = ''
+
+
+def _merge_packages(
+    tests: List[TestCase], package_deps: List[str]
+) -> List[str]:
+    packages = list(package_deps)
+    # Include test packages if they have not been defined in the
+    # package_deps.
+    packages.extend(
+        {urlparse(x.package).path.lstrip('/') + '.far' for x in tests}
+        - {os.path.basename(x) for x in packages}
+    )
+    return packages
 
 
 class _BundledTestRunner(TestRunner):
@@ -59,26 +74,13 @@ class _BundledTestRunner(TestRunner):
             [],
             [],
             target_id,
-            _BundledTestRunner._merge_packages(tests, package_deps),
+            _merge_packages(tests, package_deps),
         )
         assert tests
         self._tests = tests
         self._code_coverage_dir = code_coverage_dir
         self._logs_dir = logs_dir
         self._test_realm = test_realm
-
-    @staticmethod
-    def _merge_packages(
-        tests: List[TestCase], package_deps: List[str]
-    ) -> List[str]:
-        packages = list(package_deps)
-        # Include test packages if they have not been defined in the
-        # package_deps.
-        packages.extend(
-            {urlparse(x.package).path.lstrip('/') + '.far' for x in tests}
-            - {os.path.basename(x) for x in packages}
-        )
-        return packages
 
     def run_test(self) -> CompletedProcess:
         returncode = 0
@@ -121,9 +123,20 @@ def run_tests(tests: List[TestCase]) -> int:
 
       Far files in the --packages can be either absolute paths or relative
       paths starting from --out-dir."""
-    # The 'bundled-tests' is a place holder and has no specific meaning; the
-    # run_test._get_test_runner is overridden.
-    sys.argv.append('bundled-tests')
+    assert tests
+    packages = run_test.parse_args(argparse.ArgumentParser())[0].packages or []
+    sys.argv.extend(
+        [
+            'bundled_test_runner.py',
+            '--tests=' + json.dumps(tests),
+            *(
+                '--packages=' + pkg
+                for pkg in sorted(
+                    _merge_packages(tests, packages)[len(packages) :]
+                )
+            ),
+        ]
+    )
 
     def get_test_runner(runner_args: argparse.Namespace, *_) -> TestRunner:
         # test_args are not used, and each TestCase should have its own args.
@@ -139,3 +152,36 @@ def run_tests(tests: List[TestCase]) -> int:
 
     run_test._get_test_runner = get_test_runner
     return run_test.main()
+
+
+def main() -> int:
+    """Entry point when invoked by orchestrate."""
+    logging.basicConfig(
+        format='%(levelname)s %(asctime)s %(message)s', level=logging.INFO
+    )
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '--tests',
+        required=True,
+        help='JSON-encoded list of TestCase tuples to run.',
+    )
+    runner_args, _ = run_test.parse_args(parser)
+    if not runner_args.out_dir:
+        raise ValueError('--out-dir must be specified.')
+    return (
+        _BundledTestRunner(
+            runner_args.out_dir,
+            [TestCase(*test) for test in json.loads(runner_args.tests)],
+            runner_args.target_id,
+            runner_args.code_coverage_dir,
+            runner_args.logs_dir,
+            runner_args.packages or [],
+            runner_args.test_realm,
+        )
+        .run_test()
+        .returncode
+    )
+
+
+if __name__ == '__main__':
+    sys.exit(main())
