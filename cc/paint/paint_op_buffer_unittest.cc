@@ -66,6 +66,7 @@
 #include "third_party/skia/include/core/SkTileMode.h"
 #include "third_party/skia/include/effects/SkColorMatrixFilter.h"
 #include "third_party/skia/include/private/chromium/SkChromeRemoteGlyphCache.h"
+#include "third_party/skia/include/utils/SkNoDrawCanvas.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
 
 namespace cc {
@@ -6046,6 +6047,98 @@ TEST(PaintOpBufferTest, HasDeferredPropertyKeysFromNestedRecord) {
   outer.push<DrawRecordOp>(nested.ReleaseAsRecord());
   EXPECT_FALSE(nested.has_deferred_property_keys());
   EXPECT_TRUE(outer.has_deferred_property_keys());
+}
+
+TEST(PaintOpBufferTest, DrawLineOpAvoidDrawLineAsPath) {
+  class LineTrackingCanvas : public SkNoDrawCanvas {
+   public:
+    LineTrackingCanvas() : SkNoDrawCanvas(100, 100) {}
+
+    void onDrawPath(const SkPath& path, const SkPaint& paint) override {
+      ++draw_path_count;
+    }
+
+    void onDrawPoints(PointMode mode,
+                      size_t count,
+                      const SkPoint pts[],
+                      const SkPaint& paint) override {
+      if (mode == kLines_PointMode && count == 2) {
+        ++draw_line_count;
+      }
+    }
+
+    int draw_path_count = 0;
+    int draw_line_count = 0;
+  };
+
+  auto play_and_expect = [](const PaintOpBuffer& buffer,
+                            bool avoid_draw_line_as_path,
+                            int expected_draw_path, int expected_draw_line) {
+    LineTrackingCanvas canvas;
+    PlaybackParams params(nullptr);
+    params.avoid_draw_line_as_path = avoid_draw_line_as_path;
+    buffer.Playback(&canvas, params);
+    EXPECT_EQ(canvas.draw_path_count, expected_draw_path);
+    EXPECT_EQ(canvas.draw_line_count, expected_draw_line);
+  };
+
+  PaintFlags aa_stroke;
+  aa_stroke.setAntiAlias(true);
+  aa_stroke.setStyle(PaintFlags::kStroke_Style);
+  aa_stroke.setStrokeWidth(2.0f);
+
+  // Direct DrawLineOp with draw_as_path=true: calls drawPath() by default and
+  // drawLine() when avoid_draw_line_as_path is set.
+  {
+    PaintOpBuffer buffer;
+    buffer.push<DrawLineOp>(1.0f, 2.0f, 30.0f, 40.0f, aa_stroke,
+                            /*draw_as_path=*/true);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/false, 1, 0);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/true, 0, 1);
+  }
+
+  // Inside a DrawRecordOp, avoid_draw_line_as_path must propagate through
+  // nested Playback().
+  {
+    PaintOpBuffer inner;
+    inner.push<DrawLineOp>(1.0f, 2.0f, 30.0f, 40.0f, aa_stroke,
+                           /*draw_as_path=*/true);
+    PaintOpBuffer outer;
+    outer.push<DrawRecordOp>(inner.ReleaseAsRecord());
+    play_and_expect(outer, /*avoid_draw_line_as_path=*/false, 1, 0);
+    play_and_expect(outer, /*avoid_draw_line_as_path=*/true, 0, 1);
+  }
+
+  // Non-AA stroked lines continue to use drawPath() even when
+  // avoid_draw_line_as_path is set.
+  {
+    PaintFlags non_aa_stroke = aa_stroke;
+    non_aa_stroke.setAntiAlias(false);
+    PaintOpBuffer buffer;
+    buffer.push<DrawLineOp>(1.0f, 2.0f, 30.0f, 40.0f, non_aa_stroke,
+                            /*draw_as_path=*/true);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/true, 1, 0);
+  }
+
+  // Fill-style lines continue to use drawPath() even when
+  // avoid_draw_line_as_path is set, since drawLine() always strokes.
+  {
+    PaintFlags fill = aa_stroke;
+    fill.setStyle(PaintFlags::kFill_Style);
+    PaintOpBuffer buffer;
+    buffer.push<DrawLineOp>(1.0f, 2.0f, 30.0f, 40.0f, fill,
+                            /*draw_as_path=*/true);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/true, 1, 0);
+  }
+
+  // DrawLineOp with draw_as_path=false always calls drawLine().
+  {
+    PaintOpBuffer buffer;
+    buffer.push<DrawLineOp>(1.0f, 2.0f, 30.0f, 40.0f, aa_stroke,
+                            /*draw_as_path=*/false);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/false, 0, 1);
+    play_and_expect(buffer, /*avoid_draw_line_as_path=*/true, 0, 1);
+  }
 }
 
 }  // namespace cc

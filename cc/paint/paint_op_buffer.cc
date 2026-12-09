@@ -47,6 +47,8 @@ PlaybackParams::PlaybackParams(ImageProvider* image_provider,
       original_ctm(original_ctm),
       callbacks(callbacks) {}
 
+PlaybackParams::PlaybackParams(const PlaybackParams&) = default;
+PlaybackParams& PlaybackParams::operator=(const PlaybackParams&) = default;
 PlaybackParams::~PlaybackParams() = default;
 
 PaintOpBuffer::SerializeOptions::SerializeOptions(

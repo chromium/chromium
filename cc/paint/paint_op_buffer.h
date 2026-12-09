@@ -80,6 +80,8 @@ struct CC_PAINT_EXPORT PlaybackParams {
       ImageProvider* image_provider = nullptr,
       const SkM44& original_ctm = SkM44(),
       const PlaybackCallbacks& callbacks = PlaybackCallbacks());
+  PlaybackParams(const PlaybackParams&);
+  PlaybackParams& operator=(const PlaybackParams&);
   ~PlaybackParams();
 
   ImageProvider* image_provider = nullptr;
@@ -91,6 +93,12 @@ struct CC_PAINT_EXPORT PlaybackParams {
 
   // The HDR headroom to tone map to.
   float destination_hdr_headroom = 0.f;
+
+  // When true (e.g. non-MSAA Ganesh), DrawLineOp skips allocating a temporary
+  // SkPath::Line for anti-aliased stroked lines when draw_as_path is set,
+  // since Ganesh cannot batch AA stroked paths without MSAA and simplifies the
+  // line back to drawStrokedLine anyway.
+  bool avoid_draw_line_as_path = false;
 };
 
 class CC_PAINT_EXPORT SharedImageProvider {

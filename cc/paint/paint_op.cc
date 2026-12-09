@@ -1581,8 +1581,12 @@ void DrawLineOp::RasterWithFlags(const DrawLineOp* op,
                                  const PaintFlags* flags,
                                  SkCanvas* canvas,
                                  const PlaybackParams& params) {
-  flags->DrawToSk(canvas, [op](SkCanvas* c, const SkPaint& p) {
-    if (op->draw_as_path) {
+  const bool draw_as_path =
+      op->draw_as_path &&
+      !(params.avoid_draw_line_as_path && flags->isAntiAlias() &&
+        flags->getStyle() == PaintFlags::kStroke_Style);
+  flags->DrawToSk(canvas, [op, draw_as_path](SkCanvas* c, const SkPaint& p) {
+    if (draw_as_path) {
       c->drawPath(SkPath::Line({op->x0, op->y0}, {op->x1, op->y1}), p);
     } else {
       c->drawLine(op->x0, op->y0, op->x1, op->y1, p);

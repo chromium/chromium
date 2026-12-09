@@ -866,6 +866,7 @@ class RasterDecoderImpl final : public RasterDecoder,
 
   raw_ptr<SkSurface> sk_surface_ = nullptr;
   float sk_surface_hdr_headroom_ = 1.f;
+  bool sk_surface_is_non_msaa_ganesh_ = false;
   std::unique_ptr<SharedImageProviderImpl> paint_op_shared_image_provider_;
 
   sk_sp<SkSurface> sk_surface_for_testing_;
@@ -2684,6 +2685,13 @@ void RasterDecoderImpl::DoBeginRasterCHROMIUM(GLfloat r,
 
   sk_surface_ = scoped_shared_image_write_->surface();
   sk_surface_hdr_headroom_ = hdr_headroom;
+  const bool surface_supports_msaa =
+      gr_context() != nullptr &&
+      gr_context()->maxSurfaceSampleCountForColorType(sk_color_type) > 1;
+  sk_surface_is_non_msaa_ganesh_ =
+      gr_context() != nullptr && final_msaa_count <= 1 &&
+      ((flags & SkSurfaceProps::kDynamicMSAA_Flag) == 0 ||
+       !surface_supports_msaa);
 
   if (!begin_semaphores.empty()) {
     bool result =
@@ -2815,6 +2823,7 @@ void RasterDecoderImpl::DoRasterCHROMIUM(GLuint raster_shm_id,
 
   cc::PlaybackParams playback_params(nullptr, SkM44());
   playback_params.destination_hdr_headroom = sk_surface_hdr_headroom_;
+  playback_params.avoid_draw_line_as_path = sk_surface_is_non_msaa_ganesh_;
   TransferCacheDeserializeHelperImpl impl(raster_decoder_id_, transfer_cache());
   cc::PaintOp::DeserializeOptions options{
       .transfer_cache = &impl,
@@ -2874,6 +2883,7 @@ void RasterDecoderImpl::DoEndRasterCHROMIUM() {
   }
 
   raster_canvas_ = nullptr;
+  sk_surface_is_non_msaa_ganesh_ = false;
 
   {
     std::optional<base::ScopedSafetyChecksExclusion> excluded;
