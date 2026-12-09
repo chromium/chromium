@@ -5,20 +5,23 @@
 #ifndef COMPONENTS_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_BASE_H_
 #define COMPONENTS_REGIONAL_CAPABILITIES_REGIONAL_CAPABILITIES_SERVICE_CLIENT_BASE_H_
 
+#include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "components/country_codes/country_codes.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
-
-namespace variations {
-class VariationsService;
-}
+#include "components/variations/service/variations_service.h"
 
 namespace regional_capabilities {
 
 // Base implementation of `RegionalCapabilitiesService::Client` shared across
 // `//chrome` and `//ios`.
 class RegionalCapabilitiesServiceClientBase
-    : public RegionalCapabilitiesService::Client {
+    : public RegionalCapabilitiesService::Client,
+      public variations::VariationsService::Observer {
  public:
+  // `variations_service` may be `nullptr`. If non-null, it is retained and
+  // observed, and cleared automatically if `VariationsService` is destroyed
+  // before `this`.
   explicit RegionalCapabilitiesServiceClientBase(
       variations::VariationsService* variations_service);
 
@@ -30,7 +33,13 @@ class RegionalCapabilitiesServiceClientBase
   void FetchCountryId(CountryIdCallback country_id_fetched_callback) override;
 
  private:
-  const country_codes::CountryId variations_latest_country_id_;
+  // variations::VariationsService::Observer:
+  void OnVariationsServiceDestroyed() override;
+
+  raw_ptr<variations::VariationsService> variations_service_;
+  base::ScopedObservation<variations::VariationsService,
+                          variations::VariationsService::Observer>
+      variations_service_observation_{this};
 };
 
 }  // namespace regional_capabilities

@@ -56,12 +56,14 @@ source_set("service_client") {
     "regional_capabilities_service_client_base.h",
   ]
 
-  public_deps = [ ":regional_capabilities" ]
+  public_deps = [
+    ":regional_capabilities",
+    "//components/variations/service",
+  ]
 
   deps = [
     "//base",
     "//components/country_codes",
-    "//components/variations/service",
   ]
 }
 

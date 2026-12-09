@@ -17,17 +17,21 @@ using ::country_codes::CountryId;
 
 RegionalCapabilitiesServiceClientBase::RegionalCapabilitiesServiceClientBase(
     variations::VariationsService* variations_service)
-    : variations_latest_country_id_(
-          variations_service ? CountryId(base::ToUpperASCII(
-                                   variations_service->GetLatestCountry()))
-                             : CountryId()) {}
+    : variations_service_(variations_service) {
+  if (variations_service_) {
+    variations_service_observation_.Observe(variations_service_);
+  }
+}
 
 RegionalCapabilitiesServiceClientBase::
     ~RegionalCapabilitiesServiceClientBase() = default;
 
 CountryId
 RegionalCapabilitiesServiceClientBase::GetVariationsLatestCountryId() {
-  return variations_latest_country_id_;
+  return variations_service_
+             ? CountryId(
+                   base::ToUpperASCII(variations_service_->GetLatestCountry()))
+             : CountryId();
 }
 
 CountryId RegionalCapabilitiesServiceClientBase::GetFallbackCountryId() {
@@ -38,6 +42,11 @@ void RegionalCapabilitiesServiceClientBase::FetchCountryId(
     CountryIdCallback country_id_fetched_callback) {
   std::move(country_id_fetched_callback)
       .Run(country_codes::GetCurrentCountryID());
+}
+
+void RegionalCapabilitiesServiceClientBase::OnVariationsServiceDestroyed() {
+  variations_service_observation_.Reset();
+  variations_service_ = nullptr;
 }
 
 }  // namespace regional_capabilities

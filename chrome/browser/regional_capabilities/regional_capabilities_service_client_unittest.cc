@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -25,10 +27,13 @@ class RegionalCapabilitiesServiceClientTest : public testing::Test {
  protected:
   ~RegionalCapabilitiesServiceClientTest() override = default;
 
- protected:
   base::test::TaskEnvironment task_environment_;
 
-  RegionalCapabilitiesTestEnvironment rcaps_env_;
+  // Wrapped in `std::optional` so tests can destroy the test environment (and
+  // its `VariationsService`) while the client is still alive. A local instance
+  // cannot be created in individual tests because `MetricsStateManager` allows
+  // at most one live instance at a time.
+  std::optional<RegionalCapabilitiesTestEnvironment> rcaps_env_{std::in_place};
 };
 
 #if BUILDFLAG(IS_ANDROID)
@@ -43,24 +48,41 @@ using RegionalCapabilitiesServiceClient = RegionalCapabilitiesServiceClientBase;
 #endif
 
 TEST_F(RegionalCapabilitiesServiceClientTest, GetVariationsLatestCountryId) {
-  // Set up variations_service::GetLatestCountry().
-  rcaps_env_.pref_service().SetString(variations::prefs::kVariationsCountry,
-                                      "fr");
+  RegionalCapabilitiesServiceClient client(&rcaps_env_->variations_service());
+  EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId());
 
-  RegionalCapabilitiesServiceClient client(&rcaps_env_.variations_service());
-
+  // Set up `VariationsService::GetLatestCountry()` after client construction
+  // to verify the value is queried dynamically and not cached.
+  rcaps_env_->pref_service().SetString(variations::prefs::kVariationsCountry,
+                                       "fr");
   EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId("FR"));
+
+  rcaps_env_->pref_service().SetString(variations::prefs::kVariationsCountry,
+                                       "de");
+  EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId("DE"));
 }
 
 TEST_F(RegionalCapabilitiesServiceClientTest,
        GetVariationsLatestCountryIdWithoutVariationsService) {
-  RegionalCapabilitiesServiceClient client(/*variations_service=*/ nullptr);
+  RegionalCapabilitiesServiceClient client(/*variations_service=*/nullptr);
 
   EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId());
 }
 
+TEST_F(RegionalCapabilitiesServiceClientTest,
+       GetVariationsLatestCountryIdAfterVariationsServiceDestroyed) {
+  rcaps_env_->pref_service().SetString(variations::prefs::kVariationsCountry,
+                                       "fr");
+
+  RegionalCapabilitiesServiceClient client(&rcaps_env_->variations_service());
+  EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId("FR"));
+
+  rcaps_env_.reset();
+  EXPECT_EQ(client.GetVariationsLatestCountryId(), CountryId());
+}
+
 TEST_F(RegionalCapabilitiesServiceClientTest, GetFallbackCountryId) {
-  RegionalCapabilitiesServiceClient client(&rcaps_env_.variations_service());
+  RegionalCapabilitiesServiceClient client(&rcaps_env_->variations_service());
 
   EXPECT_EQ(client.GetFallbackCountryId(),
             country_codes::GetCurrentCountryID());
@@ -75,7 +97,7 @@ TEST_F(RegionalCapabilitiesServiceClientTest,
 }
 
 TEST_F(RegionalCapabilitiesServiceClientTest, FetchCountryId) {
-  RegionalCapabilitiesServiceClient client(&rcaps_env_.variations_service());
+  RegionalCapabilitiesServiceClient client(&rcaps_env_->variations_service());
 
   base::test::TestFuture<CountryId> future;
   client.FetchCountryId(future.GetCallback());
@@ -84,7 +106,7 @@ TEST_F(RegionalCapabilitiesServiceClientTest, FetchCountryId) {
 
 TEST_F(RegionalCapabilitiesServiceClientTest,
        FetchCountryIdWithoutVariationsService) {
-  RegionalCapabilitiesServiceClient client(/*variations_service=*/ nullptr);
+  RegionalCapabilitiesServiceClient client(/*variations_service=*/nullptr);
 
   base::test::TestFuture<CountryId> future;
   client.FetchCountryId(future.GetCallback());
