@@ -38,13 +38,20 @@ dialog {
     background-image: linear-gradient(rgba(255, 255, 255, .04),
                                       rgba(255, 255, 255, .04));
   }
+
+  :host-context([webui-refresh-2027]) dialog {
+    background-image: none;
+  }
 }
 
-:host-context([webui-refresh-2026]) {
-  dialog {
-    background-color: var(--cr-dialog-background-color,
-        var(--color-webui-dialog-background));
-  }
+:host-context([webui-refresh-2026]) dialog {
+  background-color: var(--cr-dialog-background-color,
+      var(--color-webui-dialog-background));
+}
+
+:host-context([webui-refresh-2027]) dialog {
+  border-radius: var(--cr-dialog-border-radius, 12px);
+  box-shadow: var(--cr-elevation-2);
 }
 
 @media (forced-colors: active) {
@@ -84,6 +91,10 @@ dialog::backdrop {
   padding: 0 var(--cr-dialog-body-padding-horizontal, 20px);
 }
 
+:host-context([webui-refresh-2027]) ::slotted([slot=body]) {
+  padding: 0 var(--cr-dialog-body-padding-horizontal, 24px);
+}
+
 :host ::slotted([slot=title]) {
   color: var(--cr-primary-text-color);
   flex: 1;
@@ -96,6 +107,14 @@ dialog::backdrop {
   padding-top: var(--title-slot-padding-top);
 }
 
+:host-context([webui-refresh-2027]) ::slotted([slot=title]) {
+  font-size: var(--cr-dialog-title-font-size, 18px);
+  font-weight: 500;
+  line-height: 24px;
+  padding-inline-end: var(--cr-dialog-title-slot-padding-end, 24px);
+  padding-inline-start: var(--cr-dialog-title-slot-padding-start, 24px);
+}
+
 /* Note that if the padding is non-uniform and the button-container
  * border is visible, then the buttons will appear off-center. */
 :host ::slotted([slot=button-container]) {
@@ -105,6 +124,15 @@ dialog::backdrop {
   padding-inline-end: var(--cr-dialog-button-container-padding-horizontal, 16px);
   padding-inline-start: var(--cr-dialog-button-container-padding-horizontal, 16px);
   padding-top: var(--cr-dialog-button-container-padding-top, 16px);
+}
+
+:host-context([webui-refresh-2027]) ::slotted([slot=button-container]) {
+  padding-bottom: var(--cr-dialog-button-container-padding-bottom, 24px);
+  padding-inline-end:
+      var(--cr-dialog-button-container-padding-horizontal, 24px);
+  padding-inline-start:
+      var(--cr-dialog-button-container-padding-horizontal, 24px);
+  padding-top: var(--cr-dialog-button-container-padding-top, 24px);
 }
 
 :host ::slotted([slot=footer]) {
@@ -138,6 +166,10 @@ dialog::backdrop {
   align-items: flex-start;
   display: flex;
   min-height: var(--cr-dialog-top-container-min-height, 31px);
+}
+
+:host-context([webui-refresh-2027]) .top-container {
+  --title-slot-padding-top: var(--cr-dialog-title-slot-padding-top, 24px);
 }
 
 .title-container {
