@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -258,21 +259,27 @@ void BitmapFetcherService::OnFetchComplete(const GURL& url,
   const BitmapFetcher* fetcher = FindFetcherForUrl(url);
   CHECK(fetcher, base::NotFatalUntil::M161);
 
-  // Notify all attached requests of completion.
-  auto iter = requests_.begin();
-  while (iter != requests_.end()) {
-    if ((*iter)->get_fetcher() == fetcher) {
-      (*iter)->NotifyImageChanged(bitmap);
-      iter = requests_.erase(iter);
-    } else {
-      ++iter;
-    }
-  }
-
+  // Populate the cache before notifying the attached requests, because the
+  // notify handler may re-request the same `url`.
   if (bitmap && !bitmap->isNull()) {
     std::unique_ptr<CacheEntry> entry(new CacheEntry);
     entry->bitmap = std::make_unique<SkBitmap>(*bitmap);
     cache_.Put(fetcher->url(), std::move(entry));
+  }
+
+  // Notify all attached requests of completion. Each request is removed from
+  // `requests_` before its callback runs, and the remaining attached requests
+  // are looked up again after the callback returns.
+  for (auto iter = std::ranges::find(requests_, fetcher,
+                                     &BitmapFetcherRequest::get_fetcher);
+       iter != requests_.end();
+       iter = std::ranges::find(requests_, fetcher,
+                                &BitmapFetcherRequest::get_fetcher)) {
+    std::unique_ptr<BitmapFetcherRequest> request = std::move(*iter);
+    // Erase before notify because `iter` may be invalidated during notify if
+    // the notify handler queues or cancels requests.
+    requests_.erase(iter);
+    request->NotifyImageChanged(bitmap);
   }
 
   RemoveFetcher(fetcher);

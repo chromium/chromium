@@ -6,6 +6,9 @@
 
 #include <stddef.h>
 
+#include <vector>
+
+#include "base/test/bind.h"
 #include "build/build_config.h"
 #include "chrome/browser/bitmap_fetcher/bitmap_fetcher.h"
 #include "chrome/test/base/testing_profile.h"
@@ -61,6 +64,13 @@ class BitmapFetcherServiceTest : public testing::Test {
         base::BindOnce(&BitmapFetcherServiceTest::OnBitmapFetched,
                        base::Unretained(this)),
         TRAFFIC_ANNOTATION_FOR_TESTS);
+  }
+
+  BitmapFetcherService::RequestId RequestImageWithCallback(
+      const GURL& url,
+      BitmapFetcherService::BitmapFetchedCallback callback) {
+    return service_->RequestImageForTesting(url, std::move(callback),
+                                            TRAFFIC_ANNOTATION_FOR_TESTS);
   }
 
   // Simulate finishing a URL fetch and decode for the given fetcher.
@@ -162,6 +172,103 @@ TEST_F(BitmapFetcherServiceTest, CancelRequest) {
   CompleteFetch(url1_);
   EXPECT_EQ(4, images_changed_count());
 }
+
+// Regression test for https://crbug.com/593141611: a callback that cancels
+// every outstanding request, including the one being notified, must not leave
+// OnFetchComplete() with a stale iterator into the emptied request list.
+TEST_F(BitmapFetcherServiceTest, CancelAllRequestsDuringCallback) {
+  const GURL url3("http://example.org/sample-image-3.png");
+  std::vector<BitmapFetcherService::RequestId> request_ids;
+  int callback_count = 0;
+
+  request_ids.push_back(RequestImage(url1_));
+  request_ids.push_back(RequestImageWithCallback(
+      url2_, base::BindLambdaForTesting([&](SkBitmap bitmap) {
+        ++callback_count;
+        for (BitmapFetcherService::RequestId request_id : request_ids) {
+          service()->CancelRequest(request_id);
+        }
+      })));
+  request_ids.push_back(RequestImage(url3));
+  ASSERT_EQ(3U, requests().size());
+
+  CompleteFetch(url2_);
+  EXPECT_EQ(1, callback_count);
+  EXPECT_EQ(0, images_changed_count());
+  EXPECT_TRUE(requests().empty());
+}
+
+// A request cancelled by the callback of another request attached to the same
+// fetcher must not be notified.
+TEST_F(BitmapFetcherServiceTest, CancelSiblingRequestDuringCallback) {
+  BitmapFetcherService::RequestId sibling_id =
+      BitmapFetcherService::REQUEST_ID_INVALID;
+  int callback_count = 0;
+
+  RequestImageWithCallback(url1_,
+                           base::BindLambdaForTesting([&](SkBitmap bitmap) {
+                             ++callback_count;
+                             service()->CancelRequest(sibling_id);
+                           }));
+  sibling_id = RequestImage(url1_);
+  RequestImage(url2_);
+  ASSERT_EQ(3U, requests().size());
+
+  CompleteFetch(url1_);
+  EXPECT_EQ(1, callback_count);
+  EXPECT_EQ(0, images_changed_count());
+  EXPECT_EQ(1U, requests().size());
+}
+
+// Regression test for https://crbug.com/540570974: a callback that issues new
+// requests may reallocate the request list while OnFetchComplete() is still
+// processing it.
+TEST_F(BitmapFetcherServiceTest, RequestImagesDuringCallback) {
+  constexpr size_t kNewRequests = 20;
+  int callback_count = 0;
+
+  RequestImageWithCallback(url1_,
+                           base::BindLambdaForTesting([&](SkBitmap bitmap) {
+                             ++callback_count;
+                             for (size_t i = 0; i < kNewRequests; ++i) {
+                               RequestImage(url2_);
+                             }
+                           }));
+  RequestImage(url1_);
+  ASSERT_EQ(2U, requests().size());
+
+  CompleteFetch(url1_);
+  EXPECT_EQ(1, callback_count);
+  EXPECT_EQ(1, images_changed_count());
+  EXPECT_EQ(kNewRequests, requests().size());
+  EXPECT_EQ(1U, active_fetchers().size());
+
+  CompleteFetch(url2_);
+  EXPECT_EQ(static_cast<int>(1 + kNewRequests), images_changed_count());
+  EXPECT_TRUE(requests().empty());
+  EXPECT_TRUE(active_fetchers().empty());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// A request for the same URL issued from within a callback is served from the
+// cache rather than being attached to the fetcher that is being removed.
+TEST_F(BitmapFetcherServiceTest, RequestSameUrlDuringCallbackUsesCache) {
+  BitmapFetcherService::RequestId nested_id =
+      BitmapFetcherService::REQUEST_ID_INVALID;
+
+  RequestImageWithCallback(
+      url1_, base::BindLambdaForTesting(
+                 [&](SkBitmap bitmap) { nested_id = RequestImage(url1_); }));
+
+  CompleteFetch(url1_);
+  const BitmapFetcherService::RequestId invalid_request_id =
+      BitmapFetcherService::REQUEST_ID_INVALID;
+  EXPECT_EQ(invalid_request_id, nested_id);
+  EXPECT_EQ(1, images_changed_count());
+  EXPECT_TRUE(requests().empty());
+  EXPECT_TRUE(active_fetchers().empty());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(BitmapFetcherServiceTest, CacheRequest) {
   RequestImage(url1_);
