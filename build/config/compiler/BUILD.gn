@@ -3406,6 +3406,12 @@ buildflag_header("compiler_buildflags") {
     flags += [ "CLANG_PGO_PROFILING=false" ]
   }
 
+  if (chrome_pgo_phase == 1 && temporal_pgo_profile) {
+    flags += [ "TEMPORAL_PGO_PROFILING=true" ]
+  } else {
+    flags += [ "TEMPORAL_PGO_PROFILING=false" ]
+  }
+
   if (chrome_pgo_phase == 2) {
     flags += [ "CLANG_PGO_OPTIMIZED=true" ]
   } else {

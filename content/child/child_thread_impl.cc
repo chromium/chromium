@@ -420,7 +420,8 @@ class ChildThreadImpl::IOThreadState
     base::ScopedFD fd(file.TakePlatformFile());
 #if BUILDFLAG(CLANG_PGO_PROFILING) || BUILDFLAG(USE_CLANG_COVERAGE)
     FILE* f = fdopen(fd.release(), "r+b");
-    __llvm_profile_set_file_object(f, 1);
+    __llvm_profile_set_file_object(
+        f, /*EnableMerge=*/!BUILDFLAG(TEMPORAL_PGO_PROFILING));
 #else
     // Let |fd| close file descriptor.
 #endif
@@ -428,7 +429,8 @@ class ChildThreadImpl::IOThreadState
     HANDLE handle = file.TakePlatformFile();
     int fd = _open_osfhandle((intptr_t)handle, 0);
     FILE* f = _fdopen(fd, "r+b");
-    __llvm_profile_set_file_object(f, 1);
+    __llvm_profile_set_file_object(
+        f, /*EnableMerge=*/!BUILDFLAG(TEMPORAL_PGO_PROFILING));
 #else
 #error Unsupported architecture for profiling.
 #endif

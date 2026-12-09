@@ -4,6 +4,8 @@
 
 #include "content/public/common/profiling_utils.h"
 
+#include <atomic>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
@@ -16,12 +18,14 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/path_service.h"
+#include "base/process/process_handle.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
+#include "build/config/compiler/compiler_buildflags.h"
 #include "content/public/common/content_switches.h"
 
 namespace content {
@@ -68,6 +72,18 @@ base::File OpenProfilingFile() {
   base::ScopedAllowBlockingForTesting allows_blocking;
   base::FilePath path = GetProfileFileDirectory();
 
+#if BUILDFLAG(TEMPORAL_PGO_PROFILING)
+  // LLVM's compiler-rt rejects runtime profile merging for temporal profiles
+  // ("Temporal profiles do not support profile merging at runtime"). Give each
+  // sandboxed child its own raw profile file so child processes flush cleanly
+  // without colliding.
+  static std::atomic<uint64_t> next_child_index{0};
+  uint64_t child_index =
+      next_child_index.fetch_add(1, std::memory_order_relaxed);
+  std::string filename =
+      base::StrCat({"child-", base::NumberToString(base::GetCurrentProcId()),
+                    "-", base::NumberToString(child_index), ".profraw"});
+#else
   // sajjadm@ and liaoyuke@ experimentally determined that a size 4 pool works
   // well for the coverage builder.
   // TODO(crbug.com/40121559): Check if this is an appropriate value for
@@ -75,6 +91,7 @@ base::File OpenProfilingFile() {
   int pool_index = base::RandIntInclusive(0, 3);
   std::string filename = base::StrCat(
       {"child_pool-", base::NumberToString(pool_index), ".profraw"});
+#endif
 #if BUILDFLAG(IS_WIN)
   path = path.Append(base::UTF8ToWide(filename));
 #else
