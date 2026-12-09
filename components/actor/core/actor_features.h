@@ -151,9 +151,8 @@ extern const base::FeatureParam<int> kActorGetPointerToolMaxResults;
 // How long get_pointer waits for the page to be captured before it gives up.
 extern const base::FeatureParam<base::TimeDelta>
     kActorGetPointerToolCaptureTimeout;
-// Whether the client briefly marks, on the page, where get_pointer took the
-// user to be pointing, so that they can see what the answer is about. Does
-// nothing on Android yet.
+// Whether the client briefly marks, on the page, where the user is taken to
+// be pointing, so that they can see what get_pointer's answer is about.
 extern const base::FeatureParam<bool> kActorGetPointerToolShowMark;
 // Whether the client listens on-device for deictic words ("this", "that", etc.)
 // and captures where the user pointed when each word was spoken.

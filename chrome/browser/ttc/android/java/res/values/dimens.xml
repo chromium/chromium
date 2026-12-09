@@ -26,6 +26,13 @@ found in the LICENSE file.
     <dimen name="ttc_voice_plate_pause_padding_horizontal">16dp</dimen>
     <dimen name="ttc_voice_plate_pause_corner_radius">20dp</dimen>
 
+    <!-- The ring shown where the user is taken to be pointing. Big enough to
+         see at a glance, small enough to leave what is pointed at visible
+         inside it. The same size as on desktop, in
+         chrome/browser/ui/views/ttc/pointer_mark.cc. -->
+    <dimen name="ttc_pointer_mark_diameter">40dp</dimen>
+    <dimen name="ttc_pointer_mark_stroke_width">3dp</dimen>
+
     <!-- Keycaps showing a keyboard shortcut on the TTC settings page. -->
     <dimen name="ttc_keycap_padding_horizontal">6dp</dimen>
     <dimen name="ttc_keycap_padding_vertical">2dp</dimen>

@@ -11,6 +11,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/ttc/TtcFreDialog.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedService.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceFactory.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcPointerMark.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionCoordinator.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionMediator.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionPillView.java",
@@ -135,6 +136,7 @@ robolectric_library("junit") {
   sources = [
     "java/src/org/chromium/chrome/browser/ttc/TtcAudioPipeWriterTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceTest.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcPointerMarkTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionCoordinatorTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionMediatorTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionWindowTrackerTest.java",
@@ -193,6 +195,7 @@ generate_jni("jni_headers") {
   sources = [
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedService.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceFactory.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcPointerMark.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcShortcutHandler.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java",
   ]
@@ -222,15 +225,20 @@ source_set("android") {
     ":settings_jni_headers",
     "//base",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_list",
     "//chrome/browser/ttc/core",
     "//chrome/browser/ttc/core:prefs",
     "//chrome/browser/ttc/core:shortcut",
+    "//components/actor/core:features",
     "//components/prefs",
+    "//components/tabs:public",
     "//components/ttc/app/public",
+    "//content/public/browser",
     "//media",
     "//ui/android",
     "//ui/base",
     "//ui/events",
+    "//ui/gfx/geometry",
   ]
 }
 
@@ -253,15 +261,20 @@ source_set("browser_tests") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "ttc_shortcut_handler_android_unittest.cc" ]
+  sources = [
+    "session_view_android_unittest.cc",
+    "ttc_shortcut_handler_android_unittest.cc",
+  ]
   deps = [
     ":android",
     "//base",
+    "//chrome/browser/ttc/core",
     "//chrome/browser/ttc/core:prefs",
     "//components/prefs:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
     "//ui/events",
+    "//ui/gfx/geometry",
   ]
 }
