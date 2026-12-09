@@ -17,6 +17,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/types/pass_key.h"
 #include "content/browser/browser_context_impl.h"
+#include "content/browser/preloading/prefetch/pre_prefetch_headers_cache.h"
 #include "content/browser/preloading/prefetch/pre_prefetch_service_core.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/preloading/prefetch/prefetch_request.h"
