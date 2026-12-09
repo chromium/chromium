@@ -30,10 +30,7 @@ import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Feature;
-import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.signin.AppRestrictionSupplier;
@@ -52,7 +49,6 @@ import org.chromium.components.sync.SyncService;
  * first run.
  */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)
 public class FirstRunFlowSequencerTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -288,7 +284,6 @@ public class FirstRunFlowSequencerTest {
 
     @Test
     @Feature({"FirstRun"})
-    @EnableFeatures(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)
     public void testFlowUserIsSignedIn_userAlreadySyncsHistory() {
         when(mHistorySyncHelperMock.didAlreadyOptIn()).thenReturn(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);

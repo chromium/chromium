@@ -30,10 +30,8 @@ import org.robolectric.shadows.ShadowContextImpl;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils.DefaultBrowserPromoEntryPoint;
 import org.chromium.chrome.browser.util.DefaultBrowserInfo;
 import org.chromium.chrome.browser.util.DefaultBrowserInfo.DefaultBrowserState;
@@ -155,7 +153,6 @@ public class DefaultBrowserPromoManagerTest {
     }
 
     @Test
-    @EnableFeatures({ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE})
     public void testRecordOutcomeWithFRESource() {
         runOutcomeTest(
                 DefaultBrowserPromoEntryPoint.FRE, "Android.DefaultBrowserPromo.Outcome.FRE");

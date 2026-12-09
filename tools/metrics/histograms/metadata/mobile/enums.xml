@@ -374,8 +374,10 @@ chromium-metrics-reviews@google.com.
       label="The user clicked on the |No thanks| button to decline history
              sync"/>
   <int value="15" label="Default browser promo shown"/>
-  <int value="16" label="The user accepted the default browser promo"/>
-  <int value="17" label="The user rejected the default browser promo"/>
+  <int value="16"
+      label="The user accepted the default browser promo (Deprecated 12/2026)"/>
+  <int value="17"
+      label="The user rejected the default browser promo (Deprecated 12/2026)"/>
   <int value="18" label="Safety promo shown"/>
   <int value="19"
       label="The user clicked the start browsing button on safety promo"/>

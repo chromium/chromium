@@ -4305,17 +4305,6 @@ const FeatureEntry::FeatureVariation
         {"with clearing permission on startup",
          kAndroidDeviceSignalsDisclaimer_ClearPermissionOnStartup, nullptr}};
 
-const FeatureEntry::FeatureParam kDefaultBrowserPromoFrePrimerNoInstructions[] =
-    {{"fre_promo_arm", "primer_no_instructions"}};
-const FeatureEntry::FeatureParam
-    kDefaultBrowserPromoFrePrimerWithPromotionalText[] = {
-        {"fre_promo_arm", "primer_with_promotional_text"}};
-const FeatureEntry::FeatureVariation kDefaultBrowserPromoFreVariations[] = {
-    {"(Primer - no instructions)", kDefaultBrowserPromoFrePrimerNoInstructions,
-     nullptr},
-    {"(Primer - with promotional text)",
-     kDefaultBrowserPromoFrePrimerWithPromotionalText, nullptr}};
-
 const FeatureEntry::FeatureParam kSafetyFrePromoPasswordManager[] = {
     {"safety_fre_promo_arm", "1"}};
 const FeatureEntry::FeatureParam kSafetyFrePromoHistoryQuickDelete[] = {
@@ -10724,15 +10713,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kSkillsAndExtensionsAppMenuDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kSkillsAndExtensionsAppMenu)},
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-    {"default-browser-promo-fre",
-     flag_descriptions::kDefaultBrowserPromoFreName,
-     flag_descriptions::kDefaultBrowserPromoFreDescription, kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(chrome::android::kDefaultBrowserPromoFre,
-                                    kDefaultBrowserPromoFreVariations,
-                                    "DefaultBrowserPromoFre")},
-#endif  // BUILDFLAG(IS_ANDROID)
 
     {"happy-eyeballs-v3", flag_descriptions::kHappyEyeballsV3Name,
      flag_descriptions::kHappyEyeballsV3Description, kOsAll,

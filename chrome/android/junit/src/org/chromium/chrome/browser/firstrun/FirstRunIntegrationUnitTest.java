@@ -36,12 +36,10 @@ import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
-import org.chromium.base.test.util.Features;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.searchwidget.SearchActivity;
 import org.chromium.chrome.browser.webapps.WebApkIntentDataProviderFactory;
@@ -316,10 +314,7 @@ public final class FirstRunIntegrationUnitTest {
     }
 
     @Test
-    @Features.EnableFeatures(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)
     public void testDefaultBrowserPromoStatePersistence() {
-        FeatureOverrides.newBuilder().enable(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE).apply();
-
         FirstRunActivity activity =
                 (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
 
@@ -343,10 +338,7 @@ public final class FirstRunIntegrationUnitTest {
     }
 
     @Test
-    @Features.EnableFeatures(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)
     public void testHistorySyncStepPersistence() {
-        FeatureOverrides.newBuilder().enable(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE).apply();
-
         FirstRunActivity activity =
                 (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
 

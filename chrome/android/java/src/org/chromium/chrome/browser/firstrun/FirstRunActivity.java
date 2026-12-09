@@ -265,13 +265,11 @@ public class FirstRunActivity extends FirstRunActivityBase
 
     @Override
     public void onSaveInstanceState(Bundle outState) {
-        if (ChromeFeatureList.sDefaultBrowserPromoFre.isEnabled()) {
-            // Called by Android right before the First Run Activity is destroyed (toggle dark mode,
-            // etc.). Before activity recreation, store which page the user was looking at.
-            outState.putInt(KEY_LAST_PAGER_INDEX, mPager.getCurrentItem());
-            outState.putBoolean(KEY_PROMO_DIALOG_TRIGGERED, mPromoRoleManagerDialogTriggered);
-            outState.putBoolean(KEY_HISTORY_SYNC_STEP_COMPLETED, mHistorySyncStepCompleted);
-        }
+        // Called by Android right before the First Run Activity is destroyed (toggle dark mode,
+        // etc.). Before activity recreation, store which page the user was looking at.
+        outState.putInt(KEY_LAST_PAGER_INDEX, mPager.getCurrentItem());
+        outState.putBoolean(KEY_PROMO_DIALOG_TRIGGERED, mPromoRoleManagerDialogTriggered);
+        outState.putBoolean(KEY_HISTORY_SYNC_STEP_COMPLETED, mHistorySyncStepCompleted);
 
         super.onSaveInstanceState(outState);
     }
@@ -353,14 +351,9 @@ public class FirstRunActivity extends FirstRunActivityBase
         // An optional history sync opt-in page, the visibility of this page will be decided on the
         // fly according to the situation.
         BooleanSupplier showHistorySync =
-                () -> {
-                    if (ChromeFeatureList.isEnabled(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)) {
-                        return mFreProperties.getBoolean(SHOW_HISTORY_SYNC_PAGE)
+                () ->
+                        mFreProperties.getBoolean(SHOW_HISTORY_SYNC_PAGE)
                                 && !mHistorySyncStepCompleted;
-                    } else {
-                        return mFreProperties.getBoolean(SHOW_HISTORY_SYNC_PAGE);
-                    }
-                };
         if (!showHistorySync.getAsBoolean()) {
             HistorySyncHelper historySyncHelper = HistorySyncHelper.getForProfile(originalProfile);
             historySyncHelper.recordHistorySyncNotShown(SigninAccessPoint.START_PAGE);
@@ -368,39 +361,37 @@ public class FirstRunActivity extends FirstRunActivityBase
         mPages.add(new FirstRunPage<>(HistorySyncFirstRunFragment.class, showHistorySync));
         mFreProgressStates.add(MobileFreProgress.HISTORY_SYNC_OPT_IN_SHOWN);
 
-        if (ChromeFeatureList.isEnabled(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)) {
-            int promoIndex = mPages.size();
-            BooleanSupplier showDefaultBrowserPromo =
-                    () -> {
-                        // When FRA gets destroyed and recreated (due to a theme change, etc.),
-                        // ViewPager2 gets temporarily reset (index is at 0 again) and the page
-                        // sequence is rebuilt. If the default browser promo fragment was showing
-                        // previously, it should be allowed to show again even though
-                        // #shouldShowRoleManagerPromoForFre will return false if the Role Manager
-                        // Dialog (RMD) was just shown. If RMD was showing, Android will
-                        // automatically re-display it after the recreation.
-                        Bundle savedState = getSavedInstanceState();
-                        if (savedState != null
-                                && savedState.getInt(KEY_LAST_PAGER_INDEX, -1) == promoIndex) {
-                            return true;
-                        }
+        int promoIndex = mPages.size();
+        BooleanSupplier showDefaultBrowserPromo =
+                () -> {
+                    // When FRA gets destroyed and recreated (due to a theme change, etc.),
+                    // ViewPager2 gets temporarily reset (index is at 0 again) and the page
+                    // sequence is rebuilt. If the default browser promo fragment was showing
+                    // previously, it should be allowed to show again even though
+                    // #shouldShowRoleManagerPromoForFre will return false if the Role Manager
+                    // Dialog (RMD) was just shown. If RMD was showing, Android will
+                    // automatically re-display it after the recreation.
+                    Bundle savedState = getSavedInstanceState();
+                    if (savedState != null
+                            && savedState.getInt(KEY_LAST_PAGER_INDEX, -1) == promoIndex) {
+                        return true;
+                    }
 
-                        // Skip CCT.
-                        if (isLaunchedFromCct()) return false;
+                    // Skip CCT.
+                    if (isLaunchedFromCct()) return false;
 
-                        // Restrict promos to FRE triggered via main intents only (exclude FRE
-                        // before CCTs/PWAs/TWAs).
-                        if (!mLaunchedFromChromeIcon) return false;
+                    // Restrict promos to FRE triggered via main intents only (exclude FRE
+                    // before CCTs/PWAs/TWAs).
+                    if (!mLaunchedFromChromeIcon) return false;
 
-                        return DefaultBrowserPromoUtils.getInstance()
-                                .shouldShowRoleManagerPromoForFre(this);
-                    };
+                    return DefaultBrowserPromoUtils.getInstance()
+                            .shouldShowRoleManagerPromoForFre(this);
+                };
 
-            mPages.add(
-                    new FirstRunPage<>(
-                            DefaultBrowserPromoFirstRunFragment.class, showDefaultBrowserPromo));
-            mFreProgressStates.add(MobileFreProgress.DEFAULT_BROWSER_PROMO_SHOWN);
-        }
+        mPages.add(
+                new FirstRunPage<>(
+                        DefaultBrowserPromoFirstRunFragment.class, showDefaultBrowserPromo));
+        mFreProgressStates.add(MobileFreProgress.DEFAULT_BROWSER_PROMO_SHOWN);
 
         if (FirstRunUtils.shouldShowSafetyFrePromo()) {
             mPages.add(new FirstRunPage<>(SafetyPromoFirstRunFragment.class, () -> true));
@@ -755,8 +746,7 @@ public class FirstRunActivity extends FirstRunActivityBase
 
         int position = mPager.getCurrentItem() - 1;
 
-        if (ChromeFeatureList.sDefaultBrowserPromoFre.isEnabled()
-                && position >= 0
+        if (position >= 0
                 && mPages.get(position).getFragmentClass() == HistorySyncFirstRunFragment.class) {
             // The user can now go back to history sync.
             setHistorySyncStepCompleted(false);
@@ -865,18 +855,16 @@ public class FirstRunActivity extends FirstRunActivityBase
 
     /** Initialize local state from launch intent and from saved instance state. */
     private void initializeStateFromLaunchData() {
-        if (ChromeFeatureList.sDefaultBrowserPromoFre.isEnabled()) {
-            // When a configuration change (like a theme toggle) occurs, the FirstRunActivity
-            // instance is destroyed and recreated. We restore the saved state from the previous
-            // instance's Bundle to ensure the user's progress in the FRE flow is preserved.
-            Bundle savedState = getSavedInstanceState();
+        // When a configuration change (like a theme toggle) occurs, the FirstRunActivity
+        // instance is destroyed and recreated. We restore the saved state from the previous
+        // instance's Bundle to ensure the user's progress in the FRE flow is preserved.
+        Bundle savedState = getSavedInstanceState();
 
-            if (savedState != null) {
-                mPromoRoleManagerDialogTriggered =
-                        savedState.getBoolean(KEY_PROMO_DIALOG_TRIGGERED, false);
-                mHistorySyncStepCompleted =
-                        savedState.getBoolean(KEY_HISTORY_SYNC_STEP_COMPLETED, false);
-            }
+        if (savedState != null) {
+            mPromoRoleManagerDialogTriggered =
+                    savedState.getBoolean(KEY_PROMO_DIALOG_TRIGGERED, false);
+            mHistorySyncStepCompleted =
+                    savedState.getBoolean(KEY_HISTORY_SYNC_STEP_COMPLETED, false);
         }
 
         if (getIntent() != null) {

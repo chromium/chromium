@@ -32,8 +32,9 @@ import java.lang.annotation.RetentionPolicy;
     MobileFreProgress.HISTORY_SYNC_OPT_IN_SHOWN,
     MobileFreProgress.HISTORY_SYNC_ACCEPTED,
     MobileFreProgress.HISTORY_SYNC_DISMISSED,
-    MobileFreProgress.DEFAULT_BROWSER_PROMO_ACCEPTED,
-    MobileFreProgress.DEFAULT_BROWSER_PROMO_REJECTED,
+    MobileFreProgress.DEFAULT_BROWSER_PROMO_SHOWN,
+    MobileFreProgress.DEPRECATED_DEFAULT_BROWSER_PROMO_ACCEPTED,
+    MobileFreProgress.DEPRECATED_DEFAULT_BROWSER_PROMO_REJECTED,
     MobileFreProgress.SAFETY_PROMO_SHOWN,
     MobileFreProgress.SAFETY_PROMO_START_BROWSING_CLICKED,
     MobileFreProgress.SAFETY_PROMO_CAROUSEL_SHOWN,
@@ -78,14 +79,14 @@ public @interface MobileFreProgress {
     /** The user clicked on the |No thanks| button to decline history sync. */
     int HISTORY_SYNC_DISMISSED = 14;
 
-    /** The default browser promo primer was shown to the user. */
+    /** The default browser promo was shown to the user. */
     int DEFAULT_BROWSER_PROMO_SHOWN = 15;
 
     /** The user accepted the default browser promo. */
-    int DEFAULT_BROWSER_PROMO_ACCEPTED = 16;
+    int DEPRECATED_DEFAULT_BROWSER_PROMO_ACCEPTED = 16;
 
     /** The user rejected the default browser promo. */
-    int DEFAULT_BROWSER_PROMO_REJECTED = 17;
+    int DEPRECATED_DEFAULT_BROWSER_PROMO_REJECTED = 17;
 
     /** The safety promo was shown to the user. */
     int SAFETY_PROMO_SHOWN = 18;

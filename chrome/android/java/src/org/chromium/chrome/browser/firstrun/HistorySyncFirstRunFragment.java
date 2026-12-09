@@ -20,7 +20,6 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
@@ -88,10 +87,8 @@ public class HistorySyncFirstRunFragment extends Fragment
         // resumed. Note that this is a safeguard -- FirstRunActivity#setCurrentItemForPager already
         // contains logic to handle page mismatches, but this prevents the redundant advance trigger
         // from occurring in the first place.
-        boolean canSkipAdvanceToNextPage = isFrePromoEnabled() && !isResumed();
-
         if (signinManager.getIdentityManager().getPrimaryAccountInfo() == null) {
-            if (!canSkipAdvanceToNextPage) {
+            if (isResumed()) {
                 Log.w(TAG, "No primary account set, dismissing the history sync screen.");
                 getPageDelegate().advanceToNextPage();
             }
@@ -135,9 +132,7 @@ public class HistorySyncFirstRunFragment extends Fragment
         }
 
         // We mark the step as completed no matter what the user chose.
-        if (ChromeFeatureList.isEnabled(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE)) {
-            delegate.setHistorySyncStepCompleted(true);
-        }
+        delegate.setHistorySyncStepCompleted(true);
 
         delegate.advanceToNextPage();
         if (mHistorySyncCoordinator != null) {
@@ -153,9 +148,5 @@ public class HistorySyncFirstRunFragment extends Fragment
             mHistorySyncCoordinator.destroy();
             mHistorySyncCoordinator = null;
         }
-    }
-
-    private static boolean isFrePromoEnabled() {
-        return ChromeFeatureList.isEnabled(ChromeFeatureList.DEFAULT_BROWSER_PROMO_FRE);
     }
 }

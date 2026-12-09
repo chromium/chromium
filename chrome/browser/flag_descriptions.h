@@ -5999,10 +5999,6 @@ inline constexpr char kDebugToolbarPositioningDescription[] =
     "Enables logging/dumping status of TopControlsStacker and "
     "LocationBarFocusScrimHandler for debugging.";
 
-inline constexpr char kDefaultBrowserPromoFreName[] = "DefaultBrowserPromoFre";
-inline constexpr char kDefaultBrowserPromoFreDescription[] =
-    "Enables the Default Browser Promo during the First Run Experience (FRE).";
-
 inline constexpr char kDesktopAndroidLinkCapturingName[] =
     "Desktop Android Link Capturing";
 inline constexpr char kDesktopAndroidLinkCapturingDescription[] =
