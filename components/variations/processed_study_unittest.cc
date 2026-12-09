@@ -179,6 +179,28 @@ TEST_F(ProcessedStudyTest, InitInvalidForcingFlag) {
   ExpectInvalidStudyReason(InvalidStudyReason::kInvalidForcingFlag);
 }
 
+TEST_F(ProcessedStudyTest, InitInvalidUtf8ForcingFlag) {
+  Study study = CreateValidStudy();
+  auto* experiment = study.add_experiment();
+  experiment->set_name("Forced");
+  experiment->set_forcing_flag("\xfe");
+
+  ProcessedStudy processed_study;
+  EXPECT_FALSE(processed_study.Init(&study));
+  ExpectInvalidStudyReason(InvalidStudyReason::kInvalidForcingFlag);
+}
+
+TEST_F(ProcessedStudyTest, InitNonAsciiUtf8ForcingFlag) {
+  Study study = CreateValidStudy();
+  auto* experiment = study.add_experiment();
+  experiment->set_name("Forced");
+  experiment->set_forcing_flag("flag-\xc3\xa9");
+
+  ProcessedStudy processed_study;
+  EXPECT_FALSE(processed_study.Init(&study));
+  ExpectInvalidStudyReason(InvalidStudyReason::kInvalidForcingFlag);
+}
+
 // Verifies that a study with an expiry date is invalid.
 TEST_F(ProcessedStudyTest, InitUnsupportedExpiryDate) {
   Study study = CreateValidStudy();
