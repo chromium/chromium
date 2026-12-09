@@ -77,6 +77,12 @@ constexpr char kPNGMimeType[] = "image/png";
 NSString* const kConfirmationUserResponse =
     @"I agree with what you wanted me to confirm. Please proceed.";
 
+// Returned to the SDK as the user's response once the user resumes after
+// taking over browser control.
+// TODO(crbug.com/571050191): Get the string approved and decide whether it
+// should be localized.
+NSString* const kTakeoverCompletedUserResponse = @"Give back task";
+
 // Title of confirmation prompts.
 // TODO(crbug.com/573515833): Localize the title.
 constexpr char kConfirmationTitle[] = "Input needed";
@@ -84,6 +90,14 @@ constexpr char kConfirmationTitle[] = "Input needed";
 // Label of the confirming button of confirmation prompts.
 // TODO(crbug.com/573515833): Localize the button text.
 constexpr char kConfirmationButtonText[] = "Continue";
+
+// Returns `message` without leading and trailing whitespace, or nil when
+// `message` is nil.
+NSString* TrimmedMessage(NSString* message) {
+  return [message
+      stringByTrimmingCharactersInSet:[NSCharacterSet
+                                          whitespaceAndNewlineCharacterSet]];
+}
 
 // Populates a TabObservation proto with data from a PageContext.
 void PopulateTabObservationFromPageContext(
@@ -228,9 +242,8 @@ GeminiActuationResponse* MakeInterruptTaskResponse(
           base::SysUTF8ToNSString(result.reply.answer()),
           result.observation.get());
     case actor::InterruptResponse::kTakeoverCompleted:
-      // Only a `TakeoverInterrupt` completes takeover, and none is sent yet.
-      // TODO(crbug.com/567036917): Return `kOk` with a takeover user response.
-      NOTREACHED();
+      return MakeObservedInterruptResponse(kTakeoverCompletedUserResponse,
+                                           result.observation.get());
     case actor::InterruptResponse::kPausedAndResumed:
       return MakeObservedInterruptResponse(/*userResponse=*/nil,
                                            result.observation.get());
@@ -690,9 +703,11 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                  completionBlock:completionBlock];
         break;
       case GeminiYieldReason::kUserTakeover:
+        [self handleUserTakeoverYieldWithTaskID:taskID
+                                    yieldAction:yieldAction
+                                completionBlock:completionBlock];
+        break;
       case GeminiYieldReason::kUnknownReason:
-        // TODO(crbug.com/567096140): Interrupt and hand control to the user
-        // once `ActorTask` supports takeover.
         completionBlock(MakeUnsupportedYieldResponse());
         break;
       case GeminiYieldReason::kTaskComplete:
@@ -875,8 +890,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                           completionBlock:(void (^)(GeminiActuationResponse*))
                                               completionBlock {
   CHECK(yieldAction);
-  // A missing `messageToUser` is considered malformed for an intervention.
-  if (yieldAction.messageToUser.length == 0) {
+  // A missing or blank `messageToUser` is considered malformed for an
+  // intervention.
+  NSString* messageToUser = TrimmedMessage(yieldAction.messageToUser);
+  if (messageToUser.length == 0) {
     completionBlock([[GeminiActuationResponse alloc]
         initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
               errorMessage:"Confirmation yield has no message."]);
@@ -885,7 +902,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
   actor::ConfirmationInterrupt confirmation;
   confirmation.title = kConfirmationTitle;
-  confirmation.subtitle = base::SysNSStringToUTF8(yieldAction.messageToUser);
+  confirmation.subtitle = base::SysNSStringToUTF8(messageToUser);
   confirmation.button_text = kConfirmationButtonText;
   [self interruptTaskWithID:taskID
                     request:std::move(confirmation)
@@ -900,8 +917,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                            completionBlock:(void (^)(GeminiActuationResponse*))
                                                completionBlock {
   CHECK(yieldAction);
-  // A missing `messageToUser` is considered malformed for an intervention.
-  if (yieldAction.messageToUser.length == 0) {
+  // A missing or blank `messageToUser` is considered malformed for an
+  // intervention.
+  NSString* messageToUser = TrimmedMessage(yieldAction.messageToUser);
+  if (messageToUser.length == 0) {
     completionBlock([[GeminiActuationResponse alloc]
         initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
               errorMessage:"Clarification yield has no message."]);
@@ -909,9 +928,34 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   }
 
   actor::ClarificationInterrupt clarification;
-  clarification.message = base::SysNSStringToUTF8(yieldAction.messageToUser);
+  clarification.message = base::SysNSStringToUTF8(messageToUser);
   [self interruptTaskWithID:taskID
                     request:std::move(clarification)
+            completionBlock:completionBlock];
+}
+
+// Hands browser control to the user with `yieldAction.messageToUser` and
+// answers once they resume the task.
+- (void)handleUserTakeoverYieldWithTaskID:(actor::ActorTaskId)taskID
+                              yieldAction:(GeminiYieldAction*)yieldAction
+                          completionBlock:
+                              (ResponseCompletionBlock<GeminiActuationResponse>)
+                                  completionBlock {
+  CHECK(yieldAction);
+  // A missing or blank `messageToUser` is considered malformed for an
+  // intervention.
+  NSString* messageToUser = TrimmedMessage(yieldAction.messageToUser);
+  if (messageToUser.length == 0) {
+    completionBlock([[GeminiActuationResponse alloc]
+        initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
+              errorMessage:"User takeover yield has no message."]);
+    return;
+  }
+
+  actor::TakeoverInterrupt takeover{.message =
+                                        base::SysNSStringToUTF8(messageToUser)};
+  [self interruptTaskWithID:taskID
+                    request:std::move(takeover)
             completionBlock:completionBlock];
 }
 

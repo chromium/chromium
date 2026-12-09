@@ -118,6 +118,9 @@ NSString* const kConfirmationMessage = @"Please confirm this purchase.";
 // Message carried by the clarification yield actions under test.
 NSString* const kClarificationMessage = @"Which Mercury do you mean?";
 
+// Message carried by the user takeover yield actions under test.
+NSString* const kTakeoverMessage = @"Enter your payment details.";
+
 // Test task title and chat message constants.
 NSString* const kTestTaskTitle = @"Test Task";
 NSString* const kTestChatMessage = @"Start task";
@@ -129,6 +132,9 @@ NSString* const kTestConversationID = @"conversation_id";
 // localized.
 NSString* const kExpectedUserResponse =
     @"I agree with what you wanted me to confirm. Please proceed.";
+
+// Mirrors `kTakeoverCompletedUserResponse` in `gemini_actuation_handler.mm`.
+NSString* const kExpectedTakeoverUserResponse = @"Give back task";
 
 class GeminiActuationHandlerTest : public PlatformTest {
  public:
@@ -324,10 +330,11 @@ class GeminiActuationHandlerTest : public PlatformTest {
               actor_service_->GetActiveTaskState());
   }
 
-  // Returns a `kConfirmation` yield request carrying `message`.
-  GeminiActuationRequest* CreateConfirmationRequest(NSString* message) {
-    GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
-        initWithReason:GeminiYieldReason::kConfirmation];
+  // Returns a yield request for `reason` carrying `message`.
+  GeminiActuationRequest* CreateYieldRequest(GeminiYieldReason reason,
+                                             NSString* message) {
+    GeminiYieldAction* yield_action =
+        [[GeminiYieldAction alloc] initWithReason:reason];
     yield_action.messageToUser = message;
     return [[GeminiActuationRequest alloc]
         initWithActionProtos:nil
@@ -338,14 +345,12 @@ class GeminiActuationHandlerTest : public PlatformTest {
 
   // Returns a `kClarification` yield request carrying `message`.
   GeminiActuationRequest* CreateClarificationRequest(NSString* message) {
-    GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
-        initWithReason:GeminiYieldReason::kClarification];
-    yield_action.messageToUser = message;
-    return [[GeminiActuationRequest alloc]
-        initWithActionProtos:nil
-                  taskUpdate:nil
-                 yieldAction:yield_action
-              conversationID:kTestConversationID];
+    return CreateYieldRequest(GeminiYieldReason::kClarification, message);
+  }
+
+  // Returns a `kConfirmation` yield request carrying `message`.
+  GeminiActuationRequest* CreateConfirmationRequest(NSString* message) {
+    return CreateYieldRequest(GeminiYieldReason::kConfirmation, message);
   }
 
   // Registers a fake intervention delegate for `task_id` and dispatches a
@@ -366,6 +371,29 @@ class GeminiActuationHandlerTest : public PlatformTest {
       return delegate.requestConfirmationCalled || future.IsReady();
     }));
     return delegate;
+  }
+
+  // Registers a fake intervention delegate for `task_id`, writes it to
+  // `*out_delegate`, dispatches a `kUserTakeover` yield request carrying
+  // `message` (may be nil), and returns whether the delegate was notified or
+  // `future` settled before timing out.
+  [[nodiscard]] bool DispatchUserTakeoverRequest(
+      GeminiActuationHandler* handler,
+      actor::ActorTaskId task_id,
+      NSString* message,
+      base::test::TestFuture<GeminiActuationResponse*>& future,
+      FakeActorTaskInterventionDelegate* __strong* out_delegate) {
+    FakeActorTaskInterventionDelegate* delegate =
+        [[FakeActorTaskInterventionDelegate alloc] init];
+    actor_service_->SetTaskInterventionDelegate(task_id, delegate);
+    [handler
+        dispatchActuationRequest:CreateYieldRequest(
+                                     GeminiYieldReason::kUserTakeover, message)
+                 completionBlock:GetCompletionBlock(future)];
+    *out_delegate = delegate;
+    return base::test::RunUntil([&]() {
+      return delegate.requestUserTakeoverCalled || future.IsReady();
+    });
   }
 
   // Verifies that `response` reports an accepted confirmation along with an
@@ -1413,11 +1441,130 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that `dispatchActuationRequest` responds with `kNotImplemented` to the
-// unsupported `kUserTakeover` reason.
+// Tests that a `kUserTakeover` yield notifies the intervention delegate,
+// pauses the task by the actor, and resolves with `kOk`, a takeover user
+// response, and a tab observation once the delegate completes takeover.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_UserTakeover) {
-  TestYieldReasonRejected(GeminiYieldReason::kUserTakeover);
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate = nil;
+  ASSERT_TRUE(DispatchUserTakeoverRequest(handler, task_id, kTakeoverMessage,
+                                          future, &delegate));
+  ASSERT_TRUE(delegate.requestUserTakeoverCalled);
+  EXPECT_NSEQ(kTakeoverMessage, delegate.userTakeoverMessage);
+  EXPECT_EQ(actor::ActorTaskState::kPausedByActor,
+            actor_service_->GetActiveTaskState());
+  EXPECT_FALSE(future.IsReady());
+
+  [delegate runUserTakeoverCompletion];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  EXPECT_NSEQ(kExpectedTakeoverUserResponse, response.userResponse);
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  ASSERT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  EXPECT_EQ(static_cast<int32_t>(actor::mojom::ActionResultCode::kOk),
+            actions_result.action_result());
+  ASSERT_EQ(1, actions_result.tabs_size());
+  EXPECT_EQ(kFakeWebStateID, actions_result.tabs(0).id());
+}
+
+// Tests that a `kUserTakeover` yield with no message is rejected with
+// `kArgumentsInvalid` without notifying the delegate, leaving the task live.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_UserTakeover_NoMessage) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate = nil;
+  ASSERT_TRUE(DispatchUserTakeoverRequest(handler, task_id, /*message=*/nil,
+                                          future, &delegate));
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kArgumentsInvalid,
+            response.resultCode);
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
+  EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
+}
+
+// Tests that intervention yields with a whitespace-only message are rejected
+// with `kArgumentsInvalid` without notifying the delegate.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_WhitespaceOnlyMessage) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  actor_service_->SetTaskInterventionDelegate(task_id, delegate);
+
+  for (GeminiYieldReason reason :
+       {GeminiYieldReason::kConfirmation, GeminiYieldReason::kClarification,
+        GeminiYieldReason::kUserTakeover}) {
+    SCOPED_TRACE(static_cast<int>(reason));
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    [handler dispatchActuationRequest:CreateYieldRequest(reason, @" \t\n ")
+                      completionBlock:GetCompletionBlock(future)];
+
+    GeminiActuationResponse* response = future.Get();
+    ASSERT_NE(nil, response);
+    EXPECT_EQ(actor::mojom::ActionResultCode::kArgumentsInvalid,
+              response.resultCode);
+  }
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
+  EXPECT_FALSE(delegate.hasPendingClarification);
+  EXPECT_FALSE(delegate.requestUserTakeoverCalled);
+  EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
+}
+
+// Tests that a `kUserTakeover` yield trims surrounding whitespace before
+// forwarding the message to the intervention delegate.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_UserTakeover_TrimsMessage) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate = nil;
+  NSString* padded_message =
+      [NSString stringWithFormat:@"  %@\n", kTakeoverMessage];
+  ASSERT_TRUE(DispatchUserTakeoverRequest(handler, task_id, padded_message,
+                                          future, &delegate));
+  ASSERT_TRUE(delegate.requestUserTakeoverCalled);
+  EXPECT_NSEQ(kTakeoverMessage, delegate.userTakeoverMessage);
+}
+
+// Tests that completing a user takeover after the actuated tab closed fails
+// the request with `kTabWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_UserTakeover_TabClosed) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate = nil;
+  ASSERT_TRUE(DispatchUserTakeoverRequest(handler, task_id, kTakeoverMessage,
+                                          future, &delegate));
+  ASSERT_TRUE(delegate.requestUserTakeoverCalled);
+
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+  [delegate runUserTakeoverCompletion];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
 }
 
 // Tests that a `kConfirmation` yield is answered with `kInvalidTaskStateForAct`
