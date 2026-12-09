@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tab_annotation_manager.h"
 
+#include <optional>
 #include <string>
 
 #include "base/functional/bind.h"
@@ -17,6 +18,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -85,7 +87,8 @@ class FakeAnnotationAgentContainer
       mojo::PendingReceiver<blink::mojom::AnnotationAgent> agent_receiver,
       blink::mojom::AnnotationType type,
       blink::mojom::SelectorPtr selector,
-      std::optional<int32_t> search_range_start_node_id) override {
+      const std::optional<blink::DOMNodeIdType>& search_range_start_node_id)
+      override {
     last_annotation_type_ = type;
     last_selector_ = std::move(selector);
 

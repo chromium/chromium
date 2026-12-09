@@ -6,14 +6,18 @@
 
 #include <gtest/gtest.h>
 
+#include <utility>
+
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "components/shared_highlighting/core/common/shared_highlighting_metrics.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink.h"
+#include "third_party/blink/public/mojom/dom/dom_node_id.mojom-blink.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_impl.h"
 #include "third_party/blink/renderer/core/annotation/annotation_test_utils.h"
+#include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/editing/finder/async_find_buffer.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
@@ -21,7 +25,6 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
-#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 
 namespace blink {
 
@@ -717,11 +720,12 @@ TEST_F(AnnotationAgentContainerImplTest, CreateBoundAgentWithNodeId) {
 
   auto* container = AnnotationAgentContainerImpl::CreateIfNeeded(GetDocument());
   ASSERT_TRUE(container);
-  container->CreateAgent(std::move(remote_receiver_pair.first),
-                         std::move(remote_receiver_pair.second),
-                         mojom::blink::AnnotationType::kSharedHighlight,
-                         mojom::blink::Selector::NewNodeId(
-                             DOMNodeIds::IdForNode(GetElementById("text"))));
+  container->CreateAgent(
+      std::move(remote_receiver_pair.first),
+      std::move(remote_receiver_pair.second),
+      mojom::blink::AnnotationType::kSharedHighlight,
+      mojom::blink::Selector::NewNodeId(mojom::blink::DOMNodeId::New(
+          DOMNodeIds::IdForNode(GetElementById("text")))));
 
   EXPECT_EQ(GetAgentCount(*container), 1ul);
   EXPECT_TRUE(host.agent_.is_connected());
@@ -750,7 +754,8 @@ TEST_F(AnnotationAgentContainerImplTest,
       std::move(remote_receiver_pair.first),
       std::move(remote_receiver_pair.second),
       mojom::blink::AnnotationType::kSharedHighlight,
-      mojom::blink::Selector::NewNodeId(non_existent_node_id));
+      mojom::blink::Selector::NewNodeId(
+          mojom::blink::DOMNodeId::New(non_existent_node_id)));
 
   EXPECT_EQ(GetAgentCount(*container), 1ul);
   EXPECT_TRUE(host.agent_.is_connected());
@@ -761,6 +766,30 @@ TEST_F(AnnotationAgentContainerImplTest,
             mojom::blink::AttachmentResult::kSelectorNotMatched);
   EXPECT_TRUE(host.did_finish_attachment_rect_->IsEmpty());
   EXPECT_FALSE(host.did_disconnect_);
+}
+
+TEST_F(AnnotationAgentContainerImplTest, ZeroSearchRangeStartNodeIdIsInvalid) {
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(<p id="target">some text</p>)HTML");
+  Compositor().BeginFrame();
+
+  mojo::Remote<mojom::blink::AnnotationAgentContainer> remote;
+  AnnotationAgentContainerImpl::BindReceiver(
+      GetDocument().GetFrame(), remote.BindNewPipeAndPassReceiver());
+  MockAnnotationAgentHost host;
+  auto [host_remote, agent_receiver] = host.BindForCreateAgent();
+  remote->CreateAgent(
+      std::move(host_remote), std::move(agent_receiver),
+      mojom::blink::AnnotationType::kSharedHighlight,
+      mojom::blink::Selector::NewNodeId(mojom::blink::DOMNodeId::New(
+          DOMNodeIds::IdForNode(GetElementById("target")))),
+      mojom::blink::DOMNodeId::New(0));
+  remote.FlushForTesting();
+  Compositor().BeginFrame();
+  host.FlushForTesting();
+  EXPECT_EQ(host.attachment_result_,
+            mojom::blink::AttachmentResult::kRangeInvalid);
 }
 
 TEST_F(AnnotationAgentContainerImplTest, RemoveAgentsOfType) {

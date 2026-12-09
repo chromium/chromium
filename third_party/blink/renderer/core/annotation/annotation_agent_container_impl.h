@@ -12,9 +12,9 @@
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-blink.h"
+#include "third_party/blink/public/mojom/dom/dom_node_id.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/document.h"
-#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -108,8 +108,7 @@ class CORE_EXPORT AnnotationAgentContainerImpl final
       mojo::PendingReceiver<mojom::blink::AnnotationAgent> agent_receiver,
       mojom::blink::AnnotationType type,
       mojom::blink::SelectorPtr selector,
-      std::optional<DOMNodeId> search_range_start_node_id =
-          std::nullopt) override;
+      mojom::blink::DOMNodeIdPtr search_range_start_node_id = nullptr) override;
   void CreateAgentFromSelection(
       mojom::blink::AnnotationType type,
       CreateAgentFromSelectionCallback callback) override;

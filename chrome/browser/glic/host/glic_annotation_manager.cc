@@ -34,6 +34,7 @@
 #include "mojo/public/cpp/bindings/message.h"
 #include "pdf/buildflags.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -168,8 +169,8 @@ void GlicAnnotationManager::ScrollTo(mojom::ScrollToParamsPtr params,
       base::BindOnce(&RunScrollToCallback, std::move(callback));
   mojom::ScrollToSelector* selector = params->selector.get();
   std::optional<shared_highlighting::TextFragment> text_fragment;
-  std::optional<int> search_range_start_node_id;
-  std::optional<int> node_id;
+  std::optional<blink::DOMNodeIdType> search_range_start_node_id;
+  std::optional<blink::DOMNodeIdType> node_id;
 
   if (selector->is_exact_text()) {
     auto* exact_text_selector = selector->get_exact_text().get();
@@ -186,8 +187,8 @@ void GlicAnnotationManager::ScrollTo(mojom::ScrollToParamsPtr params,
             "set as well.");
         return;
       }
-      search_range_start_node_id =
-          exact_text_selector->search_range_start_node_id;
+      search_range_start_node_id.emplace(
+          *exact_text_selector->search_range_start_node_id);
     }
     text_fragment = shared_highlighting::TextFragment(exact_text);
   } else if (selector->is_text_fragment()) {
@@ -211,8 +212,8 @@ void GlicAnnotationManager::ScrollTo(mojom::ScrollToParamsPtr params,
             "set as well.");
         return;
       }
-      search_range_start_node_id =
-          text_fragment_selector->search_range_start_node_id;
+      search_range_start_node_id.emplace(
+          *text_fragment_selector->search_range_start_node_id);
     }
     text_fragment = shared_highlighting::TextFragment(text_start, text_end,
                                                       /*prefix=*/std::string(),
@@ -223,7 +224,7 @@ void GlicAnnotationManager::ScrollTo(mojom::ScrollToParamsPtr params,
           "When node_id is set, document_id should be set as well.");
       return;
     }
-    node_id = selector->get_node()->node_id;
+    node_id.emplace(selector->get_node()->node_id);
   } else {
     mojo::ReportBadMessage(
         "The client should have verified that one of the selector types was "

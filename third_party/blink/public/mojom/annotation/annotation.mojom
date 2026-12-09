@@ -5,8 +5,9 @@
 module blink.mojom;
 
 import "mojo/public/mojom/base/string16.mojom";
-import "ui/gfx/geometry/mojom/geometry.mojom";
+import "third_party/blink/public/mojom/dom/dom_node_id.mojom";
 import "third_party/blink/public/mojom/link_to_text/link_to_text.mojom";
+import "ui/gfx/geometry/mojom/geometry.mojom";
 
 
 struct SelectorCreationResult {
@@ -79,7 +80,7 @@ union Selector {
   string serialized_selector;
   // DOMNodeId corresponding to a node (which will be converted to a Range
   // encompassing its subtree).
-  int32 node_id;
+  DOMNodeId node_id;
 };
 
 // Allows the browser process to receive events for a single annotation in the
@@ -115,7 +116,7 @@ interface AnnotationAgentContainer {
               pending_receiver<blink.mojom.AnnotationAgent> agent_receiver,
               AnnotationType type,
               Selector selector,
-              int32? search_range_start_node_id);
+              DOMNodeId? search_range_start_node_id);
 
   // Creates an agent from the document's current text selection and returns
   // the bindings as well as a selector which can be used in the future to

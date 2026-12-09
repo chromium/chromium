@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -77,6 +78,7 @@
 #include "printing/metafile_skia.h"
 #include "printing/units.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
@@ -3284,7 +3286,7 @@ void PdfViewWebPlugin::CreateAgent(
     mojo::PendingReceiver<blink::mojom::AnnotationAgent> agent_receiver,
     blink::mojom::AnnotationType type,
     blink::mojom::SelectorPtr selector,
-    std::optional<int> search_range_start_node_id) {
+    const std::optional<blink::DOMNodeIdType>& search_range_start_node_id) {
   annotation_agent_ = std::make_unique<PdfAnnotationAgent>(
       engine_.get(), type, std::move(selector), std::move(host_remote),
       std::move(agent_receiver));

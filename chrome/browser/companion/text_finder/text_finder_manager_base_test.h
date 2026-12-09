@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_COMPANION_TEXT_FINDER_TEXT_FINDER_MANAGER_BASE_TEST_H_
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
@@ -15,6 +16,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom.h"
 
 namespace companion {
@@ -32,7 +34,8 @@ class MockAnnotationAgentContainer
                     mojo::PendingReceiver<blink::mojom::AnnotationAgent>,
                     blink::mojom::AnnotationType,
                     blink::mojom::SelectorPtr,
-                    std::optional<int> /*search_range_start_node_id*/));
+                    const std::optional<
+                        blink::DOMNodeIdType>& /*search_range_start_node_id*/));
 
   MOCK_METHOD2(CreateAgentFromSelection,
                void(blink::mojom::AnnotationType,

@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/host/glic_annotation_manager.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/callback_list.h"
 #include "base/notreached.h"
@@ -36,6 +37,7 @@
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "pdf/buildflags.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-test-utils.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -120,7 +122,8 @@ class FakeAnnotationAgentContainer
       mojo::PendingReceiver<blink::mojom::AnnotationAgent> agent_receiver,
       blink::mojom::AnnotationType type,
       const blink::mojom::SelectorPtr selector,
-      std::optional<int> search_range_start_node_id) override {
+      const std::optional<blink::DOMNodeIdType>& search_range_start_node_id)
+      override {
     if (agent_receiver_.is_bound()) {
       agent_disconnected_ = false;
       agent_receiver_.reset();

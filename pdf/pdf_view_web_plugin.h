@@ -38,6 +38,7 @@
 #include "pdf/preview_mode_client.h"
 #include "pdf/v8_value_converter.h"
 #include "services/screen_ai/buildflags/buildflags.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom.h"
 #include "third_party/blink/public/platform/cross_variant_mojo_util.h"
 #include "third_party/blink/public/platform/web_string.h"
@@ -494,7 +495,8 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
       mojo::PendingReceiver<blink::mojom::AnnotationAgent> agent_receiver,
       blink::mojom::AnnotationType type,
       blink::mojom::SelectorPtr selector,
-      std::optional<int> search_range_start_node_id) override;
+      const std::optional<blink::DOMNodeIdType>& search_range_start_node_id)
+      override;
   void CreateAgentFromSelection(
       blink::mojom::AnnotationType type,
       CreateAgentFromSelectionCallback callback) override;

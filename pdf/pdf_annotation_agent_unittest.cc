@@ -7,6 +7,7 @@
 #include "pdf/test/fake_annotation_agent_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 
 namespace chrome_pdf {
 namespace {
@@ -86,7 +87,7 @@ TEST_F(PdfAnnotationAgentTest, EmptySelector) {
 TEST_F(PdfAnnotationAgentTest, NodeSelector) {
   EXPECT_CALL(mock_container_, FindAndHighlightTextFragments).Times(0);
   EXPECT_CALL(mock_container_, ScrollTextFragmentIntoView).Times(0);
-  CreateAgent(blink::mojom::Selector::NewNodeId(1));
+  CreateAgent(blink::mojom::Selector::NewNodeId(blink::DOMNodeIdType(1)));
 }
 
 TEST_F(PdfAnnotationAgentTest, ScrollIntoView) {

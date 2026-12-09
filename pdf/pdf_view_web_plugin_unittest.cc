@@ -59,6 +59,7 @@
 #include "services/screen_ai/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
@@ -4723,7 +4724,7 @@ TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, EmptySelector) {
 TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, NodeSelector) {
   EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments).Times(0);
   EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  CreateAgent(blink::mojom::Selector::NewNodeId(1));
+  CreateAgent(blink::mojom::Selector::NewNodeId(blink::DOMNodeIdType(1)));
 }
 
 TEST_F(PdfViewWebPluginAnnotationAgentContainerTest,

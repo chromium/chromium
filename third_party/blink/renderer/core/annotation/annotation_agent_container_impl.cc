@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/annotation/annotation_agent_container_impl.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/trace_event/typed_macros.h"
@@ -12,6 +13,7 @@
 #include "components/shared_highlighting/core/common/disabled_sites.h"
 #include "components/shared_highlighting/core/common/shared_highlighting_features.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
+#include "third_party/blink/public/mojom/dom/dom_node_id.mojom-blink.h"
 #include "third_party/blink/public/web/web_plugin.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_generator.h"
 #include "third_party/blink/renderer/core/annotation/annotation_agent_impl.h"
@@ -50,7 +52,7 @@ String ToString(const mojom::blink::Selector& selector) {
     case mojom::blink::Selector::Tag::kSerializedSelector:
       return selector.get_serialized_selector();
     case mojom::blink::Selector::Tag::kNodeId:
-      return String::Number(selector.get_node_id());
+      return String::Number(selector.get_node_id()->value);
   }
 }
 }  // namespace
@@ -214,7 +216,7 @@ void AnnotationAgentContainerImpl::CreateAgent(
     mojo::PendingReceiver<mojom::blink::AnnotationAgent> agent_receiver,
     mojom::blink::AnnotationType type,
     mojom::blink::SelectorPtr selector,
-    std::optional<DOMNodeId> search_range_start_node_id) {
+    mojom::blink::DOMNodeIdPtr search_range_start_node_id) {
   TRACE_EVENT("blink", "AnnotationAgentContainerImpl::CreateAgent", "type",
               ToString(type), "selector", ToString(*selector));
   DCHECK(GetSupplementable());
@@ -235,13 +237,16 @@ void AnnotationAgentContainerImpl::CreateAgent(
       break;
     case mojom::blink::Selector::Tag::kNodeId:
       annotation_selector = MakeGarbageCollected<NodeAnnotationSelector>(
-          DOMNodeIdType(selector->get_node_id()));
+          DOMNodeIdType(selector->get_node_id()->value));
       break;
   }
 
-  auto* agent_impl = CreateUnboundAgent(
-      type, *annotation_selector,
-      std::optional<DOMNodeIdType>(search_range_start_node_id));
+  std::optional<DOMNodeIdType> start_node_id;
+  if (search_range_start_node_id) {
+    start_node_id.emplace(search_range_start_node_id->value);
+  }
+  auto* agent_impl =
+      CreateUnboundAgent(type, *annotation_selector, start_node_id);
   agent_impl->Bind(std::move(host_remote), std::move(agent_receiver));
 }
 
