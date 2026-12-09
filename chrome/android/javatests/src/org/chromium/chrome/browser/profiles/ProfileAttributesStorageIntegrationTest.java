@@ -93,7 +93,7 @@ public class ProfileAttributesStorageIntegrationTest {
                 () -> {
                     var summaries = ProfileAttributesStorage.get().getSummariesForAllProfiles();
                     assertEquals(1, summaries.size());
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     assertEquals(profile.getBaseName(), summaries.get(0).getBaseName());
                     assertEquals(
                             ProfileTokenUtils.encodeTokenBytes(
