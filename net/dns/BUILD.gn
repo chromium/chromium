@@ -590,6 +590,7 @@ fuzzer_test("net_dns_hosts_parse_fuzzer") {
     "//net:net_fuzzer_test_support",
   ]
   dict = "//net/data/fuzzer_dictionaries/net_dns_hosts_parse_fuzzer.dict"
+  libfuzzer_options = [ "max_len=16384" ]
 }
 
 fuzzer_test("net_dns_https_record_rdata_fuzzer") {
