@@ -424,8 +424,11 @@ void AwContentBrowserClient::RenderProcessWillLaunch(
   // Grant content: scheme access to the whole renderer process, since we impose
   // per-view access checks, and access is granted by default (see
   // AwSettings.mAllowContentUrlAccess).
-  content::ChildProcessSecurityPolicy::GetInstance()->GrantRequestScheme(
-      host->GetDeprecatedID(), url::kContentScheme);
+  if (!base::FeatureList::IsEnabled(
+          features::kWebViewGrantContentSchemeOnDemand)) {
+    content::ChildProcessSecurityPolicy::GetInstance()->GrantRequestScheme(
+        host->GetDeprecatedID(), url::kContentScheme);
+  }
 }
 
 bool AwContentBrowserClient::IsExplicitNavigation(

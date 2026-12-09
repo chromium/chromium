@@ -124,6 +124,7 @@
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/mhtml_generation_params.h"
 #include "net/base/auth.h"
+#include "net/base/net_errors.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cert/x509_certificate.h"
 #include "net/cert/x509_util.h"
@@ -1836,10 +1837,15 @@ void AwContents::TrimMemory(JNIEnv* env, int32_t level, bool visible) {
   browser_view_renderer_.TrimMemory();
 }
 
-void AwContents::GrantFileSchemeAccesstoChildProcess(JNIEnv* env) {
-  content::ChildProcessSecurityPolicy::GetInstance()->GrantRequestScheme(
-      web_contents_->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
-      url::kFileScheme);
+void AwContents::GrantLocalSchemeAccessToChildProcess(JNIEnv* env) {
+  auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
+  const int child_id =
+      web_contents_->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID();
+  policy->GrantRequestScheme(child_id, url::kFileScheme);
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewGrantContentSchemeOnDemand)) {
+    policy->GrantRequestScheme(child_id, url::kContentScheme);
+  }
 }
 
 void AwContents::ResumeLoadingCreatedPopupWebContents(JNIEnv* env) {
@@ -1977,6 +1983,26 @@ void AwContents::ReadyToCommitNavigation(
                                               ->GetOrCreateWebPreferences()
                                               .allow_mixed_content_upgrades;
   navigation_handle->SetContentSettings(std::move(content_settings));
+
+  // //content grants content: when a content:// page commits, but a file://
+  // commit only grants file:. file:// pages can navigate to and embed
+  // content:// URLs, so they need content: too. Error pages don't count as
+  // local content. Use the net error code, because IsErrorPage() isn't set
+  // until the navigation commits.
+  const bool is_file_page_commit =
+      navigation_handle->GetNetErrorCode() == net::OK &&
+      navigation_handle->GetURL().SchemeIsFile();
+  // This only grants permission to request content:// URLs. Commit checks are
+  // separate and don't change.
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewGrantContentSchemeOnDemand) &&
+      is_file_page_commit) {
+    content::ChildProcessSecurityPolicy::GetInstance()->GrantRequestScheme(
+        navigation_handle->GetRenderFrameHost()
+            ->GetProcess()
+            ->GetDeprecatedID(),
+        url::kContentScheme);
+  }
 }
 
 void AwContents::RenderViewReady() {

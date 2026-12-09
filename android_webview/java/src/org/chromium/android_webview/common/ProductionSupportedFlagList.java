@@ -1439,6 +1439,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, text-size-adjust CSS property only affects WebViews with"
                         + " TEXT_AUTOSIZING layout algorithm."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+                "Limits access to content:// URLs to renderers that have already loaded local"
+                        + " content."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_HTTP_CACHE_QUOTA_API,
                 "When enabled, HTTP cache quota can be managed via support library APIs."),
         Flag.baseFeature(

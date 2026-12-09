@@ -2917,9 +2917,10 @@ public class AwContents implements SmartClipProvider {
         if (params.getLoadUrlType() == LoadURLType.DATA && !params.isBaseUrlDataScheme()) {
             // This allows data URLs with a non-data base URL access to file:///android_asset/ and
             // file:///android_res/ URLs. If AwSettings.getAllowFileAccess permits, it will also
-            // allow access to file:// URLs (subject to OS level permission checks).
+            // allow access to file:// URLs (subject to OS level permission checks). It also allows
+            // access to content:// URLs if AwSettings.getAllowContentAccess permits.
             params.setCanLoadLocalResources(true);
-            AwContentsJni.get().grantFileSchemeAccesstoChildProcess(mNativeAwContents);
+            AwContentsJni.get().grantLocalSchemeAccessToChildProcess(mNativeAwContents);
         }
 
         // If we are reloading the same url, then set transition type as reload.
@@ -5668,7 +5669,7 @@ public class AwContents implements SmartClipProvider {
                 @JniType("std::string") String origin,
                 long resources);
 
-        void grantFileSchemeAccesstoChildProcess(JniPtr<NativeAwContents> self);
+        void grantLocalSchemeAccessToChildProcess(JniPtr<NativeAwContents> self);
 
         void resumeLoadingCreatedPopupWebContents(JniPtr<NativeAwContents> self);
 

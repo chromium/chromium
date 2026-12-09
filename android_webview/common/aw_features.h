@@ -54,6 +54,7 @@ BASE_DECLARE_FEATURE(kWebViewPurgeMemoryInBackground);
 extern const base::FeatureParam<base::TimeDelta>
     kWebViewPurgeMemoryInBackgroundDelay;
 BASE_DECLARE_FEATURE(kWebViewGateTextSizeAdjustOnTextAutosizing);
+BASE_DECLARE_FEATURE(kWebViewGrantContentSchemeOnDemand);
 BASE_DECLARE_FEATURE(kWebViewHttpCacheQuotaApi);
 extern const base::FeatureParam<bool> kWebViewHttpCacheQuotaApiAllowShrinking;
 extern const base::FeatureParam<bool>
