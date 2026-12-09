@@ -8,12 +8,15 @@
 #include <memory>
 
 #include "base/notimplemented.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom-forward.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 #include "components/user_education/common/user_education_context.h"
 #include "components/user_education/common/user_education_features.h"
@@ -56,7 +59,10 @@ void NtpPromoHandler::GetBrowserPromoType(
     GetBrowserPromoTypeCallback callback) {
   using ntp_promo::mojom::BrowserPromoType;
   BrowserPromoType type = BrowserPromoType::kDisabled;
-  if (promo_controller_) {
+  const PrefService* local_state = g_browser_process->local_state();
+  const bool promotions_allowed =
+      !local_state || local_state->GetBoolean(prefs::kPromotionsEnabled);
+  if (promo_controller_ && promotions_allowed) {
     if (const user_education::UserEducationContextPtr context = GetContext()) {
       switch (user_education::features::GetNtpBrowserPromoType()) {
         case user_education::features::NtpBrowserPromoType::kSimple:

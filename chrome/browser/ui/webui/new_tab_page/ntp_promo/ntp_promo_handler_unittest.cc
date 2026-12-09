@@ -10,9 +10,12 @@
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_identifier.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
@@ -214,6 +217,15 @@ TEST_F(NtpPromoHandlerTest, GetBrowserPromoTypeDisabledWithoutController) {
       mock_context(), /*promo_controller=*/nullptr);
   base::test::TestFuture<ntp_promo::mojom::BrowserPromoType> future;
   handler.GetBrowserPromoType(future.GetCallback());
+  EXPECT_EQ(ntp_promo::mojom::BrowserPromoType::kDisabled, future.Get());
+}
+
+TEST_F(NtpPromoHandlerTest, GetBrowserPromoTypeDisabledByPolicy) {
+  TestingBrowserProcess::GetGlobal()->GetTestingLocalState()->SetManagedPref(
+      prefs::kPromotionsEnabled, base::Value(false));
+  EXPECT_CALL(mock_controller(), HasShowablePromo).Times(0);
+  base::test::TestFuture<ntp_promo::mojom::BrowserPromoType> future;
+  handler().GetBrowserPromoType(future.GetCallback());
   EXPECT_EQ(ntp_promo::mojom::BrowserPromoType::kDisabled, future.Get());
 }
 
