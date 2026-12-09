@@ -84,6 +84,7 @@
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1650,11 +1651,18 @@ class TabSearchPageHandlerSplitTest : public TabSearchPageHandlerTest {
         {1}, split_tabs::SplitTabVisualData(),
         split_tabs::SplitTabCreatedSource::kToolbarButton);
 
+    // Flush the scheduled layout from showing the secondary split pane so its
+    // NativeViewHost gets non-empty bounds and marks the WebContents visible.
+    views::test::RunScheduledLayout(views::Widget::GetWidgetForNativeWindow(
+        browser1()->GetWindow()->GetNativeWindow()));
+
     EXPECT_TRUE(ui_test_utils::NavigateToURL(browser1(), navigate_url));
 
     CreateHandlerForWebContents(tab_strip_model->GetActiveWebContents());
     BrowserUiController::From(browser1())->ProcessPendingUIUpdates();
     page_.receiver_.FlushForTesting();
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return handler()->IsWebContentsVisible(); }));
     return split_id;
   }
 };

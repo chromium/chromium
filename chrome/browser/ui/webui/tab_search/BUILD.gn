@@ -131,6 +131,7 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/views:test_support",
     "//ui/webui:buildflags",
   ]
   if (is_chromeos) {
