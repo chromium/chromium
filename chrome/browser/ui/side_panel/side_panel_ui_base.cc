@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/side_panel/side_panel_ui_base.h"
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/callback_forward.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -35,6 +37,21 @@ SidePanelRegistry* GetSidePanelRegistryFromTabHandle(tabs::TabHandle handle) {
 
 }  // namespace
 
+SidePanelUIBase::ScopedDisallowReentrancy::ScopedDisallowReentrancy(
+    SidePanelUIBase* side_panel_ui)
+    : side_panel_ui_(side_panel_ui) {
+  CHECK(side_panel_ui_);
+  ++side_panel_ui_->disallow_reentrancy_count_;
+}
+
+SidePanelUIBase::ScopedDisallowReentrancy::~ScopedDisallowReentrancy() {
+  --side_panel_ui_->disallow_reentrancy_count_;
+}
+
+void SidePanelUIBase::AssertReentrancyAllowed() const {
+  CHECK_EQ(disallow_reentrancy_count_, 0u);
+}
+
 SidePanelUIBase::PanelData::PanelData()
     : waiter(std::make_unique<SidePanelEntryWaiter>()) {}
 SidePanelUIBase::PanelData::~PanelData() = default;
@@ -44,7 +61,9 @@ SidePanelUIBase::SidePanelUIBase(BrowserWindowInterface* browser)
       panel_data_(std::make_unique<PanelData>()),
       scoped_unowned_user_data_(browser->GetUnownedUserDataHost(), *this) {}
 
-SidePanelUIBase::~SidePanelUIBase() = default;
+SidePanelUIBase::~SidePanelUIBase() {
+  CHECK_EQ(disallow_reentrancy_count_, 0u);
+}
 
 void SidePanelUIBase::Show(SidePanelEntry::Id entry_id,
                            std::optional<SidePanelOpenTrigger> open_trigger,

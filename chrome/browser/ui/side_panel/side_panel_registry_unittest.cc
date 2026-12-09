@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_waiter.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -177,6 +178,21 @@ TEST_F(SidePanelRegistryTest, DestroyingEntryDuringGetContentCheckFails) {
   EXPECT_CHECK_DEATH(waiter.WaitForEntry(
       entry, base::BindOnce(
                  [](SidePanelEntry*, std::optional<SidePanelNativeView>) {})));
+}
+
+TEST_F(SidePanelRegistryTest, NestedScopedDisallowDeletionGuards) {
+  const SidePanelEntryKey key(SidePanelEntryId::kBookmarks);
+  ASSERT_TRUE(registry_->Register(CreateEntry(key)));
+  SidePanelEntry* entry = registry_->GetEntryForKey(key);
+
+  {
+    SidePanelEntry::ScopedDisallowDeletion outer_guard(entry);
+    {
+      SidePanelEntry::ScopedDisallowDeletion inner_guard(entry);
+    }
+    EXPECT_CHECK_DEATH(registry_->Deregister(key));
+  }
+  EXPECT_TRUE(registry_->Deregister(key));
 }
 
 }  // namespace

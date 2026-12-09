@@ -6,7 +6,8 @@
 
 #include <string>
 
-#include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
@@ -22,6 +23,17 @@ DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(ui::ImageModel, kSidePanelIconKey)
 #else
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kShouldShowTitleInSidePanelHeaderKey, true)
 #endif
+
+SidePanelEntry::ScopedDisallowDeletion::ScopedDisallowDeletion(
+    SidePanelEntry* entry)
+    : entry_(entry) {
+  CHECK(entry_);
+  ++entry_->disallow_deletion_count_;
+}
+
+SidePanelEntry::ScopedDisallowDeletion::~ScopedDisallowDeletion() {
+  --entry_->disallow_deletion_count_;
+}
 
 SidePanelEntry::SidePanelEntry(
     Key key,
@@ -65,7 +77,7 @@ SidePanelEntry::SidePanelEntry(
                      std::move(default_content_width_callback)) {}
 
 SidePanelEntry::~SidePanelEntry() {
-  CHECK(!creating_content_);
+  CHECK_EQ(disallow_deletion_count_, 0u);
 }
 
 SidePanelNativeView SidePanelEntry::GetContent() {
@@ -73,8 +85,8 @@ SidePanelNativeView SidePanelEntry::GetContent() {
   if (content_view_) {
     return std::move(content_view_);
   }
+  ScopedDisallowDeletion deletion_guard(this);
   entry_show_triggered_timestamp_ = base::TimeTicks::Now();
-  base::AutoReset<bool> creating_content(&creating_content_, true);
   return create_content_callback_.Run(*scope_);
 }
 

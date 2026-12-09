@@ -3351,6 +3351,7 @@ class CallbackSidePanelEntryObserver : public SidePanelEntryObserver {
 
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override {
+    ++will_hide_count_;
     if (on_will_hide_) {
       std::move(on_will_hide_).Run();
     }
@@ -3362,9 +3363,12 @@ class CallbackSidePanelEntryObserver : public SidePanelEntryObserver {
     }
   }
 
+  int will_hide_count() const { return will_hide_count_; }
+
  private:
   base::OnceClosure on_will_hide_;
   base::OnceClosure on_hidden_;
+  int will_hide_count_ = 0;
 };
 
 }  // namespace
@@ -3427,11 +3431,42 @@ IN_PROC_BROWSER_TEST_F(
   coordinator()->Show(key);
   ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
 
-  EXPECT_CHECK_DEATH_WITH(
-      {
-        trigger_deregister = true;
-        coordinator()->Show(SidePanelEntry::Id::kReadingList);
-      },
-      "!is_detaching_content_view_");
+  EXPECT_CHECK_DEATH({
+    trigger_deregister = true;
+    coordinator()->Show(SidePanelEntry::Id::kReadingList);
+  });
   coordinator()->Close();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SidePanelCoordinatorTest,
+    DeregisterIncomingEntryDuringOnEntryWillHideClosesPanel) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  SidePanelRegistry* const tab0_registry = GetActiveTabRegistry();
+  const SidePanelEntry::Key incoming_key(SidePanelEntry::Id::kShoppingInsights);
+
+  SidePanelEntry* const bookmarks_entry = global_registry()->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
+  bool deregistered = false;
+  CallbackSidePanelEntryObserver observer(
+      base::BindLambdaForTesting(
+          [&]() { deregistered = tab0_registry->Deregister(incoming_key); }),
+      /*on_hidden=*/base::NullCallback());
+  bookmarks_entry->AddObserver(&observer);
+
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks);
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(
+      SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks)));
+
+  coordinator()->Show(incoming_key);
+
+  EXPECT_TRUE(deregistered);
+  EXPECT_EQ(observer.will_hide_count(), 1);
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_FALSE(GetSidePanel()->GetVisible());
+  EXPECT_TRUE(GetSidePanel()->GetContentParentView()->children().empty());
+  bookmarks_entry->RemoveObserver(&observer);
 }

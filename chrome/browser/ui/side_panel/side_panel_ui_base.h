@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_SIDE_PANEL_SIDE_PANEL_UI_BASE_H_
 #define CHROME_BROWSER_UI_SIDE_PANEL_SIDE_PANEL_UI_BASE_H_
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 
@@ -85,6 +86,20 @@ class SidePanelUIBase : public SidePanelUI {
 
  protected:
   friend class SidePanelEntryWaiter;
+
+  class [[nodiscard]] ScopedDisallowReentrancy {
+   public:
+    explicit ScopedDisallowReentrancy(SidePanelUIBase* side_panel_ui);
+    ScopedDisallowReentrancy(const ScopedDisallowReentrancy&) = delete;
+    ScopedDisallowReentrancy& operator=(const ScopedDisallowReentrancy&) =
+        delete;
+    ~ScopedDisallowReentrancy();
+
+   private:
+    raw_ptr<SidePanelUIBase> side_panel_ui_;
+  };
+
+  void AssertReentrancyAllowed() const;
 
   struct PanelData {
     PanelData();
@@ -170,6 +185,8 @@ class SidePanelUIBase : public SidePanelUI {
   const raw_ptr<BrowserWindowInterface> browser_;
   std::unique_ptr<PanelData> panel_data_;
   ui::ScopedUnownedUserData<SidePanelUI> scoped_unowned_user_data_;
+
+  size_t disallow_reentrancy_count_ = 0;
 };
 
 #endif  // CHROME_BROWSER_UI_SIDE_PANEL_SIDE_PANEL_UI_BASE_H_

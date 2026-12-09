@@ -108,6 +108,15 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   SidePanel* GetSidePanel();
 
+  void CloseInternal(SidePanelEntryHideReason reason,
+                     bool suppress_animations,
+                     bool notify_will_hide,
+                     bool restore_focus_to_contents);
+
+  bool NotifyEntryWillHide(SidePanel* side_panel,
+                           SidePanelEntry* entry,
+                           SidePanelEntryHideReason reason);
+
   std::unique_ptr<views::View> DetachContentView(views::View* content_wrapper);
 
   const raw_ref<BrowserWindowInterface> browser_;
@@ -117,11 +126,6 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   base::ScopedObservation<views::View, views::ViewObserver>
       side_panel_observation_{this};
-
-  // True while detaching the hosted content view from its container.
-  // Re-entering Show(), Close(), PopulateSidePanel(), or
-  // OnViewVisibilityChanged() during view detachment is disallowed.
-  bool is_detaching_content_view_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_SIDE_PANEL_COORDINATOR_H_

@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/to_vector.h"
@@ -133,7 +132,7 @@ void SidePanelCoordinator::Show(
     UniqueKey input,
     std::optional<SidePanelOpenTrigger> open_trigger,
     bool suppress_animations) {
-  CHECK(!is_detaching_content_view_);
+  AssertReentrancyAllowed();
   // Side panel is not supported for non-normal browsers.
   if (browser_->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return;
@@ -211,19 +210,26 @@ void SidePanelCoordinator::Show(
 //   mechanism, this method is not called.
 void SidePanelCoordinator::Close(SidePanelEntryHideReason reason,
                                  bool suppress_animations) {
-  CHECK(!is_detaching_content_view_);
+  SidePanel* const side_panel = GetSidePanel();
+  views::FocusManager* focus_manager =
+      side_panel ? side_panel->GetFocusManager() : nullptr;
+  const bool restore_focus_to_contents =
+      focus_manager &&
+      side_panel->Contains(focus_manager->GetStoredFocusView());
+  CloseInternal(reason, suppress_animations, /*notify_will_hide=*/true,
+                restore_focus_to_contents);
+}
+
+void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
+                                         bool suppress_animations,
+                                         bool notify_will_hide,
+                                         bool restore_focus_to_contents) {
+  AssertReentrancyAllowed();
   SidePanel* const side_panel = GetSidePanel();
   if (!IsSidePanelShowing() ||
       (!suppress_animations && side_panel->IsClosing())) {
     return;
   }
-
-  // If focus is currently inside the side panel (e.g. close button),
-  // shift focus back to the main web contents after closing.
-  views::FocusManager* focus_manager = side_panel->GetFocusManager();
-  const bool restore_focus_to_contents =
-      focus_manager &&
-      side_panel->Contains(focus_manager->GetStoredFocusView());
 
   // If we are currently animating the side panel contents so it is parented to
   // the BrowserView, reparent it now so that the entry will be notified it is
@@ -237,8 +243,10 @@ void SidePanelCoordinator::Close(SidePanelEntryHideReason reason,
     side_panel_toolbar_pinning_controller_->UpdateActiveState(closing_key.key,
                                                               false);
   }
-  if (SidePanelEntry* entry = GetEntryForUniqueKey(closing_key)) {
-    entry->OnEntryWillHide(reason);
+  if (notify_will_hide) {
+    if (SidePanelEntry* entry = GetEntryForUniqueKey(closing_key)) {
+      NotifyEntryWillHide(side_panel, entry, reason);
+    }
   }
 
   side_panel->Close(!suppress_animations);
@@ -275,30 +283,15 @@ void SidePanelCoordinator::PopulateSidePanel(
     std::optional<SidePanelOpenTrigger> open_trigger,
     SidePanelEntry* entry,
     std::optional<SidePanelNativeView> content_view) {
-  CHECK(!is_detaching_content_view_);
+  AssertReentrancyAllowed();
   SidePanel* side_panel = GetSidePanel();
   CHECK(side_panel);
 
-  side_panel->SetCurrentEntryType(entry->type());
-
-  entry->set_last_open_trigger(open_trigger);
-
-  side_panel->UpdateHorizontalAlignment(entry->key().id());
-
-  if (entry->should_show_header()) {
-    side_panel->AddHeaderView(std::make_unique<SidePanelHeader>(
-        std::make_unique<SidePanelHeaderController>(
-            &*browser_, side_panel_toolbar_pinning_controller_.get(), entry)));
-  } else {
-    side_panel->RemoveHeaderView();
-  }
   auto* content_wrapper = side_panel->GetContentParentView();
   CHECK(content_wrapper, base::NotFatalUntil::M162);
   // |content_wrapper| should have either no child views or one child view for
   // the currently hosted SidePanelEntry.
   CHECK(content_wrapper->children().size() <= 1, base::NotFatalUntil::M162);
-
-  content_wrapper->SetVisible(true);
 
   // If we are currently animating the side panel contents so it is parented to
   // the BrowserView, reparent it now so that the entry will be notified it is
@@ -306,12 +299,16 @@ void SidePanelCoordinator::PopulateSidePanel(
   side_panel->ResetSidePanelAnimationContent();
 
   base::WeakPtr<SidePanelEntry> previous_entry = GetCurrentEntry();
+  bool notified_will_hide = false;
+  bool restore_focus_to_contents = false;
   if (!content_wrapper->children().empty()) {
     if (previous_entry) {
-      previous_entry->OnEntryWillHide(
-          open_trigger == SidePanelOpenTrigger::kTabChanged
-              ? SidePanelEntryHideReason::kBackgrounded
-              : SidePanelEntryHideReason::kReplaced);
+      restore_focus_to_contents =
+          NotifyEntryWillHide(side_panel, previous_entry.get(),
+                              open_trigger == SidePanelOpenTrigger::kTabChanged
+                                  ? SidePanelEntryHideReason::kBackgrounded
+                                  : SidePanelEntryHideReason::kReplaced);
+      notified_will_hide = true;
       auto previous_entry_view = DetachContentView(content_wrapper);
       if (previous_entry) {
         previous_entry->CacheView(std::move(previous_entry_view));
@@ -325,6 +322,30 @@ void SidePanelCoordinator::PopulateSidePanel(
     }
   }
 
+  // Re-lookup the incoming entry because OnEntryWillHide() or view detachment
+  // above may have deregistered it.
+  entry = GetEntryForUniqueKey(unique_key);
+  if (!entry) {
+    CloseInternal(SidePanelEntryHideReason::kSidePanelClosed,
+                  /*suppress_animations=*/true,
+                  /*notify_will_hide=*/!notified_will_hide,
+                  restore_focus_to_contents);
+    return;
+  }
+
+  side_panel->SetCurrentEntryType(entry->type());
+  entry->set_last_open_trigger(open_trigger);
+  side_panel->UpdateHorizontalAlignment(entry->key().id());
+
+  if (entry->should_show_header()) {
+    side_panel->AddHeaderView(std::make_unique<SidePanelHeader>(
+        std::make_unique<SidePanelHeaderController>(
+            &*browser_, side_panel_toolbar_pinning_controller_.get(), entry)));
+  } else {
+    side_panel->RemoveHeaderView();
+  }
+
+  content_wrapper->SetVisible(true);
   views::ViewTracker content_tracker(content_wrapper->AddChildView(
       content_view.has_value() ? std::move(content_view.value())
                                : entry->GetContent()));
@@ -437,7 +458,7 @@ void SidePanelCoordinator::SetNoDelaysForTesting(bool no_delays_for_testing) {
 void SidePanelCoordinator::OnViewVisibilityChanged(views::View* observed_view,
                                                    views::View* starting_from,
                                                    bool visible) {
-  CHECK(!is_detaching_content_view_);
+  AssertReentrancyAllowed();
   SidePanel* side_panel = views::AsViewClass<SidePanel>(observed_view);
   CHECK(side_panel);
 
@@ -503,8 +524,24 @@ SidePanel* SidePanelCoordinator::GetSidePanel() {
       BrowserElementsViews::From(&*browser_)->GetView(kSidePanelElementId));
 }
 
+bool SidePanelCoordinator::NotifyEntryWillHide(
+    SidePanel* side_panel,
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
+  ScopedDisallowReentrancy reentrancy_guard(this);
+  bool cleared_focus = false;
+  if (views::FocusManager* focus_manager = side_panel->GetFocusManager();
+      focus_manager &&
+      side_panel->Contains(focus_manager->GetStoredFocusView())) {
+    focus_manager->ClearFocus();
+    cleared_focus = true;
+  }
+  entry->OnEntryWillHide(reason);
+  return cleared_focus;
+}
+
 std::unique_ptr<views::View> SidePanelCoordinator::DetachContentView(
     views::View* content_wrapper) {
-  base::AutoReset<bool> detaching(&is_detaching_content_view_, true);
+  ScopedDisallowReentrancy reentrancy_guard(this);
   return content_wrapper->RemoveChildViewT(content_wrapper->children().front());
 }
