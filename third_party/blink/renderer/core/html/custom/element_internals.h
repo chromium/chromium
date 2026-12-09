@@ -85,7 +85,7 @@ class CORE_EXPORT ElementInternals : public ScriptWrappable,
       const QualifiedName& attribute) const;
 
   // Platform-provided behaviors.
-  const FrozenArray<ElementBehavior>& behaviors() const;
+  const FrozenArray<ElementBehavior>& behaviors();
   // Find a behavior of a specific type in the behaviors list.
   template <typename T>
   T* FindBehavior() const {

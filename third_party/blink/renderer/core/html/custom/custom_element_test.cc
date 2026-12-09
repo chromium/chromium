@@ -22,7 +22,11 @@
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
 namespace blink {
 
@@ -174,6 +178,161 @@ TEST(CustomElementTest,
   Element* element =
       document.CreateElementForBinding(AtomicString("A-A"), should_not_throw);
   EXPECT_EQ(definition, element->GetCustomElementDefinition());
+}
+
+class ElementInternalsBehaviorsSimTest : public SimTest {
+ protected:
+  ScopedElementInternalsBehaviorsForTest behaviors_enabled_{true};
+};
+
+TEST_F(ElementInternalsBehaviorsSimTest,
+       EmptyBehaviorsIsolatedAcrossCrossOriginFrames) {
+  SimRequest main_resource("https://a.example.com/main.html", "text/html");
+  SimRequest frame_resource("https://b.example.com/frame.html", "text/html");
+
+  LoadURL("https://a.example.com/main.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <script>
+      class MainElement extends HTMLElement {}
+      customElements.define('main-el', MainElement);
+      const ei1 = document.createElement('main-el').attachInternals();
+      const ei2 = document.createElement('main-el').attachInternals();
+      const b1 = ei1.behaviors;
+      const b2 = ei2.behaviors;
+      const ok = b1 instanceof Array &&
+                 b1.constructor === Array &&
+                 Object.getPrototypeOf(b1) === Array.prototype &&
+                 Object.isFrozen(b1) &&
+                 b1.length === 0 &&
+                 b1 === ei1.behaviors &&
+                 b1 !== b2;
+      console.log('main:' + ok);
+    </script>
+    <iframe src="https://b.example.com/frame.html"></iframe>
+  )HTML");
+  frame_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <script>
+      class FrameElement extends HTMLElement {}
+      customElements.define('frame-el', FrameElement);
+      const ei = document.createElement('frame-el').attachInternals();
+      const b = ei.behaviors;
+      const ok = b instanceof Array &&
+                 b.constructor === Array &&
+                 Object.getPrototypeOf(b) === Array.prototype &&
+                 Object.isFrozen(b) &&
+                 b.length === 0 &&
+                 b === ei.behaviors;
+      console.log('frame:' + ok);
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  ASSERT_EQ(ConsoleMessages().size(), 2u);
+  EXPECT_EQ(ConsoleMessages()[0], "main:true");
+  EXPECT_EQ(ConsoleMessages()[1], "frame:true");
+}
+
+TEST_F(ElementInternalsBehaviorsSimTest,
+       EmptyBehaviorsIsolatedWhenSubframeReadsFirst) {
+  SimRequest main_resource("https://a.example.com/main.html", "text/html");
+  SimRequest frame_resource("https://b.example.com/frame.html", "text/html");
+
+  LoadURL("https://a.example.com/main.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe id="f" src="https://b.example.com/frame.html"></iframe>
+    <script>
+      class MainElement extends HTMLElement {}
+      customElements.define('main-el', MainElement);
+      document.getElementById('f').addEventListener('load', () => {
+        const ei = document.createElement('main-el').attachInternals();
+        const b = ei.behaviors;
+        const ok = b instanceof Array &&
+                   b.constructor === Array &&
+                   Object.getPrototypeOf(b) === Array.prototype &&
+                   Object.isFrozen(b) &&
+                   b.length === 0 &&
+                   b === ei.behaviors;
+        console.log('main-after-frame:' + ok);
+      });
+    </script>
+  )HTML");
+  frame_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <script>
+      class FrameElement extends HTMLElement {}
+      customElements.define('frame-el', FrameElement);
+      const ei = document.createElement('frame-el').attachInternals();
+      const b = ei.behaviors;
+      const ok = b instanceof Array &&
+                 b.constructor === Array &&
+                 Object.getPrototypeOf(b) === Array.prototype &&
+                 Object.isFrozen(b) &&
+                 b.length === 0 &&
+                 b === ei.behaviors;
+      console.log('frame-first:' + ok);
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  ASSERT_EQ(ConsoleMessages().size(), 2u);
+  EXPECT_EQ(ConsoleMessages()[0], "frame-first:true");
+  EXPECT_EQ(ConsoleMessages()[1], "main-after-frame:true");
+}
+
+TEST_F(ElementInternalsBehaviorsSimTest,
+       ConfiguredBehaviorsPreservedAcrossCrossOriginFrames) {
+  SimRequest main_resource("https://a.example.com/main.html", "text/html");
+  SimRequest frame_resource("https://b.example.com/frame.html", "text/html");
+
+  LoadURL("https://a.example.com/main.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <script>
+      class MainElement extends HTMLElement {
+        static formAssociated = true;
+      }
+      customElements.define('main-el', MainElement);
+      const behavior = new HTMLSubmitButtonBehavior();
+      const ei = document.createElement('main-el').attachInternals({
+        behaviors: [behavior],
+      });
+      const b = ei.behaviors;
+      const ok = b instanceof Array &&
+                 Object.isFrozen(b) &&
+                 b.length === 1 &&
+                 b[0] === behavior &&
+                 b === ei.behaviors;
+      console.log('main-configured:' + ok);
+    </script>
+    <iframe src="https://b.example.com/frame.html"></iframe>
+  )HTML");
+  frame_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <script>
+      class FrameElement extends HTMLElement {}
+      customElements.define('frame-el', FrameElement);
+      const eiEmpty = document.createElement('frame-el').attachInternals();
+      const eiExplicitEmpty = document.createElement('frame-el').attachInternals({
+        behaviors: [],
+      });
+      const ok = eiEmpty.behaviors instanceof Array &&
+                 eiExplicitEmpty.behaviors instanceof Array &&
+                 eiEmpty.behaviors !== eiExplicitEmpty.behaviors &&
+                 Object.isFrozen(eiEmpty.behaviors) &&
+                 Object.isFrozen(eiExplicitEmpty.behaviors) &&
+                 eiEmpty.behaviors.length === 0 &&
+                 eiExplicitEmpty.behaviors.length === 0;
+      console.log('frame-empty:' + ok);
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  ASSERT_EQ(ConsoleMessages().size(), 2u);
+  EXPECT_EQ(ConsoleMessages()[0], "main-configured:true");
+  EXPECT_EQ(ConsoleMessages()[1], "frame-empty:true");
 }
 
 }  // namespace blink
