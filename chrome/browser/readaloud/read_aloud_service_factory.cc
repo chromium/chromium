@@ -58,14 +58,8 @@ ReadAloudServiceFactory* ReadAloudServiceFactory::GetInstance() {
 }
 
 ReadAloudServiceFactory::ReadAloudServiceFactory()
-    : ProfileKeyedServiceFactory(
-          "ReadAloudService",
-          ProfileSelections::Builder()
-              .WithRegular(ProfileSelection::kOriginalOnly)
-              .WithGuest(ProfileSelection::kOriginalOnly)
-              .WithSystem(ProfileSelection::kNone)
-              .WithAshInternals(ProfileSelection::kNone)
-              .Build()) {
+    : ProfileKeyedServiceFactory("ReadAloudService",
+                                 ProfileSelections::BuildForRegularProfile()) {
   DependsOn(reader_mode::ReaderModeServiceFactory::GetInstance());
   DependsOn(feedback::FeedbackUploaderFactoryChrome::GetInstance());
   DependsOn(OptimizationGuideKeyedServiceFactory::GetInstance());
@@ -80,12 +74,8 @@ ReadAloudServiceFactory::BuildServiceInstanceForBrowserContext(
     return nullptr;
   }
 
-  Profile* profile = Profile::FromBrowserContext(context);
-  if (!profile || profile->IsOffTheRecord()) {
-    return nullptr;
-  }
-
-  return std::make_unique<ReadAloudService>(profile);
+  return std::make_unique<ReadAloudService>(
+      Profile::FromBrowserContext(context));
 }
 
 }  // namespace readaloud

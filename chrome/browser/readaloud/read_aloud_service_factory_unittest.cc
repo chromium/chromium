@@ -4,6 +4,8 @@
 
 #include "chrome/browser/readaloud/read_aloud_service_factory.h"
 
+#include <memory>
+
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/readaloud/read_aloud_service.h"
@@ -76,6 +78,19 @@ TEST_F(ReadAloudServiceFactoryTest, OffTheRecordProfile) {
       /*create_if_needed=*/true);
 
   EXPECT_EQ(ReadAloudServiceFactory::GetForProfile(otr_profile), nullptr);
+}
+
+TEST_F(ReadAloudServiceFactoryTest, GuestProfile) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kReadAloudNative);
+
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  EXPECT_EQ(ReadAloudServiceFactory::GetForProfile(guest_profile.get()),
+            nullptr);
+  EXPECT_EQ(ReadAloudServiceFactory::GetForProfile(
+                guest_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)),
+            nullptr);
 }
 
 TEST_F(ReadAloudServiceFactoryTest, ServerSynthesizerBothDisabled) {
