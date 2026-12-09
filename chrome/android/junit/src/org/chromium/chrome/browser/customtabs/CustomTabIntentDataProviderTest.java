@@ -3550,4 +3550,55 @@ public class CustomTabIntentDataProviderTest {
                 new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
         assertNull(dataProvider.getGsaExperimentIds());
     }
+
+    @Test
+    public void testIncognitoFedCmModal_usesPrimaryOtrProfileAndPersistsFedCmId() {
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.setData(Uri.parse("https://idp.example/login"));
+        IncognitoCustomTabIntentDataProvider.addIncognitoExtrasForChromeFeatures(
+                intent, BrowserServicesIntentDataProvider.IncognitoCctCallerId.FEDCM);
+        intent.setPackage(mContext.getPackageName());
+        intent.putExtra(IntentHandler.EXTRA_FEDCM_ID, 42);
+        IntentUtils.addTrustedIntentExtras(intent);
+
+        IncognitoCustomTabIntentDataProvider originalProvider =
+                new IncognitoCustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertEquals(Integer.valueOf(42), originalProvider.getFedCmId());
+        assertTrue(originalProvider.usesPrimaryOtrProfile());
+        assertEquals(
+                BrowserServicesIntentDataProvider.IncognitoCctCallerId.FEDCM,
+                originalProvider.getFeatureIdForMetricsCollection());
+
+        Parcel parcel = Parcel.obtain();
+        CustomTabIntentDataHolder restoredHolder;
+        try {
+            originalProvider.getCustomTabIntentDataHolder().writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            restoredHolder = CustomTabIntentDataHolder.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
+
+        IncognitoCustomTabIntentDataProvider restoredProvider =
+                new IncognitoCustomTabIntentDataProvider(
+                        new Intent(), mContext, COLOR_SCHEME_LIGHT, restoredHolder);
+        assertEquals(Integer.valueOf(42), restoredProvider.getFedCmId());
+        assertTrue(restoredProvider.usesPrimaryOtrProfile());
+        assertEquals(
+                BrowserServicesIntentDataProvider.IncognitoCctCallerId.FEDCM,
+                restoredProvider.getFeatureIdForMetricsCollection());
+    }
+
+    @Test
+    public void testIncognitoFedCmModal_untrustedIntentIgnoresFedCmId() {
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.setData(Uri.parse("https://idp.example/login"));
+        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(IntentHandler.EXTRA_FEDCM_ID, 42);
+
+        IncognitoCustomTabIntentDataProvider provider =
+                new IncognitoCustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertNull(provider.getFedCmId());
+        assertFalse(provider.usesPrimaryOtrProfile());
+    }
 }

@@ -110,6 +110,12 @@ public class IncognitoCustomTabIntentDataProvider extends BrowserServicesIntentD
                                 IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID,
                                 IncognitoCctCallerId.OTHER_CHROME_FEATURES));
             }
+            if (isIntentFromChrome(intent)) {
+                int fedCmId = IntentUtils.safeGetIntExtra(intent, IntentHandler.EXTRA_FEDCM_ID, -1);
+                if (fedCmId != -1) {
+                    builder.setFedCmId(fedCmId);
+                }
+            }
             CustomTabIntentDataProvider.populateColorSchemeAndTimeoutExtras(builder, intent);
             builder.setInternalExtras(
                     CustomTabsConnection.getInstance().extractInternalExtras(intent));
@@ -371,6 +377,11 @@ public class IncognitoCustomTabIntentDataProvider extends BrowserServicesIntentD
     @Override
     public @Nullable PendingIntent getTimeoutPendingIntent() {
         return mDataHolder.mTimeoutPendingIntent;
+    }
+
+    @Override
+    public @Nullable Integer getFedCmId() {
+        return mDataHolder.mFedCmId;
     }
 
     @Override

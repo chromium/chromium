@@ -38,8 +38,11 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.LaunchIntentDispatcher;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.IncognitoCctCallerId;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
+import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.android.webid.data.Account;
 import org.chromium.chrome.browser.ui.android.webid.data.IdentityCredentialTokenError;
@@ -414,9 +417,10 @@ public class AccountSelectionCoordinator
     }
 
     private void launchCct(GURL url) {
-        if (mTab.getProfile().isOffTheRecord()) {
-            // Off-the-record tabs must not open a regular-profile Custom Tab. Dismiss so the FedCM
-            // request does not hang.
+        Profile profile = mTab.getProfile();
+        if (profile.isOffTheRecord() && !profile.isPrimaryOtrProfile()) {
+            // Non-primary OTR profiles (e.g. Ephemeral Custom Tabs) cannot share their profile
+            // with a newly launched Custom Tab. Dismiss so the FedCM request does not hang.
             mMediator.onDismissed(IdentityRequestDialogDismissReason.OTHER);
             return;
         }
@@ -450,6 +454,10 @@ public class AccountSelectionCoordinator
         sFedCMDelegateMap.put(
                 fedcmId, new WeakReference<AccountSelectionComponent.Delegate>(mDelegate));
         intent.putExtra(IntentHandler.EXTRA_FEDCM_ID, fedcmId);
+        if (profile.isOffTheRecord()) {
+            IncognitoCustomTabIntentDataProvider.addIncognitoExtrasForChromeFeatures(
+                    intent, IncognitoCctCallerId.FEDCM);
+        }
         IntentUtils.addTrustedIntentExtras(intent);
 
         mWindowAndroid.addActivityStateObserver(this);

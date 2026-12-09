@@ -114,6 +114,7 @@ public abstract class BrowserServicesIntentDataProvider {
         IncognitoCctCallerId.EPHEMERAL_TAB,
         IncognitoCctCallerId.DOWNLOAD_HOME,
         IncognitoCctCallerId.CONTEXTUAL_POPUP,
+        IncognitoCctCallerId.FEDCM,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface IncognitoCctCallerId {
@@ -140,8 +141,11 @@ public abstract class BrowserServicesIntentDataProvider {
         // Contextual popups launched with a |window.open()| JavaScript call.
         int CONTEXTUAL_POPUP = 7;
 
+        // FedCM modal dialog opened from an Incognito tab.
+        int FEDCM = 8;
+
         // Update {@link IncognitoCctCallerId} in enums.xml when adding new items.
-        int NUM_ENTRIES = 8;
+        int NUM_ENTRIES = 9;
     }
 
     /**
@@ -457,9 +461,10 @@ public abstract class BrowserServicesIntentDataProvider {
      * {@code IncognitoTabHost} so that the primary OTR profile outlives it.
      */
     public boolean usesPrimaryOtrProfile() {
-        // Incognito popups opened by Chrome share the primary OTR profile with their opener.
+        // Incognito popups and FedCM modal dialogs opened by Chrome share the primary OTR profile
+        // with their opener.
         return getCustomTabMode() == CustomTabProfileType.INCOGNITO
-                && getUiType() == CustomTabsUiType.POPUP
+                && (getUiType() == CustomTabsUiType.POPUP || getFedCmId() != null)
                 && isOpenedByChrome();
     }
 

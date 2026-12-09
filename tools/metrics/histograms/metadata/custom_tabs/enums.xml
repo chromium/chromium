@@ -268,6 +268,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Ephemeral Tab"/>
   <int value="6" label="Chrome - Download Home"/>
   <int value="7" label="Chrome - Contextual Web API Popup"/>
+  <int value="8" label="Chrome - FedCM"/>
 </enum>
 
 <enum name="MayLaunchUrlType">

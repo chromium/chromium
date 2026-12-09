@@ -74,8 +74,10 @@ public class CustomTabIncognitoManagerUnitTest {
         doReturn(mOtrProfile).when(mProfileProvider).getOffTheRecordProfile();
         doReturn(mOtrProfile).when(mProfileProvider).getOffTheRecordProfile(any(Boolean.class));
         doReturn(true).when(mOtrProfile).isOffTheRecord();
-        // Derive usesPrimaryOtrProfile() from the stubbed profile type, UI type and opener.
+        // Derive `usesPrimaryOtrProfile()` from the stubbed profile type, UI type, FedCM ID and
+        // opener.
         doCallRealMethod().when(mIntentDataProvider).usesPrimaryOtrProfile();
+        doCallRealMethod().when(mIntentDataProvider).getFedCmId();
 
         mIncognitoManager = createIncognitoManager();
     }
@@ -186,6 +188,40 @@ public class CustomTabIncognitoManagerUnitTest {
     public void testConstructor_popupNotOpenedByChrome_doesNotRegisterHostBeforeNativeInit() {
         doReturn(CustomTabProfileType.INCOGNITO).when(mIntentDataProvider).getCustomTabMode();
         doReturn(CustomTabsUiType.POPUP).when(mIntentDataProvider).getUiType();
+        doReturn(false).when(mIntentDataProvider).isOpenedByChrome();
+
+        createIncognitoManager();
+
+        assertEquals(0, IncognitoTabHostRegistry.getInstance().getHosts().size());
+    }
+
+    @Test
+    public void testConstructor_incognitoFedCmOpenedByChrome_registersHostBeforeNativeInit() {
+        doReturn(CustomTabProfileType.INCOGNITO).when(mIntentDataProvider).getCustomTabMode();
+        doReturn(CustomTabsUiType.DEFAULT).when(mIntentDataProvider).getUiType();
+        doReturn(42).when(mIntentDataProvider).getFedCmId();
+        doReturn(true).when(mIntentDataProvider).isOpenedByChrome();
+        doReturn(true).when(mOtrProfile).isPrimaryOtrProfile();
+
+        CustomTabIncognitoManager manager = createIncognitoManager();
+
+        assertEquals(1, IncognitoTabHostRegistry.getInstance().getHosts().size());
+        IncognitoTabHost host = IncognitoTabHostRegistry.getInstance().getHosts().get(0);
+        assertTrue(host.hasIncognitoTabs(/* otrProfile= */ null));
+        assertTrue(host.hasIncognitoTabs(mOtrProfile));
+        assertTrue(host.isActiveModel(mOtrProfile));
+
+        mActivity.finish();
+        manager.onDestroy();
+
+        assertEquals(0, IncognitoTabHostRegistry.getInstance().getHosts().size());
+    }
+
+    @Test
+    public void testConstructor_fedCmNotOpenedByChrome_doesNotRegisterHostBeforeNativeInit() {
+        doReturn(CustomTabProfileType.INCOGNITO).when(mIntentDataProvider).getCustomTabMode();
+        doReturn(CustomTabsUiType.DEFAULT).when(mIntentDataProvider).getUiType();
+        doReturn(42).when(mIntentDataProvider).getFedCmId();
         doReturn(false).when(mIntentDataProvider).isOpenedByChrome();
 
         createIncognitoManager();

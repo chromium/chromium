@@ -46,7 +46,9 @@ import org.chromium.blink.mojom.RpContext;
 import org.chromium.blink.mojom.RpMode;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.IncognitoCctCallerId;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -405,19 +407,45 @@ public class AccountSelectionCoordinatorTest {
 
     @Test
     @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
-    public void testShowModalDialogRegularTabLaunchesCct() {
+    public void testShowModalDialogRegularTabDoesNotSetIncognitoExtras() {
         mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
 
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(launchedIntent);
         assertFalse(
                 launchedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertFalse(launchedIntent.hasExtra(IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID));
+        assertFalse(
+                IncognitoCustomTabIntentDataProvider.isValidIncognitoIntent(
+                        launchedIntent, /* recordMetrics= */ false));
     }
 
     @Test
     @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
-    public void testShowModalDialogOtrTabDismissesWithoutLaunchingCct() {
+    public void testShowModalDialogPrimaryOtrTabLaunchesIncognitoCct() {
         when(mProfile.isOffTheRecord()).thenReturn(true);
+        when(mProfile.isPrimaryOtrProfile()).thenReturn(true);
+
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+
+        Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        assertTrue(
+                launchedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertEquals(
+                IncognitoCctCallerId.FEDCM,
+                launchedIntent.getIntExtra(IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID, -1));
+        assertTrue(launchedIntent.getIntExtra(IntentHandler.EXTRA_FEDCM_ID, -1) != -1);
+        assertTrue(
+                IncognitoCustomTabIntentDataProvider.isValidIncognitoIntent(
+                        launchedIntent, /* recordMetrics= */ false));
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
+    public void testShowModalDialogNonPrimaryOtrTabDismissesWithoutLaunchingCct() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        when(mProfile.isPrimaryOtrProfile()).thenReturn(false);
         assertTrue(
                 mCoordinator.showFailureDialog(
                         mRpData, IDP_FOR_DISPLAY, mIdpMetadata, RpContext.SIGN_IN));
