@@ -6,12 +6,17 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/values.h"
 #include "chrome/common/extensions/api/sidebar.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/error_utils.h"
+#include "extensions/common/file_util.h"
 #include "extensions/common/install_warning.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
@@ -108,6 +113,31 @@ bool SidebarManifestHandler::Parse(Extension* extension,
     return false;
   }
   extension->SetManifestData(std::move(info));
+  return true;
+}
+
+bool SidebarManifestHandler::Validate(
+    const Extension& extension,
+    std::string* error,
+    std::vector<InstallWarning>* warnings) const {
+  // There is no file to check when "default_path" is omitted, or when
+  // `Parse()` already rejected it with a warning. Skipping the second case
+  // avoids two warnings for the same key.
+  const GURL& sidebar_url = SidebarInfo::GetDefaultUrl(extension);
+  if (sidebar_url.is_empty()) {
+    return true;
+  }
+
+  // A missing file is a warning, not an error, so the extension still loads.
+  base::FilePath path_file =
+      file_util::ExtensionURLToAbsoluteFilePath(extension, sidebar_url);
+  if (path_file.empty() || !base::PathExists(path_file)) {
+    warnings->emplace_back(
+        manifest_errors::kSidebarManifestDefaultPathDoesNotExist,
+        SidebarManifestKeys::kSidebar,
+        api::sidebar::SidebarManifestKey::kDefaultPath);
+  }
+
   return true;
 }
 
