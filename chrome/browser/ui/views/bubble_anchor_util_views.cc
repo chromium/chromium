@@ -83,13 +83,15 @@ BrowserWindowInterface* GetBrowserForWebContents(
              : webui::GetBrowserWindowInterface(web_contents);
 }
 
-// Returns a zero-size rect, in screen coordinates, at the top edge of
-// `web_contents`, inset from its leading edge like `GetPageInfoAnchorRect()`
-// is from the window's.
-gfx::Rect GetContentsTopLeadingRect(content::WebContents* web_contents) {
-  const gfx::Rect bounds = web_contents->GetContainerBounds();
-  const int x = base::i18n::IsRTL() ? bounds.right() - kNoToolbarLeftOffset
-                                    : bounds.x() + kNoToolbarLeftOffset;
+enum class HorizontalEdge { kLeading, kTrailing };
+
+// Returns a zero-size rect, in screen coordinates, at the top edge of `bounds`,
+// inset by `kNoToolbarLeftOffset` from `edge` (accounting for RTL).
+gfx::Rect GetTopInsetAnchorRect(const gfx::Rect& bounds, HorizontalEdge edge) {
+  const bool align_right =
+      (edge == HorizontalEdge::kTrailing) != base::i18n::IsRTL();
+  const int x = align_right ? bounds.right() - kNoToolbarLeftOffset
+                            : bounds.x() + kNoToolbarLeftOffset;
   return gfx::Rect(x, bounds.y(), 0, 0);
 }
 
@@ -255,7 +257,8 @@ gfx::Rect GetPermissionPromptBubbleAnchorRect(
   // prompt for an overridden location bar relative to the hosting window's
   // toolbar.
   if (location_bar::LocationBarOverrideData::FromWebContents(web_contents)) {
-    return GetContentsTopLeadingRect(web_contents);
+    return GetTopInsetAnchorRect(web_contents->GetContainerBounds(),
+                                 HorizontalEdge::kLeading);
   }
 
   // `GetPageInfoAnchorRect()` requires a browser window. A `WebContents` that
@@ -263,7 +266,8 @@ gfx::Rect GetPermissionPromptBubbleAnchorRect(
   // browser window) is positioned relative to its own bounds instead.
   BrowserWindowInterface* browser = GetBrowserForWebContents(web_contents);
   if (!browser) {
-    return GetContentsTopLeadingRect(web_contents);
+    return GetTopInsetAnchorRect(web_contents->GetContainerBounds(),
+                                 HorizontalEdge::kLeading);
   }
   return GetPageInfoAnchorRect(browser);
 }
@@ -289,6 +293,15 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
   gfx::Point browser_view_origin = browser_view->GetBoundsInScreen().origin();
   browser_view_origin += gfx::Vector2d(x_within_browser_view, 0);
   return gfx::Rect(browser_view_origin, gfx::Size());
+}
+
+gfx::Rect GetNoToolbarAnchorRect(BrowserWindowInterface* browser) {
+  // Trailing edge matches the `TOP_RIGHT` arrow (mirrored to `TOP_LEFT` in
+  // RTL).
+  return GetTopInsetAnchorRect(BrowserView::GetBrowserViewForBrowser(browser)
+                                   ->contents_container()
+                                   ->GetBoundsInScreen(),
+                               HorizontalEdge::kTrailing);
 }
 
 // Returns true if the given anchor can be used as a highlight.

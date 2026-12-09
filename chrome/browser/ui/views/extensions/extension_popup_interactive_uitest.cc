@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
+#include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_view_host.h"
@@ -44,6 +45,11 @@
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/window/dialog_delegate.h"
+
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
+#include "base/command_line.h"
+#include "base/i18n/base_i18n_switches.h"
+#endif
 
 namespace {
 
@@ -553,6 +559,71 @@ IN_PROC_BROWSER_TEST_F(
   browser()->GetWindow()->Activate();
   ExpectWidgetDestroy(extension_popup_widget);
 }
+#endif
+
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
+class ExtensionPopupFullscreenInteractiveUiTest
+    : public ExtensionPopupInteractiveUiTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ExtensionPopupInteractiveUiTest::SetUpCommandLine(command_line);
+    if (GetParam()) {
+      command_line->AppendSwitchASCII(switches::kForceUIDirection,
+                                      switches::kForceDirectionRTL);
+    }
+  }
+};
+
+// Tests that an extension popup opened while fullscreen hides the toolbar is
+// placed inside the browser window instead of relative to the hidden toolbar.
+// Regression test for crbug.com/590786404.
+IN_PROC_BROWSER_TEST_P(ExtensionPopupFullscreenInteractiveUiTest,
+                       ExtensionPopupInFullscreenIsInsideBrowserWindow) {
+  static constexpr char kManifest[] =
+      R"({
+           "name": "Test Extension",
+           "manifest_version": 3,
+           "action": { "default_popup": "popup.html" },
+           "version": "0.1"
+         })";
+
+  extensions::TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(
+      FILE_PATH_LITERAL("popup.html"),
+      "<html><body style='width:400px;height:300px'>Hello</body></html>");
+  const extensions::Extension* extension =
+      LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_FALSE(browser_view->IsToolbarVisible());
+
+  base::WeakPtr<views::Widget> extension_popup_widget =
+      OpenExtensionPopup(browser(), extension);
+  ASSERT_TRUE(extension_popup_widget);
+
+  // Wait for the popup to resize to its contents; the max bounds must not be
+  // limited by the hidden toolbar button.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return extension_popup_widget->GetWindowBoundsInScreen().width() >= 400;
+  }));
+  // Compare the popup's contents, since the window includes the shadow.
+  const gfx::Rect browser_bounds = browser_view->GetBoundsInScreen();
+  const gfx::Rect popup_bounds =
+      ExtensionPopup::last_popup_for_testing()->GetBoundsInScreen();
+  EXPECT_TRUE(browser_bounds.Contains(popup_bounds))
+      << browser_bounds.ToString() << " " << popup_bounds.ToString();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ExtensionPopupFullscreenInteractiveUiTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "RTL" : "LTR";
+                         });
 #endif
 
 // Tests that an extension popup does not close when activating an unrelated

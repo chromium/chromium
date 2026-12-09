@@ -63,6 +63,12 @@ gfx::Rect GetPermissionPromptBubbleAnchorRect(
 AnchorConfiguration GetAppMenuAnchorConfiguration(
     BrowserWindowInterface* browser);
 
+// Returns the top trailing corner of `browser`'s contents area, inset by
+// `kNoToolbarLeftOffset`, for anchoring a bubble with a `TOP_RIGHT` arrow
+// (mirrored to `TOP_LEFT` in RTL) whose toolbar button isn't drawn (e.g. in
+// fullscreen or in windows without a toolbar).
+gfx::Rect GetNoToolbarAnchorRect(BrowserWindowInterface* browser);
+
 // Returns true if the given anchor can be used as a highlight.
 bool IsHighlightable(views::BubbleAnchor anchor);
 

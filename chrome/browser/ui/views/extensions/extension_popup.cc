@@ -11,6 +11,7 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_view_host.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/extensions/security_dialog_tracker.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
@@ -19,6 +20,7 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/border.h"
@@ -49,6 +51,16 @@ constexpr gfx::Size ExtensionPopup::kMaxSize;
 // The most recently constructed popup; used for testing purposes.
 ExtensionPopup* g_last_popup_for_testing = nullptr;
 
+namespace {
+
+// Returns true if `anchor` is a view that isn't drawn, e.g. a toolbar button
+// while fullscreen hides the toolbar on platforms without immersive mode.
+bool IsAnchorViewHidden(views::BubbleAnchor anchor) {
+  views::View* view = anchor.GetIfView();
+  return view && !view->IsDrawn();
+}
+
+}  // namespace
 
 // static
 ExtensionPopup* ExtensionPopup::last_popup_for_testing() {
@@ -192,11 +204,26 @@ gfx::Size ExtensionPopup::GetMaxBounds() {
   }
 #endif
 
+  gfx::Size available_space;
+  if (GetAnchor().IsNull()) {
+    // Without an anchor view, the popup hangs from `GetAnchorRect()`, the top
+    // trailing corner of the contents area. `arrow()` is already mirrored in
+    // RTL by `SetArrowWithoutResizing()`.
+    const gfx::Rect anchor_rect = GetAnchorRect();
+    available_space = GetAvailableSpaceToPlaceBubble(
+        arrow(), anchor_rect,
+        display::Screen::Get()
+            ->GetDisplayNearestPoint(anchor_rect.CenterPoint())
+            .work_area());
+  } else {
+    available_space =
+        BubbleDialogDelegate::GetMaxAvailableScreenSpaceToPlaceBubble(
+            GetAnchor(), arrow(), adjust_if_offscreen(),
+            views::BubbleFrameView::PreferredArrowAdjustment::kMirror);
+  }
+
   gfx::Size max_size = kMaxSize;
-  max_size.SetToMin(
-      BubbleDialogDelegate::GetMaxAvailableScreenSpaceToPlaceBubble(
-          GetAnchor(), arrow(), adjust_if_offscreen(),
-          views::BubbleFrameView::PreferredArrowAdjustment::kMirror));
+  max_size.SetToMin(available_space);
   max_size.SetToMax(kMinSize);
 
   return max_size;
@@ -259,10 +286,11 @@ ExtensionPopup::ExtensionPopup(
     views::BubbleBorder::Arrow arrow,
     PopupShowAction show_action,
     ShowPopupCallback callback)
-    : BubbleDialogDelegateView(anchor,
-                               arrow,
-                               views::BubbleBorder::STANDARD_SHADOW,
-                               /*autosize=*/true),
+    : BubbleDialogDelegateView(
+          IsAnchorViewHidden(anchor) ? views::BubbleAnchor() : anchor,
+          IsAnchorViewHidden(anchor) ? views::BubbleBorder::TOP_RIGHT : arrow,
+          views::BubbleBorder::STANDARD_SHADOW,
+          /*autosize=*/true),
       browser_(browser),
       host_(std::move(host)),
       show_action_(show_action),
@@ -274,6 +302,14 @@ ExtensionPopup::ExtensionPopup(
 
   set_margins(gfx::Insets());
   SetLayoutManager(std::make_unique<views::FillLayout>());
+
+  // A hidden anchor has no meaningful screen bounds; anchor to the top
+  // trailing corner of the contents area instead.
+  if (IsAnchorViewHidden(anchor)) {
+    SetAnchorWidget(
+        BrowserView::GetBrowserViewForBrowser(browser_)->GetWidget());
+    SetAnchorRect(bubble_anchor_util::GetNoToolbarAnchorRect(browser_));
+  }
 
   // Set the default value before initializing |extension_view_| to use
   // the correct value while calculating max bounds.
