@@ -125,9 +125,9 @@ void PaintMaskLayer(const FillLayer& layer,
   // should have no effect.
   if (const auto* mask_source = ToMaskSourceIfSVGMask(*style_image)) {
     const float zoom = uses_zoomed_coordinates ? style.EffectiveZoom() : 1;
-    gfx::RectF reference_box = SVGResources::ReferenceBoxForEffects(
+    gfx::RectF reference_box = svg_resources::ReferenceBoxForEffects(
         object, GeometryBox::kFillBox,
-        SVGResources::ForeignObjectQuirk::kDisabled);
+        svg_resources::ForeignObjectQuirk::kDisabled);
     reference_box.Scale(zoom);
 
     saver.Save();
@@ -185,8 +185,8 @@ void PaintMaskLayer(const FillLayer& layer,
       break;
   }
   if (clip_box) {
-    gfx::RectF clip_rect = SVGResources::ReferenceBoxForEffects(
-        object, *clip_box, SVGResources::ForeignObjectQuirk::kDisabled);
+    gfx::RectF clip_rect = svg_resources::ReferenceBoxForEffects(
+        object, *clip_box, svg_resources::ForeignObjectQuirk::kDisabled);
     clip_rect.Scale(style.EffectiveZoom());
 
     saver.SaveIfNeeded();
@@ -321,9 +321,9 @@ bool SVGMaskPainter::MaskIsValid(const StyleMaskSourceImage& mask_source,
 gfx::RectF SVGMaskPainter::ResourceBoundsForSVGChild(
     const LayoutObject& object) {
   const ComputedStyle& style = object.Style();
-  const gfx::RectF reference_box = SVGResources::ReferenceBoxForEffects(
+  const gfx::RectF reference_box = svg_resources::ReferenceBoxForEffects(
       object, GeometryBox::kFillBox,
-      SVGResources::ForeignObjectQuirk::kDisabled);
+      svg_resources::ForeignObjectQuirk::kDisabled);
   const float reference_box_zoom =
       object.IsSVGForeignObject() ? style.EffectiveZoom() : 1;
   gfx::RectF bounds;

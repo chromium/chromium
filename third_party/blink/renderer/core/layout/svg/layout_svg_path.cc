@@ -76,7 +76,7 @@ void LayoutSVGPath::StyleDidChange(
   NOT_DESTROYED();
   LayoutSVGShape::StyleDidChange(diff, old_style, new_style,
                                  style_change_context);
-  SVGResources::UpdateMarkers(*this, old_style);
+  svg_resources::UpdateMarkers(*this, old_style);
   if (old_style) {
     if (PathGeometryChanged(*old_style, new_style)) {
       SetNeedsShapeUpdate();
@@ -100,7 +100,7 @@ void LayoutSVGPath::StyleDidChange(
 
 void LayoutSVGPath::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearMarkers(*this, style);
+  svg_resources::ClearMarkers(*this, style);
   LayoutSVGShape::WillBeDestroyed(style);
 }
 
@@ -136,7 +136,7 @@ void LayoutSVGPath::UpdateMarkerPositions() {
   if (!style.HasMarkers()) {
     return;
   }
-  SVGElementResourceClient* client = SVGResources::GetClient(*this);
+  auto* client = SVGElementResourceClient::From(*this);
   if (!client) {
     return;
   }
@@ -153,7 +153,7 @@ void LayoutSVGPath::UpdateMarkerBounds() {
   if (marker_positions_.empty()) {
     return;
   }
-  SVGElementResourceClient* client = SVGResources::GetClient(*this);
+  auto* client = SVGElementResourceClient::From(*this);
   CHECK(client);
 
   const ComputedStyle& style = Style();

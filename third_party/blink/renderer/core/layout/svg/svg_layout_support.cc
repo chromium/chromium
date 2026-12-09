@@ -91,10 +91,10 @@ gfx::RectF ApplyFiltersToRect(const LayoutObject& object,
     return float_rect;
   }
   const gfx::RectF filter_reference_box =
-      SVGResources::ReferenceBoxForEffects(object);
+      svg_resources::ReferenceBoxForEffects(object);
   float_rect.UnionEvenIfEmpty(filter_reference_box);
   // Reference filters are mapped through the filters built for this element.
-  const SVGElementResourceClient* client = SVGResources::GetClient(object);
+  const auto* client = SVGElementResourceClient::From(object);
   DCHECK(client);
   return object.Style().Filter().MapRect(float_rect,
                                          &client->ReferenceFilters());
@@ -255,7 +255,7 @@ bool IsOverflowHidden(const ComputedStyle& style) {
 void AdjustWithClipPathAndMask(const LayoutObject& layout_object,
                                const gfx::RectF& object_bounding_box,
                                gfx::RectF& visual_rect) {
-  SVGResourceClient* client = SVGResources::GetClient(layout_object);
+  SVGResourceClient* client = SVGElementResourceClient::From(layout_object);
   if (!client)
     return;
   const ComputedStyle& style = layout_object.Style();

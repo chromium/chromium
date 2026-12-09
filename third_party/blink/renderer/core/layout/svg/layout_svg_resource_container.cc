@@ -247,7 +247,7 @@ bool LayoutSVGResourceContainer::FindCycleInResources(
   if (!layout_object.IsSVG() || layout_object.IsText())
     return false;
   // Without an associated client, we will not reference any resources.
-  if (SVGResourceClient* client = SVGResources::GetClient(layout_object)) {
+  if (auto* client = SVGElementResourceClient::From(layout_object)) {
     // Fetch all the referenced resources.
     HeapVector<Member<SVGResource>> resources = CollectResources(layout_object);
     // This performs a depth-first search for a back-edge in all the

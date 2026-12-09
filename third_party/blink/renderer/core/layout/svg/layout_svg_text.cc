@@ -56,7 +56,7 @@ void LayoutSVGText::StyleDidChange(
   NOT_DESTROYED();
   LayoutSVGBlock::StyleDidChange(diff, old_style, new_style,
                                  style_change_context);
-  SVGResources::UpdatePaints(*this, old_style, new_style);
+  svg_resources::UpdatePaints(*this, old_style, new_style);
 
   if (old_style) {
     if (transform_uses_reference_box_ && !needs_transform_update_) {
@@ -71,7 +71,7 @@ void LayoutSVGText::StyleDidChange(
 
 void LayoutSVGText::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearPaints(*this, style);
+  svg_resources::ClearPaints(*this, style);
   LayoutSVGBlock::WillBeDestroyed(style);
 }
 

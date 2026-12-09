@@ -195,8 +195,8 @@ void LayoutSVGInline::Paint(const PaintInfo& paint_info) const {
 
 void LayoutSVGInline::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearEffects(*this, style);
-  SVGResources::ClearPaints(*this, style);
+  svg_resources::ClearEffects(*this, style);
+  svg_resources::ClearPaints(*this, style);
   LayoutInline::WillBeDestroyed(style);
 }
 
@@ -222,8 +222,8 @@ void LayoutSVGInline::StyleDidChange(
     }
   }
 
-  SVGResources::UpdateEffects(*this, diff, old_style);
-  SVGResources::UpdatePaints(*this, old_style, new_style);
+  svg_resources::UpdateEffects(*this, diff, old_style);
+  svg_resources::UpdatePaints(*this, old_style, new_style);
 
   if (!Parent())
     return;

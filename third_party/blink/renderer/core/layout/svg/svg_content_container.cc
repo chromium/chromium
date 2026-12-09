@@ -58,7 +58,7 @@ gfx::RectF ComputeVisualOverflowRect(
 
 bool LayoutMarkerResourcesIfNeeded(LayoutObject& layout_object,
                                    const SVGLayoutInfo& layout_info) {
-  SVGElementResourceClient* client = SVGResources::GetClient(layout_object);
+  auto* client = SVGElementResourceClient::From(layout_object);
   if (!client)
     return false;
   bool has_viewport_dependence = false;

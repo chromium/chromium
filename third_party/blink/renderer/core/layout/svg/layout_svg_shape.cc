@@ -102,7 +102,7 @@ void LayoutSVGShape::StyleDidChange(
   TransformHelper::UpdateOffsetPath(*GetElement(), old_style);
   transform_uses_reference_box_ =
       TransformHelper::DependsOnReferenceBox(new_style);
-  SVGResources::UpdatePaints(*this, old_style, new_style);
+  svg_resources::UpdatePaints(*this, old_style, new_style);
 
   if (old_style) {
     // Most of the stroke attributes (caps, joins, miters, width, etc.) will
@@ -148,7 +148,7 @@ void LayoutSVGShape::StyleDidChange(
 
 void LayoutSVGShape::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearPaints(*this, style);
+  svg_resources::ClearPaints(*this, style);
   LayoutSVGModelObject::WillBeDestroyed(style);
 }
 
@@ -324,7 +324,7 @@ static bool HasPaintServer(const LayoutObject& object, const SVGPaint& paint) {
   if (paint.HasColor())
     return true;
   if (paint.HasUrl()) {
-    SVGResourceClient* client = SVGResources::GetClient(object);
+    SVGResourceClient* client = SVGElementResourceClient::From(object);
     if (GetSVGResourceAsType<LayoutSVGResourcePaintServer>(*client,
                                                            paint.Resource()))
       return true;

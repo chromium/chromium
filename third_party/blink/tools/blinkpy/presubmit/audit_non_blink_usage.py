@@ -901,6 +901,7 @@ _CONFIG = [
             'style_change_reason::.+',
             'svg_layout_support::.+',
             'svg_path_parser::.+',
+            'svg_resources::.+',
             'touch_action_util::.+',
             'trace_event::.+',
             'uchar::.+',

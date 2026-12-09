@@ -2713,7 +2713,7 @@ static bool NeedsFilter(const LayoutObject& object,
       return true;
     }
   } else if (object.IsSVGChild() && !object.IsText() &&
-             SVGResources::GetClient(object)) {
+             SVGElementResourceClient::From(object)) {
     if (object.Style().HasFilter()) {
       // Filters don't apply to elements that are descendants of a <clipPath>.
       if (!full_context.has_svg_hidden_container_ancestor ||
@@ -2748,7 +2748,7 @@ static void UpdateFilterEffect(
     return;
   }
   if (object.IsSVGChild() && !object.IsText()) {
-    SVGElementResourceClient* client = SVGResources::GetClient(object);
+    auto* client = SVGElementResourceClient::From(object);
     if (!client)
       return;
     if (!object.Style().HasFilter()) {

@@ -252,7 +252,7 @@ void LayoutSVGRoot::PaintReplaced(const PaintInfo& paint_info,
 
 void LayoutSVGRoot::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearEffects(*this, style);
+  svg_resources::ClearEffects(*this, style);
   LayoutReplaced::WillBeDestroyed(style);
 }
 
@@ -308,7 +308,7 @@ void LayoutSVGRoot::StyleDidChange(
   if (old_style && StyleChangeAffectsIntrinsicSize(*old_style))
     IntrinsicSizingInfoChanged();
 
-  SVGResources::UpdateEffects(*this, diff, old_style);
+  svg_resources::UpdateEffects(*this, diff, old_style);
 
   if (!Parent())
     return;

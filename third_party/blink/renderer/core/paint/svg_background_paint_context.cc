@@ -17,8 +17,8 @@ SVGBackgroundPaintContext::SVGBackgroundPaintContext(
 
 gfx::RectF SVGBackgroundPaintContext::ReferenceBox(
     GeometryBox geometry_box) const {
-  const gfx::RectF reference_box = SVGResources::ReferenceBoxForEffects(
-      object_, geometry_box, SVGResources::ForeignObjectQuirk::kDisabled);
+  const gfx::RectF reference_box = svg_resources::ReferenceBoxForEffects(
+      object_, geometry_box, svg_resources::ForeignObjectQuirk::kDisabled);
   return gfx::ScaleRect(reference_box, Style().EffectiveZoom());
 }
 

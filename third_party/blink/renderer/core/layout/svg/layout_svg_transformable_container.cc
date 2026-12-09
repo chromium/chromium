@@ -129,7 +129,7 @@ void LayoutSVGTransformableContainer::StyleDidChange(
 
   // To support context-fill and context-stroke
   if (IsA<SVGUseElement>(element)) {
-    SVGResources::UpdatePaints(*this, old_style, new_style);
+    svg_resources::UpdatePaints(*this, old_style, new_style);
   }
 
   TransformHelper::UpdateOffsetPath(element, old_style);
@@ -140,7 +140,7 @@ void LayoutSVGTransformableContainer::StyleDidChange(
 void LayoutSVGTransformableContainer::WillBeDestroyed(
     const ComputedStyle* style) {
   if (IsA<SVGUseElement>(GetElement())) {
-    SVGResources::ClearPaints(*this, style);
+    svg_resources::ClearPaints(*this, style);
   }
   LayoutSVGContainer::WillBeDestroyed(style);
 }

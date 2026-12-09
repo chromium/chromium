@@ -105,7 +105,7 @@ gfx::RectF LayoutSVGModelObject::LocalBoundingBoxRectForAccessibility(
 
 void LayoutSVGModelObject::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearEffects(*this, style);
+  svg_resources::ClearEffects(*this, style);
   LayoutObject::WillBeDestroyed(style);
 }
 
@@ -190,7 +190,7 @@ void LayoutSVGModelObject::StyleDidChange(
 
   SetHasTransformRelatedProperty(new_style.HasTransformRelatedPropertyForSVG());
 
-  SVGResources::UpdateEffects(*this, diff, old_style);
+  svg_resources::UpdateEffects(*this, diff, old_style);
 
   if (!Parent())
     return;

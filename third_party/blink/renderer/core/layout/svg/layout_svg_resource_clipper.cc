@@ -322,8 +322,9 @@ bool LayoutSVGResourceClipper::FindCycleFromSelf() const {
     // The resource can be null if the reference is external but external
     // references are not allowed.
     if (SVGResource* resource = reference_clip->Resource()) {
-      if (resource->FindCycle(*SVGResources::GetClient(*this)))
+      if (resource->FindCycle(*SVGElementResourceClient::From(*this))) {
         return true;
+      }
     }
   }
   return LayoutSVGResourceContainer::FindCycleFromSelf();

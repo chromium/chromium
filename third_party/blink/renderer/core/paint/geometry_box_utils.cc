@@ -15,7 +15,7 @@ PhysicalBoxStrut ReferenceBoxBorderBoxOutsets(
     const LayoutBoxModelObject& object) {
   // It is complex to map from an SVG border box to a reference box (for
   // example, `GeometryBox::kViewBox` is independent of the border box) so we
-  // use `SVGResources::ReferenceBoxForEffects` for SVG reference boxes.
+  // use `svg_resources::ReferenceBoxForEffects` for SVG reference boxes.
   CHECK(!object.IsSVGChild());
 
   switch (geometry_box) {

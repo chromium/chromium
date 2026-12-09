@@ -46,7 +46,7 @@ SVGElement* LayoutSVGBlock::GetElement() const {
 
 void LayoutSVGBlock::WillBeDestroyed(const ComputedStyle* style) {
   NOT_DESTROYED();
-  SVGResources::ClearEffects(*this, style);
+  svg_resources::ClearEffects(*this, style);
   LayoutBlockFlow::WillBeDestroyed(style);
 }
 
@@ -148,7 +148,7 @@ void LayoutSVGBlock::StyleDidChange(
     SetNeedsPaintPropertyUpdate();
   }
 
-  SVGResources::UpdateEffects(*this, diff, old_style);
+  svg_resources::UpdateEffects(*this, diff, old_style);
 
   if (!Parent())
     return;

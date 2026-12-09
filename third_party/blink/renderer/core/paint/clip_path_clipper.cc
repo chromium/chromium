@@ -53,7 +53,7 @@ const CompositorAnimations::FailureReasons kDeferredDecisionReasons =
 
 SVGResourceClient* GetResourceClient(const LayoutObject& object) {
   if (object.IsSVGChild())
-    return SVGResources::GetClient(object);
+    return SVGElementResourceClient::From(object);
   CHECK(object.IsBoxModelObject());
   return To<LayoutBoxModelObject>(object).Layer()->ResourceInfo();
 }
@@ -79,7 +79,7 @@ LayoutSVGResourceClipper* ResolveElementReference(
 PhysicalRect BorderBoxRect(const LayoutBoxModelObject& object) {
   // It is complex to map from an SVG border box to a reference box (for
   // example, `GeometryBox::kViewBox` is independent of the border box) so we
-  // use `SVGResources::ReferenceBoxForEffects` for SVG reference boxes.
+  // use `svg_resources::ReferenceBoxForEffects` for SVG reference boxes.
   CHECK(!object.IsSVGChild());
 
   if (auto* box = DynamicTo<LayoutBox>(object)) {
@@ -383,8 +383,8 @@ gfx::RectF ClipPathClipper::CalcLocalReferenceBox(
     if (clip_path_operation == ClipPathOperation::kReference) {
       geometry_box = GeometryBox::kFillBox;
     }
-    gfx::RectF unzoomed_reference_box = SVGResources::ReferenceBoxForEffects(
-        object, geometry_box, SVGResources::ForeignObjectQuirk::kDisabled);
+    gfx::RectF unzoomed_reference_box = svg_resources::ReferenceBoxForEffects(
+        object, geometry_box, svg_resources::ForeignObjectQuirk::kDisabled);
     if (ClipPathClipper::UsesZoomedReferenceBox(object)) {
       return gfx::ScaleRect(unzoomed_reference_box,
                             object.Style().EffectiveZoom());

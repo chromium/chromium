@@ -249,7 +249,7 @@ static bool WriteSVGPaint(StringBuilder& ts,
   const ComputedStyle& style = object.Style();
   if (const StyleSVGResource* resource = paint.Resource()) {
     const SVGResource* paint_resource = resource->Resource();
-    SVGResourceClient* client = SVGResources::GetClient(object);
+    SVGResourceClient* client = SVGElementResourceClient::From(object);
     if (GetSVGResourceAsType<LayoutSVGResourcePaintServer>(*client,
                                                            paint_resource)) {
       ts << " [" << paint_name << "={" << s;
@@ -641,7 +641,7 @@ void WriteResources(StringBuilder& ts,
   const gfx::RectF reference_box = object.ObjectBoundingBox();
   const ComputedStyle& style = object.Style();
   TreeScope& tree_scope = object.GetDocument();
-  SVGResourceClient* client = SVGResources::GetClient(object);
+  SVGResourceClient* client = SVGElementResourceClient::From(object);
   if (!client)
     return;
   if (const ClipPathOperation* clip_path = style.ClipPath()) {
