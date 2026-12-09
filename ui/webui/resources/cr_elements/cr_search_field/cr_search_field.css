@@ -79,7 +79,7 @@
   right: auto;
 }
 
-:host-context([settings-refresh-2026]) {
+:host-context([webui-refresh-2027]) {
   --cr-search-field-clear-icon-fill: var(--cr-secondary-text-color);
   --cr-search-field-clear-icon-margin-end: 6px;
   --cr-search-field-input-border-bottom: none;

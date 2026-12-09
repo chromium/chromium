@@ -39,7 +39,7 @@ suite('cr-search-field', function() {
 
   teardown(function() {
     searches = null;
-    document.documentElement.removeAttribute('settings-refresh-2026');
+    document.documentElement.removeAttribute('webui-refresh-2027');
   });
 
   // Test that no initial 'search-changed' event is fired during
@@ -130,8 +130,8 @@ suite('cr-search-field', function() {
     assertEquals(0, searches!.length);
   });
 
-  test('settings refresh 2026 styles applied', async () => {
-    document.documentElement.setAttribute('settings-refresh-2026', '');
+  test('webui refresh 2027 styles applied', async () => {
+    document.documentElement.setAttribute('webui-refresh-2027', '');
     const searchInput = field.$.searchInput;
     const underline = searchInput.$.underline;
     assertFalse(isVisible(underline));
