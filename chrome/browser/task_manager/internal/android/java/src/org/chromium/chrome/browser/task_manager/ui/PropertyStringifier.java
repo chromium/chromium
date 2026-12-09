@@ -26,9 +26,7 @@ class PropertyStringifier {
         if (usageBytes == -1) {
             return naString(context);
         }
-        long usageMb = usageBytes / (1024L * 1024L);
-        String number = NumberFormat.getInstance(Locale.getDefault()).format(usageMb);
-        return context.getString(R.string.task_manager_mem_cell_mb_text, number);
+        return BytesFormatting.formatBytes(usageBytes);
     }
 
     static String getMemoryUsageText(Context context, GpuMemoryUsage memoryUsage) {

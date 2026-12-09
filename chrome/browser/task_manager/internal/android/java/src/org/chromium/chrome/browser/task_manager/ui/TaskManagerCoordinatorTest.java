@@ -58,6 +58,8 @@ import org.chromium.chrome.browser.task_manager.ui.TaskManagerProperties.RowType
 import org.chromium.chrome.browser.task_manager.ui.TaskManagerProperties.SortDescriptor;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.chips.ChipView;
+import org.chromium.ui.base.BytesFormatting;
+import org.chromium.ui.base.BytesFormattingJni;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuCheckItemProperties;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -73,6 +75,7 @@ import java.util.List;
 @EnableFeatures(ChromeFeatureList.TASK_MANAGER_TOOLBAR)
 public class TaskManagerCoordinatorTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Mock private BytesFormatting.Natives mBytesFormattingJni;
     @Mock private TaskManagerMediator mMediator;
 
     Activity mActivity;
@@ -89,6 +92,8 @@ public class TaskManagerCoordinatorTest {
 
     @Before
     public void setUp() {
+        BytesFormattingJni.setInstanceForTesting(mBytesFormattingJni);
+
         mActivity = Robolectric.buildActivity(Activity.class).setup().visible().get();
         mActivity.setTheme(R.style.Theme_Chromium_Activity);
 
@@ -120,6 +125,8 @@ public class TaskManagerCoordinatorTest {
 
     @Test
     public void testTaskProperties() {
+        doReturn("100 MB").when(mBytesFormattingJni).formatBytes(100L * 1024L * 1024L);
+
         PropertyModel task =
                 new PropertyModel.Builder(mTaskModelKeys)
                         .with(TASK_ID, 1)

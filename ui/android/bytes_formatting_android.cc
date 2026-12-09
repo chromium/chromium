@@ -15,6 +15,10 @@
 
 namespace ui {
 
+static std::u16string JNI_BytesFormatting_FormatBytes(int64_t bytes) {
+  return FormatBytes(base::ByteSize(base::checked_cast<uint64_t>(bytes)));
+}
+
 static std::u16string JNI_BytesFormatting_FormatSpeed(int64_t speed) {
   return FormatSpeed(base::ByteSize(base::checked_cast<uint64_t>(speed)));
 }
