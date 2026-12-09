@@ -63,6 +63,7 @@ import org.chromium.content.webid.IdentityRequestDialogDismissReason;
 import org.chromium.content.webid.IdentityRequestDialogLinkType;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ContentFeatures;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -427,6 +428,24 @@ public class AccountSelectionCoordinatorTest {
         verify(mWindowAndroid, never()).addActivityStateObserver(any());
         assertTrue(mCoordinator.getMediator().wasDismissed());
         verify(mMockDelegate).onDismissed(IdentityRequestDialogDismissReason.OTHER);
+    }
+
+    /**
+     * Tests that the pop-up's Custom Tab loads the identity provider's URL as a normal link, not as
+     * a load that another app asked for. Regression test for crbug.com/586376751.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE)
+    @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
+    public void testPopupCctLoadsUrlAsLink() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+
+        Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+        // This is how `CustomTabActivityNavigationController` picks the first load's transition.
+        assertEquals(
+                PageTransition.LINK,
+                IntentHandler.getTransitionTypeFromIntent(
+                        launchedIntent, PageTransition.LINK | PageTransition.FROM_API));
     }
 
     /** Shows the passive mode sheet for a new account and continues with it. */

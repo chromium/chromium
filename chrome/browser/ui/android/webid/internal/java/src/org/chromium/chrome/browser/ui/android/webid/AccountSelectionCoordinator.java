@@ -57,6 +57,7 @@ import org.chromium.content.webid.IdentityRequestDialogLinkType;
 import org.chromium.content_public.browser.ContentFeatureMap;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ContentFeatures;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.base.WindowAndroid.ActivityStateObserver;
 import org.chromium.ui.modelutil.LayoutViewBuilder;
@@ -440,6 +441,9 @@ public class AccountSelectionCoordinator
                         context, customTabIntent.intent);
         intent.setPackage(context.getPackageName());
         intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
+        // Keep `PageTransition.LINK`, the core type Custom Tabs use, but drop the `FROM_API` they
+        // add by default, assuming that another app chose the URL. Here, the identity provider did.
+        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.LINK);
         assert context instanceof Activity;
         // Set a new FedCM ID, and store it.
         int fedcmId = generatedFedCmId();
