@@ -11,7 +11,7 @@ export function getHtml(this: SettingsSiteSettingsListElement) {
 ${this.categoryList.map((item, index) => html`
   <cr-link-row class="hr two-line" id="${item.id}"
       .label="${this.i18n(item.label)}" data-index="${index}"
-      @click="${this.onLinkRowClick_}" .startIcon="${item.icon || ''}"
+      @click="${this.onLinkRowClick_}" .startIcon="${this.getIcon_(item)}"
       .subLabel="${item.subLabel || ''}"
       role-description="$i18n{subpageArrowRoleDescription}">
   </cr-link-row>

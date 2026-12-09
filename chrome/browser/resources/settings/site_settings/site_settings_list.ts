@@ -5,6 +5,7 @@
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 import '../icons.html.js';
+import '../privacy_icons.html.js';
 
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
@@ -29,7 +30,6 @@ export interface CategoryListItem {
   route: Route;
   id: ContentSettingsTypes;
   label: string;
-  icon?: string;
   subLabel?: string;
   enabledLabel?: string;
   disabledLabel?: string;
@@ -74,12 +74,14 @@ export class SettingsSiteSettingsListElement extends
   static override get properties() {
     return {
       categoryList: {type: Array},
+      sensorsIcon_: {type: String},
     };
   }
 
   accessor categoryList: CategoryListItem[] = [];
 
   private categoryMap_: Map<ContentSettingsTypes, CategoryListItem> = new Map();
+  private accessor sensorsIcon_: string = '';
   private browserProxy_: SiteSettingsBrowserProxy =
       SiteSettingsBrowserProxyImpl.getInstance();
 
@@ -239,19 +241,22 @@ export class SettingsSiteSettingsListElement extends
       return;
     }
 
-    const dataItem = this.categoryMap_.get(category);
-    if (!dataItem) {
-      return;
-    }
-
-    let icon = 'privacy:sensors';
+    let sensorIcon = '';
     if (setting === ContentSetting.ASK) {
-      icon = 'privacy:sensors-ask-custom';
+      sensorIcon = 'privacy:sensors-ask-custom';
     } else if (setting === ContentSetting.BLOCK) {
-      icon = 'privacy:sensors-off';
+      sensorIcon = 'privacy:sensors-off';
     }
-    dataItem.icon = icon;
-    this.requestUpdate();
+    this.sensorsIcon_ = sensorIcon;
+  }
+
+  // Static icons live in route.ts; Sensors overrides its icon dynamically
+  // based on the current default setting.
+  protected getIcon_(item: CategoryListItem): string {
+    if (item.id === ContentSettingsTypes.SENSORS && this.sensorsIcon_) {
+      return this.sensorsIcon_;
+    }
+    return item.route.getIcon();
   }
 
   /**

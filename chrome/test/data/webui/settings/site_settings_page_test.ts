@@ -6,7 +6,7 @@ import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import type {CrExpandButtonElement, SettingsSiteSettingsPageElement} from 'chrome://settings/lazy_load.js';
 import {ContentSetting, ContentSettingsTypes, CookieControlsMode, defaultSettingLabel, SafetyHubBrowserProxyImpl, SafetyHubEvent, SettingsState, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {CrLinkRowElement, Route, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
-import {loadTimeData, PrefsBrowserProxy, PrefService, Router, routes} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -121,6 +121,7 @@ suite('SiteSettingsPage', function() {
 
   test('CookiesLinkRowSublabel', async function() {
     const cookiesLinkRow = getCookiesLinkRow();
+    assertEquals(routes.COOKIES.getIcon(), cookiesLinkRow.startIcon);
 
     await PrefService.getInstance().setPrefValue(
         'profile.cookie_controls_mode', CookieControlsMode.BLOCK_THIRD_PARTY);
@@ -152,6 +153,9 @@ suite('SiteSettingsPage', function() {
         basicPermissionsList.shadowRoot!.querySelector<CrLinkRowElement>(
             '#notifications')!;
     assertTrue(!!notificationsLinkRow);
+    assertEquals(
+        routes.SITE_SETTINGS_NOTIFICATIONS.getIcon(),
+        notificationsLinkRow.startIcon);
 
     await PrefService.getInstance().setPrefValue(
         'generated.notification', SettingsState.CPSS);
@@ -196,6 +200,8 @@ suite('SiteSettingsPage', function() {
         page.$.advancedContentList.shadowRoot.querySelector<CrLinkRowElement>(
             '#site-data');
     assertTrue(!!siteDataLinkRow);
+    assertEquals(
+        routes.SITE_SETTINGS_SITE_DATA.getIcon(), siteDataLinkRow.startIcon);
 
     await PrefService.getInstance().setPrefValue(
         'generated.cookie_default_content_setting', ContentSetting.BLOCK);
@@ -379,6 +385,11 @@ suite('SiteSettingsList', function() {
   let browserProxy: TestSiteSettingsBrowserProxy;
 
   setup(function() {
+    loadTimeData.overrideValues({
+      showAiPage: false,
+      showComposeControl: false,
+    });
+    resetRouterForTesting();
     browserProxy = new TestSiteSettingsBrowserProxy();
     SiteSettingsBrowserProxyImpl.setInstance(browserProxy);
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -389,7 +400,6 @@ suite('SiteSettingsList', function() {
       route: routes.SITE_SETTINGS_SENSORS,
       id: ContentSettingsTypes.SENSORS,
       label: 'siteSettingsSensors',
-      icon: 'privacy:sensors',
       enabledLabel: 'siteSettingsSensorsAllowed',
       disabledLabel: 'siteSettingsSensorsBlocked',
       askLabel: 'siteSettingsSensorsAsk',
@@ -403,15 +413,6 @@ suite('SiteSettingsList', function() {
     const sensorsRow =
         listElement.shadowRoot.querySelector<CrLinkRowElement>('#sensors');
     assertTrue(!!sensorsRow);
-
-    const allowPrefs = createSiteSettingsPrefs(
-        [createContentSettingTypeToValuePair(
-            ContentSettingsTypes.SENSORS, createDefaultContentSetting({
-              setting: ContentSetting.ALLOW,
-            }))],
-        [], []);
-    browserProxy.setPrefs(allowPrefs);
-    await microtasksFinished();
     assertEquals('privacy:sensors', sensorsRow.startIcon);
 
     const askPrefs = createSiteSettingsPrefs(
@@ -433,5 +434,37 @@ suite('SiteSettingsList', function() {
     browserProxy.setPrefs(blockPrefs);
     await microtasksFinished();
     assertEquals('privacy:sensors-off', sensorsRow.startIcon);
+
+    const allowPrefs = createSiteSettingsPrefs(
+        [createContentSettingTypeToValuePair(
+            ContentSettingsTypes.SENSORS, createDefaultContentSetting({
+              setting: ContentSetting.ALLOW,
+            }))],
+        [], []);
+    browserProxy.setPrefs(allowPrefs);
+    await microtasksFinished();
+    assertEquals('privacy:sensors', sensorsRow.startIcon);
+  });
+
+  test('OfferWritingHelpRowIcon', async function() {
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showComposeControl: true,
+    });
+    resetRouterForTesting();
+
+    const listElement = document.createElement('settings-site-settings-list');
+    listElement.categoryList = [{
+      route: routes.OFFER_WRITING_HELP,
+      id: ContentSettingsTypes.OFFER_WRITING_HELP,
+      label: 'siteSettingsOfferWritingHelp',
+    }];
+    document.body.appendChild(listElement);
+    await microtasksFinished();
+
+    const row = listElement.shadowRoot.querySelector<CrLinkRowElement>(
+        '#offer-writing-help');
+    assertTrue(!!row);
+    assertEquals('settings20:pen-spark', row.startIcon);
   });
 });
