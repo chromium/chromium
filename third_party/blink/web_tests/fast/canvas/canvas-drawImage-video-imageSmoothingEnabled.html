@@ -26,22 +26,26 @@ function compareTwoCanvases(ctx1, ctx2, width, height)
     assert_false(dataMatched);
 }
 
-async_test(function(t) {
+promise_test(async function() {
     var video = document.createElement("video");
-    video.oncanplaythrough = t.step_func_done(function() {
-        video.pause();
-        var width = 100;
-        var height = 100;
-        var ctx1 = createNewCanvas(width, height);
-        var ctx2 = createNewCanvas(width, height);
-        ctx1.imageSmoothingEnabled = false;
-        ctx2.imageSmoothingEnabled = true;
-        ctx2.imageSmoothingQuality = 'high';
-        ctx1.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, width, height);
-        ctx2.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, width, height);
-        compareTwoCanvases(ctx1, ctx2, width, height);
+    video.muted = true;
+    var frameReady = new Promise(function(resolve) {
+        video.requestVideoFrameCallback(resolve);
     });
     video.preload = "auto";
     video.src = "../../compositing/resources/video.ogv";
+    await video.play();
+    await frameReady;
+    video.pause();
+    var width = 100;
+    var height = 100;
+    var ctx1 = createNewCanvas(width, height);
+    var ctx2 = createNewCanvas(width, height);
+    ctx1.imageSmoothingEnabled = false;
+    ctx2.imageSmoothingEnabled = true;
+    ctx2.imageSmoothingQuality = 'high';
+    ctx1.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, width, height);
+    ctx2.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, width, height);
+    compareTwoCanvases(ctx1, ctx2, width, height);
 }, 'drawImage from a video should look differently with imageSmoothing enabled');
 </script>
