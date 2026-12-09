@@ -1890,8 +1890,11 @@ GlicEnabling::ComputeExperimentalTriggeringState() const {
   bool is_managed = IsBrowserManaged(profile_) || IsDeviceManaged() ||
                     IsEnterpriseAccount(profile_);
 
-  // Apply policy if managed, unless it's a dogfood client.
-  if (is_managed && !IsLikelyDogfoodClient()) {
+  // Apply policy if managed, unless it's a dogfood client or exempt from
+  // policy control.
+  if (is_managed && !IsLikelyDogfoodClient() &&
+      !base::FeatureList::IsEnabled(
+          features::kExperimentalTriggeringPolicyControlExemption)) {
     // Check policy
     auto* pref_service = profile_->GetPrefs();
     auto policy_state = static_cast<glic::prefs::GlicSparkPolicyState>(

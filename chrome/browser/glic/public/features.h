@@ -75,6 +75,9 @@ const base::flat_set<int32_t>& GetGlicTieredRolloutV2EligibleTiers();
 // Exempts the user from ActorPolicyChecker.
 BASE_DECLARE_FEATURE(kGlicActorPolicyControlExemption);
 
+// Exempts managed profiles from the experimental triggering policy check.
+BASE_DECLARE_FEATURE(kExperimentalTriggeringPolicyControlExemption);
+
 // When enabled, Glic and Autobrowse (web actuation) entitlement is determined
 // by the synced subscription benefits priority pref
 // (`subscription_eligibility::prefs::kSubscriptionBenefits`) instead of the AI

@@ -100,6 +100,9 @@ const base::flat_set<int32_t>& GetGlicTieredRolloutV2EligibleTiers() {
 BASE_FEATURE(kGlicActorPolicyControlExemption,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kExperimentalTriggeringPolicyControlExemption,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 namespace {
 
 base::flat_set<std::string> ParseBenefitList(const std::string& benefit_list) {

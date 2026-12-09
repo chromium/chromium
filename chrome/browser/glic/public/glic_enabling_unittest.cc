@@ -2711,6 +2711,30 @@ TEST_F(GlicEnablingProfileReadyStateTestBase,
 }
 
 TEST_F(GlicEnablingProfileReadyStateTestBase,
+       GetExperimentalTriggeringState_Managed_PolicyControlExemption) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      {features::kGlicExperimentalTriggering,
+       features::kExperimentalTriggeringPolicyControlExemption},
+      {});
+
+  policy::ScopedManagementServiceOverrideForTesting
+      scoped_management_service_override(
+          policy::ManagementServiceFactory::GetForProfile(profile()),
+          policy::EnterpriseManagementAuthority::CLOUD);
+
+  auto& enabling = glic::GlicKeyedService::Get(profile())->enabling();
+  enabling.SetCompletedFre(prefs::FreStatus::kCompleted);
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicUserEnabledActuationOnWeb,
+                                    true);
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicExperimentalTriggeringEnabled,
+                                    true);
+
+  EXPECT_EQ(enabling.GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady);
+}
+
+TEST_F(GlicEnablingProfileReadyStateTestBase,
        GetExperimentalTriggeringState_Managed_PolicyEnabled) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(features::kGlicExperimentalTriggering);
