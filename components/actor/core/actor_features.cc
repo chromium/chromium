@@ -293,6 +293,12 @@ BASE_FEATURE(kActorPageToolTimeout, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<base::TimeDelta> kActorPageToolTimeoutParam{
     &kActorPageToolTimeout, "actor-page-tool-timeout", base::Seconds(30)};
 
+BASE_FEATURE(kActorNavigateToolTimeout, base::FEATURE_ENABLED_BY_DEFAULT);
+
+const base::FeatureParam<base::TimeDelta> kActorNavigateToolTimeoutParam{
+    &kActorNavigateToolTimeout, "actor-navigate-tool-timeout",
+    base::Seconds(30)};
+
 BASE_FEATURE(kActorClickDelay, base::FEATURE_ENABLED_BY_DEFAULT);
 
 const base::FeatureParam<base::TimeDelta> kActorClickDelayParam{

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/memory/weak_ptr.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -37,6 +38,7 @@ class NavigateTool : public Tool, content::WebContentsObserver {
   // actor::Tool
   void Validate(DeprecatedToolCallback callback) override;
   void Invoke(DeprecatedToolCallback callback) override;
+  void NotifyPaused() override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   std::unique_ptr<ObservationDelayController> GetObservationDelayer(
@@ -50,6 +52,8 @@ class NavigateTool : public Tool, content::WebContentsObserver {
 
  private:
   void NavigationHandleCallback(content::NavigationHandle& handle);
+  void OnTimeout();
+  void FinishInvoke(mojom::ActionResultPtr result);
 
   GURL url_;
 
@@ -62,6 +66,9 @@ class NavigateTool : public Tool, content::WebContentsObserver {
   std::optional<int64_t> pending_navigation_handle_id_;
 
   ActorSurfaceHandle actor_surface_handle_;
+
+  // Timer to bound how long Invoke waits for DidFinishNavigation.
+  base::OneShotTimer timeout_timer_;
 
   base::WeakPtrFactory<NavigateTool> weak_ptr_factory_{this};
 };

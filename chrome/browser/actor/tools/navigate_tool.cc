@@ -55,6 +55,11 @@ void NavigateTool::Invoke(DeprecatedToolCallback callback) {
   CHECK(web_contents());
   invoke_callback_ = std::move(callback);
 
+  if (base::FeatureList::IsEnabled(kActorNavigateToolTimeout)) {
+    timeout_timer_.Start(FROM_HERE, kActorNavigateToolTimeoutParam.Get(), this,
+                         &NavigateTool::OnTimeout);
+  }
+
   if (base::FeatureList::IsEnabled(kGlicNavigateUsingLoadURL)) {
     content::NavigationController::LoadURLParams params(url_);
 
@@ -70,9 +75,7 @@ void NavigateTool::Invoke(DeprecatedToolCallback callback) {
     if (handle) {
       NavigationHandleCallback(*handle);
     } else {
-      PostResponseTask(
-          std::move(invoke_callback_),
-          MakeResult(mojom::ActionResultCode::kNavigateFailedToStart));
+      FinishInvoke(MakeResult(mojom::ActionResultCode::kNavigateFailedToStart));
     }
     return;
   }
@@ -98,6 +101,10 @@ void NavigateTool::Invoke(DeprecatedToolCallback callback) {
   web_contents()->OpenURL(
       params, base::BindOnce(&NavigateTool::NavigationHandleCallback,
                              weak_ptr_factory_.GetWeakPtr()));
+}
+
+void NavigateTool::NotifyPaused() {
+  timeout_timer_.Stop();
 }
 
 std::string NavigateTool::DebugString() const {
@@ -132,10 +139,7 @@ void NavigateTool::DidFinishNavigation(NavigationHandle* navigation_handle) {
             ? MakeOkResult()
             : MakeResult(mojom::ActionResultCode::kNavigateCommittedErrorPage);
 
-    if (invoke_callback_) {
-      PostResponseTask(std::move(invoke_callback_), std::move(result));
-      return;
-    }
+    FinishInvoke(std::move(result));
   }
 }
 
@@ -144,6 +148,30 @@ void NavigateTool::NavigationHandleCallback(NavigationHandle& handle) {
       url_, task_id(), "NavigateTool::NavigationHandleCallback",
       JournalDetailsBuilder().Add("id", handle.GetNavigationId()).Build());
   pending_navigation_handle_id_ = handle.GetNavigationId();
+}
+
+void NavigateTool::OnTimeout() {
+  JournalDetailsBuilder details;
+  if (pending_navigation_handle_id_) {
+    details.Add("id", *pending_navigation_handle_id_);
+  }
+  journal().Log(url_, task_id(), "NavigateTool::OnTimeout",
+                std::move(details).Build());
+
+  // Finish with kToolTimeout first so the DidFinishNavigation that Stop()
+  // triggers synchronously is a no-op in FinishInvoke().
+  FinishInvoke(MakeResult(mojom::ActionResultCode::kToolTimeout));
+  if (web_contents()) {
+    web_contents()->Stop();
+  }
+}
+
+void NavigateTool::FinishInvoke(mojom::ActionResultPtr result) {
+  if (!invoke_callback_) {
+    return;
+  }
+  timeout_timer_.Stop();
+  PostResponseTask(std::move(invoke_callback_), std::move(result));
 }
 
 }  // namespace actor

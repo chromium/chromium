@@ -255,6 +255,9 @@ extern const base::FeatureParam<base::TimeDelta> kActorBundleInterActionDelay;
 BASE_DECLARE_FEATURE(kActorPageToolTimeout);
 extern const base::FeatureParam<base::TimeDelta> kActorPageToolTimeoutParam;
 
+BASE_DECLARE_FEATURE(kActorNavigateToolTimeout);
+extern const base::FeatureParam<base::TimeDelta> kActorNavigateToolTimeoutParam;
+
 BASE_DECLARE_FEATURE(kActorClickDelay);
 extern const base::FeatureParam<base::TimeDelta> kActorClickDelayParam;
 
