@@ -244,11 +244,30 @@ class LayaModel::Impl {
           base::span(attention_mask).subspan(b * sig_seq_len, to_copy), 1);
     }
 
-    ASSIGN_OR_RETURN(
-        std::vector<float> raw_logits,
-        RunSignatureLocked(sig, batch_size, input_ids, attention_mask,
-                           adapter.marker_pos(), adapter.marker_mask(),
-                           adapter.question_type()));
+    // TODO(crbug.com/594795816): Run larger batches when models support them;
+    // exported Laya graphs fix the batch size at 1 (e.g. constant reshapes).
+    static constexpr size_t kMaxBatchSize = 1;
+    const size_t max_options = sig.max_options;
+    std::vector<float> raw_logits;
+    raw_logits.reserve(base::CheckMul(batch_size, max_options).ValueOrDie());
+    for (size_t start = 0; start < batch_size; start += kMaxBatchSize) {
+      const size_t count = std::min(kMaxBatchSize, batch_size - start);
+      ASSIGN_OR_RETURN(
+          std::vector<float> batch_logits,
+          RunSignatureLocked(
+              sig, count,
+              base::span(input_ids).subspan(start * sig_seq_len,
+                                            count * sig_seq_len),
+              base::span(attention_mask)
+                  .subspan(start * sig_seq_len, count * sig_seq_len),
+              adapter.marker_pos().subspan(start * max_options,
+                                           count * max_options),
+              adapter.marker_mask().subspan(start * max_options,
+                                            count * max_options),
+              adapter.question_type().subspan(start, count)));
+      raw_logits.insert(raw_logits.end(), batch_logits.begin(),
+                        batch_logits.end());
+    }
 
     std::vector<std::vector<float>> results;
     results.reserve(batch_size);

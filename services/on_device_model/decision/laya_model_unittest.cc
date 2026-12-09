@@ -91,8 +91,10 @@ std::vector<uint8_t> PackFloats(base::span<const float> values) {
 // Builds a minimal valid multi-signature TFLite FlatBuffer with:
 // - `"tokenizer"` and `"temperature"` metadata buffers.
 // - Signatures `"seq_32"`, `"seq_64"`, `"seq_128"` where each subgraph outputs
-//   `logits = CAST(marker_mask, FLOAT32) * [scale, 0, 0, 0]` with `scale` = 1,
-//   2, 3 respectively so tests can observe which signature was selected.
+//   `logits = CAST(RESHAPE(marker_mask, [1, 4]), FLOAT32) * [scale, 0, 0, 0]`
+//   with `scale` = 1, 2, 3 respectively so tests can observe which signature
+//   was selected. The constant RESHAPE fixes the batch size at 1, like exported
+//   Laya graphs.
 std::vector<uint8_t> BuildMultiSigTestTflite(
     base::span<const float> temperatures) {
   flatbuffers::FlatBufferBuilder fbb(65536);
@@ -107,16 +109,20 @@ std::vector<uint8_t> BuildMultiSigTestTflite(
     return static_cast<uint32_t>(buffers.size() - 1);
   };
 
-  // Operator codes: 0 = CAST, 1 = MUL.
+  // Operator codes: 0 = CAST, 1 = MUL, 2 = RESHAPE.
   std::vector<flatbuffers::Offset<::tflite::OperatorCode>> op_codes = {
       ::tflite::CreateOperatorCode(fbb, ::tflite::BuiltinOperator_CAST, 0, 1,
                                    ::tflite::BuiltinOperator_CAST),
       ::tflite::CreateOperatorCode(fbb, ::tflite::BuiltinOperator_MUL, 0, 1,
                                    ::tflite::BuiltinOperator_MUL),
+      ::tflite::CreateOperatorCode(fbb, ::tflite::BuiltinOperator_RESHAPE, 0, 1,
+                                   ::tflite::BuiltinOperator_RESHAPE),
   };
 
   constexpr std::array<int32_t, 3> kSeqLengths = {32, 64, 128};
   constexpr int32_t kMaxOpts = 4;
+  constexpr std::array<int32_t, 2> kReshapeDims = {1, kMaxOpts};
+  const uint32_t reshape_buf = add_raw_buffer(base::as_byte_span(kReshapeDims));
 
   std::vector<flatbuffers::Offset<::tflite::SubGraph>> subgraphs;
   std::vector<flatbuffers::Offset<::tflite::SignatureDef>> signatures;
@@ -133,6 +139,7 @@ std::vector<uint8_t> BuildMultiSigTestTflite(
     std::vector<int32_t> shape_seq = {1, seq_len};
     std::vector<int32_t> shape_opts = {1, kMaxOpts};
     std::vector<int32_t> shape_question_type = {1};
+    std::vector<int32_t> shape_reshape_dims = {2};
     std::vector<int32_t> sig_seq = {-1, seq_len};
     std::vector<int32_t> sig_opts = {-1, kMaxOpts};
     std::vector<int32_t> sig_question_type = {-1};
@@ -165,17 +172,29 @@ std::vector<uint8_t> BuildMultiSigTestTflite(
         ::tflite::CreateTensorDirect(fbb, &shape_opts,
                                      ::tflite::TensorType_FLOAT32, weight_buf,
                                      "weights"),
+        ::tflite::CreateTensorDirect(fbb, &shape_reshape_dims,
+                                     ::tflite::TensorType_INT32, reshape_buf,
+                                     "reshape_dims"),
+        ::tflite::CreateTensorDirect(
+            fbb, &shape_opts, ::tflite::TensorType_INT32, 0, "mask_reshaped"),
     };
 
-    // Cast marker_mask (3) to float (5), then multiply by weights (6) ->
-    // (7..10) to populate `logits` and the auxiliary outputs
-    // (`out_1`..`out_3`).
-    std::vector<int32_t> cast_in = {3};
+    // Reshape marker_mask (3) to a constant [1, kMaxOpts] (7, 8), cast it to
+    // float (5), then multiply by weights (6) -> (9..12) to populate `logits`
+    // and the auxiliary outputs (`out_1`..`out_3`).
+    std::vector<int32_t> reshape_in = {3, 7};
+    std::vector<int32_t> reshape_out = {8};
+    std::vector<int32_t> reshape_dims(kReshapeDims.begin(), kReshapeDims.end());
+    std::vector<int32_t> cast_in = {8};
     std::vector<int32_t> cast_out = {5};
     auto cast_opts = ::tflite::CreateCastOptions(
         fbb, ::tflite::TensorType_INT32, ::tflite::TensorType_FLOAT32);
 
     std::vector<flatbuffers::Offset<::tflite::Operator>> ops = {
+        ::tflite::CreateOperatorDirect(
+            fbb, 2, &reshape_in, &reshape_out,
+            ::tflite::BuiltinOptions_ReshapeOptions,
+            ::tflite::CreateReshapeOptionsDirect(fbb, &reshape_dims).Union()),
         ::tflite::CreateOperatorDirect(fbb, 0, &cast_in, &cast_out,
                                        ::tflite::BuiltinOptions_CastOptions,
                                        cast_opts.Union()),
