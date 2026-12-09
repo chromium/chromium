@@ -186,18 +186,6 @@ Node* GetFrameOwnerNode(const Node* child) {
   return child->GetDocument().GetFrame()->OwnerLayoutObject()->GetNode();
 }
 
-void PopulateAncestorContexts(
-    Node& node,
-    HeapHashSet<Member<DisplayLockContext>>& contexts) {
-  for (Node& ancestor : AncestorTraversal(&node, true)) {
-    auto* ancestor_element = DynamicTo<Element>(ancestor);
-    if (!ancestor_element)
-      continue;
-    if (auto* context = ancestor_element->GetDisplayLockContext())
-      contexts.insert(context);
-  }
-}
-
 template <typename Lambda>
 Element* LockedAncestorPreventingUpdate(const Node& node,
                                         Lambda update_is_prevented) {
@@ -757,33 +745,33 @@ bool DisplayLockUtilities::
 }
 
 void DisplayLockUtilities::ElementLostFocus(Element* element) {
-  if (element &&
-      element->GetDocument().GetDisplayLockDocumentState().DisplayLockCount() ==
-          0) {
+  if (!element) {
     return;
   }
-  for (Node& ancestor : AncestorTraversal(element, true)) {
-    if (auto* ancestor_element = DynamicTo<Element>(ancestor)) {
-      auto* context = ancestor_element->GetDisplayLockContext();
-      if (context) {
-        context->NotifySubtreeLostFocus();
-      }
-    }
-  }
+  element->GetDocument()
+      .GetDisplayLockDocumentState()
+      .UpdateFocusInclusiveAncestorLocks();
 }
 void DisplayLockUtilities::ElementGainedFocus(Element* element) {
-  if (element &&
-      element->GetDocument().GetDisplayLockDocumentState().DisplayLockCount() ==
-          0) {
+  if (!element) {
     return;
   }
+  element->GetDocument()
+      .GetDisplayLockDocumentState()
+      .UpdateFocusInclusiveAncestorLocks();
+}
 
-  for (Node& ancestor : AncestorTraversal(element, true)) {
-    if (auto* ancestor_element = DynamicTo<Element>(ancestor)) {
-      auto* context = ancestor_element->GetDisplayLockContext();
-      if (context) {
-        context->NotifySubtreeGainedFocus();
-      }
+// static
+void DisplayLockUtilities::CollectInclusiveAncestorDisplayLocks(
+    const Node& node,
+    HeapHashSet<Member<DisplayLockContext>>& out_contexts) {
+  for (Node& ancestor : AncestorTraversal(&node, true)) {
+    auto* ancestor_element = DynamicTo<Element>(ancestor);
+    if (!ancestor_element) {
+      continue;
+    }
+    if (auto* context = ancestor_element->GetDisplayLockContext()) {
+      out_contexts.insert(context);
     }
   }
 }
@@ -820,11 +808,11 @@ void DisplayLockUtilities::SelectionChanged(
       new_nodes.erase(it);
       continue;
     }
-    PopulateAncestorContexts(node, lost_selection_contexts);
+    CollectInclusiveAncestorDisplayLocks(node, lost_selection_contexts);
   }
 
   for (Node* node : new_nodes) {
-    PopulateAncestorContexts(*node, gained_selection_contexts);
+    CollectInclusiveAncestorDisplayLocks(*node, gained_selection_contexts);
   }
 
   for (DisplayLockContext* context : lost_selection_contexts) {

@@ -216,6 +216,7 @@ class CORE_EXPORT DisplayLockContext final
 
   void NotifySubtreeLostFocus();
   void NotifySubtreeGainedFocus();
+  bool SubtreeHasFocus() const;
 
   void NotifySubtreeLostSelection();
   void NotifySubtreeGainedSelection();
@@ -271,6 +272,7 @@ class CORE_EXPORT DisplayLockContext final
   void ClearHasTopLayerElement();
 
   void ScheduleTopLayerCheck();
+  void ScheduleSubtreeChecks();
 
   // State control for view transition element render affecting state.
   void ResetDescendantIsViewTransitionElement();

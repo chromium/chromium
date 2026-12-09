@@ -5166,6 +5166,7 @@ void StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded() {
     // unlocks an off-screen content-visibility:auto ancestor).
     display_lock_state.UpdateTopLayerElementAncestorLocks();
   }
+  display_lock_state.UpdateFocusInclusiveAncestorLocks();
   if (display_lock_state.LockedDisplayLockCount() == 0) {
     return;
   }

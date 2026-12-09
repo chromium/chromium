@@ -38,6 +38,7 @@ class CORE_EXPORT DisplayLockDocumentState final
   void AddDisplayLockContext(DisplayLockContext*);
   void RemoveDisplayLockContext(DisplayLockContext*);
   int DisplayLockCount() const;
+  int FocusedDisplayLockCount() const;
 
   // Bookkeeping: the count of all locked display locks.
   void AddLockedDisplayLock();
@@ -66,15 +67,20 @@ class CORE_EXPORT DisplayLockDocumentState final
   bool ActivatableDisplayLocksForced(bool is_auto) const;
 
   // Notifications for elements entering/exiting top layer, or updating
-  // top-layer ancestor locks after flat-tree moves.
+  // ancestor locks after node moves.
   void ElementAddedToTopLayer(Element*);
   void ElementRemovedFromTopLayer(Element*);
   void UpdateTopLayerElementAncestorLocks();
+  void UpdateFocusInclusiveAncestorLocks();
 
-  // Returns true if flat-tree traversal for top-layer display-lock updates
-  // must be deferred because slot assignment recalc is already in progress or
+  // Returns true if node moves need to update display-lock ancestor state
+  // (for top-layer elements or focus).
+  bool NeedsNodeMoveUpdate() const;
+
+  // Returns true if flat-tree traversal for display-lock updates must be
+  // deferred because slot assignment recalc is already in progress or
   // forbidden while dirty.
-  bool ShouldDeferTopLayerCheck() const;
+  bool ShouldDeferFlatTreeTraversal() const;
 
   // Suppresses re-entrant ElementRemovedFromTopLayer() handling while
   // detaching top-layer layout trees (which clears ::backdrop pseudos before
@@ -230,6 +236,17 @@ class CORE_EXPORT DisplayLockDocumentState final
   void IssueForcedRenderWarning(Element*);
 
  private:
+  friend class DisplayLockContext;
+
+  // Bookkeeping for display lock contexts whose `SubtreeHasFocus()` is true.
+  // Restricted to `DisplayLockContext` so membership stays in lockstep with
+  // `RenderAffectingState::kSubtreeHasFocus`.
+  void AddFocusedDisplayLockContext(DisplayLockContext*);
+  void RemoveFocusedDisplayLockContext(DisplayLockContext*);
+#if DCHECK_IS_ON()
+  void VerifyFocusedDisplayLockContexts() const;
+#endif
+
   IntersectionObserver& EnsureIntersectionObserver();
 
   void ProcessDisplayLockActivationObservation(
@@ -251,6 +268,11 @@ class CORE_EXPORT DisplayLockDocumentState final
 
   Member<IntersectionObserver> intersection_observer_ = nullptr;
   HeapHashSet<WeakMember<DisplayLockContext>> display_lock_contexts_;
+  // Subset of `display_lock_contexts_` containing every live context in this
+  // document whose `SubtreeHasFocus()` is true (regardless of lock state). Both
+  // sets hold `WeakMember` so garbage-collected contexts are removed atomically
+  // from both.
+  HeapHashSet<WeakMember<DisplayLockContext>> focused_display_lock_contexts_;
 
   // Contains all of the currently forced node infos, each of which represents
   // the node that caused the scope to be created.

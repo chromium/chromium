@@ -4123,15 +4123,12 @@ void Node::FlatTreeParentChanged() {
   // Queue this node for
   // StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded so moved layout
   // trees under locked ancestors are detached once slot assignments are clean.
-  // Also queue when top-layer elements exist: moving a node via moveBefore() or
-  // slot reassignment preserves open popovers/dialogs in the top layer without
-  // calling ElementAddedToTopLayer() or ElementRemovedFromTopLayer(), so
-  // display-lock top-layer ancestor flags must be recomputed even if the
-  // destination skips style recalc (e.g. moving out of a lock into an unstyled
-  // subtree) or the node was previously detached.
+  // Also queue when display locks track state preserved across moveBefore() or
+  // slot reassignment (top-layer elements or a focused element), even if the
+  // destination skips style recalc or the node had no style.
   if ((!skip_marking_style_dirty && had_style_or_layout) ||
-      (IsElementNode() && !GetDocument().TopLayerElements().empty() &&
-       GetDocument().GetDisplayLockDocumentState().DisplayLockCount() > 0)) {
+      (IsElementNode() &&
+       GetDocument().GetDisplayLockDocumentState().NeedsNodeMoveUpdate())) {
     GetDocument().GetStyleEngine().AddFlatTreeMovedNode(*this);
     GetDocument().ScheduleLayoutTreeUpdateIfNeeded();
   }
@@ -4164,12 +4161,12 @@ void Node::RemovedFromFlatTree() {
     DetachLayoutTree();
   }
   GetDocument().GetStyleEngine().FlatTreePositionChanged(*this);
-  // Removing a node from the flat tree (e.g. unslotting an open popover) does
-  // not remove it from the top layer, so ElementRemovedFromTopLayer() is not
-  // called. Queue a flat-tree move check so ancestor display locks update their
-  // top-layer state once slot assignments are clean.
-  if (IsElementNode() && !GetDocument().TopLayerElements().empty() &&
-      GetDocument().GetDisplayLockDocumentState().DisplayLockCount() > 0) {
+  // Removing a node from the flat tree (e.g. unslotting a top-layer or focused
+  // element) preserves those states without firing their normal removal
+  // notifications. Queue a node-move check so ancestor display locks update
+  // once slot assignments are clean.
+  if (IsElementNode() &&
+      GetDocument().GetDisplayLockDocumentState().NeedsNodeMoveUpdate()) {
     engine.AddFlatTreeMovedNode(*this);
     GetDocument().ScheduleLayoutTreeUpdateIfNeeded();
   }

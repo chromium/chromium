@@ -320,37 +320,46 @@ void DisplayLockContext::Lock() {
   // Schedule ContentVisibilityAutoStateChange event if needed.
   ScheduleStateChangeEventIfNeeded();
 
-  if (!element_->GetLayoutObject()) {
-    return;
+  if (element_->GetLayoutObject()) {
+    if (CanDirtyStyle()) {
+      // TODO(vmpstr): Note when an 'auto' context gets locked, we should clear
+      // the ancestor scroll anchors. This is a workaround for a behavior that
+      // happens when the user quickly scrolls (e.g. scrollbar scrolls) into an
+      // area that only has locked content. We can get into a loop that will
+      // keep unlocking an element, which may shrink it to be out of the
+      // viewport, and thus relocking it again. It is is also possible that we
+      // selected the scroller itself or one of the locked elements as the
+      // anchor, so we don't actually shift the scroll and the loop continues
+      // indefinitely. The user can easily get out of the loop by scrolling
+      // since that triggers a new scroll anchor selection. The work-around for
+      // us is also to pick a new scroll anchor for the scroller that has a
+      // newly-locked context. The reason it works is that it causes us to pick
+      // an anchor while the element is still unlocked, so when it gets relocked
+      // we shift the scroll to whatever visible content we had. The TODO here
+      // is to figure out if there is a better way to solve this. In either
+      // case, we have to select a new scroll anchor to get out of this
+      // behavior.
+      element_->NotifyPriorityScrollAnchorStatusChanged();
+    }
+
+    // If this element is a scroller, then stash its current scroll offset, so
+    // that we can restore it when needed.
+    // Note that this only applies if the element itself is a scroller. Any
+    // subtree scrollers' scroll offsets are not affected.
+    StashScrollOffsetIfAvailable();
+
+    MarkNeedsRepaintAndPaintArtifactCompositorUpdate();
   }
 
-  if (CanDirtyStyle()) {
-    // TODO(vmpstr): Note when an 'auto' context gets locked, we should clear
-    // the ancestor scroll anchors. This is a workaround for a behavior that
-    // happens when the user quickly scrolls (e.g. scrollbar scrolls) into an
-    // area that only has locked content. We can get into a loop that will
-    // keep unlocking an element, which may shrink it to be out of the viewport,
-    // and thus relocking it again. It is is also possible that we selected the
-    // scroller itself or one of the locked elements as the anchor, so we don't
-    // actually shift the scroll and the loop continues indefinitely. The user
-    // can easily get out of the loop by scrolling since that triggers a new
-    // scroll anchor selection. The work-around for us is also to pick a new
-    // scroll anchor for the scroller that has a newly-locked context. The
-    // reason it works is that it causes us to pick an anchor while the element
-    // is still unlocked, so when it gets relocked we shift the scroll to
-    // whatever visible content we had. The TODO here is to figure out if there
-    // is a better way to solve this. In either case, we have to select a new
-    // scroll anchor to get out of this behavior.
-    element_->NotifyPriorityScrollAnchorStatusChanged();
+  // If a ScopedForcedUpdate is active (e.g. it started when no locks were
+  // locked and returned early before forcing this lock), force this lock now so
+  // the in-progress style/layout update still reaches its target.
+  DisplayLockDocumentState& document_state =
+      document_->GetDisplayLockDocumentState();
+  if (document_state.HasForcedScopes() &&
+      !document_state.ShouldDeferFlatTreeTraversal()) {
+    document_state.ForceLockIfNeeded(element_.Get());
   }
-
-  // If this element is a scroller, then stash its current scroll offset, so
-  // that we can restore it when needed.
-  // Note that this only applies if the element itself is a scroller. Any
-  // subtree scrollers' scroll offsets are not affected.
-  StashScrollOffsetIfAvailable();
-
-  MarkNeedsRepaintAndPaintArtifactCompositorUpdate();
 }
 
 // Did* function for the lifecycle phases. These functions, along with
@@ -1018,10 +1027,9 @@ void DisplayLockContext::WillStartLifecycleUpdate(const LocalFrameView& view) {
   }
 
   if (has_pending_subtree_checks_) {
+    has_pending_subtree_checks_ = false;
     DetermineIfSubtreeHasFocus();
     DetermineIfSubtreeHasSelection();
-
-    has_pending_subtree_checks_ = false;
     update_registration = true;
   }
 
@@ -1071,9 +1079,10 @@ void DisplayLockContext::NotifyWillDisconnect() {
 
 void DisplayLockContext::ElementDisconnected() {
   // We remove the style when disconnecting an element, so we should also unlock
-  // the context.
+  // the context and clear focus tracking (which does not run for moveBefore()).
   DCHECK(!element_->GetComputedStyle());
   SetRequestedState(EContentVisibility::kVisible);
+  NotifySubtreeLostFocus();
 
   if (auto* document_rules =
           DocumentSpeculationRules::FromIfExists(*document_)) {
@@ -1093,9 +1102,7 @@ void DisplayLockContext::ElementConnected() {
   // slot reassignment forbidden scope. However, walking the subtree may need
   // this reassignment. This is fine, since the state check can be deferred
   // until the beginning of the next frame.
-  has_pending_subtree_checks_ = true;
-  UpdateLifecycleNotificationRegistration();
-  ScheduleAnimation();
+  ScheduleSubtreeChecks();
 }
 
 void DisplayLockContext::DetachLayoutTree() {
@@ -1109,6 +1116,12 @@ void DisplayLockContext::DetachLayoutTree() {
 
 void DisplayLockContext::ScheduleTopLayerCheck() {
   has_pending_top_layer_check_ = true;
+  UpdateLifecycleNotificationRegistration();
+  ScheduleAnimation();
+}
+
+void DisplayLockContext::ScheduleSubtreeChecks() {
+  has_pending_subtree_checks_ = true;
   UpdateLifecycleNotificationRegistration();
   ScheduleAnimation();
 }
@@ -1215,6 +1228,11 @@ void DisplayLockContext::NotifySubtreeGainedFocus() {
   SetRenderAffectingState(RenderAffectingState::kSubtreeHasFocus, true);
 }
 
+bool DisplayLockContext::SubtreeHasFocus() const {
+  return render_affecting_state_[static_cast<int>(
+      RenderAffectingState::kSubtreeHasFocus)];
+}
+
 void DisplayLockContext::DetermineIfSubtreeHasFocus() {
   if (!ConnectedToView()) {
     SetRenderAffectingState(RenderAffectingState::kSubtreeHasFocus, false);
@@ -1239,7 +1257,7 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
   if (!ConnectedToView())
     return;
 
-  if (document_->GetDisplayLockDocumentState().ShouldDeferTopLayerCheck()) {
+  if (document_->GetDisplayLockDocumentState().ShouldDeferFlatTreeTraversal()) {
     ScheduleTopLayerCheck();
     return;
   }
@@ -1323,7 +1341,7 @@ void DisplayLockContext::DetachDescendantTopLayerElements() {
     return;
   }
 
-  if (document_->GetDisplayLockDocumentState().ShouldDeferTopLayerCheck()) {
+  if (document_->GetDisplayLockDocumentState().ShouldDeferFlatTreeTraversal()) {
     ScheduleTopLayerCheck();
     return;
   }
@@ -1419,7 +1437,20 @@ void DisplayLockContext::SetRenderAffectingState(RenderAffectingState state,
     SetKeepUnlockedUntilLifecycleCount(1);
   }
 
-  render_affecting_state_[static_cast<int>(state)] = new_flag;
+  bool& current = render_affecting_state_[static_cast<int>(state)];
+  const bool changed = current != new_flag;
+  current = new_flag;
+  if (state == RenderAffectingState::kSubtreeHasFocus && changed) {
+    CHECK(document_);
+    CHECK_EQ(document_.Get(), &element_->GetDocument());
+    if (new_flag) {
+      document_->GetDisplayLockDocumentState().AddFocusedDisplayLockContext(
+          this);
+    } else {
+      document_->GetDisplayLockDocumentState().RemoveFocusedDisplayLockContext(
+          this);
+    }
+  }
   NotifyRenderAffectingStateChanged();
 }
 

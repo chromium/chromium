@@ -9,6 +9,7 @@
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
@@ -43,23 +44,80 @@ void DisplayLockDocumentState::Trace(Visitor* visitor) const {
   visitor->Trace(document_);
   visitor->Trace(intersection_observer_);
   visitor->Trace(display_lock_contexts_);
+  visitor->Trace(focused_display_lock_contexts_);
   visitor->Trace(forced_node_infos_);
   visitor->Trace(forced_range_infos_);
 }
 
 void DisplayLockDocumentState::AddDisplayLockContext(
     DisplayLockContext* context) {
-  display_lock_contexts_.insert(context);
+  CHECK(context);
+  auto result = display_lock_contexts_.insert(context);
+  CHECK(result.is_new_entry);
+  if (context->SubtreeHasFocus()) {
+    auto focused_result = focused_display_lock_contexts_.insert(context);
+    CHECK(focused_result.is_new_entry);
+  } else {
+    CHECK(!focused_display_lock_contexts_.Contains(context));
+  }
   context->SetShouldUnlockAutoForPrint(printing_);
 }
 
 void DisplayLockDocumentState::RemoveDisplayLockContext(
     DisplayLockContext* context) {
-  display_lock_contexts_.erase(context);
+  CHECK(context);
+  auto it = display_lock_contexts_.find(context);
+  CHECK(it != display_lock_contexts_.end());
+  display_lock_contexts_.erase(it);
+
+  auto focused_it = focused_display_lock_contexts_.find(context);
+  CHECK_EQ(focused_it != focused_display_lock_contexts_.end(),
+           context->SubtreeHasFocus());
+  if (focused_it != focused_display_lock_contexts_.end()) {
+    focused_display_lock_contexts_.erase(focused_it);
+  }
 }
+
+void DisplayLockDocumentState::AddFocusedDisplayLockContext(
+    DisplayLockContext* context) {
+  CHECK(context);
+  CHECK(context->SubtreeHasFocus());
+  CHECK(display_lock_contexts_.Contains(context));
+  auto result = focused_display_lock_contexts_.insert(context);
+  CHECK(result.is_new_entry);
+}
+
+void DisplayLockDocumentState::RemoveFocusedDisplayLockContext(
+    DisplayLockContext* context) {
+  CHECK(context);
+  CHECK(!context->SubtreeHasFocus());
+  CHECK(display_lock_contexts_.Contains(context));
+  auto it = focused_display_lock_contexts_.find(context);
+  CHECK(it != focused_display_lock_contexts_.end());
+  focused_display_lock_contexts_.erase(it);
+}
+
+#if DCHECK_IS_ON()
+void DisplayLockDocumentState::VerifyFocusedDisplayLockContexts() const {
+  wtf_size_t focused_count = 0;
+  for (DisplayLockContext* context : display_lock_contexts_) {
+    DCHECK(context);
+    DCHECK_EQ(focused_display_lock_contexts_.Contains(context),
+              context->SubtreeHasFocus());
+    if (context->SubtreeHasFocus()) {
+      ++focused_count;
+    }
+  }
+  DCHECK_EQ(focused_display_lock_contexts_.size(), focused_count);
+}
+#endif
 
 int DisplayLockDocumentState::DisplayLockCount() const {
   return display_lock_contexts_.size();
+}
+
+int DisplayLockDocumentState::FocusedDisplayLockCount() const {
+  return focused_display_lock_contexts_.size();
 }
 
 void DisplayLockDocumentState::AddLockedDisplayLock() {
@@ -202,14 +260,21 @@ bool DisplayLockDocumentState::ActivatableDisplayLocksForced(
                  : non_auto_display_locks_forced_ > 0;
 }
 
-bool DisplayLockDocumentState::ShouldDeferTopLayerCheck() const {
+bool DisplayLockDocumentState::ShouldDeferFlatTreeTraversal() const {
   return SlotAssignmentRecalcInProgressScope::IsActive() ||
          (SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
           document_->IsSlotAssignmentDirty());
 }
 
+bool DisplayLockDocumentState::NeedsNodeMoveUpdate() const {
+  return !display_lock_contexts_.empty() &&
+         (!document_->TopLayerElements().empty() ||
+          document_->FocusedElement() ||
+          !focused_display_lock_contexts_.empty());
+}
+
 void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
-  if (ShouldDeferTopLayerCheck()) {
+  if (ShouldDeferFlatTreeTraversal()) {
     for (auto context : display_lock_contexts_) {
       // If making every DisplayLockContext check whether its in the top layer
       // is too slow, then we could actually repeat
@@ -250,7 +315,7 @@ void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
   if (display_lock_contexts_.empty()) {
     return;
   }
-  if (ShouldDeferTopLayerCheck()) {
+  if (ShouldDeferFlatTreeTraversal()) {
     for (auto context : display_lock_contexts_) {
       // If making every DisplayLockContext check whether its in the top layer
       // is too slow, then we could actually repeat
@@ -328,6 +393,45 @@ bool DisplayLockDocumentState::MarkAncestorContextsHaveTopLayerElement(
     }
   }
   return had_locked_ancestor;
+}
+
+void DisplayLockDocumentState::UpdateFocusInclusiveAncestorLocks() {
+  if (display_lock_contexts_.empty()) {
+    CHECK(focused_display_lock_contexts_.empty());
+    return;
+  }
+  if (ShouldDeferFlatTreeTraversal()) {
+    for (DisplayLockContext* context : display_lock_contexts_) {
+      context->ScheduleSubtreeChecks();
+    }
+    return;
+  }
+
+  HeapHashSet<Member<DisplayLockContext>> focus_contexts;
+  if (Element* focused = document_->FocusedElement();
+      focused && focused->isConnected() && document_->View()) {
+    DisplayLockUtilities::CollectInclusiveAncestorDisplayLocks(*focused,
+                                                               focus_contexts);
+  }
+
+  for (DisplayLockContext* context : focus_contexts) {
+    context->NotifySubtreeGainedFocus();
+  }
+  if (!focused_display_lock_contexts_.empty()) {
+    HeapVector<Member<DisplayLockContext>> contexts(
+        focused_display_lock_contexts_);
+    for (DisplayLockContext* context : contexts) {
+      CHECK(display_lock_contexts_.Contains(context));
+      CHECK(context->SubtreeHasFocus());
+      if (!focus_contexts.Contains(context)) {
+        context->NotifySubtreeLostFocus();
+      }
+    }
+  }
+  CHECK_EQ(focused_display_lock_contexts_.size(), focus_contexts.size());
+#if DCHECK_IS_ON()
+  VerifyFocusedDisplayLockContexts();
+#endif
 }
 
 void DisplayLockDocumentState::NotifyViewTransitionPseudoTreeChanged() {

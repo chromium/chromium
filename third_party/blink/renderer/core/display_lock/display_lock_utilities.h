@@ -314,6 +314,12 @@ class CORE_EXPORT DisplayLockUtilities {
   static void ElementLostFocus(Element*);
   static void ElementGainedFocus(Element*);
 
+  // Inserts inclusive ancestor display-lock contexts of `node` into
+  // `out_contexts` without clearing existing elements.
+  static void CollectInclusiveAncestorDisplayLocks(
+      const Node& node,
+      HeapHashSet<Member<DisplayLockContext>>& out_contexts);
+
   // Returns true if the selection changed functions need to be called.
   static bool NeedsSelectionChangedUpdate(const Document& document);
   static void SelectionChanged(const EphemeralRangeInFlatTree& old_selection,
