@@ -13,7 +13,7 @@ Found 12 FAIL, 0 TIMEOUT, 0 NOTRUN.
 [FAIL] [required] gemm both negative options.alpha and 3rd float32 input tensor (options.c)
   assert_less_than_equal: assert_array_approx_equals_ulp: test gemm float32 actual -268946 should be close enough to expected -268974.5 by ULP distance: expected a number less than or equal to 10n but got 912n
 [FAIL] [required] gemm two float16 2D constant tensors options.c
-  assert_less_than_equal: assert_array_approx_equals_ulp: test gemm float16 actual 0.716796875 should be close enough to expected 1.6669921875 by ULP distance: expected a number less than or equal to 9 but got 1263
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gemm float16 actual 0.71728515625 should be close enough to expected 1.6669921875 by ULP distance: expected a number less than or equal to 9 but got 1262
 [FAIL] [required] gemm two float16 2D tensors options.c
   assert_less_than_equal: assert_array_approx_equals_ulp: test gemm float16 actual 1.0380859375 should be close enough to expected 0.469482421875 by ULP distance: expected a number less than or equal to 9 but got 1188
 [FAIL] [required] gemm two float16 2D tensors broadcast options.c [3, 1] => [3, 5]
