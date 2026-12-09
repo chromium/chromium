@@ -8,9 +8,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
-#include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
@@ -29,6 +29,7 @@ class Profile;
 
 namespace personal_context {
 struct FetchContextResult;
+struct MutateContextResult;
 class PersonalContextService;
 }  // namespace personal_context
 
@@ -98,10 +99,15 @@ class LaunchpadService : public KeyedService {
 
   // Updates the status of the task identified by `task_id` in `tasks_store_`,
   // notifies observers via `OnTasksChanged()` if the status changed, and
-  // invokes `callback` with whether the update succeeded (returning `false`
-  // when `task_id` is empty, not found, a fetch/generation is in flight, during
-  // an `OnTasksChanged()` notification, or after `Shutdown()`).
-  void UpdateTaskStatus(const std::string& task_id,
+  // persists the mutation to Context Memory Service via
+  // `PersonalContextService::MutateContext()`. Rolls back the local status and
+  // notifies observers again if the server mutation fails, then invokes
+  // `callback` with whether the update succeeded (returning `false` when
+  // `task_id` is empty, not found, a fetch/generation is in flight, during an
+  // `OnTasksChanged()` notification, or after `Shutdown()`, and dropping
+  // `callback` if `LaunchpadService` is shut down or destroyed while the
+  // mutation is in flight).
+  void UpdateTaskStatus(std::string_view task_id,
                         LaunchpadTask::Status status,
                         TasksStore::OperationCallback callback);
 
@@ -142,14 +148,12 @@ class LaunchpadService : public KeyedService {
   // its reply callback).
   void ResolvePendingFetchFromCache();
 
-  // Parses `result`, updates `last_fetch_time_`, replaces `tasks_store_`
-  // (re-applying `local_status_overrides_` when `apply_local_overrides` is
-  // true, or clearing them when false), and writes the server-reported
-  // generation timestamp to `out_last_generation_time` on success. Returns true
-  // if the tasks were updated.
+  // Parses `result`, updates `last_fetch_time_`, replaces `tasks_store_`, and
+  // writes the server-reported generation timestamp to
+  // `out_last_generation_time` on success. Returns true if the tasks were
+  // updated.
   bool UpdateTasksFromResult(
       const personal_context::FetchContextResult& result,
-      bool apply_local_overrides,
       std::optional<base::Time>* out_last_generation_time);
 
   // Completes `GenerateTasks()` after newly generated tasks are stored.
@@ -167,15 +171,31 @@ class LaunchpadService : public KeyedService {
   void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result,
                               std::optional<base::Time> last_generation_time);
 
-  // Handles completion of a local cache status mutation and refreshes
-  // observers when the status changed.
+  // Handles a local `tasks_store_` status update, notifies observers, and
+  // dispatches the CMS mutation.
   void OnTaskStatusUpdated(
-      const std::string& task_id,
+      std::string task_id,
       LaunchpadTask::Status status,
       TasksStore::OperationCallback callback,
       std::optional<LaunchpadTask::Status> previous_status);
+
+  // Persists a status update for `task_id` to CMS.
+  void SendTaskStatusMutation(std::string task_id,
+                              LaunchpadTask::Status status,
+                              LaunchpadTask::Status previous_status,
+                              TasksStore::OperationCallback callback);
+
+  // Handles the async response from `PersonalContextService::MutateContext()`,
+  // rolling back `tasks_store_` on failure.
+  void OnTaskStatusMutated(std::string task_id,
+                           LaunchpadTask::Status previous_status,
+                           TasksStore::OperationCallback callback,
+                           personal_context::MutateContextResult result);
+
+  // Filters expired tasks, notifies observers, and runs `on_notified` unless
+  // `LaunchpadService` was shut down or destroyed during notification.
   void OnTasksRetrievedAfterStatusUpdate(
-      TasksStore::OperationCallback callback,
+      base::OnceClosure on_notified,
       std::vector<LaunchpadTask> stored_tasks);
 
   // Notifies observers of updated `generation_metadata_` while
@@ -207,12 +227,6 @@ class LaunchpadService : public KeyedService {
       personal_context_service_;
 
   TasksStore tasks_store_;
-
-  // TODO(crbug.com/586299803): Remove `local_status_overrides_` once status
-  // mutations are persisted to CMS. Until then, re-applied across cooldown
-  // fetches so passive reads do not revert user-initiated status updates;
-  // cleared on manual `GenerateTasks()`.
-  base::flat_map<std::string, LaunchpadTask::Status> local_status_overrides_;
 
   // Tracks whether a generation request is in flight, the last server
   // generation timestamp, and whether the last attempt failed.
