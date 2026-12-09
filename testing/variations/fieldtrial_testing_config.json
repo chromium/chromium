@@ -20934,21 +20934,6 @@
             ]
         }
     ],
-    "UniversalOptOutExtensionSilent": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "UniversalOptOutExtensionSilent"
-                    ]
-                }
-            ]
-        }
-    ],
     "UniversalOptOutUpdateOnGeoLocationChanged": [
         {
             "platforms": [

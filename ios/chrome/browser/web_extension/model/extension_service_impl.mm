@@ -7,7 +7,6 @@
 #import <utility>
 
 #import "base/check.h"
-#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
@@ -16,7 +15,6 @@
 #import "base/task/sequenced_task_runner.h"
 #import "base/time/time.h"
 #import "components/prefs/pref_service.h"
-#import "components/universal_optout/features.h"
 #import "components/universal_optout/prefs.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/web/public/extension/extension_controller.h"
@@ -61,31 +59,16 @@ void ExtensionServiceImpl::Initialize(web::UniversalOptOutState state) {
     return;
   }
 
-  const bool is_silent =
-      universal_optout::features::IsUniversalOptOutExtensionSilentEnabled();
-
   pref_change_registrar_.Init(&pref_service_.get());
   pref_change_registrar_.Add(
       universal_optout::prefs::kUniversalOptOutEnabled,
       base::BindRepeating(&ExtensionServiceImpl::OnOptOutPrefChanged,
                           base::Unretained(this)));
 
-  const bool should_load_silent_extension =
-      is_silent &&
-      !universal_optout::features::kUniversalOptOutExtensionSilentControllerOnly
-           .Get();
-
-  const bool should_load_at_startup =
-      should_load_silent_extension ||
-      (!is_silent && state == web::UniversalOptOutState::kEnabled);
-
-  if (should_load_at_startup) {
+  if (state == web::UniversalOptOutState::kEnabled) {
     extension_load_started_at_startup_ = true;
     initialization_start_time_ = base::TimeTicks::Now();
-    web::BuiltInExtension extension_to_load =
-        is_silent ? web::BuiltInExtension::kGPCTest
-                  : web::BuiltInExtension::kGPC;
-    LoadExtension(extension_to_load);
+    LoadExtension(web::BuiltInExtension::kGPC);
   } else {
     is_ready_ = true;
   }
@@ -95,16 +78,12 @@ web::ExtensionController* ExtensionServiceImpl::GetExtensionController() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!get_extension_controller_called_) {
     get_extension_controller_called_ = true;
-    const bool is_silent =
-        universal_optout::features::IsUniversalOptOutExtensionSilentEnabled();
     if (extension_load_started_at_startup_ &&
         experimental_flags::IsWebExtensionLoadDelayDefault()) {
-      const web::BuiltInExtension extension =
-          is_silent ? web::BuiltInExtension::kGPCTest
-                    : web::BuiltInExtension::kGPC;
-      const bool is_loaded =
-          !delay_timer_.IsRunning() && extension_controller_ &&
-          extension_controller_->IsBuiltInExtensionLoaded(extension);
+      const bool is_loaded = !delay_timer_.IsRunning() &&
+                             extension_controller_ &&
+                             extension_controller_->IsBuiltInExtensionLoaded(
+                                 web::BuiltInExtension::kGPC);
       base::UmaHistogramBoolean("IOS.WebExtension.LoadedWhenControllerAttached",
                                 is_loaded);
       base::UmaHistogramTimes(
@@ -122,7 +101,7 @@ web::ExtensionController* ExtensionServiceImpl::GetExtensionController() {
           !delay_timer_.IsRunning() && extension_controller_ &&
           extension_controller_->IsBuiltInExtensionLoaded(
               web::BuiltInExtension::kGPC);
-      if (!is_silent && is_opt_out_enabled && !is_gpc_loaded) {
+      if (is_opt_out_enabled && !is_gpc_loaded) {
         SetHasGPCLoadError(true);
       }
     }
@@ -316,9 +295,6 @@ void ExtensionServiceImpl::NotifyReady() {
 
 void ExtensionServiceImpl::OnOptOutPrefChanged() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (universal_optout::features::IsUniversalOptOutExtensionSilentEnabled()) {
-    return;
-  }
   if (!extension_controller_) {
     return;
   }

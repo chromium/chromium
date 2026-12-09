@@ -7,9 +7,7 @@
 #import <utility>
 
 #import "base/check_deref.h"
-#import "base/feature_list.h"
 #import "components/prefs/pref_service.h"
-#import "components/universal_optout/features.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/universal_optout/model/eligibility_utils.h"
@@ -28,10 +26,7 @@ std::unique_ptr<KeyedService> BuildExtensionService(ProfileIOS& profile) {
     return extension_service;
   }
 
-  const bool is_silent =
-      universal_optout::features::IsUniversalOptOutExtensionSilentEnabled();
-
-  if (!is_silent && !universal_optout::IsGPCExtensionEnabled(&profile)) {
+  if (!universal_optout::IsGPCExtensionEnabled(&profile)) {
     return nullptr;
   }
 

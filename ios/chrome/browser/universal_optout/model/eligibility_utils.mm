@@ -89,9 +89,6 @@ bool IsGPCExtensionEnabled(ProfileIOS* profile) {
       !base::FeatureList::IsEnabled(features::kUniversalOptOutSettings)) {
     return false;
   }
-  if (features::IsUniversalOptOutExtensionSilentEnabled()) {
-    return false;
-  }
   return true;
 }
 

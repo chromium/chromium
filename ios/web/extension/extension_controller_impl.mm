@@ -19,15 +19,11 @@
 
 namespace {
 
-// Match pattern for the test GPC extension.
-NSString* const kGPCTestMatchPattern = @"https://browsingtest.appspot.com/*";
-
 // Returns the WebExtension instance for the given `extension`.
 API_AVAILABLE(ios(18.4))
 web::WebExtension* GetBuiltInWebExtension(web::BuiltInExtension extension) {
   switch (extension) {
     case web::BuiltInExtension::kGPC:
-    case web::BuiltInExtension::kGPCTest:
       return web::GPCWebExtension::GetInstance();
   }
 }
@@ -90,12 +86,9 @@ void ExtensionControllerImpl::OnBuiltInWebExtensionCreated(
     return;
   }
 
-  // For kGPCTest, scope the extension to `kGPCTestMatchPattern` so standard
-  // browsing is unaffected.
-  NSArray<NSString*>* restrict_to_url_patterns =
-      extension == BuiltInExtension::kGPCTest ? @[ kGPCTestMatchPattern ] : nil;
   // General case for built-in extensions is to work the same way in incognito.
-  bool success = LoadTrustedExtension(wk_extension, restrict_to_url_patterns,
+  bool success = LoadTrustedExtension(wk_extension,
+                                      /*restrict_to_url_patterns=*/nil,
                                       /*allow_in_off_the_record=*/true);
   std::move(callback).Run(success);
 }

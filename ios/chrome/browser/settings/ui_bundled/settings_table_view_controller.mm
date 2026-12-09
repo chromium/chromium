@@ -2393,7 +2393,7 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
 }
 
 // Updates the privacy detail item badge if the extension service has a load
-// error and silent mode is not enabled.
+// error.
 - (void)updatePrivacyDetailItem {
   if (!_privacyDetailItem || !_profile) {
     return;

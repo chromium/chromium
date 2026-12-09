@@ -1173,34 +1173,6 @@ TEST_F(ChromeWebClientTest,
                                                           target_url));
 }
 
-// Tests that GetExtensionController returns the controller from
-// ExtensionService when kUniversalOptOutExtensionSilent is enabled.
-TEST_F(ChromeWebClientTest, GetExtensionControllerSilentFlag)
-API_AVAILABLE(ios(18.4)) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      universal_optout::features::kUniversalOptOutExtensionSilent);
-
-  ChromeWebClient web_client;
-  TestProfileIOS::Builder builder;
-  builder.AddTestingFactory(
-      ExtensionServiceFactory::GetInstance(),
-      base::BindOnce([](ProfileIOS& profile) {
-        auto service = std::make_unique<ExtensionServiceImpl>(
-            CHECK_DEREF(profile.GetPrefs()),
-            web::ExtensionController::Create());
-        service->Initialize(web::UniversalOptOutState::kNotEligible);
-        return service;
-      }));
-  auto profile_with_service = std::move(builder).Build();
-  ExtensionService* service =
-      ExtensionServiceFactory::GetForProfile(profile_with_service.get());
-  ASSERT_TRUE(service);
-  EXPECT_NE(nullptr, service->GetExtensionController());
-  EXPECT_EQ(service->GetExtensionController(),
-            web_client.GetExtensionController(profile_with_service.get()));
-}
-
 // Tests that `GetJavaScriptFeatures` includes or excludes
 // `TabContextDecryptionTokenJavaScriptFeature` based on
 // `syncer::kSyncEncryptedTabContext`.

@@ -269,18 +269,6 @@ TEST_F(UniversalOptOutEligibilityUtilsTest,
   }
 }
 
-// Tests that IsGPCExtensionEnabled returns false when in silent mode.
-TEST_F(UniversalOptOutEligibilityUtilsTest,
-       TestGPCExtensionEnabledWhenSilentMode) {
-  scoped_feature_list_.InitWithFeatures(
-      /*enabled_features=*/{features::kUniversalOptOut,
-                            features::kUniversalOptOutExtension,
-                            features::kUniversalOptOutExtensionSilent},
-      /*disabled_features=*/{features::kUniversalOptOutSettings});
-  std::unique_ptr<TestProfileIOS> profile = BuildProfile(/*eligible=*/true);
-  EXPECT_FALSE(IsGPCExtensionEnabled(profile.get()));
-}
-
 // Tests that IsGPCExtensionEnabled returns false when the extension feature
 // flag is disabled.
 TEST_F(UniversalOptOutEligibilityUtilsTest,

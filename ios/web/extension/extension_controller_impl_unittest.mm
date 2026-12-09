@@ -112,33 +112,6 @@ API_AVAILABLE(ios(18.4)) {
   EXPECT_TRUE(unload_future.Get());
 }
 
-// Tests that loading `BuiltInExtension::kGPCTest` scopes host access to the
-// test match pattern.
-TEST_F(ExtensionControllerImplTest, TestLoadGPCTestRestrictsMatchPatterns)
-API_AVAILABLE(ios(18.4)) {
-  std::unique_ptr<ExtensionController> controller =
-      ExtensionController::Create();
-  ASSERT_TRUE(controller);
-
-  base::test::TestFuture<bool> load_future;
-  controller->LoadBuiltInExtension(BuiltInExtension::kGPCTest,
-                                   load_future.GetCallback());
-  ASSERT_TRUE(load_future.Get());
-
-  auto* impl = static_cast<ExtensionControllerImpl*>(controller.get());
-  WKWebExtension* wk_extension =
-      GPCWebExtension::GetInstance()->GetWKWebExtension();
-  ASSERT_NE(nil, wk_extension);
-  WKWebExtensionContext* context = [impl->GetWKWebExtensionController()
-      extensionContextForExtension:wk_extension];
-  ASSERT_NE(nil, context);
-  EXPECT_TRUE([context
-      hasAccessToURL:[NSURL
-                         URLWithString:@"https://browsingtest.appspot.com/"]]);
-  EXPECT_FALSE(
-      [context hasAccessToURL:[NSURL URLWithString:@"https://example.com/"]]);
-}
-
 // Tests that `LoadTrustedExtension` with `restrict_to_url_patterns` grants
 // only the specified match pattern and respects `allow_in_off_the_record =
 // false`.

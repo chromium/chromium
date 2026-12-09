@@ -10,7 +10,6 @@ source_set("ui_bundled") {
   deps = [
     "//base",
     "//components/prefs",
-    "//components/universal_optout",
     "//ios/chrome/app/profile",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/shared/coordinator/scene:observing_scene_agent",
@@ -29,9 +28,8 @@ source_set("unit_tests") {
   sources = [ "web_extension_error_scene_agent_unittest.mm" ]
   deps = [
     ":ui_bundled",
-    "//base/test:test_support",
+    "//base",
     "//components/prefs",
-    "//components/universal_optout",
     "//ios/chrome/app/application_delegate:app_state",
     "//ios/chrome/app/application_delegate:test_support",
     "//ios/chrome/app/profile",

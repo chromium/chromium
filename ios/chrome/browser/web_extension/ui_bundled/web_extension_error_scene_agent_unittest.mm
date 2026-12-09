@@ -6,9 +6,7 @@
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/prefs/pref_service.h"
-#import "components/universal_optout/features.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/app/profile/profile_state.h"
@@ -330,28 +328,6 @@ TEST_F(WebExtensionErrorSceneAgentTest,
 
   scene_state_.UIEnabled = YES;
 
-  EXPECT_OCMOCK_VERIFY(mock_snackbar_commands_);
-}
-
-// Tests that when extension loading is in silent mode, an error does not show a
-// snackbar.
-TEST_F(WebExtensionErrorSceneAgentTest, SilentModeDoesNotShowSnackbar) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{universal_optout::features::
-                                kUniversalOptOutExtensionSilent},
-      /*disabled_features=*/{
-          universal_optout::features::kUniversalOptOutSettings});
-
-  scene_state_.UIEnabled = YES;
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-
-  OCMReject([mock_snackbar_commands_ showSnackbarWithMessage:[OCMArg any]
-                                                  buttonText:[OCMArg any]
-                                               messageAction:[OCMArg any]
-                                            completionAction:[OCMArg any]]);
-
-  fake_extension_service()->SetHasGPCLoadError(true);
   EXPECT_OCMOCK_VERIFY(mock_snackbar_commands_);
 }
 

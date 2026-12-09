@@ -923,32 +923,6 @@ TEST_F(SettingsTableViewControllerTest,
   EXPECT_TRUE(privacy_item.badgeType == BadgeType::kNone);
 }
 
-// Tests that the privacy detail item does not display a warning badge when the
-// extension service is in silent mode even if it reports a load error.
-TEST_F(SettingsTableViewControllerTest, TestPrivacyItemSilentModeNoErrorBadge) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/
-      {universal_optout::features::kUniversalOptOutExtensionSilent},
-      /*disabled_features=*/
-      {universal_optout::features::kUniversalOptOutSettings});
-
-  CreateController();
-  CheckController();
-
-  FakeExtensionService* fake_service = static_cast<FakeExtensionService*>(
-      ExtensionServiceFactory::GetForProfile(profile_.get()));
-  ASSERT_TRUE(fake_service != nullptr);
-
-  TableViewDetailIconItem* privacy_item = GetPrivacyDetailItem();
-  ASSERT_TRUE(privacy_item != nil);
-  EXPECT_TRUE(privacy_item.badgeType == BadgeType::kNone);
-
-  // Simulate extension load error while in silent mode.
-  fake_service->SetHasGPCLoadError(true);
-  EXPECT_TRUE(privacy_item.badgeType == BadgeType::kNone);
-}
-
 // Tests that presenting the sign-in IPH bubble on `-viewDidAppear:` and then
 // calling `-settingsWillBeDismissed` invokes `Dismissed()` once (even if
 // `-viewDidAppear:` is called again while the bubble is active).

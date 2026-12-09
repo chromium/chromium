@@ -7,7 +7,6 @@
 #import <memory>
 
 #import "components/prefs/pref_service.h"
-#import "components/universal_optout/features.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -107,9 +106,6 @@
 // Presents the web extension error snackbar if the scene is active and UI is
 // enabled, and the extension service has encountered an error.
 - (void)maybeShowErrorSnackbar {
-  if (universal_optout::features::IsUniversalOptOutExtensionSilentEnabled()) {
-    return;
-  }
   if (!_hasPendingError) {
     return;
   }
