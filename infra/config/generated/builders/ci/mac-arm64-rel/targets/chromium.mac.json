@@ -7737,7 +7737,6 @@
         "test_id_prefix": "ninja://ui/views:views_perftests/"
       },
       {
-        "experiment_percentage": 10,
         "isolate_profile_data": true,
         "location_filters": [
           "third_party/chromium-bidi/.+",
@@ -7768,8 +7767,10 @@
         "test_id_prefix": "ninja://third_party/chromium-bidi:webdriver_bidi_e2e_tests/"
       },
       {
-        "experiment_percentage": 10,
         "isolate_profile_data": true,
+        "location_filters": [
+          "third_party/chromium-bidi/.+"
+        ],
         "merge": {
           "script": "//testing/merge_scripts/standard_isolated_script_merge.py"
         },

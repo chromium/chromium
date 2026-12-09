@@ -526,7 +526,6 @@ ci.builder(
             "telemetry_desktop_minidump_unittests": "no_ssd",
             "webdriver_bidi_e2e_tests": [
                 targets.mixin(
-                    experiment_percentage = 10,
                     location_filters = ci_constants.BIDI_TEST_LOCATION_FILTERS,
                     swarming = targets.swarming(
                         shards = 8,
@@ -536,7 +535,7 @@ ci.builder(
                 "e2-standard-8",
             ],
             "webdriver_bidi_unittests": targets.mixin(
-                experiment_percentage = 10,
+                location_filters = ci_constants.BIDI_UNITTEST_LOCATION_FILTERS,
             ),
             "webui_resources_tools_python_unittests": "no_ssd",
         },

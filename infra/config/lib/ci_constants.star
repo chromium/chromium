@@ -15,6 +15,12 @@ ci_constants = struct(
         "third_party/blink/public/devtools_protocol/.+",
         "third_party/blink/renderer/core/inspector/.+",
     ],
+    # Per-test location filters for webdriver_bidi_unittests. The unit tests
+    # only cover the code in //third_party/chromium-bidi, so try builders only
+    # run them when that directory is touched. CI builders always run them.
+    BIDI_UNITTEST_LOCATION_FILTERS = [
+        "third_party/chromium-bidi/.+",
+    ],
     DEFAULT_EXECUTABLE = "recipe:chromium",
     DEFAULT_EXECUTION_TIMEOUT = 3 * time.hour,
     DEFAULT_FYI_PRIORITY = 35,

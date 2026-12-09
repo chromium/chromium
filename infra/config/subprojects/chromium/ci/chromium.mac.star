@@ -692,7 +692,6 @@ ci.thin_tester(
             "webdriver_bidi_e2e_tests": targets.per_test_modification(
                 mixins = [
                     targets.mixin(
-                        experiment_percentage = 10,
                         location_filters = ci_constants.BIDI_TEST_LOCATION_FILTERS,
                         swarming = targets.swarming(
                             shards = 8,
@@ -703,7 +702,7 @@ ci.thin_tester(
                 remove_mixins = "mac_26_vm_optional",
             ),
             "webdriver_bidi_unittests": targets.mixin(
-                experiment_percentage = 10,
+                location_filters = ci_constants.BIDI_UNITTEST_LOCATION_FILTERS,
             ),
             "websocket_h3_content_shell_wpt_tests": targets.per_test_modification(
                 mixins = "mac_26_arm64",

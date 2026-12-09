@@ -71,6 +71,6 @@
     ]
   },
   "builder_group": "tryserver.chromium.mac",
-  "cq": "path-based",
+  "cq": "required",
   "recipe": "chromium_trybot"
 }
