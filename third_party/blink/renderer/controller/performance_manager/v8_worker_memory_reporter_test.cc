@@ -9,13 +9,19 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/core/workers/dedicated_worker_test.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
+#include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-statistics.h"
 
 namespace blink {
 
@@ -186,6 +192,31 @@ TEST_F(V8WorkerMemoryReporterTestWithDedicatedWorker, GetMemoryUsage) {
   const String source_code = "globalThis.array = new Array(1000000).fill(0);";
   StartWorker(source_code);
   WaitUntilWorkerIsRunning();
+  constexpr base::ByteSize kBytesPerArrayElement = base::ByteSize(4);
+  constexpr size_t kArrayLength = 1000000;
+  MemoryUsageChecker checker(1, kBytesPerArrayElement * kArrayLength,
+                             MemoryUsageChecker::CallbackAction::kExitRunLoop);
+  V8WorkerMemoryReporter::GetMemoryUsage(
+      BindOnce(&MemoryUsageChecker::Callback, Unretained(&checker)),
+      v8::MeasureMemoryExecution::kEager);
+  checker.Run();
+  EXPECT_TRUE(checker.IsCalled());
+}
+
+TEST_F(V8WorkerMemoryReporterTestWithDedicatedWorker,
+       GetMemoryUsageMultipleContexts) {
+  const String source_code = "globalThis.array = new Array(1000000).fill(0);";
+  StartWorker(source_code);
+  WaitUntilWorkerIsRunning();
+  RunOnWorkerThread(CrossThreadBindOnce([](ExecutionContext* context) {
+    v8::Isolate* isolate = context->GetIsolate();
+    v8::HandleScope handle_scope(isolate);
+    // Create an extra v8::Context in the worker isolate.
+    V8PerIsolateData::From(isolate)->EnsureScriptRegexpContext();
+    v8::HeapStatistics heap_statistics;
+    isolate->GetHeapStatistics(&heap_statistics);
+    ASSERT_EQ(heap_statistics.number_of_native_contexts(), 2u);
+  }));
   constexpr base::ByteSize kBytesPerArrayElement = base::ByteSize(4);
   constexpr size_t kArrayLength = 1000000;
   MemoryUsageChecker checker(1, kBytesPerArrayElement * kArrayLength,

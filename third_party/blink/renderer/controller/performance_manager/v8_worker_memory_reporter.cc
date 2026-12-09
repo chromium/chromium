@@ -9,7 +9,9 @@
 
 #include "base/byte_size.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
+#include "base/not_fatal_until.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/timing/measure_memory/measure_memory_controller.h"
@@ -84,8 +86,8 @@ void WorkerMeasurementDelegate::MeasurementComplete(
   DCHECK(worker_thread_->IsCurrentThread());
   WorkerOrWorkletGlobalScope* global_scope = worker_thread_->GlobalScope();
   DCHECK(global_scope);
-  DCHECK_LE(result.contexts.size(), 1u);
-  DCHECK_LE(result.sizes_in_bytes.size(), 1u);
+  CHECK_EQ(result.contexts.size(), result.sizes_in_bytes.size(),
+           base::NotFatalUntil::M167);
   base::ByteSize bytes(result.unattributed_size_in_bytes);
   for (size_t size : result.sizes_in_bytes) {
     bytes += base::ByteSize(size);
