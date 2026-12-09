@@ -31,8 +31,7 @@ export function getHtml(this: GlicSelectionOverlayElement) {
         .regionSelectedGlowEnabled="${this.enableRegionSelectedGlow}"
         .activeRegionId="${this.activeRegionId}"
         .hideHandles="${this.hideHandles}"
-        .hideCloseButton="${this.enableSelectionOverlayPrompt &&
-            !this.enableSelectionOverlayPromptBox}"
+        .hideCloseButton="${this.shouldHideCloseButton()}"
         @activate-region="${this.onActivateRegion}" background-gradient-hidden>
     </post-selection-renderer>
     <region-selection id="regionSelectionLayer"
@@ -41,6 +40,7 @@ export function getHtml(this: GlicSelectionOverlayElement) {
         .borderGlowEnabled="${this.enableBorderGlow}"
         .lineSelectionForTouchEnabled="${this.lineSelectionForTouch}"
         ?skip-scrim-transition="${this.skipIntroAnimation}"
+        @render-post-selection="${this.onRenderPostSelection}"
         region-stroke-color1="#FFFFFF" region-stroke-color2="#FFFFFF"
         region-stroke-color3="#FFFFFF" region-stroke-color4="#FFFFFF"
         region-stroke-color5="#FFFFFF">

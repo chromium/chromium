@@ -2190,6 +2190,34 @@ suite('GlicSelectionOverlayClick', () => {
     assertFalse(!!target.shape.polyline);
   });
 
+  test('ClickClearsHideHandlesButCancelledTouchTapDoesNot', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ false,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    page.setInteractionOptions({
+      hideHandles: true,
+      skipIntroAnimation: true,
+    });
+    await setRegion(REGION_ID);
+    assertTrue(overlay.hideHandles);
+
+    // Cancelled touch tap keeps resize handles hidden on the existing region.
+    const tap = toClient(0.5, 0.5);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', tap.x, tap.y, LEFT_BUTTON, 'touch'));
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', tap.x, tap.y, LEFT_BUTTON, 'touch'));
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('adjustRegion'));
+    assertTrue(overlay.hideHandles);
+
+    // Mouse click creates a new region and unhides resize handles.
+    await click(0.5, 0.5);
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    assertFalse(overlay.hideHandles);
+  });
+
   test('MultiPointerEventsDoNotCorruptOrCancelActivePolyline', async () => {
     await showOverlay(
         /*enablePromptBox=*/ true,
@@ -3362,6 +3390,47 @@ suite('GlicSelectionOverlayLayout', () => {
       const rect = promptRect();
       assertNear(MARGIN, rect.left, 'left');
       assertNear(window.innerWidth - 20 - MARGIN, rect.right, 'right');
+    });
+
+    test('ShowsCloseButtonForMultipleRegionsWithPromptEnabled', async () => {
+      const region1 = {x: 0.3, y: 0.3, width: 0.1, height: 0.1};
+      const region2 = {x: 0.6, y: 0.6, width: 0.1, height: 0.1};
+      await showOverlay({prompt: true});
+      page.setSidePanelOpen(true);
+      await page.$.flushForTesting();
+
+      // Single region shows chips and hides the colliding close button.
+      await select(region1, [chip('Explain'), chip('Ask Gemini')]);
+      const renderer = overlay.$.postSelectionRenderer;
+      const closeButton =
+          renderer.shadowRoot!.querySelector<HTMLElement>('.close-button');
+      assertTrue(!!closeButton);
+      assertFalse(query('#floatingPromptContainer').hidden);
+      assertTrue(renderer.hideCloseButton);
+      assertEquals('none', getComputedStyle(closeButton).display);
+
+      // Adding a second region hides chips and shows the close button.
+      page.setPostRegionSelections([
+        {id: '1'.padStart(32, '0'), shape: {rect: region1}},
+        {id: '2'.padStart(32, '0'), shape: {rect: region2}},
+      ]);
+      await page.$.flushForTesting();
+      await overlay.updateComplete;
+      assertTrue(query('#floatingPromptContainer').hidden);
+      assertFalse(renderer.hideCloseButton);
+      assertNotEquals('none', getComputedStyle(closeButton).display);
+
+      // Removing back down to one region keeps chips hidden and close button
+      // visible without re-fetching suggestions.
+      handler.resetResolver('getSuggestedActions');
+      page.setPostRegionSelections(
+          [{id: '1'.padStart(32, '0'), shape: {rect: region1}}]);
+      await page.$.flushForTesting();
+      await overlay.updateComplete;
+      assertEquals(0, handler.getCallCount('getSuggestedActions'));
+      assertTrue(query('#floatingPromptContainer').hidden);
+      assertFalse(renderer.hideCloseButton);
+      assertNotEquals('none', getComputedStyle(closeButton).display);
     });
   });
 

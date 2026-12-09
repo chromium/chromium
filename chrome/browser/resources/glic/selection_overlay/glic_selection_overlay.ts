@@ -136,6 +136,7 @@ export class GlicSelectionOverlayElement extends
       endpointLiveAnnouncement: {type: String},
       voiceInputAvailable: {type: Boolean},
       voiceInputState: {type: Number},
+      suppressPrompts_: {type: Boolean},
     };
   }
 
@@ -180,6 +181,10 @@ export class GlicSelectionOverlayElement extends
 
   protected readonly lineSelectionForTouch: boolean =
       loadTimeData.getBoolean('lineSelectionForTouch');
+  // Suppresses the floating prompt/chips once multiple regions are selected.
+  // In Quick Answers mode (without the prompt box), this stays true for the
+  // rest of the session.
+  private accessor suppressPrompts_: boolean = false;
   // Action to take when the active voice dictation stream finishes.
   private pendingVoiceAction_: VoiceInputAction = VoiceInputAction.NONE;
   // Mojo endpoints scoped to the active voice input session, if any.
@@ -191,8 +196,6 @@ export class GlicSelectionOverlayElement extends
       loadTimeData.getInteger('pageScrollbarWidth');
   // Whether the current gesture started with the right button.
   private isRightButtonGesture_: boolean = false;
-  // Number of selected regions, as last sent by the browser.
-  private regionCount_: number = 0;
   // Tracks the active endpoint switch animation so rapid switches or overlay
   // teardown cleanly cancel and reset transient DOM state.
   private switchAnimationToken_: number = 0;
@@ -252,24 +255,34 @@ export class GlicSelectionOverlayElement extends
   }
 
   // The prompt and its suggestions are for a single area. With more, hide
-  // them; bring them back once there is one again.
+  // them; bring them back in prompt-box mode once there is one again.
   private onRegionCountChanged_(count: number) {
-    const wasMultiple = this.hasMultipleRegions_();
-    this.regionCount_ = count;
     if (count === 0) {
       this.activeSelection = null;
     }
-    if (this.hasMultipleRegions_()) {
+    if (count > 1) {
+      this.suppressPrompts_ = true;
       this.showFloatingPrompt = false;
       this.clearSuggestedActions_();
-    } else if (wasMultiple && count === 1) {
-      this.fetchSuggestedActions();
-      this.updateFloatingPromptPosition();
+    } else if (this.enableSelectionOverlayPromptBox && this.suppressPrompts_) {
+      this.suppressPrompts_ = false;
+      if (count === 1) {
+        this.fetchSuggestedActions();
+        this.updateFloatingPromptPosition();
+      }
     }
   }
 
-  private hasMultipleRegions_(): boolean {
-    return this.regionCount_ > 1;
+  // Hide the close button while single-region Quick Answers mode is active;
+  // once multi-region selection suppresses chips, keep the close button
+  // visible.
+  protected shouldHideCloseButton(): boolean {
+    return this.enableSelectionOverlayPrompt &&
+        !this.enableSelectionOverlayPromptBox && !this.suppressPrompts_;
+  }
+
+  protected onRenderPostSelection() {
+    this.hideHandles = false;
   }
 
   private hasSelection_(): boolean {
@@ -527,7 +540,7 @@ export class GlicSelectionOverlayElement extends
       return;
     }
     this.clearSuggestedActions_();
-    if (this.hasMultipleRegions_()) {
+    if (this.suppressPrompts_) {
       return;
     }
     this.suggestedActionsListenerRouter_ =
@@ -593,7 +606,7 @@ export class GlicSelectionOverlayElement extends
     }
 
     if (!this.selectionElements.postSelectionRenderer.hasSelection() ||
-        this.hasMultipleRegions_()) {
+        this.suppressPrompts_) {
       hideFloatingPrompt();
       return;
     }
@@ -894,7 +907,6 @@ export class GlicSelectionOverlayElement extends
       }
       this.setCursorToCrosshair();
       this.draggingRespondent = DragFeature.MANUAL_REGION;
-      this.hideHandles = false;
 
       // With the prompt box, only a right drag with the side panel open adds
       // an area. Otherwise keep the active id so the drag replaces it.
