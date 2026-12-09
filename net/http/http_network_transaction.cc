@@ -401,22 +401,7 @@ HttpNetworkTransaction::~HttpNetworkTransaction() {
     RecordStreamRequestResult(ERR_ABORTED);
   }
 
-  if (stream_.get()) {
-    // TODO(mbelshe): The stream_ should be able to compute whether or not the
-    //                stream should be kept alive.  No reason to compute here
-    //                and pass it in.
-    if (!stream_->CanReuseConnection() || next_state_ != STATE_NONE ||
-        close_connection_on_destruction_) {
-      stream_->Close(true /* not reusable */);
-    } else if (stream_->IsResponseBodyComplete()) {
-      // If the response body is complete, we can just reuse the socket.
-      stream_->Close(false /* reusable */);
-    } else {
-      // Otherwise, we try to drain the response body.
-      HttpStream* stream = stream_.release();
-      stream->Drain(session_);
-    }
-  }
+  SetStream(nullptr);
   if (request_ && request_->upload_data_stream)
     request_->upload_data_stream->Reset();  // Invalidate pending callbacks.
 }
@@ -491,7 +476,9 @@ int HttpNetworkTransaction::Start(const HttpRequestInfo* request_info,
 
 int HttpNetworkTransaction::RestartIgnoringLastError(
     CompletionOnceCallback callback) {
-  DCHECK(!stream_.get());
+  // Errors that can be ignored only come from establishing a connection, so
+  // there should be no stream.
+  CHECK(!stream_);
   DCHECK(!stream_request_.get());
   DCHECK_EQ(STATE_NONE, next_state_);
 
@@ -522,8 +509,8 @@ int HttpNetworkTransaction::RestartWithCertificate(
     CompletionOnceCallback callback) {
   // When we receive ERR_SSL_CLIENT_AUTH_CERT_NEEDED, we always tear down
   // existing streams and stream requests to force a new connection.
+  CHECK(!stream_);
   DCHECK(!stream_request_.get());
-  DCHECK(!stream_.get());
   DCHECK_EQ(STATE_NONE, next_state_);
 
   TRACE_EVENT("net", "HttpNetworkTransaction::RestartWithCertificate",
@@ -662,7 +649,7 @@ void HttpNetworkTransaction::DidDrainBodyForAuthRestart(bool keep_alive) {
       DCHECK_EQ(base::ByteSize(0), new_stream->GetTotalSentBytes());
       next_state_ = STATE_CONNECTED_CALLBACK;
     }
-    stream_ = std::move(new_stream);
+    SetStream(std::move(new_stream));
   }
 
   // Reset the other member variables.
@@ -943,7 +930,7 @@ void HttpNetworkTransaction::OnStreamReady(const ProxyInfo& used_proxy_info,
     total_received_bytes_ += stream_->GetTotalReceivedBytes();
     total_sent_bytes_ += stream_->GetTotalSentBytes();
   }
-  stream_ = std::move(stream);
+  SetStream(std::move(stream));
   stream_->SetRequestHeadersCallback(request_headers_callback_);
   negotiated_protocol_ = stream_request_->negotiated_protocol();
   // TODO(crbug.com/40473589): Remove `was_alpn_negotiated` when we remove
@@ -1451,7 +1438,7 @@ int HttpNetworkTransaction::DoInitStreamComplete(int result) {
       total_received_bytes_ += stream_->GetTotalReceivedBytes();
       total_sent_bytes_ += stream_->GetTotalSentBytes();
     }
-    CacheNetErrorDetailsAndResetStream();
+    SetStream(nullptr);
 
     return result;
   }
@@ -1694,7 +1681,7 @@ int HttpNetworkTransaction::DoReadHeadersComplete(int result) {
     total_received_bytes_ += stream_->GetTotalReceivedBytes();
     total_sent_bytes_ += stream_->GetTotalSentBytes();
     stream_->Close(true);
-    CacheNetErrorDetailsAndResetStream();
+    SetStream(nullptr);
   }
 
   if (result == ERR_HTTP_1_1_REQUIRED ||
@@ -2456,12 +2443,8 @@ int HttpNetworkTransaction::HandleIOError(int error) {
 }
 
 void HttpNetworkTransaction::ResetStateForRestart() {
+  CHECK(!stream_);
   ResetStateForAuthRestart();
-  if (stream_) {
-    total_received_bytes_ += stream_->GetTotalReceivedBytes();
-    total_sent_bytes_ += stream_->GetTotalSentBytes();
-  }
-  CacheNetErrorDetailsAndResetStream();
 }
 
 void HttpNetworkTransaction::ResetStateForAuthRestart() {
@@ -2489,10 +2472,24 @@ void HttpNetworkTransaction::ResetStateForAuthRestart() {
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 }
 
-void HttpNetworkTransaction::CacheNetErrorDetailsAndResetStream() {
-  if (stream_)
+void HttpNetworkTransaction::SetStream(std::unique_ptr<HttpStream> new_stream) {
+  if (stream_) {
     stream_->PopulateNetErrorDetails(&net_error_details_);
-  stream_.reset();
+    // TODO(mbelshe): The stream_ should be able to compute whether or not the
+    //                stream should be kept alive.  No reason to compute here
+    //                and pass it in.
+    if (!stream_->CanReuseConnection() || next_state_ != STATE_NONE ||
+        close_connection_on_destruction_) {
+      stream_->Close(/*not_reusable=*/true);
+    } else if (stream_->IsResponseBodyComplete()) {
+      // If the response body is complete, we can just reuse the socket.
+      stream_->Close(/*not_reusable=*/false);
+    } else {
+      // Otherwise, we try to drain the response body.
+      stream_.release()->Drain(session_);
+    }
+  }
+  stream_ = std::move(new_stream);
 }
 
 HttpResponseHeaders* HttpNetworkTransaction::GetResponseHeaders() const {
@@ -2545,8 +2542,11 @@ void HttpNetworkTransaction::ResetConnectionAndRequestForResend(
   has_resent_request_ = true;
 
   if (stream_.get()) {
-    stream_->Close(true);
-    CacheNetErrorDetailsAndResetStream();
+    // Explicitly close the stream as not reusable. SetStream() would otherwise
+    // reuse the connection if it considers it reusable, e.g., after a complete
+    // 408 response.
+    stream_->Close(/*not_reusable=*/true);
+    SetStream(nullptr);
   }
 
   // We need to clear request_headers_ because it contains the real request

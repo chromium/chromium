@@ -363,16 +363,30 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   // ResetStateForRestart.  Sets |next_state_| appropriately.
   void DidDrainBodyForAuthRestart(bool keep_alive);
 
-  // Resets the members of the transaction so it can be restarted.
+  // Resets the members of the transaction so it can be restarted. `stream_`
+  // must already be null.
   void ResetStateForRestart();
 
   // Resets the members of the transaction, except |stream_|, which needs
   // to be maintained for multi-round auth.
   void ResetStateForAuthRestart();
 
-  // Caches network error details from the stream if available
-  // and resets the stream.
-  void CacheNetErrorDetailsAndResetStream();
+  // Replaces `stream_` with `new_stream`, which may be null. `stream_` must
+  // only be deleted or set using this method.
+  //
+  // If there's an existing stream, caches its network error details, and then
+  // closes it. The connection is only reused if the stream says it's reusable,
+  // `next_state_` is STATE_NONE, and CloseConnectionOnDestruction() hasn't been
+  // called. Note that DoLoop() sets `next_state_` to STATE_NONE before running
+  // each state's handler, so the `next_state_` check only has an effect when
+  // called from outside of DoLoop(). When called from within DoLoop(), whether
+  // the connection is reused depends only on the stream.
+  //
+  // If the connection is otherwise reusable but the response body hasn't been
+  // fully received, drains the body instead. Callers that need the connection
+  // to not be reused should close the stream with Close(true) first. Does not
+  // update byte counts, which callers must do themselves if needed.
+  void SetStream(std::unique_ptr<HttpStream> new_stream);
 
   // Returns true if we should try to add a Proxy-Authorization header
   bool ShouldApplyProxyAuth() const;

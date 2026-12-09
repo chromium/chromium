@@ -30,6 +30,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -18547,6 +18548,105 @@ TEST_P(HttpNetworkTransactionTest, UploadUnreadableFile) {
   EXPECT_THAT(rv, IsError(ERR_ACCESS_DENIED));
 
   base::DeleteFile(temp_file);
+}
+
+// Tests the case where the upload body fails with an error after part of the
+// body has been sent. The connection the partial request was sent on should not
+// be reused.
+TEST_P(HttpNetworkTransactionTest, UploadBodyErrorClosesConnection) {
+  // Chunked upload body that sends "hello" and then fails.
+  class FailingUploadDataStream : public UploadDataStream {
+   public:
+    FailingUploadDataStream()
+        : UploadDataStream(/*is_chunked=*/true, /*identifier=*/0) {}
+    ~FailingUploadDataStream() override = default;
+
+   private:
+    // UploadDataStream implementation:
+    int InitInternal(const NetLogWithSource& net_log) override {
+      num_reads_ = 0;
+      return OK;
+    }
+    int ReadInternal(IOBuffer* buf, int buf_len) override {
+      if (num_reads_++ == 0) {
+        constexpr std::string_view kData = "hello";
+        CHECK_GE(static_cast<size_t>(buf_len), kData.size());
+        buf->span().copy_prefix_from(base::as_byte_span(kData));
+        return base::checked_cast<int>(kData.size());
+      }
+      return ERR_FAILED;
+    }
+    void ResetInternal() override {}
+
+    int num_reads_ = 0;
+  };
+
+  FailingUploadDataStream upload_data_stream;
+
+  HttpRequestInfo request1;
+  request1.method = "POST";
+  request1.url = GURL("http://www.example.org/upload");
+  request1.upload_data_stream = &upload_data_stream;
+  request1.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  // The first connection has the headers and first chunk written to it before
+  // the upload body fails.
+  MockWrite data_writes1[] = {
+      MockWrite(SYNCHRONOUS, 0,
+                "POST /upload HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n"),
+      MockWrite(SYNCHRONOUS, 1, "5\r\nhello\r\n"),
+  };
+  SequencedSocketData data1(base::span<MockRead>(), data_writes1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+
+  // The next request should use a new connection.
+  MockWrite data_writes2[] = {
+      MockWrite(SYNCHRONOUS, 0,
+                "GET / HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n"),
+  };
+  MockRead data_reads2[] = {
+      MockRead(SYNCHRONOUS, 1, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"),
+      MockRead(SYNCHRONOUS, ERR_IO_PENDING, 2),
+  };
+  SequencedSocketData data2(data_reads2, data_writes2);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  std::unique_ptr<HttpNetworkSession> session(CreateSession(&session_deps_));
+
+  auto trans1 =
+      std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback1;
+  int rv = trans1->Start(&request1, callback1.callback(), NetLogWithSource());
+  EXPECT_THAT(callback1.GetResult(rv), IsError(ERR_FAILED));
+  EXPECT_TRUE(data1.AllWriteDataConsumed());
+
+  // Destroying the transaction should close the first connection, rather than
+  // returning it to the socket pool.
+  trans1.reset();
+  EXPECT_EQ(0, GetIdleSocketCountInTransportSocketPool(session.get()));
+
+  HttpRequestInfo request2;
+  request2.method = "GET";
+  request2.url = GURL("http://www.example.org/");
+  request2.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  HttpNetworkTransaction trans2(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback2;
+  rv = trans2.Start(&request2, callback2.callback(), NetLogWithSource());
+  EXPECT_THAT(callback2.GetResult(rv), IsOk());
+  EXPECT_TRUE(data2.AllWriteDataConsumed());
+
+  const HttpResponseInfo* response = trans2.GetResponseInfo();
+  ASSERT_TRUE(response);
+  ASSERT_TRUE(response->headers);
+  EXPECT_EQ(200, response->headers->response_code());
 }
 
 TEST_P(HttpNetworkTransactionTest, CancelDuringInitRequestBody) {
