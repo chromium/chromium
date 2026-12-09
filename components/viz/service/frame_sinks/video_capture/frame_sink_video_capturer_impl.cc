@@ -15,7 +15,9 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -1123,6 +1125,16 @@ void FrameSinkVideoCapturerImpl::MaybeCaptureFrame(
     OnFrameReadyForDelivery(frame_capture);
     return;
   }
+
+  const gfx::Rect clamped_update_rect =
+      gfx::IntersectRects(update_rect, content_rect);
+  const int64_t content_area = content_rect.size().Area64();
+  const int damaged_area_pct = std::clamp(
+      base::saturated_cast<int>((clamped_update_rect.size().Area64() * 100) /
+                                content_area),
+      0, 100);
+  base::UmaHistogramPercentage(
+      "Viz.FrameSinkVideoCapturer.DamagedAreaPercentage", damaged_area_pct);
 
   // If the target is in a different renderer than the root renderer (indicated
   // by having a different frame sink ID), we currently cannot provide

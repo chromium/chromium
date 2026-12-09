@@ -1652,4 +1652,55 @@ TEST_F(VideoCaptureImplTest, LoggingErrorCodeForGetDisplayMediaRequestWorks) {
   StopCapture(0);
 }
 
+TEST_F(VideoCaptureImplTest, RecordsFrameSinkLatencyHistograms) {
+  base::HistogramTester histogram_tester;
+  const int kArbitraryBufferId = 1;
+  auto shm = base::ReadOnlySharedMemoryRegion::Create(
+      media::VideoFrame::AllocationSize(
+          media::PIXEL_FORMAT_I420, params_small_.requested_format.frame_size));
+  ASSERT_TRUE(shm.IsValid());
+
+  EXPECT_CALL(*this, OnStateUpdate(blink::VIDEO_CAPTURE_STATE_STARTED));
+  EXPECT_CALL(*this, OnStateUpdate(blink::VIDEO_CAPTURE_STATE_STOPPED));
+  EXPECT_CALL(*this, OnFrameReady(_, _)).Times(2);
+  EXPECT_CALL(mock_video_capture_host_, DoStart(_, session_id_, params_small_));
+  EXPECT_CALL(mock_video_capture_host_, Stop(_));
+  EXPECT_CALL(mock_video_capture_host_, ReleaseBuffer(_, kArbitraryBufferId, _))
+      .Times(0);
+
+  StartCapture(0, params_small_);
+  SimulateReadOnlyBufferCreated(kArbitraryBufferId, std::move(shm.region));
+
+  // First frame without capture_end_time (e.g. camera) should not record
+  // FrameSink latency histograms.
+  SimulateBufferReceived(BufferDescription(
+      kArbitraryBufferId, params_small_.requested_format.frame_size));
+  histogram_tester.ExpectTotalCount(
+      "Media.VideoCapture.FrameSink.DeliveryLatency", 0);
+  histogram_tester.ExpectTotalCount(
+      "Media.VideoCapture.FrameSink.TotalCaptureLatency", 0);
+
+  // Second frame with capture_begin_time and capture_end_time (FrameSink)
+  // should record both histograms.
+  const base::TimeTicks now = base::TimeTicks::Now();
+  auto ready_buffer =
+      BufferDescription(kArbitraryBufferId,
+                        params_small_.requested_format.frame_size)
+          .ToReadyBuffer(now);
+  ready_buffer->info->metadata.capture_begin_time =
+      now - base::Milliseconds(10);
+  ready_buffer->info->metadata.capture_end_time = now - base::Milliseconds(2);
+  video_capture_impl_->OnBufferReady(std::move(ready_buffer));
+
+  if (base::TimeTicks::IsHighResolution()) {
+    histogram_tester.ExpectTotalCount(
+        "Media.VideoCapture.FrameSink.DeliveryLatency", 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "Media.VideoCapture.FrameSink.TotalCaptureLatency", 1);
+
+  StopCapture(0);
+  SimulateBufferDestroyed(kArbitraryBufferId);
+}
+
 }  // namespace blink

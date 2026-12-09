@@ -8910,6 +8910,50 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.VideoCapture.FrameSink.CaptureMode"
+    enum="FrameSinkCaptureMode" expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the compositing backend (GPU, software compositing, or SwiftShader)
+    and selected video pixel format for a FrameSink capture session (such as tab
+    or Aura/Mac Views window capture). Recorded once per capture session start
+    in FrameSinkVideoCaptureDevice::AllocateAndStartWithReceiverInternal().
+  </summary>
+</histogram>
+
+<histogram name="Media.VideoCapture.FrameSink.DeliveryLatency"
+    units="microseconds" expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Measures the time from when Viz finished capturing a frame
+    (capture_end_time) until VideoCaptureImpl::OnVideoFrameReady() finishes
+    wrapping or binding the frame and is ready to deliver it to tracks in the
+    renderer. Captures cross-process IPC, buffer handle duplication/mapping, and
+    renderer-side SharedImage binding latency. Recorded on every delivered frame
+    whose metadata includes capture_end_time (FrameSink-based tab and window
+    capture).
+
+    Warning: This metric does not include reports from clients with
+    low-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="Media.VideoCapture.FrameSink.TotalCaptureLatency" units="ms"
+    expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Measures the end-to-end latency from when Viz started capturing a frame
+    (capture_begin_time) until VideoCaptureImpl::OnVideoFrameReady() is ready to
+    deliver it to tracks in the renderer. Format-agnostic across I420 and NV12.
+    Recorded on every delivered frame whose metadata includes both
+    capture_begin_time and capture_end_time (FrameSink-based tab and window
+    capture).
+  </summary>
+</histogram>
+
 <histogram name="Media.VideoCapture.Height" units="pixels"
     expires_after="2027-08-01">
   <owner>hiroh@chromium.org</owner>

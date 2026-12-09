@@ -22,6 +22,7 @@
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
 #include "base/token.h"
@@ -2980,6 +2981,63 @@ TEST_P(FrameSinkVideoCapturerTest, DeliversFrameWhenContentRectIsEmpty) {
     }
   }
   consumer.SendDoneNotification(1);
+
+  StopCapture();
+}
+
+TEST_P(FrameSinkVideoCapturerTest, RecordsDamagedAreaPercentageUMA) {
+  base::HistogramTester histogram_tester;
+  frame_sink_.SetCopyOutputColor(SK_ColorRED);
+  EXPECT_CALL(frame_sink_manager_, FindCapturableFrameSink(kVideoCaptureTarget))
+      .WillRepeatedly(Return(&frame_sink_));
+  capturer_->ChangeTarget(kVideoCaptureTarget,
+                          /*sub_capture_target_version=*/0);
+
+  MockConsumer consumer;
+  EXPECT_CALL(consumer, OnFrameCapturedMock()).Times(3);
+  EXPECT_CALL(consumer, OnStopped()).Times(1);
+  StartCapture(&consumer);
+
+  // First refresh frame captures the entire source (100% damaged).
+  ASSERT_EQ(1, frame_sink_.num_copy_results());
+  frame_sink_.SendCopyOutputResult(0);
+  ASSERT_EQ(1, consumer.num_frames_received());
+  consumer.SendDoneNotification(0);
+  histogram_tester.ExpectUniqueSample(
+      "Viz.FrameSinkVideoCapturer.DamagedAreaPercentage", 100, 1);
+
+  // A refresh frame with no new damage resurrects the previous frame and must
+  // not record a new DamagedAreaPercentage sample.
+  AdvanceClockToNextVsync();
+  capturer_->RequestRefreshFrame();
+  PropagateMojoTasks();
+  ASSERT_EQ(1, frame_sink_.num_copy_results());
+  ASSERT_EQ(2, consumer.num_frames_received());
+  consumer.SendDoneNotification(1);
+  histogram_tester.ExpectTotalCount(
+      "Viz.FrameSinkVideoCapturer.DamagedAreaPercentage", 1);
+
+  // Damage a quarter-area rect (half width x half height).
+  AdvanceClockToNextVsync();
+  const gfx::Size source = size_set().source_size;
+  NotifyFrameDamaged(gfx::Rect(0, 0, source.width() / 2, source.height() / 2));
+  ASSERT_EQ(2, frame_sink_.num_copy_results());
+  frame_sink_.SendCopyOutputResult(1);
+  ASSERT_EQ(3, consumer.num_frames_received());
+  const scoped_refptr<VideoFrame> partial_frame = consumer.TakeFrame(2);
+  consumer.SendDoneNotification(2);
+  histogram_tester.ExpectTotalCount(
+      "Viz.FrameSinkVideoCapturer.DamagedAreaPercentage", 2);
+  const gfx::Rect expected_content_rect =
+      size_set().ExpectedContentRect(pixel_format_);
+  const gfx::Rect clamped_update = gfx::IntersectRects(
+      *partial_frame->metadata().capture.update_rect, expected_content_rect);
+  const int expected_pct =
+      static_cast<int>((clamped_update.size().Area64() * 100) /
+                       expected_content_rect.size().Area64());
+  EXPECT_LT(expected_pct, 50);
+  histogram_tester.ExpectBucketCount(
+      "Viz.FrameSinkVideoCapturer.DamagedAreaPercentage", expected_pct, 1);
 
   StopCapture();
 }

@@ -1276,6 +1276,30 @@ void VideoCaptureImpl::OnVideoFrameReady(
   video_frame->metadata().MergeMetadataFrom(
       video_frame_init_data.ready_buffer->info->metadata);
 
+  // Only Viz's FrameSinkVideoCapturerImpl populates `capture_end_time` (see
+  // VideoFrameMetadata::capture_end_time), so its presence isolates
+  // FrameSink-based capture from camera and OS desktop capturers.
+  const media::VideoFrameMetadata& metadata = video_frame->metadata();
+  if (metadata.capture_end_time.has_value()) {
+    const base::TimeTicks now = base::TimeTicks::Now();
+    if (base::TimeTicks::IsHighResolution()) {
+      const base::TimeDelta delivery_latency = now - *metadata.capture_end_time;
+      if (delivery_latency >= base::TimeDelta()) {
+        base::UmaHistogramCustomMicrosecondsTimes(
+            "Media.VideoCapture.FrameSink.DeliveryLatency", delivery_latency,
+            base::Microseconds(50), base::Seconds(1), 50);
+      }
+    }
+    if (metadata.capture_begin_time.has_value()) {
+      const base::TimeDelta total_latency = now - *metadata.capture_begin_time;
+      if (total_latency >= base::TimeDelta()) {
+        base::UmaHistogramCustomTimes(
+            "Media.VideoCapture.FrameSink.TotalCaptureLatency", total_latency,
+            base::Milliseconds(1), base::Seconds(1), 50);
+      }
+    }
+  }
+
   // TODO(qiangchen): Dive into the full code path to let frame metadata hold
   // reference time rather than using an extra parameter.
   for (const auto& client : clients_) {

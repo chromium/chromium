@@ -111,8 +111,15 @@ struct MEDIA_EXPORT VideoFrameMetadata {
   // Clear metadata fields that only make sense for texture backed frames.
   void ClearTextureFrameMetadata();
 
-  // Video capture begin/end timestamps.  Consumers can use these values for
+  // Video capture begin/end timestamps. Consumers can use these values for
   // dynamic optimizations, logging stats, etc.
+  //
+  // `capture_end_time` is populated only by Viz's FrameSinkVideoCapturerImpl
+  // (compositor surface capture such as tabs, Aura/Mac Views windows, and
+  // ChromeOS screens), since camera and OS desktop capturers receive frames
+  // from the system without a separate capture-completion stage.
+  // VideoCaptureImpl relies on its presence to record
+  // Media.VideoCapture.FrameSink.* latency histograms.
   std::optional<base::TimeTicks> capture_begin_time;
   std::optional<base::TimeTicks> capture_end_time;
 

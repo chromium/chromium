@@ -1478,6 +1478,18 @@ chromium-metrics-reviews@google.com.
   <int value="2146164868" label="v410"/>
 </enum>
 
+<!-- LINT.IfChange(FrameSinkCaptureMode) -->
+
+<enum name="FrameSinkCaptureMode">
+  <int value="0" label="GPU compositing with I420"/>
+  <int value="1" label="GPU compositing with NV12"/>
+  <int value="2" label="GPU compositing with other pixel format"/>
+  <int value="3" label="Software compositing"/>
+  <int value="4" label="SwiftShader"/>
+</enum>
+
+<!-- LINT.ThenChange(//content/browser/media/capture/frame_sink_video_capture_device.h:FrameSinkCaptureMode) -->
+
 <enum name="GenericEnum">
   <summary>Generic enums where the label is just the raw number</summary>
   <int value="0" label="Enum placerholder. See crbug/1179826"/>

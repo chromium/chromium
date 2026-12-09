@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/shared_memory_mapping.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "components/viz/common/surfaces/region_capture_bounds.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -709,6 +710,20 @@ TEST_F(FrameSinkVideoCaptureDeviceTest, SetsIsSecure) {
   RUN_UI_TASKS();
   EXPECT_TRUE(capturer_.is_bound());
   WAIT_FOR_DEVICE_TASKS();
+
+  StopAndDeAllocateSynchronouslyWithExpectations(true /* capturer will stop */);
+}
+
+TEST_F(FrameSinkVideoCaptureDeviceTest, RecordsCaptureModeUMA) {
+  base::HistogramTester histogram_tester;
+  auto receiver = std::make_unique<MockVideoFrameReceiver>();
+  EXPECT_CALL(*receiver, OnError(_)).Times(0);
+
+  AllocateAndStartSynchronouslyWithExpectations(std::move(receiver));
+
+  histogram_tester.ExpectUniqueSample(
+      "Media.VideoCapture.FrameSink.CaptureMode",
+      FrameSinkVideoCaptureDevice::CaptureMode::kGpuCompositingI420, 1);
 
   StopAndDeAllocateSynchronouslyWithExpectations(true /* capturer will stop */);
 }

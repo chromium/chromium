@@ -3026,6 +3026,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Viz.FrameSinkVideoCapturer.DamagedAreaPercentage" units="%"
+    expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Percentage of the captured content rectangle that was marked damaged when
+    issuing a CopyOutputRequest. Recorded in
+    FrameSinkVideoCapturerImpl::MaybeCaptureFrame() for every non-resurrected
+    capture with a non-empty content rectangle.
+  </summary>
+</histogram>
+
 <histogram name="Viz.FrameSinkVideoCapturer.FrameResurrected" enum="Boolean"
     expires_after="2027-06-30">
   <owner>jophba@chromium.org</owner>

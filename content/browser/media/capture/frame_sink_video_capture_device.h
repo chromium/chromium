@@ -59,6 +59,19 @@ class CONTENT_EXPORT FrameSinkVideoCaptureDevice
     : public media::VideoCaptureDevice,
       public viz::mojom::FrameSinkVideoConsumer {
  public:
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(FrameSinkCaptureMode)
+  enum class CaptureMode {
+    kGpuCompositingI420 = 0,
+    kGpuCompositingNV12 = 1,
+    kGpuCompositingOther = 2,
+    kSoftwareCompositing = 3,
+    kSwiftShader = 4,
+    kMaxValue = kSwiftShader,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:FrameSinkCaptureMode)
+
   FrameSinkVideoCaptureDevice();
 
   FrameSinkVideoCaptureDevice(const FrameSinkVideoCaptureDevice&) = delete;

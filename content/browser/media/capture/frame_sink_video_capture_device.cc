@@ -13,6 +13,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -302,6 +303,23 @@ void FrameSinkVideoCaptureDevice::AllocateAndStartWithReceiverInternal() {
     // NV12 & decide which format to use based on that.
     pixel_format = GetDesiredVideoPixelFormat();
   }
+
+  auto* gpu_data_manager = GpuDataManagerImpl::GetInstance();
+  CaptureMode capture_mode;
+  if (gpu_data_manager && gpu_data_manager->IsGpuCompositingDisabled()) {
+    capture_mode = CaptureMode::kSoftwareCompositing;
+  } else if (gpu_data_manager &&
+             gpu_data_manager->GetGPUInfo().UsesSwiftShader()) {
+    capture_mode = CaptureMode::kSwiftShader;
+  } else if (pixel_format == media::PIXEL_FORMAT_NV12) {
+    capture_mode = CaptureMode::kGpuCompositingNV12;
+  } else if (pixel_format == media::PIXEL_FORMAT_I420) {
+    capture_mode = CaptureMode::kGpuCompositingI420;
+  } else {
+    capture_mode = CaptureMode::kGpuCompositingOther;
+  }
+  base::UmaHistogramEnumeration("Media.VideoCapture.FrameSink.CaptureMode",
+                                capture_mode);
 
   AllocateCapturer(pixel_format);
 
