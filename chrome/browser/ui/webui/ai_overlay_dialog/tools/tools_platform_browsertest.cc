@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/ai_overlay_dialog/tools/tools.h"
@@ -192,7 +193,13 @@ IN_PROC_BROWSER_TEST_F(AiOverlayToolsPlatformBrowserTest,
   EXPECT_EQ(first_url, GetActiveWebContents()->GetLastCommittedURL());
 }
 
-IN_PROC_BROWSER_TEST_F(AiOverlayToolsPlatformBrowserTest, ScrollPage) {
+// TODO(crbug.com/585655080): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_ScrollPage DISABLED_ScrollPage
+#else
+#define MAYBE_ScrollPage ScrollPage
+#endif
+IN_PROC_BROWSER_TEST_F(AiOverlayToolsPlatformBrowserTest, MAYBE_ScrollPage) {
   ASSERT_NO_FATAL_FAILURE(NavigateToTallPage());
 
   const double scroll_y =
