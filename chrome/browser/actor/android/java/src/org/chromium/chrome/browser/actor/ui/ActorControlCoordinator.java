@@ -80,15 +80,14 @@ public class ActorControlCoordinator implements PeekViewManager, ActorControlSta
 
     private void updatePeekView() {
         @ActorTaskState Integer taskState = mStateTracker.getLatestTaskState();
-        String activeTaskTitle = mStateTracker.getActiveTaskTitle();
-        String conversationTitle = mStateTracker.getConversationTitle();
         boolean isAssociated = mStateTracker.isActiveTaskAssociatedWithConversation();
+        String title = resolvePeekTitle(isAssociated);
 
-        if (isAssociated && !TextUtils.isEmpty(activeTaskTitle) && taskState != null) {
+        if (isAssociated && taskState != null) {
             switch (taskState) {
                 case ActorTaskState.CREATED:
                 case ActorTaskState.CANCELLED:
-                    setPeekViewContent(activeTaskTitle, PeekViewUiState.DEFAULT);
+                    setPeekViewContent(title, PeekViewUiState.DEFAULT);
                     mHasAutoExpanded = false;
                     break;
                 case ActorTaskState.ACTING:
@@ -101,26 +100,41 @@ public class ActorControlCoordinator implements PeekViewManager, ActorControlSta
                                 && ChromeFeatureList.sActorStepProgressNotification.isEnabled()) {
                             stepProgress = activeTask.getCurrentActionName();
                         }
-                        setPeekViewContent(activeTaskTitle, PeekViewUiState.ACTING, stepProgress);
+                        setPeekViewContent(title, PeekViewUiState.ACTING, stepProgress);
                         mHasAutoExpanded = false;
                         break;
                     }
                 case ActorTaskState.PAUSED_BY_USER:
-                    setPeekViewContent(activeTaskTitle, PeekViewUiState.PAUSED);
+                    setPeekViewContent(title, PeekViewUiState.PAUSED);
                     mHasAutoExpanded = false;
                     break;
                 case ActorTaskState.PAUSED_BY_ACTOR:
                 case ActorTaskState.WAITING_ON_USER:
                 case ActorTaskState.FINISHED:
                 case ActorTaskState.FAILED:
-                    setPeekViewContent(activeTaskTitle, PeekViewUiState.WAITING);
-                    if (!mHasAutoExpanded
-                            && !mTabBottomSheetManager.isSheetShowing()
-                            && mStateTracker.isCurrentTabActuatedTab()) {
-                        mTabBottomSheetManager.setSheetExpanded(true);
-                        mHasAutoExpanded = true;
+                    {
+                        boolean isWaitingCompletion =
+                                taskState == ActorTaskState.FINISHED
+                                        || taskState == ActorTaskState.FAILED;
+                        if (isWaitingCompletion
+                                && mTabBottomSheetManager.isSheetShowing()
+                                && !mTabBottomSheetManager.isInPeekMode()) {
+                            mStateTracker.clearWaitingState();
+                            break;
+                        }
+                        if (!mHasAutoExpanded
+                                && !mTabBottomSheetManager.isSheetShowing()
+                                && mStateTracker.isCurrentTabActuatedTab()) {
+                            mTabBottomSheetManager.setSheetExpanded(true);
+                            mHasAutoExpanded = true;
+                            if (isWaitingCompletion) {
+                                mStateTracker.clearWaitingState();
+                                break;
+                            }
+                        }
+                        setPeekViewContent(title, PeekViewUiState.WAITING);
+                        break;
                     }
-                    break;
                 default:
                     assert false : "Unhandled ActorTaskState " + taskState;
                     clearPeekViewContent();
@@ -128,15 +142,26 @@ public class ActorControlCoordinator implements PeekViewManager, ActorControlSta
                     break;
             }
         } else {
-            String title = conversationTitle;
-            if (mStateTracker.hasGlicInstance() && TextUtils.isEmpty(title)) {
-                title =
-                        ContextUtils.getApplicationContext()
-                                .getString(R.string.peek_state_new_chat);
-            }
             setPeekViewContent(title, PeekViewUiState.DEFAULT);
             mHasAutoExpanded = false;
         }
+    }
+
+    private String resolvePeekTitle(boolean isAssociated) {
+        if (isAssociated) {
+            String activeTaskTitle = mStateTracker.getActiveTaskTitle();
+            if (!TextUtils.isEmpty(activeTaskTitle)) {
+                return activeTaskTitle;
+            }
+        }
+        String conversationTitle = mStateTracker.getConversationTitle();
+        if (!TextUtils.isEmpty(conversationTitle)) {
+            return conversationTitle;
+        }
+        if (mStateTracker.hasGlicInstance()) {
+            return ContextUtils.getApplicationContext().getString(R.string.peek_state_new_chat);
+        }
+        return "";
     }
 
     private void setPeekViewContent(String title, PeekViewUiState state) {
@@ -165,12 +190,14 @@ public class ActorControlCoordinator implements PeekViewManager, ActorControlSta
             // actor control button when there is no active task.
             if (PeekViewUiState.WAITING.equals(mPeekViewUiState)) {
                 // In the WAITING state, the actor control button is the "View" button.
-                if (mStateTracker.getActuatedTabId() != Tab.INVALID_TAB_ID) {
-                    mTabSelectionDelegate.switchToTab(mStateTracker.getActuatedTabId());
+                int actuatedTabId = mStateTracker.getActuatedTabId();
+                // Clear waiting state before switching tabs so synchronous tab-change callbacks
+                // cannot reset mCompletedTaskId before acknowledgeCompletedTask() runs.
+                mStateTracker.clearWaitingState();
+                if (actuatedTabId != Tab.INVALID_TAB_ID) {
+                    mTabSelectionDelegate.switchToTab(actuatedTabId);
                 }
                 mTabBottomSheetManager.setSheetExpanded(true);
-                // Reset the state to DEFAULT.
-                mStateTracker.clearWaitingState();
             } else {
                 Log.w(TAG, "onActorControlClicked: No active task and not in WAITING state.");
                 clearPeekViewContent();
@@ -213,6 +240,10 @@ public class ActorControlCoordinator implements PeekViewManager, ActorControlSta
 
     /** Called when the peek view is clicked. */
     /* package */ void onPeekViewClicked() {
+        if (PeekViewUiState.WAITING.equals(mPeekViewUiState)
+                && mStateTracker.getActiveTaskAssociatedWithCurrentConversation() == null) {
+            mStateTracker.clearWaitingState();
+        }
         mTabBottomSheetManager.setSheetExpanded(true);
     }
 

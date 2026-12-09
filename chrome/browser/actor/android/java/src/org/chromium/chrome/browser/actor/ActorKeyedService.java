@@ -20,7 +20,9 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Java-side representation of the C++ ActorKeyedService. Manages the lifecycle and observation of
@@ -31,6 +33,7 @@ import java.util.List;
 public class ActorKeyedService {
     private long mNativePtr;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
+    private final Set<Integer> mAcknowledgedCompletedTaskIds = new HashSet<>();
 
     /** Observer interface for ActorKeyedService events. */
     public interface Observer {
@@ -45,6 +48,16 @@ public class ActorKeyedService {
 
         /** Triggered when the number of pending tasks changes. */
         default void onPendingTaskCountChanged(int pendingCount) {}
+
+        /**
+         * Triggered when a completed task has been acknowledged by the UI so other observers can
+         * dismiss stale completion nudges.
+         */
+        default void onCompletedTaskAcknowledged(@ActorTaskId int taskId) {}
+    }
+
+    public static ActorKeyedService createForTesting() {
+        return new ActorKeyedService(0);
     }
 
     @CalledByNative
@@ -104,6 +117,20 @@ public class ActorKeyedService {
     /** Removes an observer. */
     public void removeObserver(Observer observer) {
         mObservers.removeObserver(observer);
+    }
+
+    /** Marks a completed task as acknowledged by the UI and notifies observers. */
+    public void acknowledgeCompletedTask(@ActorTaskId int taskId) {
+        if (mAcknowledgedCompletedTaskIds.add(taskId)) {
+            for (Observer obs : mObservers) {
+                obs.onCompletedTaskAcknowledged(taskId);
+            }
+        }
+    }
+
+    /** Returns whether the given completed task has already been acknowledged. */
+    public boolean isCompletedTaskAcknowledged(@ActorTaskId int taskId) {
+        return mAcknowledgedCompletedTaskIds.contains(taskId);
     }
 
     /**

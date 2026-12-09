@@ -7,11 +7,14 @@ package org.chromium.chrome.browser.actor.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,11 +74,16 @@ public class ActorControlCoordinatorTest {
 
     @Mock private TabBottomSheetManager mTabBottomSheetManager;
     @Mock private Profile mProfile;
+    @Mock private Profile mSecondaryProfile;
     @Mock private ActorKeyedService mActorKeyedService;
+    @Mock private ActorKeyedService mSecondaryActorKeyedService;
     @Mock private GlicInstanceHelper mGlicInstanceHelper;
+    @Mock private GlicInstanceHelper mSecondaryGlicInstanceHelper;
     @Mock private GlicInstanceHelper.Natives mGlicInstanceHelperNatives;
     @Mock private Tab mTab;
+    @Mock private Tab mSecondaryTab;
     @Mock private ActorTask mActorTask;
+    @Mock private ActorTask mSecondaryActorTask;
     @Mock private TabSelectionDelegate mTabSelectionDelegate;
     @Mock private ActorControlStateTracker.Observer mStateObserver;
 
@@ -96,6 +104,8 @@ public class ActorControlCoordinatorTest {
         GlicInstanceHelperJni.setInstanceForTesting(mGlicInstanceHelperNatives);
         when(mTab.getId()).thenReturn(TAB_ID);
         when(mGlicInstanceHelperNatives.getForTab(mTab)).thenReturn(mGlicInstanceHelper);
+        when(mTabBottomSheetManager.isSheetShowing()).thenReturn(true);
+        when(mTabBottomSheetManager.isInPeekMode()).thenReturn(true);
 
         mProfileSupplier = ObservableSuppliers.createMonotonic();
         mTabSupplier = ObservableSuppliers.createNullable();
@@ -452,6 +462,18 @@ public class ActorControlCoordinatorTest {
         expectValidActorTask();
     }
 
+    private void finishActiveTask() {
+        completeActiveTask(ActorTaskState.FINISHED);
+    }
+
+    private void completeActiveTask(@ActorTaskState int terminalState) {
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+        when(mActorKeyedService.getTask(TASK_ID)).thenReturn(null);
+        when(mGlicInstanceHelper.getTaskId()).thenReturn(0);
+        mStateTracker.onTaskStateChanged(TASK_ID, terminalState);
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+    }
+
     @Test
     public void testOnTaskStateChanged_acting() {
         setUpForOnTaskStateChanged();
@@ -569,18 +591,18 @@ public class ActorControlCoordinatorTest {
     }
 
     @Test
-    public void testOnTaskStateChanged_finished_doesNotAutoOpenAgain_whenAlreadyAutoExpanded() {
+    public void testOnTaskStateChanged_waitingOnUser_doesNotAutoOpenAgain_whenAlreadyAutoExpanded() {
         setUpForOnTaskStateChanged();
         when(mTabBottomSheetManager.isSheetShowing()).thenReturn(false);
 
-        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.WAITING_ON_USER);
         verify(mTabBottomSheetManager).setSheetExpanded(true);
 
         // Simulate user dismissing the sheet and state re-emitting for the same task.
         clearInvocations(mTabBottomSheetManager);
         when(mTabBottomSheetManager.isSheetShowing()).thenReturn(false);
 
-        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.WAITING_ON_USER);
         verify(mTabBottomSheetManager, never()).setSheetExpanded(true);
     }
 
@@ -1112,5 +1134,333 @@ public class ActorControlCoordinatorTest {
         assertEquals(
                 R.string.peek_state_acting,
                 mModel.get(TabBottomSheetPeekProperties.DESCRIPTION_TEXT_ID));
+    }
+
+    @Test
+    public void testOnInstanceChanged_finishedTask_preservesWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(TASK_TITLE, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnInstanceChanged_failedTask_preservesWaitingState() {
+        setUpForOnTaskStateChanged();
+        completeActiveTask(ActorTaskState.FAILED);
+
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(TASK_TITLE, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnInstanceChanged_emptyTitle_usesConversationTitle() {
+        setUpForOnTaskStateChanged();
+        when(mActorTask.getTitle()).thenReturn("");
+        finishActiveTask();
+
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnTaskStateChanged_waitingOnUser_emptyTitles_usesNewChat() {
+        setUpForOnTaskStateChanged();
+        when(mActorTask.getTitle()).thenReturn("");
+        when(mGlicInstanceHelper.getConversationTitle()).thenReturn("");
+
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.WAITING_ON_USER);
+
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(
+                mActivity.getString(R.string.peek_state_new_chat),
+                mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnPeekViewClick_finishedTask_clearsWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+        clearInvocations(mTabBottomSheetManager);
+
+        performPeekViewClick();
+
+        verify(mTabBottomSheetManager).setSheetExpanded(true);
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnPeekViewClick_waitingOnUser_keepsWaitingState() {
+        setUpForOnTaskStateChanged();
+        when(mActorTask.getState()).thenReturn(ActorTaskState.WAITING_ON_USER);
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.WAITING_ON_USER);
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        clearInvocations(mTabBottomSheetManager);
+
+        performPeekViewClick();
+
+        verify(mTabBottomSheetManager).setSheetExpanded(true);
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+    }
+
+    @Test
+    public void testOnActorControlClick_waitingState_synchronousTabSwitch_acknowledgesTask() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+        clearInvocations(mTabBottomSheetManager);
+        when(mSecondaryTab.getId()).thenReturn(999);
+        when(mGlicInstanceHelperNatives.getForTab(mSecondaryTab)).thenReturn(null);
+        doAnswer(
+                        invocation -> {
+                            mTabSupplier.set(mSecondaryTab);
+                            return null;
+                        })
+                .when(mTabSelectionDelegate)
+                .switchToTab(TAB_ID);
+
+        performActorControlClick();
+
+        verify(mActorKeyedService).acknowledgeCompletedTask(TASK_ID);
+        verify(mTabSelectionDelegate).switchToTab(TAB_ID);
+        verify(mTabBottomSheetManager).setSheetExpanded(true);
+    }
+
+    @Test
+    public void testOnInstanceChanged_cancelledTask_resetsToConversationTitle() {
+        setUpForOnTaskStateChanged();
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+        when(mActorKeyedService.getTask(TASK_ID)).thenReturn(null);
+        when(mGlicInstanceHelper.getTaskId()).thenReturn(0);
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.CANCELLED);
+
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnInstanceChanged_differentConversation_resetsWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        expectValidGlicInstance2();
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_2, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testTabChanged_differentHelperEmptyConversationId_resetsWaitingState() {
+        setUpForOnTaskStateChanged();
+        when(mGlicInstanceHelper.getConversationId()).thenReturn("");
+        finishActiveTask();
+
+        when(mSecondaryTab.getId()).thenReturn(999);
+        when(mSecondaryGlicInstanceHelper.getConversationId()).thenReturn("");
+        when(mSecondaryGlicInstanceHelper.getConversationTitle()).thenReturn(CONVERSATION_TITLE_2);
+        when(mSecondaryGlicInstanceHelper.getTaskId()).thenReturn(0);
+        when(mGlicInstanceHelperNatives.getForTab(mSecondaryTab))
+                .thenReturn(mSecondaryGlicInstanceHelper);
+
+        mTabSupplier.set(mSecondaryTab);
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_2, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnInstanceChanged_latchesConversationId_resetsOnSwitch() {
+        setUpForOnTaskStateChanged();
+        when(mGlicInstanceHelper.getConversationId()).thenReturn("");
+        finishActiveTask();
+
+        when(mGlicInstanceHelper.getConversationId()).thenReturn(CONVERSATION_ID_1);
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(TASK_TITLE, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+
+        expectValidGlicInstance2();
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_2, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnInstanceChanged_clearedConversationId_resetsWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        when(mGlicInstanceHelper.getConversationId()).thenReturn("");
+        mStateTracker.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnProfileAdded_offTheRecordProfileAfterFinishedTask_resetsWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        when(mSecondaryProfile.isNativeInitialized()).thenReturn(true);
+        when(mSecondaryProfile.isOffTheRecord()).thenReturn(true);
+        mProfileSupplier.set(mSecondaryProfile);
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testOnProfileAdded_differentValidProfileAfterFinishedTask_resetsWaitingState() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        when(mSecondaryProfile.isNativeInitialized()).thenReturn(true);
+        when(mSecondaryProfile.isOffTheRecord()).thenReturn(false);
+        ActorKeyedServiceFactory.setForTesting(mSecondaryActorKeyedService);
+        mProfileSupplier.set(mSecondaryProfile);
+
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(CONVERSATION_TITLE_1, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testFollowUpTaskStarted_afterFinishedTask_tracksNewTask() {
+        setUpForOnTaskStateChanged();
+        finishActiveTask();
+
+        int followUpTaskId = TASK_ID + 1;
+        String followUpTitle = "Follow-up Task Title";
+        when(mSecondaryActorTask.getTitle()).thenReturn(followUpTitle);
+        when(mSecondaryActorTask.getCurrentActionName()).thenReturn("");
+        when(mSecondaryActorTask.getLastActedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getTask(followUpTaskId)).thenReturn(mSecondaryActorTask);
+        when(mGlicInstanceHelper.getTaskId()).thenReturn(followUpTaskId);
+
+        mStateTracker.onTaskStateChanged(followUpTaskId, ActorTaskState.ACTING);
+
+        assertEquals(PeekViewUiState.ACTING, mCoordinator.getPeekViewUiStateForTesting());
+        assertEquals(followUpTitle, mModel.get(TabBottomSheetPeekProperties.TITLE_TEXT));
+    }
+
+    @Test
+    public void testMultiTab_acknowledgeOnTabA_clearsWaitingOnTabB() {
+        ActorKeyedService sharedService = spy(ActorKeyedService.createForTesting());
+        ActorKeyedServiceFactory.setForTesting(sharedService);
+        expectValidProfile();
+        expectValidGlicInstance1();
+
+        when(mActorTask.getId()).thenReturn(TASK_ID);
+        when(mActorTask.getTitle()).thenReturn(TASK_TITLE);
+        when(mActorTask.getCurrentActionName()).thenReturn("");
+        when(mActorTask.getLastActedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(sharedService.getTask(TASK_ID)).thenReturn(mActorTask);
+        when(mGlicInstanceHelper.getTaskId()).thenReturn(TASK_ID);
+
+        int tabBId = 999;
+        when(mSecondaryTab.getId()).thenReturn(tabBId);
+        when(mSecondaryGlicInstanceHelper.getConversationTitle()).thenReturn(CONVERSATION_TITLE_1);
+        when(mSecondaryGlicInstanceHelper.getConversationId()).thenReturn(CONVERSATION_ID_1);
+        when(mSecondaryGlicInstanceHelper.getTaskId()).thenReturn(TASK_ID);
+        when(mGlicInstanceHelperNatives.getForTab(mSecondaryTab))
+                .thenReturn(mSecondaryGlicInstanceHelper);
+
+        SettableMonotonicObservableSupplier<Profile> profileSupplierA =
+                ObservableSuppliers.createMonotonic();
+        SettableNullableObservableSupplier<Tab> tabSupplierA = ObservableSuppliers.createNullable();
+        ActorControlStateTracker trackerA =
+                new ActorControlStateTracker(profileSupplierA, tabSupplierA);
+        ActorControlCoordinator coordinatorA =
+                new ActorControlCoordinator(
+                        mTabBottomSheetManager, trackerA, mTabSelectionDelegate);
+        tabSupplierA.set(mTab);
+        profileSupplierA.set(mProfile);
+
+        SettableMonotonicObservableSupplier<Profile> profileSupplierB =
+                ObservableSuppliers.createMonotonic();
+        SettableNullableObservableSupplier<Tab> tabSupplierB = ObservableSuppliers.createNullable();
+        ActorControlStateTracker trackerB =
+                new ActorControlStateTracker(profileSupplierB, tabSupplierB);
+        ActorControlCoordinator coordinatorB =
+                new ActorControlCoordinator(
+                        mTabBottomSheetManager, trackerB, mTabSelectionDelegate);
+        tabSupplierB.set(mSecondaryTab);
+        profileSupplierB.set(mProfile);
+        ShadowLooper.idleMainLooper();
+
+        trackerA.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+        trackerB.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+
+        when(sharedService.getTask(TASK_ID)).thenReturn(null);
+        when(mGlicInstanceHelper.getTaskId()).thenReturn(0);
+        when(mSecondaryGlicInstanceHelper.getTaskId()).thenReturn(0);
+        trackerA.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+        trackerB.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+
+        assertEquals(PeekViewUiState.WAITING, coordinatorA.getPeekViewUiStateForTesting());
+        assertEquals(PeekViewUiState.WAITING, coordinatorB.getPeekViewUiStateForTesting());
+
+        coordinatorA.getModel().get(TabBottomSheetPeekProperties.ON_ACTION_BUTTON_CLICKED).run();
+
+        assertTrue(sharedService.isCompletedTaskAcknowledged(TASK_ID));
+        assertEquals(PeekViewUiState.DEFAULT, coordinatorA.getPeekViewUiStateForTesting());
+        assertEquals(PeekViewUiState.DEFAULT, coordinatorB.getPeekViewUiStateForTesting());
+
+        trackerB.onInstanceChanged();
+
+        assertEquals(PeekViewUiState.DEFAULT, coordinatorB.getPeekViewUiStateForTesting());
+        assertEquals(
+                CONVERSATION_TITLE_1,
+                coordinatorB.getModel().get(TabBottomSheetPeekProperties.TITLE_TEXT));
+
+        coordinatorA.destroy();
+        trackerA.destroy();
+        coordinatorB.destroy();
+        trackerB.destroy();
+    }
+
+    @Test
+    public void testOnTaskStateChanged_finished_alreadyExpanded_clearsWaitingState() {
+        setUpForOnTaskStateChanged();
+        when(mTabBottomSheetManager.isInPeekMode()).thenReturn(false);
+
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+
+        verify(mActorKeyedService).acknowledgeCompletedTask(TASK_ID);
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
+    }
+
+    @Test
+    public void testOnTaskStateChanged_failed_inPeekMode_keepsWaitingState() {
+        setUpForOnTaskStateChanged();
+
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.FAILED);
+
+        verify(mActorKeyedService, never()).acknowledgeCompletedTask(TASK_ID);
+        assertEquals(PeekViewUiState.WAITING, mCoordinator.getPeekViewUiStateForTesting());
+    }
+
+    @Test
+    public void testOnTaskStateChanged_finished_autoExpand_clearsWaitingState() {
+        setUpForOnTaskStateChanged();
+        when(mTabBottomSheetManager.isSheetShowing()).thenReturn(false);
+
+        mStateTracker.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+
+        verify(mTabBottomSheetManager).setSheetExpanded(true);
+        verify(mActorKeyedService).acknowledgeCompletedTask(TASK_ID);
+        assertEquals(PeekViewUiState.DEFAULT, mCoordinator.getPeekViewUiStateForTesting());
     }
 }

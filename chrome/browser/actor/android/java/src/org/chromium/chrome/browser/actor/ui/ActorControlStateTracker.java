@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.actor.ui;
 
+import android.text.TextUtils;
+
 import org.chromium.base.Callback;
 import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
@@ -46,6 +48,8 @@ public class ActorControlStateTracker
     private @Nullable ActorKeyedService mActorKeyedService;
     private @Nullable GlicInstanceHelper mGlicInstanceHelper;
     private @Nullable Integer mTrackedTaskId;
+    private @Nullable Integer mCompletedTaskId;
+    private @Nullable String mTrackedConversationId;
 
     private String mActiveTaskTitle = "";
 
@@ -81,6 +85,7 @@ public class ActorControlStateTracker
                     @Override
                     protected void onObservingDifferentTab(@Nullable Tab tab) {
                         mCurrentTabId = tab != null ? tab.getId() : Tab.INVALID_TAB_ID;
+                        GlicInstanceHelper previousHelper = mGlicInstanceHelper;
                         if (mGlicInstanceHelper != null) {
                             mGlicInstanceHelper.removeObserver(ActorControlStateTracker.this);
                             mGlicInstanceHelper = null;
@@ -90,6 +95,10 @@ public class ActorControlStateTracker
                             if (mGlicInstanceHelper != null) {
                                 mGlicInstanceHelper.addObserver(ActorControlStateTracker.this);
                             }
+                        }
+                        if (mGlicInstanceHelper != previousHelper
+                                && TextUtils.isEmpty(mTrackedConversationId)) {
+                            resetTaskState();
                         }
                         onInstanceChanged();
                     }
@@ -108,6 +117,7 @@ public class ActorControlStateTracker
     }
 
     private void onProfileAdded(Profile profile) {
+        ActorKeyedService previousService = mActorKeyedService;
         if (mActorKeyedService != null) {
             mActorKeyedService.removeObserver(this);
             mActorKeyedService = null;
@@ -117,6 +127,9 @@ public class ActorControlStateTracker
             if (mActorKeyedService != null) {
                 mActorKeyedService.addObserver(this);
             }
+        }
+        if (mActorKeyedService != previousService) {
+            resetTaskState();
         }
         onInstanceChanged();
     }
@@ -153,6 +166,8 @@ public class ActorControlStateTracker
             return;
         }
 
+        boolean isWaitingCompletion = isWaitingCompletionState(newState);
+
         mLatestTaskState = newState;
 
         // TODO(crbug.com/503370476): Use ActorUiStateManager to track when tasks are finished,
@@ -173,11 +188,23 @@ public class ActorControlStateTracker
                     newState);
         }
 
+        if (task != null || isWaitingCompletion) {
+            mTrackedConversationId =
+                    mGlicInstanceHelper != null ? mGlicInstanceHelper.getConversationId() : null;
+        }
+        if (isWaitingCompletion) {
+            mCompletedTaskId = taskId;
+        } else if (task != null) {
+            mCompletedTaskId = null;
+        }
+
         updateState();
 
-        // Clean up state only after the UI has been updated to reflect task completion.
-        if (ActorUtils.isCompletedState(newState)) {
-            mActiveTaskTitle = "";
+        // Clear only the tracked task ID on FINISHED/FAILED so the title and completion state
+        // remain available for the WAITING peek view until acknowledged or switched away.
+        if (newState == ActorTaskState.CANCELLED) {
+            resetTaskState();
+        } else if (isWaitingCompletion) {
             mTrackedTaskId = null;
         }
     }
@@ -200,13 +227,24 @@ public class ActorControlStateTracker
     /** Called when the GLIC instance changes. */
     @Override
     public void onInstanceChanged() {
-        resetTaskState();
         ActorTask task = getActiveTaskAssociatedWithCurrentConversation();
-        if (task == null) {
-            updateState();
-        } else {
+        if (task != null) {
+            resetTaskState();
             onTaskStateChanged(task.getId(), task.getState());
+            return;
         }
+
+        // Preserve completed WAITING state across the instance update (taskId == 0) that follows
+        // task completion for the same conversation.
+        if (!shouldPreserveCompletedTaskState()) {
+            resetTaskState();
+        } else if (TextUtils.isEmpty(mTrackedConversationId) && mGlicInstanceHelper != null) {
+            String currentConversationId = mGlicInstanceHelper.getConversationId();
+            if (!TextUtils.isEmpty(currentConversationId)) {
+                mTrackedConversationId = currentConversationId;
+            }
+        }
+        updateState();
     }
 
     /** Cleans up observers and suppliers. */
@@ -223,13 +261,26 @@ public class ActorControlStateTracker
         if (mProfileSupplier != null && mProfileObserver != null) {
             mProfileSupplier.removeObserver(mProfileObserver);
         }
+        resetTaskState();
+    }
+
+    @Override
+    public void onCompletedTaskAcknowledged(@ActorTaskId int taskId) {
+        if (mCompletedTaskId != null && mCompletedTaskId == taskId) {
+            resetTaskState();
+            updateState();
+        }
     }
 
     /** Clears the completed task state after the user acknowledges it. */
     public void clearWaitingState() {
-        mLatestTaskState = null;
-        mActuatedTabId = Tab.INVALID_TAB_ID;
+        Integer completedTaskId = mCompletedTaskId;
+        ActorKeyedService service = mActorKeyedService;
+        resetTaskState();
         updateState();
+        if (service != null && completedTaskId != null) {
+            service.acknowledgeCompletedTask(completedTaskId);
+        }
     }
 
     /** Returns the ID of the tab that Actor was last acting on. */
@@ -283,8 +334,28 @@ public class ActorControlStateTracker
         return mActorKeyedService.getTask(taskId);
     }
 
+    private static boolean isWaitingCompletionState(@ActorTaskState int state) {
+        return state == ActorTaskState.FINISHED || state == ActorTaskState.FAILED;
+    }
+
+    private boolean shouldPreserveCompletedTaskState() {
+        if (mLatestTaskState == null || !isWaitingCompletionState(mLatestTaskState)) {
+            return false;
+        }
+        if (mActorKeyedService == null
+                || mGlicInstanceHelper == null
+                || mCompletedTaskId == null
+                || mActorKeyedService.isCompletedTaskAcknowledged(mCompletedTaskId)) {
+            return false;
+        }
+        return TextUtils.isEmpty(mTrackedConversationId)
+                || mTrackedConversationId.equals(mGlicInstanceHelper.getConversationId());
+    }
+
     private void resetTaskState() {
         mTrackedTaskId = null;
+        mCompletedTaskId = null;
+        mTrackedConversationId = null;
         mLatestTaskState = null;
         mActiveTaskTitle = "";
         mActuatedTabId = Tab.INVALID_TAB_ID;
