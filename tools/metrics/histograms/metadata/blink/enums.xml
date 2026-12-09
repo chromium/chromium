@@ -6949,6 +6949,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6174" label="SVGUseShadowTreeEventListener"/>
   <int value="6175" label="SubmitEventSubmitterReadAfterShadowDispatch"/>
   <int value="6176" label="V8RTCPeerConnection_GenerateCertificate_Method"/>
+  <int value="6177" label="ContainerTimingAttributeOnBodyOrHtml"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

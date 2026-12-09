@@ -4837,6 +4837,11 @@ void HTMLElement::OnContainerTimingAttrChanged(
       UseCounter::Count(GetDocument(),
                         WebFeature::kContainerTimingAttributeHasRootName);
     }
+    // To evaluate the value of optimizing for roots on <body> and <html>.
+    if (HasTagName(html_names::kBodyTag) || HasTagName(html_names::kHTMLTag)) {
+      UseCounter::Count(GetDocument(),
+                        WebFeature::kContainerTimingAttributeOnBodyOrHtml);
+    }
   }
 
   // Disconnected elements have no records and no layout object, and skipping

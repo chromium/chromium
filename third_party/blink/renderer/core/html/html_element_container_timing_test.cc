@@ -5,6 +5,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
@@ -40,6 +42,22 @@ TEST_P(HTMLElementContainerTimingAttributesTest, UseCounters) {
       WebFeature::kContainerTimingAttributeHasRootName));
   EXPECT_TRUE(
       GetDocument().IsUseCounted(WebFeature::kContainerTimingIgnoreAttribute));
+  EXPECT_FALSE(GetDocument().IsUseCounted(
+      WebFeature::kContainerTimingAttributeOnBodyOrHtml));
+}
+
+TEST_P(HTMLElementContainerTimingAttributesTest, UseCounterOnBody) {
+  GetDocument().body()->setAttribute(html_names::kContainertimingAttr,
+                                     AtomicString("page"));
+  EXPECT_TRUE(GetDocument().IsUseCounted(
+      WebFeature::kContainerTimingAttributeOnBodyOrHtml));
+}
+
+TEST_P(HTMLElementContainerTimingAttributesTest, UseCounterOnHtml) {
+  GetDocument().documentElement()->setAttribute(
+      html_names::kContainertimingAttr, AtomicString("page"));
+  EXPECT_TRUE(GetDocument().IsUseCounted(
+      WebFeature::kContainerTimingAttributeOnBodyOrHtml));
 }
 
 }  // namespace blink
