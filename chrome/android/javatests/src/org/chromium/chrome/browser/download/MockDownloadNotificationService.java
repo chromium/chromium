@@ -12,6 +12,7 @@ import android.graphics.Bitmap;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.offline_items_collection.ContentId;
@@ -28,6 +29,7 @@ public class MockDownloadNotificationService extends DownloadNotificationService
     private final List<Integer> mNotificationIds = new ArrayList<>();
     private boolean mPaused;
     private int mLastNotificationId = DEFAULT_NOTIFICATION_ID;
+    private @Nullable Notification mLastNotification;
     private int mNumberOfNotifications;
 
     List<String> mResumedDownloads = new ArrayList<>();
@@ -36,6 +38,7 @@ public class MockDownloadNotificationService extends DownloadNotificationService
     void updateNotification(int id, Notification notification) {
         mNumberOfNotifications++;
         mLastNotificationId = id;
+        mLastNotification = notification;
         if (!mNotificationIds.contains(id)) mNotificationIds.add(id);
     }
 
@@ -49,6 +52,10 @@ public class MockDownloadNotificationService extends DownloadNotificationService
 
     public int getLastNotificationId() {
         return mLastNotificationId;
+    }
+
+    public @Nullable Notification getLastNotification() {
+        return mLastNotification;
     }
 
     public int getNumberOfNotifications() {

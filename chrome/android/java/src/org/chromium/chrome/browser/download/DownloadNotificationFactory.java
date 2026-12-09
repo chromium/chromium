@@ -209,7 +209,7 @@ public final class DownloadNotificationFactory {
                 checkArgument(downloadUpdate.getNotificationId() != -1);
 
                 contentText = resources.getString(R.string.download_notification_paused);
-                iconId = R.drawable.ic_download_pause;
+                iconId = R.drawable.ic_pause_white_24dp;
 
                 Intent resumeIntent =
                         buildActionIntent(

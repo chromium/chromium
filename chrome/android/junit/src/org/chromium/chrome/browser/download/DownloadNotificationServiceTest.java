@@ -6,15 +6,20 @@ package org.chromium.chrome.browser.download;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+
+import android.app.Notification;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
@@ -59,6 +64,7 @@ public class DownloadNotificationServiceTest {
 
     @Test
     @Feature({"Download"})
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void testBasicDownloadFlow() {
         // Download is in-progress.
         mDownloadNotificationService.notifyDownloadProgress(
@@ -101,6 +107,12 @@ public class DownloadNotificationServiceTest {
         assertFalse(
                 mDownloadForegroundServiceManager.mDownloadUpdateQueue.containsKey(
                         notificationId1));
+        Notification pausedNotification = mDownloadNotificationService.getLastNotification();
+        assertNotNull(pausedNotification);
+        assertEquals(
+                R.drawable.ic_pause_white_24dp,
+                pausedNotification.extras.getInt(
+                        DownloadNotificationService.EXTRA_NOTIFICATION_BUNDLE_ICON_ID));
 
         // Download is again in-progress.
         mDownloadNotificationService.notifyDownloadProgress(
@@ -141,6 +153,13 @@ public class DownloadNotificationServiceTest {
         assertFalse(
                 mDownloadForegroundServiceManager.mDownloadUpdateQueue.containsKey(
                         notificationId1));
+        Notification completedNotification = mDownloadNotificationService.getLastNotification();
+        assertNotNull(completedNotification);
+        assertNotNull(completedNotification.getLargeIcon());
+        assertEquals(
+                R.drawable.offline_pin,
+                completedNotification.extras.getInt(
+                        DownloadNotificationService.EXTRA_NOTIFICATION_BUNDLE_ICON_ID));
     }
 
     @Test

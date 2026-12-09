@@ -11,15 +11,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.shapes.OvalShape;
 import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
+import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
@@ -502,9 +502,10 @@ public class DownloadNotificationService {
         int notificationId = getNotificationId(id);
         boolean needsDefaultIcon = icon == null || OtrProfileId.isOffTheRecord(otrProfileId);
         if (mDownloadSuccessLargeIcon == null && needsDefaultIcon) {
-            Bitmap bitmap =
-                    BitmapFactory.decodeResource(context.getResources(), R.drawable.offline_pin);
-            mDownloadSuccessLargeIcon = getLargeNotificationIcon(bitmap);
+            Drawable drawable = AppCompatResources.getDrawable(context, R.drawable.offline_pin);
+            if (drawable != null) {
+                mDownloadSuccessLargeIcon = getLargeNotificationIcon(drawable);
+            }
         }
         if (needsDefaultIcon) icon = mDownloadSuccessLargeIcon;
         DownloadUpdate downloadUpdate =
@@ -649,7 +650,7 @@ public class DownloadNotificationService {
                 context, DownloadStatus.DANGEROUS, notificationId, notification);
     }
 
-    private Bitmap getLargeNotificationIcon(Bitmap bitmap) {
+    private Bitmap getLargeNotificationIcon(Drawable drawable) {
         Resources resources = ContextUtils.getApplicationContext().getResources();
         int height = (int) resources.getDimension(android.R.dimen.notification_large_icon_height);
         int width = (int) resources.getDimension(android.R.dimen.notification_large_icon_width);
@@ -661,18 +662,20 @@ public class DownloadNotificationService {
         final Bitmap result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(result);
         circle.draw(canvas, paint);
-        float leftOffset = (width - bitmap.getWidth()) / 2f;
-        float topOffset = (height - bitmap.getHeight()) / 2f;
-        if (leftOffset >= 0 && topOffset >= 0) {
-            canvas.drawBitmap(bitmap, leftOffset, topOffset, null);
+        int intrinsicWidth = drawable.getIntrinsicWidth();
+        int intrinsicHeight = drawable.getIntrinsicHeight();
+        if (intrinsicWidth > 0
+                && intrinsicHeight > 0
+                && intrinsicWidth <= width
+                && intrinsicHeight <= height) {
+            int left = (width - intrinsicWidth) / 2;
+            int top = (height - intrinsicHeight) / 2;
+            drawable.setBounds(left, top, left + intrinsicWidth, top + intrinsicHeight);
         } else {
-            // Scale down the icon into the notification icon dimensions
-            canvas.drawBitmap(
-                    bitmap,
-                    new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()),
-                    new Rect(0, 0, width, height),
-                    null);
+            // Scale the icon into the notification icon dimensions.
+            drawable.setBounds(0, 0, width, height);
         }
+        drawable.draw(canvas);
         return result;
     }
 
