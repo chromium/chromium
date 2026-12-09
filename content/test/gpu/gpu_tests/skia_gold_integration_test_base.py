@@ -96,7 +96,6 @@ class SkiaGoldTestCase:
     self.refresh_after_finish = refresh_after_finish
 
 
-
 class SkiaGoldIntegrationTestBase(gpu_integration_test.GpuIntegrationTest):
   """Base class for all tests that upload results to Skia Gold."""
 
@@ -232,6 +231,20 @@ class SkiaGoldIntegrationTestBase(gpu_integration_test.GpuIntegrationTest):
         "(Mainly on Mac) don't restore the system's original color "
         'profile after the test completes; leave the system using the '
         'sRGB color profile. See http://crbug.com/784456.'
+      ),
+    )
+    parser.add_argument(
+      '--code-review-system',
+      help=(
+        'A non-default code review system to pass to pass to Gold, if '
+        'applicable'
+      ),
+    )
+    parser.add_argument(
+      '--continuous-integration-system',
+      help=(
+        'A non-default continuous integration system to pass to Gold, if '
+        'applicable'
       ),
     )
     parser.add_argument(
@@ -472,7 +485,6 @@ class SkiaGoldIntegrationTestBase(gpu_integration_test.GpuIntegrationTest):
     produced on, e.g. a comment that will be surfaced in Gold's UI.
     """
     return {}
-
 
   def _UploadTestResultToSkiaGold(
     self,
