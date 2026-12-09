@@ -13,3 +13,10 @@ stages {
   }
   publish { git {} }
 }
+latest {
+  semver {}
+  git {
+    repository: "https://github.com/madler/zlib"
+    tags {}
+  }
+}
