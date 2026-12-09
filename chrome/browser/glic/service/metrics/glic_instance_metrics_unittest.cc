@@ -50,6 +50,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/net_errors.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -6158,4 +6159,26 @@ TEST_F(GlicInstanceMetricsTest,
       DaisyChainFirstAction::kInputSubmitted, 1);
 }
 
+TEST_F(GlicInstanceMetricsTest, WindowOpenUkm) {
+  metrics_.OnOpen(mojom::InvocationSource::kOsHotkey,
+                  ShowOptions{FloatingShowOptions{}});
+  metrics_.OnOpen(mojom::InvocationSource::kTopChromeButton,
+                  ShowOptions::ForSidePanel(mock_tab_));
+
+  auto entries = ukm_tester_.GetEntriesByName("Glic.WindowOpen");
+  ASSERT_EQ(entries.size(), 2u);
+
+  ukm_tester_.ExpectEntryMetric(entries[0], "Attached", false);
+  ukm_tester_.ExpectEntryMetric(
+      entries[0], "InvocationSource",
+      static_cast<int64_t>(mojom::InvocationSource::kOsHotkey));
+  EXPECT_EQ(entries[0]->source_id, ukm::NoURLSourceId());
+  EXPECT_FALSE(ukm_tester_.GetSourceForSourceId(entries[0]->source_id));
+
+  ukm_tester_.ExpectEntryMetric(entries[1], "Attached", true);
+  ukm_tester_.ExpectEntryMetric(
+      entries[1], "InvocationSource",
+      static_cast<int64_t>(mojom::InvocationSource::kTopChromeButton));
+  EXPECT_EQ(entries[1]->source_id, ukm::NoURLSourceId());
+}
 }  // namespace glic

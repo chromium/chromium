@@ -31,7 +31,6 @@
 #include "chrome/browser/glic/common/glic_locked_fullscreen.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_manager.h"
 #include "chrome/browser/glic/gemini_enterprise/glic_gemini_enterprise_manager.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_zero_state_suggestions_manager.h"
 #include "chrome/browser/glic/host/context/glic_active_pinned_focused_tab_manager.h"
@@ -676,8 +675,6 @@ void GlicInstanceImpl::Show(ShowOptions options) {
 
   if (instance_metrics().MarkShownAndCheckIfFirstTime(new_key)) {
     instance_metrics().OnOpen(options.invocation_source, options);
-    service_->metrics()->OnGlicWindowStartedOpening(/*attached=*/false,
-                                                    options.invocation_source);
     tabs::TabInterface* tab = GetTabFromEmbedderKey(new_key);
     if (!tab) {
       tab = GetSharingManagerInternal().GetFocusedTabData().focus();

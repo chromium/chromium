@@ -1438,6 +1438,13 @@ void GlicInstanceMetrics::OnOpen(glic::mojom::InvocationSource source,
                                            : "Instance.SidePanel.OpenSource";
   metric_reporter_.RecordEnumeration(open_source_base, source);
 
+  // TODO(b/452120577): Decide whether and which tab's UKM source ID should be
+  // attached when the window opens.
+  ukm::builders::Glic_WindowOpen(ukm::NoURLSourceId())
+      .SetAttached(!is_floaty)
+      .SetInvocationSource(static_cast<int64_t>(source))
+      .Record(ukm::UkmRecorder::Get());
+
   // 5. Log Zoom Level
   if (pref_service_) {
     int zoom_level = pref_service_->GetInteger(prefs::kGlicZoomLevel);

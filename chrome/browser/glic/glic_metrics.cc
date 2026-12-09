@@ -23,9 +23,6 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/prefs/pref_service.h"
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
-#include "services/metrics/public/cpp/ukm_builders.h"
-#include "services/metrics/public/cpp/ukm_recorder.h"
-#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/base/accelerators/accelerator.h"
 
 namespace glic {
@@ -190,16 +187,6 @@ void GlicMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
       "Glic.Fre.FirstResponseTime",
       base::TimeTicks::Now() - first_query_after_fre_time_);
   first_query_after_fre_time_ = base::TimeTicks();
-}
-
-void GlicMetrics::OnGlicWindowStartedOpening(bool attached,
-                                             mojom::InvocationSource source) {
-  // TODO(b/452120577): No tab context is known at this point, so no page
-  // source ID is attached.
-  ukm::builders::Glic_WindowOpen(ukm::NoURLSourceId())
-      .SetAttached(attached)
-      .SetInvocationSource(static_cast<int64_t>(source))
-      .Record(ukm::UkmRecorder::Get());
 }
 
 void GlicMetrics::OnImpressionTimerFired() {

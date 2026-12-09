@@ -416,23 +416,6 @@ TEST_F(GlicMetricsTest, OnUserInputSubmittedUpdatesOnboarding) {
       static_cast<int64_t>(OnboardingFunnelStep::kFirstPromptSubmitted));
 }
 
-TEST_F(GlicMetricsTest, WindowOpenUkm) {
-  metrics()->OnGlicWindowStartedOpening(/*attached=*/false,
-                                        mojom::InvocationSource::kFre);
-
-  auto entries = ukm_tester().GetEntriesByName("Glic.WindowOpen");
-  ASSERT_EQ(entries.size(), 1u);
-  auto entry = entries[0];
-  ukm_tester().ExpectEntryMetric(entry, "Attached", false);
-  ukm_tester().ExpectEntryMetric(
-      entry, "InvocationSource",
-      static_cast<int64_t>(mojom::InvocationSource::kFre));
-  // TODO(b/452120577): No page source ID is attached yet.
-  EXPECT_EQ(entry->source_id, ukm::NoURLSourceId());
-  auto* source = ukm_tester().GetSourceForSourceId(entry->source_id);
-  EXPECT_FALSE(source);
-}
-
 TEST_F(GlicMetricsTest, ImpressionBeforeFreNotPermittedByPolicy) {
   enabling()->SetCompletedFre(prefs::FreStatus::kNotStarted);
 
