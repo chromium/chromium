@@ -111,7 +111,7 @@ updater_mac_builder(
     name = "mac-updater-try-builder-rel",
     mirrors = [
         "ci/mac-updater-builder-rel",
-        "ci/mac13-x64-updater-tester-rel",
+        "ci/mac15-x64-updater-tester-rel",
     ],
     gn_args = gn_args.config(
         configs = [
