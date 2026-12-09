@@ -46,10 +46,10 @@ final class SimulatedDisplayRuleTestUtils {
         final String mRoleHolder;
 
         Snapshot() {
-            mOverlaySetting = globalSetting(OVERLAY_SETTING);
-            mMirrorSetting = secureSetting(MIRROR_SETTING);
-            mTopologySetting = secureSetting(TOPOLOGY_SETTING);
-            mRoleHolder = roleHolder();
+            mOverlaySetting = getGlobalSetting(OVERLAY_SETTING);
+            mMirrorSetting = getSecureSetting(MIRROR_SETTING);
+            mTopologySetting = getSecureSetting(TOPOLOGY_SETTING);
+            mRoleHolder = getRoleHolder();
         }
 
         @Override
@@ -108,31 +108,31 @@ final class SimulatedDisplayRuleTestUtils {
         }
     }
 
-    static int currentUser() {
+    static int getCurrentUser() {
         return Integer.parseInt(shell("am get-current-user"));
     }
 
-    static String appPackage() {
+    static String getAppPackage() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
     }
 
-    static @Nullable String globalSetting(String name) {
+    static @Nullable String getGlobalSetting(String name) {
         return toValue(shell("settings get global " + name));
     }
 
-    static @Nullable String secureSetting(String name) {
-        return toValue(shell("settings get --user " + currentUser() + " secure " + name));
+    static @Nullable String getSecureSetting(String name) {
+        return toValue(shell("settings get --user " + getCurrentUser() + " secure " + name));
     }
 
     /** The browser role holder for the current user, or empty if nobody holds the role. */
-    static String roleHolder() {
-        return shell("cmd role get-role-holders --user " + currentUser() + " " + BROWSER_ROLE);
+    static String getRoleHolder() {
+        return shell("cmd role get-role-holders --user " + getCurrentUser() + " " + BROWSER_ROLE);
     }
 
     static void addRoleHolder(String packageName) {
         shell(
                 "cmd role add-role-holder --user "
-                        + currentUser()
+                        + getCurrentUser()
                         + " "
                         + BROWSER_ROLE
                         + " "
@@ -143,7 +143,7 @@ final class SimulatedDisplayRuleTestUtils {
     static void removeRoleHolder(String packageName) {
         shell(
                 "cmd role remove-role-holder --user "
-                        + currentUser()
+                        + getCurrentUser()
                         + " "
                         + BROWSER_ROLE
                         + " "
@@ -151,25 +151,34 @@ final class SimulatedDisplayRuleTestUtils {
                         + " 1");
     }
 
-    static DisplayManager displayManager() {
+    static DisplayManager getDisplayManager() {
         Context context = ContextUtils.getApplicationContext();
         return context.getSystemService(DisplayManager.class);
     }
 
     /** The overlay displays that {@link DisplayManager} reports. */
-    static List<Display> overlayDisplays() {
+    static List<Display> getOverlayDisplays() {
         List<Display> displays = new ArrayList<>();
-        for (Display display : displayManager().getDisplays()) {
+        for (Display display : getDisplayManager().getDisplays()) {
             if (display.getName().startsWith(OVERLAY_DISPLAY_NAME_PREFIX)) displays.add(display);
         }
         return displays;
     }
 
-    /** Waits until {@link #overlayDisplays} has {@code count} entries. */
+    /** The density of {@code display}, as a context on it reports. */
+    static int getDensityDpi(Display display) {
+        return ContextUtils.getApplicationContext()
+                .createDisplayContext(display)
+                .getResources()
+                .getConfiguration()
+                .densityDpi;
+    }
+
+    /** Waits until {@link #getOverlayDisplays} has {@code count} entries. */
     static void waitForOverlayDisplayCount(int count) {
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
-                    List<Display> displays = overlayDisplays();
+                    List<Display> displays = getOverlayDisplays();
                     if (displays.size() != count) {
                         throw new CriteriaNotSatisfiedException(
                                 "Expected " + count + " overlay displays, found " + displays);

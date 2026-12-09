@@ -773,7 +773,9 @@ android_library("ui_java_test_support") {
 android_library("multidisplay_test_support_java") {
   testonly = true
   sources = [
+    "javatests/src/org/chromium/ui/test/util/multidisplay/DisplayMonitor.java",
     "javatests/src/org/chromium/ui/test/util/multidisplay/DisplaySpec.java",
+    "javatests/src/org/chromium/ui/test/util/multidisplay/SimulatedDisplay.java",
     "javatests/src/org/chromium/ui/test/util/multidisplay/SimulatedDisplayRule.java",
   ]
   deps = [

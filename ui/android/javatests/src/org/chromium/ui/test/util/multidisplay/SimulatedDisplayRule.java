@@ -36,13 +36,26 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A JUnit rule that creates real simulated displays on desktop Android, using the OS overlay
  * display mechanism.
+ *
+ * <p>The rule guarantees the following:
+ *
+ * <ul>
+ *   <li>A display added with {@link #addDisplay} has the requested size and density and is usable.
+ *   <li>Every display is gone once it is removed or the rule's scope ends.
+ *   <li>The app under test holds the browser role while the scope is active.
+ * </ul>
+ *
+ * <p>Whether the app reacted correctly is for the test to assert.
  *
  * <p>Tests that use it must carry {@code @Restriction(DeviceFormFactor.DESKTOP_FREEFORM)} and
  * {@code @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)}. The rule never skips: on any other
@@ -50,15 +63,23 @@ import java.util.Map;
  *
  * <p>When its scope starts, the rule removes leftover overlay displays, turns display mirroring off
  * and includes the default display in the display topology, and grants the browser role to the app
- * under test if it doesn't hold it. When the scope ends, it removes overlay displays and puts the
- * role and settings back as it found them.
+ * under test if it doesn't hold it. When the scope ends, it removes its displays and puts the role
+ * and settings back as it found them.
  *
  * <p>Declared with {@code @Rule}, the scope is one test method. Declared with {@code @ClassRule},
- * the scope is the whole class, and the class should be {@code @Batch(Batch.PER_CLASS)}, since an
- * unbatched method runs in its own process anyway.
+ * the scope is the whole class: displays stay until a test removes them or the class ends, and the
+ * class should be {@code @Batch(Batch.PER_CLASS)}, since an unbatched method runs in its own
+ * process anyway.
  */
 @NullMarked
 public class SimulatedDisplayRule implements TestRule {
+    /**
+     * The most overlay displays that can exist at once. This is a hard limit in the OS
+     * (OverlayDisplayAdapter), not a choice made here: the OS ignores every entry in the overlay
+     * setting after the fourth.
+     */
+    public static final int MAX_DISPLAYS = 4;
+
     /** Prefix of the name the OS gives every overlay display. */
     static final String OVERLAY_DISPLAY_NAME_PREFIX = "Overlay #";
 
@@ -85,6 +106,9 @@ public class SimulatedDisplayRule implements TestRule {
     /** RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, so the test process survives. */
     private static final String DONT_KILL_APP_FLAG = "1";
 
+    /** Separator between displays in the overlay setting. */
+    private static final String DISPLAY_SEPARATOR = ";";
+
     /** Unscaled timeout of every wait. One move in the spike took 11.5 s. */
     private static final long WAIT_TIMEOUT_MS = 15000;
 
@@ -92,6 +116,12 @@ public class SimulatedDisplayRule implements TestRule {
 
     /** Unscaled time to wait for the OS to show a home screen on a new display. */
     private static final long HOME_SCREEN_TIMEOUT_MS = 5000;
+
+    /** Makes unique ids distinct within a process. */
+    private static final AtomicInteger sNextUniqueIdIndex = new AtomicInteger();
+
+    /** The displays that currently exist, in the order added. Touched on the test thread only. */
+    private final List<SimulatedDisplay> mDisplays = new ArrayList<>();
 
     /** Secure settings the rule changed, mapped to the recorded value. Null means unset. */
     private final Map<String, @Nullable String> mRecordedSettings = new LinkedHashMap<>();
@@ -102,7 +132,9 @@ public class SimulatedDisplayRule implements TestRule {
     /** Whether setup touched device state, so teardown has work to do. */
     private boolean mSetUpStarted;
 
+    private @Nullable DisplayMonitor mMonitor;
     private int mUserId;
+    private String mUniqueIdPrefix = "";
     private String mAppPackage = "";
 
     /**
@@ -123,6 +155,105 @@ public class SimulatedDisplayRule implements TestRule {
                 evaluateInScope(base, isClassScope);
             }
         };
+    }
+
+    /**
+     * Creates a display and returns once it is announced, valid, and in the display topology.
+     *
+     * @throws IllegalStateException if {@link #MAX_DISPLAYS} displays exist already.
+     */
+    public SimulatedDisplay addDisplay(DisplaySpec spec) {
+        checkUsable();
+        if (mDisplays.size() >= MAX_DISPLAYS) {
+            throw new IllegalStateException(
+                    "At most " + MAX_DISPLAYS + " simulated displays can exist at once");
+        }
+        DisplayManager displayManager = getDisplayManager();
+        DisplayMonitor monitor = getMonitor();
+        String uniqueId = mUniqueIdPrefix + sNextUniqueIdIndex.getAndIncrement();
+
+        // The monitor is already listening, so any display announced from now on is recorded.
+        Set<Integer> existing = new HashSet<>(monitor.getAnnounced());
+        for (Display display : displayManager.getDisplays()) {
+            existing.add(display.getDisplayId());
+        }
+        List<String> entries = new ArrayList<>();
+        for (SimulatedDisplay display : mDisplays) {
+            entries.add(display.getSpec().toOverlaySetting(display.getUniqueId()));
+        }
+        entries.add(spec.toOverlaySetting(uniqueId));
+        writeOverlaySetting(entries);
+
+        int[] newId = {Display.INVALID_DISPLAY};
+        waitFor(
+                () -> {
+                    for (int id : monitor.getAnnounced()) {
+                        if (existing.contains(id)) continue;
+                        Display display = displayManager.getDisplay(id);
+                        if (display != null && isOverlayDisplay(display)) {
+                            newId[0] = id;
+                            return;
+                        }
+                    }
+                    throw new CriteriaNotSatisfiedException(
+                            "No new overlay display was announced for " + spec);
+                });
+        int displayId = newId[0];
+        waitFor(
+                () -> {
+                    Display display = displayManager.getDisplay(displayId);
+                    if (display == null || !isValid(display)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Display " + displayId + " is not valid: " + display);
+                    }
+                });
+        waitFor(
+                () -> {
+                    if (!isInTopology(displayId)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Display "
+                                        + displayId
+                                        + " is not in the topology: "
+                                        + describeTopology());
+                    }
+                });
+
+        waitForHomeScreen(displayId);
+
+        SimulatedDisplay display = new SimulatedDisplay(displayId, spec, uniqueId);
+        mDisplays.add(display);
+        Log.i(TAG, "Added %s", display);
+        return display;
+    }
+
+    /**
+     * Removes one display and waits until {@link DisplayManager} no longer has it, by id or in
+     * {@link DisplayManager#getDisplays()}, and it has left the display topology. The other
+     * displays keep their ids.
+     *
+     * @throws IllegalArgumentException if the display is not one this rule created and still has.
+     */
+    public void remove(SimulatedDisplay display) {
+        checkUsable();
+        if (!mDisplays.contains(display)) {
+            throw new IllegalArgumentException(
+                    display + " was not added by this rule, or was removed already");
+        }
+        int displayId = display.getDisplayId();
+        mDisplays.remove(display);
+        List<String> entries = new ArrayList<>();
+        for (SimulatedDisplay remaining : mDisplays) {
+            entries.add(remaining.getSpec().toOverlaySetting(remaining.getUniqueId()));
+        }
+        writeOverlaySetting(entries);
+        waitForDisplaysGone(Collections.singletonList(displayId));
+        Log.i(TAG, "Removed %s", display);
+    }
+
+    /** Returns the displays that currently exist, in the order added. */
+    public List<SimulatedDisplay> getDisplays() {
+        checkUsable();
+        return Collections.unmodifiableList(new ArrayList<>(mDisplays));
     }
 
     private void evaluateInScope(Statement base, boolean isClassScope) throws Throwable {
@@ -153,11 +284,21 @@ public class SimulatedDisplayRule implements TestRule {
         if (cleanupFailure != null) throw cleanupFailure;
     }
 
+    private void checkUsable() {
+        if (!mActive || !mSetUpStarted) {
+            throw new IllegalStateException(
+                    "SimulatedDisplayRule can only be used while it is active");
+        }
+    }
+
     private void setUp() {
         mSetUpStarted = true;
+        mMonitor = new DisplayMonitor(getDisplayManager());
+        mMonitor.start();
         mUserId = readCurrentUser();
         mAppPackage =
                 InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+        mUniqueIdPrefix = "mdtest_" + Long.toString(System.currentTimeMillis(), 36) + "_";
 
         removeLeftoverOverlays();
         recordAndSetSecureSetting(MIRROR_SETTING, MIRROR_VALUE);
@@ -172,6 +313,9 @@ public class SimulatedDisplayRule implements TestRule {
         failure = runCleanupStep(failure, this::removeAllDisplays);
         failure = runCleanupStep(failure, this::restoreBrowserRole);
         failure = runCleanupStep(failure, this::restoreSecureSettings);
+        if (mMonitor != null) mMonitor.stop();
+        mMonitor = null;
+        mDisplays.clear();
         mRecordedSettings.clear();
         mPreviousHolder = null;
         mSetUpStarted = false;
@@ -190,7 +334,10 @@ public class SimulatedDisplayRule implements TestRule {
     }
 
     private void removeAllDisplays() {
-        List<Integer> ids = getOverlayDisplayIds();
+        List<Integer> ids = new ArrayList<>();
+        for (SimulatedDisplay display : mDisplays) ids.add(display.getDisplayId());
+        ids.addAll(getOverlayDisplayIds());
+        mDisplays.clear();
         runShellCommand("settings delete global " + OVERLAY_SETTING);
         waitForDisplaysGone(ids);
     }
@@ -321,6 +468,18 @@ public class SimulatedDisplayRule implements TestRule {
                 });
     }
 
+    private void writeOverlaySetting(List<String> entries) {
+        if (entries.isEmpty()) {
+            runShellCommand("settings delete global " + OVERLAY_SETTING);
+        } else {
+            runShellCommand(
+                    "settings put global "
+                            + OVERLAY_SETTING
+                            + " "
+                            + TextUtils.join(DISPLAY_SEPARATOR, entries));
+        }
+    }
+
     /**
      * Waits until none of {@code displayIds}, nor any overlay display, is left.
      *
@@ -341,7 +500,7 @@ public class SimulatedDisplayRule implements TestRule {
                         if (isListed(id)) remaining.add(id + " in DisplayManager.getDisplays()");
                     }
                     for (int id : getOverlayDisplayIds()) {
-                        if (!displayIds.contains(id)) {
+                        if (!displayIds.contains(id) && !isTrackedDisplay(id)) {
                             remaining.add("overlay " + id + " in DisplayManager");
                         }
                     }
@@ -350,6 +509,14 @@ public class SimulatedDisplayRule implements TestRule {
                                 "Displays were not removed: " + remaining);
                     }
                 });
+    }
+
+    /** Whether {@code displayId} is a display this rule added and has not removed. */
+    private boolean isTrackedDisplay(int displayId) {
+        for (SimulatedDisplay display : mDisplays) {
+            if (display.getDisplayId() == displayId) return true;
+        }
+        return false;
     }
 
     /** Whether {@link DisplayManager#getDisplays()} still lists the display. */
@@ -374,6 +541,12 @@ public class SimulatedDisplayRule implements TestRule {
         return topology != null && topology.getAbsoluteBounds().indexOfKey(displayId) >= 0;
     }
 
+    private String describeTopology() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return "unavailable";
+        DisplayTopology topology = getDisplayManager().getDisplayTopology();
+        return topology == null ? "null" : topology.getAbsoluteBounds().toString();
+    }
+
     /** The browser role holder for the current user, or empty if nobody holds the role. */
     private String readBrowserRoleHolder() {
         return runShellCommand("cmd role get-role-holders --user " + mUserId + " " + BROWSER_ROLE);
@@ -382,6 +555,12 @@ public class SimulatedDisplayRule implements TestRule {
     private @Nullable String readSecureSetting(String name) {
         return toSettingValue(
                 runShellCommand("settings get --user " + mUserId + " secure " + name));
+    }
+
+    private DisplayMonitor getMonitor() {
+        DisplayMonitor monitor = mMonitor;
+        if (monitor == null) throw new IllegalStateException("Not set up");
+        return monitor;
     }
 
     private static boolean isDeviceSupported() {
@@ -454,6 +633,15 @@ public class SimulatedDisplayRule implements TestRule {
 
     private static boolean isOverlayDisplay(Display display) {
         return display.getName().startsWith(OVERLAY_DISPLAY_NAME_PREFIX);
+    }
+
+    /** Whether the display is on, with non-zero metrics. */
+    private static boolean isValid(Display display) {
+        Display.Mode mode = display.getMode();
+        return display.isValid()
+                && display.getState() == Display.STATE_ON
+                && mode.getPhysicalWidth() > 0
+                && mode.getPhysicalHeight() > 0;
     }
 
     private static int readCurrentUser() {

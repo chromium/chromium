@@ -6,8 +6,24 @@ package org.chromium.chrome.browser.multidisplay;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.MIRROR_SETTING;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.OVERLAY_SETTING;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.TOPOLOGY_SETTING;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.addRoleHolder;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getAppPackage;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getGlobalSetting;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getOverlayDisplays;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getRoleHolder;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.getSecureSetting;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.removeRoleHolder;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.shell;
+import static org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.waitForOverlayDisplayCount;
 
 import android.os.Build;
 
@@ -24,8 +40,10 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.browser.multidisplay.SimulatedDisplayRuleTestUtils.Snapshot;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.test.util.multidisplay.DisplaySpec;
 import org.chromium.ui.test.util.multidisplay.SimulatedDisplayRule;
 
 import java.util.List;
@@ -60,9 +78,7 @@ public class SimulatedDisplayRuleScopeTest {
                 () -> {
                     bodyRan.set(true);
                     assertEquals(
-                            "The leftover overlay should be gone",
-                            List.of(),
-                            SimulatedDisplayRuleTestUtils.overlayDisplays());
+                            "The leftover overlay should be gone", List.of(), getOverlayDisplays());
                 });
 
         assertTrue(bodyRan.get());
@@ -71,15 +87,16 @@ public class SimulatedDisplayRuleScopeTest {
     @Test
     @MediumTest
     public void testRoleIsGrantedAndRestored() throws Throwable {
-        String appPackage = SimulatedDisplayRuleTestUtils.appPackage();
-        String original = SimulatedDisplayRuleTestUtils.roleHolder();
+        String appPackage = getAppPackage();
+        String original = getRoleHolder();
         try {
-            SimulatedDisplayRuleTestUtils.removeRoleHolder(appPackage);
+            removeRoleHolder(appPackage);
             waitForRoleHolder(appPackage, false);
-            String readBack = SimulatedDisplayRuleTestUtils.roleHolder();
-            assertFalse(
+            String readBack = getRoleHolder();
+            assertNotEquals(
                     "The app should not hold the role before the rule starts",
-                    readBack.equals(appPackage));
+                    appPackage,
+                    readBack);
             AtomicBoolean bodyRan = new AtomicBoolean();
 
             apply(
@@ -87,24 +104,43 @@ public class SimulatedDisplayRuleScopeTest {
                     METHOD_SCOPE,
                     () -> {
                         bodyRan.set(true);
-                        assertEquals(
-                                "The app should hold the role",
-                                appPackage,
-                                SimulatedDisplayRuleTestUtils.roleHolder());
+                        assertEquals("The app should hold the role", appPackage, getRoleHolder());
                     });
 
             assertTrue(bodyRan.get());
-            assertEquals(
-                    "The role holder should be restored",
-                    readBack,
-                    SimulatedDisplayRuleTestUtils.roleHolder());
+            assertEquals("The role holder should be restored", readBack, getRoleHolder());
         } finally {
             if (original.equals(appPackage)) {
-                SimulatedDisplayRuleTestUtils.addRoleHolder(appPackage);
+                addRoleHolder(appPackage);
                 waitForRoleHolder(appPackage, true);
             }
         }
-        assertEquals(original, SimulatedDisplayRuleTestUtils.roleHolder());
+        assertEquals(original, getRoleHolder());
+    }
+
+    @Test
+    @MediumTest
+    public void testFailingBodyIsCleanedUp() throws Throwable {
+        Snapshot before = new Snapshot();
+        SimulatedDisplayRule rule = new SimulatedDisplayRule();
+        RuntimeException bodyFailure = new RuntimeException("Failure from the test body");
+        ThrowingRunnable body =
+                () -> {
+                    rule.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+                    assertEquals(1, getOverlayDisplays().size());
+                    assertEquals("0", getSecureSetting(MIRROR_SETTING));
+                    assertEquals("1", getSecureSetting(TOPOLOGY_SETTING));
+                    throw bodyFailure;
+                };
+
+        Throwable thrown = assertThrows(Throwable.class, () -> apply(rule, METHOD_SCOPE, body));
+
+        assertSame(bodyFailure, thrown);
+        assertEquals(0, thrown.getSuppressed().length);
+        assertEquals(List.of(), getOverlayDisplays());
+        assertNull(getGlobalSetting(OVERLAY_SETTING));
+        assertEquals(before.mMirrorSetting, getSecureSetting(MIRROR_SETTING));
+        assertEquals(before.mTopologySetting, getSecureSetting(TOPOLOGY_SETTING));
     }
 
     @Test
@@ -112,23 +148,15 @@ public class SimulatedDisplayRuleScopeTest {
     public void testApplyingInBothScopesAtOnceThrows() {
         SimulatedDisplayRule rule = new SimulatedDisplayRule();
         AtomicBoolean innerBodyRan = new AtomicBoolean();
+        ThrowingRunnable innerApply = () -> apply(rule, METHOD_SCOPE, () -> innerBodyRan.set(true));
 
         IllegalStateException error =
                 assertThrows(
-                        IllegalStateException.class,
-                        () ->
-                                apply(
-                                        rule,
-                                        CLASS_SCOPE,
-                                        () ->
-                                                apply(
-                                                        rule,
-                                                        METHOD_SCOPE,
-                                                        () -> innerBodyRan.set(true))));
+                        IllegalStateException.class, () -> apply(rule, CLASS_SCOPE, innerApply));
 
         assertTrue(error.getMessage(), error.getMessage().contains("already active"));
         assertFalse("The inner body should not run", innerBodyRan.get());
-        assertEquals(List.of(), SimulatedDisplayRuleTestUtils.overlayDisplays());
+        assertEquals(List.of(), getOverlayDisplays());
     }
 
     private static void apply(SimulatedDisplayRule rule, Description scope, ThrowingRunnable body)
@@ -146,18 +174,14 @@ public class SimulatedDisplayRuleScopeTest {
 
     /** Writes the overlay setting directly and waits until that display exists. */
     private static void createLeftoverOverlay() {
-        SimulatedDisplayRuleTestUtils.shell(
-                "settings put global "
-                        + SimulatedDisplayRuleTestUtils.OVERLAY_SETTING
-                        + " "
-                        + LEFTOVER_OVERLAY);
-        SimulatedDisplayRuleTestUtils.waitForOverlayDisplayCount(1);
+        shell("settings put global " + OVERLAY_SETTING + " " + LEFTOVER_OVERLAY);
+        waitForOverlayDisplayCount(1);
     }
 
     private static void waitForRoleHolder(String packageName, boolean isHolder) {
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
-                    String holder = SimulatedDisplayRuleTestUtils.roleHolder();
+                    String holder = getRoleHolder();
                     if (holder.equals(packageName) != isHolder) {
                         throw new CriteriaNotSatisfiedException(
                                 "Role holder: \"" + holder + "\", expected holder=" + isHolder);
