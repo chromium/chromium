@@ -494,6 +494,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
 
     /** Destroy any members that needs clean up. */
     public void destroy() {
+        dismissColorIconPopupWindow();
         mAttachViewCallback.onResult(null);
         mTabListCoordinator.onDestroy();
         mMediator.destroy();
@@ -509,7 +510,6 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
             mTabListEditorDataProvider.destroy();
         }
 
-        dismissColorIconPopupWindow();
         if (mTabLabeller != null) {
             mTabLabeller.destroy();
         }

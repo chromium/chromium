@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
@@ -42,6 +43,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.PopupWindow;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
@@ -132,6 +134,7 @@ import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -675,8 +678,8 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         controller.hideDialog(false);
     }
 
-    @Test
-    public void testColorPickerPopupIsTouchModalAndDismissedOnHide() {
+    private void runWithMockColorPickerPopup(
+            BiConsumer<DialogController, ChromePopupWindow> testBody) {
         UiWidgetFactory originalFactory = UiWidgetFactory.getInstance();
         UiWidgetFactory mockFactory = mock(UiWidgetFactory.class);
         ChromePopupWindow mockPopupWindow = mock(ChromePopupWindow.class);
@@ -696,15 +699,56 @@ public class TabSwitcherPaneCoordinatorUnitTest {
                     .get(TabGridDialogProperties.COLOR_ICON_CLICK_LISTENER)
                     .onClick(colorIcon);
 
-            verify(mockPopupWindow).setFocusable(true);
-            verify(mockPopupWindow).setTouchModal(true);
-            verify(mockPopupWindow).setOutsideTouchable(true);
-
-            controller.hideDialog(/* showAnimation= */ true);
-            verify(mockPopupWindow).dismiss();
+            testBody.accept(controller, mockPopupWindow);
         } finally {
             UiWidgetFactory.setInstance(originalFactory);
         }
+    }
+
+    @Test
+    public void testColorPickerPopupIsTouchModalAndDismissedOnHide() {
+        runWithMockColorPickerPopup(
+                (controller, mockPopupWindow) -> {
+                    verify(mockPopupWindow).setFocusable(true);
+                    verify(mockPopupWindow).setTouchModal(true);
+                    verify(mockPopupWindow).setOutsideTouchable(true);
+
+                    controller.hideDialog(/* showAnimation= */ true);
+                    verify(mockPopupWindow).dismiss();
+                });
+    }
+
+    @Test
+    public void testColorPickerPopupDismissedBeforeMediatorDestroy() {
+        runWithMockColorPickerPopup(
+                (controller, mockPopupWindow) -> {
+                    ArgumentCaptor<PopupWindow.OnDismissListener> dismissListenerCaptor =
+                            ArgumentCaptor.forClass(PopupWindow.OnDismissListener.class);
+                    verify(mockPopupWindow).setOnDismissListener(dismissListenerCaptor.capture());
+
+                    doAnswer(
+                                    invocation -> {
+                                        assertNotNull(mOverlayViewSupplier.get());
+                                        verify(mKeyboardVisibilityDelegate, never())
+                                                .removeKeyboardVisibilityListener(any());
+                                        dismissListenerCaptor.getValue().onDismiss();
+                                        return null;
+                                    })
+                            .when(mockPopupWindow)
+                            .dismiss();
+
+                    mCoordinator.getTabGridDialogCoordinatorForTesting().destroy();
+
+                    verify(mockPopupWindow).dismiss();
+                    assertNull(mOverlayViewSupplier.get());
+                    verify(mKeyboardVisibilityDelegate).removeKeyboardVisibilityListener(any());
+
+                    // Recreate the coordinator so #tearDown() does not double-destroy the dialog.
+                    RobolectricUtil.runAllBackgroundAndUi();
+                    mOverlayViewManager.destroy();
+                    reset(mMessageManager);
+                    onActivityCreated(mActivity);
+                });
     }
 
     @Test
