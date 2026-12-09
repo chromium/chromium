@@ -215,8 +215,6 @@ crbug.com/1416920 [ win debug ] GpuCrash_SoftwareFallbackDisabled [ Failure ]
 
 
 
-crbug.com/536066868 [ mac apple-angle-metal-renderer:-apple-m2 asan ] * [ RetryOnFailure ]
-crbug.com/536066868 [ mac apple-angle-metal-renderer:-apple-m2 asan ] ContextLost_WebGLContextRestoredInHiddenTab [ Failure ]
 
 
 crbug.com/575550007 [ mac apple-angle-metal-renderer:-apple-m1 ] ContextLost_WebGLContextNotLostFromFullscreenChange [ RetryOnFailure ]
