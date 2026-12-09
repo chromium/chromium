@@ -1239,10 +1239,21 @@ suite('MagicCursor', function() {
         animation => animation.finish());
   }
 
+  // Blink removes a finished fade-in from getAnimations() because it uses the
+  // default fill-mode: none, and slow bots can reach this check after it ends.
+  // The computed animation-name and animation-duration stay set, so check them
+  // first and seek the animation only while getFadeIn() still finds it.
   function assertFadesIn(element: Element, durationMs: number) {
+    const style = element.computedStyleMap();
+    assertEquals(
+        'fade-in', (style.get('animation-name') as CSSStyleValue).toString());
+    assertEquals(
+        `${durationMs / 1000}s`,
+        (style.get('animation-duration') as CSSStyleValue).toString());
     const fadeIn = getFadeIn(element);
-    assertTrue(!!fadeIn);
-    assertEquals(durationMs, fadeIn.effect?.getTiming().duration);
+    if (!fadeIn) {
+      return;
+    }
     // Seek to the start in case the fade-in has already advanced.
     fadeIn.pause();
     fadeIn.currentTime = 0;
