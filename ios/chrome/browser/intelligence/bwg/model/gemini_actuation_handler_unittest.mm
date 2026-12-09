@@ -58,6 +58,9 @@
 // Invoked when a task stops.
 @property(nonatomic, copy) void (^onStop)(actor::ActorTaskId taskID);
 
+// Final state of the last stopped task.
+@property(nonatomic, readonly) std::optional<actor::ActorTaskState> finalState;
+
 @end
 
 @implementation TestActorTaskLifecycleObserver
@@ -73,6 +76,7 @@
 - (void)actorServiceDidStopTaskWithID:(actor::ActorTaskId)taskID
                            sourceInfo:(const actor::TaskSourceInfo&)sourceInfo
                            finalState:(actor::ActorTaskState)finalState {
+  _finalState = finalState;
   if (_onStop) {
     _onStop(taskID);
   }
@@ -1461,11 +1465,18 @@ TEST_F(GeminiActuationHandlerTest,
 }
 
 // Tests that `dispatchActuationRequest` with `kIrrelevantUserInput` stops the
-// task and responds with `kOk`.
+// task as cancelled and responds with `kOk`.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Stop_IrrelevantUserInput) {
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
 
   GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
       initWithReason:GeminiYieldReason::kIrrelevantUserInput];
@@ -1482,6 +1493,9 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
   EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  ASSERT_TRUE(stop_future.Wait());
+  EXPECT_EQ(std::make_optional(actor::ActorTaskState::kCancelled),
+            observer.finalState);
 
   // Subsequent request should fail because task was stopped.
   base::test::TestFuture<GeminiActuationResponse*> subsequent_future;

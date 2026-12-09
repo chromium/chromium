@@ -7,6 +7,7 @@
 #import <optional>
 #import <string>
 #import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/functional/callback_helpers.h"
@@ -1024,6 +1025,30 @@ TEST_F(ActorTaskTest, RejectedActReplyDeliveredAfterTaskDestroyed) {
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             result.action_results[0].tool_result.code());
+}
+
+// Tests that stopping a task sets the terminal state matching the stop reason:
+// completions finish the task, errors fail it, and other stops cancel it.
+TEST_F(ActorTaskTest, StopSetsTerminalStateForReason) {
+  const std::pair<ActorTaskStoppedReason, ActorTaskState> kCases[] = {
+      {ActorTaskStoppedReason::kTaskComplete, ActorTaskState::kFinished},
+      {ActorTaskStoppedReason::kModelError, ActorTaskState::kFailed},
+      {ActorTaskStoppedReason::kBrowserFailure, ActorTaskState::kFailed},
+      {ActorTaskStoppedReason::kStoppedByUser, ActorTaskState::kCancelled},
+      {ActorTaskStoppedReason::kTabDetached, ActorTaskState::kCancelled},
+      {ActorTaskStoppedReason::kShutdown, ActorTaskState::kCancelled},
+      {ActorTaskStoppedReason::kUserStartedNewChat, ActorTaskState::kCancelled},
+  };
+  for (const auto& [reason, expected_state] : kCases) {
+    SCOPED_TRACE(static_cast<int>(reason));
+    ActorTask task(ActorTaskId(2), "Stopped Task", TestSource(),
+                   /*allow_incognito_web_states=*/false, journal_.get(),
+                   tool_factory_.get(), profile_context_resolver_.get(),
+                   BrowserListFactory::GetForProfile(profile_.get()),
+                   /*policy_checker=*/nullptr, base::DoNothing());
+    task.Stop(reason);
+    EXPECT_EQ(expected_state, task.GetState());
+  }
 }
 
 // Test that `Act` on a stopped task posts `kTaskWentAway` to its callback and

@@ -104,9 +104,8 @@ ActuationHeaderContent* MinimizedHeaderContent(
     case actor::ActorTaskState::kFinished:
       return ContentWithStatus(IDS_IOS_ACTOR_HEADER_TASK_DONE, task_title,
                                primary_item);
-    // `kCancelled` is meant to only represent user cancellations. Other stop
-    // reasons are expected to map to `kFinished` or `kFailed` once
-    // crbug.com/532978481 is fixed.
+    // `kCancelled` covers stops without a completion or failure outcome, e.g.
+    // by the user.
     case actor::ActorTaskState::kCancelled:
       return ContentWithStatus(IDS_IOS_ACTOR_HEADER_TASK_STOPPED, task_title,
                                primary_item);

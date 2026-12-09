@@ -108,6 +108,25 @@ web::WebState* GetFirstLiveControlledWebState(
   return nullptr;
 }
 
+// Returns the terminal state of a task stopped for `reason`. Stops that are
+// neither a completion nor an error, e.g. by the user, cancel the task. Matches
+// the desktop `ActorTask::GetTaskStateFromStoppedReason()`.
+ActorTaskState TerminalStateForStopReason(ActorTaskStoppedReason reason) {
+  switch (reason) {
+    case ActorTaskStoppedReason::kTaskComplete:
+      return ActorTaskState::kFinished;
+    case ActorTaskStoppedReason::kModelError:
+    case ActorTaskStoppedReason::kBrowserFailure:
+      return ActorTaskState::kFailed;
+    case ActorTaskStoppedReason::kStoppedByUser:
+    case ActorTaskStoppedReason::kTabDetached:
+    case ActorTaskStoppedReason::kShutdown:
+    case ActorTaskStoppedReason::kUserStartedNewChat:
+      return ActorTaskState::kCancelled;
+  }
+  NOTREACHED();
+}
+
 // Maps an `InterventionDelegateError` to the corresponding `InterventionError`.
 InterventionError ToInterventionError(InterventionDelegateError error) {
   switch (error) {
@@ -350,11 +369,8 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   policy_deciders_.clear();
   SetInterventionDelegate(nil);
   navigation_confirmation_callback_.Reset();
-  // TODO(crbug.com/576290373): Map `stop_reason` to the corresponding terminal
-  // `ActorTaskState` (`kFinished`, `kFailed`, `kCancelled`) instead of
-  // hardcoding `kCancelled`.
   // `SetState` also transitions the web states to `kInactive` control state.
-  SetState(ActorTaskState::kCancelled);
+  SetState(TerminalStateForStopReason(stop_reason));
 
   const bool success = stop_reason == ActorTaskStoppedReason::kTaskComplete ||
                        stop_reason == ActorTaskStoppedReason::kStoppedByUser;

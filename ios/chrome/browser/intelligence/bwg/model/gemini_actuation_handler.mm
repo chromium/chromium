@@ -687,9 +687,11 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
         break;
       case GeminiYieldReason::kIrrelevantUserInput:
         // TODO(crbug.com/559737665): Track Desktop experiment to pause or
-        // re-prompt rather than stopping the task with a model error.
+        // re-prompt rather than stopping the task. Stopped as by the user so
+        // that the task ends as cancelled, since irrelevant input isn't a
+        // failure.
         [self handleStopTaskWithID:taskID
-                            reason:actor::ActorTaskStoppedReason::kModelError
+                            reason:actor::ActorTaskStoppedReason::kStoppedByUser
                    completionBlock:completionBlock];
         break;
     }
