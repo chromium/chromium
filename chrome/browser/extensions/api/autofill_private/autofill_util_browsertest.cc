@@ -228,10 +228,10 @@ IN_PROC_BROWSER_TEST_F(AutofillUtilTestForWalletDirectOffers,
   const api::autofill_private::WalletDirectOfferEntry& entry = offer_list[0];
   EXPECT_EQ(entry.offer_id, "1");
   EXPECT_EQ(entry.issuer_name, offer.issuer_name());
-  EXPECT_EQ(entry.short_title, offer.GetOfferShortTitle());
-  EXPECT_EQ(entry.promo_code, offer.GetPromoCode());
+  EXPECT_EQ(entry.short_title, offer.offer_short_title());
+  EXPECT_EQ(entry.promo_code, offer.promo_code());
   EXPECT_EQ(entry.expiration_date,
-            base::UTF16ToUTF8(base::TimeFormatShortDate(offer.GetExpiry())));
+            base::UTF16ToUTF8(base::TimeFormatShortDate(offer.expiry())));
   EXPECT_EQ(entry.offer_details_url, chrome::kWalletPassesPageURL);
 }
 

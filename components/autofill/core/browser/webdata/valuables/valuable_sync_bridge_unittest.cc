@@ -719,17 +719,17 @@ TEST_F(ValuableSyncBridgeTest, MergeFullSyncData_Offers) {
 
   const std::vector<AutofillOfferData> offers = GetAllOffersFromTable();
   ASSERT_EQ(offers.size(), 2u);
-  EXPECT_EQ(offers[0].GetOfferId(), "1");
-  EXPECT_EQ(offers[1].GetOfferId(), "2");
-  EXPECT_EQ(offers[0].GetPromoCode(), "SAFEWAY50");
-  EXPECT_EQ(offers[0].GetOfferDetailsUrl(),
+  EXPECT_EQ(offers[0].offer_id(), "1");
+  EXPECT_EQ(offers[1].offer_id(), "2");
+  EXPECT_EQ(offers[0].promo_code(), "SAFEWAY50");
+  EXPECT_EQ(offers[0].offer_details_url(),
             GURL("https://pay.google.com/gp/v/valuable/1"));
-  EXPECT_THAT(offers[0].GetMerchantOrigins(),
+  EXPECT_THAT(offers[0].merchant_origins(),
               ElementsAre(GURL("https://safeway.com/")));
-  EXPECT_EQ(offers[0].GetDisplayStrings().value_prop_text,
+  EXPECT_EQ(offers[0].display_strings().value_prop_text,
             "50% off your next purchase");
-  EXPECT_EQ(offers[0].GetOfferShortTitle(), "50% off");
-  EXPECT_EQ(offers[0].GetExpiry(),
+  EXPECT_EQ(offers[0].offer_short_title(), "50% off");
+  EXPECT_EQ(offers[0].expiry(),
             base::Time::UnixEpoch() + base::Microseconds(123456789));
 }
 
@@ -1626,8 +1626,8 @@ TEST_F(ValuableSyncBridgeIncrementalUpdatesTest,
 
   EXPECT_THAT(
       GetAllOffersFromTable(),
-      UnorderedElementsAre(Property(&AutofillOfferData::GetOfferId, "1"),
-                           Property(&AutofillOfferData::GetOfferId, "2")));
+      UnorderedElementsAre(Property(&AutofillOfferData::offer_id, "1"),
+                           Property(&AutofillOfferData::offer_id, "2")));
 }
 
 // Tests that an updated offer replaces the stored offer with the same id
@@ -1639,7 +1639,7 @@ TEST_F(ValuableSyncBridgeIncrementalUpdatesTest,
 
   ASSERT_TRUE(SyncOffers({TestOfferSpecifics(kId1)}));
   ASSERT_EQ(GetAllOffersFromTable().size(), 1u);
-  ASSERT_EQ(GetAllOffersFromTable()[0].GetPromoCode(), "SAFEWAY50");
+  ASSERT_EQ(GetAllOffersFromTable()[0].promo_code(), "SAFEWAY50");
 
   syncer::EntityChangeList entity_change_list;
   entity_change_list.push_back(syncer::EntityChange::CreateUpdate(
@@ -1652,8 +1652,8 @@ TEST_F(ValuableSyncBridgeIncrementalUpdatesTest,
 
   const std::vector<AutofillOfferData> offers = GetAllOffersFromTable();
   ASSERT_EQ(offers.size(), 1u);
-  EXPECT_EQ(offers[0].GetOfferId(), "1");
-  EXPECT_EQ(offers[0].GetPromoCode(), "SAFEWAY75");
+  EXPECT_EQ(offers[0].offer_id(), "1");
+  EXPECT_EQ(offers[0].promo_code(), "SAFEWAY75");
 }
 
 // Tests that a deletion removes only the offer with the matching id.
@@ -1674,7 +1674,7 @@ TEST_F(ValuableSyncBridgeIncrementalUpdatesTest,
 
   const std::vector<AutofillOfferData> offers = GetAllOffersFromTable();
   ASSERT_EQ(offers.size(), 1u);
-  EXPECT_EQ(offers[0].GetOfferId(), "2");
+  EXPECT_EQ(offers[0].offer_id(), "2");
 }
 
 // Tests that a deletion whose storage key doesn't belong to any offer leaves
@@ -1696,7 +1696,7 @@ TEST_F(ValuableSyncBridgeIncrementalUpdatesTest,
 
   const std::vector<AutofillOfferData> offers = GetAllOffersFromTable();
   ASSERT_EQ(offers.size(), 1u);
-  EXPECT_EQ(offers[0].GetOfferId(), "1");
+  EXPECT_EQ(offers[0].offer_id(), "1");
 }
 #endif  // !BUILDFLAG(IS_IOS)
 

@@ -76,7 +76,7 @@ void OfferNotificationBubbleViews::Init() {
 
   const AutofillOfferData* offer = controller_->GetOffer();
   CHECK(offer);
-  CHECK(offer->GetOfferDetailsUrl().is_valid());
+  CHECK(offer->offer_details_url().is_valid());
 
   // With the Offers and loyalty cards settings leaf enabled, the link takes
   // the user to that leaf to manage their offers. Otherwise, it opens the
@@ -156,11 +156,11 @@ void OfferNotificationBubbleViews::OnWidgetDestroying(views::Widget* widget) {
 }
 
 void OfferNotificationBubbleViews::OnOfferDetailsLinkClicked() {
-  CHECK(controller_->GetOffer()->GetOfferDetailsUrl().is_valid(),
+  CHECK(controller_->GetOffer()->offer_details_url().is_valid(),
         base::NotFatalUntil::M162);
   web_contents()->OpenURL(
       content::OpenURLParams::CreateBrowserInitiated(
-          GURL(controller_->GetOffer()->GetOfferDetailsUrl()),
+          GURL(controller_->GetOffer()->offer_details_url()),
           ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui::PAGE_TRANSITION_LINK),
       /*navigation_handle_callback=*/{});

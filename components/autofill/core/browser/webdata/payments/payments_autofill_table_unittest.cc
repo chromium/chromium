@@ -68,7 +68,7 @@ CreditCardBenefitBase::BenefitId get_benefit_id(
 }
 
 MATCHER_P(HasOfferId, expected_id, "") {
-  return arg->GetOfferId() == expected_id;
+  return arg->offer_id() == expected_id;
 }
 
 class PaymentsAutofillTableTest : public testing::Test {
@@ -1435,27 +1435,26 @@ TEST_F(PaymentsAutofillTableTest, SetAndGetOfferData) {
   ASSERT_EQ(autofill_offer_data.size(), output_offer_data.size());
 
   for (const AutofillOfferData& expected : autofill_offer_data) {
-    auto it = std::ranges::find(output_offer_data, expected.GetOfferId(),
-                                &AutofillOfferData::GetOfferId);
+    auto it = std::ranges::find(output_offer_data, expected.offer_id(),
+                                &AutofillOfferData::offer_id);
     ASSERT_NE(it, output_offer_data.end());
     const AutofillOfferData& actual = **it;
 
-    EXPECT_EQ(expected.GetOfferShortTitle(), actual.GetOfferShortTitle());
-    EXPECT_EQ(expected.GetPromoCode(), actual.GetPromoCode());
-    EXPECT_EQ(expected.GetExpiry(), actual.GetExpiry());
-    EXPECT_EQ(expected.GetIssueTime(), actual.GetIssueTime());
+    EXPECT_EQ(expected.offer_short_title(), actual.offer_short_title());
+    EXPECT_EQ(expected.promo_code(), actual.promo_code());
+    EXPECT_EQ(expected.expiry(), actual.expiry());
+    EXPECT_EQ(expected.issue_time(), actual.issue_time());
     EXPECT_EQ(expected.issuer_name(), actual.issuer_name());
-    EXPECT_EQ(expected.GetOfferDetailsUrl().spec(),
-              actual.GetOfferDetailsUrl().spec());
-    EXPECT_EQ(expected.GetDisplayStrings().value_prop_text,
-              actual.GetDisplayStrings().value_prop_text);
-    EXPECT_EQ(expected.GetDisplayStrings().see_details_text,
-              actual.GetDisplayStrings().see_details_text);
-    EXPECT_EQ(expected.GetDisplayStrings().usage_instructions_text,
-              actual.GetDisplayStrings().usage_instructions_text);
-    EXPECT_THAT(
-        expected.GetMerchantOrigins(),
-        testing::UnorderedElementsAreArray(actual.GetMerchantOrigins()));
+    EXPECT_EQ(expected.offer_details_url().spec(),
+              actual.offer_details_url().spec());
+    EXPECT_EQ(expected.display_strings().value_prop_text,
+              actual.display_strings().value_prop_text);
+    EXPECT_EQ(expected.display_strings().see_details_text,
+              actual.display_strings().see_details_text);
+    EXPECT_EQ(expected.display_strings().usage_instructions_text,
+              actual.display_strings().usage_instructions_text);
+    EXPECT_THAT(expected.merchant_origins(),
+                testing::UnorderedElementsAreArray(actual.merchant_origins()));
   }
 }
 
@@ -1487,7 +1486,7 @@ TEST_F(PaymentsAutofillTableTest, SetAndGetOfferData_OpaqueOfferIds) {
   ASSERT_TRUE(table_->GetAutofillOffers(&output_offer_data));
   std::vector<std::string> output_offer_ids;
   for (const std::unique_ptr<AutofillOfferData>& offer : output_offer_data) {
-    output_offer_ids.push_back(offer->GetOfferId());
+    output_offer_ids.push_back(offer->offer_id());
   }
   EXPECT_THAT(output_offer_ids, testing::UnorderedElementsAreArray(kOfferIds));
 
@@ -1528,7 +1527,7 @@ TEST_F(PaymentsAutofillTableTest, GetAutofillOffers_SortedByIssueTime) {
                           HasOfferId("tie_b"), HasOfferId("oldest"),
                           HasOfferId("unknown_a"), HasOfferId("unknown_b")));
   // An unknown issue time is read back as unknown.
-  EXPECT_TRUE(offers.back()->GetIssueTime().is_null());
+  EXPECT_TRUE(offers.back()->issue_time().is_null());
 }
 
 TEST_F(PaymentsAutofillTableTest, AddOrUpdateAutofillOffer) {

@@ -216,19 +216,19 @@ TEST(OfferSyncUtilTest, CreateOfferDataFromValuableSpecifics) {
   specifics.set_pass_view_url("https://safeway.com/offer-details");
 
   AutofillOfferData offer = CreateOfferDataFromValuableSpecifics(specifics);
-  EXPECT_EQ("999", offer.GetOfferId());
+  EXPECT_EQ("999", offer.offer_id());
   EXPECT_EQ(base::Time::UnixEpoch() + base::Microseconds(123456789),
-            offer.GetExpiry());
+            offer.expiry());
   EXPECT_EQ(base::Time::UnixEpoch() + base::Microseconds(12345678),
-            offer.GetIssueTime());
-  EXPECT_EQ("SAFEWAY50", offer.GetPromoCode());
+            offer.issue_time());
+  EXPECT_EQ("SAFEWAY50", offer.promo_code());
   EXPECT_EQ("50% off your next purchase",
-            offer.GetDisplayStrings().value_prop_text);
-  EXPECT_EQ("50% off", offer.GetOfferShortTitle());
+            offer.display_strings().value_prop_text);
+  EXPECT_EQ("50% off", offer.offer_short_title());
   EXPECT_EQ("Safeway", offer.issuer_name());
   EXPECT_EQ(GURL("https://safeway.com/offer-details"),
-            offer.GetOfferDetailsUrl());
-  EXPECT_THAT(offer.GetMerchantOrigins(),
+            offer.offer_details_url());
+  EXPECT_THAT(offer.merchant_origins(),
               testing::ElementsAre(GURL("https://safeway.com")));
 }
 
@@ -238,11 +238,11 @@ TEST(OfferSyncUtilTest, CreateOfferDataFromValuableSpecifics_NoIssueTime) {
   sync_pb::AutofillValuableSpecifics specifics = TestOfferSpecifics("999");
   specifics.mutable_offer()->clear_issue_time_unix_epoch_micros();
   EXPECT_TRUE(
-      CreateOfferDataFromValuableSpecifics(specifics).GetIssueTime().is_null());
+      CreateOfferDataFromValuableSpecifics(specifics).issue_time().is_null());
 
   specifics.mutable_offer()->set_issue_time_unix_epoch_micros(-1);
   EXPECT_TRUE(
-      CreateOfferDataFromValuableSpecifics(specifics).GetIssueTime().is_null());
+      CreateOfferDataFromValuableSpecifics(specifics).issue_time().is_null());
 }
 
 TEST(OfferSyncUtilTest, CreateEntityDataFromOfferData) {

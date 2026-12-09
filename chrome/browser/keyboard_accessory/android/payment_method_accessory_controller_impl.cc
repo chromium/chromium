@@ -169,11 +169,11 @@ const CreditCard* UnwrapCardOrVirtualCard(
 
 PromoCodeInfo TranslateOffer(const AutofillOfferData* data) {
   CHECK(data, base::NotFatalUntil::M161);
-  CHECK(!data->GetPromoCode().empty(), base::NotFatalUntil::M161);
+  CHECK(!data->promo_code().empty(), base::NotFatalUntil::M161);
 
-  std::u16string promo_code = base::ASCIIToUTF16(data->GetPromoCode());
+  std::u16string promo_code = base::ASCIIToUTF16(data->promo_code());
   std::u16string details_text =
-      base::ASCIIToUTF16(data->GetDisplayStrings().value_prop_text);
+      base::ASCIIToUTF16(data->display_strings().value_prop_text);
   PromoCodeInfo promo_code_info(promo_code, details_text);
 
   return promo_code_info;

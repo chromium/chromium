@@ -1177,17 +1177,17 @@ TEST_P(PaymentsDataManagerServerTest, GetActiveAutofillPromoCodeOffers) {
       /*origin=*/GURL("http://www.example.com"), /*is_expired=*/false,
       /*offer_id=*/"no_promo_code");
   AddOfferDataForTest(AutofillOfferData(
-      no_promo_code.GetOfferId(), no_promo_code.GetExpiry(),
-      no_promo_code.GetMerchantOrigins(), no_promo_code.GetOfferDetailsUrl(),
-      no_promo_code.GetDisplayStrings(), /*promo_code=*/"",
-      no_promo_code.GetOfferShortTitle(), no_promo_code.GetIssueTime(),
+      no_promo_code.offer_id(), no_promo_code.expiry(),
+      no_promo_code.merchant_origins(), no_promo_code.offer_details_url(),
+      no_promo_code.display_strings(), /*promo_code=*/"",
+      no_promo_code.offer_short_title(), no_promo_code.issue_time(),
       no_promo_code.issuer_name()));
 
   std::vector<const AutofillOfferData*> offers =
       payments_data_manager().GetActiveAutofillPromoCodeOffers();
   ASSERT_EQ(offers.size(), 2U);
-  EXPECT_EQ(offers[0]->GetOfferId(), "active1");
-  EXPECT_EQ(offers[1]->GetOfferId(), "active2");
+  EXPECT_EQ(offers[0]->offer_id(), "active1");
+  EXPECT_EQ(offers[1]->offer_id(), "active2");
 }
 
 // Tests that GetActiveAutofillPromoCodeOffers does not return any offers if
@@ -1259,11 +1259,10 @@ TEST_P(PaymentsDataManagerServerTest,
   std::vector<const AutofillOfferData*> offers =
       payments_data_manager().GetAutofillOffersForSettings();
   ASSERT_EQ(offers.size(), 2U);
-  EXPECT_THAT(
-      offers,
-      UnorderedElementsAre(
-          Pointee(Property(&AutofillOfferData::GetOfferId, "active")),
-          Pointee(Property(&AutofillOfferData::GetOfferId, "expired"))));
+  EXPECT_THAT(offers,
+              UnorderedElementsAre(
+                  Pointee(Property(&AutofillOfferData::offer_id, "active")),
+                  Pointee(Property(&AutofillOfferData::offer_id, "expired"))));
 }
 
 // Tests that `GetAutofillOffersForSettings()` returns the stored offers even if
@@ -1607,8 +1606,8 @@ TEST_P(PaymentsDataManagerServerTest,
       payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
           GURL("http://www.example.com"));
   ASSERT_EQ(offers.size(), 2U);
-  EXPECT_EQ(offers[0]->GetOfferId(), "333");
-  EXPECT_EQ(offers[1]->GetOfferId(), "555");
+  EXPECT_EQ(offers[0]->offer_id(), "333");
+  EXPECT_EQ(offers[1]->offer_id(), "555");
 }
 
 // Tests that GetActiveAutofillPromoCodeOffersForOrigin does not return any

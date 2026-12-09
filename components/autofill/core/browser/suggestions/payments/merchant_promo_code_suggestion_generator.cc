@@ -50,7 +50,7 @@ std::vector<Suggestion> GetPromoCodeSuggestionsFromPromoCodeOffers(
        base::span(promo_code_offers).first(num_promo_codes)) {
     // For each promo code, create a suggestion.
     std::u16string main_text =
-        base::UTF8ToUTF16(promo_code_offer->GetOfferShortTitle());
+        base::UTF8ToUTF16(promo_code_offer->offer_short_title());
     Suggestion& suggestion = suggestions.emplace_back(
         main_text, SuggestionType::kMerchantPromoCodeEntry);
     suggestion.icon = Suggestion::Icon::kOfferTag;
@@ -60,19 +60,18 @@ std::vector<Suggestion> GetPromoCodeSuggestionsFromPromoCodeOffers(
 
     std::u16string code_label = l10n_util::GetStringFUTF16(
         IDS_AUTOFILL_PROMO_CODE_SUGGESTION_CODE_LABEL,
-        base::UTF8ToUTF16(promo_code_offer->GetPromoCode()));
+        base::UTF8ToUTF16(promo_code_offer->promo_code()));
     labels.emplace_back(
         std::vector<Suggestion::Text>{Suggestion::Text(code_label)});
 
     std::u16string expiration_date =
-        base::TimeFormatShortDate(promo_code_offer->GetExpiry());
+        base::TimeFormatShortDate(promo_code_offer->expiry());
     labels.emplace_back(std::vector<Suggestion::Text>{
         Suggestion::Text(l10n_util::GetStringFUTF16(
             IDS_AUTOFILL_OFFERS_EXPIRES_ON, expiration_date))});
 
     suggestion.labels = std::move(labels);
-    suggestion.payload =
-        Suggestion::PromoCode(promo_code_offer->GetPromoCode());
+    suggestion.payload = Suggestion::PromoCode(promo_code_offer->promo_code());
   }
 
   suggestions.emplace_back(SuggestionType::kSeparator);
@@ -138,7 +137,7 @@ void MerchantPromoCodeSuggestionGenerator::GenerateSuggestions(
   // assume the promo code has been filled, and don't show any suggestions.
   for (const AutofillOfferData* promo_code_offer : promo_code_offers) {
     if (trigger_autofill_field->value() ==
-        base::UTF8ToUTF16(promo_code_offer->GetPromoCode())) {
+        base::UTF8ToUTF16(promo_code_offer->promo_code())) {
       callback({SuggestionDataSource::kMerchantPromoCode, {}});
       return;
     }

@@ -271,15 +271,15 @@ autofill_private::WalletDirectOfferEntry
 WalletDirectOfferToWalletDirectOfferEntry(
     const autofill::AutofillOfferData& offer) {
   autofill_private::WalletDirectOfferEntry offer_entry;
-  offer_entry.offer_id = offer.GetOfferId();
+  offer_entry.offer_id = offer.offer_id();
   offer_entry.issuer_name = offer.issuer_name();
-  offer_entry.short_title = offer.GetOfferShortTitle();
-  offer_entry.promo_code = offer.GetPromoCode();
+  offer_entry.short_title = offer.offer_short_title();
+  offer_entry.promo_code = offer.promo_code();
   // Formatted the same way as the expiration date in the promo code
   // suggestions.
   offer_entry.expiration_date =
-      base::UTF16ToUTF8(base::TimeFormatShortDate(offer.GetExpiry()));
-  // TODO(crbug.com/546252995): Use `offer.GetOfferDetailsUrl()` once it
+      base::UTF16ToUTF8(base::TimeFormatShortDate(offer.expiry()));
+  // TODO(crbug.com/546252995): Use `offer.offer_details_url()` once it
   // redirects to wallet.google.com instead of pay.google.com.
   offer_entry.offer_details_url = chrome::kWalletPassesPageURL;
   return offer_entry;

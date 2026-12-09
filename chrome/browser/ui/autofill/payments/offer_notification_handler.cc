@@ -36,16 +36,16 @@ bool IsOfferValid(const AutofillOfferData* offer) {
     return false;
   }
 
-  if (offer->GetMerchantOrigins().empty()) {
+  if (offer->merchant_origins().empty()) {
     return false;
   }
 
-  if (offer->GetOfferType() == AutofillOfferData::OfferType::UNKNOWN) {
+  if (offer->offer_type() == AutofillOfferData::OfferType::UNKNOWN) {
     return false;
   }
 
-  if (!offer->GetOfferDetailsUrl().is_valid() ||
-      offer->GetOfferShortTitle().empty()) {
+  if (!offer->offer_details_url().is_valid() ||
+      offer->offer_short_title().empty()) {
     return false;
   }
 
@@ -140,7 +140,7 @@ void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
     AutofillOfferManager& offer_manager = GetOfferManager();
     const AutofillOfferData* const offer = offer_manager.GetOfferForUrl(url);
     CHECK(IsOfferValid(offer));
-    const std::string& offer_id = offer->GetOfferId();
+    const std::string& offer_id = offer->offer_id();
     bool offer_id_has_shown_before =
         offer_manager.HasShownNotification(offer_id);
     client_->GetPaymentsAutofillClient()->UpdateOfferNotification(

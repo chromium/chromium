@@ -958,7 +958,7 @@ PaymentsDataManager::GetActiveAutofillPromoCodeOffers() const {
   // TODO(crbug.com/546252995): Drop empty promo codes at the sync
   // bridge / disk loading level instead of filtering them here.
   std::erase_if(active_promo_code_offers, [](const AutofillOfferData* offer) {
-    return !offer->IsActive() || offer->GetPromoCode().empty();
+    return !offer->IsActive() || offer->promo_code().empty();
   });
   return active_promo_code_offers;
 }

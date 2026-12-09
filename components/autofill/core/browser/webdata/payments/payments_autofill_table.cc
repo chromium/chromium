@@ -475,15 +475,15 @@ bool InsertOffer(sql::Database& db, const AutofillOfferData& offer) {
       {kOfferId, kOfferRewardAmount, kExpiry, kOfferDetailsUrl, kPromoCode,
        kValuePropText, kSeeDetailsText, kUsageInstructionsText, kIssueTime,
        kIssuerName});
-  insert_offer.BindString(0, offer.GetOfferId());
-  insert_offer.BindString(1, offer.GetOfferShortTitle());
-  insert_offer.BindTime(2, offer.GetExpiry());
-  insert_offer.BindString(3, offer.GetOfferDetailsUrl().spec());
-  insert_offer.BindString(4, offer.GetPromoCode());
-  insert_offer.BindString(5, offer.GetDisplayStrings().value_prop_text);
-  insert_offer.BindString(6, offer.GetDisplayStrings().see_details_text);
-  insert_offer.BindString(7, offer.GetDisplayStrings().usage_instructions_text);
-  insert_offer.BindTime(8, offer.GetIssueTime());
+  insert_offer.BindString(0, offer.offer_id());
+  insert_offer.BindString(1, offer.offer_short_title());
+  insert_offer.BindTime(2, offer.expiry());
+  insert_offer.BindString(3, offer.offer_details_url().spec());
+  insert_offer.BindString(4, offer.promo_code());
+  insert_offer.BindString(5, offer.display_strings().value_prop_text);
+  insert_offer.BindString(6, offer.display_strings().see_details_text);
+  insert_offer.BindString(7, offer.display_strings().usage_instructions_text);
+  insert_offer.BindTime(8, offer.issue_time());
   insert_offer.BindString(9, offer.issuer_name());
   if (!insert_offer.Run()) {
     return false;
@@ -493,8 +493,8 @@ bool InsertOffer(sql::Database& db, const AutofillOfferData& offer) {
   sql::CachedInsertBuilder(SQL_FROM_HERE, db, insert_merchant_domain,
                            kOfferMerchantDomainTable,
                            {kOfferId, kMerchantDomain});
-  for (const GURL& merchant_origin : offer.GetMerchantOrigins()) {
-    insert_merchant_domain.BindString(0, offer.GetOfferId());
+  for (const GURL& merchant_origin : offer.merchant_origins()) {
+    insert_merchant_domain.BindString(0, offer.offer_id());
     insert_merchant_domain.BindString(1, merchant_origin.spec());
     if (!insert_merchant_domain.Run()) {
       return false;
@@ -1445,7 +1445,7 @@ bool PaymentsAutofillTable::AddOrUpdateAutofillOffer(
   // An offer already stored under the same id is removed before the new one is
   // inserted.
   return transaction.Begin() &&
-         RemoveAutofillOfferRows(*db(), autofill_offer_data.GetOfferId()) &&
+         RemoveAutofillOfferRows(*db(), autofill_offer_data.offer_id()) &&
          InsertOffer(*db(), autofill_offer_data) && transaction.Commit();
 }
 

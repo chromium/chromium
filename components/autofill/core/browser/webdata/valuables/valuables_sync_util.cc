@@ -174,19 +174,19 @@ AutofillValuableSpecifics CreateSpecificsFromOfferData(
     const AutofillOfferData& offer,
     const sync_pb::AutofillValuableSpecifics& base_specifics) {
   AutofillValuableSpecifics specifics = base_specifics;
-  specifics.set_id(offer.GetOfferId());
+  specifics.set_id(offer.offer_id());
   specifics.set_pass_view_url(
-      offer.GetOfferDetailsUrl().possibly_invalid_spec());
+      offer.offer_details_url().possibly_invalid_spec());
   sync_pb::Offer* offer_proto = specifics.mutable_offer();
-  offer_proto->set_offer_code(offer.GetPromoCode());
-  offer_proto->set_offer_short_title(offer.GetOfferShortTitle());
+  offer_proto->set_offer_code(offer.promo_code());
+  offer_proto->set_offer_short_title(offer.offer_short_title());
   offer_proto->set_issuer_name(offer.issuer_name());
-  offer_proto->set_description(offer.GetDisplayStrings().value_prop_text);
+  offer_proto->set_description(offer.display_strings().value_prop_text);
   offer_proto->set_expiration_time_unix_epoch_micros(
-      (offer.GetExpiry() - base::Time::UnixEpoch()).InMicroseconds());
+      (offer.expiry() - base::Time::UnixEpoch()).InMicroseconds());
   offer_proto->set_issue_time_unix_epoch_micros(
-      (offer.GetIssueTime() - base::Time::UnixEpoch()).InMicroseconds());
-  for (const GURL& merchant_origin : offer.GetMerchantOrigins()) {
+      (offer.issue_time() - base::Time::UnixEpoch()).InMicroseconds());
+  for (const GURL& merchant_origin : offer.merchant_origins()) {
     *offer_proto->add_issuer_domains() = merchant_origin.spec();
   }
 

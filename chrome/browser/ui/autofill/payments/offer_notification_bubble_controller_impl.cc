@@ -72,7 +72,7 @@ OfferNotificationBubbleControllerImpl::OfferNotificationBubbleControllerImpl(
           CHECK_DEREF(tabs::TabInterface::GetFromContents(web_contents))) {}
 
 std::u16string OfferNotificationBubbleControllerImpl::GetWindowTitle() const {
-  return base::UTF8ToUTF16(offer_.GetOfferShortTitle());
+  return base::UTF8ToUTF16(offer_.offer_short_title());
 }
 
 AutofillBubbleBase*
@@ -104,7 +104,7 @@ void OfferNotificationBubbleControllerImpl::ShowOfferNotificationIfApplicable(
   // If this is not the bubble's first show, and offer to be shown has not
   // changed, and it has not been shown for more than
   // kAutofillBubbleSurviveNavigationTime, do not dismiss the bubble.
-  if (offer_.GetOfferType() != AutofillOfferData::OfferType::UNKNOWN &&
+  if (offer_.offer_type() != AutofillOfferData::OfferType::UNKNOWN &&
       offer_ == offer && bubble_shown_timestamp_.has_value() &&
       AutofillClock::Now() - *bubble_shown_timestamp_ <
           kAutofillBubbleSurviveNavigationTime) {

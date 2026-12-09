@@ -592,7 +592,7 @@ std::unique_ptr<syncer::MutableDataBatch> ValuableSyncBridge::GetData() {
     std::vector<std::unique_ptr<AutofillOfferData>> offers;
     GetPaymentsAutofillTable()->GetAutofillOffers(&offers);
     for (const std::unique_ptr<AutofillOfferData>& offer : offers) {
-      const std::string& id = offer->GetOfferId();
+      const std::string& id = offer->offer_id();
       batch->Put(id, CreateEntityDataFromOfferData(
                          *offer, GetPossiblyTrimmedValuableSpecifics(id)));
     }

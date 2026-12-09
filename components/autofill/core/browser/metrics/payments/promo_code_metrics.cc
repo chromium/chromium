@@ -24,7 +24,7 @@ void LogStoredPromoCodeMetrics(
   const base::Time now = base::Time::Now();
   const size_t valid_count = std::ranges::count_if(
       promo_codes, [now](const AutofillOfferData* promo_code) {
-        return promo_code->GetExpiry() > now;
+        return promo_code->expiry() > now;
       });
   base::UmaHistogramCounts100("Autofill.StoredPromoCodeCount",
                               promo_codes.size());

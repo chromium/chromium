@@ -135,7 +135,7 @@ TEST_F(AutofillOfferManagerTest,
   const AutofillOfferData* result =
       autofill_offer_manager_->GetOfferForUrl(GURL("http://www.example.com"));
   ASSERT_TRUE(result);
-  EXPECT_EQ(result->GetOfferId(), "example");
+  EXPECT_EQ(result->offer_id(), "example");
 }
 
 // Verify that offers which are expired or have no promo code are skipped, even
@@ -153,7 +153,7 @@ TEST_F(AutofillOfferManagerTest, GetOfferForUrl_SkipsExpiredOrNoPromoCode) {
   const AutofillOfferData* result =
       autofill_offer_manager_->GetOfferForUrl(GURL(kTestUrl));
   ASSERT_TRUE(result);
-  EXPECT_EQ(result->GetOfferId(), "eligible");
+  EXPECT_EQ(result->offer_id(), "eligible");
 }
 
 // Verify that shown notifications are remembered per offer.
@@ -179,7 +179,7 @@ TEST_F(AutofillOfferManagerTest, GetOfferForUrl_ReturnsFirstMatchingOffer) {
   const AutofillOfferData* result =
       autofill_offer_manager_->GetOfferForUrl(GURL(kTestUrl));
   ASSERT_TRUE(result);
-  EXPECT_EQ(result->GetOfferId(), "first_match");
+  EXPECT_EQ(result->offer_id(), "first_match");
 }
 
 // Verify that a Wallet direct offer applies to any URL with the same eTLD+1 as
@@ -197,7 +197,7 @@ TEST_F(AutofillOfferManagerTest, WalletDirectOffer_MatchesSameDomain) {
     const AutofillOfferData* offer =
         autofill_offer_manager_->GetOfferForUrl(GURL(url));
     ASSERT_TRUE(offer);
-    EXPECT_EQ(offer->GetOfferId(), "offer");
+    EXPECT_EQ(offer->offer_id(), "offer");
   }
 
   for (const char* url :

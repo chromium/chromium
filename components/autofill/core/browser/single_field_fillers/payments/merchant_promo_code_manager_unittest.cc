@@ -119,7 +119,7 @@ class MerchantPromoCodeManagerTest
     test_api(payments_data_manager())
         .AddOfferData(
             std::make_unique<AutofillOfferData>(test_promo_code_offer_data));
-    return test_promo_code_offer_data.GetPromoCode();
+    return test_promo_code_offer_data.promo_code();
   }
 
   // Returns a mutable reference, which is valid until the next DoNothing()

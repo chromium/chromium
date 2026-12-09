@@ -47,7 +47,7 @@ void OfferNotificationControllerAndroid::ShowIfNecessary(
   message_ = std::make_unique<messages::MessageWrapper>(
       messages::MessageIdentifier::OFFER_NOTIFICATION,
       base::BindOnce(&OfferNotificationControllerAndroid::HandleMessageAction,
-                     base::Unretained(this), offer->GetOfferDetailsUrl()),
+                     base::Unretained(this), offer->offer_details_url()),
       base::BindOnce(&OfferNotificationControllerAndroid::HandleMessageDismiss,
                      base::Unretained(this)));
   message_->SetTitle(
