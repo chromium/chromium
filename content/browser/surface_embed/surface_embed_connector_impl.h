@@ -183,6 +183,11 @@ class CONTENT_EXPORT SurfaceEmbedConnectorImpl
   // for the given `render_widget_host`.
   bool HasPointerLock(RenderWidgetHostImpl* render_widget_host) const;
 
+  // Returns the non-null root WebContents by traversing both
+  // SurfaceEmbedConnector and outer WebContents boundaries. `web_contents` must
+  // be non-null.
+  static WebContentsImpl* GetRootWebContents(WebContentsImpl* web_contents);
+
   // Returns the pointer lock widget from the parent WebContents (or any
   // ancestor) if it exists and is locked.
   RenderWidgetHostImpl* GetPointerLockWidget() const;
@@ -204,7 +209,6 @@ class CONTENT_EXPORT SurfaceEmbedConnectorImpl
                             PinchGestureMode pinch_gesture_mode);
 
   static WebContentsImpl* GetParentWebContents(WebContentsImpl* web_contents);
-  static WebContentsImpl* GetRootWebContents(WebContentsImpl* web_contents);
 
   WebContentsImpl* child_web_contents() const {
     return child_web_contents_.get();

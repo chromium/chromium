@@ -30,6 +30,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "content/browser/media/audio_stream_monitor.h"
 #include "content/browser/media/media_web_contents_observer.h"
+#include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/navigator.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -79,6 +80,7 @@
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_render_widget_host.h"
 #include "content/test/test_web_contents.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/net_errors.h"
@@ -97,6 +99,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/common/security/protocol_handler_security_level.h"
+#include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/image_downloader/image_downloader.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -115,6 +118,11 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 #include "url/url_util.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/numerics/safe_conversions.h"
+#include "ui/android/view_android.h"
+#endif
 
 namespace content {
 namespace {
@@ -3464,8 +3472,147 @@ TEST_F(WebContentsImplTest, HandleContextMenuDelegate) {
       .WillOnce(::testing::Return(true));
 
   ContextMenuParams params;
-  contents()->ShowContextMenu(main_rfh, mojo::NullAssociatedRemote(), params);
+  contents()->ShowContextMenu(main_rfh, mojo::NullAssociatedRemote(), params,
+                              /*coords_transformed_to_root=*/true);
 
+  contents()->SetDelegate(nullptr);
+}
+
+namespace {
+
+class TestContextMenuClient : public blink::mojom::ContextMenuClient {
+ public:
+  TestContextMenuClient() = default;
+  ~TestContextMenuClient() override = default;
+
+  mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient>
+  BindNewEndpointAndPassDedicatedRemote() {
+    receiver_.reset();
+    closed_ = false;
+    return receiver_.BindNewEndpointAndPassDedicatedRemote();
+  }
+
+  // blink::mojom::ContextMenuClient:
+  void CustomContextMenuAction(uint32_t action) override {}
+
+  void ContextMenuClosed(const GURL& link_followed) override { closed_ = true; }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  bool closed() const { return closed_; }
+
+ private:
+  mojo::AssociatedReceiver<blink::mojom::ContextMenuClient> receiver_{this};
+  bool closed_ = false;
+};
+
+}  // namespace
+
+TEST_F(WebContentsImplTest, ShowContextMenuPermissionExclusionArea) {
+  MockWebContentsDelegate delegate;
+  contents()->SetDelegate(&delegate);
+
+  TestRenderFrameHost& main_rfh = *main_test_rfh();
+  auto* permission_controller =
+      PermissionControllerImpl::FromBrowserContext(browser_context());
+  TestContextMenuClient client;
+
+  // When container bounds are empty while an exclusion area is active, fail
+  // closed and suppress the context menu.
+  ASSERT_TRUE(contents()->GetContainerBounds().IsEmpty());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      gfx::Rect(50, 50, 200, 200));
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_)).Times(0);
+  ContextMenuParams empty_bounds_params;
+  empty_bounds_params.x = 400;
+  empty_bounds_params.y = 300;
+  contents()->ShowContextMenu(main_rfh,
+                              client.BindNewEndpointAndPassDedicatedRemote(),
+                              empty_bounds_params,
+                              /*coords_transformed_to_root=*/true);
+  client.FlushForTesting();
+  EXPECT_TRUE(client.closed());
+
+#if BUILDFLAG(IS_ANDROID)
+  ui::ViewAndroid* native_view = contents()->GetNativeView();
+  ASSERT_TRUE(native_view);
+  const float dip_scale = native_view->GetDipScale();
+  native_view->OnSizeChanged(base::ClampCeil(800 * dip_scale),
+                             base::ClampCeil(600 * dip_scale));
+#else
+  contents()->Resize(gfx::Rect(0, 0, 800, 600));
+#endif
+  gfx::Rect client_area = contents()->GetContainerBounds();
+  ASSERT_FALSE(client_area.IsEmpty());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      gfx::Rect(client_area.x() + 50, client_area.y() + 50, 200, 200));
+
+  // A context menu request whose coordinates could not be mapped to root space
+  // while an exclusion area is active should be suppressed and notify the
+  // client.
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_)).Times(0);
+  ContextMenuParams untransformed_params;
+  untransformed_params.x = 400;
+  untransformed_params.y = 300;
+  contents()->ShowContextMenu(main_rfh,
+                              client.BindNewEndpointAndPassDedicatedRemote(),
+                              untransformed_params,
+                              /*coords_transformed_to_root=*/false);
+  client.FlushForTesting();
+  EXPECT_TRUE(client.closed());
+
+  // A context menu request whose screen coordinates fall inside the active
+  // permission exclusion area should be suppressed and notify the client.
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_)).Times(0);
+  ContextMenuParams intersecting_params;
+  intersecting_params.x = 100;
+  intersecting_params.y = 100;
+  contents()->ShowContextMenu(main_rfh,
+                              client.BindNewEndpointAndPassDedicatedRemote(),
+                              intersecting_params,
+                              /*coords_transformed_to_root=*/true);
+  client.FlushForTesting();
+  EXPECT_TRUE(client.closed());
+
+  // A context menu request with negative coordinates while an exclusion area
+  // is active should also be suppressed and notify the client.
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_)).Times(0);
+  ContextMenuParams negative_params;
+  negative_params.x = 15;
+  negative_params.y = -40;
+  contents()->ShowContextMenu(
+      main_rfh, client.BindNewEndpointAndPassDedicatedRemote(), negative_params,
+      /*coords_transformed_to_root=*/true);
+  client.FlushForTesting();
+  EXPECT_TRUE(client.closed());
+
+  // A context menu request from a hidden WebContents should be suppressed.
+  // WebContents must be marked visible once before its visibility can change.
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+  ASSERT_EQ(Visibility::HIDDEN, contents()->GetVisibility());
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_)).Times(0);
+  ContextMenuParams hidden_params;
+  hidden_params.x = 400;
+  hidden_params.y = 300;
+  contents()->ShowContextMenu(
+      main_rfh, client.BindNewEndpointAndPassDedicatedRemote(), hidden_params,
+      /*coords_transformed_to_root=*/true);
+  client.FlushForTesting();
+  EXPECT_TRUE(client.closed());
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  // A context menu request outside the exclusion area should proceed.
+  EXPECT_CALL(delegate, HandleContextMenu(::testing::_, ::testing::_))
+      .WillOnce(::testing::Return(true));
+  ContextMenuParams safe_params;
+  safe_params.x = 400;
+  safe_params.y = 300;
+  contents()->ShowContextMenu(
+      main_rfh, client.BindNewEndpointAndPassDedicatedRemote(), safe_params,
+      /*coords_transformed_to_root=*/true);
+
+  permission_controller->set_exclusion_area_bounds_for_tests(std::nullopt);
   contents()->SetDelegate(nullptr);
 }
 
