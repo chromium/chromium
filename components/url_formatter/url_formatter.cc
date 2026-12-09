@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
@@ -146,7 +147,7 @@ class NonHostComponentTransform : public AppendComponentTransform {
   explicit NonHostComponentTransform(base::UnescapeRule::Type unescape_rules)
       : unescape_rules_(unescape_rules) {}
 
- private:
+ protected:
   std::u16string Execute(
       const std::string& component_text,
       base::OffsetAdjuster::Adjustments* adjustments) const override {
@@ -156,7 +157,96 @@ class NonHostComponentTransform : public AppendComponentTransform {
                      component_text, unescape_rules_, adjustments);
   }
 
+ private:
   const base::UnescapeRule::Type unescape_rules_;
+};
+
+// Transforms the ref (fragment) component while preserving '%2D' ('-') inside
+// text fragment directives (#:~:text=...), where '-' is a syntax delimiter for
+// prefix and suffix terms.
+class RefComponentTransform : public NonHostComponentTransform {
+ public:
+  using NonHostComponentTransform::NonHostComponentTransform;
+
+ private:
+  std::u16string Execute(
+      const std::string& component_text,
+      base::OffsetAdjuster::Adjustments* adjustments) const override {
+    std::u16string result =
+        NonHostComponentTransform::Execute(component_text, adjustments);
+    if (adjustments->empty()) {
+      return result;
+    }
+
+    constexpr std::string_view kFragmentDirectiveDelimiter = ":~:";
+    constexpr std::string_view kTextDirectivePrefix = "text=";
+
+    std::string_view text_view(component_text);
+    size_t directive_pos = text_view.find(kFragmentDirectiveDelimiter);
+    if (directive_pos == std::string_view::npos) {
+      return result;
+    }
+
+    size_t directive_start =
+        directive_pos + kFragmentDirectiveDelimiter.length();
+    size_t directive_end = directive_start;
+    bool in_text_directive = false;
+
+    std::u16string restored;
+    size_t copied_up_to = 0;
+    size_t original_lengths = 0;
+    size_t output_lengths = 0;
+    auto write_it = adjustments->begin();
+
+    for (auto it = adjustments->begin(); it != adjustments->end(); ++it) {
+      const auto adjustment = *it;
+      if (adjustment.original_offset >= directive_start &&
+          adjustment.original_length == 3) {
+        std::string_view escaped = text_view.substr(adjustment.original_offset,
+                                                    adjustment.original_length);
+        if (base::EqualsCaseInsensitiveASCII(escaped, "%2d")) {
+          while (adjustment.original_offset >= directive_end) {
+            size_t current_start = directive_end;
+            size_t next_amp = text_view.find('&', current_start);
+            directive_end = (next_amp == std::string_view::npos)
+                                ? text_view.size()
+                                : next_amp + 1;
+            in_text_directive = text_view.substr(current_start)
+                                    .starts_with(kTextDirectivePrefix);
+          }
+          if (in_text_directive) {
+            if (restored.empty()) {
+              restored.reserve(component_text.size());
+            }
+            size_t result_pos =
+                (adjustment.original_offset - original_lengths) +
+                output_lengths;
+            DCHECK_EQ(adjustment.output_length, 1u);
+            DCHECK_EQ(result[result_pos], u'-');
+            restored.append(result, copied_up_to, result_pos - copied_up_to);
+            restored.append(base::ASCIIToUTF16(escaped));
+            copied_up_to = result_pos + 1;
+            original_lengths += adjustment.original_length;
+            output_lengths += adjustment.output_length;
+            continue;
+          }
+        }
+      }
+      original_lengths += adjustment.original_length;
+      output_lengths += adjustment.output_length;
+      if (write_it != it) {
+        *write_it = adjustment;
+      }
+      ++write_it;
+    }
+
+    adjustments->erase(write_it, adjustments->end());
+    if (restored.empty()) {
+      return result;
+    }
+    restored.append(result, copied_up_to, std::u16string::npos);
+    return restored;
+  }
 };
 
 // Transforms the portion of |spec| covered by |original_component| according to
@@ -731,8 +821,8 @@ std::u16string FormatUrlWithAdjustments(
       url_string.push_back('#');
     }
     AppendFormattedComponent(spec, parsed.ref,
-                             NonHostComponentTransform(unescape_rules),
-                             &url_string, &new_parsed->ref, adjustments);
+                             RefComponentTransform(unescape_rules), &url_string,
+                             &new_parsed->ref, adjustments);
   }
 
   // url_formatter::FixupURL() treats "ftp.foo.com" as ftp://ftp.foo.com.  This

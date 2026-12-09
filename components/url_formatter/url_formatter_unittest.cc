@@ -179,6 +179,49 @@ TEST(UrlFormatterTest, FormatUrl) {
        base::UnescapeRule::SPACES, L"http://www.google.com/search?q=Hello World",
        7},
 
+      {"Preserve %2D in text fragment directive with NORMAL unescaping",
+       "https://example.com/some/path/#:~:text=some%2Dterm%20space_value",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"https://example.com/some/path/#:~:text=some%2Dterm%20space_value", 8},
+
+      {"Preserve %2D in text fragment directive with SPACES unescaping",
+       "https://example.com/some/path/#:~:text=some%2Dterm%20space_value",
+       default_format_type,
+       base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES,
+       L"https://example.com/some/path/#:~:text=some%2Dterm space_value", 8},
+
+      {"Preserve lowercase %2d and multiple escapes in text fragment directive",
+       "https://example.com/some/path/#:~:text=a%2db%2Dc%2dd",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"https://example.com/some/path/#:~:text=a%2db%2Dc%2dd", 8},
+
+      {"Preserve %2D next to non-ASCII in text fragment directive with NORMAL",
+       "https://example.com/some/path/#:~:text=%E3%82%B0%2D%E3%82%B0",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"https://example.com/some/path/#:~:text=\x30B0%2D\x30B0", 8},
+
+      {"Unescape %2D before :~: and in non-text directives, preserve in text=",
+       "https://example.com/some/path/"
+       "#sec%2D1:~:other=a%2Db&text=prefix-,some%2Dterm%20space_value,-suffix"
+       "&other2=c%2Dd&text=second%2D2",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"https://example.com/some/path/"
+       L"#sec-1:~:other=a-b&text=prefix-,some%2Dterm%20space_value,-suffix"
+       L"&other2=c-d&text=second%2D2",
+       8},
+
+      {"Preserve %2D with empty directives around text= directives",
+       "https://example.com/some/path/#:~:&text=a%2Db&&other=c%2Dd&text=e%2Df&",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"https://example.com/some/path/#:~:&text=a%2Db&&other=c-d&text=e%2Df&",
+       8},
+
+      {"Text fragment directive without %2D still unescapes other sequences",
+       "https://example.com/some/path/#:~:text=%E3%82%B0%20z",
+       default_format_type,
+       base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES,
+       L"https://example.com/some/path/#:~:text=\x30B0 z", 8},
+
       /*
       {"unescape=true with some special characters",
       "http://user%3A:%40passwd@example.com/foo%3Fbar?q=b%26z",
@@ -803,6 +846,26 @@ TEST(UrlFormatterTest, FormatUrlWithOffsets) {
                        kFormatUrlOmitNothing, base::UnescapeRule::NORMAL,
                        ref_offsets);
 
+  const std::vector<size_t> ref_text_directive_offsets(
+      {0,  1,     2,     3,     4,     5,     6,     7,     8,     9,     10,
+       11, 12,    13,    14,    15,    16,    17,    18,    19,    20,    21,
+       22, 23,    24,    25,    26,    27,    28,    29,    30,    31,    32,
+       33, kNpos, kNpos, 34,    35,    36,    37,    38,    39,    40,    41,
+       42, 43,    44,    45,    kNpos, kNpos, 46,    47,    48,    49,    50,
+       51, 52,    53,    kNpos, kNpos, kNpos, kNpos, kNpos, kNpos, kNpos, kNpos,
+       54, 55,    56,    57,    kNpos, kNpos, 58,    59,    60,    61,    62,
+       63, 64,    65,    66,    67,    68,    kNpos, kNpos, 69,    70,    71,
+       72, 73,    74,    75,    76,    77,    78,    79,    80});
+
+  // Unescape to
+  // "http://example.com/some/path/#sec-1:~:other=a-b&text=\x30B0%2D
+  // z&other2=c-d&text=e%2df".
+  CheckAdjustedOffsets(
+      "http://example.com/some/path/"
+      "#sec%2D1:~:other=a%2Db&text=%E3%82%B0%2D%20z&other2=c%2Dd&text=e%2df",
+      kFormatUrlOmitNothing, base::UnescapeRule::SPACES,
+      ref_text_directive_offsets);
+
   const std::vector<size_t> omit_http_offsets(
       {0, kNpos, kNpos, kNpos, kNpos, kNpos, kNpos, 0,  1,  2,  3,
        4, 5,     6,     7,     8,     9,     10,    11, 12, 13, 14});
@@ -874,6 +937,31 @@ TEST(UrlFormatterTest, FormatUrlWithOffsets) {
   CheckAdjustedOffsets(
       "http://www.xn--l8jvb1ey91xtjb.jp/foo/", kFormatUrlOmitTrivialSubdomains,
       base::UnescapeRule::NORMAL, strip_trivial_subdomains_from_idn_offsets);
+}
+
+TEST(UrlFormatterTest, FormatUrlLongTextFragmentDirective) {
+  constexpr size_t kRepeatCount = 50000;
+  std::string repeated_dashes;
+  repeated_dashes.reserve(kRepeatCount * 3);
+  for (size_t i = 0; i < kRepeatCount; ++i) {
+    repeated_dashes += "%2D";
+  }
+
+  // Many %2D escapes inside a text= directive followed by many %2D escapes
+  // inside a non-text directive. Both directive lookup and string construction
+  // must stay linear in fragment length.
+  GURL url("https://example.com/#:~:text=" + repeated_dashes +
+           "&other=" + repeated_dashes);
+  base::OffsetAdjuster::Adjustments adjustments;
+  std::u16string formatted = FormatUrlWithAdjustments(
+      url, kFormatUrlOmitNothing, base::UnescapeRule::NORMAL, nullptr, nullptr,
+      &adjustments);
+
+  std::u16string expected = u"https://example.com/#:~:text=" +
+                            base::ASCIIToUTF16(repeated_dashes) + u"&other=" +
+                            std::u16string(kRepeatCount, u'-');
+  EXPECT_EQ(expected, formatted);
+  EXPECT_EQ(kRepeatCount, adjustments.size());
 }
 
 }  // namespace url_formatter
