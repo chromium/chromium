@@ -272,7 +272,12 @@ void DevToolsListener::RetrieveMissingScripts(
 
 void DevToolsListener::StoreScripts(content::DevToolsAgentHost* host,
                                     const base::FilePath& store) {
-  for (base::DictValue& script : scripts_) {
+  // Move `scripts_` to a local vector because `AwaitCommandResponse()` pumps a
+  // RunLoop where `DispatchProtocolMessage()` may mutate `scripts_` via
+  // `Debugger.scriptParsed` or `Runtime.executionContextsCreated`, invalidating
+  // iterators and references.
+  std::vector<base::DictValue> scripts = std::move(scripts_);
+  for (base::DictValue& script : scripts) {
     std::string id;
     {
       const std::string* id_ptr =
