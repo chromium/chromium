@@ -59,14 +59,14 @@ class ContextualCueingService : public KeyedService {
   };
 
   // Called when the user clicks the cue action button.
-  void OnCueClicked(CueTargetType type, bool record_ucb_stats);
+  void OnCueClicked(UcbTargetKey key, bool record_ucb_stats);
 
   // Called when the user dismisses the cue.
-  void OnCueDismissed(CueTargetType type, bool record_ucb_stats);
+  void OnCueDismissed(UcbTargetKey key, bool record_ucb_stats);
 
   // Called when the cue is shown to the user.
   void OnCueShown(const GURL& url,
-                  CueTargetType type,
+                  UcbTargetKey key,
                   bool record_ucb_stats,
                   CueIntrusiveness intrusiveness = CueIntrusiveness::kLoud);
 
@@ -79,12 +79,12 @@ class ContextualCueingService : public KeyedService {
   std::pair<AllowedIntrusivenessResult, ContextualCueingDecision>
   GetAllowedIntrusiveness(const GURL& url) const;
 
-  // Returns the UCB score for the given target, incorporating per-target
+  // Returns the UCB score for the given target key, incorporating per-target
   // interaction stats and UCB hyperparameters from Finch.
-  double GetUcbScore(CueTargetType type) const;
+  double GetUcbScore(UcbTargetKey key) const;
 
-  // Returns the per-target interaction stats for the given target.
-  const TargetStats& GetStatsForTarget(CueTargetType type) const;
+  // Returns the per-target interaction stats for the given target key.
+  const TargetStats& GetStatsForTarget(UcbTargetKey key) const;
 
   // Returns the total number of impressions across all targets.
   int GetTotalImpressions() const;
@@ -127,10 +127,10 @@ class ContextualCueingService : public KeyedService {
   base::LRUCache<url::Origin, NudgeCapTracker> recent_visited_origins_;
 
   // Per-target interaction stats used by the UCB scorer.
-  absl::flat_hash_map<CueTargetType, TargetStats> target_stats_;
+  absl::flat_hash_map<UcbTargetKey, TargetStats> target_stats_;
 
-  // Writes the stats for `type` to the profile prefs.
-  void WriteStatsToPref(CueTargetType type);
+  // Writes the stats for `key` to the profile prefs.
+  void WriteStatsToPref(UcbTargetKey key);
 
   // Not owned. Guaranteed to outlive this service (profile lifetime).
   const raw_ptr<PrefService> profile_prefs_;

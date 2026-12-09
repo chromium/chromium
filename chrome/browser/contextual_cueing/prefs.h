@@ -33,21 +33,21 @@ namespace prefs {
 
 // Per-target UCB interaction counters, persisted across restarts.
 // Pref names are derived at runtime via the helpers below, keyed by the
-// stable GetName() string for each target type (not the enum integer value).
-// Each non-test CueTargetType gets three integer prefs: impressions, clicks,
-// dismissals. E.g. for kGlic (GetName = "Glic"):
-//   "contextual_cueing.ucb.glic.impressions"  -- impression count
-//   "contextual_cueing.ucb.glic.clicks"       -- click count
-//   "contextual_cueing.ucb.glic.dismissals"   -- dismissal count
+// stable GetName() string for each UcbTargetKey (not the enum integer value).
+// Each UcbTargetKey gets three integer prefs: impressions, clicks, dismissals.
+// E.g. for kGlicShopping (GetName = "GlicShopping"):
+//   "contextual_cueing.ucb.glicshopping.impressions"  -- impression count
+//   "contextual_cueing.ucb.glicshopping.clicks"       -- click count
+//   "contextual_cueing.ucb.glicshopping.dismissals"   -- dismissal count
 
-// Returns the pref name for the impression count for |type|.
-std::string GetImpressionsPrefName(CueTargetType type);
+// Returns the pref name for the impression count for `key`.
+std::string GetImpressionsPrefName(UcbTargetKey key);
 
-// Returns the pref name for the click count for |type|.
-std::string GetClicksPrefName(CueTargetType type);
+// Returns the pref name for the click count for `key`.
+std::string GetClicksPrefName(UcbTargetKey key);
 
-// Returns the pref name for the dismissal count for |type|.
-std::string GetDismissalsPrefName(CueTargetType type);
+// Returns the pref name for the dismissal count for `key`.
+std::string GetDismissalsPrefName(UcbTargetKey key);
 
 // Returns whether the HaTS dismiss survey has been shown for |category|.
 bool HasDismissSurveyBeenShown(PrefService* pref_service,
@@ -57,17 +57,23 @@ bool HasDismissSurveyBeenShown(PrefService* pref_service,
 void SetDismissSurveyShown(PrefService* pref_service,
                            ContextualCueSurveyCategory category);
 
-// Registers all per-target UCB stat prefs and HaTS shown prefs. Called by the
-// service factory and optionally by tests that need pref-backed persistence.
+// Registers all per-target UCB stat prefs, HaTS shown prefs, and deprecated
+// UCB prefs retained for migration. Called by browser prefs registration and
+// optionally by tests that need pref-backed persistence.
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
+
+// Migrates legacy "contextual_cueing.ucb.glic.*" prefs to
+// "contextual_cueing.ucb.glicshopping.*" and clears the legacy keys.
+// `pref_service` may be null, in which case this is a no-op.
+void MigrateObsoleteProfilePrefs(PrefService* pref_service);
 
 // Retrieves per-target UCB stats from prefs.
 TargetStats GetTargetStatsFromPrefs(PrefService* pref_service,
-                                    CueTargetType type);
+                                    UcbTargetKey key);
 
 // Saves per-target UCB stats to prefs.
 void SetTargetStatsInPrefs(PrefService* pref_service,
-                           CueTargetType type,
+                           UcbTargetKey key,
                            const TargetStats& stats);
 
 }  // namespace prefs

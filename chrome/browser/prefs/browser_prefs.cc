@@ -3442,6 +3442,9 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   profile_prefs->ClearPref(kContextualCueingUcbContextualSearchClicks);
   profile_prefs->ClearPref(kContextualCueingUcbContextualSearchDismissals);
 
+  // Added 12/2026.
+  contextual_cueing::prefs::MigrateObsoleteProfilePrefs(profile_prefs);
+
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS
 

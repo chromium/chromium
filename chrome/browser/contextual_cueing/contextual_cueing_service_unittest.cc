@@ -4,11 +4,14 @@
 
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 
+#include <limits>
 #include <memory>
 
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/values.h"
+#include "chrome/browser/contextual_cueing/cue_target.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/prefs.h"
 #include "components/contextual_cueing/contextual_cueing_enums.h"
@@ -65,7 +68,8 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastCue) {
   GURL url("https://example.com");
 
   // Seeds state.
-  service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/true);
 
   // Simulate enough page loads elapsing.
   for (int i = 0; i < kMinPageCountBetweenNudges.Get() + 1; ++i) {
@@ -87,7 +91,8 @@ TEST_F(ContextualCueingServiceV2Test, TooManyCuesForOriginOverTime) {
 
   for (int i = 0; i < kCueCapCountPerOrigin.Get(); ++i) {
     EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
-    service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+    service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
     for (int j = 0; j < kMinPageCountBetweenNudges.Get() + 1; ++j) {
       service()->ReportPageLoad();
     }
@@ -112,7 +117,8 @@ TEST_F(ContextualCueingServiceV2Test, TooManyCuesForUserOverTime) {
   for (int i = 0; i < kCueCapCount.Get(); ++i) {
     GURL url = urls[i % urls.size()];
     EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
-    service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+    service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
     for (int j = 0; j < kMinPageCountBetweenNudges.Get() + 1; ++j) {
       service()->ReportPageLoad();
     }
@@ -130,10 +136,12 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastDismissal) {
   GURL url("https://example.com");
 
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
-  service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/true);
 
   // Simulate a dismissal.
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/true);
 
   for (int j = 0; j < kMinPageCountBetweenNudges.Get() + 1; ++j) {
     service()->ReportPageLoad();
@@ -155,14 +163,17 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffExponentialAndCappedAtMax) {
   };
 
   for (base::TimeDelta expected : expected_backoffs) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
     ExpectDismissBackoffDuration(service(), url, expected);
   }
 
   // Clicking resets the dismissal count back to the initial backoff.
-  service()->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  service()->OnCueClicked(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/false);
   task_environment_.FastForwardBy(kClickBackoffTime.Get());
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/false);
   ExpectDismissBackoffDuration(service(), url, base::Days(1));
 }
 
@@ -185,7 +196,8 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffRespectsCustomMaxParam) {
   };
 
   for (base::TimeDelta expected : expected_backoffs) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
     ExpectDismissBackoffDuration(service(), url, expected);
   }
 }
@@ -201,7 +213,8 @@ TEST_F(ContextualCueingServiceV2Test,
       });
 
   GURL url("https://example.com");
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/false);
   ExpectDismissBackoffDuration(service(), url, base::Hours(3));
 }
 
@@ -212,13 +225,15 @@ TEST_F(ContextualCueingServiceV2Test,
   // Exercise finite double multiplier whose `base::TimeDelta` product overflows
   // `int64_t` microseconds (24h * 2^50 > `INT64_MAX` us while 2^50 is finite).
   for (int i = 0; i < 51; ++i) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
   }
   ExpectDismissBackoffDuration(service(), url, kMaxDismissBackoffTime.Get());
 
   // Exceed 2^1024 so `std::pow(2.0, dismiss_count_)` overflows double to +inf.
   for (int i = 51; i < 1100; ++i) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
   }
   ExpectDismissBackoffDuration(service(), url, kMaxDismissBackoffTime.Get());
 }
@@ -229,7 +244,8 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffZeroCapDisablesBackoff) {
       kContextualCueingV2, {{"ContextualCueingV2MaxDismissBackoffTime", "0s"}});
 
   GURL url("https://example.com");
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/false);
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
 }
 
@@ -241,7 +257,8 @@ TEST_F(ContextualCueingServiceV2Test,
 
   GURL url("https://example.com");
   for (int i = 0; i < 1100; ++i) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
   }
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
 }
@@ -254,7 +271,8 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffClampsNegativeParams) {
         kContextualCueingV2,
         {{"ContextualCueingV2MaxDismissBackoffTime", "-1h"}});
     std::unique_ptr<ContextualCueingService> svc = CreateService();
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/false);
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
   }
   {
@@ -262,12 +280,14 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffClampsNegativeParams) {
     scoped_feature_list.InitAndEnableFeatureWithParameters(
         kContextualCueingV2, {{"ContextualCueingV2DismissBackoffTime", "-1h"}});
     std::unique_ptr<ContextualCueingService> svc = CreateService();
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/false);
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
     // Large dismissal count with negative base overflows to -inf and still
     // clamps to zero.
     for (int i = 1; i < 1100; ++i) {
-      svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+      svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/false);
     }
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
   }
@@ -280,11 +300,14 @@ TEST_F(ContextualCueingServiceV2Test, DismissBackoffClampsNegativeParams) {
          {"ContextualCueingV2MaxDismissBackoffTime", "10h"}});
     std::unique_ptr<ContextualCueingService> svc = CreateService();
     // Negative base clamps to 0.0: pow(0, 0) == 1 -> 2h, pow(0, >=1) == 0.
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/false);
     ExpectDismissBackoffDuration(svc.get(), url, base::Hours(2));
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/false);
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/false);
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
   }
 }
@@ -305,7 +328,8 @@ TEST_F(ContextualCueingServiceV2Test,
       base::Hours(1),  // 4h * 0.25 = 1h.
   };
   for (base::TimeDelta expected : expected_backoffs) {
-    service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+    service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                              /*record_ucb_stats=*/false);
     ExpectDismissBackoffDuration(service(), url, expected);
   }
 }
@@ -318,10 +342,12 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastClick) {
   GURL url("https://example.com");
 
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
-  service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/true);
 
   // Simulate a click.
-  service()->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueClicked(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
 
   for (int j = 0; j < kMinPageCountBetweenNudges.Get() + 1; ++j) {
     service()->ReportPageLoad();
@@ -348,8 +374,8 @@ TEST_F(ContextualCueingServiceV2Test, GetAllowedIntrusiveness_LoudWhenNoCaps) {
 TEST_F(ContextualCueingServiceV2Test,
        GetAllowedIntrusiveness_QuietWhenLoudCapsExceeded) {
   GURL url("https://example.com");
-  service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true,
-                        CueIntrusiveness::kLoud);
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/true, CueIntrusiveness::kLoud);
 
   // Loud cue is blocked by quiet page loads requirement.
   EXPECT_EQ(service()->CanShowCue(url, CueIntrusiveness::kLoud),
@@ -369,7 +395,8 @@ TEST_F(ContextualCueingServiceV2Test,
   GURL url("https://example.com");
 
   // Dismissal blocks loud cue, but allows quiet cue.
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/true);
   EXPECT_EQ(service()->CanShowCue(url, CueIntrusiveness::kLoud),
             ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal);
   EXPECT_EQ(service()->CanShowCue(url, CueIntrusiveness::kQuiet),
@@ -384,7 +411,8 @@ TEST_F(ContextualCueingServiceV2Test,
 
   // Fast forward past dismissal backoff and simulate a click.
   task_environment_.FastForwardBy(kDismissBackoffTime.Get() + base::Minutes(1));
-  service()->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueClicked(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
 
   // Click blocks loud cue, but allows quiet cue.
   EXPECT_EQ(service()->CanShowCue(url, CueIntrusiveness::kLoud),
@@ -403,7 +431,7 @@ TEST_F(ContextualCueingServiceV2Test, QuietCueDoesNotTriggerLoudBackoff) {
   GURL url("https://example.com");
   // Showing a quiet cue should not consume quiet page loads or loud frequency
   // caps.
-  service()->OnCueShown(url, CueTargetType::kTestSource,
+  service()->OnCueShown(url, UcbTargetKey::kTestSource,
                         /*record_ucb_stats=*/true, CueIntrusiveness::kQuiet);
 
   auto [tier, decision] = service()->GetAllowedIntrusiveness(url);
@@ -422,75 +450,272 @@ TEST_F(ContextualCueingServiceV2Test, StatsRoundTripAcrossRestart) {
   GURL url("https://example.com");
   {
     auto svc = CreateService();
-    svc->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
-    svc->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
-    svc->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/true);
-    svc->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                    /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                    /*record_ucb_stats=*/true);
+    svc->OnCueClicked(UcbTargetKey::kGlicShopping, /*record_ucb_stats=*/true);
+    svc->OnCueDismissed(UcbTargetKey::kGlicShopping, /*record_ucb_stats=*/true);
     // Service destroyed here; prefs should have been written.
   }
 
   // Simulate a restart: construct a new service from the same prefs.
   auto service2 = CreateService();
-  const TargetStats& stats = service2->GetStatsForTarget(CueTargetType::kGlic);
+  const TargetStats& stats =
+      service2->GetStatsForTarget(UcbTargetKey::kGlicShopping);
   EXPECT_EQ(stats.impressions, 2);
   EXPECT_EQ(stats.clicks, 1);
   EXPECT_EQ(stats.dismissals, 1);
 }
 
-// Verifies that all active CueTargetTypes (including kAbaSearchJourney after
-// the obsolete gap at value 3) persist and restore cleanly across restarts.
+// Verifies that all UcbTargetKeys persist and restore cleanly across restarts.
 TEST_F(ContextualCueingServiceV2Test, StatsRoundTripAcrossRestart_AllTargets) {
   GURL url("https://example.com");
-  constexpr CueTargetType kExpectedTargets[] = {
-      CueTargetType::kGlic,
-      CueTargetType::kTestSource,
-      CueTargetType::kIndigo,
-      CueTargetType::kAbaSearchJourney,
+  constexpr UcbTargetKey kExpectedKeys[] = {
+      UcbTargetKey::kTestSource,       UcbTargetKey::kIndigo,
+      UcbTargetKey::kAbaSearchJourney, UcbTargetKey::kGlicEdu,
+      UcbTargetKey::kGlicShopping,
   };
   {
     auto svc = CreateService();
-    for (CueTargetType type : kExpectedTargets) {
-      svc->OnCueShown(url, type, /*record_ucb_stats=*/true);
-      svc->OnCueClicked(type, /*record_ucb_stats=*/true);
-      svc->OnCueDismissed(type, /*record_ucb_stats=*/true);
+    for (UcbTargetKey key : kExpectedKeys) {
+      svc->OnCueShown(url, key, /*record_ucb_stats=*/true);
+      svc->OnCueClicked(key, /*record_ucb_stats=*/true);
+      svc->OnCueDismissed(key, /*record_ucb_stats=*/true);
     }
   }
 
   auto service2 = CreateService();
-  for (CueTargetType type : kExpectedTargets) {
-    const TargetStats& stats = service2->GetStatsForTarget(type);
-    EXPECT_EQ(stats.impressions, 1) << GetName(type);
-    EXPECT_EQ(stats.clicks, 1) << GetName(type);
-    EXPECT_EQ(stats.dismissals, 1) << GetName(type);
+  for (UcbTargetKey key : kExpectedKeys) {
+    const TargetStats& stats = service2->GetStatsForTarget(key);
+    EXPECT_EQ(stats.impressions, 1) << GetName(key);
+    EXPECT_EQ(stats.clicks, 1) << GetName(key);
+    EXPECT_EQ(stats.dismissals, 1) << GetName(key);
   }
 }
 
 // Verifies that GetTotalImpressions sums across targets correctly after
-// a round-trip (only kGlic is registered, so the total should match).
+// a round-trip.
 TEST_F(ContextualCueingServiceV2Test, TotalImpressionsAfterRestart) {
   GURL url("https://example.com");
   {
     auto svc = CreateService();
-    svc->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
-    svc->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
-    svc->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                    /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                    /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
   }
 
   auto service2 = CreateService();
   EXPECT_EQ(service2->GetTotalImpressions(), 3);
 }
 
+TEST_F(ContextualCueingServiceV2Test,
+       GlicEduAndShoppingHaveIndependentUcbStatsAndScores) {
+  GURL url("https://example.com");
+  {
+    auto svc = CreateService();
+    for (int i = 0; i < 6; ++i) {
+      svc->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                      /*record_ucb_stats=*/true);
+      svc->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
+    }
+    svc->OnCueShown(url, UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
+    svc->OnCueClicked(UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
+  }
+
+  auto service2 = CreateService();
+  const TargetStats& shopping_stats =
+      service2->GetStatsForTarget(UcbTargetKey::kGlicShopping);
+  EXPECT_EQ(shopping_stats.impressions, 6);
+  EXPECT_EQ(shopping_stats.clicks, 0);
+  EXPECT_EQ(shopping_stats.dismissals, 6);
+
+  const TargetStats& edu_stats =
+      service2->GetStatsForTarget(UcbTargetKey::kGlicEdu);
+  EXPECT_EQ(edu_stats.impressions, 1);
+  EXPECT_EQ(edu_stats.clicks, 1);
+  EXPECT_EQ(edu_stats.dismissals, 0);
+
+  EXPECT_GT(service2->GetUcbScore(UcbTargetKey::kGlicEdu),
+            service2->GetUcbScore(UcbTargetKey::kGlicShopping));
+}
+
+TEST_F(ContextualCueingServiceV2Test, UcbPrefNamesAndDefaultKeysAreStable) {
+  EXPECT_EQ(prefs::GetImpressionsPrefName(UcbTargetKey::kGlicShopping),
+            "contextual_cueing.ucb.glicshopping.impressions");
+  EXPECT_EQ(prefs::GetClicksPrefName(UcbTargetKey::kGlicShopping),
+            "contextual_cueing.ucb.glicshopping.clicks");
+  EXPECT_EQ(prefs::GetDismissalsPrefName(UcbTargetKey::kGlicShopping),
+            "contextual_cueing.ucb.glicshopping.dismissals");
+  EXPECT_EQ(prefs::GetImpressionsPrefName(UcbTargetKey::kGlicEdu),
+            "contextual_cueing.ucb.glicedu.impressions");
+  EXPECT_EQ(prefs::GetClicksPrefName(UcbTargetKey::kGlicEdu),
+            "contextual_cueing.ucb.glicedu.clicks");
+  EXPECT_EQ(prefs::GetDismissalsPrefName(UcbTargetKey::kGlicEdu),
+            "contextual_cueing.ucb.glicedu.dismissals");
+
+  EXPECT_EQ(GetDefaultUcbTargetKey(CueTargetType::kGlic),
+            UcbTargetKey::kGlicShopping);
+  EXPECT_EQ(GetDefaultUcbTargetKey(CueTargetType::kTestSource),
+            UcbTargetKey::kTestSource);
+  EXPECT_EQ(GetDefaultUcbTargetKey(CueTargetType::kIndigo),
+            UcbTargetKey::kIndigo);
+  EXPECT_EQ(GetDefaultUcbTargetKey(CueTargetType::kAbaSearchJourney),
+            UcbTargetKey::kAbaSearchJourney);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       MigrateObsoleteProfilePrefs_MigratesMergesAndIsIdempotent) {
+  TestingPrefServiceSimple migration_prefs;
+  prefs::RegisterProfilePrefs(migration_prefs.registry());
+
+  // Migrate legacy prefs into empty kGlicShopping prefs without touching Edu.
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.impressions", 10);
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.clicks", 3);
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.dismissals", 2);
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                "contextual_cueing.ucb.glic.impressions"),
+            nullptr);
+  EXPECT_EQ(
+      migration_prefs.GetUserPrefValue("contextual_cueing.ucb.glic.clicks"),
+      nullptr);
+  EXPECT_EQ(
+      migration_prefs.GetUserPrefValue("contextual_cueing.ucb.glic.dismissals"),
+      nullptr);
+
+  auto svc = std::make_unique<ContextualCueingService>(&migration_prefs);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            10);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).clicks, 3);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).dismissals, 2);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 0);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).clicks, 0);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).dismissals, 0);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetImpressionsPrefName(UcbTargetKey::kGlicEdu)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetClicksPrefName(UcbTargetKey::kGlicEdu)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetDismissalsPrefName(UcbTargetKey::kGlicEdu)),
+            nullptr);
+
+  // Merge additional legacy counters into existing kGlicShopping stats and
+  // verify running migration again is a no-op.
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.impressions", 5);
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.clicks", 2);
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+
+  TargetStats merged = prefs::GetTargetStatsFromPrefs(
+      &migration_prefs, UcbTargetKey::kGlicShopping);
+  EXPECT_EQ(merged.impressions, 15);
+  EXPECT_EQ(merged.clicks, 5);
+  EXPECT_EQ(merged.dismissals, 2);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       MigrateObsoleteProfilePrefs_SanitizesAndSaturates) {
+  prefs::MigrateObsoleteProfilePrefs(nullptr);
+
+  TestingPrefServiceSimple migration_prefs;
+  prefs::RegisterProfilePrefs(migration_prefs.registry());
+
+  // Zero, negative, and wrong-type JSON values clear legacy keys without
+  // writing kGlicShopping prefs.
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.impressions", 0);
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.clicks", -5);
+  migration_prefs.SetUserPref("contextual_cueing.ucb.glic.dismissals",
+                              base::Value("corrupted"));
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+  EXPECT_FALSE(
+      migration_prefs.HasPrefPath("contextual_cueing.ucb.glic.impressions"));
+  EXPECT_FALSE(
+      migration_prefs.HasPrefPath("contextual_cueing.ucb.glic.clicks"));
+  EXPECT_FALSE(
+      migration_prefs.HasPrefPath("contextual_cueing.ucb.glic.dismissals"));
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetImpressionsPrefName(UcbTargetKey::kGlicShopping)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetClicksPrefName(UcbTargetKey::kGlicShopping)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetDismissalsPrefName(UcbTargetKey::kGlicShopping)),
+            nullptr);
+
+  // Negative persisted counters are clamped to 0 on read so corrupted prefs do
+  // not leak negative counts into ContextualCueingService.
+  prefs::SetTargetStatsInPrefs(
+      &migration_prefs, UcbTargetKey::kGlicEdu,
+      {.impressions = -5, .clicks = 1, .dismissals = -2});
+  auto negative_svc =
+      std::make_unique<ContextualCueingService>(&migration_prefs);
+  EXPECT_EQ(negative_svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions,
+            0);
+  EXPECT_EQ(negative_svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).clicks, 1);
+  EXPECT_EQ(negative_svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).dismissals,
+            0);
+  EXPECT_EQ(negative_svc->GetTotalImpressions(), 0);
+  prefs::SetTargetStatsInPrefs(&migration_prefs, UcbTargetKey::kGlicEdu, {});
+
+  // Overflow saturates during migration (including dismissals-only) and on
+  // subsequent service counter updates and GetTotalImpressions().
+  constexpr int kMaxInt = std::numeric_limits<int>::max();
+  prefs::SetTargetStatsInPrefs(
+      &migration_prefs, UcbTargetKey::kGlicShopping,
+      {.impressions = kMaxInt - 1, .clicks = -3, .dismissals = kMaxInt - 1});
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.impressions", 10);
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.clicks", 2);
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+
+  migration_prefs.SetInteger("contextual_cueing.ucb.glic.dismissals", 5);
+  prefs::MigrateObsoleteProfilePrefs(&migration_prefs);
+
+  TargetStats stats = prefs::GetTargetStatsFromPrefs(
+      &migration_prefs, UcbTargetKey::kGlicShopping);
+  EXPECT_EQ(stats.impressions, kMaxInt);
+  EXPECT_EQ(stats.clicks, 2);
+  EXPECT_EQ(stats.dismissals, kMaxInt);
+
+  stats.clicks = kMaxInt;
+  prefs::SetTargetStatsInPrefs(&migration_prefs, UcbTargetKey::kGlicShopping,
+                               stats);
+  auto svc = std::make_unique<ContextualCueingService>(&migration_prefs);
+  GURL url("https://example.com");
+  svc->OnCueShown(url, UcbTargetKey::kGlicShopping, /*record_ucb_stats=*/true);
+  svc->OnCueClicked(UcbTargetKey::kGlicShopping, /*record_ucb_stats=*/true);
+  svc->OnCueDismissed(UcbTargetKey::kGlicShopping, /*record_ucb_stats=*/true);
+  svc->OnCueShown(url, UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            kMaxInt);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).clicks,
+            kMaxInt);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicShopping).dismissals,
+            kMaxInt);
+  EXPECT_EQ(svc->GetTotalImpressions(), kMaxInt);
+}
+
 TEST_F(ContextualCueingServiceV2Test, RespectsRecordUcbStatsFlag) {
   GURL url("https://example.com");
 
   // Show, click, and dismiss, but pass record_ucb_stats=false.
-  service()->OnCueShown(url, CueTargetType::kGlic,
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
                         /*record_ucb_stats=*/false, CueIntrusiveness::kLoud);
-  service()->OnCueClicked(CueTargetType::kGlic, /*record_ucb_stats=*/false);
-  service()->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/false);
+  service()->OnCueClicked(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/false);
+  service()->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                            /*record_ucb_stats=*/false);
 
   // The UCB stats should remain 0.
-  const TargetStats& stats = service()->GetStatsForTarget(CueTargetType::kGlic);
+  const TargetStats& stats =
+      service()->GetStatsForTarget(UcbTargetKey::kGlicShopping);
   EXPECT_EQ(stats.impressions, 0);
   EXPECT_EQ(stats.clicks, 0);
   EXPECT_EQ(stats.dismissals, 0);
@@ -506,7 +731,8 @@ TEST_F(ContextualCueingServiceV2Test, NoActivityNoPrefsWritten) {
   {
     auto svc = CreateService();
     // No interactions; nothing should be written to prefs.
-    const TargetStats& stats = svc->GetStatsForTarget(CueTargetType::kGlic);
+    const TargetStats& stats =
+        svc->GetStatsForTarget(UcbTargetKey::kGlicShopping);
     EXPECT_EQ(stats.impressions, 0);
     EXPECT_EQ(stats.clicks, 0);
     EXPECT_EQ(stats.dismissals, 0);
@@ -514,7 +740,8 @@ TEST_F(ContextualCueingServiceV2Test, NoActivityNoPrefsWritten) {
 
   // A second instance should also see all-zero stats.
   auto service2 = CreateService();
-  const TargetStats& stats2 = service2->GetStatsForTarget(CueTargetType::kGlic);
+  const TargetStats& stats2 =
+      service2->GetStatsForTarget(UcbTargetKey::kGlicShopping);
   EXPECT_EQ(stats2.impressions, 0);
   EXPECT_EQ(stats2.clicks, 0);
   EXPECT_EQ(stats2.dismissals, 0);
@@ -541,7 +768,8 @@ TEST_F(ContextualCueingServiceDisableBackoffTest, BackoffDisabled) {
   GURL url("https://example.com");
 
   // Simulate a cue being shown.
-  service()->OnCueShown(url, CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service()->OnCueShown(url, UcbTargetKey::kGlicShopping,
+                        /*record_ucb_stats=*/true);
 
   // Should not be blocked by backoff.
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);

@@ -653,7 +653,7 @@ class SearchJourneyCueBrowserTest : public SearchJourneyRestoreBrowserTest {
   void BlockLoudCues() {
     contextual_cueing::ContextualCueingServiceFactory::GetForProfile(
         GetProfile())
-        ->OnCueDismissed(contextual_cueing::CueTargetType::kGlic,
+        ->OnCueDismissed(contextual_cueing::UcbTargetKey::kGlicShopping,
                          /*record_ucb_stats=*/false);
   }
 

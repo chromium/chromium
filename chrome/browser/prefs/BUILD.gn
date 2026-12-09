@@ -71,6 +71,7 @@ source_set("impl") {
     "//chrome/browser/background/glic",
     "//chrome/browser/component_updater",
     "//chrome/browser/context_hub",
+    "//chrome/browser/contextual_cueing",
     "//chrome/browser/devtools",
     "//chrome/browser/engagement",
     "//chrome/browser/enterprise",

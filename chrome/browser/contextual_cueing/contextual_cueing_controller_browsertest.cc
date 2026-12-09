@@ -22,6 +22,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service_factory.h"
+#include "chrome/browser/contextual_cueing/cue_target.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/prefs.h"
 #include "chrome/browser/contextual_cueing/test_cue_target.h"
@@ -2072,10 +2073,10 @@ IN_PROC_BROWSER_TEST_F(
   // kGlic target has a higher UCB score and would win if non-persistent
   // targets were not filtered before UCB selection.
   service->OnCueShown(GURL("https://seed.example.com"),
-                      CueTargetType::kTestSource, /*record_ucb_stats=*/true,
+                      UcbTargetKey::kTestSource, /*record_ucb_stats=*/true,
                       CueIntrusiveness::kQuiet);
-  ASSERT_GT(service->GetUcbScore(CueTargetType::kGlic),
-            service->GetUcbScore(CueTargetType::kTestSource));
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kGlicShopping),
+            service->GetUcbScore(UcbTargetKey::kTestSource));
 
   ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
       GURL("https://www.activetab.com/side-panel-persistent-wins")));
@@ -2116,7 +2117,8 @@ IN_PROC_BROWSER_TEST_F(
   VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
   EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
             CueTargetType::kTestSource);
-  EXPECT_EQ(service->GetStatsForTarget(CueTargetType::kGlic).impressions, 0);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            0);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3406,7 +3408,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                                                     std::move(non_mes_target));
 
   // Exhaust loud caps by showing a loud cue.
-  service->OnCueShown(GURL("https://example.com"), CueTargetType::kGlic,
+  service->OnCueShown(GURL("https://example.com"), UcbTargetKey::kGlicShopping,
                       /*record_ucb_stats=*/true, CueIntrusiveness::kLoud);
 
   class TestObserver : public page_actions::PageActionModelObserver {
@@ -3455,7 +3457,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   cue_target()->requires_model_execution = true;
 
   // Exhaust loud caps by showing a loud cue.
-  service->OnCueShown(GURL("https://example.com"), CueTargetType::kGlic,
+  service->OnCueShown(GURL("https://example.com"), UcbTargetKey::kGlicShopping,
                       /*record_ucb_stats=*/true, CueIntrusiveness::kLoud);
 
   class TestObserver : public page_actions::PageActionModelObserver {
@@ -3611,7 +3613,8 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                                                     std::move(non_mes_target));
 
   // User dismisses a cue.
-  service->OnCueDismissed(CueTargetType::kGlic, /*record_ucb_stats=*/true);
+  service->OnCueDismissed(UcbTargetKey::kGlicShopping,
+                          /*record_ucb_stats=*/true);
 
   class TestObserver : public page_actions::PageActionModelObserver {
    public:

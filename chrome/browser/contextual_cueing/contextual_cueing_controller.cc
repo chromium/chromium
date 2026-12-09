@@ -24,6 +24,7 @@
 #include "chrome/browser/contextual_cueing/contextual_cueing_metrics.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service_factory.h"
+#include "chrome/browser/contextual_cueing/cue_target.h"
 #include "chrome/browser/contextual_cueing/cueing_log.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_cueing/prefs.h"
@@ -509,7 +510,8 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
       break;
     }
 
-    double score = contextual_cueing_service_->GetUcbScore(r.type);
+    double score =
+        contextual_cueing_service_->GetUcbScore(GetDefaultUcbTargetKey(r.type));
     CUEING_LOG(base::StringPrintf("  Target '%s' eligible, UCB score: %.4f",
                                   GetName(r.type), score));
     if (score > best_score) {
@@ -1184,8 +1186,9 @@ void ContextualCueingController::ShowCue(
   contextual_cueing_service_->LogCueShownMetadata(std::move(cue_log));
 
   contextual_cueing_service_->OnCueShown(
-      tab_->GetContents()->GetLastCommittedURL(), cue_type,
-      ShouldRecordUcbStats(cue_type), intrusiveness);
+      tab_->GetContents()->GetLastCommittedURL(),
+      GetDefaultUcbTargetKey(cue_type), ShouldRecordUcbStats(cue_type),
+      intrusiveness);
 #endif
 
   base::UmaHistogramSparse("ContextualCueing.ShownCueCUJ",
@@ -1444,7 +1447,7 @@ void ContextualCueingController::OnCueInteraction(
         target->OnDismissed();
       }
       contextual_cueing_service_->OnCueDismissed(
-          cue_type, ShouldRecordUcbStats(cue_type));
+          GetDefaultUcbTargetKey(cue_type), ShouldRecordUcbStats(cue_type));
       MaybeLaunchDismissHatsSurvey(cue_type, cuj);
       break;
     case ContextualCueingInteraction::kCueEditPrompt:
@@ -1465,7 +1468,7 @@ void ContextualCueingController::OnCueInteraction(
       if (CueTarget* target = GetTarget(cue_type)) {
         target->OnAnchoredMessageClicked(std::move(action));
       }
-      contextual_cueing_service_->OnCueClicked(cue_type,
+      contextual_cueing_service_->OnCueClicked(GetDefaultUcbTargetKey(cue_type),
                                                ShouldRecordUcbStats(cue_type));
       break;
   }

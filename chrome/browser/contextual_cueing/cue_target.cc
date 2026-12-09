@@ -46,12 +46,40 @@ const char* GetName(CueTargetType type) {
   }
 }
 
+const char* GetName(UcbTargetKey key) {
+  switch (key) {
+    case UcbTargetKey::kTestSource:
+      return "TestSource";
+    case UcbTargetKey::kIndigo:
+      return "Indigo";
+    case UcbTargetKey::kAbaSearchJourney:
+      return "AbaSearchJourney";
+    case UcbTargetKey::kGlicEdu:
+      return "GlicEdu";
+    case UcbTargetKey::kGlicShopping:
+      return "GlicShopping";
+  }
+}
+
 const char* GetName(CueIntrusiveness intrusiveness) {
   switch (intrusiveness) {
     case CueIntrusiveness::kLoud:
       return "Loud";
     case CueIntrusiveness::kQuiet:
       return "Quiet";
+  }
+}
+
+UcbTargetKey GetDefaultUcbTargetKey(CueTargetType type) {
+  switch (type) {
+    case CueTargetType::kGlic:
+      return UcbTargetKey::kGlicShopping;
+    case CueTargetType::kTestSource:
+      return UcbTargetKey::kTestSource;
+    case CueTargetType::kIndigo:
+      return UcbTargetKey::kIndigo;
+    case CueTargetType::kAbaSearchJourney:
+      return UcbTargetKey::kAbaSearchJourney;
   }
 }
 

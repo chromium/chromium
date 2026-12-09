@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_CUEING_CUE_TARGET_H_
 #define CHROME_BROWSER_CONTEXTUAL_CUEING_CUE_TARGET_H_
 
-#include <array>
-#include <cstddef>
 #include <optional>
 #include <string>
 #include <variant>
@@ -39,19 +37,19 @@ enum class CueTargetType {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:CueTargetType)
 
-inline constexpr std::array<CueTargetType, 4> kAllCueTargetTypes = {
-    CueTargetType::kGlic,
-    CueTargetType::kTestSource,
-    CueTargetType::kIndigo,
-    CueTargetType::kAbaSearchJourney,
+// Key for per-target UCB scoring and persisted interaction statistics.
+// Most CueTargetTypes map 1:1 to a UcbTargetKey, while kGlic splits its UCB
+// state by matched classifier vertical (e.g., Edu, Shopping).
+// Integer values are not persisted (pref names use GetName()) and must remain
+// contiguous [0, kMaxValue] because callers iterate over this range.
+enum class UcbTargetKey {
+  kTestSource = 0,
+  kIndigo = 1,
+  kAbaSearchJourney = 2,
+  kGlicEdu = 3,
+  kGlicShopping = 4,
+  kMaxValue = kGlicShopping,
 };
-// Account for 1 obsolete enumerator (kContextualSearch = 3).
-static_assert(
-    kAllCueTargetTypes.size() + 1 ==
-            static_cast<std::size_t>(CueTargetType::kMaxValue) + 1 &&
-        kAllCueTargetTypes.back() == CueTargetType::kMaxValue,
-    "Update kAllCueTargetTypes when adding or obsoleting CueTargetType "
-    "values.");
 
 // Level of UI prominence the orchestrator is willing to grant for this page
 // load. Determined by the controller based on global quotas and backoff state.
@@ -61,7 +59,10 @@ enum class CueIntrusiveness {
 };
 
 const char* GetName(CueTargetType type);
+const char* GetName(UcbTargetKey key);
 const char* GetName(CueIntrusiveness intrusiveness);
+// Returns the default UcbTargetKey for `type` (`kGlicShopping` for `kGlic`).
+UcbTargetKey GetDefaultUcbTargetKey(CueTargetType type);
 
 // Glic-specific click data. Conceptually this struct should carry everything
 // needed for invoking Glic from a contextual cue.
@@ -90,8 +91,8 @@ class CueTarget {
  public:
   virtual ~CueTarget() = default;
 
-  // Returns the unique identifier for this target. Used as the key for UCB
-  // scoring, backoff tracking, and metrics (impressions, clicks, dismissals).
+  // Returns the unique identifier for this target. Used for target lookup,
+  // backoff tracking, and metrics attribution.
   virtual CueTargetType GetType() const = 0;
 
   // Whether this target relies on the backend Model Execution Service (MES)

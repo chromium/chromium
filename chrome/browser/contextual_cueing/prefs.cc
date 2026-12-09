@@ -4,9 +4,13 @@
 
 #include "chrome/browser/contextual_cueing/prefs.h"
 
+#include <algorithm>
+
 #include "base/notreached.h"
+#include "base/numerics/clamped_math.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/contextual_cueing/cue_target.h"
 #include "components/contextual_cueing/ucb_scorer.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -15,12 +19,20 @@ namespace contextual_cueing::prefs {
 
 namespace {
 
-// Returns a stable lowercase pref-name prefix for a given target type.
+// Legacy unified Glic UCB pref keys, replaced by per-vertical keys
+// ("glicedu" / "glicshopping"). Deprecated 12/2026.
+constexpr char kLegacyGlicImpressionsPref[] =
+    "contextual_cueing.ucb.glic.impressions";
+constexpr char kLegacyGlicClicksPref[] = "contextual_cueing.ucb.glic.clicks";
+constexpr char kLegacyGlicDismissalsPref[] =
+    "contextual_cueing.ucb.glic.dismissals";
+
+// Returns a stable lowercase pref-name prefix for a given UCB target key.
 // Format: "contextual_cueing.ucb.<target_name>."
 // Uses GetName() so the key is stable regardless of enum integer values.
-std::string PrefPrefix(CueTargetType type) {
+std::string PrefPrefix(UcbTargetKey key) {
   return base::StrCat(
-      {"contextual_cueing.ucb.", base::ToLowerASCII(GetName(type)), "."});
+      {"contextual_cueing.ucb.", base::ToLowerASCII(GetName(key)), "."});
 }
 
 std::string GetDismissSurveyShownPrefName(
@@ -39,16 +51,16 @@ std::string GetDismissSurveyShownPrefName(
 
 }  // namespace
 
-std::string GetImpressionsPrefName(CueTargetType type) {
-  return PrefPrefix(type) + "impressions";
+std::string GetImpressionsPrefName(UcbTargetKey key) {
+  return PrefPrefix(key) + "impressions";
 }
 
-std::string GetClicksPrefName(CueTargetType type) {
-  return PrefPrefix(type) + "clicks";
+std::string GetClicksPrefName(UcbTargetKey key) {
+  return PrefPrefix(key) + "clicks";
 }
 
-std::string GetDismissalsPrefName(CueTargetType type) {
-  return PrefPrefix(type) + "dismissals";
+std::string GetDismissalsPrefName(UcbTargetKey key) {
+  return PrefPrefix(key) + "dismissals";
 }
 
 bool HasDismissSurveyBeenShown(PrefService* pref_service,
@@ -65,12 +77,13 @@ void SetDismissSurveyShown(PrefService* pref_service,
 }
 
 void RegisterProfilePrefs(PrefRegistrySimple* registry) {
-  // Register prefs for all CueTargetTypes. kTestSource is included to prevent
+  // Register prefs for all UcbTargetKeys. kTestSource is included to prevent
   // fatal DCHECKs when tests using a real Profile trigger a test cue.
-  for (CueTargetType type : kAllCueTargetTypes) {
-    registry->RegisterIntegerPref(GetImpressionsPrefName(type), 0);
-    registry->RegisterIntegerPref(GetClicksPrefName(type), 0);
-    registry->RegisterIntegerPref(GetDismissalsPrefName(type), 0);
+  for (int i = 0; i <= static_cast<int>(UcbTargetKey::kMaxValue); ++i) {
+    UcbTargetKey key = static_cast<UcbTargetKey>(i);
+    registry->RegisterIntegerPref(GetImpressionsPrefName(key), 0);
+    registry->RegisterIntegerPref(GetClicksPrefName(key), 0);
+    registry->RegisterIntegerPref(GetDismissalsPrefName(key), 0);
   }
 
   for (int i = 0; i <= static_cast<int>(ContextualCueSurveyCategory::kMaxValue);
@@ -83,29 +96,69 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
     registry->RegisterBooleanPref(GetDismissSurveyShownPrefName(category),
                                   false);
   }
+
+  // Deprecated prefs registered for migration. Deprecated 12/2026.
+  registry->RegisterIntegerPref(kLegacyGlicImpressionsPref, 0);
+  registry->RegisterIntegerPref(kLegacyGlicClicksPref, 0);
+  registry->RegisterIntegerPref(kLegacyGlicDismissalsPref, 0);
+}
+
+void MigrateObsoleteProfilePrefs(PrefService* pref_service) {
+  if (!pref_service) {
+    return;
+  }
+
+  // Read via GetInteger() rather than GetUserPrefValue() so corrupted
+  // non-integer JSON entries safely fall back to 0 instead of triggering
+  // DUMP_WILL_BE_NOTREACHED(), and clear all legacy keys unconditionally.
+  const int legacy_impressions =
+      std::max(0, pref_service->GetInteger(kLegacyGlicImpressionsPref));
+  const int legacy_clicks =
+      std::max(0, pref_service->GetInteger(kLegacyGlicClicksPref));
+  const int legacy_dismissals =
+      std::max(0, pref_service->GetInteger(kLegacyGlicDismissalsPref));
+
+  if (legacy_impressions > 0 || legacy_clicks > 0 || legacy_dismissals > 0) {
+    TargetStats shopping_stats =
+        GetTargetStatsFromPrefs(pref_service, UcbTargetKey::kGlicShopping);
+    shopping_stats.impressions =
+        base::ClampAdd(shopping_stats.impressions, legacy_impressions);
+    shopping_stats.clicks =
+        base::ClampAdd(shopping_stats.clicks, legacy_clicks);
+    shopping_stats.dismissals =
+        base::ClampAdd(shopping_stats.dismissals, legacy_dismissals);
+    SetTargetStatsInPrefs(pref_service, UcbTargetKey::kGlicShopping,
+                          shopping_stats);
+  }
+
+  pref_service->ClearPref(kLegacyGlicImpressionsPref);
+  pref_service->ClearPref(kLegacyGlicClicksPref);
+  pref_service->ClearPref(kLegacyGlicDismissalsPref);
 }
 
 TargetStats GetTargetStatsFromPrefs(PrefService* pref_service,
-                                    CueTargetType type) {
+                                    UcbTargetKey key) {
   TargetStats stats;
   if (!pref_service) {
     return stats;
   }
-  stats.impressions = pref_service->GetInteger(GetImpressionsPrefName(type));
-  stats.clicks = pref_service->GetInteger(GetClicksPrefName(type));
-  stats.dismissals = pref_service->GetInteger(GetDismissalsPrefName(type));
+  stats.impressions =
+      std::max(0, pref_service->GetInteger(GetImpressionsPrefName(key)));
+  stats.clicks = std::max(0, pref_service->GetInteger(GetClicksPrefName(key)));
+  stats.dismissals =
+      std::max(0, pref_service->GetInteger(GetDismissalsPrefName(key)));
   return stats;
 }
 
 void SetTargetStatsInPrefs(PrefService* pref_service,
-                           CueTargetType type,
+                           UcbTargetKey key,
                            const TargetStats& stats) {
   if (!pref_service) {
     return;
   }
-  pref_service->SetInteger(GetImpressionsPrefName(type), stats.impressions);
-  pref_service->SetInteger(GetClicksPrefName(type), stats.clicks);
-  pref_service->SetInteger(GetDismissalsPrefName(type), stats.dismissals);
+  pref_service->SetInteger(GetImpressionsPrefName(key), stats.impressions);
+  pref_service->SetInteger(GetClicksPrefName(key), stats.clicks);
+  pref_service->SetInteger(GetDismissalsPrefName(key), stats.dismissals);
 }
 
 }  // namespace contextual_cueing::prefs
