@@ -231,7 +231,9 @@ void UsageScenarioDataStoreImpl::OnVideoStartsInVisibleTab() {
 
 void UsageScenarioDataStoreImpl::OnVideoStopsInVisibleTab() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK_GT(visible_tabs_playing_video_, 0U, base::NotFatalUntil::M161);
+  // TODO(crbug.com/590403111): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GT(visible_tabs_playing_video_, 0U);
   --visible_tabs_playing_video_;
 
   // If this was the last visible tab playing video then the interval data
