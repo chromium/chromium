@@ -287,10 +287,21 @@ ALWAYS_INLINE void AdjustRectAndParamsForParentFrame(
     const LayoutBox& current_box,
     const LayoutBox* next_box,
     PhysicalRect& absolute_rect_to_scroll,
+    PhysicalBoxStrut& active_scroll_margin,
     mojom::blink::ScrollIntoViewParamsPtr& params) {
   // If the next box to scroll is in another frame, we need to convert the
   // scroll box to the new frame's absolute coordinates.
   if (next_box && next_box->View() != current_box.View()) {
+    // Clamp to the child frame's viewport so ancestors are only asked to reveal
+    // a region within the child frame, matching
+    // RenderFrameHostImpl::ScrollRectToVisibleInParentFrame.
+    absolute_rect_to_scroll.Intersect(current_box.View()->ViewRect());
+
+    // Do not propagate the child element's scroll-margin into ancestor
+    // documents; use the frame owner's scroll-margin (matching
+    // RemoteFrame::ScrollRectToVisible).
+    active_scroll_margin = next_box->Style().ScrollMarginStrut();
+
     scroll_into_view_util::ConvertParamsToParentFrame(
         params, gfx::RectF(absolute_rect_to_scroll), *current_box.View(),
         *next_box->View());
@@ -489,7 +500,8 @@ BubblingScrollResult PerformBubblingScrollIntoViewWithResult(
     }
 
     AdjustRectAndParamsForParentFrame(*current_box, next_box,
-                                      absolute_rect_to_scroll, params);
+                                      absolute_rect_to_scroll,
+                                      active_scroll_margin, params);
 
     current_box = next_box;
   }

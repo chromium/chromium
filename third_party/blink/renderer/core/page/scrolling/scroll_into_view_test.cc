@@ -1121,6 +1121,228 @@ TEST_F(ScrollIntoViewTest, EmptyEditableElementRect) {
             ScrollOffset(0, 0));
 }
 
+TEST_F(ScrollIntoViewTest, ChildFrameRectClampedAndScrollMarginNotPropagated) {
+  v8::HandleScope handle_scope(
+      WebView().GetPage()->GetAgentGroupScheduler().Isolate());
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_request("https://example.com/test.html", "text/html");
+  SimRequest child_request("https://sub.example.com/child.html", "text/html");
+  SimRequest scrollable_child_request(
+      "https://sub.example.com/scrollable_child.html", "text/html");
+  SimRequest same_origin_request("https://example.com/same_origin.html",
+                                 "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #scroller {
+        position: relative;
+        width: 300px;
+        height: 200px;
+        overflow-y: scroll;
+      }
+      #spacer {
+        height: 2200px;
+      }
+      iframe {
+        position: absolute;
+        left: 0;
+        top: 600px;
+        width: 40px;
+        height: 40px;
+        border: 0;
+      }
+    </style>
+    <div id="scroller">
+      <div id="spacer"></div>
+      <iframe id="childFrame" src="https://sub.example.com/child.html"></iframe>
+      <iframe id="scrollableChildFrame"
+              src="https://sub.example.com/scrollable_child.html"></iframe>
+      <iframe id="sameOriginFrame"
+              src="https://example.com/same_origin.html"></iframe>
+    </div>
+  )HTML");
+
+  child_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body {
+        margin: 0;
+        width: 40px;
+        height: 40px;
+        overflow: hidden;
+      }
+      #clip {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        overflow: clip;
+      }
+      .probe {
+        position: absolute;
+        left: 0;
+        width: 1px;
+        height: 1px;
+      }
+    </style>
+    <div id="clip">
+      <div id="below" class="probe" style="top: 50000px"></div>
+    </div>
+    <div id="above" class="probe" style="top: -50000px"></div>
+    <div id="marginBottom" class="probe"
+         style="top: 0; scroll-margin-bottom: 50000px"></div>
+    <div id="marginTop" class="probe"
+         style="top: 0; scroll-margin-top: 50000px"></div>
+    <div id="inside" class="probe" style="top: 25px"></div>
+  )HTML");
+
+  scrollable_child_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body { margin: 0; }
+      #tall { position: relative; height: 300px; }
+      .probe { position: absolute; left: 0; width: 1px; height: 1px; }
+    </style>
+    <div id="tall">
+      <div id="scrolledInside" class="probe" style="top: 280px"></div>
+      <div id="scrolledAbove" class="probe" style="top: -50000px"></div>
+    </div>
+  )HTML");
+
+  same_origin_request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html, body {
+        margin: 0;
+        width: 40px;
+        height: 40px;
+        overflow: hidden;
+      }
+      .probe { position: absolute; left: 0; width: 1px; height: 1px; }
+    </style>
+    <div id="sameOriginAbove" class="probe" style="top: -50000px"></div>
+    <div id="sameOriginMarginBottom" class="probe"
+         style="top: 0; scroll-margin-bottom: 50000px"></div>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  Element* scroller = GetElementById("scroller");
+  ASSERT_TRUE(scroller);
+  scroller->setScrollTop(500);
+  ASSERT_EQ(scroller->scrollTop(), 500);
+
+  Element* child_frame = GetElementById("childFrame");
+  ASSERT_TRUE(child_frame);
+  Document* child_document =
+      To<HTMLIFrameElement>(child_frame)->contentDocument();
+  ASSERT_TRUE(child_document);
+
+  auto scroll_with_block = [](Element* element,
+                              V8ScrollLogicalPosition::Enum block) {
+    ScrollIntoViewOptions* options = ScrollIntoViewOptions::Create();
+    options->setBlock(block);
+    options->setBehavior(V8ScrollBehavior::Enum::kInstant);
+    auto* arg =
+        MakeGarbageCollected<V8UnionBooleanOrScrollIntoViewOptions>(options);
+    element->scrollIntoViewForTesting(arg);
+  };
+
+  // Out-of-bounds target below the child frame is clamped to the child frame's
+  // viewport rather than scrolling the parent to its max offset (2000).
+  Element* below = child_document->getElementById(AtomicString("below"));
+  ASSERT_TRUE(below);
+  scroll_with_block(below, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 600);
+
+  // Out-of-bounds target above the child frame is clamped rather than
+  // scrolling the parent to 0.
+  scroller->setScrollTop(500);
+  Element* above = child_document->getElementById(AtomicString("above"));
+  ASSERT_TRUE(above);
+  scroll_with_block(above, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 600);
+
+  // Child scroll-margin does not propagate into the parent scroller.
+  scroller->setScrollTop(500);
+  Element* margin_bottom =
+      child_document->getElementById(AtomicString("marginBottom"));
+  ASSERT_TRUE(margin_bottom);
+  scroll_with_block(margin_bottom, V8ScrollLogicalPosition::Enum::kEnd);
+  EXPECT_EQ(scroller->scrollTop(), 401);
+
+  scroller->setScrollTop(500);
+  Element* margin_top =
+      child_document->getElementById(AtomicString("marginTop"));
+  ASSERT_TRUE(margin_top);
+  scroll_with_block(margin_top, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 600);
+
+  // In-bounds target inside the child frame is not clamped and respects the
+  // iframe owner element's own scroll-margin in the parent document.
+  scroller->setScrollTop(500);
+  Element* inside = child_document->getElementById(AtomicString("inside"));
+  ASSERT_TRUE(inside);
+  scroll_with_block(inside, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 625);
+
+  child_frame->setAttribute(html_names::kStyleAttr,
+                            AtomicString("scroll-margin-top: 15px"));
+  Compositor().BeginFrame();
+  scroller->setScrollTop(500);
+  scroll_with_block(inside, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 610);
+
+  // Scrolled cross-origin child LayoutView: maxScrollTop is 260 (300 - 40), so
+  // an element at document y=280 lands at post-scroll viewport y=20. ViewRect()
+  // matches post-scroll viewport coordinates, so it is not clamped (parent
+  // scrollTop=620), while an out-of-bounds target still clamps to 600.
+  Element* scrollable_child_frame = GetElementById("scrollableChildFrame");
+  ASSERT_TRUE(scrollable_child_frame);
+  Document* scrollable_child_doc =
+      To<HTMLIFrameElement>(scrollable_child_frame)->contentDocument();
+  ASSERT_TRUE(scrollable_child_doc);
+
+  scroller->setScrollTop(500);
+  Element* scrolled_inside =
+      scrollable_child_doc->getElementById(AtomicString("scrolledInside"));
+  ASSERT_TRUE(scrolled_inside);
+  scroll_with_block(scrolled_inside, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scrollable_child_doc->scrollingElement()->scrollTop(), 260);
+  EXPECT_EQ(scroller->scrollTop(), 620);
+
+  scroller->setScrollTop(500);
+  Element* scrolled_above =
+      scrollable_child_doc->getElementById(AtomicString("scrolledAbove"));
+  ASSERT_TRUE(scrolled_above);
+  scroll_with_block(scrolled_above, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 600);
+
+  // Same-origin child frames are clamped the same way.
+  Element* same_origin_frame = GetElementById("sameOriginFrame");
+  ASSERT_TRUE(same_origin_frame);
+  Document* same_origin_doc =
+      To<HTMLIFrameElement>(same_origin_frame)->contentDocument();
+  ASSERT_TRUE(same_origin_doc);
+
+  scroller->setScrollTop(500);
+  Element* same_origin_above =
+      same_origin_doc->getElementById(AtomicString("sameOriginAbove"));
+  ASSERT_TRUE(same_origin_above);
+  scroll_with_block(same_origin_above, V8ScrollLogicalPosition::Enum::kStart);
+  EXPECT_EQ(scroller->scrollTop(), 600);
+
+  scroller->setScrollTop(500);
+  Element* same_origin_margin_bottom =
+      same_origin_doc->getElementById(AtomicString("sameOriginMarginBottom"));
+  ASSERT_TRUE(same_origin_margin_bottom);
+  scroll_with_block(same_origin_margin_bottom,
+                    V8ScrollLogicalPosition::Enum::kEnd);
+  EXPECT_EQ(scroller->scrollTop(), 401);
+}
+
 }  // namespace
 
 }  // namespace blink
