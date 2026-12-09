@@ -1,7 +1,7 @@
 Name: zerocopy
 URL: https://crates.io/crates/zerocopy
-Version: 0.8.63
-Revision: c55af491426ef53f35fb8c6e83f220fa07712e66
+Version: 0.8.64
+Revision: 2a2de7378759cdcc2ccb9e0d4b408cf6d9126b17
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/zerocopy-v0_8/LICENSE-APACHE
