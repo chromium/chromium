@@ -644,6 +644,11 @@ class WebUIToolbarWebView
   // Resolves the initial deadline from features and applies it if enabled.
   void ApplyInitialSurfaceSyncDeadline();
 
+  // Keeps the toolbar renderer visible until its first visually non-empty paint
+  // completes, if enabled by feature params. Called from AddedToWidget() once
+  // attached to a widget and before BrowserView::Show().
+  void MaybeKeepPageVisibleUntilFirstPaint();
+
   // WebUIToolbarControlDelegate:
   WebUIToolbarUI* GetWebUIToolbarUI() const override;
 
@@ -808,6 +813,12 @@ class WebUIToolbarWebView
   raw_ptr<const base::TickClock> clock_;
   base::OnceClosure did_first_non_empty_paint_callback_;
   bool has_finished_first_non_empty_paint_ = false;
+  // Keeps the toolbar renderer visible until first visually non-empty paint
+  // completes, so native window occlusion cannot stop it from submitting its
+  // first frame while InitialWebUISurfaceSync is waiting. Released in
+  // DidFirstVisuallyNonEmptyPaint() (and safely invalidated if the owned
+  // WebContents is destroyed earlier).
+  base::ScopedClosureRunner keep_page_visible_;
 
   // How many times the toolbar WebUI has crashed. Cleared after 10s has passed
   // without a crash.

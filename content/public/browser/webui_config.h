@@ -81,12 +81,6 @@ class CONTENT_EXPORT WebUIConfig {
   // builds only. Defaults to false.
   virtual bool ShouldCrashOnJavascriptErrorInDevelopmentBuild() const;
 
-  // Returns whether the WebUI should be kept marked as visible until the
-  // first visually non-empty paint has occurred. Defaults to false.
-  // The occlusion calculation can be expensive and block the first visually
-  // non-empty paint. This config option is an optimization for that.
-  virtual bool ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint();
-
   // Returns whether the WebUI supports in-process resource loading V2.
   // Defaults to false.
   // WARNING: WebUIs that opt-in to V2 MUST NOT dynamically update their
