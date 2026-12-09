@@ -290,5 +290,87 @@ TEST_F(ScriptErrorMessageHandlerJavaScriptFeatureTest,
   EXPECT_EQ("count", error_details_->message);
   EXPECT_EQ(64u, error_details_->crash_keys.size());
 }
+// Tests that `crash_keys` are populated from string entries in the script
+// message and that non-string entries are ignored.
+TEST_F(ScriptErrorMessageHandlerJavaScriptFeatureTest,
+       ReceiveErrorWithCrashKeys) {
+  static constexpr char kHandlerName[] = "WindowErrorResultHandler";
+  static constexpr int kExpectedLineNumber = 42;
+  static constexpr char kExpectedApi[] = "test.api";
+  static constexpr char kExpectedMessage[] = "Test error message";
+  static constexpr char kExpectedStack[] = "testFunc@user-script:42:1";
+  static constexpr char kCrashKey1[] = "crash_key_1";
+  static constexpr char kCrashValue1[] = "value_1";
+  static constexpr char kCrashKey2[] = "crash_key_2";
+  static constexpr char kCrashValue2[] = "value_2";
+  static constexpr char kNumericCrashKey[] = "numeric_key";
+  static constexpr char kNullCrashKey[] = "null_key";
+  static constexpr int kNumericCrashValue = 123;
+
+  ASSERT_FALSE(error_details_);
+  LoadHtml(@"<html><body></body></html>");
+
+  NSString* script = [NSString
+      stringWithFormat:@"window.webkit.messageHandlers['%s']."
+                       @"postMessage({"
+                       @"  'api': '%s',"
+                       @"  'line_number': %d,"
+                       @"  'message': '%s',"
+                       @"  'stack': '%s',"
+                       @"  'crashKeys': {"
+                       @"    '%s': '%s',"
+                       @"    '%s': '%s',"
+                       @"    '%s': %d,"
+                       @"    '%s': null"
+                       @"  }"
+                       @"}); true;",
+                       kHandlerName, kExpectedApi, kExpectedLineNumber,
+                       kExpectedMessage, kExpectedStack, kCrashKey1,
+                       kCrashValue1, kCrashKey2, kCrashValue2, kNumericCrashKey,
+                       kNumericCrashValue, kNullCrashKey];
+  ASSERT_TRUE(ExecuteJavaScript(script));
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return !!error_details_;
+  }));
+
+  EXPECT_EQ(kExpectedApi, error_details_->api);
+  EXPECT_EQ(kExpectedLineNumber, error_details_->line_number);
+  EXPECT_EQ(kExpectedMessage, error_details_->message);
+  EXPECT_EQ(kExpectedStack, error_details_->stack);
+  ASSERT_EQ(2u, error_details_->crash_keys.size());
+  EXPECT_EQ(kCrashValue1, error_details_->crash_keys[kCrashKey1]);
+  EXPECT_EQ(kCrashValue2, error_details_->crash_keys[kCrashKey2]);
+  EXPECT_FALSE(error_details_->crash_keys.contains(kNumericCrashKey));
+  EXPECT_FALSE(error_details_->crash_keys.contains(kNullCrashKey));
+}
+
+// Tests that `crash_keys` remains empty when `crashKeys` in the script message
+// is not a dictionary.
+TEST_F(ScriptErrorMessageHandlerJavaScriptFeatureTest,
+       ReceiveErrorWithNonDictCrashKeys) {
+  static constexpr char kHandlerName[] = "WindowErrorResultHandler";
+  static constexpr char kExpectedMessage[] = "Error with malformed crashKeys";
+  static constexpr char kMalformedCrashKeys[] = "not_a_dict";
+
+  ASSERT_FALSE(error_details_);
+  LoadHtml(@"<html><body></body></html>");
+
+  NSString* script = [NSString
+      stringWithFormat:@"window.webkit.messageHandlers['%s']."
+                       @"postMessage({"
+                       @"  'message': '%s',"
+                       @"  'crashKeys': '%s'"
+                       @"}); true;",
+                       kHandlerName, kExpectedMessage, kMalformedCrashKeys];
+  ASSERT_TRUE(ExecuteJavaScript(script));
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return !!error_details_;
+  }));
+
+  EXPECT_EQ(kExpectedMessage, error_details_->message);
+  EXPECT_TRUE(error_details_->crash_keys.empty());
+}
 
 }  // namespace web
