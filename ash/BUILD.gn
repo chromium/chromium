@@ -4142,8 +4142,6 @@ test("ash_unittests") {
     "system/geolocation/geolocation_controller_unittest.cc",
     "system/graduation/graduation_nudge_controller_unittest.cc",
     "system/holding_space/holding_space_animation_registry_unittest.cc",
-    "system/holding_space/holding_space_ash_test_base.cc",
-    "system/holding_space/holding_space_ash_test_base.h",
     "system/holding_space/holding_space_item_chip_view_unittest.cc",
     "system/holding_space/holding_space_item_screen_capture_view_unittest.cc",
     "system/holding_space/holding_space_item_views_section_unittest.cc",
@@ -4845,6 +4843,7 @@ test("ash_pixeltests") {
     "system/cast/cast_zero_state_view_pixeltest.cc",
     "system/channel_indicator/channel_indicator_pixeltest.cc",
     "system/channel_indicator/channel_indicator_quick_settings_view_pixeltest.cc",
+    "system/holding_space/holding_space_tray_pixeltest.cc",
     "system/ime/ime_detailed_view_pixeltest.cc",
     "system/locale/locale_detailed_view_pixeltest.cc",
     "system/mahi/mahi_error_status_view_pixeltest.cc",
@@ -5235,6 +5234,8 @@ static_library("test_support") {
     "shelf/test/shelf_test_base.cc",
     "shelf/test/shelf_test_base.h",
     "shell_test_api.cc",
+    "system/holding_space/holding_space_ash_test_base.cc",
+    "system/holding_space/holding_space_ash_test_base.h",
     "system/holding_space/holding_space_test_api.cc",
     "system/notification_center/notification_center_test_api.cc",
     "system/notification_center/notification_center_test_api.h",
@@ -5349,6 +5350,7 @@ static_library("test_support") {
 
   public_deps = [
     "//ash",
+    "//ash/public/cpp/holding_space:test_support",
     "//ash/webui/annotator:test_support",
     "//chromeos/ash/components/multidevice:test_support",
     "//chromeos/ash/components/specialized_features",
