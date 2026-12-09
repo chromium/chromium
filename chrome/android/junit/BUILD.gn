@@ -793,6 +793,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/customtabs/CustomTabBottomBarViewUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabCookiesFetcherUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabDelegateFactoryUnitTest.java",
+      "src/org/chromium/chrome/browser/customtabs/CustomTabDownloadObserverUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabFileUtilsUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabIncognitoManagerUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/CustomTabIntentDataProviderTest.java",

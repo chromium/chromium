@@ -10,6 +10,7 @@ import android.text.TextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar;
+import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar.CustomTabTabObserver;
 import org.chromium.chrome.browser.download.DownloadManagerService;
 import org.chromium.chrome.browser.download.interstitial.DownloadInterstitialCoordinator;
 import org.chromium.chrome.browser.download.interstitial.DownloadInterstitialCoordinatorFactory;
@@ -18,17 +19,16 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.DestroyObserver;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.ui.base.MimeTypeUtils;
 import org.chromium.ui.base.PageTransition;
 
 /**
- * A {@link TabObserver} that determines whether a custom tab navigation should show the new
- * download UI.
+ * A {@link CustomTabTabObserver} that determines whether a custom tab navigation should show the
+ * new download UI.
  */
 @NullMarked
-public class CustomTabDownloadObserver implements TabObserver, DestroyObserver {
+public class CustomTabDownloadObserver extends CustomTabTabObserver implements DestroyObserver {
     private final Activity mActivity;
     private final TabObserverRegistrar mTabObserverRegistrar;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
@@ -41,7 +41,7 @@ public class CustomTabDownloadObserver implements TabObserver, DestroyObserver {
         mTabObserverRegistrar = tabObserverRegistrar;
         mLifecycleDispatcher = lifecycleDispatcher;
         mLifecycleDispatcher.register(this);
-        mTabObserverRegistrar.registerTabObserver(this);
+        mTabObserverRegistrar.registerActivityTabObserver(this);
     }
 
     @Override
@@ -64,43 +64,47 @@ public class CustomTabDownloadObserver implements TabObserver, DestroyObserver {
             unregister();
             return;
         }
-        if (navigation.isDownload()) {
-            // If this is an inline pdf page, don't show interstitial.
-            if (PdfUtils.shouldOpenPdfInline(tab.isIncognito())
-                    && TextUtils.equals(navigation.getMimeType(), MimeTypeUtils.PDF_MIME_TYPE)) {
-                unregister();
-                return;
-            }
-            Runnable urlRegistration =
-                    () -> {
-                        if (mActivity.isFinishing()
-                                || mActivity.isDestroyed()
-                                || tab.isDestroyed()) {
-                            return;
-                        }
-                        DownloadManagerService.getDownloadManagerService()
-                                .getMessageUiController(/* otrProfileId= */ null)
-                                .addDownloadInterstitialSource(tab.getOriginalUrl());
-                    };
+        if (!navigation.isDownload()) return;
 
-            DownloadInterstitialCoordinator coordinator =
-                    DownloadInterstitialCoordinatorFactory.create(
-                            tab::getContext,
-                            tab.getOriginalUrl().getSpec(),
-                            tab.getWindowAndroid(),
-                            () -> {
-                                tab.reload();
-                                urlRegistration.run();
-                            });
-            // Register the download's original URL to prevent messages UI showing in
-            // interstitial.
-            DeferredStartupHandler.getInstance().addDeferredTask(urlRegistration);
-            NewDownloadTab.from(tab, coordinator, mActivity).show();
+        unregister();
+
+        // If this is an inline pdf page, don't show interstitial.
+        if (PdfUtils.shouldOpenPdfInline(tab.isIncognito())
+                && TextUtils.equals(navigation.getMimeType(), MimeTypeUtils.PDF_MIME_TYPE)) {
+            return;
         }
+        NewDownloadTab existing = NewDownloadTab.get(tab);
+        if (existing != null) {
+            existing.show();
+            return;
+        }
+        Runnable urlRegistration =
+                () -> {
+                    if (mActivity.isFinishing() || mActivity.isDestroyed() || tab.isDestroyed()) {
+                        return;
+                    }
+                    DownloadManagerService.getDownloadManagerService()
+                            .getMessageUiController(/* otrProfileId= */ null)
+                            .addDownloadInterstitialSource(tab.getOriginalUrl());
+                };
+
+        DownloadInterstitialCoordinator coordinator =
+                DownloadInterstitialCoordinatorFactory.create(
+                        tab::getContext,
+                        tab.getOriginalUrl().getSpec(),
+                        tab.getWindowAndroid(),
+                        () -> {
+                            tab.reload();
+                            urlRegistration.run();
+                        });
+        // Register the download's original URL to prevent messages UI showing in
+        // interstitial.
+        DeferredStartupHandler.getInstance().addDeferredTask(urlRegistration);
+        NewDownloadTab.from(tab, coordinator, mActivity).show();
     }
 
     private void unregister() {
-        mTabObserverRegistrar.unregisterTabObserver(this);
+        mTabObserverRegistrar.unregisterActivityTabObserver(this);
         mLifecycleDispatcher.unregister(this);
     }
 }
