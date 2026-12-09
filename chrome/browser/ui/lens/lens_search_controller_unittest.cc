@@ -96,6 +96,8 @@ class LensSearchControllerTest : public testing::Test {
         .WillByDefault(Return(mock_browser_window_interface_.get()));
     ON_CALL(mock_tab_interface_, GetContents())
         .WillByDefault(Return(web_contents_.get()));
+    ON_CALL(mock_tab_interface_, GetProfile())
+        .WillByDefault(Return(profile_.get()));
     ON_CALL(mock_tab_interface_, IsActivated()).WillByDefault(Return(true));
 
     side_panel_registry_ =

@@ -173,19 +173,25 @@ bool ShouldFetchActiveTabForInvocationSource(
 LensQueryFlowRouter::LensQueryFlowRouter(
     LensSearchController* lens_search_controller)
     : lens_search_controller_(lens_search_controller) {
+  Profile* const current_profile = profile();
   contextualizer_delegate_ =
       std::make_unique<contextual_tasks::DesktopQueryContextualizerDelegate>(
-          profile(),
+          current_profile,
           base::BindRepeating(&LensQueryFlowRouter::GetOrCreateSessionHandle,
                               base::Unretained(this)),
           base::BindRepeating(&LensQueryFlowRouter::GetViewportEncodingOptions,
                               base::Unretained(this)),
-          contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
-              profile()),
+          current_profile
+              ? contextual_tasks::ContextualTasksContextServiceFactory::
+                    GetForProfile(current_profile)
+              : nullptr,
           base::BindRepeating(&LensQueryFlowRouter::browser_window_interface,
                               base::Unretained(this)));
   auto* contextual_tasks_service =
-      contextual_tasks::ContextualTasksServiceFactory::GetForProfile(profile());
+      current_profile
+          ? contextual_tasks::ContextualTasksServiceFactory::GetForProfile(
+                current_profile)
+          : nullptr;
   if (contextual_tasks_service) {
     query_contextualizer_ =
         std::make_unique<contextual_tasks::QueryContextualizer>(
@@ -1366,9 +1372,13 @@ bool LensQueryFlowRouter::IsActiveTabContextEligible() const {
 }
 
 Profile* LensQueryFlowRouter::profile() const {
-  return web_contents()
-             ? Profile::FromBrowserContext(web_contents()->GetBrowserContext())
-             : nullptr;
+  if (!tab_interface()) {
+    return nullptr;
+  }
+  if (content::WebContents* contents = web_contents()) {
+    return Profile::FromBrowserContext(contents->GetBrowserContext());
+  }
+  return tab_interface()->GetProfile();
 }
 
 }  // namespace lens

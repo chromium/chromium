@@ -19,6 +19,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -26,22 +27,30 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
+#include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -58,8 +67,11 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/history/core/browser/history_service.h"
+#include "components/lens/contextual_input.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -78,14 +90,17 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "net/dns/mock_host_resolver.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -2086,6 +2101,203 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewAiModeTest,
       ContextualSearchWebContentsHelper::FromWebContents(web_contents);
   ASSERT_TRUE(helper);
   EXPECT_NE(helper->session_handle(), nullptr);
+}
+
+class OmniboxViewAiModeSmartTabSharingTest : public OmniboxViewAiModeTest {
+ public:
+  OmniboxViewAiModeSmartTabSharingTest() {
+    sts_feature_list_.InitWithFeaturesAndParameters(
+        {{contextual_tasks::kContextualTasksContext,
+          {{"ContextualTasksContextSmartTabSharing", "true"}}},
+         {contextual_tasks::
+              kContextualTasksContextSmartTabSharingDefaultOnAvailability,
+          {}}},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList sts_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    OmniboxViewAiModeSmartTabSharingTest,
+    OpenAiMode_SmartTabSharingUploadsSameProfileAndDropsIncognitoTabs) {
+  class LocalMockContextService
+      : public contextual_tasks::ContextualTasksContextService {
+   public:
+    explicit LocalMockContextService(Profile* p)
+        : ContextualTasksContextService(p) {}
+    MOCK_METHOD(void,
+                GetRelevantTabsForConversationThread,
+                (const contextual_tasks::TabSelectionOptions&,
+                 const contextual_tasks::ConversationThread&,
+                 const std::vector<GURL>&,
+                 base::OnceCallback<
+                     void(std::vector<base::WeakPtr<content::WebContents>>)>),
+                (override));
+  };
+
+  class CountingTabContextualizationController
+      : public lens::TabContextualizationController {
+   public:
+    CountingTabContextualizationController(tabs::TabInterface* tab,
+                                           GURL url,
+                                           std::optional<SessionID> session_id)
+        : lens::TabContextualizationController(tab),
+          url_(std::move(url)),
+          session_id_(session_id) {}
+
+    void GetPageContext(GetPageContextCallback callback) override {
+      ++calls_;
+      auto data = std::make_unique<lens::ContextualInputData>();
+      data->page_url = url_;
+      data->tab_session_id = session_id_;
+      data->is_page_context_eligible = true;
+      std::move(callback).Run(std::move(data));
+    }
+
+    int calls() const { return calls_; }
+
+   private:
+    GURL url_;
+    std::optional<SessionID> session_id_;
+    int calls_ = 0;
+  };
+
+  Profile* profile = browser()->GetProfile();
+  contextual_tasks::ContextualTasksContextServiceFactory::GetInstance()
+      ->SetTestingFactory(
+          profile,
+          base::BindLambdaForTesting([](content::BrowserContext* ctx)
+                                         -> std::unique_ptr<KeyedService> {
+            return std::make_unique<testing::NiceMock<LocalMockContextService>>(
+                Profile::FromBrowserContext(ctx));
+          }));
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  TemplateURLData data;
+  data.SetShortName(u"google");
+  data.SetKeyword(u"google");
+  data.SetURL("http://google.com/search?q={searchTerms}");
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  ASSERT_TRUE(embedded_test_server()->Started() ||
+              embedded_test_server()->Start());
+  const GURL kSameUrl = embedded_test_server()->GetURL("/title2.html");
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), kSameUrl, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+  tabs::TabInterface* same_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_NE(same_tab, nullptr);
+
+  auto install_controller = [](tabs::TabInterface* tab, const GURL& url) {
+    tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(nullptr);
+    std::optional<SessionID> sid;
+    if (tab->GetContents()) {
+      sid = sessions::SessionTabHelper::IdForTab(tab->GetContents());
+    }
+    auto ctrl =
+        std::make_unique<CountingTabContextualizationController>(tab, url, sid);
+    auto* ptr = ctrl.get();
+    tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+        std::move(ctrl));
+    return ptr;
+  };
+
+  auto* same_ctrl = install_controller(same_tab, kSameUrl);
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab =
+      TabListInterface::From(incognito_browser)->GetActiveTab();
+  ASSERT_NE(incognito_tab, nullptr);
+  auto* incognito_ctrl =
+      install_controller(incognito_tab, GURL("https://incognito.example.com"));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  ProfileManager* pm = g_browser_process->profile_manager();
+  Profile& other_profile = profiles::testing::CreateProfileSync(
+      pm, pm->GenerateNextProfileDirectoryPath());
+  BrowserWindowInterface* other_browser = CreateBrowser(&other_profile);
+  tabs::TabInterface* other_tab =
+      TabListInterface::From(other_browser)->GetActiveTab();
+  ASSERT_NE(other_tab, nullptr);
+  auto* other_ctrl =
+      install_controller(other_tab, GURL("https://other.example.com"));
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  auto* context_service = static_cast<LocalMockContextService*>(
+      contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
+          profile));
+  ASSERT_NE(context_service, nullptr);
+  EXPECT_CALL(*context_service,
+              GetRelevantTabsForConversationThread(testing::_, testing::_,
+                                                   testing::_, testing::_))
+      .WillOnce([&](const contextual_tasks::TabSelectionOptions&,
+                    const contextual_tasks::ConversationThread&,
+                    const std::vector<GURL>&,
+                    base::OnceCallback<void(
+                        std::vector<base::WeakPtr<content::WebContents>>)> cb) {
+        std::vector<base::WeakPtr<content::WebContents>> candidates = {
+            same_tab->GetContents()->GetWeakPtr(),
+            incognito_tab->GetContents()->GetWeakPtr()};
+#if !BUILDFLAG(IS_CHROMEOS)
+        candidates.push_back(other_tab->GetContents()->GetWeakPtr());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+        std::move(cb).Run(std::move(candidates));
+      });
+
+  auto* seed_handle =
+      GetOmniboxEditModel()->GetOrCreateContextualSearchSessionHandleForTesting(
+          profile);
+  ASSERT_NE(seed_handle, nullptr);
+  seed_handle->set_smart_tab_sharing_active(true);
+
+  OmniboxView* omnibox_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(GetOmniboxView(&omnibox_view));
+  omnibox_view->SetUserText(u"compare tabs");
+
+  content::WebContents* active_wc =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::TestNavigationObserver nav_observer(active_wc);
+
+  GetOmniboxEditModel()->OpenAiMode(
+      OmniboxEditModel::AimActivation::kClickOrGesture);
+  nav_observer.Wait();
+
+  EXPECT_EQ(same_ctrl->calls(), 1);
+  EXPECT_EQ(incognito_ctrl->calls(), 0);
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(other_ctrl->calls(), 0);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  content::WebContents* navigated_wc =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_NE(navigated_wc->GetLastCommittedURL().spec().find("q=compare+tabs"),
+            std::string::npos);
+  auto* helper =
+      ContextualSearchWebContentsHelper::FromWebContents(navigated_wc);
+  ASSERT_NE(helper, nullptr);
+  ASSERT_NE(helper->session_handle(), nullptr);
+  EXPECT_TRUE(
+      helper->session_handle()->smart_tab_sharing_active().value_or(false));
+  EXPECT_TRUE(helper->session_handle()->has_submitted_context());
+  EXPECT_EQ(helper->session_handle()->GetSubmittedContextTokens().size(), 1u);
+
+  same_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+#if !BUILDFLAG(IS_CHROMEOS)
+  other_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  CloseBrowserSynchronously(other_browser);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  CloseBrowserSynchronously(incognito_browser);
 }
 
 class SearchAggregatorPolicyOmniboxViewTest : public OmniboxViewTest {

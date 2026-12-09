@@ -34,6 +34,8 @@
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -251,6 +253,8 @@ class TestContextualTasksComposeboxHandler
     return input_state_model_.get();
   }
 
+  // Overrides `SearchboxHandler::profile_` only; `desktop_delegate_` retains
+  // the `Profile*` bound at construction time.
   void SetProfileForTesting(Profile* profile) { profile_ = profile; }
 
  private:
@@ -5274,6 +5278,190 @@ IN_PROC_BROWSER_TEST_F(
   SubmitQueryAndWait("test query");
   EXPECT_TRUE(handler_->IsSmartTabSharingActive());
   EXPECT_TRUE(session_handle_->smart_tab_sharing_active().value_or(false));
+}
+
+class ContextualTasksComposeboxHandlerSmartTabSharingProfileGateTest
+    : public ContextualTasksComposeboxHandlerSmartTabSharingTest {
+ public:
+  class MockContextService
+      : public contextual_tasks::ContextualTasksContextService {
+   public:
+    explicit MockContextService(Profile* p)
+        : ContextualTasksContextService(p) {}
+    MOCK_METHOD(void,
+                GetRelevantTabsForConversationThread,
+                (const contextual_tasks::TabSelectionOptions&,
+                 const contextual_tasks::ConversationThread&,
+                 const std::vector<GURL>&,
+                 base::OnceCallback<
+                     void(std::vector<base::WeakPtr<content::WebContents>>)>),
+                (override));
+  };
+
+  void SetUpInProcessBrowserTestFixture() override {
+    ContextualTasksComposeboxHandlerSmartTabSharingTest::
+        SetUpInProcessBrowserTestFixture();
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  contextual_tasks::ContextualTasksContextServiceFactory::
+                      GetInstance()
+                          ->SetTestingFactory(
+                              context,
+                              base::BindRepeating(
+                                  [](content::BrowserContext* ctx)
+                                      -> std::unique_ptr<KeyedService> {
+                                    return std::make_unique<
+                                        testing::NiceMock<MockContextService>>(
+                                        Profile::FromBrowserContext(ctx));
+                                  }));
+                }));
+  }
+
+ private:
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksComposeboxHandlerSmartTabSharingProfileGateTest,
+    SubmitQuery_SmartTabSharingDropsCrossProfileAndIncognitoTabs) {
+  auto* mock_context_service = static_cast<MockContextService*>(
+      contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
+          profile()));
+  ASSERT_NE(mock_context_service, nullptr);
+
+  MockTabContextualizationController* const saved_tab_ctrl =
+      mock_tab_controller_;
+  MockLensSearchController* const saved_lens_ctrl = mock_lens_controller_;
+  const GURL kSameUrl("https://same-sts.example.com");
+  tabs::TabInterface* same_tab = AddTab(kSameUrl);
+  ASSERT_NE(same_tab, nullptr);
+  MockTabContextualizationController* same_ctrl = mock_tab_controller_;
+  mock_tab_controller_ = saved_tab_ctrl;
+  mock_lens_controller_ = saved_lens_ctrl;
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  mock_tab_controller_ = saved_tab_ctrl;
+  mock_lens_controller_ = saved_lens_ctrl;
+  tabs::TabInterface* incognito_tab =
+      TabListInterface::From(incognito_browser)->GetActiveTab();
+  ASSERT_NE(incognito_tab, nullptr);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  auto incognito_ctrl_owner =
+      std::make_unique<MockTabContextualizationController>(incognito_tab);
+  EXPECT_CALL(*incognito_ctrl_owner, GetPageContext(testing::_)).Times(0);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      std::move(incognito_ctrl_owner));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  ProfileManager* pm = g_browser_process->profile_manager();
+  Profile& other_profile = profiles::testing::CreateProfileSync(
+      pm, pm->GenerateNextProfileDirectoryPath());
+  BrowserWindowInterface* other_browser = CreateBrowser(&other_profile);
+  mock_tab_controller_ = saved_tab_ctrl;
+  mock_lens_controller_ = saved_lens_ctrl;
+  tabs::TabInterface* other_tab =
+      TabListInterface::From(other_browser)->GetActiveTab();
+  ASSERT_NE(other_tab, nullptr);
+  other_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  auto other_ctrl_owner =
+      std::make_unique<MockTabContextualizationController>(other_tab);
+  EXPECT_CALL(*other_ctrl_owner, GetPageContext(testing::_)).Times(0);
+  other_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      std::move(other_ctrl_owner));
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  EXPECT_CALL(*mock_ui_, GetTaskId())
+      .WillRepeatedly(
+          testing::ReturnRefOfCopy(std::optional<base::Uuid>(task_id)));
+  EXPECT_CALL(*mock_contextual_tasks_service_ptr_,
+              GetContextForTask(testing::_, testing::_, testing::_, testing::_))
+      .WillOnce(
+          [task_id](
+              const base::Uuid&,
+              const std::set<contextual_tasks::ContextualTaskContextSource>&,
+              std::unique_ptr<contextual_tasks::ContextDecorationParams>,
+              base::OnceCallback<void(
+                  std::unique_ptr<contextual_tasks::ContextualTaskContext>)>
+                  cb) {
+            std::move(cb).Run(
+                std::make_unique<contextual_tasks::ContextualTaskContext>(
+                    contextual_tasks::ContextualTask(task_id)));
+          });
+
+  EXPECT_CALL(*mock_context_service,
+              GetRelevantTabsForConversationThread(testing::_, testing::_,
+                                                   testing::_, testing::_))
+      .WillOnce([&](const contextual_tasks::TabSelectionOptions&,
+                    const contextual_tasks::ConversationThread&,
+                    const std::vector<GURL>&,
+                    base::OnceCallback<void(
+                        std::vector<base::WeakPtr<content::WebContents>>)> cb) {
+        std::vector<base::WeakPtr<content::WebContents>> candidates = {
+            same_tab->GetContents()->GetWeakPtr(),
+            incognito_tab->GetContents()->GetWeakPtr()};
+#if !BUILDFLAG(IS_CHROMEOS)
+        candidates.push_back(other_tab->GetContents()->GetWeakPtr());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+        std::move(cb).Run(std::move(candidates));
+      });
+
+  const SessionID same_session =
+      sessions::SessionTabHelper::IdForTab(same_tab->GetContents());
+  EXPECT_CALL(*same_ctrl, GetPageContext(testing::_))
+      .WillOnce(
+          [same_session, kSameUrl](
+              MockTabContextualizationController::GetPageContextCallback cb) {
+            auto data = std::make_unique<lens::ContextualInputData>();
+            data->tab_session_id = same_session;
+            data->page_url = kSameUrl;
+            data->is_page_context_eligible = true;
+            std::move(cb).Run(std::move(data));
+          });
+
+  std::vector<GURL> uploaded_urls;
+  EXPECT_CALL(*mock_controller_,
+              StartFileUploadFlow(testing::_, testing::_, testing::_))
+      .WillOnce([this, &uploaded_urls](
+                    const base::UnguessableToken& file_token,
+                    std::unique_ptr<lens::ContextualInputData> data,
+                    std::optional<lens::ImageEncodingOptions>) {
+        ASSERT_NE(data, nullptr);
+        if (data->page_url.has_value()) {
+          uploaded_urls.push_back(*data->page_url);
+        }
+        PostUploadStatusChanged(
+            file_token, lens::MimeType::kUnknown,
+            contextual_search::ContextUploadStatus::kUploadSuccessful);
+      });
+  EXPECT_CALL(*mock_controller_, CreateClientToAimRequest(testing::_))
+      .WillOnce(testing::Return(lens::ClientToAimMessage()));
+  base::RunLoop submit_loop;
+  EXPECT_CALL(*mock_ui_, PostAimMessage(testing::_))
+      .WillOnce(base::test::RunClosure(submit_loop.QuitClosure()));
+
+  handler_->SetSmartTabSharingActive(true);
+  handler_->CreateAndSendQueryMessage("compare smart tabs",
+                                      /*is_voice_search=*/false);
+  submit_loop.Run();
+
+  EXPECT_THAT(uploaded_urls, testing::ElementsAre(kSameUrl));
+
+  same_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  TabListInterface::From(browser())->CloseTab(same_tab->GetHandle());
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+#if !BUILDFLAG(IS_CHROMEOS)
+  other_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  CloseBrowserSynchronously(other_browser);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  CloseBrowserSynchronously(incognito_browser);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerSmartTabSharingTest,

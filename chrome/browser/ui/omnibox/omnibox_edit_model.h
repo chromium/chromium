@@ -111,6 +111,10 @@ class OmniboxEditModel {
 
   void SetQueryContextualizerForTesting(
       std::unique_ptr<contextual_tasks::QueryContextualizer> contextualizer);
+  contextual_search::ContextualSearchSessionHandle*
+  GetOrCreateContextualSearchSessionHandleForTesting(Profile* profile) {
+    return GetOrCreateContextualSearchSessionHandle(profile);
+  }
 
   explicit OmniboxEditModel(OmniboxController* controller);
   OmniboxEditModel(const OmniboxEditModel&) = delete;

@@ -447,10 +447,25 @@ if (!is_android) {
         ]
         deps += [
           ":omnibox",
+          "//chrome/browser:browser_process",
+          "//chrome/browser/contextual_search",
+          "//chrome/browser/contextual_tasks",
           "//chrome/browser/history",
+          "//chrome/browser/profiles:profile_manager",
+          "//chrome/browser/profiles:profile_test_util",
+          "//chrome/browser/tab_list",
           "//chrome/browser/ui:browser_window_header",
           "//chrome/browser/ui/browser_window",
+          "//chrome/browser/ui/contextual_search",
           "//chrome/browser/ui/navigator",
+          "//chrome/browser/ui/tabs:tabs_public",
+          "//components/contextual_search:public",
+          "//components/contextual_tasks/public:feature_list",
+          "//components/contextual_tasks/public:query_contextualizer",
+          "//components/lens",
+          "//components/sessions",
+          "//components/tabs:public",
+          "//testing/gmock",
         ]
       }
     }

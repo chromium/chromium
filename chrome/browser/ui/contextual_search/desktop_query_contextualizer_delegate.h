@@ -25,9 +25,9 @@ namespace contextual_tasks {
 
 class ContextualTasksContextService;
 
-// A shared implementation of QueryContextualizer::Delegate.
-// It uses tabs::TabHandle to interact with tabs and delegates page context
-// fetching to TabContextualizationController.
+// A shared single-Profile implementation of QueryContextualizer::Delegate.
+// Resolves tabs via tabs::TabHandle gated to its owning Profile and delegates
+// page context fetching to TabContextualizationController.
 class DesktopQueryContextualizerDelegate
     : public QueryContextualizer::Delegate {
  public:
@@ -76,6 +76,9 @@ class DesktopQueryContextualizerDelegate
   GetViewportEncodingOptionsCallback get_viewport_options_callback_;
   raw_ptr<ContextualTasksContextService> service_;
   GetBrowserWindowInterfaceCallback get_browser_window_interface_callback_;
+
+  base::WeakPtrFactory<DesktopQueryContextualizerDelegate> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace contextual_tasks

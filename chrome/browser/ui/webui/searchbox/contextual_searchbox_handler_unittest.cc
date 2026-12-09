@@ -325,6 +325,7 @@ class FakeContextualSearchboxHandler : public ContextualSearchboxHandler {
 
   using ContextualSearchboxHandler::ContextualizeQueryAndOpenUrl;
   using ContextualSearchboxHandler::InitializeInputStateModel;
+  using ContextualSearchboxHandler::ProcessContextAndOpenUrl;
 
   contextual_search::InputStateModel* input_state_model() {
     return input_state_model_.get();
@@ -575,6 +576,10 @@ class ContextualSearchboxHandlerTest
 
     ON_CALL(mock_browser_window_interface_, GetUnownedUserDataHost())
         .WillByDefault(testing::ReturnRef(unowned_user_data_host_));
+    ON_CALL(mock_browser_window_interface_, GetProfile())
+        .WillByDefault(testing::Return(profile()));
+    ON_CALL(testing::Const(mock_browser_window_interface_), GetProfile())
+        .WillByDefault(testing::Return(profile()));
     ON_CALL(mock_browser_window_interface_, GetWindow())
         .WillByDefault(testing::Return(&mock_base_window_));
     ON_CALL(mock_browser_window_interface_, GetFeatures())
@@ -1702,6 +1707,10 @@ class SmartTabSharingTest : public ContextualSearchboxHandlerTestHarness {
         .WillByDefault(testing::ReturnRef(unowned_user_data_host_));
     ON_CALL(mock_browser_window_interface_, GetWeakPtr())
         .WillByDefault(testing::Return(weak_factory_.GetWeakPtr()));
+    ON_CALL(mock_browser_window_interface_, GetProfile())
+        .WillByDefault(testing::Return(profile()));
+    ON_CALL(testing::Const(mock_browser_window_interface_), GetProfile())
+        .WillByDefault(testing::Return(profile()));
 
     feature_list_.InitWithFeaturesAndParameters(
         {{contextual_tasks::kContextualTasks, {}},
@@ -1922,6 +1931,202 @@ TEST_F(SmartTabSharingTest,
   SubmitQueryAndWaitForNavigation();
   histogram_tester().ExpectUniqueSample(
       "ContextualSearch.SmartTabSharing.ThreadWithTabsSubmitted", true, 1);
+}
+
+TEST_F(SmartTabSharingTest,
+       SubmitQuery_ContextualizesSameProfileTabsAndRejectsForeignTabs) {
+  ASSERT_TRUE(mock_service_);
+  handler().set_smart_tab_sharing_active_override(true);
+
+  struct ScopedCandidateTab {
+    ScopedCandidateTab(Profile* owner, const GURL& url)
+        : contents(content::WebContentsTester::CreateTestWebContents(owner,
+                                                                     nullptr)),
+          ctrl(&tab) {
+      sessions::SessionTabHelper::CreateForWebContents(
+          contents.get(),
+          base::BindRepeating(
+              [](content::WebContents*) -> sessions::SessionTabHelperDelegate* {
+                return nullptr;
+              }));
+      content::WebContentsTester::For(contents.get())->NavigateAndCommit(url);
+      tabs::TabLookupFromWebContents::CreateForWebContents(contents.get(),
+                                                           &tab);
+      ON_CALL(tab, GetProfile()).WillByDefault(testing::Return(owner));
+      ON_CALL(tab, GetContents())
+          .WillByDefault(testing::Return(contents.get()));
+    }
+
+    std::unique_ptr<content::WebContents> contents;
+    tabs::MockTabInterface tab;
+    MockTabContextualizationController ctrl;
+  };
+
+  const GURL kSameUrl("https://same.example.com");
+  ScopedCandidateTab same_tab(profile(), kSameUrl);
+  Profile* incognito =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ScopedCandidateTab incognito_tab(incognito,
+                                   GURL("https://incognito.example.com"));
+  TestingProfile other_profile;
+  ScopedCandidateTab other_tab(&other_profile,
+                               GURL("https://other.example.com"));
+
+  int same_calls = 0;
+  EXPECT_CALL(same_tab.ctrl, GetPageContext(testing::_))
+      .WillOnce(
+          [&](lens::TabContextualizationController::GetPageContextCallback cb) {
+            ++same_calls;
+            auto data = std::make_unique<lens::ContextualInputData>();
+            data->page_url = kSameUrl;
+            data->tab_session_id =
+                sessions::SessionTabHelper::IdForTab(same_tab.contents.get());
+            data->is_page_context_eligible = true;
+            std::move(cb).Run(std::move(data));
+          });
+  EXPECT_CALL(incognito_tab.ctrl, GetPageContext(testing::_)).Times(0);
+  EXPECT_CALL(other_tab.ctrl, GetPageContext(testing::_)).Times(0);
+
+  std::vector<GURL> uploaded_urls;
+  EXPECT_CALL(query_controller(), StartFileUploadFlow)
+      .WillOnce([&](const base::UnguessableToken& file_token,
+                    std::unique_ptr<lens::ContextualInputData> input_data,
+                    std::optional<lens::ImageEncodingOptions>) {
+        ASSERT_NE(input_data, nullptr);
+        if (input_data->page_url.has_value()) {
+          uploaded_urls.push_back(*input_data->page_url);
+        }
+        query_controller().NotifySuccess(file_token);
+      });
+
+  EXPECT_CALL(*mock_service_,
+              GetRelevantTabsForConversationThread(testing::_, testing::_,
+                                                   testing::_, testing::_))
+      .WillOnce(
+          [&](const contextual_tasks::TabSelectionOptions&,
+              const contextual_tasks::ConversationThread&,
+              const std::vector<GURL>&,
+              base::OnceCallback<void(
+                  std::vector<base::WeakPtr<content::WebContents>>)> callback) {
+            std::move(callback).Run({same_tab.contents->GetWeakPtr(),
+                                     incognito_tab.contents->GetWeakPtr(),
+                                     other_tab.contents->GetWeakPtr()});
+          });
+
+  SubmitQueryAndWaitForNavigation();
+
+  EXPECT_EQ(same_calls, 1);
+  EXPECT_THAT(uploaded_urls, testing::ElementsAre(kSameUrl));
+}
+
+TEST_F(SmartTabSharingTest, SubmitQuery_NullProfileFailsClosed) {
+  ASSERT_TRUE(mock_service_);
+
+  testing::NiceMock<MockSearchboxPage> null_page;
+  FakeContextualSearchboxHandler null_handler(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      null_page.BindAndGetRemote(), /*profile=*/nullptr, web_contents(),
+      std::make_unique<TestOmniboxClient>(), base::BindLambdaForTesting([&]() {
+        return contextual_session_handle_.get();
+      }));
+  null_handler.set_smart_tab_sharing_active_override(true);
+
+  std::unique_ptr<content::WebContents> same_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  tabs::MockTabInterface same_tab;
+  tabs::TabLookupFromWebContents::CreateForWebContents(same_contents.get(),
+                                                       &same_tab);
+  ON_CALL(same_tab, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(same_tab, GetContents())
+      .WillByDefault(testing::Return(same_contents.get()));
+  MockTabContextualizationController same_ctrl(&same_tab);
+  EXPECT_CALL(same_ctrl, GetPageContext(testing::_)).Times(0);
+  EXPECT_CALL(*mock_service_,
+              GetRelevantTabsForConversationThread(testing::_, testing::_,
+                                                   testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(query_controller(), StartFileUploadFlow).Times(0);
+
+  null_handler.SubmitQuery(kQueryText, 1, false, false, false, false,
+                           /*is_voice_search=*/false);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry(), nullptr);
+}
+
+TEST_F(SmartTabSharingTest,
+       ProcessContextAndOpenUrl_NullSessionOrServiceFailsClosed) {
+  ASSERT_TRUE(mock_service_);
+
+  // Null ContextualSearchSessionHandle fails closed without navigating.
+  {
+    testing::NiceMock<MockSearchboxPage> null_session_page;
+    FakeContextualSearchboxHandler null_session_handler(
+        mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+        null_session_page.BindAndGetRemote(), profile(), web_contents(),
+        std::make_unique<TestOmniboxClient>(),
+        base::BindLambdaForTesting(
+            []() -> contextual_search::ContextualSearchSessionHandle* {
+              return nullptr;
+            }));
+    null_session_handler.set_smart_tab_sharing_active_override(true);
+    null_session_handler.SubmitQuery(kQueryText, 1, false, false, false, false,
+                                     /*is_voice_search=*/false);
+    EXPECT_EQ(web_contents()->GetController().GetPendingEntry(), nullptr);
+  }
+
+  // Null ContextualSearchService fails closed without navigating. Use a
+  // separate TestingProfile so replacing the factory does not free the
+  // service still referenced by `contextual_session_handle_`.
+  TestingProfile no_service_profile;
+  ContextualSearchServiceFactory::GetInstance()->SetTestingFactory(
+      &no_service_profile,
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return nullptr;
+          }));
+  std::unique_ptr<content::WebContents> no_service_contents =
+      content::WebContentsTester::CreateTestWebContents(&no_service_profile,
+                                                        nullptr);
+  testing::NiceMock<MockSearchboxPage> no_service_page;
+  FakeContextualSearchboxHandler no_service_handler(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      no_service_page.BindAndGetRemote(), &no_service_profile,
+      no_service_contents.get(), std::make_unique<TestOmniboxClient>(),
+      base::BindLambdaForTesting(
+          [&]() { return contextual_session_handle_.get(); }));
+  no_service_handler.set_smart_tab_sharing_active_override(true);
+  EXPECT_CALL(*mock_service_,
+              GetRelevantTabsForConversationThread(testing::_, testing::_,
+                                                   testing::_, testing::_))
+      .Times(0);
+  no_service_handler.SubmitQuery(kQueryText, 1, false, false, false, false,
+                                 /*is_voice_search=*/false);
+  EXPECT_EQ(no_service_contents->GetController().GetPendingEntry(), nullptr);
+
+  // Missing session in ContextualSearchService (GetSession() returns nullptr)
+  // fails closed without crashing or navigating.
+  TestingProfile missing_session_profile;
+  auto* missing_session_service =
+      ContextualSearchServiceFactory::GetForProfile(&missing_session_profile);
+  ASSERT_NE(missing_session_service, nullptr);
+  ASSERT_EQ(missing_session_service->GetSession(
+                contextual_session_handle_->session_id(),
+                contextual_session_handle_->invocation_source()),
+            nullptr);
+  std::unique_ptr<content::WebContents> missing_session_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          &missing_session_profile, nullptr);
+  testing::NiceMock<MockSearchboxPage> missing_session_page;
+  FakeContextualSearchboxHandler missing_session_handler(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      missing_session_page.BindAndGetRemote(), &missing_session_profile,
+      missing_session_contents.get(), std::make_unique<TestOmniboxClient>(),
+      base::BindLambdaForTesting(
+          [&]() { return contextual_session_handle_.get(); }));
+  missing_session_handler.ProcessContextAndOpenUrl(
+      GURL("https://www.google.com/search?udm=50&q=query"),
+      ui::mojom::WindowOpenDisposition::kCurrentTab);
+  EXPECT_EQ(missing_session_contents->GetController().GetPendingEntry(),
+            nullptr);
 }
 
 TEST_F(SmartTabSharingTest, SetSmartTabSharingActive_FeatureDisabled) {
@@ -3341,6 +3546,10 @@ class ContextualSearchboxHandlerTestTabsTest
             user_data_host_, *tab_list_);
     ON_CALL(browser_window_interface_, GetUnownedUserDataHost)
         .WillByDefault(::testing::ReturnRef(user_data_host_));
+    ON_CALL(browser_window_interface_, GetProfile())
+        .WillByDefault(::testing::Return(profile()));
+    ON_CALL(::testing::Const(browser_window_interface_), GetProfile())
+        .WillByDefault(::testing::Return(profile()));
     webui::SetBrowserWindowInterface(web_contents(),
                                      &browser_window_interface_);
   }

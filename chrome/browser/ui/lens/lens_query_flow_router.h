@@ -165,6 +165,11 @@ class LensQueryFlowRouter
   void SetQueryContextualizerForTesting(
       std::unique_ptr<contextual_tasks::QueryContextualizer> contextualizer);
 
+  contextual_tasks::QueryContextualizer::Delegate*
+  contextualizer_delegate_for_testing() {
+    return contextualizer_delegate_.get();
+  }
+
   void reset_context_upload_status_observation() {
     context_upload_status_observation_.Reset();
   }
@@ -193,7 +198,7 @@ class LensQueryFlowRouter
   // eligibility and permissions.
   bool ShouldPopulateFullPageContext() const;
 
-  virtual Profile* profile() const;
+  Profile* profile() const;
 
  private:
   friend class LensQueryFlowRouterTestApi;
