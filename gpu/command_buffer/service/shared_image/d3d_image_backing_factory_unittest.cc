@@ -1171,6 +1171,51 @@ TEST_P(D3DImageBackingFactoryTest, CreateFromPixelData) {
   CheckSkiaPixels(mailbox, size, pixel_data);
 }
 
+TEST_P(D3DImageBackingFactoryTest, CreateFromPixelDataWithoutInitialData) {
+  GpuDriverBugWorkarounds workarounds;
+  workarounds.dont_use_d3d11_initial_data = true;
+  D3DImageBackingFactory factory_with_workaround(
+      shared_image_factory_->GetDeviceForTesting(),
+      shared_image_manager_.dxgi_shared_handle_manager(), GLFormatCaps(),
+      workarounds);
+
+  auto mailbox = Mailbox::Generate();
+  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
+  const gfx::Size size(2, 3);
+  const auto color_space = gfx::ColorSpace::CreateSRGB();
+  const gpu::SharedImageUsageSet usage = GetDisplayReadUsage();
+  const std::vector<uint8_t> pixel_data = {
+      0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
+      0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18};
+  auto backing = factory_with_workaround.CreateSharedImage(
+      mailbox,
+      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
+       usage, "TestLabel"},
+      /*is_thread_safe=*/false, base::span<const uint8_t>(pixel_data));
+  ASSERT_NE(backing, nullptr);
+
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
+      shared_image_manager_.Register(std::move(backing),
+                                     memory_type_tracker_.get());
+
+  auto skia_representation = shared_image_representation_factory_->ProduceSkia(
+      mailbox, context_state_);
+  ASSERT_NE(skia_representation, nullptr);
+  std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess>
+      scoped_read_access =
+          skia_representation->BeginScopedReadAccess(nullptr, nullptr);
+  ASSERT_TRUE(scoped_read_access);
+  auto sk_image = scoped_read_access->CreateSkImage(context_state_.get());
+  ASSERT_NE(sk_image, nullptr);
+  const SkImageInfo dst_info =
+      SkImageInfo::Make(size.width(), size.height(), kRGBA_8888_SkColorType,
+                        kOpaque_SkAlphaType, nullptr);
+  std::vector<uint8_t> dst_pixels(pixel_data.size());
+  EXPECT_TRUE(ReadPixels(scoped_read_access.get(), sk_image, dst_info,
+                         dst_pixels.data(), dst_info.minRowBytes(), 0, 0));
+  EXPECT_EQ(dst_pixels, pixel_data);
+}
+
 void D3DImageBackingFactoryTest::RunCreateSharedImageFromHandleTest(
     DXGI_FORMAT dxgi_format) {
   auto mailbox = Mailbox::Generate();
