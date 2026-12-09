@@ -90,15 +90,13 @@ public class ActorNotificationFactory {
             builder.setOngoing(true);
         }
 
-        // TODO(crbug.com/564644170): Reuse one routing intent for the content and the action once
-        // tests stop expecting one createTrustedBringTabToFrontIntent() call for each.
-        builder.setContentIntent(createTabRoutingIntent(context, config));
-        @Nullable PendingIntentProvider actionIntent = createTabRoutingIntent(context, config);
-        if (actionIntent == null) return;
+        @Nullable PendingIntentProvider routingIntent = createTabRoutingIntent(context, config);
+        if (routingIntent == null) return;
+        builder.setContentIntent(routingIntent);
         builder.addAction(
                 R.drawable.ic_chrome,
                 context.getString(R.string.actor_notification_button_go_to_chrome),
-                actionIntent,
+                routingIntent,
                 NotificationUmaTracker.ActionType.ACTOR_VIEW);
     }
 

@@ -1776,8 +1776,7 @@ public class ActorNotificationServiceTest {
 
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.CREATED, /* isTabVisible= */ false, /* isWarning= */ false);
-        // Each buildNotification calls createTrustedBringTabToFrontIntent twice (content + action).
-        verify(mServiceController, org.mockito.Mockito.times(2))
+        verify(mServiceController, org.mockito.Mockito.times(1))
                 .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         assertAlerts(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
@@ -1787,7 +1786,7 @@ public class ActorNotificationServiceTest {
         // notification already alerted, so the rebuilt one does not alert again.
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.ACTING, /* isTabVisible= */ false, /* isWarning= */ false);
-        verify(mServiceController, org.mockito.Mockito.times(4))
+        verify(mServiceController, org.mockito.Mockito.times(2))
                 .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         NotificationWrapper acting =

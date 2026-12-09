@@ -13,7 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -246,19 +246,18 @@ public class ActorNotificationFactoryTest {
                         /* isSilent= */ false,
                         /* isWarning= */ false);
 
-        verify(mServiceController, atLeastOnce())
+        verify(mServiceController, times(1))
                 .createTrustedBringTabToFrontIntent(
                         eq(1), eq(42), eq("conv"), eq(ActorTaskState.WAITING_ON_USER));
         Notification notification = wrapper.getNotification();
         assertNotNull("Content intent should not be null", notification.contentIntent);
+        assertAction(notification);
+        assertNotNull("Action intent should not be null", notification.actions[0].actionIntent);
 
-        Intent intent = shadowOf(notification.contentIntent).getSavedIntent();
-        if (NotificationIntentInterceptor.INTENT_ACTION.equals(intent.getAction())) {
-            PendingIntent wrappedPendingIntent =
-                    NotificationIntentInterceptor.getPendingIntentForTesting(intent);
-            intent = shadowOf(wrappedPendingIntent).getSavedIntent();
-        }
+        Intent intent = unwrapNotificationIntent(notification.contentIntent);
+        Intent actionIntent = unwrapNotificationIntent(notification.actions[0].actionIntent);
         assertEquals("MOCK_ACTION", intent.getAction());
+        assertTrue(intent.filterEquals(actionIntent));
         assertSmallIcon(notification);
     }
 
@@ -272,7 +271,7 @@ public class ActorNotificationFactoryTest {
                 /* isSilent= */ false,
                 /* isWarning= */ false);
 
-        verify(mServiceController, atLeastOnce())
+        verify(mServiceController, times(1))
                 .createTrustedBringTabToFrontIntent(
                         eq(1), anyInt(), any(), eq(ActorTaskState.PAUSED_BY_USER));
     }
