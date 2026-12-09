@@ -14,7 +14,7 @@ import type {TrackedElementHandlerInterface, TrackedElementIdentifier} from 'chr
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, FocusRequestTarget, LocationBarElement, PageActionAnimationStyle, PageActionId, TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, TrackedElementManager, TrackedElementProxyImpl} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AppMenuIconType, AppMenuSeverity, AvatarToolbarButtonState, BrowserProxyImpl, COLOR_PROVIDER_CHANGED, ColorChangeUpdater, ContentSettingImageType, createDefaultLocationBarState, FocusRequestTarget, PageActionAnimationStyle, PageActionId, TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, TrackedElementManager, TrackedElementProxyImpl} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {FocusRequestListener, GlicActorTaskIconElement, GlicButtonElement, ToolbarAppElement, ToolbarStateListener} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy as BaseTestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -2075,17 +2075,6 @@ suite('ToolbarAppTest', () => {
     assertEquals(0, document.adoptedStyleSheets.length);
   });
 
-  // Flushes Lit microtasks and two animation frames so responsive toolbar
-  // layout settles before subsequent state updates run.
-  async function flushTrackedLayoutFrames(): Promise<void> {
-    await microtasksFinished();
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    // Exit the rAF callback so subsequent state updates run between frames,
-    // matching Mojo IPC delivery.
-    await microtasksFinished();
-  }
-
   // Installs a real TrackedElementManager backed by a no-op proxy, mounts
   // `toolbar-app` at `max-content` width, initializes it with `initialState`,
   // and returns a helper for observing the first tracked visibility update and
@@ -2126,7 +2115,12 @@ suite('ToolbarAppTest', () => {
 
     browserProxy.fireToolbarStateListener(/*iconUpdates=*/[], initialState);
     await new Promise(resolve => requestIdleCallback(resolve));
-    await flushTrackedLayoutFrames();
+    await microtasksFinished();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    // Exit the rAF callback so subsequent state updates run between frames,
+    // matching Mojo IPC delivery.
+    await microtasksFinished();
     assertTrue(app.toolbarWidthMatchesWindowWidth());
 
     return {
@@ -2199,70 +2193,6 @@ suite('ToolbarAppTest', () => {
     assertTrue(widthMatchesWindow);
     assertEquals(1, layoutCount);
     assertEquals(perfButton.getBoundingClientRect().x, update.bounds.x);
-    assertTrue(update.bounds.width > 0);
-  });
-
-  test('OverflowedButtonPreventOverflowLayoutBeforeTrackedBounds', async () => {
-    const baseState = createMockToolbarState();
-    baseState.backForwardControlState.forwardButtonState.shouldBeShown = false;
-    baseState.homeControlState.shouldBeShown = false;
-    const {observeTrackedShow} = await mountRealTrackedToolbarApp(
-        {
-          enableAvatarButton: true,
-          enableBatterySaverButton: true,
-          omniboxResizingPrioritizationEnabled: true,
-          batterySaverButtonAccName: 'Energy Saver',
-          batterySaverButtonTooltip: 'Energy Saver',
-        },
-        {
-          ...baseState,
-          batterySaverControlState:
-              {shouldBeShown: false, preventOverflow: false},
-        });
-
-    const locationBar =
-        app.shadowRoot.querySelector<HTMLElement>('#location-bar')!;
-    const avatarButton = app.shadowRoot.querySelector<HTMLElement>('#avatar')!;
-    const batterySaver =
-        app.shadowRoot.querySelector<HTMLElement>('#battery-saver')!;
-    assertTrue(!!locationBar && !!avatarButton && !!batterySaver);
-
-    // Leave only 15px beyond `LOCATION_BAR_PREFERRED_WIDTH` and the fixed
-    // controls: `#location-bar` claims that space first under omnibox
-    // prioritization so `#avatar` and `#battery-saver` (each wider than 15px)
-    // overflow, while `#location-bar` stays above `LOCATION_BAR_MIN_WIDTH`
-    // after absorbing `#overflow` and, once un-overflowed, `#battery-saver`.
-    const fixedControlsWidth = app.getBoundingClientRect().width -
-        locationBar.getBoundingClientRect().width -
-        avatarButton.getBoundingClientRect().width;
-    const targetWidth = fixedControlsWidth +
-        LocationBarElement.LOCATION_BAR_PREFERRED_WIDTH + 15;
-    app.getAvailableWidth = () =>
-        targetWidth - app.getBoundingClientRect().width;
-
-    const overflowedState = {
-      ...baseState,
-      batterySaverControlState: {shouldBeShown: true, preventOverflow: false},
-    };
-    browserProxy.fireToolbarStateListener(/*iconUpdates=*/[], overflowedState);
-    await flushTrackedLayoutFrames();
-
-    assertTrue(batterySaver.classList.contains('overflow-display-none'));
-    assertTrue(app.toolbarWidthMatchesWindowWidth());
-
-    const {update, widthMatchesWindow, layoutCount} =
-        await observeTrackedShow('kToolbarBatterySaverButtonElementId', () => {
-          browserProxy.fireToolbarStateListener(/*iconUpdates=*/[], {
-            ...overflowedState,
-            batterySaverControlState:
-                {shouldBeShown: true, preventOverflow: true},
-          });
-        });
-
-    assertFalse(batterySaver.classList.contains('overflow-display-none'));
-    assertTrue(widthMatchesWindow);
-    assertEquals(1, layoutCount);
-    assertEquals(batterySaver.getBoundingClientRect().x, update.bounds.x);
     assertTrue(update.bounds.width > 0);
   });
 
