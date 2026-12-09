@@ -390,7 +390,7 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   bool CanSwitchToProvider(Profile& profile,
                            GlicProvider target) const override {
     return target == GlicProvider::kGeminiEnterprise &&
-           geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
+           geic::CanSwitchBetweenGeminiProviders(&profile);
   }
 
   int GetWebActuationStringId(WebActuationStringId key) const override {
@@ -678,7 +678,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   bool CanSwitchToProvider(Profile& profile,
                            GlicProvider target) const override {
     return target == GlicProvider::kGemini &&
-           geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
+           geic::CanSwitchBetweenGeminiProviders(&profile);
   }
 
   int GetWebActuationStringId(WebActuationStringId key) const override {

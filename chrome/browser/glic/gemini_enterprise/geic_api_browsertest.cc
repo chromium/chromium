@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <utility>
 
 #include "base/command_line.h"
@@ -13,11 +14,13 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/optional_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/common/glic_relaunch.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_fre.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -26,10 +29,12 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_api_test.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -42,13 +47,12 @@
 #include "url/gurl.h"
 #include "url/url_util.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/public/glic_provider_change.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
-#include <optional>
-
-#include "base/types/optional_util.h"
-#include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
-#include "chrome/browser/glic/public/glic_provider_change.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
@@ -511,6 +515,64 @@ IN_PROC_BROWSER_TEST_F(GlicGeicRolloutStageApiBrowserTest,
   EXPECT_EQ(
       GetProfile()->GetPrefs()->GetString(geic::prefs::kGeicSelectedStageId),
       "autopush");
+}
+
+class GlicGeicAllowAssistantSwitchApiBrowserTest
+    : public GlicGeicRolloutStageApiBrowserTest {
+ public:
+  GlicGeicAllowAssistantSwitchApiBrowserTest() {
+    allow_switch_feature_list_.InitAndEnableFeature(
+        features::kGeicAllowAssistantSwitch);
+  }
+
+ private:
+  base::test::ScopedFeatureList allow_switch_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicGeicAllowAssistantSwitchApiBrowserTest,
+                       testGeicSwitchAssistant) {
+  GetProfile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*GetProfile()),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_TRUE(
+      GetGlicProviderSpec(GetProfile()).CanSwitchBetweenGeminiProviders());
+  std::optional<geic::GeicGuestUrl> resolved_url =
+      geic::ResolveGeicGuestUrl(GetProfile());
+  ASSERT_TRUE(resolved_url.has_value());
+  ASSERT_TRUE(geic::ShouldLatchToGeminiEnterprise(
+      GetProfile(), base::OptionalToPtr(resolved_url)));
+  GetProfile()->GetPrefs()->SetString(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey,
+      resolved_url->url().spec());
+
+  base::HistogramTester histogram_tester;
+  int relaunch_count = 0;
+  auto reset_relaunch = SetRestartCallbackForTesting(
+      base::BindLambdaForTesting([&]() { ++relaunch_count; }));
+
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+
+  EXPECT_EQ(relaunch_count, 1);
+  EXPECT_EQ(
+      GetProfile()->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+      std::to_underlying(prefs::AssistantSelection::kConsumer));
+  EXPECT_FALSE(GetProfile()->GetPrefs()->HasPrefPath(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+  resolved_url = geic::ResolveGeicGuestUrl(GetProfile());
+  ASSERT_TRUE(resolved_url.has_value());
+  EXPECT_FALSE(geic::ShouldLatchToGeminiEnterprise(
+      GetProfile(), base::OptionalToPtr(resolved_url)));
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(GlicEnabling::GetPendingProviderChange(GetProfile()),
+            GlicProviderChange::kGeicToGemini);
+#endif
+  histogram_tester.ExpectUniqueSample(
+      "Glic.SwitchAssistant.Result.GeminiConsumer",
+      mojom::SwitchAssistantResult::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Enterprise.SwitchAssistant.Result.GeminiConsumer",
+      mojom::SwitchAssistantResult::kSuccess, 1);
 }
 
 // Verified with default-enabled `kGeicPinOnBind`.

@@ -175,6 +175,11 @@ extern const base::FeatureParam<std::string> kGeicGuestURL;
 // (`[{"id":"...","label":"...","url":"..."}]`) for switching between Finch
 // guest URLs.
 extern const base::FeatureParam<std::string> kGeicSelectableStages;
+// Allows switching between Gemini Enterprise and consumer Gemini (in settings
+// and via the in-panel assistant switcher) regardless of how GEiC was
+// configured (e.g. for internal dogfood rollouts targeted via Finch
+// `google_groups`).
+BASE_DECLARE_FEATURE(kGeicAllowAssistantSwitch);
 // Enables the Gemini Enterprise in Chrome (GEiC) first-run experience (FRE).
 // When enabled for a GEiC profile, Chrome stores FRE completion per GE instance
 // in `geic.completed_fre`, exposes it to the GE web app, and gates GEiC

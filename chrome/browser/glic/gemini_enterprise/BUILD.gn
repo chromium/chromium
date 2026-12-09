@@ -245,6 +245,7 @@ source_set("browser_tests") {
     "//chrome/browser/glic/public:features",
     "//chrome/browser/glic/public:provider",
     "//chrome/browser/glic/test_support",
+    "//chrome/browser/policy",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/tab_list",

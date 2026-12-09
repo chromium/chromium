@@ -511,9 +511,9 @@ TEST_F(GeicEnablingTest, ShouldLatchToGeminiEnterprise) {
   EXPECT_FALSE(ShouldLatchToGeminiEnterprise(nullptr, kValidGuestUrl));
 }
 
-TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersInSettings) {
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(nullptr));
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProviders) {
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(nullptr));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
@@ -522,35 +522,35 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersInSettings) {
          {"geic-guest-url", "https://business.gemini.google/side-panel"}}}},
       {});
 
-  // Finch URL alone does not allow switching in settings.
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  // Finch URL alone does not allow switching by default.
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 
-  // User-scoped policy does not allow switching in settings.
+  // User-scoped policy does not allow switching by default.
   SetPolicyWithScope("https://business.gemini.google/home/cid/user",
                      policy::POLICY_SCOPE_USER);
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 
   // Machine-scoped policy with a disallowed URL does not allow switching.
   SetPolicyWithScope("https://evil.com/side-panel",
                      policy::POLICY_SCOPE_MACHINE);
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 
   // Machine-scoped policy with a valid URL allows switching on a personal
   // (unmanaged) profile.
   SetPolicyWithScope("https://business.gemini.google/home/cid/device",
                      policy::POLICY_SCOPE_MACHINE);
-  EXPECT_TRUE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
 
   // Off-the-record profiles return false.
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(
       profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
 
-  // On a managed profile, `CanSwitchBetweenGeminiProvidersInSettings` returns
-  // false even when the policy is machine-scoped.
+  // On a managed profile, `CanSwitchBetweenGeminiProviders` returns false by
+  // default even when the policy is machine-scoped.
   profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
   profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(false);
-  EXPECT_TRUE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
 
   // When consumer Gemini is disabled by admin policy (`GeminiSettings`), the
   // switch is not offered.
@@ -558,19 +558,178 @@ TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersInSettings) {
       optimization_guide::prefs::kGeminiSettings,
       static_cast<int>(
           optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
   profile()->GetPrefs()->SetInteger(
       optimization_guide::prefs::kGeminiSettings,
       static_cast<int>(
           optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  EXPECT_TRUE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
 
   // Command-line switch takes precedence over the device policy.
   SetSwitchUrl("https://business.gemini.google/cli-panel");
-  EXPECT_FALSE(CanSwitchBetweenGeminiProvidersInSettings(profile()));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(GeicEnablingTest, CanSwitchBetweenGeminiProvidersWithFeatureFlag) {
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(nullptr));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
+
+  // Enabling `kGeicAllowAssistantSwitch` without a resolved GEiC guest URL does
+  // not allow switching.
+  {
+    base::test::ScopedFeatureList flag_only;
+    flag_only.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+    EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
+  }
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGeic,
+        {{"enabled", "true"},
+         {"geic-guest-url", "https://business.gemini.google/side-panel"}}}},
+      {});
+
+  // With `kGeicAllowAssistantSwitch` disabled (default), Finch URLs do not
+  // allow switching.
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
+
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+
+  base::expected<GeicGuestUrl, GuestUrlError> valid_guest_url =
+      GeicGuestUrl::FromFinch("https://business.gemini.google/side-panel");
+  ASSERT_TRUE(valid_guest_url.has_value());
+  const GeicGuestUrl* const kValidGuestUrl = &*valid_guest_url;
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicAssistantSelection,
+      static_cast<int>(glic::prefs::AssistantSelection::kConsumer));
+
+  // Finch URL allows switching on both unmanaged and managed regular profiles.
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_FALSE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+  profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_FALSE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+
+  // Off-the-record and Guest profiles cannot switch.
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+  TestingProfile::Builder guest_builder;
+  guest_builder.SetGuestSession();
+  std::unique_ptr<TestingProfile> guest_profile = guest_builder.Build();
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(guest_profile.get()));
+
+  // Consumer Gemini disabled by admin policy (`GeminiSettings`) disallows
+  // switching even when `kGeicAllowAssistantSwitch` is enabled.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_TRUE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+  // Policy-configured managed profiles (user-scoped or machine-scoped) can
+  // switch when `kGeicAllowAssistantSwitch` is enabled.
+  SetPolicyWithScope("https://ucs-widget.corp.google.com/side-panel",
+                     policy::POLICY_SCOPE_USER);
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_FALSE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+
+  SetPolicyWithScope("https://ucs-widget.corp.google.com/side-panel",
+                     policy::POLICY_SCOPE_MACHINE);
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_FALSE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+
+  // Disallowed policy URL resolves to no GEiC URL and cannot switch.
+  SetPolicyWithScope("https://evil.com/side-panel",
+                     policy::POLICY_SCOPE_MACHINE);
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(profile()));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
+
+  // Command-line `--geic-guest-url` also allows switching when the feature is
+  // enabled.
+  SetSwitchUrl("https://business.gemini.google/cli-panel");
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(profile()));
+  EXPECT_FALSE(ShouldLatchToGeminiEnterprise(profile(), kValidGuestUrl));
+}
+
+TEST_F(GeicEnablingTest, AllowAssistantSwitchRespectsGoogleGroupsFilter) {
+  constexpr char kGooglersGroupId[] = "429125351466";
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGeic, {{"enabled", "true"}}},
+       {features::kGeicAllowAssistantSwitch,
+        {{variations::internal::kGoogleGroupFeatureParamName,
+          kGooglersGroupId}}}},
+      {});
+
+  TestingPrefServiceSimple local_state;
+  local_state.registry()->RegisterDictionaryPref(
+      variations::prefs::kVariationsGoogleGroups);
+
+  auto create_policy_profile_with_groups =
+      [&local_state](const std::vector<std::string>& groups) {
+        TestingProfile::Builder builder;
+        builder.AddTestingFactory(
+            GoogleGroupsManagerFactory::GetInstance(),
+            base::BindLambdaForTesting(
+                [&local_state](content::BrowserContext* context)
+                    -> std::unique_ptr<KeyedService> {
+                  Profile* p = Profile::FromBrowserContext(context);
+                  return std::make_unique<GoogleGroupsManager>(
+                      local_state, p->GetPath().BaseName().AsUTF8Unsafe(),
+                      *p->GetPrefs());
+                }));
+        std::unique_ptr<TestingProfile> profile = builder.Build();
+        profile->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
+        profile->GetPrefs()->SetString(
+            glic::prefs::kGlicGeminiEnterpriseUrl,
+            "https://ucs-widget.corp.google.com/side-panel");
+        base::ListValue pref_groups_list;
+        for (const std::string& group : groups) {
+          base::DictValue group_dict;
+          group_dict.Set(variations::kDogfoodGroupsSyncPrefGaiaIdKey, group);
+          pref_groups_list.Append(std::move(group_dict));
+        }
+        profile->GetPrefs()->SetList(
+#if BUILDFLAG(IS_CHROMEOS)
+            variations::kOsDogfoodGroupsSyncPrefName,
+#else
+            variations::kDogfoodGroupsSyncPrefName,
+#endif
+            std::move(pref_groups_list));
+        GoogleGroupsManagerFactory::GetForBrowserContext(profile.get());
+        return profile;
+      };
+
+  // Profile in the required Google Group can switch.
+  std::unique_ptr<TestingProfile> corp_profile =
+      create_policy_profile_with_groups({kGooglersGroupId});
+  EXPECT_TRUE(CanSwitchBetweenGeminiProviders(corp_profile.get()));
+
+  // Profile not in the Google Group (or unsynced) cannot switch.
+  std::unique_ptr<TestingProfile> other_profile =
+      create_policy_profile_with_groups({"111111111"});
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(other_profile.get()));
+  std::unique_ptr<TestingProfile> unsynced_profile =
+      create_policy_profile_with_groups({});
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(unsynced_profile.get()));
+
+  // Off-the-record profiles fail closed rather than bypassing the group filter.
+  EXPECT_FALSE(CanSwitchBetweenGeminiProviders(
+      corp_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+}
 
 TEST_F(GeicEnablingTest, GetGeicSkillsUrl) {
   // Resolves the guest URL from the `features::kGeic` guest URL param, so BYOID

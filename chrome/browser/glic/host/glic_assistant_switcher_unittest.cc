@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -18,19 +19,19 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/public/glic_provider_latch.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
-#include "base/callback_list.h"
 #include "base/values.h"
-#include "chrome/browser/glic/public/glic_provider.h"
-#include "chrome/browser/glic/public/glic_provider_latch.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_service_impl.h"
@@ -82,6 +83,126 @@ class GlicAssistantSwitcherUnitTest : public testing::Test {
 };
 
 TEST_F(GlicAssistantSwitcherUnitTest, DisallowedByDefaultWithFinchUrl) {
+  base::HistogramTester histogram_tester;
+
+  EXPECT_FALSE(CanSwitchToAnyAssistant(*profile_));
+  EXPECT_FALSE(
+      CanSwitchAssistant(*profile_, mojom::AssistantTarget::kGeminiConsumer));
+  EXPECT_EQ(
+      RunSwitchAssistant(*profile_, mojom::AssistantTarget::kGeminiConsumer),
+      mojom::SwitchAssistantResult::kErrorNotAllowed);
+  EXPECT_EQ(relaunch_count_, 0);
+  EXPECT_EQ(profile_->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  histogram_tester.ExpectUniqueSample(
+      "Glic.SwitchAssistant.Result.GeminiConsumer",
+      mojom::SwitchAssistantResult::kErrorNotAllowed, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Enterprise.SwitchAssistant.Result.GeminiConsumer",
+      mojom::SwitchAssistantResult::kErrorNotAllowed, 1);
+}
+
+TEST_F(GlicAssistantSwitcherUnitTest,
+       AllowedWithFeatureFlagOnManagedFinchProfile) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  TestingProfile::Builder builder;
+  builder.OverridePolicyConnectorIsManagedForTesting(true);
+  std::unique_ptr<TestingProfile> managed_profile = builder.Build();
+  managed_profile->GetPrefs()->SetString(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey,
+      "https://business.gemini.google/side-panel");
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<mojom::SwitchAssistantResponsePtr> future;
+  on_relaunch_ = base::BindLambdaForTesting([&]() {
+    EXPECT_TRUE(future.IsReady());
+    histogram_tester.ExpectUniqueSample(
+        "Glic.SwitchAssistant.Result.GeminiConsumer",
+        mojom::SwitchAssistantResult::kSuccess, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Glic.Enterprise.SwitchAssistant.Result.GeminiConsumer",
+        mojom::SwitchAssistantResult::kSuccess, 1);
+    EXPECT_FALSE(managed_profile->GetPrefs()->HasPrefPath(
+        prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+  });
+
+  EXPECT_TRUE(GetGlicProviderSpec(managed_profile.get())
+                  .CanSwitchBetweenGeminiProviders());
+  EXPECT_TRUE(CanSwitchToAnyAssistant(*managed_profile));
+  EXPECT_FALSE(CanSwitchAssistant(*managed_profile,
+                                  mojom::AssistantTarget::kGeminiEnterprise));
+  EXPECT_TRUE(CanSwitchAssistant(*managed_profile,
+                                 mojom::AssistantTarget::kGeminiConsumer));
+  SwitchAssistant(*managed_profile, mojom::AssistantTarget::kGeminiConsumer,
+                  future.GetCallback());
+  EXPECT_EQ(future.Take()->result, mojom::SwitchAssistantResult::kSuccess);
+  EXPECT_EQ(relaunch_count_, 1);
+  EXPECT_EQ(
+      managed_profile->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+      std::to_underlying(prefs::AssistantSelection::kConsumer));
+  EXPECT_FALSE(managed_profile->GetPrefs()->HasPrefPath(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+}
+
+TEST_F(GlicAssistantSwitcherUnitTest,
+       SwitchToEnterpriseAllowedWithFeatureFlag) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  base::CallbackListSubscription subscription =
+      BrowserContextDependencyManager::GetInstance()
+          ->RegisterCreateServicesCallbackForTesting(
+              base::BindLambdaForTesting([](content::BrowserContext* context) {
+                Profile::FromBrowserContext(context)->GetPrefs()->SetInteger(
+                    prefs::kGlicAssistantSelection,
+                    std::to_underlying(prefs::AssistantSelection::kConsumer));
+              }));
+  TestingProfile::Builder builder;
+  builder.OverridePolicyConnectorIsManagedForTesting(true);
+  std::unique_ptr<TestingProfile> consumer_profile = builder.Build();
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*consumer_profile),
+            GlicProvider::kGemini);
+  consumer_profile->GetPrefs()->SetString(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey, "");
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<mojom::SwitchAssistantResponsePtr> future;
+  on_relaunch_ = base::BindLambdaForTesting([&]() {
+    EXPECT_TRUE(future.IsReady());
+    histogram_tester.ExpectUniqueSample(
+        "Glic.SwitchAssistant.Result.GeminiEnterprise",
+        mojom::SwitchAssistantResult::kSuccess, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Glic.Consumer.SwitchAssistant.Result.GeminiEnterprise",
+        mojom::SwitchAssistantResult::kSuccess, 1);
+    EXPECT_FALSE(consumer_profile->GetPrefs()->HasPrefPath(
+        prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+  });
+
+  EXPECT_TRUE(GetGlicProviderSpec(consumer_profile.get())
+                  .CanSwitchBetweenGeminiProviders());
+  EXPECT_TRUE(CanSwitchToAnyAssistant(*consumer_profile));
+  EXPECT_FALSE(CanSwitchAssistant(*consumer_profile,
+                                  mojom::AssistantTarget::kGeminiConsumer));
+  EXPECT_TRUE(CanSwitchAssistant(*consumer_profile,
+                                 mojom::AssistantTarget::kGeminiEnterprise));
+  SwitchAssistant(*consumer_profile, mojom::AssistantTarget::kGeminiEnterprise,
+                  future.GetCallback());
+  EXPECT_EQ(future.Take()->result, mojom::SwitchAssistantResult::kSuccess);
+  EXPECT_EQ(relaunch_count_, 1);
+  EXPECT_EQ(
+      consumer_profile->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+      std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_FALSE(consumer_profile->GetPrefs()->HasPrefPath(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey));
+}
+
+TEST_F(GlicAssistantSwitcherUnitTest,
+       DisallowedWithFeatureFlagWhenConsumerGeminiDisabledByPolicy) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
   base::HistogramTester histogram_tester;
 
   EXPECT_FALSE(CanSwitchToAnyAssistant(*profile_));
@@ -169,11 +290,12 @@ class GlicAssistantSwitcherPolicyTest : public GlicAssistantSwitcherUnitTest {
     policy_provider_.UpdateChromePolicy(policies);
   }
 
-  // Sets the policy at `scope` and creates a personal profile with `selection`
-  // that latches with it.
+  // Sets the policy at `scope` and creates a profile with `selection` that
+  // latches with it.
   TestingProfile* CreatePolicyProfile(
       policy::PolicyScope scope,
-      prefs::AssistantSelection selection = prefs::AssistantSelection::kAuto) {
+      prefs::AssistantSelection selection = prefs::AssistantSelection::kAuto,
+      bool is_managed = false) {
     SetGeicPolicy(scope);
     // The policy pref is set before the provider latches, when keyed services
     // are created.
@@ -191,6 +313,9 @@ class GlicAssistantSwitcherPolicyTest : public GlicAssistantSwitcherUnitTest {
                     }));
     policy::PolicyServiceImpl::Providers providers = {&policy_provider_};
     TestingProfile::Builder builder;
+    if (is_managed) {
+      builder.OverridePolicyConnectorIsManagedForTesting(true);
+    }
     builder.SetPolicyService(
         std::make_unique<policy::PolicyServiceImpl>(std::move(providers)));
     policy_profile_ = builder.Build();
@@ -347,6 +472,26 @@ TEST_F(GlicAssistantSwitcherPolicyTest,
       RunSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer),
       mojom::SwitchAssistantResult::kErrorNotAllowed);
   EXPECT_EQ(relaunch_count_, 0);
+}
+
+TEST_F(GlicAssistantSwitcherPolicyTest,
+       AllowedWithFeatureFlagOnManagedUserScopePolicyProfile) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  TestingProfile* profile = CreatePolicyProfile(
+      policy::POLICY_SCOPE_USER, prefs::AssistantSelection::kAuto,
+      /*is_managed=*/true);
+
+  EXPECT_TRUE(GetGlicProviderSpec(profile).CanSwitchBetweenGeminiProviders());
+  EXPECT_TRUE(CanSwitchToAnyAssistant(*profile));
+  EXPECT_TRUE(
+      CanSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer));
+  EXPECT_EQ(
+      RunSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer),
+      mojom::SwitchAssistantResult::kSuccess);
+  EXPECT_EQ(relaunch_count_, 1);
+  EXPECT_EQ(profile->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+            std::to_underlying(prefs::AssistantSelection::kConsumer));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)

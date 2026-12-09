@@ -250,6 +250,21 @@ TEST_F(GlicProviderChangeGeicLatchedTest, InvalidPolicyIsGeicToGemini) {
   EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kGeicToGemini);
 }
 
+// Selecting consumer Gemini on a Finch-configured profile only reports a
+// pending change when `kGeicAllowAssistantSwitch` is enabled.
+TEST_F(GlicProviderChangeGeicLatchedTest,
+       ConsumerSelectionWithAllowAssistantSwitchTogglesPendingGeicToGemini) {
+  SetAssistantSelection(prefs::AssistantSelection::kConsumer);
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kNone);
+
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  ASSERT_EQ(GetPendingProviderChange(), GlicProviderChange::kGeicToGemini);
+
+  SetAssistantSelection(prefs::AssistantSelection::kAuto);
+  EXPECT_EQ(GetPendingProviderChange(), GlicProviderChange::kNone);
+}
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
 // Selecting consumer Gemini reports the change, until it's reverted.

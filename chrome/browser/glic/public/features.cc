@@ -286,6 +286,8 @@ const base::FeatureParam<std::string> kGeicGuestURL{&kGeic, "geic-guest-url",
 const base::FeatureParam<std::string> kGeicSelectableStages{
     &kGeic, "geic-selectable-stages", ""};
 
+BASE_FEATURE(kGeicAllowAssistantSwitch, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Default-enabled platforms: all (gates FRE completion whenever GEiC is
 // active).
 BASE_FEATURE(kGeicFre, base::FEATURE_ENABLED_BY_DEFAULT);

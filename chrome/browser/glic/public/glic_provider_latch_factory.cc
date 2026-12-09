@@ -44,9 +44,10 @@ namespace glic {
 namespace {
 
 // With `kGeicResetAssistantSelectionOnPolicyRemoval`, resets the assistant
-// selection when the machine-level `GeminiEnterpriseUrl` policy is unset.
-// Checks once, after the first policy load, so a policy that hasn't loaded
-// yet doesn't look removed.
+// selection when the machine-level `GeminiEnterpriseUrl` policy is unset and
+// the profile cannot otherwise switch between Gemini providers. Checks once,
+// after the first policy load, so a policy that hasn't loaded yet doesn't look
+// removed.
 class AssistantSelectionResetter : public KeyedService,
                                    public policy::PolicyService::Observer {
  public:
@@ -96,7 +97,8 @@ class AssistantSelectionResetter : public KeyedService,
   }
 
   void MaybeResetAssistantSelection() {
-    if (geic::IsGeminiEnterpriseUrlSetByMachinePolicy(&*profile_)) {
+    if (geic::IsGeminiEnterpriseUrlSetByMachinePolicy(&*profile_) ||
+        geic::CanSwitchBetweenGeminiProviders(&*profile_)) {
       return;
     }
     profile_->GetPrefs()->ClearPref(prefs::kGlicAssistantSelection);
@@ -149,8 +151,7 @@ void MaybeMigrateAutoAssistantSelection(
     return;
   }
   const bool can_switch =
-      resolved_guest_url &&
-      geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
+      resolved_guest_url && geic::CanSwitchBetweenGeminiProviders(&profile);
   // A policy that hasn't loaded yet makes the profile look ineligible, so check
   // again on a later startup.
   if (!can_switch && !IsFirstPolicyLoadComplete(profile)) {
@@ -255,7 +256,7 @@ GlicProviderLatchFactory::BuildServiceInstanceForBrowserContext(
                                      base::OptionalToPtr(geic_guest_url));
   GeicProviderInitOptions geic_options;
   geic_options.can_switch_between_gemini_providers =
-      geic::CanSwitchBetweenGeminiProvidersInSettings(context);
+      geic::CanSwitchBetweenGeminiProviders(context);
   GlicProvider provider;
   if (geic::ShouldLatchToGeminiEnterprise(
           context, base::OptionalToPtr(geic_guest_url))) {

@@ -52,10 +52,10 @@ inline constexpr auto& kGeicAllowAnyGuestURLSwitch =
 // enabled, independent of profile state or guest URL configuration.
 bool IsGeicEnabledByFeature();
 
-// Returns true if the settings UI may offer switching between Gemini
-// Enterprise and consumer Gemini for `browser_context`.
-bool CanSwitchBetweenGeminiProvidersInSettings(
-    content::BrowserContext* browser_context);
+// Returns true if `browser_context` may switch between Gemini Enterprise and
+// consumer Gemini (in settings and via the side-panel assistant switcher) and
+// have `prefs::kGlicAssistantSelection` honored at startup.
+bool CanSwitchBetweenGeminiProviders(content::BrowserContext* browser_context);
 
 // Returns true if the machine-level `GeminiEnterpriseUrl` policy is set as a
 // mandatory, non-empty string, even an invalid URL. Ignores features, Finch and

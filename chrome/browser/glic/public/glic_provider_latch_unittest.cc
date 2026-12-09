@@ -504,6 +504,42 @@ TEST_F(GlicAssistantSelectionResetTest, ResetsWithGuestUrlSwitch) {
   ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
 }
 
+TEST_F(GlicAssistantSelectionResetTest,
+       KeepsSelectionWithAllowAssistantSwitchAndFinchUrl) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitWithFeaturesAndParameters(
+      {{features::kGeic, {{"enabled", "true"}, {"geic-guest-url", kGuestUrl}}},
+       {features::kGeicAllowAssistantSwitch, {}}},
+      {});
+  ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
+                 prefs::AssistantSelection::kConsumer);
+}
+
+TEST_F(GlicAssistantSelectionResetTest,
+       KeepsSelectionWithAllowAssistantSwitchAndUserPolicy) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  profile->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
+  SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_USER);
+  static_cast<sync_preferences::TestingPrefServiceSyncable*>(
+      profile->GetPrefs())
+      ->SetManagedPref(prefs::kGlicGeminiEnterpriseUrl, base::Value(kGuestUrl));
+
+  FinishFirstPolicyLoad(*profile, observers);
+  ExpectNotReset(*profile, prefs::AssistantSelection::kConsumer);
+}
+
+TEST_F(GlicAssistantSelectionResetTest,
+       ResetsWithAllowAssistantSwitchWithoutGuestUrl) {
+  base::test::ScopedFeatureList allow_switch;
+  allow_switch.InitAndEnableFeature(features::kGeicAllowAssistantSwitch);
+  ExpectReset(*BuildProfile(prefs::AssistantSelection::kConsumer));
+}
+
 // Only checked at startup: the resetter stops observing after the first load.
 TEST_F(GlicAssistantSelectionResetTest, DoesNotResetWhenPolicyRemovedLater) {
   SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE);
