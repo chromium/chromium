@@ -2,8 +2,6 @@
 # Use of this source code is governed by a BSD - style license that can be
 # found in the LICENSE file.
 
-import("//build/config/chrome_build.gni")
-
 config("zstd_internal_config") {
   # Since we never debug zstd, always build code using -O3 (even in debug
   # builds).
@@ -41,9 +39,8 @@ config("zstd_suppress_warnings_decompress") {
   }
 }
 
-# ZSTD compression support has a binary size cost, so only include the
-# compression levels that are used by Blink. Currently, that is only the fastest
-# compression level, which maps to ZSTD_fast. So exclude all other levels.
+# ZSTD compression support has a binary size cost, so only include the fastest
+# compression strategy (ZSTD_fast) and exclude all slower block compressors.
 config("zstd_fastest_compressor_only") {
   defines = [
     "ZSTD_EXCLUDE_DFAST_BLOCK_COMPRESSOR=1",
@@ -57,8 +54,8 @@ config("zstd_fastest_compressor_only") {
 }
 
 # Set to true to only include the fastest compression level (ZSTD_fast) to save
-# binary size. Enabled on non-high-end Android by default.
-zstd_fastest_compressor_only = is_android && !is_high_end_android
+# binary size. Enabled on Android by default.
+zstd_fastest_compressor_only = is_android
 
 source_set("headers") {
   sources = [
