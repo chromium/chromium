@@ -55,7 +55,8 @@ class InfoBarManager : public base::SupportsUserData {
   // value of |replace_existing|, |infobar| is either deleted immediately
   // without being added, or is added as replacement for the matching infobar.
   //
-  // Returns the infobar if it was successfully added.
+  // Returns the infobar if it was successfully added, or null if it wasn't
+  // or an observer removed it again while being notified.
   template <typename T>
     requires std::derived_from<T, InfoBar>
   T* AddInfoBar(std::unique_ptr<T> infobar, bool replace_existing = false) {

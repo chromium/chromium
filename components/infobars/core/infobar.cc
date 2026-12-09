@@ -109,8 +109,18 @@ void InfoBar::AnimationEnded(const gfx::Animation* animation) {
   // the heights haven't changed, lest it never get an "animation finished"
   // notification.  (If the browser doesn't get this notification, it will not
   // bother to re-layout the content area for the new infobar size.)
+  //
+  // Notifying the container can remove and delete this infobar, so it must be
+  // the last thing that happens here.
+  if (!owner_ && animation_.GetCurrentValue() == 0.0) {
+    InfoBarContainer* container = container_;
+    MaybeDelete();
+    if (container) {
+      container->OnInfoBarStateChanged(false);
+    }
+    return;
+  }
   RecalculateHeight(true);
-  MaybeDelete();
 }
 
 void InfoBar::RecalculateHeight(bool force_notify) {

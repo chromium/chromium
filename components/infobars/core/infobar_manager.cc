@@ -82,7 +82,8 @@ InfoBar* InfoBarManager::AddInfoBarInternal(
     observer.OnInfoBarAdded(infobar_ptr);
   }
 
-  return infobar_ptr;
+  // An observer can remove, and so delete, the infobar while it's shown.
+  return std::ranges::contains(infobars_, infobar_ptr) ? infobar_ptr : nullptr;
 }
 
 void InfoBarManager::RemoveInfoBar(InfoBar* infobar) {
@@ -122,7 +123,8 @@ InfoBar* InfoBarManager::ReplaceInfoBarInternal(
   }
 
   old_infobar->CloseSoon();
-  return new_infobar_ptr;
+  return std::ranges::contains(infobars_, new_infobar_ptr) ? new_infobar_ptr
+                                                           : nullptr;
 }
 
 void InfoBarManager::AddObserver(Observer* obs) {
