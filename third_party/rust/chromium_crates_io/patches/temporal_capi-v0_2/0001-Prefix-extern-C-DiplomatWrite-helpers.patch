@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Manish Goregaokar <manishearth@google.com>
+Date: Tue, 8 Dec 2026 21:50:00 +0000
+Subject: [PATCH] Prefix extern "C" DiplomatWrite helpers with lib_name
+
+Upstream Diplomat PR: https://github.com/rust-diplomat/diplomat/pull/1346
+
+Avoids conflicting `extern "C"` declarations when two Diplomat-generated
+C++ libraries (`icu4x` and `temporal_rs`) are included in the same
+translation unit.
+---
+ .../cpp/temporal_rs/diplomat_runtime.hpp           | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2/bindings/cpp/temporal_rs/diplomat_runtime.hpp b/third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2/bindings/cpp/temporal_rs/diplomat_runtime.hpp
+index 869051c67d..2a6dcbd9b4 100644
+--- a/third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2/bindings/cpp/temporal_rs/diplomat_runtime.hpp
++++ b/third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2/bindings/cpp/temporal_rs/diplomat_runtime.hpp
+@@ -97,12 +97,12 @@ MAKE_SLICES_AND_OPTIONS(Strings16, DiplomatString16View)
+ } // extern "C"
+ } // namespace capi
+ 
+-extern "C" inline void _flush(capi::DiplomatWrite* w) {
++extern "C" inline void temporal_rs_diplomat_write_flush(capi::DiplomatWrite* w) {
+   std::string* string = reinterpret_cast<std::string*>(w->context);
+   string->resize(w->len);
+ }
+ 
+-extern "C" inline bool _grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
++extern "C" inline bool temporal_rs_diplomat_write_grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
+   std::string* string = reinterpret_cast<std::string*>(w->context);
+   string->resize(requested);
+   w->cap = string->length();
+@@ -110,8 +110,8 @@ MAKE_SLICES_AND_OPTIONS(Strings16, DiplomatString16View)
+   return true;
+ }
+ 
+-extern "C" inline bool _grow(capi::DiplomatWrite* w, size_t requested) {
+-  return _grow_impl(w, static_cast<uintptr_t>(requested));
++extern "C" inline bool temporal_rs_diplomat_write_grow(capi::DiplomatWrite* w, size_t requested) {
++  return temporal_rs_diplomat_write_grow_impl(w, static_cast<uintptr_t>(requested));
+ }
+ 
+ inline capi::DiplomatWrite WriteFromString(std::string& string) {
+@@ -120,10 +120,10 @@ inline capi::DiplomatWrite WriteFromString(std::string& string) {
+   w.buf = &string[0];
+   w.len = string.length();
+   w.cap = string.length();
+-  // Will never become true, as _grow is infallible.
++  // Will never become true, as temporal_rs_diplomat_write_grow is infallible.
+   w.grow_failed = false;
+-  w.flush = _flush;
+-  w.grow = _grow;
++  w.flush = temporal_rs_diplomat_write_flush;
++  w.grow = temporal_rs_diplomat_write_grow;
+   return w;
+ }
+ 
+-- 
+2.47.0

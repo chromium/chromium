@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Manish Goregaokar <manishearth@google.com>
+Date: Tue, 8 Dec 2026 21:50:00 +0000
+Subject: [PATCH] Prefix extern "C" DiplomatWrite helpers with lib_name
+
+Upstream Diplomat PR: https://github.com/rust-diplomat/diplomat/pull/1346
+
+Avoids conflicting `extern "C"` declarations when two Diplomat-generated
+C++ libraries (`icu4x` and `temporal_rs`) are included in the same
+translation unit.
+---
+ .../cpp/icu4x/diplomat_runtime.hpp            | 38 +++++++++----------
+ 1 file changed, 19 insertions(+), 19 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/icu_capi-v2/bindings/cpp/icu4x/diplomat_runtime.hpp b/third_party/rust/chromium_crates_io/vendor/icu_capi-v2/bindings/cpp/icu4x/diplomat_runtime.hpp
+index 98a6bb2bc9..c3a133c9e5 100644
+--- a/third_party/rust/chromium_crates_io/vendor/icu_capi-v2/bindings/cpp/icu4x/diplomat_runtime.hpp
++++ b/third_party/rust/chromium_crates_io/vendor/icu_capi-v2/bindings/cpp/icu4x/diplomat_runtime.hpp
+@@ -98,12 +98,12 @@ MAKE_SLICES_AND_OPTIONS(Strings16, DiplomatString16View)
+ } // extern "C"
+ } // namespace capi
+ 
+-extern "C" inline void _flush(capi::DiplomatWrite* w) {
++extern "C" inline void icu4x_diplomat_write_flush(capi::DiplomatWrite* w) {
+   std::string* string = reinterpret_cast<std::string*>(w->context);
+   string->resize(w->len);
+ }
+ 
+-extern "C" inline bool _grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
++extern "C" inline bool icu4x_diplomat_write_grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
+   std::string* string = reinterpret_cast<std::string*>(w->context);
+   string->resize(requested);
+   w->cap = string->length();
+@@ -111,8 +111,8 @@ MAKE_SLICES_AND_OPTIONS(Strings16, DiplomatString16View)
+   return true;
+ }
+ 
+-extern "C" inline bool _grow(capi::DiplomatWrite* w, size_t requested) {
+-  return _grow_impl(w, static_cast<uintptr_t>(requested));
++extern "C" inline bool icu4x_diplomat_write_grow(capi::DiplomatWrite* w, size_t requested) {
++  return icu4x_diplomat_write_grow_impl(w, static_cast<uintptr_t>(requested));
+ }
+ 
+ inline capi::DiplomatWrite WriteFromString(std::string& string) {
+@@ -121,19 +121,19 @@ inline capi::DiplomatWrite WriteFromString(std::string& string) {
+   w.buf = &string[0];
+   w.len = string.length();
+   w.cap = string.length();
+-  // Will never become true, as _grow is infallible.
++  // Will never become true, as icu4x_diplomat_write_grow is infallible.
+   w.grow_failed = false;
+-  w.flush = _flush;
+-  w.grow = _grow;
++  w.flush = icu4x_diplomat_write_flush;
++  w.grow = icu4x_diplomat_write_grow;
+   return w;
+ }
+ 
+-extern "C" inline void _flush_u16string(capi::DiplomatWrite* w) {
++extern "C" inline void icu4x_diplomat_write_flush_u16string(capi::DiplomatWrite* w) {
+   std::u16string* string = reinterpret_cast<std::u16string*>(w->context);
+   string->resize(w->len / sizeof(char16_t));
+ }
+ 
+-extern "C" inline bool _grow_u16string_impl(capi::DiplomatWrite* w, uintptr_t requested) {
++extern "C" inline bool icu4x_diplomat_write_grow_u16string_impl(capi::DiplomatWrite* w, uintptr_t requested) {
+   std::u16string* string = reinterpret_cast<std::u16string*>(w->context);
+   size_t requested_elements = (requested + sizeof(char16_t) - 1) / sizeof(char16_t);
+   string->resize(requested_elements);
+@@ -142,8 +142,8 @@ inline capi::DiplomatWrite WriteFromString(std::string& string) {
+   return true;
+ }
+ 
+-extern "C" inline bool _grow_u16string(capi::DiplomatWrite* w, size_t requested) {
+-  return _grow_u16string_impl(w, static_cast<uintptr_t>(requested));
++extern "C" inline bool icu4x_diplomat_write_grow_u16string(capi::DiplomatWrite* w, size_t requested) {
++  return icu4x_diplomat_write_grow_u16string_impl(w, static_cast<uintptr_t>(requested));
+ }
+ 
+ inline capi::DiplomatWrite WriteFromString16(std::u16string& string) {
+@@ -152,10 +152,10 @@ inline capi::DiplomatWrite WriteFromString16(std::u16string& string) {
+   w.buf = reinterpret_cast<char*>(&string[0]);
+   w.len = string.length() * sizeof(char16_t);
+   w.cap = string.length() * sizeof(char16_t);
+-  // Will never become true, as _grow_u16string is infallible.
++  // Will never become true, as icu4x_diplomat_write_grow_u16string is infallible.
+   w.grow_failed = false;
+-  w.flush = _flush_u16string;
+-  w.grow = _grow_u16string;
++  w.flush = icu4x_diplomat_write_flush_u16string;
++  w.grow = icu4x_diplomat_write_grow_u16string;
+   return w;
+ }
+ 
+-- 
+2.47.0
