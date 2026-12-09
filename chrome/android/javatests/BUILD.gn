@@ -740,6 +740,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.compositor") {
     "//components/collaboration/public:core_java",
     "//components/data_sharing:test_support_java",
     "//components/data_sharing/public:public_java",
+    "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
     "//ui/accessibility:ui_accessibility_test_support_java",
   ]
 }

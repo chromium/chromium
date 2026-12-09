@@ -23,7 +23,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -33,7 +32,6 @@ import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
 import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.util.ChromeTabUtils;
@@ -55,8 +53,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
@@ -74,8 +70,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 });
 
         // 3. Drop at start and verify reorder mode exits and start margin resets.
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, /* dropXPx= */ 0f, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(/* dropXPx= */ 0f, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
@@ -88,14 +84,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             0.01f);
                 });
 
-        // 4. Verify counts, tab presence, and that the dropped tab lands at index 0.
-        verifyTabDroppedAtIndex(
-                sourceActivity,
-                destActivity,
-                draggedTabId,
-                initialSourceCount,
-                initialDestCount,
-                /* expectedIndex= */ 0);
+        // 4. Verify tab presence and that the dropped tab lands at index 0.
+        verifyTabDroppedAtIndex(sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 0);
     }
 
     @Test
@@ -107,8 +97,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
@@ -129,8 +117,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 });
 
         // 3. Drop at start and verify reorder mode exits and start margin resets.
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
@@ -143,14 +131,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             0.01f);
                 });
 
-        // 4. Verify counts, tab presence, and that the dropped tab lands at index 0.
-        verifyTabDroppedAtIndex(
-                sourceActivity,
-                destActivity,
-                draggedTabId,
-                initialSourceCount,
-                initialDestCount,
-                /* expectedIndex= */ 0);
+        // 4. Verify tab presence and that the dropped tab lands at index 0.
+        verifyTabDroppedAtIndex(sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 0);
     }
 
     @Test
@@ -160,8 +142,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
@@ -182,8 +162,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 });
 
         // 3. Drop at index 1 and verify reorder mode exits and space is cleared.
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
@@ -196,14 +176,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             0.01f);
                 });
 
-        // 4. Verify counts, tab presence, and correct landing index in destination window.
-        verifyTabDroppedAtIndex(
-                sourceActivity,
-                destActivity,
-                draggedTabId,
-                initialSourceCount,
-                initialDestCount,
-                /* expectedIndex= */ 1);
+        // 4. Verify tab presence and correct landing index in destination window.
+        verifyTabDroppedAtIndex(sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 1);
     }
 
     @Test
@@ -213,7 +187,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 from source window.
@@ -236,8 +209,8 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
 
         // 3. Drop beyond last tab and verify reorder mode exits and space is cleared.
         float dropEndXPx = getDropXPxBeyondEnd(destActivity);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropEndXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropEndXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
@@ -250,14 +223,9 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             0.01f);
                 });
 
-        // 4. Verify counts, tab presence, and that the dropped tab lands at end of strip.
+        // 4. Verify tab presence and that the dropped tab lands at end of strip.
         verifyTabDroppedAtIndex(
-                sourceActivity,
-                destActivity,
-                draggedTabId,
-                initialSourceCount,
-                initialDestCount,
-                /* expectedIndex= */ initialDestCount);
+                sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ initialDestCount);
     }
 
     @Test
@@ -266,63 +234,20 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 0);
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of the only tab from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
-        // 2. Hover over destination window and dispatch drop.
+        // 2. Hover over destination window, dispatch drop, and wait for tab counts to update.
         float dropXPx = getDropXPxForIndex(destActivity, /* index= */ 1);
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    getTabStripDragHandler(destActivity)
-                            .onDrag(
-                                    destActivity.findViewById(R.id.control_container),
-                                    createMockDragEvent(
-                                            DragEvent.ACTION_DROP,
-                                            dropXPx,
-                                            /* y= */ 0f,
-                                            MimeTypeUtils.CHROME_MIMETYPE_TAB));
-                });
+        dispatchDropTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
-        // 3. Wait for the tab to be reparented into destination window and removed from source.
-        MultiWindowTestHelper.waitForTabs(
-                "destActivity",
-                destActivity,
-                /* expectedTotalTabCount= */ initialDestCount + 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-        MultiWindowTestHelper.waitForTabs(
-                "sourceActivity",
-                sourceActivity,
-                /* expectedTotalTabCount= */ 0,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
+        // 3. Dispatch ACTION_DRAG_ENDED and wait for the empty source window to close.
+        dispatchDragEndTo(MimeTypeUtils.CHROME_MIMETYPE_TAB).reachLastStop();
 
-        // 4. Dispatch ACTION_DRAG_ENDED to simulate drag session completion once drop is processed.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    DragEvent dragEndEvent =
-                            createMockDragEvent(
-                                    DragEvent.ACTION_DRAG_ENDED,
-                                    /* x= */ 0f,
-                                    /* y= */ 0f,
-                                    MimeTypeUtils.CHROME_MIMETYPE_TAB,
-                                    /* result= */ true);
-                    getTabStripDragHandler(sourceActivity)
-                            .onDrag(
-                                    sourceActivity.findViewById(R.id.control_container),
-                                    dragEndEvent);
-                    getTabStripDragHandler(destActivity)
-                            .onDrag(
-                                    destActivity.findViewById(R.id.control_container),
-                                    dragEndEvent);
-                });
-
-        // 5. Verify source window is closed and dest window has the tab.
-        CriteriaHelper.pollUiThread(
-                sourceActivity::isActivityFinishingOrDestroyed,
-                "Source window should close when its last tab is dragged out.");
-
+        // 4. Verify dest window has the tab.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Tab destTab = destActivity.getCurrentTabModel().getTabById(draggedTabId);
@@ -341,9 +266,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         // Group tabs 0 and 1 in destination activity.
         TabGroupId destGroupId = mTabStrip.createTabGroupFast(0, 1);
 
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
-
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
@@ -359,22 +281,11 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                                     * density;
                         });
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
-        // 3. Verify counts, tab presence, and group merge.
-        MultiWindowTestHelper.waitForTabs(
-                "sourceActivity",
-                sourceActivity,
-                /* expectedTotalTabCount= */ initialSourceCount - 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-        MultiWindowTestHelper.waitForTabs(
-                "destActivity",
-                destActivity,
-                /* expectedTotalTabCount= */ initialDestCount + 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-
-        CriteriaHelper.pollUiThread(
+        // 3. Verify tab presence and group merge.
+        ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertNull(
                             "Dropped tab should no longer exist in source window",
@@ -404,9 +315,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         TabGroupId destGroupId = mTabStrip.createTabGroupFast(0);
         mTabStrip.collapseTabGroupFast(destGroupId);
 
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
-
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
@@ -420,21 +328,10 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             return (title.getDrawX() + title.getWidth() / 2) * density;
                         });
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
-        // 3. Verify counts, tab presence, and that the tab did NOT merge into collapsed group.
-        MultiWindowTestHelper.waitForTabs(
-                "sourceActivity",
-                sourceActivity,
-                /* expectedTotalTabCount= */ initialSourceCount - 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-        MultiWindowTestHelper.waitForTabs(
-                "destActivity",
-                destActivity,
-                /* expectedTotalTabCount= */ initialDestCount + 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-
+        // 3. Verify tab presence and that the tab did NOT merge into collapsed group.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertNull(
@@ -461,8 +358,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 (which is in a group) from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
@@ -470,22 +365,10 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         // 2. Drop into destination window at index 1.
         float dropXPx = getDropXPxForIndex(destActivity, /* index= */ 1);
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
-        // 3. Verify counts, tab presence, and that the tab was removed from group upon
-        // cross-window drop.
-        MultiWindowTestHelper.waitForTabs(
-                "sourceActivity",
-                sourceActivity,
-                /* expectedTotalTabCount= */ initialSourceCount - 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-        MultiWindowTestHelper.waitForTabs(
-                "destActivity",
-                destActivity,
-                /* expectedTotalTabCount= */ initialDestCount + 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-
+        // 3. Verify tab presence and that the tab was removed from group upon cross-window drop.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertNull(
@@ -651,8 +534,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
 
         // 1. Simulate active drag of tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
@@ -742,16 +623,10 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 });
 
         // 6. Complete drop and verify tab reparents successfully at index 1.
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
-        verifyTabDroppedAtIndex(
-                sourceActivity,
-                destActivity,
-                draggedTabId,
-                initialSourceCount,
-                initialDestCount,
-                /* expectedIndex= */ 1);
+        verifyTabDroppedAtIndex(sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 1);
     }
 
     @Test
@@ -817,27 +692,19 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         mTabStrip.pinTabsFast(0, 1);
 
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
-
         // 1. Simulate active drag of pinned tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
         // 2. Hover and drop between destination pinned tabs (index 1).
         float dropXPx = getDropXPxForIndex(destActivity, /* index= */ 1);
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
         // 3. Verify the tab lands at index 1 in the pinned section and remains pinned.
         Tab destTab =
                 verifyTabDroppedAtIndex(
-                        sourceActivity,
-                        destActivity,
-                        draggedTabId,
-                        initialSourceCount,
-                        initialDestCount,
-                        /* expectedIndex= */ 1);
+                        sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 1);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertTrue(
@@ -857,28 +724,20 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         mTabStrip.pinTabsFast(0);
 
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
-
         // 1. Simulate active drag of pinned tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
         // 2. Hover and drop over destination unpinned tab 2.
         float dropXPx = getDropXPxForIndex(destActivity, /* index= */ 2);
         dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
         // 3. Verify drop index is clamped to the end of the pinned section (index 1) and tab
         // remains pinned.
         Tab destTab =
                 verifyTabDroppedAtIndex(
-                        sourceActivity,
-                        destActivity,
-                        draggedTabId,
-                        initialSourceCount,
-                        initialDestCount,
-                        /* expectedIndex= */ 1);
+                        sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 1);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertTrue(
@@ -897,9 +756,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
         mTabStrip.pinTabsFast(0, 1);
 
-        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
-        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
-
         // 1. Simulate active drag of unpinned tab 0 from source window.
         int draggedTabId = startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
 
@@ -914,19 +770,14 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                             destHelper.getReorderStartMarginForTesting(),
                             0.01f);
                 });
-        dispatchDropAndEnd(
-                sourceActivity, destActivity, /* dropXPx= */ 0f, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        dispatchDropAndEndTo(/* dropXPx= */ 0f, MimeTypeUtils.CHROME_MIMETYPE_TAB)
+                .reach(tabsMoved(/* numTabs= */ 1));
 
         // 3. Verify drop index is clamped immediately after the 2 pinned tabs (index 2) and tab
         // remains unpinned.
         Tab destTab =
                 verifyTabDroppedAtIndex(
-                        sourceActivity,
-                        destActivity,
-                        draggedTabId,
-                        initialSourceCount,
-                        initialDestCount,
-                        /* expectedIndex= */ 2);
+                        sourceActivity, destActivity, draggedTabId, /* expectedIndex= */ 2);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
@@ -939,20 +790,7 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
             ChromeTabbedActivity sourceActivity,
             ChromeTabbedActivity destActivity,
             int draggedTabId,
-            int initialSourceCount,
-            int initialDestCount,
             int expectedIndex) {
-        MultiWindowTestHelper.waitForTabs(
-                "sourceActivity",
-                sourceActivity,
-                /* expectedTotalTabCount= */ initialSourceCount - 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-        MultiWindowTestHelper.waitForTabs(
-                "destActivity",
-                destActivity,
-                /* expectedTotalTabCount= */ initialDestCount + 1,
-                /* expectedActiveTabId= */ Tab.INVALID_TAB_ID);
-
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertNull(
