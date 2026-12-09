@@ -26,6 +26,7 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/raw_span.h"
 #include "base/metrics/histogram.h"
@@ -883,6 +884,41 @@ void RecordHeadingToBodySizeRatioHistogram(std::string_view name, int sample) {
       kHeadingToBodySizeRatioBucketCount,
       base::HistogramBase::kUmaTargetedHistogramFlag);
   histogram->Add(sample);
+}
+
+// Heading metrics for a block created as a heading.
+struct HeadingMetricsData {
+  raw_ref<const ui::AXNodeData> node;
+  HeadingClassifier classifier;
+  // The heading's font size divided by the page's median font size, if known.
+  std::optional<float> size_ratio;
+};
+
+// Records heading metrics for the blocks in `headings` that are still headings
+// once the page is built, since a heading can later become something else.
+void RecordHeadingMetrics(base::span<const HeadingMetricsData> headings) {
+  std::optional<float> min_ratio;
+  std::optional<float> max_ratio;
+  for (const HeadingMetricsData& heading : headings) {
+    if (heading.node->role != ax::mojom::Role::kHeading) {
+      continue;
+    }
+    base::UmaHistogramEnumeration(
+        "Accessibility.PdfHeuristics.HeadingClassifier", heading.classifier);
+    if (heading.size_ratio.has_value()) {
+      const float ratio = heading.size_ratio.value();
+      min_ratio = std::min(min_ratio.value_or(ratio), ratio);
+      max_ratio = std::max(max_ratio.value_or(ratio), ratio);
+    }
+  }
+  if (min_ratio.has_value() && max_ratio.has_value()) {
+    RecordHeadingToBodySizeRatioHistogram(
+        "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMax",
+        base::ClampRound(max_ratio.value() * 100.0f));
+    RecordHeadingToBodySizeRatioHistogram(
+        "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMin",
+        base::ClampRound(min_ratio.value() * 100.0f));
+  }
 }
 
 // Records the body-facing edge of each header (bottom) and footer (top) block
@@ -3106,18 +3142,9 @@ PdfAccessibilityTreeBuilderHeuristic::~PdfAccessibilityTreeBuilderHeuristic() =
     default;
 
 void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
-  std::optional<float> min_heading_ratio;
-  std::optional<float> max_heading_ratio;
-  absl::Cleanup run_on_exit = [&min_heading_ratio, &max_heading_ratio] {
-    if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled() &&
-        min_heading_ratio.has_value() && max_heading_ratio.has_value()) {
-      RecordHeadingToBodySizeRatioHistogram(
-          "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMax",
-          static_cast<int>(std::round(*max_heading_ratio * 100.0f)));
-      RecordHeadingToBodySizeRatioHistogram(
-          "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMin",
-          static_cast<int>(std::round(*min_heading_ratio * 100.0f)));
-    }
+  std::vector<HeadingMetricsData> heading_metrics_data;
+  absl::Cleanup run_on_exit = [&heading_metrics_data] {
+    RecordHeadingMetrics(heading_metrics_data);
   };
 
   const gfx::RectF& page_bounds = builder_->page_node()->relative_bounds.bounds;
@@ -3260,17 +3287,15 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
 
       if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled() &&
           current_heading_classifier != HeadingClassifier::kNone) {
-        base::UmaHistogramEnumeration(
-            "Accessibility.PdfHeuristics.HeadingClassifier",
-            current_heading_classifier);
+        std::optional<float> size_ratio;
         if (page_properties.median_font_size > 0) {
-          float ratio =
+          size_ratio =
               text_run.style.font_size / page_properties.median_font_size;
-          min_heading_ratio =
-              std::min(min_heading_ratio.value_or(ratio), ratio);
-          max_heading_ratio =
-              std::max(max_heading_ratio.value_or(ratio), ratio);
         }
+        heading_metrics_data.push_back(
+            {.node = raw_ref(*block_node),
+             .classifier = current_heading_classifier,
+             .size_ratio = size_ratio});
       }
     }
 
