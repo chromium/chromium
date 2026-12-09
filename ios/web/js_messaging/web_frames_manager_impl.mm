@@ -46,8 +46,8 @@ bool WebFramesManagerImpl::AddFrame(
   if (frame_tree_details_) {
     if (!added_frame->IsMainFrame() && parent_child_token &&
         !parent_child_token->empty()) {
-      frame_tree_details_->RegisterChildForParentChildToken(*parent_child_token,
-                                                            frame_id);
+      frame_tree_details_->ChildFrameWasCreatedWithToken(*parent_child_token,
+                                                         frame_id);
     }
     frame_tree_details_->OnFrameAdded(frame_id);
   }

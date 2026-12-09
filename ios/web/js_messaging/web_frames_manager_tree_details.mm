@@ -24,7 +24,7 @@ WebFramesManagerTreeDetails::WebFramesManagerTreeDetails(
 
 WebFramesManagerTreeDetails::~WebFramesManagerTreeDetails() = default;
 
-void WebFramesManagerTreeDetails::RegisterParentForParentChildToken(
+void WebFramesManagerTreeDetails::ParentDidReceiveChildRegistration(
     const std::string& parent_child_token,
     const std::string& parent_frame_id) {
   if (parent_child_token.empty() || parent_frame_id.empty()) {
@@ -47,7 +47,7 @@ void WebFramesManagerTreeDetails::RegisterParentForParentChildToken(
   TryLinkFrames(parent_child_token);
 }
 
-void WebFramesManagerTreeDetails::RegisterChildForParentChildToken(
+void WebFramesManagerTreeDetails::ChildFrameWasCreatedWithToken(
     const std::string& parent_child_token,
     const std::string& child_frame_id) {
   if (parent_child_token.empty() || child_frame_id.empty()) {

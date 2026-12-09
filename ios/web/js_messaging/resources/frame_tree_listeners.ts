@@ -77,7 +77,7 @@ function registerChildFrame(
     element: element ? new WeakRef(element) : null,
   });
 
-  sendWebKitMessage('FrameChildRegistration', {
+  sendWebKitMessage('FrameTreeRegistration', {
     'crwFrameId': gCrWeb.getFrameId(),
     'crwParentChildToken': parentChildToken,
   });

@@ -22,7 +22,7 @@ namespace {
 
 const char kFrameTreeScriptName[] = "frame_tree";
 const char kFrameTreeListenersScriptName[] = "frame_tree_listeners";
-const char kFrameChildRegistrationHandlerName[] = "FrameChildRegistration";
+const char kFrameTreeRegistrationHandlerName[] = "FrameTreeRegistration";
 
 NSString* GetSecretToken() {
   static NSString* const kSecretToken =
@@ -63,7 +63,7 @@ WebFramesTreeJavaScriptFeature::~WebFramesTreeJavaScriptFeature() = default;
 
 std::optional<std::string>
 WebFramesTreeJavaScriptFeature::GetScriptMessageHandlerName() const {
-  return kFrameChildRegistrationHandlerName;
+  return kFrameTreeRegistrationHandlerName;
 }
 
 void WebFramesTreeJavaScriptFeature::ScriptMessageReceived(
@@ -85,7 +85,7 @@ void WebFramesTreeJavaScriptFeature::ScriptMessageReceived(
           GetSupportedContentWorld());
   if (WebFramesManagerTreeDetails* tree_details =
           web_frames_manager.GetFrameTreeDetails()) {
-    tree_details->RegisterParentForParentChildToken(*parent_child_token,
+    tree_details->ParentDidReceiveChildRegistration(*parent_child_token,
                                                     *parent_frame_id);
   }
 }

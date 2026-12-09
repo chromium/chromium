@@ -29,12 +29,12 @@ class WebFramesManagerTreeDetails {
       delete;
 
   // Registers a parent frame ID for a parent-child token.
-  void RegisterParentForParentChildToken(const std::string& parent_child_token,
+  void ParentDidReceiveChildRegistration(const std::string& parent_child_token,
                                          const std::string& parent_frame_id);
 
   // Registers a child frame ID for a parent-child token.
-  void RegisterChildForParentChildToken(const std::string& parent_child_token,
-                                        const std::string& child_frame_id);
+  void ChildFrameWasCreatedWithToken(const std::string& parent_child_token,
+                                     const std::string& child_frame_id);
 
   // Attempts to link any pending token registrations involving `frame_id`.
   void OnFrameAdded(const std::string& frame_id);

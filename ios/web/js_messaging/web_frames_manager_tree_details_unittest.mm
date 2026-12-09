@@ -65,11 +65,10 @@ TEST_F(WebFramesManagerTreeDetailsTest, RegisterChildFrameChildFirst) {
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
 
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId);
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
 
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
 
   WebFrameTreeDetails* main_tree = GetTreeDetails(main_ptr);
@@ -94,12 +93,11 @@ TEST_F(WebFramesManagerTreeDetailsTest, RegisterChildFrameParentFirst) {
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
 
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
 
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId);
 
   WebFrameTreeDetails* main_tree = GetTreeDetails(main_ptr);
   WebFrameTreeDetails* child_tree = GetTreeDetails(child_ptr);
@@ -124,9 +122,8 @@ TEST_F(WebFramesManagerTreeDetailsTest,
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
 
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId);
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId);
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
 
@@ -170,10 +167,9 @@ TEST_F(WebFramesManagerTreeDetailsTest,
 
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId);
 
   manager().AddFrame(CreateFrame(kChildFakeFrameId, /*is_main_frame=*/false));
 
@@ -188,10 +184,9 @@ TEST_F(WebFramesManagerTreeDetailsTest, RemoveFrameCleansPendingTokens) {
 
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
-  tree_details->RegisterParentForParentChildToken("token_parent",
+  tree_details->ParentDidReceiveChildRegistration("token_parent",
                                                   kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_child",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_child", kChildFakeFrameId);
 
   manager().RemoveFrameWithId(kMainFakeFrameId);
   manager().RemoveFrameWithId(kChildFakeFrameId);
@@ -203,9 +198,9 @@ TEST_F(WebFramesManagerTreeDetailsTest, RemoveFrameCleansPendingTokens) {
   manager().AddFrame(std::move(main_frame));
   manager().AddFrame(std::move(child_frame));
 
-  tree_details->RegisterChildForParentChildToken("token_parent",
-                                                 kChildFakeFrameId);
-  tree_details->RegisterParentForParentChildToken("token_child",
+  tree_details->ChildFrameWasCreatedWithToken("token_parent",
+                                              kChildFakeFrameId);
+  tree_details->ParentDidReceiveChildRegistration("token_child",
                                                   kMainFakeFrameId);
 
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
@@ -218,10 +213,9 @@ TEST_F(WebFramesManagerTreeDetailsTest, RemoveAllWebFramesClearsPendingTokens) {
 
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
-  tree_details->RegisterParentForParentChildToken("token_parent",
+  tree_details->ParentDidReceiveChildRegistration("token_parent",
                                                   kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_child",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_child", kChildFakeFrameId);
 
   manager().RemoveAllWebFrames();
 
@@ -232,9 +226,9 @@ TEST_F(WebFramesManagerTreeDetailsTest, RemoveAllWebFramesClearsPendingTokens) {
   manager().AddFrame(std::move(main_frame));
   manager().AddFrame(std::move(child_frame));
 
-  tree_details->RegisterChildForParentChildToken("token_parent",
-                                                 kChildFakeFrameId);
-  tree_details->RegisterParentForParentChildToken("token_child",
+  tree_details->ChildFrameWasCreatedWithToken("token_parent",
+                                              kChildFakeFrameId);
+  tree_details->ParentDidReceiveChildRegistration("token_child",
                                                   kMainFakeFrameId);
 
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
@@ -256,24 +250,21 @@ TEST_F(WebFramesManagerTreeDetailsTest, DuplicateRegistrationIgnoredAfterLink) {
 
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId);
 
   // Re-registering parent token must not store a new pending parent entry.
-  tree_details->RegisterParentForParentChildToken("token_123",
+  tree_details->ParentDidReceiveChildRegistration("token_123",
                                                   kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_123",
-                                                 kChildFakeFrameId2);
+  tree_details->ChildFrameWasCreatedWithToken("token_123", kChildFakeFrameId2);
   EXPECT_EQ(nullptr, GetTreeDetails(child2_ptr)->GetParent());
 
   // Re-registering child token while already linked must not store a pending
   // child entry that could link after the original parent is removed.
-  tree_details->RegisterChildForParentChildToken("token_456",
-                                                 kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_456", kChildFakeFrameId);
   manager().RemoveFrameWithId(kMainFakeFrameId);
-  tree_details->RegisterParentForParentChildToken("token_456",
+  tree_details->ParentDidReceiveChildRegistration("token_456",
                                                   kChildFakeFrameId2);
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());
 }
@@ -290,9 +281,9 @@ TEST_F(WebFramesManagerTreeDetailsTest, MainFrameCannotBeLinkedAsChild) {
 
   WebFramesManagerTreeDetails* tree_details = manager().GetFrameTreeDetails();
   ASSERT_TRUE(tree_details);
-  tree_details->RegisterParentForParentChildToken("bad_token",
+  tree_details->ParentDidReceiveChildRegistration("bad_token",
                                                   kChildFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("bad_token", kMainFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("bad_token", kMainFakeFrameId);
 
   EXPECT_EQ(nullptr, GetTreeDetails(main_ptr)->GetParent());
   EXPECT_TRUE(GetTreeDetails(child_ptr)->GetChildren().empty());
@@ -314,10 +305,10 @@ TEST_F(WebFramesManagerTreeDetailsTest, ReparentingIgnored) {
   ASSERT_TRUE(tree_details);
 
   // Queue two different parent tokens for `child_frame` before it is added.
-  tree_details->RegisterChildForParentChildToken("token_a", kChildFakeFrameId2);
-  tree_details->RegisterParentForParentChildToken("token_a", kMainFakeFrameId);
-  tree_details->RegisterChildForParentChildToken("token_b", kChildFakeFrameId2);
-  tree_details->RegisterParentForParentChildToken("token_b", kChildFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_a", kChildFakeFrameId2);
+  tree_details->ParentDidReceiveChildRegistration("token_a", kMainFakeFrameId);
+  tree_details->ChildFrameWasCreatedWithToken("token_b", kChildFakeFrameId2);
+  tree_details->ParentDidReceiveChildRegistration("token_b", kChildFakeFrameId);
 
   manager().AddFrame(std::move(child_frame));
 
