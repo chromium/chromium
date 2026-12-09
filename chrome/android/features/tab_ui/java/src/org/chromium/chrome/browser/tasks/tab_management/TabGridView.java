@@ -95,6 +95,10 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     protected void onFinishInflate() {
         super.onFinishInflate();
         mActionButton = findViewById(R.id.action_button);
+        // Cards start in UNSET, which has no action button. Use INVISIBLE rather than GONE so the
+        // alert indicator, which is constrained to the action button, stays inside the card.
+        mActionButton.setVisibility(View.INVISIBLE);
+        mActionButton.setFocusable(false);
         View cardWrapper = findViewById(R.id.card_wrapper);
         assert cardWrapper != null;
         mTabCardHighlightHandler = new TabCardHighlightHandler(cardWrapper);
@@ -197,8 +201,6 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     }
 
     void setTabActionButtonDrawable(@TabActionButtonType int type) {
-        assert mTabActionState != TabActionState.UNSET;
-
         if (mTabActionState != TabActionState.CLOSABLE) return;
 
         mTabActionButtonType = type;
@@ -228,10 +230,19 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
         mTabActionState = tabActionState;
         int accessibilityMode = IMPORTANT_FOR_ACCESSIBILITY_YES;
         if (mTabActionState == TabActionState.CLOSABLE) {
+            mActionButton.setVisibility(View.VISIBLE);
             setTabActionButtonDrawable();
         } else if (mTabActionState == TabActionState.SELECTABLE) {
+            mActionButton.setVisibility(View.VISIBLE);
             accessibilityMode = IMPORTANT_FOR_ACCESSIBILITY_NO;
             setTabActionButtonSelectionDrawable();
+        } else {
+            // INVISIBLE rather than GONE; see onFinishInflate().
+            mActionButton.setVisibility(View.INVISIBLE);
+            mActionButton.setImageDrawable(null);
+            mActionButton.setBackground(null);
+            mActionButton.setFocusable(false);
+            accessibilityMode = IMPORTANT_FOR_ACCESSIBILITY_NO;
         }
 
         mActionButton.setImportantForAccessibility(accessibilityMode);
