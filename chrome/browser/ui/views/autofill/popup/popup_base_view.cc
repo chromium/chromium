@@ -170,7 +170,7 @@ class PopupBaseView::Widget : public views::Widget {
 
   // views::Widget:
   const ui::ThemeProvider* GetThemeProvider() const override {
-    if (!popup_base_view() || popup_base_view()->GetBrowser()) {
+    if (!popup_base_view() || !popup_base_view()->GetBrowser()) {
       return nullptr;
     }
 
