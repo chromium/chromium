@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -147,10 +148,10 @@ NameNameMap BuildAfterMap(const NameVector& strings) {
   NameNameMap after_map;
   CHECK_NE(strings[0], kStartSentinel);
   after_map[strings[0]] = kStartSentinel;
-  for (size_t i = 1; i < strings.size(); ++i) {
-    CHECK_NE(strings[i], kStartSentinel);
-    CHECK(!after_map.contains(strings[i]));
-    after_map[strings[i]] = strings[i - 1];
+  for (auto [prev, curr] : std::views::pairwise(strings)) {
+    CHECK_NE(curr, kStartSentinel);
+    CHECK(!after_map.contains(curr));
+    after_map[curr] = prev;
   }
 
   // Postconditions:

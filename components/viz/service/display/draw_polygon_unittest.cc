@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -58,9 +59,9 @@ bool IsConvexForTesting(const DrawPolygon& p) {
       p.points_[p.points_.size() - 1] - p.points_[p.points_.size() - 2];
   gfx::Vector3dF next = p.points_[0] - p.points_[p.points_.size() - 1];
   int ccw = sign(gfx::DotProduct(CrossProduct(prev, next), p.normal_));
-  for (size_t i = 1; i < p.points_.size(); i++) {
+  for (auto [prev_pt, cur_pt] : std::views::pairwise(p.points_)) {
     prev = next;
-    next = p.points_[i] - p.points_[i - 1];
+    next = cur_pt - prev_pt;
     int next_sign = sign(gfx::DotProduct(CrossProduct(prev, next), p.normal_));
     if (ccw == 0) {
       ccw = next_sign;

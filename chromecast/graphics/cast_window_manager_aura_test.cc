@@ -4,6 +4,7 @@
 
 #include "chromecast/graphics/cast_window_manager_aura.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "chromecast/graphics/cast_window_tree_host_aura.h"
@@ -105,9 +106,8 @@ TEST_F(CastWindowManagerAuraTest, WindowInput) {
 }
 
 void VerifyWindowOrder(aura::Window* root_window) {
-  for (size_t i = 0; i < root_window->children().size() - 1; ++i)
-    EXPECT_LE(root_window->children()[i]->GetId(),
-              root_window->children()[i + 1]->GetId());
+  EXPECT_TRUE(std::ranges::is_sorted(root_window->children(), {},
+                                     &aura::Window::GetId));
 }
 
 TEST_F(CastWindowManagerAuraTest, CheckProperWindowOrdering) {

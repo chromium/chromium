@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.h"
 
 #include <optional>
+#include <ranges>
 
 #include "base/metrics/histogram_functions.h"
 #include "base/types/pass_key.h"
@@ -183,11 +184,9 @@ gfx::Rect DraggingTabsSession::GetDraggedViewTabStripBounds(
 }
 
 bool DraggingTabsSession::AreTabsConsecutive() const {
-  for (size_t i = 1; i < drag_data_.tab_drag_data_.size(); ++i) {
-    const std::optional<int> previous_source_index =
-        drag_data_.tab_drag_data_[i - 1].source_model_index;
-    const std::optional<int> source_index =
-        drag_data_.tab_drag_data_[i].source_model_index;
+  for (auto [prev, curr] : std::views::pairwise(drag_data_.tab_drag_data_)) {
+    const std::optional<int> previous_source_index = prev.source_model_index;
+    const std::optional<int> source_index = curr.source_model_index;
     if (previous_source_index.has_value() && source_index.has_value() &&
         previous_source_index.value() + 1 != source_index.value()) {
       return false;

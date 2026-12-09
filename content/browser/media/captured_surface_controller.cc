@@ -5,6 +5,7 @@
 #include "content/browser/media/captured_surface_controller.h"
 
 #include <cmath>
+#include <ranges>
 
 #include "base/task/bind_post_task.h"
 #include "content/browser/media/captured_surface_control_permission_manager.h"
@@ -211,10 +212,7 @@ base::expected<double, CapturedSurfaceControlResult> GetNewZoomLevel(
   const double factor = ZoomLevelToZoomFactor(HostZoomMap::GetZoomLevel(wc));
 
   CHECK_GE(kPresetBrowserZoomFactors.size(), 2u);
-  for (size_t i = 1; i < kPresetBrowserZoomFactors.size(); ++i) {
-    const double prev = kPresetBrowserZoomFactors[i - 1];
-    const double next = kPresetBrowserZoomFactors[i];
-
+  for (auto [prev, next] : std::views::pairwise(kPresetBrowserZoomFactors)) {
     if (is_increase) {
       if (IsFactorWithinHalfOpenInterval(factor, prev, next)) {
         return ZoomFactorToZoomLevel(next);

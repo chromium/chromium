@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
 
 #include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
@@ -428,10 +429,10 @@ TEST_F(VideoFrameStructTraitsTest, SharedImageVideoFrameMismatchedSize) {
       message.payload_num_bytes() / sizeof(uint32_t)));
 
   bool patched_size = false;
-  for (size_t i = 0; i + 1 < body.size(); ++i) {
-    if (body[i] == static_cast<uint32_t>(kSize.width()) &&
-        body[i + 1] == static_cast<uint32_t>(kSize.height())) {
-      body[i] = 200;  // Change width to 200
+  for (auto [curr, next] : std::views::pairwise(body)) {
+    if (curr == static_cast<uint32_t>(kSize.width()) &&
+        next == static_cast<uint32_t>(kSize.height())) {
+      curr = 200;  // Change width to 200
       patched_size = true;
       break;
     }

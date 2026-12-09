@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/power/auto_screen_brightness/monotone_cubic_spline.h"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
@@ -21,11 +23,9 @@ constexpr double kTol = 1e-10;
 
 bool IsIncreasing(const std::vector<double>& data, bool is_strict) {
   CHECK_GT(data.size(), 1u, base::NotFatalUntil::M160);
-  for (size_t i = 1; i < data.size(); ++i) {
-    if (data[i] < data[i - 1] || (data[i] <= data[i - 1] && is_strict))
-      return false;
-  }
-  return true;
+  return is_strict ? std::ranges::adjacent_find(data, std::greater_equal()) ==
+                         data.end()
+                   : std::ranges::is_sorted(data);
 }
 
 bool IsDataValid(const std::vector<double>& xs, const std::vector<double>& ys) {

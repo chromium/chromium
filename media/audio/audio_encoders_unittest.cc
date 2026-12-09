@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -994,10 +995,9 @@ TEST_P(AudioOpusEncoderTest, DtxTimestamps) {
 
     // Verify timestamps are strictly increasing and we saw a gap > 1 frame.
     bool has_gap = false;
-    for (size_t i = 1; i < timestamps.size(); ++i) {
-      EXPECT_GT(timestamps[i], timestamps[i - 1]);
-      has_gap |= (timestamps[i] - timestamps[i - 1] >
-                  frame_duration + base::Microseconds(1));
+    for (auto [prev, curr] : std::views::pairwise(timestamps)) {
+      EXPECT_GT(curr, prev);
+      has_gap |= (curr - prev > frame_duration + base::Microseconds(1));
     }
     EXPECT_TRUE(has_gap);
 

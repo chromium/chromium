@@ -8,6 +8,7 @@
 #include <stdlib.h>
 
 #include <array>
+#include <ranges>
 
 #import "base/apple/foundation_util.h"
 #include "base/compiler_specific.h"
@@ -353,9 +354,7 @@ bool AreWindowServerEffectsDisabled() {
   }};
 
   CGFloat scale = 1;
-  for (size_t i = frames.size() - 1; i > 0; --i) {
-    const KeyFrame& from = frames[i - 1];
-    const KeyFrame& to = frames[i];
+  for (auto [to, from] : std::views::pairwise(std::views::reverse(frames))) {
     if (value >= from.value) {
       CGFloat delta = to.value - from.value;
       CGFloat frame_progress = (value - from.value) / delta;

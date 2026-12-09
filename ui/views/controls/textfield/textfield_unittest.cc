@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -3525,16 +3526,16 @@ TEST_F(TextfieldTest, HitInsideTextAreaTest) {
       std::to_array<size_t>({0, 1, 1, 2, 4, 3, 3, 2});
 
   int index = 0;
-  for (size_t i = 0; i < cursor_bounds.size() - 1; ++i) {
-    int half_width = (cursor_bounds[i + 1].x() - cursor_bounds[i].x()) / 2;
-    MouseClick(cursor_bounds[i], half_width / 2);
+  for (auto [curr, next] : std::views::pairwise(cursor_bounds)) {
+    int half_width = (next.x() - curr.x()) / 2;
+    MouseClick(curr, half_width / 2);
     EXPECT_EQ(cursor_pos_expected[index++], textfield_->GetCursorPosition());
 
     // To avoid trigger double click. Not using sleep() since it takes longer
     // for the test to run if using sleep().
     NonClientMouseClick();
 
-    MouseClick(cursor_bounds[i + 1], -(half_width / 2));
+    MouseClick(next, -(half_width / 2));
     EXPECT_EQ(cursor_pos_expected[index++], textfield_->GetCursorPosition());
 
     NonClientMouseClick();

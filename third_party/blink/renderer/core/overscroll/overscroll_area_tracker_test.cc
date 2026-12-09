@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/overscroll/overscroll_area_tracker.h"
 
+#include <ranges>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -803,9 +804,7 @@ TEST_F(OverscrollAreaTrackerPageTest, OverscrollPropertyTrees) {
        bar->GetLayoutObject()->FirstFragment().PaintProperties()->Scroll(),
        foo->GetLayoutObject()->FirstFragment().PaintProperties()->Scroll(),
        GetDocument().View()->GetPage()->GetVisualViewport().GetScrollNode()});
-  for (wtf_size_t i = 1; i < scroll_chain.size(); ++i) {
-    const ScrollPaintPropertyNode* child = scroll_chain[i - 1];
-    const ScrollPaintPropertyNode* parent = scroll_chain[i];
+  for (auto [child, parent] : std::views::pairwise(scroll_chain)) {
     EXPECT_EQ(child->Parent(), parent);
   }
 
@@ -829,11 +828,7 @@ TEST_F(OverscrollAreaTrackerPageTest, OverscrollPropertyTrees) {
           foo_props->PaintOffsetTranslation(),
           container_props->PaintOffsetTranslation(),
       });
-  for (wtf_size_t i = 1; i < overlay_transform_chain.size(); ++i) {
-    const TransformPaintPropertyNodeOrAlias* child =
-        overlay_transform_chain[i - 1];
-    const TransformPaintPropertyNodeOrAlias* parent =
-        overlay_transform_chain[i];
+  for (auto [child, parent] : std::views::pairwise(overlay_transform_chain)) {
     EXPECT_EQ(child->UnaliasedParent(), parent);
   }
 
@@ -1280,9 +1275,7 @@ TEST_F(OverscrollAreaTrackerPageTest, OverscrollOverlayPropertyTrees) {
        bar->GetLayoutObject()->FirstFragment().PaintProperties()->Scroll(),
        foo->GetLayoutObject()->FirstFragment().PaintProperties()->Scroll(),
        GetDocument().View()->GetPage()->GetVisualViewport().GetScrollNode()});
-  for (wtf_size_t i = 1; i < scroll_chain.size(); ++i) {
-    const ScrollPaintPropertyNode* child = scroll_chain[i - 1];
-    const ScrollPaintPropertyNode* parent = scroll_chain[i];
+  for (auto [child, parent] : std::views::pairwise(scroll_chain)) {
     EXPECT_EQ(child->Parent(), parent);
   }
 }

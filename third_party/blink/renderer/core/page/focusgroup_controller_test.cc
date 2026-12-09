@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/page/focusgroup_controller.h"
 
 #include <memory>
+#include <ranges>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
@@ -141,9 +142,7 @@ void ExpectLinearDirectionalOrder(Element* owner,
       << "FocusgroupItemWithin(kLast) mismatch";
 
   // Forward traversal assertions.
-  for (wtf_size_t i = 0; i < ordered.size() - 1; ++i) {
-    Element* current = ordered[i].Get();
-    Element* expected_next = ordered[i + 1].Get();
+  for (auto [current, expected_next] : std::views::pairwise(ordered)) {
     ASSERT_TRUE(current);
     ASSERT_TRUE(expected_next);
     Element* actual_next =

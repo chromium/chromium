@@ -5,6 +5,7 @@
 #include "media/filters/video_renderer_algorithm.h"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 
 #include "media/base/media_log.h"
@@ -433,10 +434,7 @@ void VideoRendererAlgorithm::EnqueueFrame(scoped_refptr<VideoFrame> frame) {
   UpdateEffectiveFramesQueued();
 #ifndef NDEBUG
   // Verify sorted order in debug mode.
-  for (size_t i = 0; i < frame_queue_.size() - 1; ++i) {
-    DCHECK(frame_queue_[i].frame->timestamp() <=
-           frame_queue_[i + 1].frame->timestamp());
-  }
+  DCHECK(std::ranges::is_sorted(frame_queue_, std::less()));
 #endif
 }
 

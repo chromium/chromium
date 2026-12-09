@@ -8,6 +8,7 @@
 
 #include <array>
 #include <numeric>
+#include <ranges>
 
 #include "base/location.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -109,11 +110,11 @@ void TestSnappedFrameSizes(CaptureResolutionChooser* chooser,
   }
 
   // Test the "find nearest size" logic.
-  for (size_t i = 1; i < std::size(kSizes) - 1; ++i) {
-    const gfx::Size size(kSizes[i][0], kSizes[i][1]);
+  for (auto [prev, curr, next] : std::views::adjacent<3>(kSizes)) {
+    const gfx::Size size(curr[0], curr[1]);
     const int a_somewhat_smaller_area =
-        gfx::Size((kSizes[i - 1][0] + 3 * kSizes[i][0]) / 4,
-                  (kSizes[i - 1][1] + 3 * kSizes[i][1]) / 4).GetArea();
+        gfx::Size((prev[0] + 3 * curr[0]) / 4, (prev[1] + 3 * curr[1]) / 4)
+            .GetArea();
     EXPECT_EQ(size, chooser->FindNearestFrameSize(a_somewhat_smaller_area));
 
     const int a_smidge_smaller_area = size.GetArea() - 1;
@@ -123,8 +124,8 @@ void TestSnappedFrameSizes(CaptureResolutionChooser* chooser,
     EXPECT_EQ(size, chooser->FindNearestFrameSize(a_smidge_larger_area));
 
     const int a_somewhat_larger_area =
-        gfx::Size((kSizes[i + 1][0] + 3 * kSizes[i][0]) / 4,
-                  (kSizes[i + 1][1] + 3 * kSizes[i][1]) / 4).GetArea();
+        gfx::Size((next[0] + 3 * curr[0]) / 4, (next[1] + 3 * curr[1]) / 4)
+            .GetArea();
     EXPECT_EQ(size, chooser->FindNearestFrameSize(a_somewhat_larger_area));
   }
 }

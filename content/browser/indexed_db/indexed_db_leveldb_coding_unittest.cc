@@ -11,6 +11,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -399,10 +400,7 @@ TEST(IndexedDBLevelDBCodingTest, CompareEncodedStringsWithLength) {
       std::u16string(test_string_f),
   };
 
-  for (size_t i = 0; i < test_cases.size() - 1; ++i) {
-    std::u16string a = test_cases[i];
-    std::u16string b = test_cases[i + 1];
-
+  for (auto [a, b] : std::views::pairwise(test_cases)) {
     EXPECT_LT(a.compare(b), 0);
     EXPECT_GT(b.compare(a), 0);
     EXPECT_EQ(a.compare(a), 0);
@@ -781,10 +779,7 @@ TEST(IndexedDBLevelDBCodingTest, ExtractAndCompareIDBKeys) {
           CreateArrayIDBKey(CreateArrayIDBKey(CreateArrayIDBKey()))),
   });
 
-  for (size_t i = 0; i < keys.size() - 1; ++i) {
-    const IndexedDBKey& key_a = keys[i];
-    const IndexedDBKey& key_b = keys[i + 1];
-
+  for (auto [key_a, key_b] : std::views::pairwise(keys)) {
     EXPECT_TRUE(key_a.IsLessThan(key_b));
 
     std::string encoded_a;

@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -115,8 +116,8 @@ TEST(RTreeTest, Overlap) {
 }
 
 static void VerifySorted(const std::vector<size_t>& results) {
-  for (size_t i = 1; i < results.size(); ++i) {
-    ASSERT_LT(results[i - 1], results[i]);
+  for (auto [prev, curr] : std::views::pairwise(results)) {
+    ASSERT_LT(prev, curr);
   }
 }
 

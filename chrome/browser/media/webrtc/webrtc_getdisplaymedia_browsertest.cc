@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -2673,8 +2674,8 @@ IN_PROC_BROWSER_TEST_F(CapturedSurfaceControlTest,
   EXPECT_TRUE(result.has_value());
   const std::vector<int>& values = result.value();
   ASSERT_GE(values.size(), 2u);
-  for (size_t i = 0; i < values.size() - 1; ++i) {
-    EXPECT_GT(values[i + 1], values[i]);
+  for (auto [curr, next] : std::views::pairwise(values)) {
+    EXPECT_GT(next, curr);
   }
 }
 

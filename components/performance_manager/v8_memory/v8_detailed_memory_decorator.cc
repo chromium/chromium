@@ -5,6 +5,7 @@
 #include "components/performance_manager/v8_memory/v8_detailed_memory_decorator.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -942,15 +943,13 @@ void V8DetailedMemoryRequestQueue::Validate() {
       [](const std::vector<raw_ptr<V8DetailedMemoryRequest, DanglingUntriaged>>&
              measurement_requests,
          bool is_bounded) {
-        for (size_t i = 1; i < measurement_requests.size(); ++i) {
-          DCHECK(measurement_requests[i - 1]);
-          DCHECK(measurement_requests[i]);
-          DCHECK_EQ(IsMeasurementBounded(measurement_requests[i - 1]->mode()),
-                    is_bounded);
-          DCHECK_EQ(IsMeasurementBounded(measurement_requests[i]->mode()),
-                    is_bounded);
-          DCHECK_LE(measurement_requests[i - 1]->min_time_between_requests(),
-                    measurement_requests[i]->min_time_between_requests());
+        for (auto [prev, curr] : std::views::pairwise(measurement_requests)) {
+          DCHECK(prev);
+          DCHECK(curr);
+          DCHECK_EQ(IsMeasurementBounded(prev->mode()), is_bounded);
+          DCHECK_EQ(IsMeasurementBounded(curr->mode()), is_bounded);
+          DCHECK_LE(prev->min_time_between_requests(),
+                    curr->min_time_between_requests());
         }
       };
   check_invariants(bounded_measurement_requests_, true);

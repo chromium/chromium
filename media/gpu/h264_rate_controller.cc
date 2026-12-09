@@ -8,6 +8,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <ranges>
 
 #include "base/logging.h"
 #include "base/time/time.h"
@@ -83,11 +84,10 @@ size_t GetRateBudget(float frame_rate, uint32_t avg_bitrate) {
 // Returns the FPS value related to the Max QP value. The function is
 // represented by line segments defined in the array `kFPS2QPTradeoffs`.
 float Fps2MaxQP(float fps) {
-  for (size_t i = 0; i < kFPS2QPTradeoffs.size() - 1; ++i) {
-    if (fps >= kFPS2QPTradeoffs[i].fps && fps < kFPS2QPTradeoffs[i + 1].fps) {
+  for (auto [curr, next] : std::views::pairwise(kFPS2QPTradeoffs)) {
+    if (fps >= curr.fps && fps < next.fps) {
       return h264_rate_control_util::ClampedLinearInterpolation(
-          fps, kFPS2QPTradeoffs[i].fps, kFPS2QPTradeoffs[i + 1].fps,
-          kFPS2QPTradeoffs[i].qp, kFPS2QPTradeoffs[i + 1].qp);
+          fps, curr.fps, next.fps, curr.qp, next.qp);
     }
   }
   NOTREACHED();
@@ -96,11 +96,10 @@ float Fps2MaxQP(float fps) {
 // Returns the FPS value related to the Max QP value. The returned value is
 // a constant value obtained from the `kFPS2QPTradeoffs` array.
 float MaxQP2Fps(int max_qp) {
-  for (size_t i = 0; i < kFPS2QPTradeoffs.size() - 1; ++i) {
-    if (max_qp <= kFPS2QPTradeoffs[i].qp &&
-        max_qp > kFPS2QPTradeoffs[i + 1].qp) {
+  for (auto [curr, next] : std::views::pairwise(kFPS2QPTradeoffs)) {
+    if (max_qp <= curr.qp && max_qp > next.qp) {
       // Do not use linear interpolation to be less aggressive on FPS changes.
-      return kFPS2QPTradeoffs[i + 1].fps;
+      return next.fps;
     }
   }
   NOTREACHED();

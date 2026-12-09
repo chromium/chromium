@@ -4,10 +4,9 @@
 
 #include "chrome/browser/sync/test/integration/quiesce_status_change_checker.h"
 
-#include <stddef.h>
-
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <string>
 
 #include "base/check.h"
@@ -244,9 +243,9 @@ bool QuiesceStatusChangeChecker::IsExitConditionSatisfied(std::ostream* os) {
     }
   }
 
-  for (size_t i = 1; i < active_services.size(); ++i) {
+  for (auto [prev, curr] : std::views::pairwise(active_services)) {
     // Return false if there is a progress marker mismatch.
-    if (!ProgressMarkersMatch(active_services[i - 1], active_services[i], os)) {
+    if (!ProgressMarkersMatch(prev, curr, os)) {
       *os << "Not quiesced: Progress marker mismatch.";
       return false;
     }

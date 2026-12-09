@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webaudio/audio_param_handler.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -311,9 +312,8 @@ TEST(AudioParamHandlerTest, SetTargetFollowedByRampAfterEventAtSameTime) {
   }
 
   base::AutoLock locker(handler.events_lock_);
-  for (wtf_size_t i = 1; i < handler.events_.size(); ++i) {
-    EXPECT_LE(handler.events_[i - 1]->Time(), handler.events_[i]->Time());
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(handler.events_, {},
+                                     [](const auto& e) { return e->Time(); }));
 }
 
 // Like SetTargetFollowedByRampAfterEventAtSameTime, but the time of the current
@@ -359,9 +359,8 @@ TEST(AudioParamHandlerTest, SetTargetFollowedByRampAtSameTime) {
   EXPECT_FLOAT_EQ(values[kRenderQuantumFrames - 1], 400);
 
   base::AutoLock locker(handler.events_lock_);
-  for (wtf_size_t i = 1; i < handler.events_.size(); ++i) {
-    EXPECT_LE(handler.events_[i - 1]->Time(), handler.events_[i]->Time());
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(handler.events_, {},
+                                     [](const auto& e) { return e->Time(); }));
 }
 
 TEST(AudioParamHandlerTest, SetValueCurveWithTinyDuration) {

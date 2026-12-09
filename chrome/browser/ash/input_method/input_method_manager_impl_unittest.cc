@@ -4,11 +4,10 @@
 
 #include "chrome/browser/ash/input_method/input_method_manager_impl.h"
 
-#include <stddef.h>
-
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -968,9 +967,9 @@ TEST_F(InputMethodManagerImplTest,
   std::unique_ptr<icu::Collator> collator(
       icu::Collator::createInstance(error_code));
 
-  for (size_t i = 1; i < result.size(); ++i) {
-    std::string prev_name = util->GetLocalizedDisplayName(result.at(i - 1));
-    std::string name = util->GetLocalizedDisplayName(result.at(i));
+  for (auto [prev, curr] : std::views::pairwise(result)) {
+    std::string prev_name = util->GetLocalizedDisplayName(prev);
+    std::string name = util->GetLocalizedDisplayName(curr);
     ASSERT_EQ(UCOL_LESS, base::i18n::CompareString16WithCollator(
                              *collator, base::UTF8ToUTF16(prev_name),
                              base::UTF8ToUTF16(name)));

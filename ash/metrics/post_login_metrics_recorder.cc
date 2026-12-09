@@ -4,6 +4,7 @@
 
 #include "ash/metrics/post_login_metrics_recorder.h"
 
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -419,9 +420,8 @@ void PostLoginMetricsRecorder::ReportTraceEvents() {
   // First marker has the name of tracing track.
   ReportLoginThroughputEvent(markers_[0].name(), markers_[0].time(),
                              markers_[0].time());
-  for (size_t i = 1; i < markers_.size(); ++i) {
-    ReportLoginThroughputEvent(markers_[i].name(), markers_[i - 1].time(),
-                               markers_[i].time());
+  for (auto [prev, curr] : std::views::pairwise(markers_)) {
+    ReportLoginThroughputEvent(curr.name(), prev.time(), curr.time());
   }
 
   markers_.clear();

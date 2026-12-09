@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/layout/inline/score_line_breaker.h"
 
+#include <algorithm>
+#include <functional>
 #include <ranges>
 
 #include "third_party/blink/renderer/core/layout/inline/inline_break_token.h"
@@ -487,9 +489,9 @@ void ScoreLineBreaker::ComputeBreakPoints(const LineBreakCandidates& candidates,
 
 #if EXPENSIVE_DCHECKS_ARE_ON()
   DCHECK_EQ(break_points.size(), scores.back().line_index);
-  for (wtf_size_t i = 1; i < break_points.size(); ++i) {
-    DCHECK_GT(break_points[i].offset, break_points[i - 1].offset);
-  }
+  DCHECK(std::ranges::adjacent_find(break_points, std::greater_equal(),
+                                    &LineBreakPoint::offset) ==
+         break_points.end());
 #endif  // EXPENSIVE_DCHECKS_ARE_ON()
 }
 

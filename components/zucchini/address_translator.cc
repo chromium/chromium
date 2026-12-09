@@ -5,6 +5,7 @@
 #include "components/zucchini/address_translator.h"
 
 #include <algorithm>
+#include <ranges>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -179,13 +180,9 @@ AddressTranslator::Status AddressTranslator::Initialize(
     return a.offset_begin < b.offset_begin;
   });
 
-  if (units.size() > 1) {
-    auto previous = units.begin();
-    for (auto current = previous + 1; current != units.end(); ++current) {
-      if (previous->offset_end() > current->offset_begin) {
-        return kErrorBadOverlap;
-      }
-      previous = current;
+  for (auto [previous, current] : std::views::pairwise(units)) {
+    if (previous.offset_end() > current.offset_begin) {
+      return kErrorBadOverlap;
     }
   }
 

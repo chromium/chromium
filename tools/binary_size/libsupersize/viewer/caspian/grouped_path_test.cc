@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <ranges>
 #include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"
@@ -16,8 +17,8 @@ namespace caspian {
 namespace {
 
 void CheckParentChain(std::vector<GroupedPath> paths, char sep) {
-  for (unsigned int i = 1; i < paths.size(); i++) {
-    EXPECT_EQ(paths[i], paths[i - 1].Parent(sep));
+  for (auto [prev, curr] : std::views::pairwise(paths)) {
+    EXPECT_EQ(curr, prev.Parent(sep));
   }
 }
 

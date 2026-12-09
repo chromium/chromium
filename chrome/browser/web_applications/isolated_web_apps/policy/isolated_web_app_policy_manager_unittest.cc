@@ -5,6 +5,7 @@
 #include "chrome/browser/web_applications/isolated_web_apps/policy/isolated_web_app_policy_manager.h"
 
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -1081,11 +1082,8 @@ TEST_F(IsolatedWebAppRetryTest, RetryTimeStepsCorrect) {
         IwaTestServerConfigurator::CreateForceInstallPolicyEntry(
             web_bundle_id));
 
-    for (size_t i = 0; i < desired_retry_time_steps_in_seconds.size() - 1;
-         ++i) {
-      const int& current_time_step = desired_retry_time_steps_in_seconds[i];
-      const int& next_time_step = desired_retry_time_steps_in_seconds[i + 1];
-
+    for (auto [current_time_step, next_time_step] :
+         std::views::pairwise(desired_retry_time_steps_in_seconds)) {
       // Another (failed) attempt to install the isolated web app
       task_environment().FastForwardBy(base::TimeDelta(base::Seconds(1)));
 

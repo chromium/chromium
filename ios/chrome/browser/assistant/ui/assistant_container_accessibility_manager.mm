@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/assistant/ui/assistant_container_accessibility_manager.h"
 
 #import <algorithm>
+#import <ranges>
 
 #import "base/check.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -55,9 +56,9 @@
 }
 
 - (void)assistantGrabberButtonDidDecrement:(AssistantGrabberButton*)button {
-  for (size_t i = 1; i < _detents.size(); ++i) {
-    if (_detents[i] == _currentDetent) {
-      [_delegate accessibilityManagerDidRequestDetentChange:_detents[i - 1]];
+  for (auto [prev, curr] : std::views::pairwise(_detents)) {
+    if (curr == _currentDetent) {
+      [_delegate accessibilityManagerDidRequestDetentChange:prev];
       return;
     }
   }

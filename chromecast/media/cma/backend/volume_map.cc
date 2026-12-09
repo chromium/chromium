@@ -4,6 +4,7 @@
 
 #include "chromecast/media/cma/backend/volume_map.h"
 
+#include <ranges>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -104,13 +105,13 @@ float VolumeMap::VolumeToDbFS(float volume) {
   if (volume <= volume_map_[0].level) {
     return volume_map_[0].db;
   }
-  for (size_t i = 1; i < volume_map_.size(); ++i) {
-    if (volume < volume_map_[i].level) {
-      const float x_range = volume_map_[i].level - volume_map_[i - 1].level;
-      const float y_range = volume_map_[i].db - volume_map_[i - 1].db;
-      const float x_pos = volume - volume_map_[i - 1].level;
+  for (auto [prev, curr] : std::views::pairwise(volume_map_)) {
+    if (volume < curr.level) {
+      const float x_range = curr.level - prev.level;
+      const float y_range = curr.db - prev.db;
+      const float x_pos = volume - prev.level;
 
-      return volume_map_[i - 1].db + x_pos * y_range / x_range;
+      return prev.db + x_pos * y_range / x_range;
     }
   }
   return volume_map_[volume_map_.size() - 1].db;
@@ -121,13 +122,13 @@ float VolumeMap::DbFSToVolume(float db) {
   if (db <= volume_map_[0].db) {
     return volume_map_[0].level;
   }
-  for (size_t i = 1; i < volume_map_.size(); ++i) {
-    if (db < volume_map_[i].db) {
-      const float x_range = volume_map_[i].db - volume_map_[i - 1].db;
-      const float y_range = volume_map_[i].level - volume_map_[i - 1].level;
-      const float x_pos = db - volume_map_[i - 1].db;
+  for (auto [prev, curr] : std::views::pairwise(volume_map_)) {
+    if (db < curr.db) {
+      const float x_range = curr.db - prev.db;
+      const float y_range = curr.level - prev.level;
+      const float x_pos = db - prev.db;
 
-      return volume_map_[i - 1].level + x_pos * y_range / x_range;
+      return prev.level + x_pos * y_range / x_range;
     }
   }
   return volume_map_[volume_map_.size() - 1].level;

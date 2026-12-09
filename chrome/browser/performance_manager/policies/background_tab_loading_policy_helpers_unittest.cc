@@ -6,6 +6,10 @@
 
 #include <math.h>
 
+#include <algorithm>
+#include <functional>
+#include <ranges>
+
 #include "base/rand_util.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -108,8 +112,8 @@ TEST_F(BackgroundTabLoadingPolicyHelpersTest, CalculateAgeScore) {
 
   // The scores should be in decreasing order (>= is necessary because some
   // last active times collapse to the same score).
-  for (size_t i = 1; i < tab_age_score.size(); ++i)
-    ASSERT_GE(tab_age_score[i - 1].second, tab_age_score[i].second);
+  ASSERT_TRUE(std::ranges::is_sorted(std::views::values(tab_age_score),
+                                     std::greater()));
 }
 
 }  // namespace policies

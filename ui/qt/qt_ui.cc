@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -123,9 +124,7 @@ int Qt5WeightToCssWeight(int weight) {
   });
 
   weight = std::clamp(weight, 0, 99);
-  for (size_t i = 0; i < kMapping.size() - 1; i++) {
-    const auto& lo = kMapping[i];
-    const auto& hi = kMapping[i + 1];
+  for (auto [lo, hi] : std::views::pairwise(kMapping)) {
     if (weight <= hi.qt_weight) {
       return (weight - lo.qt_weight) * (hi.css_weight - lo.css_weight) /
                  (hi.qt_weight - lo.qt_weight) +

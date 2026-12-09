@@ -4,6 +4,7 @@
 #include "content/public/test/keep_alive_url_loader_utils.h"
 
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <vector>
 
@@ -506,13 +507,12 @@ void KeepAliveRequestUkmMatcher::ExpectTimeSortedTimeDeltaUkm(
   }
   int64_t previous_metric =
       *ukm_recorder().GetEntryMetric(entry, time_sorted_metric_names[0]);
-  for (size_t i = 1; i < time_sorted_metric_names.size(); i++) {
-    auto current_metric =
-        *ukm_recorder().GetEntryMetric(entry, time_sorted_metric_names[i]);
+  for (auto [prev, curr] : std::views::pairwise(time_sorted_metric_names)) {
+    auto current_metric = *ukm_recorder().GetEntryMetric(entry, curr);
     EXPECT_GE(current_metric, previous_metric)
-        << "TimeDelta UKM metric [" << time_sorted_metric_names[i]
-        << "] is unexpectedly smaller than the TimeDelta UKM metric ["
-        << time_sorted_metric_names[i - 1] << "] from its previous stage.";
+        << "TimeDelta UKM metric [" << curr
+        << "] is unexpectedly smaller than the TimeDelta UKM metric [" << prev
+        << "] from its previous stage.";
     previous_metric = current_metric;
   }
 }

@@ -4,10 +4,9 @@
 
 #include "components/subresource_filter/tools/rule_parser/rule.h"
 
-#include <stddef.h>
-
 #include <array>
 #include <memory>
+#include <ranges>
 #include <string>
 
 #include "components/subresource_filter/tools/rule_parser/rule_options.h"
@@ -102,10 +101,10 @@ TEST(RuleTest, CanonicalizeDomainList) {
 
   for (auto& domains : test_cases) {
     CanonicalizeDomainList(domains);
-    for (size_t i = 1; i < domains.size(); ++i) {
-      EXPECT_GE(domains[i - 1].size(), domains[i].size());
-      if (domains[i - 1].size() == domains[i].size()) {
-        EXPECT_LE(domains[i - 1], domains[i]);
+    for (auto [prev, curr] : std::views::pairwise(domains)) {
+      EXPECT_GE(prev.size(), curr.size());
+      if (prev.size() == curr.size()) {
+        EXPECT_LE(prev, curr);
       }
     }
   }

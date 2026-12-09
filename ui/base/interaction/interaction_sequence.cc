@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -1846,11 +1847,11 @@ extern std::ostream& operator<<(std::ostream& os,
   }
   os << "\nNested steps (outermost to innermost):";
   size_t frame_idx = 0;
-  for (auto it = stack.rbegin(); it != stack.rend() - 1; ++it) {
-    os << "\n  #" << frame_idx++ << ": " << *it;
-    auto next_it = it + 1;
-    if (!next_it->description.empty()) {
-      os << ": " << next_it->description;
+  for (auto [frame, next_frame] :
+       std::views::pairwise(std::views::reverse(stack))) {
+    os << "\n  #" << frame_idx++ << ": " << frame;
+    if (!next_frame.description.empty()) {
+      os << ": " << next_frame.description;
     }
   }
   return os;

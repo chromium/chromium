@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -186,10 +187,7 @@ bool IsPinDifficultEnough(const std::string& pin) {
   bool is_same = true;
   bool is_increasing = true;
   bool is_decreasing = true;
-  for (size_t i = 1; i < pin.length(); ++i) {
-    const char previous = pin[i - 1];
-    const char current = pin[i];
-
+  for (auto [previous, current] : std::views::pairwise(pin)) {
     is_same = is_same && (current == previous);
     is_increasing = is_increasing && (current == previous + 1);
     is_decreasing = is_decreasing && (current == previous - 1);

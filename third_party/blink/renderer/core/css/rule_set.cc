@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/css/rule_set.h"
 
 #include <memory>
+#include <ranges>
 #include <type_traits>
 #include <vector>
 
@@ -2030,9 +2031,9 @@ const CascadeLayer* RuleSet::GetLayerForTest(const RuleData& rule) const {
       layer_intervals_[0].start_position > rule.GetPosition()) {
     return implicit_outer_layer_.Get();
   }
-  for (unsigned i = 1; i < layer_intervals_.size(); ++i) {
-    if (layer_intervals_[i].start_position > rule.GetPosition()) {
-      return layer_intervals_[i - 1].value.Get();
+  for (auto [prev, curr] : std::views::pairwise(layer_intervals_)) {
+    if (curr.start_position > rule.GetPosition()) {
+      return prev.value.Get();
     }
   }
   return layer_intervals_.back().value.Get();

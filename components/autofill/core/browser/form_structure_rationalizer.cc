@@ -11,6 +11,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -886,20 +887,16 @@ void FormStructureRationalizer::RationalizeDateFormatStrings(
 
 void FormStructureRationalizer::RationalizeStreetAddressAndAddressLine(
     LogManager* log_manager) {
-  if (fields_.size() < 2) {
-    return;
-  }
-  for (auto field = fields_.begin() + 1; field != fields_.end(); ++field) {
-    if ((*field)->ComputedType().GetAddressType() != ADDRESS_HOME_LINE2) {
+  for (auto [previous_field, field] : std::views::pairwise(fields_)) {
+    if (field->ComputedType().GetAddressType() != ADDRESS_HOME_LINE2) {
       continue;
     }
     // Rationalize a preceding street address belonging to the same section
     // unless it's a server override.
-    AutofillField& previous_field = **(field - 1);
-    if (previous_field.ComputedType().GetAddressType() !=
+    if (previous_field->ComputedType().GetAddressType() !=
             ADDRESS_HOME_STREET_ADDRESS ||
-        previous_field.section() != (*field)->section() ||
-        previous_field.PredictionSource() ==
+        previous_field->section() != field->section() ||
+        previous_field->PredictionSource() ==
             AutofillPredictionSource::kServerOverride) {
       continue;
     }
@@ -907,31 +904,26 @@ void FormStructureRationalizer::RationalizeStreetAddressAndAddressLine(
         << LoggingScope::kRationalization << LogMessage::kRationalization
         << "Street Address Rationalization: Converting sequence of (street "
            "address, address line 2) to (address line 1, address line 2)";
-    previous_field.SetTypeTo(AutofillType(ADDRESS_HOME_LINE1),
-                             AutofillPredictionSource::kRationalization);
+    previous_field->SetTypeTo(AutofillType(ADDRESS_HOME_LINE1),
+                              AutofillPredictionSource::kRationalization);
   }
 }
 
 void FormStructureRationalizer::RationalizeBetweenStreetFields(
     LogManager* log_manager) {
-  if (fields_.size() < 2) {
-    return;
-  }
-  for (auto field = fields_.begin(); field != fields_.end() - 1; ++field) {
+  for (auto [field, next_field] : std::views::pairwise(fields_)) {
     const bool first_is_between_streets =
-        (*field)->ComputedType().GetAddressType() ==
-        ADDRESS_HOME_BETWEEN_STREETS;
+        field->ComputedType().GetAddressType() == ADDRESS_HOME_BETWEEN_STREETS;
     if (!first_is_between_streets) {
       continue;
     }
 
     // Rationalize a preceding street address belonging to the same section
     // unless it's a server override.
-    AutofillField& next_field = **(field + 1);
     const bool second_is_between_streets_1_or_2 =
-        next_field.ComputedType().GetAddressType() ==
+        next_field->ComputedType().GetAddressType() ==
             ADDRESS_HOME_BETWEEN_STREETS_1 ||
-        next_field.ComputedType().GetAddressType() ==
+        next_field->ComputedType().GetAddressType() ==
             ADDRESS_HOME_BETWEEN_STREETS_2;
     if (!second_is_between_streets_1_or_2) {
       continue;
@@ -943,10 +935,10 @@ void FormStructureRationalizer::RationalizeBetweenStreetFields(
                            "home_between_street_1) or (home_between_street, "
                            "home_between_street_2) to (home_between_street_1, "
                            "home_between_street_2)";
-    (**field).SetTypeTo(AutofillType(ADDRESS_HOME_BETWEEN_STREETS_1),
-                        AutofillPredictionSource::kRationalization);
-    next_field.SetTypeTo(AutofillType(ADDRESS_HOME_BETWEEN_STREETS_2),
-                         AutofillPredictionSource::kRationalization);
+    field->SetTypeTo(AutofillType(ADDRESS_HOME_BETWEEN_STREETS_1),
+                     AutofillPredictionSource::kRationalization);
+    next_field->SetTypeTo(AutofillType(ADDRESS_HOME_BETWEEN_STREETS_2),
+                          AutofillPredictionSource::kRationalization);
     break;
   }
 }

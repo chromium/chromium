@@ -5,6 +5,7 @@
 #include "ui/message_center/views/relative_time_formatter.h"
 
 #include <array>
+#include <ranges>
 
 #include "base/numerics/safe_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -57,9 +58,10 @@ const RelativeTimeFormat& GetRelativeTimeFormat(base::TimeDelta delta) {
   constexpr size_t kTimeFormatsCount = std::size(kTimeFormats);
   static_assert(kTimeFormatsCount > 0, "kTimeFormats must not be empty");
 
-  for (size_t i = 0; i < kTimeFormatsCount - 1; ++i) {
-    if (delta < kTimeFormats[i + 1].range)
-      return kTimeFormats[i];
+  for (auto [curr, next] : std::views::pairwise(kTimeFormats)) {
+    if (delta < next.range) {
+      return curr;
+    }
   }
   return kTimeFormats[kTimeFormatsCount - 1];
 }

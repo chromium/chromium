@@ -4,6 +4,7 @@
 
 
 #include <array>
+#include <ranges>
 
 #include "base/memory/raw_ref.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -1065,13 +1066,13 @@ TEST_F(ContentCaptureSimTest, UserActivatedDelay) {
   // Settles the initial task.
   RunContentCaptureTaskUntil(ContentCaptureTask::TaskState::kStop);
 
-  for (size_t i = 1; i < expected_delays_size; ++i) {
-    EXPECT_EQ(expected_delays[i], GetNextTaskDelay());
+  for (auto [prev, curr] : std::views::pairwise(expected_delays)) {
+    EXPECT_EQ(curr, GetNextTaskDelay());
     // Add a node to schedule the task.
     AddOneNodeToMainFrame();
     auto scheduled_interval = GetTaskNextFireInterval();
-    EXPECT_GE(expected_delays[i], scheduled_interval);
-    EXPECT_LT(expected_delays[i - 1], scheduled_interval);
+    EXPECT_GE(curr, scheduled_interval);
+    EXPECT_LT(prev, scheduled_interval);
     RunContentCaptureTaskUntil(ContentCaptureTask::TaskState::kStop);
   }
 

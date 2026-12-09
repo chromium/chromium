@@ -8,7 +8,6 @@
 #include <random>
 
 #include "base/check.h"
-
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
@@ -77,10 +76,8 @@ TEST(MonotoneCubicSpline, Monotonicity) {
   }
   std::sort(test_points.begin(), test_points.end());
 
-  for (size_t i = 1; i < test_points.size(); ++i) {
-    EXPECT_LE(spline->Interpolate(test_points[i - 1]),
-              spline->Interpolate(test_points[i]));
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(
+      test_points, {}, [&](double x) { return spline->Interpolate(x); }));
 }
 
 TEST(MonotoneCubicSpline, FromStringCorrectFormat) {

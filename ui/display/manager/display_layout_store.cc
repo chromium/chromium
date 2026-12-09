@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -111,10 +112,10 @@ DisplayLayout* DisplayLayoutStore::CreateDefaultDisplayLayout(
   // The first display is the primary by default.
   layout->primary_id = list[0];
   layout->placement_list.clear();
-  for (size_t i = 0; i < list.size() - 1; i++) {
+  for (auto [curr, next] : std::views::pairwise(list)) {
     DisplayPlacement placement(default_display_placement_);
-    placement.display_id = list[i + 1];
-    placement.parent_display_id = list[i];
+    placement.display_id = next;
+    placement.parent_display_id = curr;
     layout->placement_list.push_back(placement);
   }
   layouts_[list] = std::move(layout);

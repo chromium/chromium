@@ -84,8 +84,8 @@ void ShapeResultBloberizer::SetText(
     DVLOG(4) << "   SetText text: "
              << StringView(text, from, to - from).ToString();
     cluster_ends_.resize(to - from);
-    for (size_t i = 0; i < cluster_starts.size() - 1; ++i) {
-      cluster_ends_[cluster_starts[i] - from] = cluster_starts[i + 1];
+    for (auto [curr, next] : std::views::pairwise(cluster_starts)) {
+      cluster_ends_[curr - from] = next;
     }
   } else {
     cluster_ends_.Shrink(0);

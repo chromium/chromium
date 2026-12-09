@@ -4,6 +4,8 @@
 
 #include "components/page_content_annotations/core/simple_page_content_verbalization.h"
 
+#include <ranges>
+
 #include "base/strings/strcat.h"
 #include "base/strings/string_tokenizer.h"
 #include "components/passage_embeddings/core/passage_embeddings_features.h"
@@ -69,8 +71,8 @@ size_t CountWords(std::string_view s) {
     return 0;
   }
   size_t word_count = (s[0] == ' ') ? 0 : 1;
-  for (size_t i = 1; i < s.length(); i++) {
-    if (s[i] != ' ' && s[i - 1] == ' ') {
+  for (auto [prev, curr] : std::views::pairwise(s)) {
+    if (curr != ' ' && prev == ' ') {
       word_count++;
     }
   }

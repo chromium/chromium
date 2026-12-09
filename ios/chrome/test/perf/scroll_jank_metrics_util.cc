@@ -5,6 +5,7 @@
 #include "ios/chrome/test/perf/scroll_jank_metrics_util.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 namespace ios_perf {
@@ -74,9 +75,8 @@ std::vector<SwipeScrollJankMetrics> ComputeScrollJankSwipeMetrics(
     intervals_ms.reserve(swipe.size() - 1);
     double total_duration_ms = 0.0;
     double excess_hitch_ms = 0.0;
-    for (size_t i = 1; i < swipe.size(); ++i) {
-      const double dt_ms =
-          (swipe[i].display_ts_ns - swipe[i - 1].display_ts_ns) / 1e6;
+    for (auto [prev, curr] : std::views::pairwise(swipe)) {
+      const double dt_ms = (curr.display_ts_ns - prev.display_ts_ns) / 1e6;
       intervals_ms.push_back(dt_ms);
       total_duration_ms += dt_ms;
       if (dt_ms > kMultiVsyncHitchThresholdMs) {

@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -139,9 +140,8 @@ TEST_F(FakeAudioWorkerTest, TimeBetweenCallbacks) {
   }
 
   std::vector<int64_t> time_between_callbacks;
-  for (size_t i = 0; i < callbacks_.size() - 1; i++) {
-    time_between_callbacks.push_back(
-        (callbacks_.at(i + 1) - callbacks_.at(i)).InMilliseconds());
+  for (auto [curr, next] : std::views::pairwise(callbacks_)) {
+    time_between_callbacks.push_back((next - curr).InMilliseconds());
   }
 
   EXPECT_THAT(time_between_callbacks,

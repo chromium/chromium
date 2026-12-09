@@ -5,6 +5,7 @@
 #include "chrome/browser/metrics/perf/perf_events_collector.h"
 
 #include <algorithm>
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -609,18 +610,20 @@ PerfCollector::EventType PerfCollector::CommandEventType(
     return EventType::kOther;
 
   bool isRecord = false;
-  for (size_t i = 0; i + 1 < args.size(); ++i) {
-    if (!isRecord && args[i] == "record") {
+  for (auto [arg, next_arg] : std::views::pairwise(args)) {
+    if (!isRecord && arg == "record") {
       isRecord = true;
       continue;
     }
-    if (isRecord && args[i] == "-e") {
+    if (isRecord && arg == "-e") {
       // Cycles event can be either the raw 'cycles' event, or the event name
       // can be annotated with some qualifier suffix. Check for all cases.
-      if (args[i + 1] == "cycles" || args[i + 1].rfind("cycles:", 0) == 0)
+      if (next_arg == "cycles" || next_arg.rfind("cycles:", 0) == 0) {
         return EventType::kCycles;
-      if (args[i + 1].rfind("cs_etm/autofdo", 0) == 0)
+      }
+      if (next_arg.rfind("cs_etm/autofdo", 0) == 0) {
         return EventType::kETM;
+      }
     }
   }
   return EventType::kOther;

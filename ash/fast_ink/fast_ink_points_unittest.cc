@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include "ash/fast_ink/fast_ink_points.h"
+
+#include <ranges>
+
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/test/event_generator.h"
@@ -62,10 +65,9 @@ class FastInkPointsTest : public testing::Test {
   void Diff(std::vector<gfx::Vector2dF>& dst,
             const std::vector<gfx::Vector2dF>& src) {
     dst.clear();
-    if (src.size() < 2)
-      return;
-    for (size_t i = 1; i < src.size(); ++i)
-      dst.push_back(src[i] - src[i - 1]);
+    for (auto [prev, curr] : std::views::pairwise(src)) {
+      dst.push_back(curr - prev);
+    }
   }
 
   void ComputeDeltas(std::vector<gfx::Vector2dF>& velocity,

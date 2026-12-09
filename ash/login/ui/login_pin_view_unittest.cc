@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <vector>
 
@@ -152,13 +153,13 @@ TEST_F(LoginPinViewTest, AlphanumericKeyboardButtonSpacingAndSize) {
   // Validate each x or y coordinate has the correct distance between it and the
   // next one. This is correct because we have already validated button size.
   EXPECT_EQ(3u, sorted_x.size());
-  for (size_t i = 0; i < sorted_x.size() - 1; ++i) {
-    EXPECT_EQ(sorted_x[i] + expected_button_size.width(), sorted_x[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(sorted_x)) {
+    EXPECT_EQ(curr + expected_button_size.width(), next);
   }
 
   EXPECT_EQ(4u, sorted_y.size());
-  for (size_t i = 0; i < sorted_y.size() - 1; ++i) {
-    EXPECT_EQ(sorted_y[i] + expected_button_size.height(), sorted_y[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(sorted_y)) {
+    EXPECT_EQ(curr + expected_button_size.height(), next);
   }
 }
 
@@ -212,13 +213,13 @@ TEST_F(LoginPinViewTest, NumericKeyboardButtonSpacingAndSize) {
   // Validate each x or y coordinate has the correct distance between it and the
   // next one. This is correct because we have already validated button size.
   EXPECT_EQ(3u, sorted_x.size());
-  for (size_t i = 0; i < sorted_x.size() - 1; ++i) {
-    EXPECT_EQ(sorted_x[i] + expected_button_size.width(), sorted_x[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(sorted_x)) {
+    EXPECT_EQ(curr + expected_button_size.width(), next);
   }
 
   EXPECT_EQ(4u, sorted_y.size());
-  for (size_t i = 0; i < sorted_y.size() - 1; ++i) {
-    EXPECT_EQ(sorted_y[i] + expected_button_size.height(), sorted_y[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(sorted_y)) {
+    EXPECT_EQ(curr + expected_button_size.height(), next);
   }
 }
 

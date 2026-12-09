@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <ranges>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
@@ -392,22 +393,21 @@ float NightLightControllerImpl::RemapAmbientColorTemperature(
   constexpr size_t kTableSize = kTable.size();
 
   // We clamp to a range defined by the minimum possible input value and the
-  // maximum. Given that the interval kTable[i].input_temperature,
-  // kTable[i+1].input_temperature exclude the upper bound, we clamp it to the
+  // maximum. Given that each interval [curr.input_temperature,
+  // next.input_temperature) excludes the upper bound, we clamp it to the
   // last input_temperature element of the table minus 1.
   const float temperature =
       std::clamp<float>(temperature_in_kelvin, kTable[0].input_temperature,
                         kTable[kTableSize - 1].input_temperature - 1);
-  for (size_t i = 0; i < kTableSize - 1; i++) {
-    if (temperature >= kTable[i].input_temperature &&
-        temperature < kTable[i + 1].input_temperature) {
-      // Lerp between the output_temperature values of i and i + 1;
+  for (auto [curr, next] : std::views::pairwise(kTable)) {
+    if (temperature >= curr.input_temperature &&
+        temperature < next.input_temperature) {
+      // Lerp between the output_temperature values of `curr` and `next`.
       const float t =
-          (static_cast<float>(temperature) - kTable[i].input_temperature) /
-          (kTable[i + 1].input_temperature - kTable[i].input_temperature);
-      return static_cast<float>(kTable[i].output_temperature) +
-             t * (kTable[i + 1].output_temperature -
-                  kTable[i].output_temperature);
+          (static_cast<float>(temperature) - curr.input_temperature) /
+          (next.input_temperature - curr.input_temperature);
+      return static_cast<float>(curr.output_temperature) +
+             t * (next.output_temperature - curr.output_temperature);
     }
   }
   NOTREACHED();

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/text/hyphenation.h"
 
+#include <ranges>
+
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -165,8 +167,8 @@ TEST_F(HyphenationTest, HyphenLocations) {
   Vector<wtf_size_t, 8> locations = hyphenation->HyphenLocations(word);
   EXPECT_GT(locations.size(), 0u);
 
-  for (wtf_size_t i = 1; i < locations.size(); i++) {
-    ASSERT_GT(locations[i - 1], locations[i])
+  for (auto [prev, curr] : std::views::pairwise(locations)) {
+    ASSERT_GT(prev, curr)
         << "hyphenLocations must return locations in the descending order";
   }
 

@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1822,11 +1823,8 @@ std::vector<bssl::Subtree> MtcLogBuilder::GetLandmarkSubtrees() const {
   // so we don't need to be recalculated.
   std::vector<bssl::Subtree> result;
 
-  LogIndex prev_tree_size = landmarks_.front();
-  for (LogIndex tree_size : base::span(landmarks_).subspan(1u)) {
+  for (auto [prev_tree_size, tree_size] : std::views::pairwise(landmarks_)) {
     base::Extend(result, SubtreesForLandmarkRange(prev_tree_size, tree_size));
-
-    prev_tree_size = tree_size;
   }
 
   return result;

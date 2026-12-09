@@ -9,6 +9,7 @@
 #include <cmath>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <vector>
 
 #include "base/check.h"
@@ -357,9 +358,8 @@ class MyersDiffer {
   void WriteResult(const Path& path) {
     ResultWriter writer(output_);
 
-    for (wtf_size_t i = 1; i < path.points.size(); ++i) {
-      Point p1 = path.points[i - 1];
-      Point p2 = path.points[i];
+    for (auto [curr, p2] : std::views::pairwise(path.points)) {
+      Point p1 = curr;
 
       p1 = WalkDiagonal(writer, p1, p2);
       const int cmp = (p2.x - p1.x) - (p2.y - p1.y);

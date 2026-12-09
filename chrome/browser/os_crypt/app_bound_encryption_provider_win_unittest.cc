@@ -4,6 +4,7 @@
 
 #include "chrome/browser/os_crypt/app_bound_encryption_provider_win.h"
 
+#include <ranges>
 #include <string>
 
 #include "base/strings/strcat.h"
@@ -106,8 +107,8 @@ HRESULT PermanentlyFailingDecrypt(const std::string& ciphertext,
 // is 2.97e-15
 bool HasRepeatedCharacters(std::string_view data, size_t run_length = 10) {
   size_t count = 1;
-  for (size_t i = 1; i < data.size(); ++i) {
-    if (data[i] == data[i - 1]) {
+  for (auto [prev, curr] : std::views::pairwise(data)) {
+    if (curr == prev) {
       if (++count >= run_length) {
         return true;
       }

@@ -246,9 +246,8 @@ size_t WaitableEvent::WaitManyImpl(base::span<WaitableEvent*> raw_waitables)
   // The set of waitables must be distinct. Since we have just sorted by
   // address, we can check this cheaply by comparing pairs of consecutive
   // elements.
-  for (size_t i = 0; i < waitables.size() - 1; ++i) {
-    DCHECK(waitables[i].first != waitables[i + 1].first);
-  }
+  DCHECK(std::ranges::adjacent_find(waitables, {}, &WaiterAndIndex::first) ==
+         waitables.end());
 
   SyncWaiter sw;
 

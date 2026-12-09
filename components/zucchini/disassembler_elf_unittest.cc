@@ -11,6 +11,7 @@
 #include <array>
 #include <memory>
 #include <random>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -37,9 +38,8 @@ TEST(DisassemblerElfTest, IsTargetOffsetInElfSectionList) {
   auto test = [&](const std::vector<FakeElfShdr>& sorted_list, offset_t lo,
                   offset_t hi) -> std::string {
     // Ensure |sorted_list| is indeed sorted, without overlaps.
-    for (size_t i = 1; i < sorted_list.size(); ++i) {
-      if (sorted_list[i].sh_offset <
-          sorted_list[i - 1].sh_offset + sorted_list[i - 1].sh_size) {
+    for (auto [prev, curr] : std::views::pairwise(sorted_list)) {
+      if (curr.sh_offset < prev.sh_offset + prev.sh_size) {
         return "(Bad input)";
       }
     }

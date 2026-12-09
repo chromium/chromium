@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <ranges>
 #include <tuple>
 #include <utility>
 
@@ -511,8 +512,8 @@ TEST_F(AssociatedInterfaceTest, FIFO) {
   EXPECT_EQ(static_cast<size_t>(kMaxValue / 2), receivers[1].values().size());
 
   for (size_t i = 0; i < 2; ++i) {
-    for (size_t j = 1; j < receivers[i].values().size(); ++j) {
-      EXPECT_LT(receivers[i].values()[j - 1], receivers[i].values()[j]);
+    for (auto [prev, curr] : std::views::pairwise(receivers[i].values())) {
+      EXPECT_LT(prev, curr);
     }
   }
 }

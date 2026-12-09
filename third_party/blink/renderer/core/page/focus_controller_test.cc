@@ -6,6 +6,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <ranges>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
@@ -650,13 +651,13 @@ TEST_F(FocusControllerTest, FullCarouselFocusOrderPreScrollMarkerGroupMode) {
                                     after_last_child,
                                     post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 
   before_second_scroll_marker->Focus();
@@ -779,13 +780,13 @@ TEST_F(FocusControllerTest,
                                     after_last_child,
                                     post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 
   before_block_start_button->Focus();
@@ -851,13 +852,13 @@ TEST_F(FocusControllerTest,
       after_scroller,     after_first_child,          after_last_child,
       post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 }
 
@@ -908,13 +909,13 @@ TEST_F(
                                    after_scroller,     after_first_child,
                                    after_last_child,   post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 }
 
@@ -945,13 +946,13 @@ TEST_F(FocusControllerTest,
   std::array<Element*, 4> order = {pre_input, before_scroller, after_scroller,
                                    post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 }
 
@@ -1057,13 +1058,13 @@ TEST_F(FocusControllerTest,
                                     after_last_child,
                                     post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 }
 
@@ -1176,13 +1177,13 @@ TEST_F(FocusControllerTest, FullCarouselFocusOrderInLinksMode) {
                                     after_third_child,
                                     post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 
   GetFocusController().SetActive(true);
@@ -1298,13 +1299,13 @@ TEST_F(FocusControllerTest, FullCarouselFocusOrderInTabsMode) {
                                     after_scroller,
                                     post_input};
 
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i + 1], FindFocusableElementAfter(
-                                *order[i], mojom::blink::FocusType::kForward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(next, FindFocusableElementAfter(
+                        *curr, mojom::blink::FocusType::kForward));
   }
-  for (std::size_t i = 0u; i < order.size() - 1; ++i) {
-    EXPECT_EQ(order[i], FindFocusableElementAfter(
-                            *order[i + 1], mojom::blink::FocusType::kBackward));
+  for (auto [curr, next] : std::views::pairwise(order)) {
+    EXPECT_EQ(curr, FindFocusableElementAfter(
+                        *next, mojom::blink::FocusType::kBackward));
   }
 
   GetFocusController().SetActive(true);

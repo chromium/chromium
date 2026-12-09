@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -726,8 +727,8 @@ void ThreatDetails::OnRedirectionCollectionReady() {
 
 void ThreatDetails::AddRedirectUrlList(const std::vector<GURL>& urls) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  for (size_t i = 0; i < urls.size() - 1; ++i) {
-    AddUrl(urls[i], urls[i + 1], std::string(), nullptr);
+  for (auto [curr, next] : std::views::pairwise(urls)) {
+    AddUrl(curr, next, std::string(), nullptr);
   }
 }
 

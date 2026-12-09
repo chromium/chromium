@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/mediastream/capture_controller.h"
 
+#include <ranges>
 #include <tuple>
 
 #include "base/run_loop.h"
@@ -261,8 +262,8 @@ TEST_F(CaptureControllerGetSupportedZoomLevelsTest,
   EXPECT_FALSE(exception_state.HadException());
 
   // The result is monotonically increasing.
-  for (wtf_size_t i = 1; i < supported_levels.size(); ++i) {
-    EXPECT_LT(supported_levels[i - 1], supported_levels[i]);
+  for (auto [prev, curr] : std::views::pairwise(supported_levels)) {
+    EXPECT_LT(prev, curr);
   }
 
   // The value `100` appears in the result. (It is the default zoom level.)

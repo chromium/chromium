@@ -4,6 +4,8 @@
 
 #include "chromeos/ash/experiences/arc/compat_mode/touch_mode_mouse_rewriter.h"
 
+#include <ranges>
+
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ash/experiences/arc/compat_mode/metrics.h"
@@ -432,8 +434,8 @@ TEST_F(TouchModeMouseRewriterTest, VerticalWheelScrollCorrectInterval) {
 
   std::vector<base::TimeTicks> timestamps = view->get_scroll_timestamps();
   EXPECT_TRUE(!timestamps.empty());
-  for (size_t i = 1; i < timestamps.size(); i++) {
-    base::TimeDelta interval = timestamps[i] - timestamps[i - 1];
+  for (auto [prev, curr] : std::views::pairwise(timestamps)) {
+    base::TimeDelta interval = curr - prev;
     EXPECT_EQ(base::Milliseconds(20), interval);
   }
 

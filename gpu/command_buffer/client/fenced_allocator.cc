@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <ranges>
 
 #include "base/numerics/clamped_math.h"
 #include "gpu/command_buffer/client/cmd_buffer_helper.h"
@@ -157,9 +158,7 @@ uint32_t FencedAllocator::GetFreeSize() {
 // - the successive offsets match the block sizes, and they are in order.
 bool FencedAllocator::CheckConsistency() {
   if (blocks_.size() < 1) return false;
-  for (uint32_t i = 0; i < blocks_.size() - 1; ++i) {
-    Block &current = blocks_[i];
-    Block &next = blocks_[i + 1];
+  for (auto [current, next] : std::views::pairwise(blocks_)) {
     // This test is NOT included in the next one, because offset is unsigned.
     if (next.offset <= current.offset)
       return false;

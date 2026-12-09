@@ -8,6 +8,7 @@
 
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -346,8 +347,8 @@ class WritersTest : public TestWithTaskEnvironment {
       }
 
       // Verify all transactions should read the same length buffer.
-      for (size_t i = 1; i < rvs.size(); i++) {
-        ASSERT_EQ(rvs[i - 1], rvs[i]);
+      for (auto [prev, curr] : std::views::pairwise(rvs)) {
+        ASSERT_EQ(prev, curr);
       }
 
       if (rv > 0) {

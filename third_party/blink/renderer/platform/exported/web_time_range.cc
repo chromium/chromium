@@ -32,6 +32,7 @@
 
 #include <cmath>
 #include <limits>
+#include <ranges>
 
 #include "base/check_op.h"
 
@@ -103,8 +104,9 @@ void WebTimeRanges::Invert() {
     if (start != neg_inf)
       inverted.Add(neg_inf, start);
 
-    for (size_t index = 0; index + 1 < size(); ++index)
-      inverted.Add(data_[index].end, data_[index + 1].start);
+    for (auto [curr, next] : std::views::pairwise(data_)) {
+      inverted.Add(curr.end, next.start);
+    }
 
     double end = back().end;
     if (end != pos_inf)

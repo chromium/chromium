@@ -7,6 +7,7 @@
 #include <d3d11_1.h>
 #include <dxgi.h>
 
+#include <ranges>
 #include <utility>
 
 #include "base/check_is_test.h"
@@ -823,16 +824,16 @@ base::expected<void, CommitError> DCLayerTree::VisualTree::BuildTree(
 
   base::flat_set<std::optional<gfx::OverlayLayerId::SharedQuadStateLayerId>>
       layers_with_multiple_overlays;
-  for (size_t i = 1; i < overlays.size(); i++) {
+  for (auto [prev, curr] : std::views::pairwise(overlays)) {
     const decltype(layers_with_multiple_overlays)::key_type sqs_layer_id =
-        overlays[i].layer_id.shared_quad_state_layer_id();
+        curr.layer_id.shared_quad_state_layer_id();
     if (sqs_layer_id == decltype(layers_with_multiple_overlays)::key_type()) {
       // A default layer ID implies no explicit layer, which should be treated
       // as different from every other layer ID, including itself.
       continue;
     }
 
-    if (overlays[i].layer_id == overlays[i - 1].layer_id) {
+    if (curr.layer_id == prev.layer_id) {
       // There were at least two contiguous quads in the same layer.
       layers_with_multiple_overlays.emplace(sqs_layer_id);
     }

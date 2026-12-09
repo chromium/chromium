@@ -5,6 +5,7 @@
 #include "components/visited_url_ranking/internal/url_grouping/group_suggestions_manager.h"
 
 #include <algorithm>
+#include <ranges>
 
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -146,9 +147,9 @@ void RecordTabIndexMetrics(
   std::sort(tab_indexes.begin(), tab_indexes.end());
   int max_gap = 0;
   int gap_sum = 0;
-  for (size_t i = 1; i < tab_indexes.size(); ++i) {
-    gap_sum += (tab_indexes[i] - tab_indexes[i - 1]);
-    max_gap = std::max(max_gap, tab_indexes[i] - tab_indexes[i - 1]);
+  for (auto [prev, curr] : std::views::pairwise(tab_indexes)) {
+    gap_sum += (curr - prev);
+    max_gap = std::max(max_gap, curr - prev);
   }
   int average_gap =
       tab_indexes.size() > 1 ? gap_sum / (tab_indexes.size() - 1) : 0;

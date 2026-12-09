@@ -5,6 +5,7 @@
 #include "chromeos/ash/components/policy/local_auth_factors/local_auth_factors_complexity.h"
 
 #include <algorithm>
+#include <ranges>
 #include <string_view>
 
 #include "base/containers/fixed_flat_map.h"
@@ -139,12 +140,9 @@ bool IsOrderedSequence(std::string_view pin) {
   bool is_increasing = true;
   bool is_decreasing = true;
 
-  for (size_t i = 1; i < pin.length(); i++) {
-    const char prev = pin[i - 1];
-    const char cur = pin[i];
-
-    is_increasing = is_increasing && (cur == prev + 1);
-    is_decreasing = is_decreasing && (cur == prev - 1);
+  for (auto [prev, curr] : std::views::pairwise(pin)) {
+    is_increasing = is_increasing && (curr == prev + 1);
+    is_decreasing = is_decreasing && (curr == prev - 1);
   }
 
   return is_increasing || is_decreasing;

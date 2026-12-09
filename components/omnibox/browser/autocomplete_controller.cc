@@ -15,6 +15,7 @@
 #include <numeric>
 #include <optional>
 #include <queue>
+#include <ranges>
 #include <set>
 #include <string>
 #include <tuple>
@@ -529,11 +530,7 @@ int AutocompleteController::ApplyPiecewiseScoringTransform(
     double ml_score,
     std::vector<std::pair<double, int>> break_points) {
   // Start and end points for the line segment whose domain contains `ml_score`.
-  std::pair<double, int> start;
-  std::pair<double, int> end;
-  for (size_t i = 0; i < break_points.size() - 1; i++) {
-    start = break_points[i];
-    end = break_points[i + 1];
+  for (auto [start, end] : std::views::pairwise(break_points)) {
     if (ml_score <= end.first) {
       double m = (end.second - start.second) / (end.first - start.first);
       double b = end.second - m * end.first;

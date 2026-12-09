@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -2591,17 +2592,12 @@ void AutocompleteMatch::ValidateClassifications(
   DCHECK(!classifications.empty()) << " No classification;" << debug_string();
   DCHECK_EQ(0U, classifications[0].offset)
       << " Classification misses beginning;" << debug_string();
-  if (classifications.size() == 1)
-    return;
-
   // The classifications should always be sorted.
-  size_t last_offset = classifications[0].offset;
-  for (auto i(classifications.begin() + 1); i != classifications.end(); ++i) {
-    DCHECK_GT(i->offset, last_offset)
+  for (auto [prev, curr] : std::views::pairwise(classifications)) {
+    DCHECK_GT(curr.offset, prev.offset)
         << " Unsorted classification;" << debug_string();
-    DCHECK_LT(i->offset, text.length())
+    DCHECK_LT(curr.offset, text.length())
         << " Out of bounds classification;" << debug_string();
-    last_offset = i->offset;
   }
 #endif  // DCHECK_IS_ON()
 }

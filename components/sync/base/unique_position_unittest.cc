@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <ranges>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -685,8 +686,8 @@ TEST_F(CompressedPositionTest, DeserializeProtobufFromTheFuture) {
 // Make sure the comparison functions are working correctly.
 // This requires values in the test harness to be hard-coded in ascending order.
 TEST_F(CompressedPositionTest, OrderingTest) {
-  for (size_t i = 0; i < positions_.size() - 1; ++i) {
-    EXPECT_PRED_FORMAT2(LessThan, positions_[i], positions_[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(positions_)) {
+    EXPECT_PRED_FORMAT2(LessThan, curr, next);
   }
 }
 

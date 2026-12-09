@@ -13,6 +13,7 @@
 #include <iterator>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -10212,8 +10213,8 @@ auto GraphBuilderTflite::SerializeReverse(const mojom::Reverse& reverse)
   std::ranges::sort(signed_axes);
   std::vector<int32_t> contiguous_axes = {signed_axes[0]};
   std::optional<TensorIndex> previous_reverse_tensor_index;
-  for (size_t i = 1; i < signed_axes.size(); ++i) {
-    if (signed_axes[i] != signed_axes[i - 1] + 1) {
+  for (auto [prev, curr] : std::views::pairwise(signed_axes)) {
+    if (curr != prev + 1) {
       ASSIGN_OR_RETURN(
           const TensorIndex reverse_tensor_index,
           SerializeTemporaryTensorWithByteSizeCheck(
@@ -10228,7 +10229,7 @@ auto GraphBuilderTflite::SerializeReverse(const mojom::Reverse& reverse)
       previous_reverse_tensor_index = reverse_tensor_index;
       contiguous_axes.clear();
     }
-    contiguous_axes.push_back(signed_axes[i]);
+    contiguous_axes.push_back(curr);
   }
 
   return SerializeReverseOperation(

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/paint/highlight_overlay.h"
 
+#include <ranges>
+
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
@@ -406,22 +408,21 @@ HeapVector<HighlightLayer> HighlightOverlay::ComputeLayers(
       originating_style.HasAppliedTextDecorations()
           ? originating_style.TextDecorationsInEffect()
           : TextDecorationLine::kNone;
-  for (wtf_size_t i = 1; i < layers.size(); i++) {
-    layers[i].style =
-        layers[i].type == HighlightLayerType::kSearchTextActiveMatch
+  for (auto [prev, curr] : std::views::pairwise(layers)) {
+    curr.style =
+        curr.type == HighlightLayerType::kSearchTextActiveMatch
             ? originating_style.HighlightData().SearchTextCurrent()
             : HighlightStyleUtils::HighlightPseudoStyle(
-                  originating_style, layers[i].PseudoId(),
-                  layers[i].PseudoArgument());
-    layers[i].text_style = HighlightStyleUtils::HighlightPaintingStyle(
-        document, originating_style, layers[i].style, node,
-        layers[i].PseudoId(), layers[i - 1].text_style.style, paint_info,
-        layers[i].type == HighlightLayerType::kSearchTextActiveMatch
+                  originating_style, curr.PseudoId(), curr.PseudoArgument());
+    curr.text_style = HighlightStyleUtils::HighlightPaintingStyle(
+        document, originating_style, curr.style, node, curr.PseudoId(),
+        prev.text_style.style, paint_info,
+        curr.type == HighlightLayerType::kSearchTextActiveMatch
             ? SearchTextIsActiveMatch::kYes
             : SearchTextIsActiveMatch::kNo);
-    layers[i].decorations_in_effect =
-        layers[i].style && layers[i].style->HasAppliedTextDecorations()
-            ? layers[i].style->TextDecorationsInEffect()
+    curr.decorations_in_effect =
+        curr.style && curr.style->HasAppliedTextDecorations()
+            ? curr.style->TextDecorationsInEffect()
             : TextDecorationLine::kNone;
   }
   return layers;

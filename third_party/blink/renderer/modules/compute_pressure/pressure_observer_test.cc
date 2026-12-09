@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer.h"
 
 #include <memory>
+#include <ranges>
 
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
@@ -306,8 +307,8 @@ TEST(PressureObserverTest, RateObfuscationMitigation) {
     // update. The difference between each timestamp should be
     // kSamplingInterval, which is how much we fast-forwarded by in the loop
     // above.
-    for (wtf_size_t i = 0; i < (pressure_records.size() - 1U); ++i) {
-      EXPECT_EQ(pressure_records[i + 1]->time() - pressure_records[i]->time(),
+    for (auto [curr, next] : std::views::pairwise(pressure_records)) {
+      EXPECT_EQ(next->time() - curr->time(),
                 kSamplingInterval.InMilliseconds());
     }
   }

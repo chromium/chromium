@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <ranges>
 #include <string>
 #include <tuple>
 
@@ -111,9 +112,9 @@ void AssociateEvents(trace_analyzer::TraceAnalyzer* analyzer,
                      const std::vector<std::string>& event_names,
                      const std::string& match_string,
                      const Query& base_query) {
-  for (size_t i = 0; i < event_names.size() - 1; ++i) {
-    Query begin = Query::EventNameIs(event_names[i]);
-    Query end = Query::EventNameIs(event_names[i + 1]);
+  for (auto [curr, next] : std::views::pairwise(event_names)) {
+    Query begin = Query::EventNameIs(curr);
+    Query end = Query::EventNameIs(next);
     Query match(Query::EventArg(match_string) == Query::OtherArg(match_string));
     analyzer->AssociateEvents(begin, end, base_query && match);
   }

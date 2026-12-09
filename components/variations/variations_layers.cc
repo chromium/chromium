@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <type_traits>
 
@@ -244,8 +245,8 @@ bool VariationsLayers::AreSlotBoundsValid(const Layer& layer_proto) {
 
   // Check that *all* of the slot ranges in the *layer* are non-overlapping.
   std::sort(all_slot_ranges.begin(), all_slot_ranges.end());
-  for (size_t i = 1; i < all_slot_ranges.size(); ++i) {
-    if (all_slot_ranges[i - 1].second >= all_slot_ranges[i].first) {
+  for (auto [prev, curr] : std::views::pairwise(all_slot_ranges)) {
+    if (prev.second >= curr.first) {
       return false;
     }
   }

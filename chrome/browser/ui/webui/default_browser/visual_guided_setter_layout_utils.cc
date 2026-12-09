@@ -12,6 +12,7 @@
 #include <array>
 #include <limits>
 #include <optional>
+#include <ranges>
 
 #include "base/check.h"
 #include "base/i18n/rtl.h"
@@ -127,9 +128,7 @@ LayoutScaleEntry InterpolateLayoutEntry(float text_scale) {
     return kLayoutScaleTable[kTableSize - 1];
   }
 
-  for (size_t i = 0; i < kTableSize - 1; ++i) {
-    const auto& low = kLayoutScaleTable[i];
-    const auto& high = kLayoutScaleTable[i + 1];
+  for (auto [low, high] : std::views::pairwise(kLayoutScaleTable)) {
     if (text_scale >= low.text_scale && text_scale <= high.text_scale) {
       const float progress =
           (text_scale - low.text_scale) / (high.text_scale - low.text_scale);

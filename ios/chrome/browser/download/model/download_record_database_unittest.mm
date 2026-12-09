@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/download/model/download_record_database.h"
 
+#import <algorithm>
+#import <functional>
 #import <limits>
 
 #import "base/files/file_path.h"
@@ -259,9 +261,8 @@ TEST_F(DownloadRecordDatabaseTest, GetAllDownloadRecords) {
   EXPECT_EQ(static_cast<size_t>(kRecordCount), all_records.size());
 
   // Verifies ordering (should be newest first by created_time).
-  for (size_t i = 1; i < all_records.size(); ++i) {
-    EXPECT_GE(all_records[i - 1].created_time, all_records[i].created_time);
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(all_records, std::greater(),
+                                     &DownloadRecord::created_time));
 }
 
 #pragma mark - Boundary Tests
@@ -510,9 +511,8 @@ TEST_F(DownloadRecordDatabaseTest, GetDownloadRecordsPageFirstPage) {
   // Newest first: id_0059 down to id_0010.
   EXPECT_EQ("id_0059", page.front().download_id);
   EXPECT_EQ("id_0010", page.back().download_id);
-  for (size_t i = 1; i < page.size(); ++i) {
-    EXPECT_GE(page[i - 1].created_time, page[i].created_time);
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(page, std::greater(),
+                                     &DownloadRecord::created_time));
 }
 
 // Cursor-based continuation: concatenated pages equal GetAllDownloadRecords().
@@ -913,9 +913,8 @@ TEST_F(DownloadRecordDatabaseTest, GetDownloadRecordsPageUsesIndexedOrdering) {
   DownloadRecordQuery query;
   auto page = database()->GetDownloadRecordsPage(query);
   ASSERT_EQ(10u, page.size());
-  for (size_t i = 1; i < page.size(); ++i) {
-    EXPECT_GE(page[i - 1].created_time, page[i].created_time);
-  }
+  EXPECT_TRUE(std::ranges::is_sorted(page, std::greater(),
+                                     &DownloadRecord::created_time));
   EXPECT_EQ("ix_09", page.front().download_id);
   EXPECT_EQ("ix_00", page.back().download_id);
 }

@@ -7,6 +7,7 @@
 #include <limits>
 #include <list>
 #include <memory>
+#include <ranges>
 
 #include "base/functional/bind.h"
 #include "base/notreached.h"
@@ -611,12 +612,11 @@ TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
 
 TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
        IncreaseZoomLevelSucceedsBetweenCanonicalValues) {
-  for (int i = 0; i < blink::kPresetBrowserZoomFactors.size() - 1; ++i) {
+  for (auto [curr, next] :
+       std::views::pairwise(blink::kPresetBrowserZoomFactors)) {
     // Average the two factors and set the zoom level to that,
     // thereby getting a non-canonical zoom level.
-    const double mid_zoom_factor = (blink::kPresetBrowserZoomFactors[i] +
-                                    blink::kPresetBrowserZoomFactors[i + 1]) /
-                                   2;
+    const double mid_zoom_factor = (curr + next) / 2;
     SetZoomFactor(capturee_, mid_zoom_factor);
 
     base::RunLoop run_loop;
@@ -626,9 +626,8 @@ TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
                                     mock_widget_input_handler_.get()));
     run_loop.Run();
 
-    EXPECT_TRUE(
-        blink::ZoomValuesEqual(capturee_->GetZoomLevelPercentage(),
-                               100 * blink::kPresetBrowserZoomFactors[i + 1]));
+    EXPECT_TRUE(blink::ZoomValuesEqual(capturee_->GetZoomLevelPercentage(),
+                                       100 * next));
   }
 }
 
@@ -652,12 +651,11 @@ TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
 
 TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
        DecreaseZoomLevelSucceedsBetweenCanonicalValues) {
-  for (int i = 0; i < blink::kPresetBrowserZoomFactors.size() - 1; ++i) {
+  for (auto [curr, next] :
+       std::views::pairwise(blink::kPresetBrowserZoomFactors)) {
     // Average the two factors and set the zoom level to that,
     // thereby getting a non-canonical zoom level.
-    const double mid_zoom_factor = (blink::kPresetBrowserZoomFactors[i] +
-                                    blink::kPresetBrowserZoomFactors[i + 1]) /
-                                   2;
+    const double mid_zoom_factor = (curr + next) / 2;
     SetZoomFactor(capturee_, mid_zoom_factor);
 
     base::RunLoop run_loop;
@@ -667,9 +665,8 @@ TEST_F(CapturedSurfaceControllerUpdateZoomLevelTest,
                                     mock_widget_input_handler_.get()));
     run_loop.Run();
 
-    EXPECT_TRUE(
-        blink::ZoomValuesEqual(capturee_->GetZoomLevelPercentage(),
-                               100 * blink::kPresetBrowserZoomFactors[i]));
+    EXPECT_TRUE(blink::ZoomValuesEqual(capturee_->GetZoomLevelPercentage(),
+                                       100 * curr));
   }
 }
 

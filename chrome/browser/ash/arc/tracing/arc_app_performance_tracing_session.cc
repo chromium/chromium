@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/arc/tracing/arc_app_performance_tracing_session.h"
 
 #include <optional>
+#include <ranges>
 
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
@@ -229,9 +230,8 @@ void ArcAppPerformanceTracingSession::Analyze(base::TimeDelta tracing_period) {
   PerfTraceResult result;
   commit_deltas.reserve(num_frame_times - 1);
   double vsync_error_deviation_accumulator = 0;
-  for (auto fitr = frame_times_.begin() + 1; fitr != frame_times_.end();
-       fitr++) {
-    const auto frame_delta = *fitr - *(fitr - 1);
+  for (auto [prev, curr] : std::views::pairwise(frame_times_)) {
+    const auto frame_delta = curr - prev;
     commit_deltas.push_back(frame_delta);
     vsync_error_deviation_accumulator += CalcVSyncError(frame_delta);
   }
@@ -245,8 +245,8 @@ void ArcAppPerformanceTracingSession::Analyze(base::TimeDelta tracing_period) {
   if (num_presents > 1) {
     present_deltas.reserve(num_presents - 1);
     vsync_error_deviation_accumulator = 0;
-    for (auto fitr = presents.begin() + 1; fitr != presents.end(); fitr++) {
-      const auto frame_delta = base::Microseconds(*fitr - *(fitr - 1));
+    for (auto [prev, curr] : std::views::pairwise(presents)) {
+      const auto frame_delta = base::Microseconds(curr - prev);
       present_deltas.push_back(frame_delta);
       vsync_error_deviation_accumulator += CalcVSyncError(frame_delta);
     }

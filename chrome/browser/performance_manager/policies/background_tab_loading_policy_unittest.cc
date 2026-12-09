@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -876,12 +877,11 @@ TEST_F(BackgroundTabLoadingPolicyTest, ScoreAndScheduleTabLoad) {
   ::testing::Mock::VerifyAndClear(loader());
 
   // Other tabs start loading when the previous tab finishes loading.
-  for (size_t i = 1; i < expected_load_order.size(); ++i) {
-    PageNodeImpl::FromNode(expected_load_order[i - 1].page_node.get())
+  for (auto [prev, curr] : std::views::pairwise(expected_load_order)) {
+    PageNodeImpl::FromNode(prev.page_node.get())
         ->SetLoadingState(PageNode::LoadingState::kLoading);
-    EXPECT_CALL(*loader(),
-                LoadPageNode(expected_load_order[i].page_node.get()));
-    PageNodeImpl::FromNode(expected_load_order[i - 1].page_node.get())
+    EXPECT_CALL(*loader(), LoadPageNode(curr.page_node.get()));
+    PageNodeImpl::FromNode(prev.page_node.get())
         ->SetLoadingState(PageNode::LoadingState::kLoadedIdle);
     ::testing::Mock::VerifyAndClear(loader());
   }

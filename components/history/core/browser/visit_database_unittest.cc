@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 
+#include <algorithm>
+#include <functional>
 #include <set>
 #include <vector>
 
@@ -2626,9 +2628,8 @@ TEST_F(VisitDatabaseTest, FillVisitVectorEmplaceBack) {
   EXPECT_EQ(50u, visits.size());
 
   // Verify visits are in descending time order.
-  for (size_t i = 1; i < visits.size(); i++) {
-    EXPECT_GE(visits[i - 1].visit_time, visits[i].visit_time);
-  }
+  EXPECT_TRUE(
+      std::ranges::is_sorted(visits, std::greater(), &VisitRow::visit_time));
 }
 
 TEST_F(VisitDatabaseTest,

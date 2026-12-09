@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 
 #include "base/check_deref.h"
 #include "base/command_line.h"
@@ -701,8 +702,8 @@ IN_PROC_BROWSER_TEST_F(PolicyUpdateServiceTest, MAYBE_Backoff) {
   // Assert that the first reinstall action happened with a delay of 0, and
   // then kept growing each additional time.
   EXPECT_EQ(base::TimeDelta(), delay_tracker.calls()[0]);
-  for (size_t i = 1; i < delay_tracker.calls().size(); i++) {
-    EXPECT_LT(calls[i - 1], calls[i]);
+  for (auto [prev, curr] : std::views::pairwise(calls)) {
+    EXPECT_LT(prev, curr);
   }
 }
 

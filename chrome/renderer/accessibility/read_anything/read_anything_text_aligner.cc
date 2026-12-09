@@ -452,10 +452,9 @@ void ReadAnythingTextAligner::GapSubstringAlignment(
            major_anchors[0].ax_start);
 
   // Gaps between major anchors.
-  for (size_t i = 0; i < major_anchors.size() - 1; ++i) {
-    AlignGap(index, major_anchors[i].block_index + 1,
-             major_anchors[i + 1].block_index, major_anchors[i].ax_end,
-             major_anchors[i + 1].ax_start);
+  for (auto [curr, next] : std::views::pairwise(major_anchors)) {
+    AlignGap(index, curr.block_index + 1, next.block_index, curr.ax_end,
+             next.ax_start);
   }
 
   // Gap after the last major anchor.
