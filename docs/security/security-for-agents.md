@@ -362,6 +362,8 @@ the suggested fix or one detail of the report.
 
 ## Forbidden Command-Line Flags
 
+### Flags that turn off the sandbox
+
 Never use a flag that turns off the Chromium sandbox, for all processes or for
 only some of them, when you look for, reproduce, or report a bug. These flags
 are not allowed:
@@ -385,8 +387,23 @@ sandbox on before you report it.
 A vulnerability report that uses any of these flags is either closed
 automatically as "Won't Fix" or gets a much lower priority.
 
+### Flags that select SwiftShader
+
+Never use a flag that makes Chromium render with SwiftShader when you look for,
+reproduce, or report a bug. These flags are not allowed:
+
+* `--use-angle=swiftshader`
+* `--use-angle=swiftshader-webgl`
+* `--use-vulkan=swiftshader`
+* `--enable-unsafe-swiftshader`
+
+If you believe the bug is real, remove the flag and reproduce the bug without
+SwiftShader before you report it.
+
+### Checking your flags
+
 The [`vuln-report-check`](../../agents/skills/vuln-report-check/SKILL.md) skill
-fails a `repro.json` whose `flags` list contains any of these flags.
+fails a `repro.json` whose `flags` list contains any flag in this section.
 
 ## Reporting Bugs
 
