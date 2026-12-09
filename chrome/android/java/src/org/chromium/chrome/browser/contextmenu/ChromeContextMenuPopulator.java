@@ -234,7 +234,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             Action.OPEN_IMAGE,
             Action.OPEN_IMAGE_IN_NEW_TAB,
             Action.SEARCH_BY_IMAGE,
-            Action.LOAD_ORIGINAL_IMAGE,
             Action.SAVE_VIDEO,
             Action.SHARE_IMAGE,
             Action.OPEN_IN_OTHER_WINDOW,
@@ -255,7 +254,6 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             Action.DIRECT_SHARE_IMAGE,
             Action.SEARCH_WITH_GOOGLE_LENS,
             Action.COPY_IMAGE,
-            Action.SHOP_IMAGE_WITH_GOOGLE_LENS,
             Action.READ_LATER,
             Action.SHOP_WITH_GOOGLE_LENS_CHIP,
             Action.TRANSLATE_WITH_GOOGLE_LENS_CHIP,
@@ -298,7 +296,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             int OPEN_IMAGE = 7;
             int OPEN_IMAGE_IN_NEW_TAB = 8;
             int SEARCH_BY_IMAGE = 9;
-            int LOAD_ORIGINAL_IMAGE = 10;
+            // int LOAD_ORIGINAL_IMAGE = 10;  // Deprecated.
             int SAVE_VIDEO = 11;
             int SHARE_IMAGE = 12;
             int OPEN_IN_OTHER_WINDOW = 13;
@@ -319,7 +317,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             int SEARCH_WITH_GOOGLE_LENS = 28;
             int COPY_IMAGE = 29;
             // int SHOP_SIMILAR_PRODUCTS = 30;  Deprecated since 06/2021.
-            int SHOP_IMAGE_WITH_GOOGLE_LENS = 31;
+            // int SHOP_IMAGE_WITH_GOOGLE_LENS = 31;  // Deprecated.
             // int SEARCH_SIMILAR_PRODUCTS = 32;  // Deprecated since 06/2021.
             int READ_LATER = 33;
             int SHOP_WITH_GOOGLE_LENS_CHIP = 34;

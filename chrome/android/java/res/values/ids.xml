@@ -135,7 +135,6 @@ found in the LICENSE file.
     <item type="id" name="contextmenu_ask_google_about_image" />
     <item type="id" name="contextmenu_copy_image" />
     <item type="id" name="contextmenu_direct_share_image" />
-    <item type="id" name="contextmenu_load_original_image" />
     <item type="id" name="contextmenu_open_image" />
     <item type="id" name="contextmenu_open_image_in_ephemeral_tab" />
     <item type="id" name="contextmenu_open_image_in_new_tab" />
@@ -144,7 +143,6 @@ found in the LICENSE file.
     <item type="id" name="contextmenu_search_image_with_google_lens" />
     <item type="id" name="contextmenu_search_similar_products" />
     <item type="id" name="contextmenu_share_image" />
-    <item type="id" name="contextmenu_shop_image_with_google_lens" />
     <item type="id" name="contextmenu_shop_similar_products" />
     <!-- go/keep-sorted end -->
 

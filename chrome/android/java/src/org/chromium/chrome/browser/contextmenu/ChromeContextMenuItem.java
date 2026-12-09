@@ -49,7 +49,6 @@ class ChromeContextMenuItem {
         Item.SHARE_LINK,
         Item.DIRECT_SHARE_LINK,
         Item.READ_LATER,
-        Item.LOAD_ORIGINAL_IMAGE,
         Item.SAVE_IMAGE,
         Item.OPEN_IMAGE,
         Item.OPEN_IMAGE_IN_NEW_TAB,
@@ -57,7 +56,6 @@ class ChromeContextMenuItem {
         Item.COPY_IMAGE,
         Item.SEARCH_BY_IMAGE,
         Item.SEARCH_IMAGE_WITH_GOOGLE_LENS,
-        Item.SHOP_IMAGE_WITH_GOOGLE_LENS,
         Item.SHARE_IMAGE,
         Item.DIRECT_SHARE_IMAGE,
         Item.CALL,
@@ -115,54 +113,52 @@ class ChromeContextMenuItem {
         int DIRECT_SHARE_LINK = 15;
         int READ_LATER = 16;
         // Image Group
-        int LOAD_ORIGINAL_IMAGE = 17;
-        int SAVE_IMAGE = 18;
-        int OPEN_IMAGE = 19;
-        int OPEN_IMAGE_IN_NEW_TAB = 20;
-        int OPEN_IMAGE_IN_EPHEMERAL_TAB = 21;
-        int COPY_IMAGE = 22;
-        int SEARCH_BY_IMAGE = 23;
-        int SEARCH_IMAGE_WITH_GOOGLE_LENS = 24;
-        int SHOP_IMAGE_WITH_GOOGLE_LENS = 25;
-        int SHARE_IMAGE = 26;
-        int DIRECT_SHARE_IMAGE = 27;
+        int SAVE_IMAGE = 17;
+        int OPEN_IMAGE = 18;
+        int OPEN_IMAGE_IN_NEW_TAB = 19;
+        int OPEN_IMAGE_IN_EPHEMERAL_TAB = 20;
+        int COPY_IMAGE = 21;
+        int SEARCH_BY_IMAGE = 22;
+        int SEARCH_IMAGE_WITH_GOOGLE_LENS = 23;
+        int SHARE_IMAGE = 24;
+        int DIRECT_SHARE_IMAGE = 25;
         // Message Group
-        int CALL = 28;
-        int SEND_MESSAGE = 29;
-        int ADD_TO_CONTACTS = 30;
-        int COPY = 31;
+        int CALL = 26;
+        int SEND_MESSAGE = 27;
+        int ADD_TO_CONTACTS = 28;
+        int COPY = 29;
         // Video Group
-        int SAVE_VIDEO = 32;
-        int PICTURE_IN_PICTURE = 33;
+        int SAVE_VIDEO = 30;
+        int PICTURE_IN_PICTURE = 31;
         // Other
-        int OPEN_IN_CHROME = 34;
+        int OPEN_IN_CHROME = 32;
         // Shared Highlighting options
-        int SHARE_HIGHLIGHT = 35;
-        int REMOVE_HIGHLIGHT = 36;
-        int LEARN_MORE = 37;
+        int SHARE_HIGHLIGHT = 33;
+        int REMOVE_HIGHLIGHT = 34;
+        int LEARN_MORE = 35;
         // Page Group
-        int SAVE_PAGE = 38;
-        int SHARE_PAGE = 39;
-        int PRINT_PAGE = 40;
-        int SEARCH_TAB_WITH_GOOGLE_LENS = 41;
-        int BACK = 42;
-        int FORWARD = 43;
-        int RELOAD = 44;
+        int SAVE_PAGE = 36;
+        int SHARE_PAGE = 37;
+        int PRINT_PAGE = 38;
+        int SEARCH_TAB_WITH_GOOGLE_LENS = 39;
+        int BACK = 40;
+        int FORWARD = 41;
+        int RELOAD = 42;
         // Developer Group
-        int VIEW_PAGE_SOURCE = 45;
-        int INSPECT_ELEMENT = 46;
-        int COPY_VIDEO_FRAME = 47;
-        int DOWNLOAD_VIDEO_FRAME = 48;
-        int READING_MODE = 49;
-        int SEND_TAB_TO_SELF = 50;
-        int TRANSLATE = 51;
-        int CREATE_QR_CODE = 52;
-        int ASK_GEMINI = 53;
-        int ASK_GEMINI_IMAGE = 54;
-        int ASK_GOOGLE_ABOUT_PAGE = 55;
-        int ASK_GOOGLE_ABOUT_IMAGE = 56;
+        int VIEW_PAGE_SOURCE = 43;
+        int INSPECT_ELEMENT = 44;
+        int COPY_VIDEO_FRAME = 45;
+        int DOWNLOAD_VIDEO_FRAME = 46;
+        int READING_MODE = 47;
+        int SEND_TAB_TO_SELF = 48;
+        int TRANSLATE = 49;
+        int CREATE_QR_CODE = 50;
+        int ASK_GEMINI = 51;
+        int ASK_GEMINI_IMAGE = 52;
+        int ASK_GOOGLE_ABOUT_PAGE = 53;
+        int ASK_GOOGLE_ABOUT_IMAGE = 54;
         // ALWAYS UPDATE!
-        int NUM_ENTRIES = 57;
+        int NUM_ENTRIES = 55;
     }
 
     /** Mapping from {@link Item} to the ID found in the ids.xml. */
@@ -184,7 +180,6 @@ class ChromeContextMenuItem {
         R.id.contextmenu_share_link, // Item.SHARE_LINK
         R.id.contextmenu_direct_share_link, // Item.DIRECT_SHARE_LINK
         R.id.contextmenu_read_later, // Item.READ_LATER
-        R.id.contextmenu_load_original_image, // Item.LOAD_ORIGINAL_IMAGE
         R.id.contextmenu_save_image, // Item.SAVE_IMAGE
         R.id.contextmenu_open_image, // Item.OPEN_IMAGE
         R.id.contextmenu_open_image_in_new_tab, // Item.OPEN_IMAGE_IN_NEW_TAB
@@ -192,7 +187,6 @@ class ChromeContextMenuItem {
         R.id.contextmenu_copy_image, // Item.COPY_IMAGE
         R.id.contextmenu_search_by_image, // Item.SEARCH_BY_IMAGE
         R.id.contextmenu_search_image_with_google_lens, // Item.SEARCH_IMAGE_WITH_GOOGLE_LENS
-        R.id.contextmenu_shop_image_with_google_lens, // Item.SHOP_IMAGE_WITH_GOOGLE_LENS
         R.id.contextmenu_share_image, // Item.SHARE_IMAGE
         R.id.contextmenu_direct_share_image, // Item.DIRECT_SHARE_IMAGE
         R.id.contextmenu_call, // Item.CALL
@@ -245,7 +239,6 @@ class ChromeContextMenuItem {
         R.string.contextmenu_share_link, // Item.SHARE_LINK
         0, // Item.DIRECT_SHARE_LINK is not handled by this mapping.
         R.string.contextmenu_read_later, // Item.READ_LATER
-        R.string.contextmenu_load_original_image, // Item.LOAD_ORIGINAL_IMAGE:
         R.string.contextmenu_save_image, // Item.SAVE_IMAGE:
         R.string.contextmenu_open_image, // Item.OPEN_IMAGE:
         R.string.contextmenu_open_image_in_new_tab, // Item.OPEN_IMAGE_IN_NEW_TAB:
@@ -253,7 +246,6 @@ class ChromeContextMenuItem {
         R.string.contextmenu_copy_image, // Item.COPY_IMAGE:
         R.string.contextmenu_search_web_for_image, // Item.SEARCH_BY_IMAGE:
         R.string.contextmenu_search_image_with_google_lens, // Item.SEARCH_IMAGE_WITH_GOOGLE_LENS:
-        R.string.contextmenu_shop_image_with_google_lens, // Item.SHOP_IMAGE_WITH_GOOGLE_LENS:
         R.string.contextmenu_share_image, // Item.SHARE_IMAGE
         0, // Item.DIRECT_SHARE_IMAGE is not handled by this mapping.
         R.string.contextmenu_call, // Item.CALL:

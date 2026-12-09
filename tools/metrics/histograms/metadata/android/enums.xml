@@ -1507,7 +1507,7 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Open image"/>
   <int value="8" label="Open image in new tab"/>
   <int value="9" label="Search by image"/>
-  <int value="10" label="Load original image"/>
+  <int value="10" label="(Obsolete) Load original image"/>
   <int value="11" label="Save video"/>
   <int value="12" label="Share image"/>
   <int value="13" label="Open in new/other window"/>
@@ -1528,7 +1528,7 @@ chromium-metrics-reviews@google.com.
   <int value="28" label="Search Image with Google Lens"/>
   <int value="29" label="Copy image"/>
   <int value="30" label="Shop Similar Products"/>
-  <int value="31" label="Shop image with Google Lens"/>
+  <int value="31" label="(Obsolete) Shop image with Google Lens"/>
   <int value="32" label="Search Similar Products"/>
   <int value="33" label="Read later"/>
   <int value="34" label="Shop with Google Lens Chip"/>
