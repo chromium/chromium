@@ -14,6 +14,8 @@ class GURL;
 
 // Singleton that owns all SessionSyncService and associates them with
 // ProfileIOS.
+// TODO(crbug.com/593074561): Deprecate and remove `SessionSyncServiceFactory`
+// once callers migrate to `CrossDeviceTabsService`.
 class SessionSyncServiceFactory final
     : public TypedProfileKeyedServiceFactoryIOS<
           SessionSyncServiceFactory,

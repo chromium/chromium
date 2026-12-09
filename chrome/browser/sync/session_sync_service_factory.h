@@ -19,6 +19,8 @@ namespace sync_sessions {
 class SessionSyncService;
 }  // namespace sync_sessions
 
+// TODO(crbug.com/593074561): Deprecate and remove `SessionSyncServiceFactory`
+// once callers migrate to `CrossDeviceTabsService`.
 class SessionSyncServiceFactory : public ProfileKeyedServiceFactory {
  public:
   static sync_sessions::SessionSyncService* GetForProfile(Profile* profile);

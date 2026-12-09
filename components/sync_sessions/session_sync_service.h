@@ -22,6 +22,8 @@ class OpenTabsUIDelegate;
 // This powers things like the history UI, where "Tabs from other devices"
 // exists, as well as the uploading counterpart for other devices to see our
 // local tabs.
+// TODO(crbug.com/593074561): Deprecate and remove `SessionSyncService` once
+// callers migrate to `CrossDeviceTabsService`.
 class SessionSyncService : public KeyedService {
  public:
   SessionSyncService();
