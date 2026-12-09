@@ -79,4 +79,10 @@ TEST(ModelUtilTest, IsValidModelDownloadURL) {
   EXPECT_FALSE(IsValidModelDownloadURL(GURL()));
 }
 
+TEST(ModelUtilTest, GetStringNameForOptimizationTarget) {
+  EXPECT_EQ(GetStringNameForOptimizationTarget(
+                proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER),
+            "TravelClassifier");
+}
+
 }  // namespace optimization_guide

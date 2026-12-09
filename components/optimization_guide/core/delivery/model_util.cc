@@ -154,6 +154,8 @@ std::string_view GetStringNameForOptimizationTarget(
       return "ContextualTasksMultiTurnTabRelevance";
     case proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER:
       return "ShoppingClassifier";
+    case proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER:
+      return "TravelClassifier";
       // Whenever a new value is added, make sure to add it to the OptTarget
       // variant list in
       // //tools/metrics/histograms/metadata/optimization/histograms.xml.

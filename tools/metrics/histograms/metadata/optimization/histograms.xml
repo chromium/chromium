@@ -268,6 +268,7 @@ chromium-metrics-reviews@google.com.
   <variant name="TextClassifier" summary="Smart text selection"/>
   <variant name="TextEmbedder" summary="Generic Text Embedding"/>
   <variant name="TextSafety" summary="Classifies safety of the text"/>
+  <variant name="TravelClassifier" summary="Travel classifier"/>
   <variant name="URLVisitResumptionRanker"
       summary="URL Visit resumption ranker"/>
   <variant name="VisualSearchClassification"

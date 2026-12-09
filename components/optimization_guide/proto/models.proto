@@ -262,6 +262,8 @@ enum OptimizationTarget {
   OPTIMIZATION_TARGET_CONTEXTUAL_TASKS_MULTI_TURN_TAB_RELEVANCE = 76;
   // Target for the Voice Isolation Denoiser used in the WebRTC AEC.
   OPTIMIZATION_TARGET_WEBRTC_VOICE_ISOLATION_DENOISER = 77;
+  // Target for travel classifier.
+  OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER = 78;
 }
 
 // The model engine versions that can be used to do model inference.
