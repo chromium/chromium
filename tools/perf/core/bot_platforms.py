@@ -641,73 +641,14 @@ def _browser_startup_crossbench(
   """Browser startup benchmark for InitialWebUI vs Baseline."""
   # We cannot use --browser-config here because it conflicts with the
   # --browser flag automatically added by the Chromium test runner.
-
-  # NOTE: To update INITIAL_WEBUI_FEATURES and the shard maps:
-  # 1. Edit chrome/browser/ui/webui/webui_toolbar/scripts/enabled.sh.
-  # 2. Run generate_chrome_flags.py in that directory (which updates
-  #    about_flags.cc, INITIAL_WEBUI_FEATURES below, and the
-  #    browser_startup.crossbench entries in tools/perf/core/shard_maps/).
-  #    Pass --update-crossbench to also update
-  #    config/benchmark/browser_startup/browser.config.hjson in
-  #    third_party/crossbench.
-  INITIAL_WEBUI_FEATURES = (
-    "BypassOutdatedSurfaceActivation,"
-    "DeferBackgroundTabLoadsWhileVisiblePageLoads,"
-    "DeferHistoryBackendInit,"
-    "DeferLayoutDuringBrowserStartup,"
-    "DeferSessionStorageScavengingOnStartup,"
-    "DeferSpellcheckInitialization,"
-    "GpuPersistentCacheAsyncInitialize,"
-    "GtkCacheNavButtonIcons,"
-    "GtkPrefetchNavButtonIcons,"
-    "InitialWebUI,"
-    "InitialWebUIChromeOptimizations,"
-    "InitialWebUISurfaceSync:deadline_in_frames/12000/"
-    "renderer_commit_delay_ms/100000,"
-    "InitialWebUIWithoutExtensions,"
-    "InitialWebUIWithoutSpellCheckForNtp,"
-    "InitialWebUIWithoutTranslateForNtp,"
-    "LazyKeyedServiceInstantiation,"
-    "MacDeferInputContextUntilFirstPaint,"
-    "MacPumpTasksBeforeFinishLaunching,"
-    "OmniboxAimPopupDeferCreation,"
-    "OmniboxWebUIPopupDeferCreation,"
-    "OnlyUseWindowResizeHelperOnResize,"
-    "OptimizeVariationsIpc,"
-    "PerDependencyDeadlines,"
-    "PrioritizeCompositorTaskRunnerOnStartup,"
-    "PrioritizeResizeTaskRunnerOnStartup,"
-    "PrioritizeWebUINavigationURLLoader,"
-    "SendGPUChannelEarly,"
-    "SkipIPCChannelPausingForNonGuests,"
-    "TopChromeWebUIPrerendering:TopChromeWebUIPrerenderingAtStartup/false/"
-    "TopChromeWebUIPrerenderingUnbound/true,"
-    "TopChromeWebUISharedRenderer,"
-    "WebUIBackForwardButton,"
-    "WebUIBundledCodeCache,"
-    "WebUIBypassMojoConnections,"
-    "WebUIHomeButton,"
-    "WebUIReloadButton:WebUIReloadButtonBypassLoaderThrottles/true/"
-    "WebUIReloadButtonDeferBrowserViewShow/false/"
-    "WebUIReloadButtonKeepVisibleUntilPaint/true/"
-    "WebUIReloadButtonPrewarmWebUI/true/"
-    "WebUIReloadButtonPrewarmWebUIPreNavigate/true/"
-    "WebUIReloadButtonProfilePrewarming/true/"
-    "WebUIReloadButtonRestartUnresponsive/true/"
-    "WebUIReloadButtonRestartUnresponsiveRenderersTimeout/5s,"
-    "WebUISplitTabsButton,"
-    "WebUISyncDataPipeWrite,"
-    "WebUIToolbarFrameEvictionOptOut,"
-    "WebiumMetricsMapping:config/"
-    "CjsKOUV2ZW50TGF0ZW5jeS5HZXN0dXJlU2Nyb2xsVXBkYXRlLlRvdWNoc2NyZWVuLlRvdGFs"
-    "TGF0ZW5jeQooCiZQYWdlTG9hZC5JbnRlcmFjdGl2ZVRpbWluZy5JbnB1dERlbGF5Mwo4CjZH"
-    "cmFwaGljcy5TbW9vdGhuZXNzLlBlcmNlbnREcm9wcGVkRnJhbWVzMy5BbGxTZXF1ZW5jZXM="
-  )
+  # `--extra-browser-args` is additive across shard and job args, so passing a
+  # second `--initial-webui-features=...` collides in Crossbench; override
+  # individual features with `--disable-features` / `--enable-features` instead.
   return CrossbenchConfig(
     'browser_startup.crossbench',
     'browser-startup',
     estimated_runtime=estimated_runtime,
-    flags=(f'--enable-features={INITIAL_WEBUI_FEATURES}', *flags),
+    flags=('--extra-browser-args=--initial-webui-features=enabled', *flags),
     repeat=10,
   )
 

@@ -16,6 +16,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/common/chrome_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -170,6 +171,81 @@ TEST_F(InitialWebUIFeaturesSwitchTest, IgnoredWhenAbsentOrInvalid) {
 
     EXPECT_FALSE(cl.HasSwitch(switches::kEnableFeatures));
     EXPECT_FALSE(cl.HasSwitch(switches::kDisableFeatures));
+  }
+}
+
+TEST_F(InitialWebUIFeaturesSwitchTest, FeatureListEntriesAreValid) {
+  std::string prev_name_lower;
+  for (const auto& entry : kInitialWebUIFeatures) {
+    EXPECT_FALSE(entry.name.empty());
+    EXPECT_NE(entry.name, "WebUILocationBar");
+    EXPECT_NE(entry.name, "WebUIToolbar");
+    // Reject `--enable-features` syntax delimiters (`Feature<Study.Group:k/v`,
+    // `*` default-override prefix, `,` entry separator) and whitespace so
+    // joining `kInitialWebUIFeatures` cannot corrupt the flag string.
+    EXPECT_EQ(entry.name.find_first_of(",:<.*/ \t\r\n"), std::string_view::npos)
+        << entry.name;
+    const std::string name_lower = base::ToLowerASCII(entry.name);
+    EXPECT_LT(prev_name_lower, name_lower) << entry.name;
+    prev_name_lower = name_lower;
+
+    std::string prev_param_lower;
+    for (const auto& param : entry.params) {
+      EXPECT_FALSE(param.name.empty()) << entry.name;
+      EXPECT_FALSE(param.value.empty()) << entry.name << ":" << param.name;
+      EXPECT_EQ(param.name.find_first_of(",:/ \t\r\n"), std::string_view::npos)
+          << entry.name << ":" << param.name;
+      EXPECT_EQ(param.value.find_first_of(",:/ \t\r\n"), std::string_view::npos)
+          << entry.name << ":" << param.name << "=" << param.value;
+      const std::string param_lower = base::ToLowerASCII(param.name);
+      EXPECT_LT(prev_param_lower, param_lower)
+          << entry.name << ":" << param.name;
+      prev_param_lower = param_lower;
+    }
+  }
+
+  // Isolate global FieldTrialParamAssociator state updated by
+  // AssociateFieldTrialParamsFromString() below.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithNullFeatureAndFieldTrialLists();
+  base::FieldTrialList field_trial_list;
+
+  const auto initial_enable_entries =
+      base::FeatureList::SplitFeatureListString(kInitialWebUIEnableFeatures);
+  ASSERT_EQ(initial_enable_entries.size(), kInitialWebUIFeatures.size());
+
+  const auto toolbar_enable_entries =
+      base::FeatureList::SplitFeatureListString(kWebUIToolbarEnableFeatures);
+  ASSERT_EQ(toolbar_enable_entries.size(), kInitialWebUIFeatures.size() + 1);
+  EXPECT_EQ(toolbar_enable_entries.back(), "WebUIToolbar");
+
+  const auto toolbar_disable_entries =
+      base::FeatureList::SplitFeatureListString(kWebUIToolbarDisableFeatures);
+  ASSERT_EQ(toolbar_disable_entries.size(), kInitialWebUIFeatures.size() + 2);
+  EXPECT_EQ(toolbar_disable_entries[kInitialWebUIFeatures.size()],
+            "WebUILocationBar");
+  EXPECT_EQ(toolbar_disable_entries[kInitialWebUIFeatures.size() + 1],
+            "WebUIToolbar");
+
+  // Verify every entry in `kInitialWebUIEnableFeatures` matches
+  // `kInitialWebUIFeatures`, parses cleanly, and has `:key/value` parameters
+  // accepted by `AssociateFieldTrialParamsFromString()` (which
+  // `InitFromCommandLine()` only checks via `DCHECK`).
+  for (size_t i = 0; i < kInitialWebUIFeatures.size(); ++i) {
+    const std::string_view entry = initial_enable_entries[i];
+    EXPECT_EQ(toolbar_enable_entries[i], entry);
+    EXPECT_EQ(toolbar_disable_entries[i], kInitialWebUIFeatures[i].name);
+
+    std::string name, study, group, params;
+    ASSERT_TRUE(base::FeatureList::ParseEnableFeatureString(
+        entry, &name, &study, &group, &params))
+        << entry;
+    EXPECT_EQ(name, kInitialWebUIFeatures[i].name);
+    if (!params.empty()) {
+      EXPECT_TRUE(base::AssociateFieldTrialParamsFromString(
+          study + "." + group + ":" + params, &base::UnescapeValue))
+          << entry;
+    }
   }
 }
 

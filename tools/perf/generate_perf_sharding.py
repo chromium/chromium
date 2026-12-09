@@ -721,9 +721,7 @@ def _ValidateShardMaps(args):
                 'bot_platforms.py. First difference:\n'
                 f'  expected: {expected_arg}\n'
                 f'  actual:   {actual_arg}\n'
-                'Please run chrome/browser/ui/webui/webui_toolbar/scripts/'
-                'generate_chrome_flags.py (for browser_startup.crossbench) '
-                f'or `{__file__} update` to regenerate the shard map.'
+                f'Please run `{__file__} update` to regenerate the shard map.'
               )
 
   for error in errors:
