@@ -126,6 +126,7 @@ BASE_DECLARE_FEATURE(kWebViewSkipCachedFlagsEarlyAccessLogging);
 BASE_DECLARE_FEATURE(kWebViewSkipInterceptsForPrefetch);
 BASE_DECLARE_FEATURE(kWebViewStaticMethodsNotTriggerStartup);
 BASE_DECLARE_FEATURE(kWebViewSubFrameCreatedDoNotUpdateClientMap);
+BASE_DECLARE_FEATURE(kWebViewSubframeImportance);
 BASE_DECLARE_FEATURE(kWebViewSurfaceControlPresentationTimestamps);
 BASE_DECLARE_FEATURE(kWebViewSynchronouslyDeleteRejectedPopups);
 BASE_DECLARE_FEATURE(kWebViewTestFeature);

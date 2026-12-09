@@ -86,6 +86,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kWebViewSkipCachedFlagsEarlyAccessLogging,
     &features::kWebViewSkipInterceptsForPrefetch,
     &features::kWebViewStaticMethodsNotTriggerStartup,
+    &features::kWebViewSubframeImportance,
     &features::kWebViewTestFeature,
     &features::kWebViewUpdateDisplayObserverOnDisplayChanges,
     &features::kWebViewUseWVLESForLayeredStudy,

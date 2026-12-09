@@ -4399,7 +4399,12 @@ public class AwContents implements SmartClipProvider {
                     assert false;
             }
         }
-        mWebContents.setPrimaryPageImportance(effectiveImportance, ChildProcessImportance.NORMAL);
+        @ChildProcessImportance
+        int subframeImportance =
+                AwFeatureMap.isEnabled(AwFeatures.WEBVIEW_SUBFRAME_IMPORTANCE)
+                        ? effectiveImportance
+                        : ChildProcessImportance.NORMAL;
+        mWebContents.setPrimaryPageImportance(effectiveImportance, subframeImportance);
     }
 
     @RendererPriority

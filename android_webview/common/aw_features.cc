@@ -510,6 +510,10 @@ BASE_FEATURE(kWebViewStaticMethodsNotTriggerStartup,
 BASE_FEATURE(kWebViewSubFrameCreatedDoNotUpdateClientMap,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled out of process subframes get the same process importance as the
+// main frame instead of NORMAL priority.
+BASE_FEATURE(kWebViewSubframeImportance, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Uses SurfaceControl transaction completion callbacks and present fences to
 // compute accurate presentation timestamps in WebView.
 BASE_FEATURE(kWebViewSurfaceControlPresentationTimestamps,
