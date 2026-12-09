@@ -77,8 +77,7 @@ class CONTENT_EXPORT UnboundedSurfaceWindowMac
   void DisplayCursor(const ui::Cursor& cursor) override;
 
   // viz::HostFrameSinkClient overrides:
-  void OnFirstSurfaceActivation(const viz::SurfaceInfo& surface_info) override {
-  }
+  void OnFirstSurfaceActivation(const viz::SurfaceInfo& surface_info) override;
   void OnFrameTokenChanged(uint32_t frame_token,
                            base::TimeTicks activation_time) override {}
 

@@ -30,6 +30,10 @@ namespace ui {
 class Cursor;
 }
 
+namespace viz {
+class ParentLocalSurfaceIdAllocator;
+}
+
 namespace content {
 
 class RenderWidgetHostViewBase;
@@ -58,9 +62,36 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
     // derived from the target view's position, so they may be stale.
     virtual void OnTargetViewMoved() = 0;
 
+    // Called when the window allocates a new `LocalSurfaceId` on its own,
+    // outside `SetBounds()` (e.g. when it starts a new allocation group), so
+    // that the renderer can be told about it.
+    virtual void OnLocalSurfaceIdChanged() = 0;
+
    protected:
     virtual ~Delegate() = default;
   };
+
+  // How a surface that activated in the window's frame sink changed the
+  // window's `LocalSurfaceId`. See `MergeActivatedSurfaceId()`.
+  enum class ActivatedSurfaceId {
+    // Nothing changed: the surface isn't newer than what the window embeds, or
+    // it is from another allocation group.
+    kNone,
+    // The frame sink allocated a newer child `LocalSurfaceId` (e.g. for a new
+    // size), which the window's id now includes.
+    kNewChildId,
+    // The frame sink restarted from an id that predates child ids the window
+    // embeds, so the window allocated an id in a new allocation group for it.
+    kNewAllocationGroup,
+  };
+
+  // Merges `activated_id`, the id of a surface that activated in the window's
+  // frame sink, into `allocator`, which holds the id that the window embeds.
+  // The caller embeds the allocator's id if the result isn't `kNone`, and
+  // tells the delegate about it for `kNewAllocationGroup`.
+  static ActivatedSurfaceId MergeActivatedSurfaceId(
+      viz::ParentLocalSurfaceIdAllocator& allocator,
+      const viz::LocalSurfaceId& activated_id);
 
   UnboundedSurfaceWindow(base::WeakPtr<RenderWidgetHostViewBase> parent_view,
                          base::WeakPtr<RenderWidgetHostViewBase> subframe_view);
@@ -123,6 +154,10 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // destruction, and by subclasses when the platform window is destroyed
   // under them.
   void NotifyWindowDestroyed();
+
+  // Tells the delegate that the window allocated a new `LocalSurfaceId`
+  // outside `SetBounds()`.
+  void NotifyLocalSurfaceIdChanged();
 
   // Platform-specific teardown step that destroys platform surfaces and
   // triggers deletion of this object via the parent view.

@@ -7,8 +7,12 @@
 #include <type_traits>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/task/single_thread_task_runner.h"
+#include "cc/base/features.h"
 #include "components/input/cursor_manager.h"
+#include "components/viz/common/surfaces/local_surface_id.h"
+#include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -17,6 +21,50 @@
 
 namespace content {
 
+// static
+UnboundedSurfaceWindow::ActivatedSurfaceId
+UnboundedSurfaceWindow::MergeActivatedSurfaceId(
+    viz::ParentLocalSurfaceIdAllocator& allocator,
+    const viz::LocalSurfaceId& activated_id) {
+  const viz::LocalSurfaceId current_id = allocator.GetCurrentLocalSurfaceId();
+  if (!activated_id.is_valid() || !current_id.is_valid() ||
+      activated_id.embed_token() != current_id.embed_token()) {
+    return ActivatedSurfaceId::kNone;
+  }
+  if (allocator.UpdateFromChild(activated_id)) {
+    return ActivatedSurfaceId::kNewChildId;
+  }
+  // The frame sink only ever increases its child sequence number, and its
+  // surfaces activate in the order in which they are created, because the
+  // frames of an unbounded element don't wait on other surfaces. So a surface
+  // under the current parent sequence number with an older child sequence
+  // number than the one that is embedded means that the frame sink started
+  // over from an id that predates it. Under TreesInViz this happens after a
+  // GPU process crash: Viz starts fresh and the renderer's re-created
+  // `LayerContext` starts the frame sink from the last id that the renderer
+  // was given, which doesn't have the child ids allocated in Viz since. None
+  // of its surfaces would be embedded until its child sequence number caught
+  // up, so move both sides to a new allocation group: only a new embed token
+  // makes `ChildLocalSurfaceIdAllocator::UpdateFromParent()` adopt the
+  // parent's child sequence number and resync the two sides.
+  // TODO(crbug.com/508672616): If `LayerContext` is re-created while Viz
+  // stays alive, submitting an older child id fails in
+  // `SurfaceManager::CreateSurface()` or hits the `IsNewerThan()` DCHECK in
+  // `SurfaceAllocationGroup::RegisterSurface()` before activation; Viz needs
+  // to start the new frame sink past existing surfaces.
+  // Without TreesInViz the renderer's allocator lives as long as its frame
+  // sink, so ids don't go back.
+  if (!base::FeatureList::IsEnabled(::features::kTreesInViz) ||
+      activated_id.parent_sequence_number() !=
+          current_id.parent_sequence_number() ||
+      activated_id.child_sequence_number() >=
+          current_id.child_sequence_number()) {
+    return ActivatedSurfaceId::kNone;
+  }
+  allocator.Invalidate(/*also_invalidate_allocation_group=*/true);
+  allocator.GenerateId();
+  return ActivatedSurfaceId::kNewAllocationGroup;
+}
 
 // static
 std::optional<gfx::PointF>
@@ -91,6 +139,12 @@ void UnboundedSurfaceWindow::ClearViewUnderCursorOverride() {
 void UnboundedSurfaceWindow::NotifyWindowDestroyed() {
   if (Delegate* delegate = std::exchange(delegate_, nullptr)) {
     delegate->OnWindowDestroyed();
+  }
+}
+
+void UnboundedSurfaceWindow::NotifyLocalSurfaceIdChanged() {
+  if (delegate_) {
+    delegate_->OnLocalSurfaceIdChanged();
   }
 }
 

@@ -13,6 +13,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/viz/common/surfaces/surface_info.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/compositor/surface_utils.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
@@ -367,7 +368,7 @@ bool UnboundedSurfaceWindowAura::InitWindow(const gfx::Rect& bounds_in_screen) {
   window_->SetEmbedFrameSinkId(frame_sink_id_);
 
   GetHostFrameSinkManager()->RegisterFrameSinkId(
-      frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kNo);
+      frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes);
   GetHostFrameSinkManager()->SetFrameSinkDebugLabel(frame_sink_id_,
                                                     "UnboundedSurfaceWindow");
 
@@ -438,6 +439,26 @@ void UnboundedSurfaceWindowAura::SetBounds(const gfx::Rect& bounds_in_screen) {
       /*stretch_content_to_fill_bounds=*/false);
   if (debug_border_layer_) {
     debug_border_layer_->SetBounds(gfx::Rect(window_->layer()->size()));
+  }
+}
+
+void UnboundedSurfaceWindowAura::OnFirstSurfaceActivation(
+    const viz::SurfaceInfo& surface_info) {
+  // Only called for `frame_sink_id_`, with a valid activated `SurfaceId`.
+  if (!window_ || !window_->layer()) {
+    return;
+  }
+  const ActivatedSurfaceId result = MergeActivatedSurfaceId(
+      local_surface_id_allocator_, surface_info.id().local_surface_id());
+  if (result == ActivatedSurfaceId::kNone) {
+    return;
+  }
+  window_->layer()->AsSurface()->SetShowSurface(
+      viz::SurfaceId(frame_sink_id_, GetLocalSurfaceId()),
+      cc::DeadlinePolicy::UseDefaultDeadline(),
+      /*stretch_content_to_fill_bounds=*/false);
+  if (result == ActivatedSurfaceId::kNewAllocationGroup) {
+    NotifyLocalSurfaceIdChanged();
   }
 }
 

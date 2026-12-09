@@ -148,6 +148,11 @@ class ScopedDismissRecorder : public UnboundedSurfaceWindow::Delegate {
       original_delegate_->OnTargetViewMoved();
     }
   }
+  void OnLocalSurfaceIdChanged() override {
+    if (original_delegate_) {
+      original_delegate_->OnLocalSurfaceIdChanged();
+    }
+  }
 
  private:
   base::WeakPtr<UnboundedSurfaceWindow> window_;

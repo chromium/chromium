@@ -11,6 +11,7 @@
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "components/viz/common/surfaces/local_surface_id.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 
@@ -148,6 +149,10 @@ void UnboundedSurfaceHostImpl::OnTargetViewMoved() {
   }
 }
 
+void UnboundedSurfaceHostImpl::OnLocalSurfaceIdChanged() {
+  NotifySurfaceAllocated();
+}
+
 void UnboundedSurfaceHostImpl::ApplyWindowBounds(
     const gfx::Rect& bounds_in_screen) {
   CHECK(window_);
@@ -194,10 +199,15 @@ gfx::Rect UnboundedSurfaceHostImpl::ConstrainBounds(
 }
 
 void UnboundedSurfaceHostImpl::NotifySurfaceAllocated() {
-  if (window_) {
-    client_->OnSurfaceAllocated(window_->GetFrameSinkId(),
-                                window_->GetLocalSurfaceId());
+  if (!window_) {
+    return;
   }
+  const viz::LocalSurfaceId current_id = window_->GetLocalSurfaceId();
+  if (!current_id.is_valid() || current_id == last_notified_local_surface_id_) {
+    return;
+  }
+  last_notified_local_surface_id_ = current_id;
+  client_->OnSurfaceAllocated(window_->GetFrameSinkId(), current_id);
 }
 
 void UnboundedSurfaceHostImpl::DestroySoon() {

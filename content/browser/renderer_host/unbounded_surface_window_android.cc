@@ -17,6 +17,7 @@
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/viz/common/surfaces/surface_info.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/compositor/surface_utils.h"
 #include "content/browser/renderer_host/render_widget_host_delegate.h"
@@ -114,6 +115,26 @@ void UnboundedSurfaceWindowAndroid::SetBounds(const gfx::Rect& bounds_in_dips) {
     surface_layer_->SetSurfaceId(
         viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
         cc::DeadlinePolicy::UseDefaultDeadline());
+  }
+}
+
+void UnboundedSurfaceWindowAndroid::OnFirstSurfaceActivation(
+    const viz::SurfaceInfo& surface_info) {
+  // Only called for `client_frame_sink_id_`, with a valid activated
+  // `SurfaceId`.
+  if (!surface_layer_) {
+    return;
+  }
+  const ActivatedSurfaceId result = MergeActivatedSurfaceId(
+      client_local_surface_id_allocator_, surface_info.id().local_surface_id());
+  if (result == ActivatedSurfaceId::kNone) {
+    return;
+  }
+  surface_layer_->SetSurfaceId(
+      viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
+      cc::DeadlinePolicy::UseDefaultDeadline());
+  if (result == ActivatedSurfaceId::kNewAllocationGroup) {
+    NotifyLocalSurfaceIdChanged();
   }
 }
 
@@ -216,7 +237,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
 
   client_frame_sink_id_ = AllocateFrameSinkId();
   GetHostFrameSinkManager()->RegisterFrameSinkId(
-      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kNo);
+      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes);
   GetHostFrameSinkManager()->SetFrameSinkDebugLabel(
       client_frame_sink_id_, "UnboundedSurfaceWindowClient");
 

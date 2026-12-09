@@ -2929,6 +2929,7 @@ test("content_unittests") {
     "../browser/renderer_host/render_widget_host_view_child_frame_unittest.cc",
     "../browser/renderer_host/text_input_manager_unittest.cc",
     "../browser/renderer_host/transient_allow_popup_unittest.cc",
+    "../browser/renderer_host/unbounded_surface_window_unittest.cc",
     "../browser/renderer_host/visible_time_request_trigger_unittest.cc",
     "../browser/resource_broker/resource_broker_features_unittest.cc",
     "../browser/resource_broker/resource_broker_host_unittest.cc",
