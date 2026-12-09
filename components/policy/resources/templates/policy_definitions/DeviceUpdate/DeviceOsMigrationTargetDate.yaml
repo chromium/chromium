@@ -13,6 +13,8 @@ device_only: true
 example_value: 1735689600
 features:
   dynamic_refresh: true
+future_on:
+- chrome_os
 owners:
 - brianbeck@google.com
 - korokhina@google.com
@@ -20,7 +22,5 @@ owners:
 schema:
   type: integer
   minimum: 0
-supported_on:
-- chrome_os:160-
 tags: []
 generate_device_proto: true
