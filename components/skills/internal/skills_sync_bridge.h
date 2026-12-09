@@ -6,7 +6,9 @@
 #define COMPONENTS_SKILLS_INTERNAL_SKILLS_SYNC_BRIDGE_H_
 
 #include <memory>
+#include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -95,6 +97,10 @@ class SkillsSyncBridge : public syncer::DataTypeSyncBridge,
 
   base::ScopedObservation<SkillsService, SkillsService::Observer>
       skills_service_observation_{this};
+
+  // Storage keys for locally modified or deleted skills awaiting commit
+  // confirmation from the sync server.
+  base::flat_set<std::string> pending_local_commit_ids_;
 
   // Allows safe temporary use of the SkillsSyncBridge object if it exists at
   // the time of use.

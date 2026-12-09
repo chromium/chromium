@@ -321,6 +321,12 @@ void SkillsServiceImpl::SyncStatusChanged() {
   }
 }
 
+void SkillsServiceImpl::NotifyLocalChangesCommitted() {
+  for (Observer& observer : observers_) {
+    observer.OnLocalChangesCommitted();
+  }
+}
+
 void SkillsServiceImpl::SetServiceStatusForTesting(ServiceStatus status) {
   service_status_for_testing_ = status;
   for (Observer& observer : observers_) {

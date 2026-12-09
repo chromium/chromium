@@ -29,6 +29,7 @@
 #include "components/skills/mocks/mock_skills_service.h"
 #include "components/skills/public/skill.h"
 #include "components/skills/public/skills_prefs.h"
+#include "components/skills/public/skills_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -555,9 +556,36 @@ TEST_F(SkillsPageHandlerV2Test, OnSkillUpdated_NotifiesPage) {
   mock_page.receiver_.FlushForTesting();
 }
 
+TEST_F(SkillsPageHandlerV2Test, OnSkillUpdated_LocalUpdateDoesNotNotifyPage) {
+  MockSkillsPageV2 mock_page;
+  remote_handler_->SetPage(mock_page.BindAndGetRemote());
+  remote_handler_.FlushForTesting();
+
+  EXPECT_CALL(mock_page, OnUserSkillsUpdated()).Times(0);
+
+  handler_->OnSkillUpdated("skill_id", SkillsService::UpdateSource::kLocal,
+                           /*is_position_changed=*/false);
+  mock_page.receiver_.FlushForTesting();
+}
+
 TEST_F(SkillsPageHandlerV2Test, OnSkillUpdated_PageNotBound_NoCrash) {
   handler_->OnSkillUpdated("skill_id", SkillsService::UpdateSource::kSync,
                            /*is_position_changed=*/false);
+}
+
+TEST_F(SkillsPageHandlerV2Test, OnLocalChangesCommitted_NotifiesPage) {
+  MockSkillsPageV2 mock_page;
+  remote_handler_->SetPage(mock_page.BindAndGetRemote());
+  remote_handler_.FlushForTesting();
+
+  EXPECT_CALL(mock_page, OnUserSkillsUpdated()).Times(1);
+
+  handler_->OnLocalChangesCommitted();
+  mock_page.receiver_.FlushForTesting();
+}
+
+TEST_F(SkillsPageHandlerV2Test, OnLocalChangesCommitted_PageNotBound_NoCrash) {
+  handler_->OnLocalChangesCommitted();
 }
 
 }  // namespace

@@ -114,6 +114,7 @@ class SkillsServiceImpl : public SkillsService {
   base::WeakPtr<syncer::DataTypeControllerDelegate> GetControllerDelegate()
       override;
   void SyncStatusChanged() override;
+  void NotifyLocalChangesCommitted() override;
   void SetServiceStatusForTesting(ServiceStatus status) override;
   void NotifyTemporarySkillDisplayChanged(std::string_view skill_id,
                                           DisplayState display_state) override;

@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -890,6 +891,196 @@ TEST_F(SkillsSyncBridgeTest, ShouldPreserveUnknownSkillSourceOnCommit) {
                 entity_data_for_commit->specifics.skill(),
                 sync_pb::SkillSpecifics::kSkillSourceFieldNumber),
             kUnknownSourceValue);
+}
+
+TEST_F(SkillsSyncBridgeTest,
+       ShouldNotifyLocalChangesCommittedAfterCommitConfirmation) {
+  const std::string kSkillId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  // Simulate a local deletion that is queued for sync commit.
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(nullptr));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(true));
+
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  // An empty `ApplyIncrementalSyncChanges()` while the entity is still unsynced
+  // should not notify.
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(&mock_skills_service());
+
+  // Once the processor marks the entity as synced and invokes
+  // `ApplyIncrementalSyncChanges()` with empty entity changes (commit
+  // confirmation), the bridge should notify the service once.
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(false));
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(1);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(&mock_skills_service());
+
+  // Subsequent commit confirmations with no pending local changes should not
+  // notify again.
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+}
+
+TEST_F(SkillsSyncBridgeTest, ShouldClearPendingLocalCommitsOnDisableSync) {
+  const std::string kSkillId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(nullptr));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(true));
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  bridge().ApplyDisableSyncChanges(/*delete_metadata_change_list=*/nullptr);
+
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(false));
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+}
+
+TEST_F(SkillsSyncBridgeTest,
+       ShouldNotifyAndClearPendingLocalCommitsOnRemoteConflictResolution) {
+  const std::string kSkillId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  Skill skill(kSkillId, "name", "icon", "prompt");
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(&skill));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(true));
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  // Simulate a remote deletion resolving the local change in favor of the
+  // server: the entity is no longer unsynced, so the pending commit ID is
+  // cleared and observers are notified.
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(false));
+  EXPECT_CALL(mock_skills_service(),
+              DeleteSkill(kSkillId, SkillsService::UpdateSource::kSync));
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(1);
+  ASSERT_EQ(ApplySingleUpdate(syncer::EntityChange::CreateDelete(
+                /*storage_key=*/kSkillId, syncer::EntityData())),
+            std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(&mock_skills_service());
+
+  // Subsequent empty `ApplyIncrementalSyncChanges()` should not fire a stale
+  // notification.
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+}
+
+TEST_F(SkillsSyncBridgeTest,
+       ShouldNotifyLocalChangesCommittedWhenBatchOnlyHasSkippedUpdates) {
+  const std::string kSkillId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  // Queue a local deletion that is awaiting commit.
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(nullptr));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(true));
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  // Simulate a remote batch where the pending local change is resolved
+  // (e.g. `kChangesMatch`) alongside an unrelated unknown skill that is skipped
+  // because it has no `simple_skill`, so no `UpdateSource::kSync` update is
+  // emitted.
+  syncer::EntityData unknown_entity_data = CreateSkillEntityData();
+  const std::string unknown_guid = unknown_entity_data.specifics.skill().guid();
+  unknown_entity_data.specifics.mutable_skill()->clear_simple_skill();
+
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(false));
+  EXPECT_CALL(mock_skills_service(), AddOrUpdateSkillFromSync).Times(0);
+  EXPECT_CALL(mock_skills_service(), DeleteSkill).Times(0);
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(1);
+  ASSERT_EQ(ApplySingleUpdate(syncer::EntityChange::CreateAdd(
+                /*storage_key=*/unknown_guid, std::move(unknown_entity_data))),
+            std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(&mock_skills_service());
+
+  // Subsequent empty `ApplyIncrementalSyncChanges()` should not fire again.
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+}
+
+TEST_F(SkillsSyncBridgeTest,
+       ShouldRemovePendingLocalCommitWhenDeletedBeforeServerCommit) {
+  const std::string kSkillId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  // Simulate creating a skill locally (unsynced).
+  Skill skill(kSkillId, "name", "icon", "prompt");
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(&skill));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(true));
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  // Simulate deleting the skill locally before it ever reached the server;
+  // Sync removes the entity locally so `IsEntityUnsynced()` becomes false.
+  ON_CALL(mock_skills_service(), GetSkillById(kSkillId))
+      .WillByDefault(Return(nullptr));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSkillId))
+      .WillByDefault(Return(false));
+  bridge().OnSkillUpdated(kSkillId, SkillsService::UpdateSource::kLocal,
+                          /*is_position_changed=*/false);
+
+  // Subsequent empty `ApplyIncrementalSyncChanges()` should not fire a stale
+  // commit notification.
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(0);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
+}
+
+TEST_F(SkillsSyncBridgeTest, ShouldSeedPendingLocalCommitsOnStartup) {
+  const std::string kUnsyncedId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+  const std::string kSyncedId =
+      base::Uuid::GenerateRandomV4().AsLowercaseString();
+
+  ON_CALL(mock_processor(), GetAllTrackedStorageKeys)
+      .WillByDefault(Return(std::vector<std::string>{kUnsyncedId, kSyncedId}));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kUnsyncedId))
+      .WillByDefault(Return(true));
+  ON_CALL(mock_processor(), IsEntityUnsynced(kSyncedId))
+      .WillByDefault(Return(false));
+
+  ResetBridgeAndWaitForInitialization();
+
+  // Once the persisted unsynced key finishes committing, the bridge should
+  // notify the service.
+  ON_CALL(mock_processor(), IsEntityUnsynced(kUnsyncedId))
+      .WillByDefault(Return(false));
+  EXPECT_CALL(mock_skills_service(), NotifyLocalChangesCommitted).Times(1);
+  ASSERT_EQ(bridge().ApplyIncrementalSyncChanges(
+                bridge().CreateMetadataChangeList(), {}),
+            std::nullopt);
 }
 
 }  // namespace

@@ -4,9 +4,12 @@
 
 #include "components/skills/internal/skills_sync_bridge.h"
 
+#include <cstddef>
 #include <memory>
+#include <string>
 #include <utility>
 
+#include "base/containers/flat_set.h"
 #include "base/notimplemented.h"
 #include "base/uuid.h"
 #include "components/skills/proto/skill_local_data.pb.h"
@@ -209,6 +212,19 @@ std::optional<syncer::ModelError> SkillsSyncBridge::ApplyIncrementalSyncChanges(
                            base::BindOnce(&SkillsSyncBridge::OnDatabaseSave,
                                           weak_ptr_factory_.GetWeakPtr()));
 
+  // Sync commit confirmations arrive via `ApplyIncrementalSyncChanges()` with
+  // an empty `entity_changes` list after the processor updates metadata and
+  // removes committed tombstones. Notify whenever any tracked local change is
+  // no longer unsynced (even if `entity_changes` is non-empty, preferring a
+  // rare duplicate refresh on conflict resolution over risking a stale UI).
+  const size_t num_committed =
+      base::EraseIf(pending_local_commit_ids_, [this](const std::string& id) {
+        return !change_processor()->IsEntityUnsynced(id);
+      });
+  if (num_committed > 0) {
+    skills_service_->NotifyLocalChangesCommitted();
+  }
+
   return {};
 }
 
@@ -275,6 +291,8 @@ void SkillsSyncBridge::ApplyDisableSyncChanges(
 
   // All skills must be deleted from the service.
   CHECK(skills_service_->GetSkills().empty());
+
+  pending_local_commit_ids_.clear();
 
   // Do not use `delete_metadata_change_list` as all data and metadata should be
   // deleted.
@@ -363,10 +381,10 @@ void SkillsSyncBridge::OnSkillUpdated(std::string_view skill_id,
   std::unique_ptr<syncer::DataTypeStore::WriteBatch> batch =
       store_->CreateWriteBatch();
 
+  const std::string skill_id_str(skill_id);
   const Skill* skill = skills_service_->GetSkillById(skill_id);
   if (!skill) {
     // Skill was deleted locally.
-    std::string skill_id_str(skill_id.data());
     batch->DeleteData(skill_id_str);
     change_processor()->Delete(skill_id_str,
                                syncer::DeletionOrigin::Unspecified(),
@@ -379,6 +397,12 @@ void SkillsSyncBridge::OnSkillUpdated(std::string_view skill_id,
         std::make_unique<syncer::EntityData>(SpecificsToEntityData(
             SkillToSpecifics(*skill, GetPossiblyTrimmedSpecifics(skill->id)))),
         batch->GetMetadataChangeList());
+  }
+
+  if (change_processor()->IsEntityUnsynced(skill_id_str)) {
+    pending_local_commit_ids_.insert(skill_id_str);
+  } else {
+    pending_local_commit_ids_.erase(skill_id_str);
   }
 
   store_->CommitWriteBatch(std::move(batch),
@@ -459,6 +483,12 @@ void SkillsSyncBridge::OnReadAllDataAndMetadata(
   change_processor()->ModelReadyToSync(std::move(metadata_batch));
 
   if (change_processor()->IsTrackingMetadata()) {
+    for (const std::string& storage_key :
+         change_processor()->GetAllTrackedStorageKeys()) {
+      if (change_processor()->IsEntityUnsynced(storage_key)) {
+        pending_local_commit_ids_.insert(storage_key);
+      }
+    }
     skills_service_->SyncStatusChanged();
   }
 }

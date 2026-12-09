@@ -73,6 +73,7 @@ class SkillsPageHandlerV2 : public ::skills::mojom::SkillsPageHandler,
   void OnSkillUpdated(std::string_view skill_id,
                       SkillsService::UpdateSource update_source,
                       bool is_position_changed) override;
+  void OnLocalChangesCommitted() override;
 
  private:
   SkillsUiTabControllerInterface* GetHostTabController();

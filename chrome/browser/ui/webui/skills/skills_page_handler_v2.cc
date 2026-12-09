@@ -149,6 +149,16 @@ void SkillsPageHandlerV2::OnSkillUpdated(
     std::string_view skill_id,
     SkillsService::UpdateSource update_source,
     bool is_position_changed) {
+  // Only notify the V2 webview immediately for remote sync updates, which are
+  // already present on the backend. Local changes (e.g. Clear Browsing Data
+  // deletions) wait for `OnLocalChangesCommitted()` so the webview does not
+  // refetch stale server state before Chrome Sync commits the change.
+  if (update_source == SkillsService::UpdateSource::kSync && page_.is_bound()) {
+    page_->OnUserSkillsUpdated();
+  }
+}
+
+void SkillsPageHandlerV2::OnLocalChangesCommitted() {
   if (page_.is_bound()) {
     page_->OnUserSkillsUpdated();
   }

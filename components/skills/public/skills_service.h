@@ -80,6 +80,10 @@ class SkillsService : public KeyedService {
                                 UpdateSource update_source,
                                 bool is_position_changed) {}
 
+    // Called when locally initiated skill changes (e.g. deletions from Clear
+    // Browsing Data) have been committed to the sync server.
+    virtual void OnLocalChangesCommitted() {}
+
     // Called whenever a skill should be removed from the UI or brought back to
     // the UI via an undo.
     // NOTE: This will not actually delete the skill from the service, it will
@@ -214,6 +218,10 @@ class SkillsService : public KeyedService {
 
   // Called when the sync bridge status is changed.
   virtual void SyncStatusChanged() = 0;
+
+  // Called by the sync bridge when locally initiated skill changes have been
+  // committed to the sync server.
+  virtual void NotifyLocalChangesCommitted() = 0;
 
   // Sets the service status for testing purposes. This is useful for testing in
   // browser tests where the sync server is not available.

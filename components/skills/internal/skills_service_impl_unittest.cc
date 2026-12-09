@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "components/optimization_guide/core/hints/mock_optimization_guide_decider.h"
@@ -26,6 +27,7 @@
 #include "components/skills/proto/skill.pb.h"
 #include "components/skills/public/skill.h"
 #include "components/skills/public/skills_prefs.h"
+#include "components/skills/public/skills_service.h"
 #include "components/sync/engine/data_type_activation_response.h"
 #include "components/sync/model/data_type_activation_request.h"
 #include "components/sync/model/data_type_controller_delegate.h"
@@ -133,6 +135,7 @@ class MockObserver : public SkillsService::Observer {
               (std::string_view skill_id,
                SkillsService::UpdateSource update_source,
                bool is_position_changed));
+  MOCK_METHOD(void, OnLocalChangesCommitted, (), (override));
   MOCK_METHOD(void, OnStatusChanged, ());
   MOCK_METHOD(bool, Require1PSkillRefresh, (), (override));
   MOCK_METHOD(void, OnDiscoverySkillsUpdated, (const FirstPartySkillData*));
@@ -187,6 +190,7 @@ class SkillsServiceImplTest : public testing::Test {
   }
 
   void ResetService() {
+    worker_.reset();
     observation_.Reset();
     service_.reset();
   }
@@ -210,13 +214,12 @@ class SkillsServiceImplTest : public testing::Test {
         sync_starting_cb.Take();
     ASSERT_TRUE(response);
 
-    std::unique_ptr<syncer::MockDataTypeWorker> worker =
-        syncer::MockDataTypeWorker::CreateWorkerAndConnectSync(
-            std::move(response));
+    worker_ = syncer::MockDataTypeWorker::CreateWorkerAndConnectSync(
+        std::move(response));
 
     // Simulate an empty update from the server for the initial sync. This is
     // no-op for the following updates.
-    worker->UpdateFromServer(/*updates=*/{});
+    worker_->UpdateFromServer(/*updates=*/{});
   }
 
   ~SkillsServiceImplTest() override = default;
@@ -229,6 +232,7 @@ class SkillsServiceImplTest : public testing::Test {
   signin::IdentityTestEnvironment identity_test_env_;
   std::unique_ptr<syncer::DataTypeStore> local_store_;
   std::unique_ptr<SkillsServiceImpl> service_;
+  std::unique_ptr<syncer::MockDataTypeWorker> worker_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   testing::NiceMock<MockObserver> mock_observer_;
   base::ScopedObservation<SkillsService, SkillsService::Observer> observation_{
@@ -624,6 +628,41 @@ TEST_F(SkillsServiceImplTest,
   EXPECT_NE(nullptr, service().GetSkillById("1p_skill_id"));
   EXPECT_NE(nullptr, service().GetSkillById(kEnterpriseSkillId));
   EXPECT_EQ(1u, service().GetProvidedSkills().size());
+}
+
+TEST_F(
+    SkillsServiceImplTest,
+    DeleteSkillsModifiedBetween_NotifiesLocalChangesCommittedAfterSyncCommit) {
+  InitService();
+
+  // Add a skill and commit it to the mock sync server.
+  const Skill* skill =
+      service().AddSkill(/*source_skill_id=*/"", "name", "icon", "prompt");
+  ASSERT_NE(nullptr, skill);
+  ASSERT_EQ(1u, worker_->GetNumPendingCommits());
+  EXPECT_CALL(mock_observer_, OnLocalChangesCommitted).Times(1);
+  worker_->AckOnePendingCommit();
+  testing::Mock::VerifyAndClearExpectations(&mock_observer_);
+
+  // Delete the skill locally via `DeleteSkillsModifiedBetween()`.
+  // `OnLocalChangesCommitted()` must not fire until the deletion is committed.
+  EXPECT_CALL(mock_observer_, OnLocalChangesCommitted).Times(0);
+  service().DeleteSkillsModifiedBetween(base::Time(), base::Time::Max());
+  ASSERT_THAT(service().GetSkills(), IsEmpty());
+
+  // A failed commit triggers `OnCommitCompleted()` with empty committed
+  // responses; the deletion is still unsynced so `OnLocalChangesCommitted()`
+  // must not fire.
+  ASSERT_EQ(1u, worker_->GetNumPendingCommits());
+  worker_->FailOneCommit();
+  testing::Mock::VerifyAndClearExpectations(&mock_observer_);
+
+  // Retrying and confirming the deletion commit should trigger
+  // `OnLocalChangesCommitted()` once.
+  worker_->NudgeForCommit();
+  ASSERT_EQ(1u, worker_->GetNumPendingCommits());
+  EXPECT_CALL(mock_observer_, OnLocalChangesCommitted).Times(1);
+  worker_->AckOnePendingCommit();
 }
 
 TEST_F(SkillsServiceImplTest, Observer) {

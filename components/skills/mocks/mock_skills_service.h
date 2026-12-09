@@ -75,6 +75,7 @@ class MockSkillsService : public SkillsService {
               GetControllerDelegate,
               ());
   MOCK_METHOD(void, SyncStatusChanged, ());
+  MOCK_METHOD(void, NotifyLocalChangesCommitted, (), (override));
   MOCK_METHOD(void, SetServiceStatusForTesting, (ServiceStatus));
   MOCK_METHOD(void,
               NotifyTemporarySkillDisplayChanged,
