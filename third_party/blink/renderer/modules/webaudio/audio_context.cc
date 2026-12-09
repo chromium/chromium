@@ -1094,10 +1094,11 @@ void AudioContext::ProcessDeferredResume() {
   }
 
   if (ContextState() == V8AudioContextState::Enum::kRunning) {
-    for (auto& resolver : deferred_resume_resolvers_) {
+    HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> resolvers;
+    resolvers.swap(deferred_resume_resolvers_);
+    for (auto& resolver : resolvers) {
       resolver->Resolve();
     }
-    deferred_resume_resolvers_.clear();
     return;
   }
 
@@ -1184,6 +1185,7 @@ void AudioContext::DidClose() {
   if (is_closed_) {
     return;
   }
+  is_closed_ = true;
 
   // Cancel any pending async transition to the "running" state.
   pending_initial_transition_to_running_ = false;
@@ -1231,8 +1233,6 @@ void AudioContext::DidClose() {
   if (media_player_host_.is_bound()) {
     OnMediaPlayerDisconnect();
   }
-
-  is_closed_ = true;
 }
 
 bool AudioContext::IsContextCleared() const {
@@ -2627,10 +2627,11 @@ void AudioContext::RejectDeferredResumeResolversWithException(
     const String& message) {
   DCHECK(IsMainThread());
 
-  for (auto& resolver : deferred_resume_resolvers_) {
+  HeapVector<Member<ScriptPromiseResolver<IDLUndefined>>> resolvers;
+  resolvers.swap(deferred_resume_resolvers_);
+  for (auto& resolver : resolvers) {
     RejectResolver(*resolver, message);
   }
-  deferred_resume_resolvers_.clear();
 }
 
 }  // namespace blink

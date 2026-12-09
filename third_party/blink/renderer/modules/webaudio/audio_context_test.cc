@@ -7,9 +7,13 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -36,6 +40,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_worklet_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_sink_options.h"
@@ -89,6 +94,8 @@
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-promise.h"
 
 namespace blink {
 
@@ -473,6 +480,37 @@ void RecordWhenSettled(ScriptState* script_state,
                MakeGarbageCollected<RecordRejection>(log, name));
 }
 
+// Runs `callback` once on the first promise rejected without a handler.
+class ScopedPromiseRejectCallback {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedPromiseRejectCallback(v8::Isolate* isolate, base::OnceClosure callback)
+      : isolate_(isolate), callback_(std::move(callback)) {
+    CHECK(!current_);
+    current_ = this;
+    isolate_->SetPromiseRejectCallback(&OnPromiseReject);
+  }
+  ~ScopedPromiseRejectCallback() {
+    isolate_->SetPromiseRejectCallback(
+        &V8Initializer::PromiseRejectHandlerInMainThread);
+    current_ = nullptr;
+  }
+
+ private:
+  static void OnPromiseReject(v8::PromiseRejectMessage message) {
+    ScopedPromiseRejectCallback* self = current_;
+    if (self && message.GetEvent() == v8::kPromiseRejectWithNoHandler) {
+      current_ = nullptr;
+      std::move(self->callback_).Run();
+    }
+  }
+
+  v8::Isolate* const isolate_;
+  base::OnceClosure callback_;
+  static inline ScopedPromiseRejectCallback* current_ = nullptr;
+};
+
 }  // namespace
 
 class AudioContextTest : public PageTestBase {
@@ -614,6 +652,38 @@ class AudioContextTest : public PageTestBase {
         network::mojom::PermissionsPolicyFeature::
             kMediaPlaybackWhileNotVisible));
     ASSERT_FALSE(GetFrame().IsHiddenForMediaPlayback().has_value());
+  }
+
+  // Defers two resume() calls, runs `trigger`, and runs `on_reject` on the
+  // first rejection. Expects both promises to be rejected in call order.
+  void RejectDeferredResume(base::FunctionRef<void(AudioContext*)> trigger,
+                            base::FunctionRef<void(AudioContext*)> on_reject) {
+    ASSERT_NO_FATAL_FAILURE(DisableMediaPlaybackWhileNotVisible());
+    ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+    ScriptState::Scope scope(script_state);
+    auto* context = AudioContext::Create(GetFrame().DomWindow(),
+                                         AudioContextOptions::Create(),
+                                         ASSERT_NO_EXCEPTION);
+    ExpectContextBecomesRunningAsync(context);
+    v8::Local<v8::Promise> first =
+        context->resumeContext(script_state, ASSERT_NO_EXCEPTION).V8Promise();
+    v8::Local<v8::Promise> second =
+        context->resumeContext(script_state, ASSERT_NO_EXCEPTION).V8Promise();
+    ASSERT_EQ(first->State(), v8::Promise::kPending);
+    ASSERT_EQ(second->State(), v8::Promise::kPending);
+    bool on_reject_called = false;
+    {
+      ScopedPromiseRejectCallback scoped(
+          script_state->GetIsolate(), base::BindLambdaForTesting([&] {
+            EXPECT_EQ(second->State(), v8::Promise::kPending);
+            on_reject_called = true;
+            on_reject(context);
+          }));
+      trigger(context);
+    }
+    EXPECT_TRUE(on_reject_called);
+    EXPECT_EQ(first->State(), v8::Promise::kRejected);
+    EXPECT_EQ(second->State(), v8::Promise::kRejected);
   }
 
   struct CallSettlementsTestCase {
@@ -4546,6 +4616,31 @@ TEST_F(AudioContextTest, DeferredResumeSettlesBeforeLaterSuspend) {
                                    "promise #2 - suspend() : suspended"));
   ExpectContextSuspended(audio_context);
   EXPECT_EQ(audio_context->PendingPromiseResolverCountForTesting(), 0u);
+}
+
+// Deferred resume() promises are rejected when the frame becomes hidden.
+TEST_F(AudioContextTest, DeferredResumeRejectedWhenFrameHidden) {
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  RejectDeferredResume(
+      [&](AudioContext* context) {
+        GetFrame().OnFrameVisibilityChangedForMediaPlayback(/*is_hidden=*/true);
+        EXPECT_EQ(context->ContextState(), V8AudioContextState::Enum::kClosed);
+      },
+      [&](AudioContext* context) {
+        context->closeContext(script_state, ASSERT_NO_EXCEPTION);
+      });
+}
+
+// close() rejects deferred resume() promises and reports the closure once.
+TEST_F(AudioContextTest, CloseRejectsDeferredResume) {
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  RejectDeferredResume(
+      [&](AudioContext* context) {
+        context->closeContext(script_state, ASSERT_NO_EXCEPTION);
+      },
+      [](AudioContext* context) { context->ContextDestroyed(); });
+  test::RunPendingTasks();
+  EXPECT_EQ(mock_audio_context_manager()->closed_count(), 1);
 }
 
 TEST_F(AudioContextTest, SetSinkIdPermissionsPolicy) {
