@@ -3651,6 +3651,23 @@
             ]
         }
     ],
+    "AvoidDlopenForNetworkBlockedReason": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AvoidDlopenForNetworkBlockedReason"
+                    ]
+                }
+            ]
+        }
+    ],
     "AvoidEntryCreationForNoStore": [
         {
             "platforms": [
