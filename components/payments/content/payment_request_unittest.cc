@@ -679,6 +679,57 @@ TEST_F(PaymentRequestLifecycleTest,
   EXPECT_FALSE(FlushAndIsConnected());
 }
 
+TEST_F(PaymentRequestLifecycleTest, InitBailoutRecordsInitiatedFunnelStep) {
+  base::HistogramTester histogram_tester;
+  CreatePaymentRequest();
+  mojo::PendingRemote<mojom::PaymentRequestClient> client_remote;
+  auto dummy_receiver = client_remote.InitWithNewPipeAndPassReceiver();
+
+  payment_request_->Init(std::move(client_remote),
+                         /*method_data=*/{}, CreateDummyDetails(),
+                         mojom::PaymentOptions::New());
+  EXPECT_FALSE(FlushAndIsConnected());
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kInitiated, 1);
+}
+
+TEST_F(PaymentRequestLifecycleTest,
+       InitBailoutInCrossSiteIframeRecordsCrossSiteEvent) {
+  base::HistogramTester histogram_tester;
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())
+          ->AppendChild("cross_site_iframe");
+  const GURL iframe_url("https://b.com");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      iframe_url, subframe);
+
+  auto delegate = CreateMockDelegate();
+  ON_CALL(*delegate, GetRenderFrameHost())
+      .WillByDefault(testing::Return(subframe));
+  ON_CALL(*delegate, GetLastCommittedURL())
+      .WillByDefault(testing::ReturnRef(iframe_url));
+
+  mojo::Remote<mojom::PaymentRequest> payment_request;
+  base::MakeSelfDeleting<PaymentRequest>(
+      std::move(delegate), payment_request.BindNewPipeAndPassReceiver());
+  mojo::PendingRemote<mojom::PaymentRequestClient> client_remote;
+  auto dummy_receiver = client_remote.InitWithNewPipeAndPassReceiver();
+
+  payment_request->Init(std::move(client_remote),
+                        /*method_data=*/{}, CreateDummyDetails(),
+                        mojom::PaymentOptions::New());
+  payment_request.FlushForTesting();
+  EXPECT_FALSE(payment_request.is_connected());
+
+  std::vector<base::Bucket> buckets =
+      histogram_tester.GetAllSamples("PaymentRequest.Events2");
+  ASSERT_EQ(1u, buckets.size());
+  EXPECT_NE(0, buckets[0].min &
+                   static_cast<int>(
+                       JourneyLogger::Event2::kInitiatedInCrossSiteIframe));
+}
+
 struct MojoCallCase {
   const char* name;
   void (*invoke)(mojom::PaymentRequest*);
@@ -887,6 +938,9 @@ TEST_F(PaymentRequestDiscardTest,
   EXPECT_FALSE(weak_request);
   histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
                                       PaymentRequestOutcome::kAbortedOther, 1);
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kInitiated, 0);
 }
 
 class PaymentRequestOpaqueOriginTest : public PaymentRequestTestBase {
