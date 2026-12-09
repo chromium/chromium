@@ -112,6 +112,7 @@ public class CriticalActionsCoordinator implements Destroyable {
             mViewGroupAdapter.destroy();
             mViewGroupAdapter = null;
         }
+        mPanelContainer.removeAllViews();
     }
 
     private void ensurePanelInflated() {

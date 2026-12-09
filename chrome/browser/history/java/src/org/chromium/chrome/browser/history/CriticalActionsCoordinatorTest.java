@@ -127,9 +127,11 @@ public class CriticalActionsCoordinatorTest {
                 recordedExpanded::set);
         assertTrue(mExpandIcon.hasOnClickListeners());
         assertEquals("Expand section", getClickActionLabel(mExpandIcon));
+        assertEquals(1, mPanelContainer.getChildCount());
 
         // The chevron no longer toggles the critical actions.
         mCoordinator.destroy();
+        assertEquals(0, mPanelContainer.getChildCount());
         assertFalse(mExpandIcon.hasOnClickListeners());
         assertNull(getClickActionLabel(mExpandIcon));
         mExpandIcon.performClick();
@@ -274,6 +276,31 @@ public class CriticalActionsCoordinatorTest {
         assertEquals(0, mPanelContainer.getChildCount());
         assertFalse(mExpandIcon.hasOnClickListeners());
         assertNull(getClickActionLabel(mExpandIcon));
+    }
+
+    @Test
+    public void testDestroy_AllowsReattachWithNewCoordinator() {
+        mCoordinator.attachToHistoryItem(
+                items("Filled a form"),
+                /* onChatClick= */ null,
+                /* expanded= */ false,
+                /* selectionActive= */ false,
+                /* onExpansionChanged= */ null);
+        assertEquals(1, mPanelContainer.getChildCount());
+
+        mCoordinator.destroy();
+        assertEquals(0, mPanelContainer.getChildCount());
+
+        mCoordinator = new CriticalActionsCoordinator(mActivity, mExpandIcon, mPanelContainer);
+        mCoordinator.attachToHistoryItem(
+                items("Used a password"),
+                /* onChatClick= */ null,
+                /* expanded= */ true,
+                /* selectionActive= */ false,
+                /* onExpansionChanged= */ null);
+        assertEquals(1, mPanelContainer.getChildCount());
+        assertEquals(View.VISIBLE, mExpandIcon.getVisibility());
+        assertEquals(View.VISIBLE, mPanelContainer.getVisibility());
     }
 
     private void endExpansionAnimation() {
