@@ -26,6 +26,7 @@
 #include "media/base/media_switches.h"
 #include "services/media_session/public/cpp/features.h"
 #include "services/media_session/public/cpp/media_metadata.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/audio_focus_test_util.h"
 #include "services/media_session/public/cpp/test/mock_media_session.h"
 #include "services/media_session/public/mojom/audio_focus.mojom.h"
@@ -132,13 +133,11 @@ class MediaSessionImplTest : public RenderViewHostTestHarness {
   MediaSessionImplTest()
       : RenderViewHostTestHarness(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    default_actions_.insert(MediaSessionAction::kPlay);
-    default_actions_.insert(MediaSessionAction::kPause);
-    default_actions_.insert(MediaSessionAction::kStop);
-    default_actions_.insert(MediaSessionAction::kSeekTo);
-    default_actions_.insert(MediaSessionAction::kScrubTo);
-    default_actions_.insert(MediaSessionAction::kSeekForward);
-    default_actions_.insert(MediaSessionAction::kSeekBackward);
+    default_actions_.PutAll(
+        {MediaSessionAction::kPlay, MediaSessionAction::kPause,
+         MediaSessionAction::kStop, MediaSessionAction::kSeekTo,
+         MediaSessionAction::kScrubTo, MediaSessionAction::kSeekForward,
+         MediaSessionAction::kSeekBackward});
   }
 
   MediaSessionImplTest(const MediaSessionImplTest&) = delete;
@@ -262,7 +261,7 @@ class MediaSessionImplTest : public RenderViewHostTestHarness {
     return player_observer_.get();
   }
 
-  const std::set<MediaSessionAction>& default_actions() const {
+  media_session::MediaSessionActionSet default_actions() const {
     return default_actions_;
   }
 
@@ -283,7 +282,7 @@ class MediaSessionImplTest : public RenderViewHostTestHarness {
   }
 
  private:
-  std::set<MediaSessionAction> default_actions_;
+  media_session::MediaSessionActionSet default_actions_;
 
   base::test::ScopedFeatureList scoped_feature_list_;
 
@@ -789,28 +788,26 @@ TEST_F(MediaSessionImplTest, SessionActionsSaveVideoFrame) {
   player_observer_->SetIsVideoFrameAvailable(player, true);
   GetMediaSession()->AddPlayer(player_observer_.get(), player);
   mock_media_session_service().FlushForTesting();
-  EXPECT_TRUE(observer.actions().contains(MediaSessionAction::kSaveVideoFrame));
+  EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSaveVideoFrame));
 
   // If the player does not have a video frame available, then the session
   // actions should not contain kSaveVideoFrame.
   player_observer_->SetIsVideoFrameAvailable(player, false);
   GetMediaSession()->OnVideoFrameAvailabilityChanged();
   mock_media_session_service().FlushForTesting();
-  EXPECT_FALSE(
-      observer.actions().contains(MediaSessionAction::kSaveVideoFrame));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSaveVideoFrame));
 
   // If there are multiple players, then the session actions should not contain
   // kSaveVideoFrame even if one of them has a video frame available.
   player_observer_->SetIsVideoFrameAvailable(player, true);
   GetMediaSession()->OnVideoFrameAvailabilityChanged();
   mock_media_session_service().FlushForTesting();
-  EXPECT_TRUE(observer.actions().contains(MediaSessionAction::kSaveVideoFrame));
+  EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSaveVideoFrame));
 
   int player2 = player_observer_->StartNewPlayer();
   GetMediaSession()->AddPlayer(player_observer_.get(), player2);
   mock_media_session_service().FlushForTesting();
-  EXPECT_FALSE(
-      observer.actions().contains(MediaSessionAction::kSaveVideoFrame));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSaveVideoFrame));
 }
 
 TEST_F(MediaSessionImplTest, SaveVideoFrameOnePlayer) {
@@ -895,11 +892,11 @@ TEST_F(MediaSessionImplTest,
   mock_media_session_service().FlushForTesting();
 
   EXPECT_TRUE(
-      observer.actions().contains(MediaSessionAction::kEnterPictureInPicture));
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kEnterPictureInPicture));
   EXPECT_TRUE(
-      observer.actions().contains(MediaSessionAction::kExitPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kExitPictureInPicture));
 }
 
 TEST_F(MediaSessionImplTest, WebContentsHasPictureInPictureVideo) {
@@ -914,9 +911,9 @@ TEST_F(MediaSessionImplTest, WebContentsHasPictureInPictureVideo) {
   mock_media_session_service().FlushForTesting();
 
   EXPECT_FALSE(
-      observer.actions().contains(MediaSessionAction::kEnterPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kEnterPictureInPicture));
   EXPECT_TRUE(
-      observer.actions().contains(MediaSessionAction::kExitPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kExitPictureInPicture));
 }
 
 TEST_F(MediaSessionImplTest, WebContentsHasPictureInPictureDocument) {
@@ -931,9 +928,9 @@ TEST_F(MediaSessionImplTest, WebContentsHasPictureInPictureDocument) {
   mock_media_session_service().FlushForTesting();
 
   EXPECT_FALSE(
-      observer.actions().contains(MediaSessionAction::kEnterPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kEnterPictureInPicture));
   EXPECT_TRUE(
-      observer.actions().contains(MediaSessionAction::kExitPictureInPicture));
+      observer.actions().Has(MediaSessionAction::kExitPictureInPicture));
 }
 
 TEST_F(MediaSessionImplTest, SufficientlyVisibleVideo_NoPlayer) {
@@ -1057,20 +1054,20 @@ TEST_F(MediaSessionImplTest, SeekingAndScrubbingNotAllowedWithMaxDuration) {
 
   // With a max duration, we should be considered live media and should not
   // allow seeking and scrubbing actions by default.
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekTo));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kScrubTo));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekForward));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekBackward));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekTo));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kScrubTo));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekForward));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekBackward));
 
   // However, if the website explicitly supports the action, then we will still
   // route it.
   mock_media_session_service().EnableAction(MediaSessionAction::kSeekTo);
   FlushForTesting(GetMediaSession());
 
-  EXPECT_TRUE(observer.actions().contains(MediaSessionAction::kSeekTo));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kScrubTo));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekForward));
-  EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekBackward));
+  EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSeekTo));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kScrubTo));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekForward));
+  EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekBackward));
 }
 
 TEST_F(MediaSessionImplTest, AmbientPlayerFocusRequest) {
@@ -1153,8 +1150,8 @@ TEST_F(MediaSessionImplTest,
   MockMediaSessionMojoObserver observer(*GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player1 = player_observer_->StartNewPlayer();
@@ -1163,8 +1160,8 @@ TEST_F(MediaSessionImplTest,
   observer.WaitForState(MediaSessionInfo::SessionState::kActive);
   FlushForTesting(GetMediaSession());
 
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   int player2 = player_observer_->StartNewPlayer();
   player_observer_->SetIsPictureInPictureAvailable(player2, true);
@@ -1174,8 +1171,8 @@ TEST_F(MediaSessionImplTest,
 
   EXPECT_FALSE(GetMediaSession()->ShouldRouteAction(
       MediaSessionAction::kEnterPictureInPicture));
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
@@ -1186,8 +1183,8 @@ TEST_F(MediaSessionImplTest,
   MockMediaSessionMojoObserver observer(*GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player = player_observer_->StartNewPlayer(/*is_playing=*/false);
@@ -1197,8 +1194,8 @@ TEST_F(MediaSessionImplTest,
 
   EXPECT_FALSE(GetMediaSession()->ShouldRouteAction(
       MediaSessionAction::kEnterPictureInPicture));
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
@@ -1227,8 +1224,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
   EXPECT_FALSE(GetMediaSession()->ShouldRouteAction(
       MediaSessionAction::kEnterPictureInPicture));
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Attempt to enter automatic picture-in-picture and verify that
   // OnEnterPictureInPicture was not called.
@@ -1241,8 +1238,8 @@ TEST_F(MediaSessionImplTest,
   MockMediaSessionMojoObserver observer(*GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player = player_observer_->StartNewPlayer();
@@ -1252,8 +1249,8 @@ TEST_F(MediaSessionImplTest,
 
   EXPECT_FALSE(GetMediaSession()->ShouldRouteAction(
       MediaSessionAction::kEnterPictureInPicture));
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(1, player_observer_->received_enter_picture_in_picture_calls());
@@ -1270,8 +1267,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should be possible when playing.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Pause the player.
   player_observer_->SetPlaying(player, false);
@@ -1279,8 +1276,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Verify that kEnterAutoPictureInPicture action is no longer available.
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 }
 
 TEST_F(MediaSessionImplTest,
@@ -1298,16 +1295,16 @@ TEST_F(MediaSessionImplTest,
   GetMediaSession()->OnPlayerPaused(player_observer_.get(), player);
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Resume the session.
   GetMediaSession()->Resume(MediaSession::SuspendType::kUI);
   FlushForTesting(GetMediaSession());
 
   // Verify that kEnterAutoPictureInPicture action is available again.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 }
 
 TEST_F(MediaSessionImplTest,
@@ -1316,8 +1313,8 @@ TEST_F(MediaSessionImplTest,
       *GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player = player_observer_->StartNewPlayer();
@@ -1326,8 +1323,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // With no camera/microphone usage, auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Set camera state to `kTurnedOn`.
   mock_media_session_service().SetCameraState(
@@ -1335,8 +1332,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should not be possible.
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
@@ -1346,8 +1343,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(1, player_observer_->received_enter_picture_in_picture_calls());
 }
@@ -1358,8 +1355,8 @@ TEST_F(MediaSessionImplTest,
       *GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player = player_observer_->StartNewPlayer();
@@ -1368,8 +1365,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // With no camera/microphone usage, auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Set microphone state to `kUnmuted`.
   mock_media_session_service().SetMicrophoneState(
@@ -1377,8 +1374,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should not be possible.
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
@@ -1388,8 +1385,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(1, player_observer_->received_enter_picture_in_picture_calls());
 }
@@ -1400,8 +1397,8 @@ TEST_F(MediaSessionImplTest,
       *GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
   int player = player_observer_->StartNewPlayer();
@@ -1410,8 +1407,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // With no camera/microphone usage, auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   // Set camera and microphone state to `kTurnedOn`/`kUnmuted`.
   mock_media_session_service().SetCameraState(
@@ -1421,8 +1418,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should not be possible.
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
 
@@ -1434,8 +1431,8 @@ TEST_F(MediaSessionImplTest,
   FlushForTesting(GetMediaSession());
 
   // Auto-pip should be possible.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   GetMediaSession()->EnterAutoPictureInPicture();
   EXPECT_EQ(1, player_observer_->received_enter_picture_in_picture_calls());
 }
@@ -1445,8 +1442,8 @@ TEST_F(MediaSessionImplTest,
   MockMediaSessionMojoObserver observer(*GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
   EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
                    ->can_enter_browser_initiated_autopip);
@@ -1456,8 +1453,8 @@ TEST_F(MediaSessionImplTest,
   GetMediaSession()->AddPlayer(player_observer_.get(), player);
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
                    ->can_enter_browser_initiated_autopip);
 
@@ -1471,8 +1468,8 @@ TEST_F(
   MockMediaSessionMojoObserver observer(*GetMediaSession());
   FlushForTesting(GetMediaSession());
 
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_EQ(0, player_observer_->received_enter_picture_in_picture_calls());
   EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
                    ->can_enter_browser_initiated_autopip);
@@ -1484,8 +1481,8 @@ TEST_F(
 
   // With no action handler, `can_enter_browser_initiated_autopip` should be
   // true.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_TRUE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
                   ->can_enter_browser_initiated_autopip);
 
@@ -1496,8 +1493,8 @@ TEST_F(
 
   // With the enterpictureinpicture action handler enabled,
   // `can_enter_browser_initiated_autopip` should be false.
-  EXPECT_TRUE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_TRUE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
   EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
                    ->can_enter_browser_initiated_autopip);
 }
@@ -1867,23 +1864,19 @@ TEST_F(MediaSessionImplDurationThrottleTest, ThrottleDurationUpdate) {
 
       // Since we're now considered live, the seeking and scrubbing actions
       // should no longer be available.
-      EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kSeekTo));
-      EXPECT_FALSE(observer.actions().contains(MediaSessionAction::kScrubTo));
-      EXPECT_FALSE(
-          observer.actions().contains(MediaSessionAction::kSeekForward));
-      EXPECT_FALSE(
-          observer.actions().contains(MediaSessionAction::kSeekBackward));
+      EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekTo));
+      EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kScrubTo));
+      EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekForward));
+      EXPECT_FALSE(observer.actions().Has(MediaSessionAction::kSeekBackward));
     } else {
       EXPECT_EQ(**observer.session_position(), pos);
 
       // If we're not considered live, then the seeking and scrubbing actions
       // should still be available.
-      EXPECT_TRUE(observer.actions().contains(MediaSessionAction::kSeekTo));
-      EXPECT_TRUE(observer.actions().contains(MediaSessionAction::kScrubTo));
-      EXPECT_TRUE(
-          observer.actions().contains(MediaSessionAction::kSeekForward));
-      EXPECT_TRUE(
-          observer.actions().contains(MediaSessionAction::kSeekBackward));
+      EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSeekTo));
+      EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kScrubTo));
+      EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSeekForward));
+      EXPECT_TRUE(observer.actions().Has(MediaSessionAction::kSeekBackward));
     }
   }
 

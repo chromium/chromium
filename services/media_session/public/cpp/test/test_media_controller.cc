@@ -118,8 +118,7 @@ void TestMediaControllerObserver::MediaSessionMetadataChanged(
 
 void TestMediaControllerObserver::MediaSessionActionsChanged(
     const std::vector<mojom::MediaSessionAction>& actions) {
-  session_actions_ =
-      std::set<mojom::MediaSessionAction>(actions.begin(), actions.end());
+  session_actions_ = ToMediaSessionActionSet(actions);
 
   if (expected_actions_.has_value() && expected_actions_ == session_actions_) {
     run_loop_->Quit();
@@ -195,11 +194,11 @@ void TestMediaControllerObserver::WaitForExpectedMetadata(
 }
 
 void TestMediaControllerObserver::WaitForEmptyActions() {
-  WaitForExpectedActions(std::set<mojom::MediaSessionAction>());
+  WaitForExpectedActions(MediaSessionActionSet());
 }
 
 void TestMediaControllerObserver::WaitForExpectedActions(
-    const std::set<mojom::MediaSessionAction>& actions) {
+    MediaSessionActionSet actions) {
   if (session_actions_.has_value() && session_actions_ == actions)
     return;
 

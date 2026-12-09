@@ -20,10 +20,13 @@ component("test_support") {
     "test_media_controller.h",
   ]
 
-  deps = [
-    "//base",
+  public_deps = [
     "//services/media_session/public/cpp",
     "//services/media_session/public/mojom",
+  ]
+
+  deps = [
+    "//base",
     "//testing/gmock",
   ]
 

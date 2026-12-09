@@ -17,6 +17,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/media_session_service_impl.h"
 #include "services/media_session/public/cpp/media_metadata.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/mock_media_session.h"
 #include "services/media_session/public/cpp/test/test_media_controller.h"
 #include "services/media_session/public/mojom/constants.mojom.h"
@@ -885,9 +886,7 @@ TEST_F(MediaControllerTest, ActiveController_Actions_AddObserver_WithInfo) {
   {
     test::TestMediaControllerObserver observer(controller());
 
-    std::set<mojom::MediaSessionAction> expected_actions;
-    expected_actions.insert(mojom::MediaSessionAction::kPlay);
-    observer.WaitForExpectedActions(expected_actions);
+    observer.WaitForExpectedActions({mojom::MediaSessionAction::kPlay});
   }
 }
 
@@ -923,9 +922,7 @@ TEST_F(MediaControllerTest, ActiveController_Actions_Observer_WithInfo) {
     test::TestMediaControllerObserver observer(controller());
     media_session.EnableAction(mojom::MediaSessionAction::kPlay);
 
-    std::set<mojom::MediaSessionAction> expected_actions;
-    expected_actions.insert(mojom::MediaSessionAction::kPlay);
-    observer.WaitForExpectedActions(expected_actions);
+    observer.WaitForExpectedActions({mojom::MediaSessionAction::kPlay});
   }
 }
 

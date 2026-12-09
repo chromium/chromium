@@ -20,6 +20,7 @@
 #include "content/shell/browser/shell.h"
 #include "media/base/media_content_type.h"
 #include "media/base/picture_in_picture_events_info.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/mock_media_session.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/size.h"
@@ -127,23 +128,21 @@ class MediaSessionServiceImplBrowserTest : public ContentBrowserTest {
     ASSERT_TRUE(ExecJs(shell(), kSetUpMediaSessionScript));
     media_session::test::MockMediaSessionMojoObserver observer(*GetSession());
 
-    std::set<media_session::mojom::MediaSessionAction> expected_actions;
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kPlay);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kPause);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kStop);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kSeekTo);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kScrubTo);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kSeekForward);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kSeekBackward);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kPreviousTrack);
+    media_session::MediaSessionActionSet expected_actions = {
+        media_session::mojom::MediaSessionAction::kPlay,
+        media_session::mojom::MediaSessionAction::kPause,
+        media_session::mojom::MediaSessionAction::kStop,
+        media_session::mojom::MediaSessionAction::kSeekTo,
+        media_session::mojom::MediaSessionAction::kScrubTo,
+        media_session::mojom::MediaSessionAction::kSeekForward,
+        media_session::mojom::MediaSessionAction::kSeekBackward,
+        media_session::mojom::MediaSessionAction::kPreviousTrack,
+    };
 
     observer.WaitForExpectedActions(expected_actions);
 
     ASSERT_TRUE(ExecJs(shell(), kClearActionHandlerScript));
-    expected_actions.erase(
+    expected_actions.Remove(
         media_session::mojom::MediaSessionAction::kPreviousTrack);
     observer.WaitForExpectedActions(expected_actions);
   }
@@ -152,21 +151,18 @@ class MediaSessionServiceImplBrowserTest : public ContentBrowserTest {
     ASSERT_TRUE(ExecJs(shell(), kSetUpWebRTCMediaSessionScript));
     media_session::test::MockMediaSessionMojoObserver observer(*GetSession());
 
-    std::set<media_session::mojom::MediaSessionAction> expected_actions;
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kPlay);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kPause);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kStop);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kSeekTo);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kScrubTo);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kSeekForward);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kSeekBackward);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kToggleMicrophone);
-    expected_actions.insert(
-        media_session::mojom::MediaSessionAction::kToggleCamera);
-    expected_actions.insert(media_session::mojom::MediaSessionAction::kHangUp);
+    media_session::MediaSessionActionSet expected_actions = {
+        media_session::mojom::MediaSessionAction::kPlay,
+        media_session::mojom::MediaSessionAction::kPause,
+        media_session::mojom::MediaSessionAction::kStop,
+        media_session::mojom::MediaSessionAction::kSeekTo,
+        media_session::mojom::MediaSessionAction::kScrubTo,
+        media_session::mojom::MediaSessionAction::kSeekForward,
+        media_session::mojom::MediaSessionAction::kSeekBackward,
+        media_session::mojom::MediaSessionAction::kToggleMicrophone,
+        media_session::mojom::MediaSessionAction::kToggleCamera,
+        media_session::mojom::MediaSessionAction::kHangUp,
+    };
 
     observer.WaitForExpectedActions(expected_actions);
   }

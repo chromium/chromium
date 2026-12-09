@@ -22,6 +22,7 @@
 #include "media/base/media_content_type.h"
 #include "media/base/picture_in_picture_events_info.h"
 #include "services/media_session/public/cpp/media_metadata.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/mock_media_session.h"
 #include "services/media_session/public/mojom/constants.mojom.h"
 #include "third_party/blink/public/common/features.h"
@@ -154,13 +155,11 @@ class MediaSessionImplServiceRoutingTest
     : public RenderViewHostImplTestHarness {
  public:
   MediaSessionImplServiceRoutingTest() {
-    actions_.insert(MediaSessionAction::kPlay);
-    actions_.insert(MediaSessionAction::kPause);
-    actions_.insert(MediaSessionAction::kStop);
-    actions_.insert(MediaSessionAction::kSeekTo);
-    actions_.insert(MediaSessionAction::kScrubTo);
-    actions_.insert(MediaSessionAction::kSeekForward);
-    actions_.insert(MediaSessionAction::kSeekBackward);
+    actions_.PutAll({MediaSessionAction::kPlay, MediaSessionAction::kPause,
+                     MediaSessionAction::kStop, MediaSessionAction::kSeekTo,
+                     MediaSessionAction::kScrubTo,
+                     MediaSessionAction::kSeekForward,
+                     MediaSessionAction::kSeekBackward});
   }
 
   ~MediaSessionImplServiceRoutingTest() override = default;
@@ -258,14 +257,14 @@ class MediaSessionImplServiceRoutingTest
     return MediaSessionImpl::Get(contents());
   }
 
-  std::set<MediaSessionAction> GetDefaultActionsWithExtra(
+  media_session::MediaSessionActionSet GetDefaultActionsWithExtra(
       MediaSessionAction action) const {
-    std::set<MediaSessionAction> actions(actions_.begin(), actions_.end());
-    actions.insert(action);
+    media_session::MediaSessionActionSet actions = actions_;
+    actions.Put(action);
     return actions;
   }
 
-  const std::set<MediaSessionAction>& default_actions() const {
+  media_session::MediaSessionActionSet default_actions() const {
     return actions_;
   }
 
@@ -293,7 +292,7 @@ class MediaSessionImplServiceRoutingTest
  private:
   media_session::MediaMetadata empty_metadata_;
 
-  std::set<MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
 };
 
 TEST_F(MediaSessionImplServiceRoutingTest, NoFrameProducesAudio) {
@@ -945,9 +944,7 @@ TEST_F(MediaSessionImplServiceRoutingTest,
 
     services_[main_frame_]->EnableAction(MediaSessionAction::kPlay);
 
-    std::set<MediaSessionAction> expected_actions;
-    expected_actions.insert(MediaSessionAction::kPlay);
-    observer.WaitForExpectedActions(expected_actions);
+    observer.WaitForExpectedActions({MediaSessionAction::kPlay});
   }
 }
 
@@ -1608,12 +1605,12 @@ TEST_F(MediaSessionImplServiceRoutingTest,
       MediaSessionAction::kEnterPictureInPicture);
   services_[sub_frame_]->FlushForTesting();
 
-  std::set<MediaSessionAction> expected_actions = default_actions();
-  expected_actions.insert(MediaSessionAction::kEnterPictureInPicture);
-  expected_actions.insert(MediaSessionAction::kExitPictureInPicture);
+  media_session::MediaSessionActionSet expected_actions = default_actions();
+  expected_actions.PutAll({MediaSessionAction::kEnterPictureInPicture,
+                           MediaSessionAction::kExitPictureInPicture});
   EXPECT_EQ(expected_actions, observer.actions());
-  EXPECT_FALSE(observer.actions().contains(
-      MediaSessionAction::kEnterAutoPictureInPicture));
+  EXPECT_FALSE(
+      observer.actions().Has(MediaSessionAction::kEnterAutoPictureInPicture));
 
   EXPECT_CALL(*GetClientForFrame(sub_frame_),
               DidReceiveAction(MediaSessionAction::kEnterPictureInPicture, _))

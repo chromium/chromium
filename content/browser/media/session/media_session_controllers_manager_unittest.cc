@@ -4,8 +4,6 @@
 
 #include "content/browser/media/session/media_session_controllers_manager.h"
 
-#include <set>
-
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -16,6 +14,7 @@
 #include "media/base/media_content_type.h"
 #include "media/base/media_switches.h"
 #include "services/media_session/public/cpp/features.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/mock_media_session.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -25,7 +24,7 @@ namespace content {
 
 namespace {
 
-std::set<media_session::mojom::MediaSessionAction> GetDefaultActions() {
+media_session::MediaSessionActionSet GetDefaultActions() {
   return {media_session::mojom::MediaSessionAction::kPlay,
           media_session::mojom::MediaSessionAction::kPause,
           media_session::mojom::MediaSessionAction::kStop,
@@ -126,15 +125,14 @@ class MediaSessionControllersManagerTest
   }
 
  protected:
-  std::set<media_session::mojom::MediaSessionAction>
-  AppendPictureInPictureActionsTo(
-      std::set<media_session::mojom::MediaSessionAction> actions) {
-    actions.insert(
+  media_session::MediaSessionActionSet AppendPictureInPictureActionsTo(
+      media_session::MediaSessionActionSet actions) {
+    actions.PutAll(
         {media_session::mojom::MediaSessionAction::kEnterPictureInPicture,
          media_session::mojom::MediaSessionAction::kExitPictureInPicture});
     if (IsBrowserInitiatedAutoPipEnabled() ||
         IsBrowserInitiatedAutoPipDryRunEnabled()) {
-      actions.insert(
+      actions.Put(
           media_session::mojom::MediaSessionAction::kEnterAutoPictureInPicture);
     }
     return actions;

@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 
@@ -85,8 +86,7 @@ class COMPONENT_EXPORT(MEDIA_SESSION_TEST_SUPPORT_CPP)
   void WaitForExpectedMetadata(const MediaMetadata& metadata);
 
   void WaitForEmptyActions();
-  void WaitForExpectedActions(
-      const std::set<mojom::MediaSessionAction>& actions);
+  void WaitForExpectedActions(MediaSessionActionSet actions);
 
   void WaitForEmptyPosition();
   void WaitForNonEmptyPosition();
@@ -101,9 +101,7 @@ class COMPONENT_EXPORT(MEDIA_SESSION_TEST_SUPPORT_CPP)
     return session_metadata_;
   }
 
-  const std::set<mojom::MediaSessionAction>& actions() const {
-    return *session_actions_;
-  }
+  MediaSessionActionSet actions() const { return *session_actions_; }
 
   const std::optional<std::optional<MediaPosition>>& session_position() {
     return session_position_;
@@ -114,14 +112,14 @@ class COMPONENT_EXPORT(MEDIA_SESSION_TEST_SUPPORT_CPP)
 
   std::optional<mojom::MediaSessionInfoPtr> session_info_;
   std::optional<std::optional<MediaMetadata>> session_metadata_;
-  std::optional<std::set<mojom::MediaSessionAction>> session_actions_;
+  std::optional<MediaSessionActionSet> session_actions_;
   std::optional<std::optional<base::UnguessableToken>> session_request_id_;
   std::optional<std::optional<MediaPosition>> session_position_;
   bool waiting_for_empty_position_ = false;
   bool waiting_for_non_empty_position_ = false;
 
   std::optional<MediaMetadata> expected_metadata_;
-  std::optional<std::set<mojom::MediaSessionAction>> expected_actions_;
+  std::optional<MediaSessionActionSet> expected_actions_;
   bool waiting_for_empty_metadata_ = false;
 
   bool waiting_for_empty_info_ = false;

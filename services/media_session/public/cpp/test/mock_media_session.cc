@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 
 namespace media_session {
@@ -104,8 +105,7 @@ void MockMediaSessionMojoObserver::MediaSessionMetadataChanged(
 
 void MockMediaSessionMojoObserver::MediaSessionActionsChanged(
     const std::vector<mojom::MediaSessionAction>& actions) {
-  session_actions_ =
-      std::set<mojom::MediaSessionAction>(actions.begin(), actions.end());
+  session_actions_ = ToMediaSessionActionSet(actions);
 
   if (expected_actions_.has_value() && expected_actions_ == session_actions_) {
     QuitWaitingIfNeeded();
@@ -234,11 +234,11 @@ void MockMediaSessionMojoObserver::WaitForExpectedMetadata(
 }
 
 void MockMediaSessionMojoObserver::WaitForEmptyActions() {
-  WaitForExpectedActions(std::set<mojom::MediaSessionAction>());
+  WaitForExpectedActions(MediaSessionActionSet());
 }
 
 void MockMediaSessionMojoObserver::WaitForExpectedActions(
-    const std::set<mojom::MediaSessionAction>& actions) {
+    MediaSessionActionSet actions) {
   if (session_actions_.has_value() && session_actions_ == actions)
     return;
 
@@ -356,9 +356,7 @@ void MockMediaSession::AddObserver(
 
   media_session_observer->MediaSessionInfoChanged(GetMediaSessionInfoSync());
 
-  std::vector<mojom::MediaSessionAction> actions(actions_.begin(),
-                                                 actions_.end());
-  media_session_observer->MediaSessionActionsChanged(actions);
+  media_session_observer->MediaSessionActionsChanged(base::ToVector(actions_));
   media_session_observer->MediaSessionImagesChanged(images_);
 
   observers_.Add(std::move(media_session_observer));
@@ -557,18 +555,20 @@ void MockMediaSession::SetImagesOfType(mojom::MediaSessionImageType type,
 }
 
 void MockMediaSession::EnableAction(mojom::MediaSessionAction action) {
-  if (actions_.contains(action))
+  if (actions_.Has(action)) {
     return;
+  }
 
-  actions_.insert(action);
+  actions_.Put(action);
   NotifyActionObservers();
 }
 
 void MockMediaSession::DisableAction(mojom::MediaSessionAction action) {
-  if (!actions_.contains(action))
+  if (!actions_.Has(action)) {
     return;
+  }
 
-  actions_.erase(action);
+  actions_.Remove(action);
   NotifyActionObservers();
 }
 
@@ -611,8 +611,7 @@ mojom::MediaSessionInfoPtr MockMediaSession::GetMediaSessionInfoSync() const {
 }
 
 void MockMediaSession::NotifyActionObservers() {
-  std::vector<mojom::MediaSessionAction> actions(actions_.begin(),
-                                                 actions_.end());
+  std::vector<mojom::MediaSessionAction> actions = base::ToVector(actions_);
 
   for (auto& observer : observers_) {
     observer->MediaSessionActionsChanged(actions);
