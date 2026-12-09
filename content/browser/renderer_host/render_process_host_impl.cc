@@ -102,6 +102,7 @@
 #include "content/browser/code_cache/generated_code_cache_context.h"
 #include "content/browser/compositor/surface_utils.h"
 #include "content/browser/cpu_performance/cpu_performance.h"
+#include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/field_trial_recorder.h"
 #include "content/browser/field_trial_synchronizer.h"
 #include "content/browser/file_system/file_system_manager_impl.h"
@@ -151,7 +152,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/browser/content_browser_client.h"
-#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/gpu_client.h"
 #include "content/public/browser/isolated_context_util.h"
@@ -589,13 +589,13 @@ bool IsBelowReuseResourceThresholds(RenderProcessHost* host,
       [&main_frame_count, &total_frame_count,
        &devtools_attached](RenderFrameHost* render_frame_host) {
         ++total_frame_count;
-        if (static_cast<RenderFrameHostImpl*>(render_frame_host)
-                ->IsOutermostMainFrame()) {
+        auto* rfh_impl = static_cast<RenderFrameHostImpl*>(render_frame_host);
+        if (rfh_impl->IsOutermostMainFrame()) {
           ++main_frame_count;
         }
 
-        if (DevToolsAgentHost::GetForId(
-                render_frame_host->GetDevToolsFrameToken().ToString())) {
+        if (auto* agent_host = RenderFrameDevToolsAgentHost::GetFor(rfh_impl);
+            agent_host && agent_host->IsAttached()) {
           devtools_attached = true;
         }
       });
