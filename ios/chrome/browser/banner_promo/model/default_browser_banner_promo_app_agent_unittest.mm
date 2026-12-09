@@ -501,7 +501,9 @@ TEST_F(DefaultBrowserBannerPromoAppAgentTest,
                                       navigation_count + 1, 1);
   navigation_count++;
 
-  web::FakeWebState* web_state_2 = GetActiveWebState(scene_state);
+  web::FakeWebState* web_state_2 = GetActiveWebState(scene_state_2);
+  ASSERT_TRUE(web_state_2);
+  ASSERT_NE(web_state_2, web_state);
   web_state_2->OnNavigationFinished(&context);
 
   EXPECT_TRUE(observer_.promoDisplayed);
@@ -591,6 +593,56 @@ TEST_F(DefaultBrowserBannerPromoAppAgentTest, TestPromoDoesNotReappear) {
   web_state->OnNavigationFinished(&context);
 
   EXPECT_FALSE(observer_.promoDisplayed);
+
+  [scene_state shutdown];
+  scene_state = nil;
+}
+
+// Tests that temporarily toggling `UICurrentlySupportsPromo` hides and resumes
+// the promo without ending the promo session or alerting the Feature Engagement
+// Tracker of dismissal more than once.
+TEST_F(DefaultBrowserBannerPromoAppAgentTest,
+       TestPromoHidesAndResumesWhenUISupportChanges) {
+  FakeSceneState* scene_state = SetUpAndAddSceneState();
+
+  EXPECT_CALL(*mock_tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::kIPHiOSDefaultBrowserBannerPromoFeature)))
+      .WillOnce(testing::Return(true));
+
+  scene_state.UIEnabled = YES;
+
+  EXPECT_TRUE(observer_.promoDisplayed);
+  histogram_tester_.ExpectBucketCount("IOS.DefaultBrowserBannerPromo.Shown", 1,
+                                      1);
+
+  // Hiding via `UICurrentlySupportsPromo = NO` notifies FET of dismissal once
+  // but does not end the promo session.
+  EXPECT_CALL(*mock_tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSDefaultBrowserBannerPromoFeature)))
+      .Times(1);
+
+  agent_.UICurrentlySupportsPromo = NO;
+  EXPECT_FALSE(observer_.promoDisplayed);
+  histogram_tester_.ExpectTotalCount(
+      "IOS.DefaultBrowserBannerPromo.PromoSessionEnded", 0);
+
+  // Re-enabling UI support resumes the in-progress session.
+  agent_.UICurrentlySupportsPromo = YES;
+  EXPECT_TRUE(observer_.promoDisplayed);
+  histogram_tester_.ExpectBucketCount("IOS.DefaultBrowserBannerPromo.Shown", 2,
+                                      1);
+
+  // A second temporary hide does not alert FET of dismissal again.
+  agent_.UICurrentlySupportsPromo = NO;
+  EXPECT_FALSE(observer_.promoDisplayed);
+  agent_.UICurrentlySupportsPromo = YES;
+  EXPECT_TRUE(observer_.promoDisplayed);
+  histogram_tester_.ExpectBucketCount("IOS.DefaultBrowserBannerPromo.Shown", 3,
+                                      1);
+
+  testing::Mock::VerifyAndClearExpectations(mock_tracker_);
 
   [scene_state shutdown];
   scene_state = nil;

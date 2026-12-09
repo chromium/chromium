@@ -144,6 +144,7 @@ _ui_eg2tests_deps = [
   "//ios/chrome/browser/autofill/payments/test:eg2_tests",
   "//ios/chrome/browser/autofill/ui_bundled/bottom_sheet:eg2_tests",
   "//ios/chrome/browser/autofill/ui_bundled/progress_dialog:eg2_tests",
+  "//ios/chrome/browser/banner_promo/test:eg2_tests",
   "//ios/chrome/browser/bring_android_tabs/ui_bundled:eg2_tests",
   "//ios/chrome/browser/browser_view/test:eg2_tests",
   "//ios/chrome/browser/bubble/ui_bundled:eg2_tests",
