@@ -92,6 +92,12 @@ BASE_FEATURE(kNotifyCompositorOfWindowVisibilityOnMacOs,
 #endif
 
 #if BUILDFLAG(IS_WIN)
+// When enabled, `HWNDMessageHandler::OnCreate()` seeds empty DWM frame insets
+// for non-translucent windows to skip the first zero-inset
+// `DwmExtendFrameIntoClientArea()` call.
+BASE_FEATURE(kSkipRedundantInitialDwmFrameExtension,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // When enabled, HWNDMessageHandler skips the frame change that updates
 // auto-hide taskbar adjustments of a maximized window on display and work area
 // changes, when the adjustments are already up-to-date.

@@ -19440,6 +19440,21 @@
             ]
         }
     ],
+    "SkipRedundantInitialDwmFrameExtension": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SkipRedundantInitialDwmFrameExtension"
+                    ]
+                }
+            ]
+        }
+    ],
     "SkipRedundantRemoteFrameCheckCompleted": [
         {
             "platforms": [

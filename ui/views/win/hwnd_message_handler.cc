@@ -792,10 +792,16 @@ void HWNDMessageHandler::SetDwmFrameExtension(DwmFrameState state) {
     if (last_dwm_frame_insets_ == insets) {
       return;
     }
-    last_dwm_frame_insets_ = insets;
-    MARGINS m = {insets.left(), insets.right(), insets.top(), insets.bottom()};
-    DwmExtendFrameIntoClientArea(hwnd(), &m);
+    ExtendDwmFrame(insets);
   }
+}
+
+void HWNDMessageHandler::ExtendDwmFrame(const gfx::Insets& insets) {
+  last_dwm_frame_insets_ = insets;
+  ++dwm_extend_frame_call_count_for_testing_;
+  MARGINS margins = {insets.left(), insets.right(), insets.top(),
+                     insets.bottom()};
+  DwmExtendFrameIntoClientArea(hwnd(), &margins);
 }
 
 void HWNDMessageHandler::SetSize(const gfx::Size& size) {
@@ -2120,9 +2126,15 @@ LRESULT HWNDMessageHandler::OnCreate(CREATESTRUCT* create_struct) {
     // This is part of the magic to emulate layered windows with Aura
     // see the explanation elsewere when we set is_translucent_.
     MARGINS margins = {-1, -1, -1, -1};
+    ++dwm_extend_frame_call_count_for_testing_;
     DwmExtendFrameIntoClientArea(hwnd(), &margins);
 
     ::SetProp(hwnd(), ui::kWindowTranslucent, reinterpret_cast<HANDLE>(1));
+  } else if (base::FeatureList::IsEnabled(
+                 features::kSkipRedundantInitialDwmFrameExtension)) {
+    // Non-translucent HWNDs start with zero DWM frame margins; seed the cache
+    // to skip the first zero-inset `DwmExtendFrameIntoClientArea()` call.
+    last_dwm_frame_insets_ = gfx::Insets();
   }
 
   if (base::win::GetVersion() >= base::win::Version::WIN11 &&
@@ -4027,10 +4039,7 @@ void HWNDMessageHandler::UpdateDwmFrame() {
     if (last_dwm_frame_insets_ == insets) {
       return;
     }
-    last_dwm_frame_insets_ = insets;
-    MARGINS margins = {insets.left(), insets.right(), insets.top(),
-                       insets.bottom()};
-    DwmExtendFrameIntoClientArea(hwnd(), &margins);
+    ExtendDwmFrame(insets);
   }
 }
 
