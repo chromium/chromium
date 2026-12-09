@@ -139,8 +139,6 @@ void EmailOneTimeTokenFetcher::StartOneTimeTokenServiceCall(
     signin::AccessTokenInfo info) {
   auto resource_request = std::make_unique<network::ResourceRequest>();
   GURL url = GetOneTimeTokenServiceUrl("v1/onetimetokens:fetchEmail");
-
-  // TODO(crbug.com/486806779): figure out correct encoding.
   url = net::AppendQueryParameter(
       url, "encryptedMessageReference",
       base::Base64UrlEncode(encrypted_message_reference_,
