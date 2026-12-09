@@ -42,12 +42,14 @@ ClearKeyPlayer.prototype.onMessage = function(message) {
     if (keySystem == MESSAGE_TYPE_TEST_KEYSYSTEM) {
       if (isNaN(expiration) || expiration != ECK_RENEWAL_EXPIRATION) {
         Utils.timeLog('Unexpected expiration: ', expiration);
-        Utils.failTest(error, EME_UPDATE_FAILED);
+        Utils.failTest(
+            'Unexpected expiration: ' + expiration, EME_UPDATE_FAILED);
       }
     } else {
       if (!isNaN(mediaKeySession.expiration)) {
         Utils.timeLog('Unexpected expiration: ', expiration);
-        Utils.failTest(error, EME_UPDATE_FAILED);
+        Utils.failTest(
+            'Unexpected expiration: ' + expiration, EME_UPDATE_FAILED);
       }
     }
   }).catch(function(error) {

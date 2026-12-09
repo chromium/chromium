@@ -65,13 +65,20 @@ PlayerUtils.registerEMEEventListeners = function(player) {
       });
       mediaKeySession.addEventListener('keystatuseschange', function(e) {
         const result = [];
+        let hasInternalError = false;
         for (let item of mediaKeySession.keyStatuses) {
+          const status = item[1];
           result.push(`{kid:${
               Utils.base64urlEncode(
-                  Utils.convertToUint8Array(item[0]))},status:${item[1]}}`);
+                  Utils.convertToUint8Array(item[0]))},status:${status}}`);
+          if (status === 'internal-error') {
+            hasInternalError = true;
+          }
         }
         Utils.timeLog('KeyStatusesChange: ' + result.join(','));
-        if (player.testConfig.playCount == 0) {
+        if (hasInternalError) {
+          Utils.failTest('Key status is internal-error', EME_ERROR_EVENT);
+        } else if (player.testConfig.playCount == 0) {
           Utils.setResultInTitle('ENDED');
         }
       });
