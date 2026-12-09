@@ -723,6 +723,10 @@ from check_glic_api_test_registration_test import (  # noqa: E402
   CheckGlicApiTestRegistrationTsHandlingTest,  # noqa: F401
   CheckGlicApiTestRegistrationTypeScriptExtractorTest,  # noqa: F401
 )
+from check_raw_js_strings_test import (  # noqa: E402
+  CheckRawJsStringsDetectionTest,  # noqa: F401
+  CheckRawJsStringsFixTest,  # noqa: F401
+)
 from sort_headers_test import SortHeadersTest  # noqa: E402, F401
 
 _glic_presubmit_path = os.path.join(
@@ -1332,6 +1336,64 @@ class CheckGlicMetricsTest(unittest.TestCase):
       self.mock_read_file_xml,
     )
     self.assertEqual(len(results), 1)
+
+
+class CheckRawJsStringsPresubmitTest(unittest.TestCase):
+  """Tests PRESUBMIT.CheckRawJsStrings wiring, file filter, and line scoping."""
+
+  def _run(self, mock_files):
+    mock_input_api = PRESUBMIT_test_mocks.MockInputApi()
+    mock_input_api.InitFiles(mock_files)
+    mock_output_api = PRESUBMIT_test_mocks.MockOutputApi()
+    return PRESUBMIT.CheckRawJsStrings(mock_input_api, mock_output_api)
+
+  def testFlagsChangedViolationWithLineScopedFixHint(self):
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/sample_test.cc',
+      [
+        'void Test() {',
+        '  EvalJs(wc, R"(',
+        '    () => document.title',
+        '  )");',
+        '}',
+      ],
+    )
+    results = self._run([mock_file])
+    self.assertEqual(len(results), 1)
+    self.assertEqual(results[0].type, 'error')
+    self.assertIn(
+      'python3 chrome/browser/glic/tools/check_raw_js_strings.py --fix '
+      'chrome/browser/glic/sample_test.cc:2-4',
+      results[0].message,
+    )
+    self.assertIn('// nocheck', results[0].message)
+    self.assertIn('chrome/browser/glic/sample_test.cc:2-4', results[0].items[0])
+
+  def testIgnoresUnchangedLinesAndFilesOutsideGlic(self):
+    glic_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/sample_test.cc',
+      [
+        '// Touched comment',
+        'void Test() {',
+        '  EvalJs(wc, R"(',
+        '    () => document.title',
+        '  )");',
+        '}',
+      ],
+    )
+    glic_file._changed_contents = [(1, '// Touched comment')]
+
+    outside_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/other/sample_test.cc',
+      [
+        'void Test() {',
+        '  EvalJs(wc, R"(',
+        '    () => document.title',
+        '  )");',
+        '}',
+      ],
+    )
+    self.assertEqual(self._run([glic_file, outside_file]), [])
 
 
 if __name__ == '__main__':
