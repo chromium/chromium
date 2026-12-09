@@ -3009,6 +3009,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/593141620
+      name: "EditingApplyStyleSkipUserAgentShadow",
+      status: "stable",
+    },
+    {
       // https://crbug.com/589891966
       name: "EditingCommandAbortOnDocumentChange",
       status: "stable",

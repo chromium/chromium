@@ -7,11 +7,16 @@
 #include "build/buildflag.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/text.h"
+#include "third_party/blink/renderer/core/editing/editing_style.h"
+#include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/editing/testing/selection_sample.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/execution_context/security_context.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -442,6 +447,42 @@ TEST_F(InsertTextCommandTest, TrivialReplaceWithTargetTextRemovedDuringBlur) {
   EXPECT_FALSE(command.Apply());
   EXPECT_TRUE(listener->invoked());
   EXPECT_FALSE(target_text->isConnected());
+}
+
+TEST_F(InsertTextCommandTest, TypingStyleIgnoredInTextControls) {
+  SetBodyContent(
+      "<input id='inp' value='b'>"
+      "<textarea id='ta'>c</textarea>");
+  auto* input = To<TextControlElement>(GetElementById("inp"));
+  auto* textarea = To<TextControlElement>(GetElementById("ta"));
+
+  input->Focus();
+  input->setSelectionStart(0);
+  input->setSelectionEnd(0);
+  GetDocument().GetFrame()->GetEditor().SetTypingStyle(
+      MakeGarbageCollected<EditingStyle>(CSSPropertyID::kBackgroundColor,
+                                         "rgb(1, 2, 3)",
+                                         SecureContextMode::kInsecureContext));
+  auto& input_cmd = *MakeGarbageCollected<InsertTextCommand>(
+      GetDocument(), "x", EditCommand::PasswordEchoBehavior::kDoNotEcho);
+  EXPECT_TRUE(input_cmd.Apply());
+  EXPECT_EQ("xb", input->InnerEditorValue());
+  EXPECT_FALSE(
+      input->InnerEditorElement()->QuerySelector(AtomicString("span")));
+
+  textarea->Focus();
+  textarea->setSelectionStart(0);
+  textarea->setSelectionEnd(0);
+  GetDocument().GetFrame()->GetEditor().SetTypingStyle(
+      MakeGarbageCollected<EditingStyle>(CSSPropertyID::kBackgroundColor,
+                                         "rgb(1, 2, 3)",
+                                         SecureContextMode::kInsecureContext));
+  auto& ta_cmd = *MakeGarbageCollected<InsertTextCommand>(
+      GetDocument(), "y", EditCommand::PasswordEchoBehavior::kDoNotEcho);
+  EXPECT_TRUE(ta_cmd.Apply());
+  EXPECT_EQ("yc", textarea->InnerEditorValue());
+  EXPECT_FALSE(
+      textarea->InnerEditorElement()->QuerySelector(AtomicString("span")));
 }
 
 }  // namespace blink

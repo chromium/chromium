@@ -202,9 +202,24 @@ Position ApplyStyleCommand::EndPosition() {
   return end_;
 }
 
+bool ApplyStyleCommand::CanApplyToCurrentPositions() {
+  const Node* start_node = StartPosition().AnchorNode();
+  const Node* end_node = EndPosition().AnchorNode();
+  if (!start_node || !end_node || !start_node->InActiveDocument() ||
+      !end_node->InActiveDocument()) {
+    return false;
+  }
+  return !start_node->IsInUserAgentShadowRoot() &&
+         !end_node->IsInUserAgentShadowRoot();
+}
+
 void ApplyStyleCommand::DoApply(EditingState* editing_state) {
   DCHECK(StartPosition().IsNotNull());
   DCHECK(EndPosition().IsNotNull());
+  if (RuntimeEnabledFeatures::EditingApplyStyleSkipUserAgentShadowEnabled() &&
+      !CanApplyToCurrentPositions()) {
+    return;
+  }
   switch (property_level_) {
     case kPropertyDefault: {
       // Apply the block-centric properties of the style.
@@ -214,6 +229,11 @@ void ApplyStyleCommand::DoApply(EditingState* editing_state) {
         ApplyBlockStyle(block_style, editing_state);
         if (editing_state->IsAborted())
           return;
+        if (RuntimeEnabledFeatures::
+                EditingApplyStyleSkipUserAgentShadowEnabled() &&
+            !CanApplyToCurrentPositions()) {
+          return;
+        }
       }
       // Apply any remaining styles to the inline elements.
       if (!style_->IsEmpty() || styled_inline_element_ ||
@@ -221,6 +241,11 @@ void ApplyStyleCommand::DoApply(EditingState* editing_state) {
         ApplyRelativeFontStyleChange(style_.Get(), editing_state);
         if (editing_state->IsAborted())
           return;
+        if (RuntimeEnabledFeatures::
+                EditingApplyStyleSkipUserAgentShadowEnabled() &&
+            !CanApplyToCurrentPositions()) {
+          return;
+        }
         ApplyInlineStyle(style_.Get(), editing_state);
         if (editing_state->IsAborted())
           return;

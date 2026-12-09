@@ -172,6 +172,7 @@ class CORE_EXPORT ApplyStyleCommand final : public CompositeEditCommand {
   void UpdateStartEnd(const EphemeralRange&);
   Position StartPosition();
   Position EndPosition();
+  bool CanApplyToCurrentPositions();
 
   const Member<EditingStyle> style_;
   const InputEvent::InputType input_type_ = InputEvent::InputType::kNone;

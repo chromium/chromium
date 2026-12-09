@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
@@ -253,4 +254,36 @@ TEST_F(ApplyStyleCommandTest, RemoveEmptyItalic) {
   EXPECT_TRUE(command->Apply());
   EXPECT_EQ("<div><input>| </div>A", GetSelectionTextFromBody());
 }
+
+TEST_F(ApplyStyleCommandTest, SkipsUserAgentShadowRootPositions) {
+  SetBodyContent(
+      "<input id='inp' value='abc'><div id='ed' contenteditable>def</div>");
+  auto* input = To<TextControlElement>(GetElementById("inp"));
+  Element* ed = GetElementById("ed");
+  Element* inner_editor = input->InnerEditorElement();
+  Node* input_text = inner_editor->firstChild();
+  ASSERT_TRUE(input_text);
+
+  auto* style = MakeGarbageCollected<EditingStyle>(
+      CSSPropertyID::kBackgroundColor, "rgb(1, 2, 3)",
+      SecureContextMode::kInsecureContext);
+
+  MakeGarbageCollected<ApplyStyleCommand>(
+      GetDocument(), style, Position(input_text, 0), Position(input_text, 2))
+      ->Apply();
+  EXPECT_FALSE(inner_editor->QuerySelector(AtomicString("span")));
+  EXPECT_EQ("abc", input->InnerEditorValue());
+
+  Selection().SetSelection(SelectionInDomTree::Builder()
+                               .Collapse(Position(input_text, 1))
+                               .Extend(Position(ed->firstChild(), 2))
+                               .Build(),
+                           SetSelectionOptions());
+  MakeGarbageCollected<ApplyStyleCommand>(GetDocument(), style,
+                                          InputEvent::InputType::kNone)
+      ->Apply();
+  EXPECT_FALSE(inner_editor->QuerySelector(AtomicString("span")));
+  EXPECT_EQ("abc", input->InnerEditorValue());
+}
+
 }  // namespace blink
