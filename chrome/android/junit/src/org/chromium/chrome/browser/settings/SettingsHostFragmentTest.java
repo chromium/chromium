@@ -22,6 +22,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources.Theme;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
@@ -33,6 +34,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
 import org.junit.After;
@@ -46,6 +48,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -67,6 +70,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.settings.PaddedItemDecorationWithDivider;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.site_settings.BaseSiteSettingsFragment;
+import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.sync.SyncService;
 import org.chromium.ui.base.ActivityResultTracker;
@@ -254,8 +258,15 @@ public class SettingsHostFragmentTest {
     }
 
     @Test
-    public void testOnViewCreated_noLastIntent_fallsBackToActivityIntent() {
+    public void testOnViewCreated_noLastIntent_ignoresUntrustedActivityIntent() {
         SettingsIntentUtil.setLastIntentForTesting(null);
+        // The host activity is exported, so another app can supply extras on its intent. Without
+        // trusted Chrome extras, the activity intent must be ignored. https://crbug.com/592298349
+        mActivity
+                .getIntent()
+                .putExtra(
+                        SettingsIntentUtil.EXTRA_SHOW_FRAGMENT,
+                        SecondFakeSettingsFragment.class.getName());
 
         var fragment = new TestSettingsHostFragment();
         mActivity
@@ -264,7 +275,59 @@ public class SettingsHostFragmentTest {
                 .add(android.R.id.content, fragment, SettingsHostFragment.SETTINGS_NATIVE_PAGE_TAG)
                 .commitNow();
 
-        assertSame(mActivity.getIntent(), fragment.getCapturedIntent());
+        assertNull(fragment.getCapturedIntent());
+    }
+
+    @Test
+    public void testOnViewCreated_noLastIntent_ignoresTrustedNonSettingsActivityIntent() {
+        SettingsIntentUtil.setLastIntentForTesting(null);
+        Intent nonSettingsIntent = new Intent(mActivity, TestChromeBaseAppCompatActivity.class);
+        nonSettingsIntent.setData(Uri.parse("https://example.com"));
+        nonSettingsIntent.putExtra(
+                SettingsIntentUtil.EXTRA_SHOW_FRAGMENT, SecondFakeSettingsFragment.class.getName());
+        IntentUtils.addTrustedIntentExtras(nonSettingsIntent);
+
+        try (ActivityScenario<TestChromeBaseAppCompatActivity> scenario =
+                ActivityScenario.launch(nonSettingsIntent)) {
+            scenario.onActivity(
+                    activity -> {
+                        var fragment = new TestSettingsHostFragment();
+                        activity.getSupportFragmentManager()
+                                .beginTransaction()
+                                .add(
+                                        android.R.id.content,
+                                        fragment,
+                                        SettingsHostFragment.SETTINGS_NATIVE_PAGE_TAG)
+                                .commitNow();
+                        assertNull(fragment.getCapturedIntent());
+                    });
+        }
+    }
+
+    @Test
+    public void testOnViewCreated_noLastIntent_fallsBackToTrustedSettingsActivityIntent() {
+        SettingsIntentUtil.setLastIntentForTesting(null);
+        Intent settingsIntent = new Intent(mActivity, TestChromeBaseAppCompatActivity.class);
+        settingsIntent.setData(Uri.parse(UrlConstants.SETTINGS_URL));
+        settingsIntent.putExtra(
+                SettingsIntentUtil.EXTRA_SHOW_FRAGMENT, SecondFakeSettingsFragment.class.getName());
+        IntentUtils.addTrustedIntentExtras(settingsIntent);
+
+        try (ActivityScenario<TestChromeBaseAppCompatActivity> scenario =
+                ActivityScenario.launch(settingsIntent)) {
+            scenario.onActivity(
+                    activity -> {
+                        var fragment = new TestSettingsHostFragment();
+                        activity.getSupportFragmentManager()
+                                .beginTransaction()
+                                .add(
+                                        android.R.id.content,
+                                        fragment,
+                                        SettingsHostFragment.SETTINGS_NATIVE_PAGE_TAG)
+                                .commitNow();
+                        assertSame(activity.getIntent(), fragment.getCapturedIntent());
+                    });
+        }
     }
 
     @Test

@@ -5,11 +5,18 @@
 package org.chromium.chrome.browser.settings;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+
+import androidx.fragment.app.Fragment;
+import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.about_settings.AboutChromeSettings;
 
 /** Robolectric unit tests for {@link MultiColumnSettings}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -25,5 +32,18 @@ public class MultiColumnSettingsUnitTest {
         MultiColumnSettings fragment = new MultiColumnSettings();
 
         assertFalse(fragment.isTwoColumn());
+    }
+
+    @Test
+    public void testIsValidDetailFragment() {
+        Context context = ApplicationProvider.getApplicationContext();
+
+        assertTrue(
+                MultiColumnSettings.isValidDetailFragment(
+                        context, AboutChromeSettings.class.getName()));
+        assertFalse(MultiColumnSettings.isValidDetailFragment(context, Fragment.class.getName()));
+        assertFalse(MultiColumnSettings.isValidDetailFragment(context, String.class.getName()));
+        assertFalse(
+                MultiColumnSettings.isValidDetailFragment(context, "com.example.NotARealFragment"));
     }
 }

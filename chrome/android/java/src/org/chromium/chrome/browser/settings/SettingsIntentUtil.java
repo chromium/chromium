@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.embedder_support.util.UrlUtilities;
 
 @NullMarked
 public class SettingsIntentUtil {
@@ -61,6 +62,25 @@ public class SettingsIntentUtil {
     public static void setLastIntentForTesting(@Nullable Intent intent) {
         sLastIntent = intent;
         ResettersForTesting.register(() -> sLastIntent = null);
+    }
+
+    /**
+     * Returns whether {@code intent} is a trusted Chrome-originated intent targeting Chrome
+     * settings.
+     *
+     * <p>Requires both a trusted self-origin token and a settings URI so unrelated intents cannot
+     * forward fragment extras into a settings tab. https://crbug.com/592298349
+     */
+    static boolean isTrustedSettingsIntent(@Nullable Intent intent) {
+        if (!IntentUtils.isTrustedIntentFromSelf(intent)) {
+            return false;
+        }
+        Uri data = intent.getData();
+        if (data == null) {
+            return false;
+        }
+        return UrlUtilities.isChromeScheme(data.getScheme())
+                && UrlConstants.SETTINGS_HOST.equalsIgnoreCase(data.getHost());
     }
 
     /**

@@ -131,6 +131,14 @@ public class MultiColumnSettingsTest {
         }
     }
 
+    // Fragment that is not an EmbeddableSettingsPage, so an intent must not put it in the detail
+    // pane.
+    @UsedByReflection("MultiColumnSettingsTest.java")
+    public static class NonEmbeddableTestFragment extends Fragment {
+        @UsedByReflection("MultiColumnSettingsTest.java")
+        public NonEmbeddableTestFragment() {}
+    }
+
     @Before
     public void setUp() {
         MainSettings.setSkipPreferencesForTesting(true);
@@ -568,6 +576,49 @@ public class MultiColumnSettingsTest {
                     assertTrue(
                             "Header fragment should be an instance of MainSettings",
                             settings.onCreatePreferenceHeader() instanceof TestMainSettings);
+                });
+    }
+
+    /**
+     * An intent must not be able to put a fragment that is not an {@link EmbeddableSettingsPage} in
+     * the detail pane. https://crbug.com/592298349
+     */
+    @Test
+    @SmallTest
+    public void testProcessPendingFragmentIntent_NonEmbeddableFragment_NotInstantiated() {
+        Intent intent = new Intent();
+        intent.putExtra(
+                SettingsIntentUtil.EXTRA_SHOW_FRAGMENT, NonEmbeddableTestFragment.class.getName());
+        intent.putExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT_ARGUMENTS, new Bundle());
+
+        mBlankUiActivityTestRule.launchActivity(null);
+        BlankUiTestActivity activity = mBlankUiActivityTestRule.getActivity();
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TestMultiColumnSettings settings = new TestMultiColumnSettings();
+                    settings.setPendingFragmentIntent(intent);
+
+                    activity.getSupportFragmentManager()
+                            .beginTransaction()
+                            .add(android.R.id.content, settings)
+                            .commitNow();
+
+                    // PreferenceHeaderFragmentCompat already called this during onViewCreated().
+                    // TestMultiColumnSettings caches that result.
+                    Fragment detailFragment = settings.onCreateInitialDetailFragment();
+                    assertFalse(
+                            "A fragment that is not embeddable must not be instantiated",
+                            detailFragment instanceof NonEmbeddableTestFragment);
+                    // The intent is handled as if it named no fragment at all, so the detail pane
+                    // falls back to the fragment of the first preference header.
+                    assertTrue(
+                            "Detail pane should fall back to the default detail fragment",
+                            detailFragment instanceof TestFragment);
+
+                    // The extras are consumed even though they were rejected.
+                    assertFalse(intent.hasExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT));
+                    assertFalse(intent.hasExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT_ARGUMENTS));
                 });
     }
 

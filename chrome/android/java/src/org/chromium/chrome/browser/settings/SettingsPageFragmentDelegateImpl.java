@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.AppBarLayout;
 
+import org.chromium.base.IntentUtils;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -326,17 +327,22 @@ public class SettingsPageFragmentDelegateImpl
         assert mActivity instanceof ActivityLifecycleDispatcherProvider;
         ((ActivityLifecycleDispatcherProvider) mActivity).getLifecycleDispatcher().register(this);
 
-        // Compute initial breadcrumb path.
+        // Compute initial breadcrumb path. Only trust the host activity's intent if it is a
+        // trusted settings intent from Chrome, since the host activity (e.g. ChromeTabbedActivity)
+        // is exported. https://crbug.com/592298349
         Bundle savedInstanceState = getSavedInstanceState();
         if (savedInstanceState == null) {
             Intent intent = mActivity.getIntent();
-            mInitialBreadcrumbPath =
-                    SettingsBreadcrumbUtil.getInitialBreadcrumbPath(
-                            /* context= */ mActivity,
-                            assertNonNull(mProfile),
-                            intent.getStringExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT),
-                            intent.getBundleExtra(
-                                    SettingsIntentUtil.EXTRA_SHOW_FRAGMENT_ARGUMENTS));
+            if (SettingsIntentUtil.isTrustedSettingsIntent(intent)) {
+                mInitialBreadcrumbPath =
+                        SettingsBreadcrumbUtil.getInitialBreadcrumbPath(
+                                /* context= */ mActivity,
+                                assertNonNull(mProfile),
+                                IntentUtils.safeGetStringExtra(
+                                        intent, SettingsIntentUtil.EXTRA_SHOW_FRAGMENT),
+                                IntentUtils.safeGetBundleExtra(
+                                        intent, SettingsIntentUtil.EXTRA_SHOW_FRAGMENT_ARGUMENTS));
+            }
         } else {
             mInitialBreadcrumbPath =
                     SettingsBreadcrumbUtil.getInitialBreadcrumbPath(savedInstanceState);
