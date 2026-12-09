@@ -238,10 +238,6 @@ class CONTENT_EXPORT RenderFrameHostManager {
     // to see what it should do.
     virtual bool FocusLocationBarByDefault() = 0;
 
-    // If the delegate is an inner WebContents, reattach it to the outer
-    // WebContents.
-    virtual void ReattachOuterDelegateIfNeeded() = 0;
-
     // Called when a FrameTreeNode is destroyed.
     virtual void OnFrameTreeNodeDestroyed(FrameTreeNode* node) = 0;
 
@@ -434,10 +430,7 @@ class CONTENT_EXPORT RenderFrameHostManager {
       const std::optional<blink::LocalFrameToken>& opener_frame_token,
       SiteInstanceGroup* source_site_instance_group);
 
-  // Creates and initializes a RenderFrameHost. If |for_early_commit| is true
-  // then this RenderFrameHost and its RenderFrame will be prepared knowing that
-  // it will be committed immediately. If false the it will be committed later,
-  // following the usual navigation path. |browsing_context_state| is the
+  // Creates and initializes a RenderFrameHost. |browsing_context_state| is the
   // BrowsingContextState that will be stored in the speculative
   // RenderFrameHost. `navigation_metrics_token` is a token identifying the
   // navigation for which this speculative frame is being created; it allows
@@ -447,7 +440,6 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // frame trees.
   std::unique_ptr<RenderFrameHostImpl> CreateSpeculativeRenderFrame(
       SiteInstanceImpl* instance,
-      bool for_early_commit,
       const scoped_refptr<BrowsingContextState>& browsing_context_state,
       const std::optional<base::UnguessableToken>& navigation_metrics_token);
 

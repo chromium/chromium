@@ -4511,15 +4511,13 @@ bool RenderFrameHostManager::CreateSpeculativeRenderFrameHost(
       navigation_metrics_token);
 
   speculative_render_frame_host_ = CreateSpeculativeRenderFrame(
-      new_instance, recovering_without_early_commit, browsing_context_state,
-      navigation_metrics_token);
+      new_instance, browsing_context_state, navigation_metrics_token);
   return !!speculative_render_frame_host_;
 }
 
 std::unique_ptr<RenderFrameHostImpl>
 RenderFrameHostManager::CreateSpeculativeRenderFrame(
     SiteInstanceImpl* instance,
-    bool recovering_without_early_commit,
     const scoped_refptr<BrowsingContextState>& browsing_context_state,
     const std::optional<base::UnguessableToken>& navigation_metrics_token) {
   TRACE_EVENT("navigation",

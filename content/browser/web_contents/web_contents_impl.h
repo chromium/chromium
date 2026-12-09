@@ -1292,7 +1292,6 @@ class CONTENT_EXPORT WebContentsImpl
       RenderFrameProxyHost* proxy_host,
       const std::optional<base::UnguessableToken>& navigation_metrics_token)
       override;
-  void ReattachOuterDelegateIfNeeded() override;
   void CreateRenderWidgetHostViewForRenderManager(
       RenderViewHost* render_view_host) override;
   void BeforeUnloadFiredFromRenderManager(
@@ -1600,6 +1599,9 @@ class CONTENT_EXPORT WebContentsImpl
 
   // Reattaches this inner WebContents to its outer WebContents.
   virtual void ReattachToOuterWebContentsFrame();
+
+  // If this is an inner WebContents, reattaches it to its outer WebContents.
+  void ReattachOuterDelegateIfNeeded();
 
   // Notifies observers that this WebContents completed preview activation
   // steps.
