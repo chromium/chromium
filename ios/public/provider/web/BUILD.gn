@@ -5,6 +5,7 @@
 group("web") {
   deps = [
     ":cobalt",
+    ":js_evaluation",
     ":sustained_page",
     ":zoom",
   ]
@@ -12,6 +13,10 @@ group("web") {
 
 source_set("cobalt") {
   sources = [ "cobalt_api.h" ]
+}
+
+source_set("js_evaluation") {
+  sources = [ "js_evaluation_api.h" ]
 }
 
 source_set("sustained_page") {

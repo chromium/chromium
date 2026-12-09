@@ -5,6 +5,7 @@
 group("providers") {
   deps = [
     ":cobalt",
+    ":js_evaluation",
     ":sustained_page",
     ":zoom",
   ]
@@ -13,6 +14,12 @@ group("providers") {
 source_set("cobalt") {
   sources = [ "web_cobalt.mm" ]
   deps = [ "//ios/public/provider/web:cobalt" ]
+}
+
+source_set("js_evaluation") {
+  sources = [ "web_js_evaluation.mm" ]
+  deps = [ "//ios/public/provider/web:js_evaluation" ]
+  frameworks = [ "WebKit.framework" ]
 }
 
 source_set("sustained_page") {
