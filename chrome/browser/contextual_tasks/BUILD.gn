@@ -878,6 +878,7 @@ source_set("unit_tests") {
     sources += [
       "android/contextual_tasks_bridge_unittest.cc",
       "android/contextual_tasks_omnibox_query_helper_unittest.cc",
+      "android/contextual_tasks_panel_host_desktop_android_unittest.cc",
     ]
   } else {
     sources += [

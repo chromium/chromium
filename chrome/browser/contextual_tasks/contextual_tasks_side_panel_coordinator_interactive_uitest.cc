@@ -101,6 +101,7 @@
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -561,11 +562,11 @@ class ContextualTasksSidePanelPermissionDashboardPreservedCloseInteractiveUiTest
 // 3. User reopens the side panel; capture remains stopped and no blocked
 //    indicator chip is shown.
 // 4. User starts microphone capture again and switches to another side panel
-//    entry (Bookmarks); active capture stops immediately and remains stopped
-//    after switching back to Contextual Tasks.
+//    entry (Bookmarks); active capture stops immediately and the hosted
+//    `WebContents` becomes hidden until switching back to Contextual Tasks.
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksSidePanelPermissionDashboardPreservedCloseInteractiveUiTest,
-    CloseAndReplaceStopActiveCapture) {
+    CloseAndReplaceStopActiveCaptureAndHideWebContents) {
   SetUpTasks();
   EXPECT_CALL(mock_active_task_context_provider_observer_,
               OnContextTabsChanged(testing::_))
@@ -631,6 +632,12 @@ IN_PROC_BROWSER_TEST_F(
       Do([&]() { coordinator->Close(); }),
       WaitForHide(kContextualTasksSidePanelWebViewElementId),
       CheckResult([&]() { return static_cast<bool>(panel_wc); }, true),
+      CheckResult(
+          [&]() {
+            return coordinator->permission_controller()->IsActiveWebContents(
+                panel_wc.get());
+          },
+          false),
       CheckResult([&]() { return audio_stopped; }, true),
       CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
                   false),
@@ -656,6 +663,12 @@ IN_PROC_BROWSER_TEST_F(
             return coordinator->GetActiveWebContents() == panel_wc.get();
           },
           true),
+      CheckResult(
+          [&]() {
+            return coordinator->permission_controller()->IsActiveWebContents(
+                panel_wc.get());
+          },
+          true),
       CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
                   false),
       CheckResult(
@@ -667,7 +680,8 @@ IN_PROC_BROWSER_TEST_F(
           false),
 
       // Start microphone capture again, then replace the Contextual Tasks side
-      // panel with Bookmarks. Active capture stops immediately.
+      // panel with Bookmarks. Active capture stops immediately and the hosted
+      // `WebContents` becomes hidden.
       Do(start_audio_capture),
       CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
                   true),
@@ -676,15 +690,31 @@ IN_PROC_BROWSER_TEST_F(
       }),
       WaitForHide(kContextualTasksSidePanelWebViewElementId),
       CheckResult([&]() { return static_cast<bool>(panel_wc); }, true),
+      CheckResult(
+          [&]() {
+            return coordinator->permission_controller()->IsActiveWebContents(
+                panel_wc.get());
+          },
+          false),
       CheckResult([&]() { return audio_stopped; }, true),
       CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
                   false),
+      CheckResult([&]() { return panel_wc->GetVisibility(); },
+                  content::Visibility::HIDDEN),
 
-      // Switching back to Contextual Tasks keeps capture stopped.
+      // Switching back to Contextual Tasks restores visibility.
       Do([&]() {
         SidePanelUI::From(browser())->Show(SidePanelEntryId::kContextualTasks);
       }),
       WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      CheckResult([&]() { return panel_wc->GetVisibility(); },
+                  content::Visibility::VISIBLE),
+      CheckResult(
+          [&]() {
+            return coordinator->permission_controller()->IsActiveWebContents(
+                panel_wc.get());
+          },
+          true),
       CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
                   false));
 }

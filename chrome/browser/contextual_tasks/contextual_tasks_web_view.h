@@ -119,6 +119,7 @@ class ContextualTasksWebView
 
   // views::View:
   void AddedToWidget() override;
+  void RemovedFromWidget() override;
   void OnThemeChanged() override;
 
   // content::WebContentsDelegate:
@@ -221,6 +222,11 @@ class ContextualTasksWebView
   // Returns whether a permission request chip or activity indicator chip is
   // currently visible in the side panel toolbar.
   bool IsPermissionChipVisible() const;
+
+  // Returns whether `web_contents` is visible in a widget-attached, active
+  // side panel and allowed to request media capture or Web Speech microphone
+  // access. Returns false if unattached or `web_contents` is `nullptr`.
+  bool IsMediaAccessAllowed(content::WebContents* web_contents) const;
 
   // The browser window interface associated with this view.
   raw_ptr<BrowserWindowInterface> browser_window_ = nullptr;

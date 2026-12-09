@@ -57,6 +57,7 @@
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/speech_recognition_manager.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/test/fake_speech_recognition_manager.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
@@ -1407,6 +1408,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
   prm->DocumentOnLoadCompletedInPrimaryMainFrame();
 
   controller()->SetActiveWebContents(web_contents());
+  EXPECT_TRUE(controller()->IsActiveWebContents(web_contents()));
 
   // Add an in-progress permission prompt before deactivating.
   permissions::MockPermissionRequest::MockPermissionRequestState existing_state;
@@ -1470,6 +1472,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
                   {web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
                    subframe->GetGlobalId(),
                    inner_wc->GetPrimaryMainFrame()->GetGlobalId()}));
+  EXPECT_FALSE(controller()->IsActiveWebContents(web_contents()));
 
   // A repeated `SetActiveWebContents(nullptr)` is a no-op and does not repost
   // speech abort tasks.
@@ -1500,6 +1503,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
   EXPECT_FALSE(prm->IsRequestInProgress());
 
   controller()->SetActiveWebContents(web_contents());
+  EXPECT_TRUE(controller()->IsActiveWebContents(web_contents()));
 
   permissions::MockPermissionRequest::MockPermissionRequestState resumed_state;
   prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
@@ -1526,6 +1530,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
   prm->DocumentOnLoadCompletedInPrimaryMainFrame();
 
   controller()->RegisterWebContents(web_contents(), /*start_inactive=*/true);
+  EXPECT_FALSE(controller()->IsActiveWebContents(web_contents()));
 
   permissions::MockPermissionRequest::MockPermissionRequestState inactive_state;
   prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
@@ -1536,6 +1541,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
   EXPECT_TRUE(inactive_state.cancelled);
 
   controller()->SetActiveWebContents(web_contents());
+  EXPECT_TRUE(controller()->IsActiveWebContents(web_contents()));
 
   permissions::MockPermissionRequest::MockPermissionRequestState request_state;
   prm->AddRequest(web_contents()->GetPrimaryMainFrame(),
@@ -1754,6 +1760,51 @@ TEST_F(ContextualTasksPermissionControllerTest,
       content::MediaStreamUI::StateChangeCallback());
   flush_tasks();
   EXPECT_FALSE(active_audio_stopped);
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       IsMediaAccessAllowedFailsClosedWhenUnavailableOrInactive) {
+  ASSERT_EQ(web_contents()->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Null pointers fail closed.
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      /*browser_window=*/nullptr, web_contents()));
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), /*web_contents=*/nullptr));
+
+  // A browser window without a registered `ContextualTasksPanelController`
+  // fails closed.
+  ui::UnownedUserDataHost empty_host;
+  testing::NiceMock<MockBrowserWindowInterface> window_without_controller;
+  ON_CALL(window_without_controller, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(empty_host));
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      &window_without_controller, web_contents()));
+
+  // A panel controller with a null permission controller fails closed.
+  ON_CALL(mock_panel_controller(), permission_controller())
+      .WillByDefault(testing::Return(nullptr));
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), web_contents()));
+
+  // With a permission controller attached, media access requires the
+  // `WebContents` to be both active and visible.
+  ON_CALL(mock_panel_controller(), permission_controller())
+      .WillByDefault(testing::Return(controller()));
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), web_contents()));
+
+  controller()->SetActiveWebContents(web_contents());
+  EXPECT_TRUE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), web_contents()));
+
+  web_contents()->WasHidden();
+  EXPECT_FALSE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), web_contents()));
+
+  web_contents()->WasShown();
+  EXPECT_TRUE(ContextualTasksPermissionController::IsMediaAccessAllowed(
+      mock_browser_window(), web_contents()));
 }
 
 }  // namespace contextual_tasks

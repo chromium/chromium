@@ -7072,15 +7072,20 @@ TEST_F(
   // Unattached cached `WebContents` starts `HIDDEN`, stays `HIDDEN` when
   // `SetWebContents()` runs while the panel host is closed, and becomes
   // `VISIBLE` once the panel host is shown.
+  ContextualTasksPermissionController* permission_controller =
+      coordinator_->permission_controller();
+  ASSERT_NE(permission_controller, nullptr);
   CreateCachedWebContentsForTesting(old_task.GetTaskId(), /*is_open=*/true);
   content::WebContents* panel_contents =
       GetWebContentsForTaskForTesting(old_task.GetTaskId());
   ASSERT_NE(panel_contents, nullptr);
   EXPECT_EQ(panel_contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_contents));
 
   UpdateWebContentsForActiveTab();
   ASSERT_EQ(panel_contents, coordinator_->GetActiveWebContents());
   EXPECT_EQ(panel_contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_contents));
 
   ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
       .WillByDefault(Return(true));
@@ -7090,10 +7095,8 @@ TEST_F(
       ContextualTasksPanelHost::SurfaceState::kVisible,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
   EXPECT_EQ(panel_contents->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_contents));
 
-  ContextualTasksPermissionController* permission_controller =
-      coordinator_->permission_controller();
-  ASSERT_NE(permission_controller, nullptr);
   ContextualTasksLocationBar* location_bar =
       permission_controller->GetLocationBarForTesting();
   ASSERT_NE(location_bar, nullptr);
@@ -7133,6 +7136,7 @@ TEST_F(
   ASSERT_NE(rebuilt_contents, nullptr);
   ASSERT_NE(rebuilt_contents, panel_contents);
   EXPECT_EQ(rebuilt_contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(rebuilt_contents));
 
   // A permission request on the unattached background-rebuilt `WebContents` is
   // cancelled immediately while hidden and cannot hijack the active task's
@@ -7167,6 +7171,7 @@ TEST_F(
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(rebuilt_contents->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(rebuilt_contents));
   permissions::MockPermissionRequest::MockPermissionRequestState
       resumed_rebuilt_state;
   rebuilt_prm->AddRequest(
@@ -7257,6 +7262,11 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
       GetWebContentsForTaskForTesting(task2.GetTaskId());
   ASSERT_NE(panel_wc1, nullptr);
   ASSERT_NE(panel_wc2, nullptr);
+  ContextualTasksPermissionController* permission_controller =
+      coordinator_->permission_controller();
+  ASSERT_NE(permission_controller, nullptr);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc2));
 
   // Open on `tab1`. Mirror `ContextualTasksPanelHostDesktop`'s open state on
   // `Show()` / `Close()` so `Hide()` and `Unhide()` transitions match real
@@ -7272,46 +7282,56 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
   });
   SetActiveTab(tab1);
   coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_wc1));
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc2));
 
-  // 1) Closing or replacing the panel surface stops active capture; reopening
-  //    reactivates it.
+  // 1) Closing or replacing the panel surface stops active capture and
+  //    deactivates `panel_wc1`; reopening reactivates it.
   bool audio_stopped = false;
   auto audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
   coordinator_->OnSurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
   EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
 
   coordinator_->OnSurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState::kVisible,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_wc1));
 
   // 2) Switching to `tab1_hidden` (same task, per-tab closed state) triggers
-  //    `Hide()`, stopping active capture immediately.
+  //    `Hide()`, stopping active capture and deactivating `panel_wc1`.
   audio_stopped = false;
   audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
   SetActiveTab(tab1_hidden);
   coordinator_->OnActiveTabChanged(*tab_list_, tab1_hidden);
   EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
 
   // 3) Returning to `tab1` unhides and reactivates `panel_wc1`, then switching
-  //    to `tab2` stops `panel_wc1`'s capture.
+  //    to `tab2` stops `panel_wc1`'s capture and activates `panel_wc2`.
   SetActiveTab(tab1);
   coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_wc1));
   audio_stopped = false;
   audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
   SetActiveTab(tab2);
   coordinator_->OnActiveTabChanged(*tab_list_, tab2);
   EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_wc2));
 
-  // 4) Explicitly closing the side panel stops `panel_wc2`'s active capture.
+  // 4) Explicitly closing the side panel stops `panel_wc2`'s active capture and
+  //    deactivates it.
   audio_stopped = false;
   audio_ui = StartAudioCapture(panel_wc2, &audio_stopped);
   coordinator_->Close();
   EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc2));
 
   // 5) `TransferWebContentsFromTab()` while the panel is closed stops active
-  //    capture on the transferred `WebContents`.
+  //    capture on the transferred `WebContents` and keeps it inactive.
   panel_open = false;
   std::unique_ptr<content::WebContents> transferred =
       content::WebContentsTester::CreateTestWebContents(profile_.get(),
@@ -7325,6 +7345,70 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
   coordinator_->TransferWebContentsFromTab(task3.GetTaskId(),
                                            std::move(transferred));
   EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(transferred_ptr));
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
+       ClosedPreservedTabSwitchDoesNotTransientlyActivateWebContents) {
+  tabs::TabInterface* tab1 = CreateMockTab();
+  tabs::TabInterface* tab2 = CreateMockTab();
+  const SessionID tab1_id =
+      sessions::SessionTabHelper::IdForTab(tab1->GetContents());
+  const SessionID tab2_id =
+      sessions::SessionTabHelper::IdForTab(tab2->GetContents());
+
+  ContextualTask task1(base::Uuid::GenerateRandomV4());
+  ContextualTask task2(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_id))
+      .WillByDefault(Return(task1));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab2_id))
+      .WillByDefault(Return(task2));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task1.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab1_id}));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task2.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab2_id}));
+
+  CreateCachedWebContentsForTesting(task1.GetTaskId(), /*is_open=*/true);
+  CreateCachedWebContentsForTesting(task2.GetTaskId(), /*is_open=*/false);
+  content::WebContents* panel_wc1 =
+      GetWebContentsForTaskForTesting(task1.GetTaskId());
+  content::WebContents* panel_wc2 =
+      GetWebContentsForTaskForTesting(task2.GetTaskId());
+  ASSERT_NE(panel_wc1, nullptr);
+  ASSERT_NE(panel_wc2, nullptr);
+
+  ContextualTasksPermissionController* permission_controller =
+      coordinator_->permission_controller();
+  ASSERT_NE(permission_controller, nullptr);
+
+  // `Show()` fails closed when the panel host reports closed.
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+  SetActiveTab(tab1);
+  coordinator_->Show(/*transition_from_tab=*/false,
+                     omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
+
+  // Opening the panel host activates `panel_wc1` while keeping `panel_wc2`
+  // inactive.
+  EXPECT_CALL(*mock_panel_host_, Show(_)).WillOnce([&]() {
+    ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+        .WillByDefault(Return(true));
+  });
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+  EXPECT_TRUE(permission_controller->IsActiveWebContents(panel_wc1));
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc2));
+
+  // Switching from open `tab1` to closed preserved `tab2` stops `panel_wc1`
+  // without transiently activating `panel_wc2` or clearing its suppressed
+  // state.
+  bool audio_stopped = false;
+  auto audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
+  SetActiveTab(tab2);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab2);
+  EXPECT_TRUE(audio_stopped);
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc1));
+  EXPECT_FALSE(permission_controller->IsActiveWebContents(panel_wc2));
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,

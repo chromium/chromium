@@ -12,6 +12,7 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_client_type.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_toast.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -30,6 +31,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -326,10 +328,27 @@ void ContextualTasksPanelHostDesktopAndroid::RequestMediaAccessPermission(
     content::WebContents* web_contents,
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback) {
+  // Reject media capture requests immediately while the side panel is hidden or
+  // inactive, using a non-permission-denied error so
+  // `PageSpecificContentSettings` does not mark the origin as user-blocked.
+  if (!IsMediaAccessAllowed(web_contents)) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::INVALID_STATE,
+        /*ui=*/nullptr);
+    return;
+  }
   // Handle the media access requests for voice search by routing them through
   // `MediaCaptureDevicesDispatcher`.
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
       web_contents, request, std::move(callback), /*extension=*/nullptr);
+}
+
+bool ContextualTasksPanelHostDesktopAndroid::IsMediaAccessAllowed(
+    content::WebContents* web_contents) const {
+  return IsPanelOpenForContextualTask() &&
+         ContextualTasksPermissionController::IsMediaAccessAllowed(
+             browser_window_, web_contents);
 }
 
 }  // namespace contextual_tasks

@@ -82,6 +82,19 @@ class ContextualTasksPermissionController
   // `nullptr` is a no-op.
   void DeactivateWebContents(content::WebContents* web_contents);
 
+  // Returns whether `web_contents` is the single side panel `WebContents`
+  // currently active and allowed to request media access. Returns false if
+  // `web_contents` is `nullptr`.
+  bool IsActiveWebContents(const content::WebContents* web_contents) const;
+
+  // Returns whether `web_contents` is visible and active in the side panel
+  // permission controller for `browser_window`, and therefore allowed to
+  // request media capture or Web Speech microphone access. Returns false if
+  // `browser_window`, `web_contents`, or the panel permission controller is
+  // `nullptr`.
+  static bool IsMediaAccessAllowed(BrowserWindowInterface* browser_window,
+                                   content::WebContents* web_contents);
+
   // Updates the active task `WebContents` for the side panel's location bar,
   // refreshes content setting models, and pushes the updated state to the
   // toolbar WebUI. Passing `nullptr` clears the toolbar.
