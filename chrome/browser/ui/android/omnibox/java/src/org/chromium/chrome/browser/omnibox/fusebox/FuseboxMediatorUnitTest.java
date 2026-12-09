@@ -18,7 +18,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -28,6 +27,8 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.ui.test.util.MockitoHelper.clearInvocations;
+import static org.chromium.ui.test.util.MockitoHelper.doRunnable;
+import static org.chromium.ui.test.util.MockitoHelper.runWithValue;
 
 import android.Manifest;
 import android.app.Activity;
@@ -380,7 +381,7 @@ public class FuseboxMediatorUnitTest {
                 .doAnswer(i -> new ArrayList<>(mTabMap.values()).get(i.getArgument(0)))
                 .when(mTabModel)
                 .getTabAt(anyInt());
-        lenient().doAnswer(i -> mTabMap.size()).when(mTabModel).getCount();
+        lenient().doAnswer(_ -> mTabMap.size()).when(mTabModel).getCount();
         lenient()
                 .doAnswer(i -> mTabMap.get(i.getArgument(0)))
                 .when(mTabModelSelector)
@@ -390,13 +391,13 @@ public class FuseboxMediatorUnitTest {
 
         lenient().doReturn(mAutocompleteController).when(mSession).getAutocompleteController();
         lenient().doReturn(mProfile).when(mSession).getProfile();
-        lenient().doAnswer(i -> mInput).when(mSession).getAutocompleteInput();
+        lenient().doReturn(mInput).when(mSession).getAutocompleteInput();
         lenient()
                 .doReturn(mComposeboxQueryControllerBridge)
                 .when(mSession)
                 .getComposeboxQueryControllerBridge();
-        lenient().doAnswer(i -> mAttachments).when(mSession).getFuseboxAttachmentModelList();
-        lenient().doAnswer(i -> new FuseboxMetrics()).when(mSession).getMetrics();
+        lenient().doReturn(mAttachments).when(mSession).getFuseboxAttachmentModelList();
+        lenient().doAnswer(_ -> new FuseboxMetrics()).when(mSession).getMetrics();
         lenient()
                 .when(mComposeboxQueryControllerBridge.addTabContext(any(), anyBoolean()))
                 .thenAnswer(i -> "token-" + ((Tab) i.getArgument(0)).getId());
@@ -690,12 +691,7 @@ public class FuseboxMediatorUnitTest {
     }
 
     private void setDriveConsentStatus(@DisclaimerStatus int status) {
-        doAnswer(
-                        invocation -> {
-                            Callback<Integer> callback = invocation.getArgument(1);
-                            callback.onResult(status);
-                            return null;
-                        })
+        runWithValue(/* index= */ 1, status)
                 .when(mDriveDisclaimerBridgeNatives)
                 .checkConsentStatus(any(), any());
     }
@@ -802,33 +798,29 @@ public class FuseboxMediatorUnitTest {
                         mMediator.onPopupDismissed();
                     }
                 });
-        doAnswer(
-                        i -> {
-                            mMediator.endInput();
-                            return null;
-                        })
+        doRunnable(() -> mMediator.endInput())
                 .when(mOnInteractionCompletedCallback)
                 .onResult(anyBoolean());
     }
 
     @Test
     public void testDestroy() {
-        mAttachments = mFuseboxAttachmentModelList;
+        doReturn(mFuseboxAttachmentModelList).when(mSession).getFuseboxAttachmentModelList();
         recreateMediator();
 
         assertTrue(mInput.getRequestTypeSupplier().hasObservers());
-        verify(mAttachments).addObserver(any());
+        verify(mFuseboxAttachmentModelList).addObserver(any());
 
         mMediator.destroy();
 
         assertFalse(mInput.getRequestTypeSupplier().hasObservers());
-        verify(mAttachments).removeObserver(any());
+        verify(mFuseboxAttachmentModelList).removeObserver(any());
     }
 
     @Test
     public void endInput_destroysPreviousAdapter() {
         when(mFuseboxAttachmentModelList.createAdapter(any())).thenReturn(mMockAdapter);
-        mAttachments = mFuseboxAttachmentModelList;
+        doReturn(mFuseboxAttachmentModelList).when(mSession).getFuseboxAttachmentModelList();
         recreateMediator();
         assertEquals(mMockAdapter, mModel.get(FuseboxProperties.ADAPTER));
 
