@@ -3095,10 +3095,6 @@ RenderFrameHostImpl::~RenderFrameHostImpl() {
     prefetched_signed_exchange_cache_->RecordHistograms();
   }
 
-  // |geolocation_service_| needs to be destroyed before RenderFrameHostImpl,
-  // otherwise it might cause dangling pointer.
-  geolocation_service_.reset();
-
   // Deleting the children would have deleted any guests.
   CHECK(guest_pages_.empty());
 
@@ -15986,14 +15982,16 @@ void RenderFrameHostImpl::GetFileSystemManager(
 
 void RenderFrameHostImpl::GetGeolocationService(
     mojo::PendingReceiver<blink::mojom::GeolocationService> receiver) {
-  if (!geolocation_service_) {
-    auto* geolocation_context = delegate_->GetGeolocationContext();
-    if (!geolocation_context) {
+  auto* geolocation_service =
+      GeolocationServiceImpl::GetForCurrentDocument(this);
+  if (!geolocation_service) {
+    if (!delegate_->GetGeolocationContext()) {
       return;
     }
-    geolocation_service_ = std::make_unique<GeolocationServiceImpl>(this);
+    geolocation_service =
+        GeolocationServiceImpl::GetOrCreateForCurrentDocument(this);
   }
-  geolocation_service_->Bind(std::move(receiver));
+  geolocation_service->Bind(std::move(receiver));
 }
 
 void RenderFrameHostImpl::GetDeviceInfoService(

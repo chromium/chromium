@@ -5,24 +5,29 @@
 #include "content/browser/geolocation/geolocation_service_impl.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
 #include "content/browser/permissions/permission_controller_impl.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/device_service.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/mock_permission_manager.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
@@ -37,6 +42,7 @@
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
+#include "url/origin.h"
 
 namespace content {
 namespace {
@@ -53,6 +59,17 @@ using PermissionCallback =
 
 double kMockLatitude = 1.0;
 double kMockLongitude = 10.0;
+
+PermissionResult MakePreciseGrantedPermissionResult() {
+  return PermissionResult(
+      PermissionStatus::GRANTED, PermissionStatusSource::UNSPECIFIED,
+      base::FeatureList::IsEnabled(
+          content_settings::features::kApproximateGeolocationPermission)
+          ? std::make_optional(
+                GeolocationSetting{.approximate = PermissionOption::kAllowed,
+                                   .precise = PermissionOption::kAllowed})
+          : std::nullopt);
+}
 
 class TestPermissionManager : public MockPermissionManager {
  public:
@@ -104,10 +121,11 @@ class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
   }
 
   void TearDown() override {
-    service_.reset();
+    embedded_rfh_ = nullptr;
+    service_remote_.reset();
     context_.reset();
-    geolocation_overrider_.reset();
     RenderViewHostImplTestHarness::TearDown();
+    geolocation_overrider_.reset();
   }
 
   void CreateEmbeddedFrameAndGeolocationService(
@@ -131,9 +149,28 @@ class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
         kEmbeddedUrl, embedded_rfh);
     navigation_simulator->Commit();
     embedded_rfh = navigation_simulator->GetFinalRenderFrameHost();
-    service_ = std::make_unique<GeolocationServiceImpl>(embedded_rfh);
-    service_->Bind(service_remote_.BindNewPipeAndPassReceiver());
+    embedded_rfh_ = embedded_rfh;
+    GeolocationServiceImpl::GetOrCreateForCurrentDocument(embedded_rfh)
+        ->Bind(service_remote_.BindNewPipeAndPassReceiver());
   }
+
+  RenderFrameHost* CreateInitialEmptyChildFrame(const GURL& allowed_url) {
+    network::ParsedPermissionsPolicy frame_policy = {
+        {network::mojom::PermissionsPolicyFeature::kGeolocation,
+         std::vector{*network::OriginWithPossibleWildcards::FromOrigin(
+                         main_rfh()->GetLastCommittedOrigin()),
+                     *network::OriginWithPossibleWildcards::FromOrigin(
+                         url::Origin::Create(allowed_url))},
+         /*self_if_matches=*/std::nullopt,
+         /*matches_all_origins=*/false,
+         /*matches_opaque_src=*/false}};
+    RenderFrameHost* child_rfh = RenderFrameHostTester::For(main_rfh())
+                                     ->AppendChildWithPolicy("", frame_policy);
+    RenderFrameHostTester::For(child_rfh)->InitializeRenderFrameIfNeeded();
+    return child_rfh;
+  }
+
+  RenderFrameHost* embedded_rfh() { return embedded_rfh_; }
 
   mojo::Remote<blink::mojom::GeolocationService>& service_remote() {
     return service_remote_;
@@ -146,7 +183,7 @@ class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
 
  private:
   std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
-  std::unique_ptr<GeolocationServiceImpl> service_;
+  raw_ptr<RenderFrameHost> embedded_rfh_ = nullptr;
   mojo::Remote<blink::mojom::GeolocationService> service_remote_;
   mojo::Remote<device::mojom::GeolocationContext> context_;
 };
@@ -521,6 +558,264 @@ TEST_P(GeolocationServiceTest, BrokerDisconnectDoesNotStopActivityCount) {
   // Active state should now be false.
   EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
       WebContentsCapabilityType::kGeolocation));
+}
+
+// Initialized before GeolocationServiceTestBase (and its
+// BrowserTaskEnvironment) so ScopedFeatureList is mutated before background
+// threads start.
+struct ScopedDocumentLifetimeFeatures {
+  ScopedDocumentLifetimeFeatures() {
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{features::kGeolocationProxy},
+        /*disabled_features=*/{features::kOriginKeyedProcessesByDefault});
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class GeolocationServiceDocumentLifetimeTest
+    : public base::test::WithFeatureOverride,
+      private ScopedDocumentLifetimeFeatures,
+      public GeolocationServiceTestBase {
+ public:
+  GeolocationServiceDocumentLifetimeTest()
+      : base::test::WithFeatureOverride(
+            content_settings::features::kApproximateGeolocationPermission) {}
+};
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(GeolocationServiceDocumentLifetimeTest);
+
+TEST_P(GeolocationServiceDocumentLifetimeTest,
+       StaleReceiverDisconnectedOnSameRfhCrossDocumentNavigation) {
+  const GURL kVictimUrl("https://sub.google.com/victim");
+  RenderFrameHost* initial_rfh = CreateInitialEmptyChildFrame(kVictimUrl);
+
+  mojo::Remote<GeolocationService> stale_service;
+  static_cast<RenderFrameHostImpl*>(initial_rfh)
+      ->GetGeolocationService(stale_service.BindNewPipeAndPassReceiver());
+
+  // Negative control: denied on the initial attacker document.
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        std::move(callback).Run(std::vector{content::PermissionResult(
+            PermissionStatus::DENIED, PermissionStatusSource::UNSPECIFIED)});
+      }));
+  mojo::Remote<Geolocation> initial_geo;
+  TestFuture<PermissionStatus> initial_status_future;
+  stale_service->CreateGeolocation(initial_geo.BindNewPipeAndPassReceiver(),
+                                   true,
+                                   blink::mojom::GeolocationAccuracy::kPrecise,
+                                   initial_status_future.GetCallback());
+  EXPECT_EQ(PermissionStatus::DENIED, initial_status_future.Get());
+
+  TestFuture<void> stale_service_disconnect_future;
+  stale_service.set_disconnect_handler(
+      stale_service_disconnect_future.GetCallback());
+
+  // Replace the initial empty document with a same-site cross-origin document
+  // reusing the same RenderFrameHost.
+  auto navigation_simulator =
+      NavigationSimulator::CreateRendererInitiated(kVictimUrl, initial_rfh);
+  navigation_simulator->Commit();
+  RenderFrameHost* final_rfh = navigation_simulator->GetFinalRenderFrameHost();
+  ASSERT_EQ(final_rfh, initial_rfh);
+  EXPECT_EQ(GeolocationServiceImpl::GetForCurrentDocument(final_rfh), nullptr);
+
+  // Send CreateGeolocation before the client observes the disconnect to ensure
+  // in-flight calls on the stale pipe cannot consult permissions or bind a
+  // Geolocation endpoint on the newly committed document.
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        ADD_FAILURE() << "Permissions checked unexpectedly on stale pipe.";
+      }));
+  mojo::Remote<Geolocation> stale_geo;
+  stale_service->CreateGeolocation(
+      stale_geo.BindNewPipeAndPassReceiver(), true,
+      blink::mojom::GeolocationAccuracy::kPrecise,
+      base::BindOnce([](PermissionStatus) {
+        ADD_FAILURE() << "CreateGeolocation callback invoked on stale pipe.";
+      }));
+  TestFuture<void> stale_geo_disconnect_future;
+  stale_geo.set_disconnect_handler(stale_geo_disconnect_future.GetCallback());
+  EXPECT_TRUE(stale_service_disconnect_future.Wait());
+  EXPECT_TRUE(stale_geo_disconnect_future.Wait());
+
+  // A new receiver bound for the committed document works normally.
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        std::move(callback).Run({MakePreciseGrantedPermissionResult()});
+      }));
+  mojo::Remote<GeolocationService> fresh_service;
+  static_cast<RenderFrameHostImpl*>(final_rfh)->GetGeolocationService(
+      fresh_service.BindNewPipeAndPassReceiver());
+  mojo::Remote<Geolocation> fresh_geo;
+  TestFuture<PermissionStatus> fresh_status_future;
+  fresh_service->CreateGeolocation(fresh_geo.BindNewPipeAndPassReceiver(), true,
+                                   blink::mojom::GeolocationAccuracy::kPrecise,
+                                   fresh_status_future.GetCallback());
+  EXPECT_EQ(PermissionStatus::GRANTED, fresh_status_future.Get());
+  TestFuture<GeopositionResultPtr> result_future;
+  fresh_geo->QueryNextPosition(result_future.GetCallback());
+  ASSERT_TRUE(result_future.Get()->is_position());
+  EXPECT_DOUBLE_EQ(kMockLatitude,
+                   result_future.Get()->get_position()->latitude);
+  EXPECT_DOUBLE_EQ(kMockLongitude,
+                   result_future.Get()->get_position()->longitude);
+}
+
+TEST_P(GeolocationServiceDocumentLifetimeTest,
+       InFlightPermissionRequestCancelledOnSameRfhNavigation) {
+  const GURL kVictimUrl("https://sub.google.com/victim");
+  RenderFrameHost* initial_rfh = CreateInitialEmptyChildFrame(kVictimUrl);
+
+  mojo::Remote<GeolocationService> stale_service;
+  static_cast<RenderFrameHostImpl*>(initial_rfh)
+      ->GetGeolocationService(stale_service.BindNewPipeAndPassReceiver());
+
+  TestFuture<PermissionCallback> pending_permission_future;
+  permission_manager()->SetRequestCallback(
+      pending_permission_future.GetRepeatingCallback());
+
+  mojo::Remote<Geolocation> stale_geo;
+  TestFuture<void> stale_service_disconnect_future;
+  stale_service.set_disconnect_handler(
+      stale_service_disconnect_future.GetCallback());
+
+  stale_service->CreateGeolocation(
+      stale_geo.BindNewPipeAndPassReceiver(), true,
+      blink::mojom::GeolocationAccuracy::kPrecise,
+      base::BindOnce([](PermissionStatus) {
+        ADD_FAILURE() << "Pending request unexpectedly completed.";
+      }));
+  TestFuture<void> stale_geo_disconnect_future;
+  stale_geo.set_disconnect_handler(stale_geo_disconnect_future.GetCallback());
+  PermissionCallback pending_callback = pending_permission_future.Take();
+
+  auto navigation_simulator =
+      NavigationSimulator::CreateRendererInitiated(kVictimUrl, initial_rfh);
+  navigation_simulator->Commit();
+  ASSERT_EQ(navigation_simulator->GetFinalRenderFrameHost(), initial_rfh);
+
+  EXPECT_TRUE(stale_service_disconnect_future.Wait());
+
+  // Resolving the old permission callback after document replacement must drop
+  // the bound Geolocation receiver instead of binding or activating geolocation
+  // on the new document.
+  std::move(pending_callback).Run({MakePreciseGrantedPermissionResult()});
+  EXPECT_TRUE(stale_geo_disconnect_future.Wait());
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+}
+
+TEST_P(GeolocationServiceDocumentLifetimeTest,
+       ActiveProxyStoppedOnSameRfhNavigation) {
+  const GURL kVictimUrl("https://sub.google.com/victim");
+  RenderFrameHost* initial_rfh = CreateInitialEmptyChildFrame(kVictimUrl);
+
+  mojo::Remote<GeolocationService> service;
+  static_cast<RenderFrameHostImpl*>(initial_rfh)
+      ->GetGeolocationService(service.BindNewPipeAndPassReceiver());
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        std::move(callback).Run({MakePreciseGrantedPermissionResult()});
+      }));
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  service->CreateGeolocation(geolocation.BindNewPipeAndPassReceiver(), true,
+                             blink::mojom::GeolocationAccuracy::kPrecise,
+                             status_future.GetCallback());
+  EXPECT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  TestFuture<void> geo_disconnect_future;
+  geolocation.set_disconnect_handler(geo_disconnect_future.GetCallback());
+
+  auto navigation_simulator =
+      NavigationSimulator::CreateRendererInitiated(kVictimUrl, initial_rfh);
+  navigation_simulator->Commit();
+  ASSERT_EQ(navigation_simulator->GetFinalRenderFrameHost(), initial_rfh);
+
+  EXPECT_TRUE(geo_disconnect_future.Wait());
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+}
+
+TEST_P(GeolocationServiceTest, SameDocumentNavigationPreservesService) {
+  CreateEmbeddedFrameAndGeolocationService(
+      /*allow_via_permissions_policy=*/true);
+  RenderFrameHost* initial_rfh = embedded_rfh();
+
+  service_remote().set_disconnect_handler(base::BindOnce(
+      [] { ADD_FAILURE() << "Service disconnected on same-doc navigation."; }));
+
+  auto navigation_simulator = NavigationSimulator::CreateRendererInitiated(
+      GURL("https://embeddables.com/someframe#section"), initial_rfh);
+  navigation_simulator->CommitSameDocument();
+  ASSERT_EQ(navigation_simulator->GetFinalRenderFrameHost(), initial_rfh);
+
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        std::move(callback).Run({MakePreciseGrantedPermissionResult()});
+      }));
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  service_remote()->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  EXPECT_EQ(PermissionStatus::GRANTED, status_future.Get());
+  TestFuture<GeopositionResultPtr> result_future;
+  geolocation->QueryNextPosition(result_future.GetCallback());
+  ASSERT_TRUE(result_future.Get()->is_position());
+  EXPECT_DOUBLE_EQ(kMockLatitude,
+                   result_future.Get()->get_position()->latitude);
+  EXPECT_DOUBLE_EQ(kMockLongitude,
+                   result_future.Get()->get_position()->longitude);
+}
+
+TEST_P(GeolocationServiceDocumentLifetimeTest,
+       RenderFrameDeletedRemovesService) {
+  CreateEmbeddedFrameAndGeolocationService(
+      /*allow_via_permissions_policy=*/true);
+  RenderFrameHost* rfh = embedded_rfh();
+
+  permission_manager()->SetRequestCallback(
+      base::BindRepeating([](PermissionCallback callback) {
+        std::move(callback).Run({MakePreciseGrantedPermissionResult()});
+      }));
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  service_remote()->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  EXPECT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  TestFuture<void> service_disconnect_future;
+  service_remote().set_disconnect_handler(
+      service_disconnect_future.GetCallback());
+  TestFuture<void> geo_disconnect_future;
+  geolocation.set_disconnect_handler(geo_disconnect_future.GetCallback());
+
+  static_cast<RenderFrameHostImpl*>(rfh)->RenderFrameDeleted();
+
+  EXPECT_EQ(GeolocationServiceImpl::GetForCurrentDocument(rfh), nullptr);
+  EXPECT_TRUE(service_disconnect_future.Wait());
+  EXPECT_TRUE(geo_disconnect_future.Wait());
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  // Deleting again with no GeolocationServiceImpl attached must be a no-op.
+  static_cast<RenderFrameHostImpl*>(rfh)->RenderFrameDeleted();
+  EXPECT_EQ(GeolocationServiceImpl::GetForCurrentDocument(rfh), nullptr);
 }
 
 }  // namespace

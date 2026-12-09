@@ -302,7 +302,6 @@ class FeatureObserver;
 class FileSystemManagerImpl;
 class FrameTree;
 class FrameTreeNode;
-class GeolocationServiceImpl;
 class GuestPageHolderImpl;
 class HoldingBlockingIDBLockHandle;
 class IdleManagerImpl;
@@ -4796,9 +4795,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // Used to clean up this RFH when the unload event is taking too long to
   // execute. May be null in tests.
   std::unique_ptr<input::TimeoutMonitor> unload_event_monitor_timeout_;
-
-  // GeolocationService which provides Geolocation.
-  std::unique_ptr<GeolocationServiceImpl> geolocation_service_;
 
   // IdleManager which provides Idle status.
   std::unique_ptr<IdleManagerImpl> idle_manager_;

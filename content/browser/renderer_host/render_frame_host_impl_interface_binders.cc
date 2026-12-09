@@ -347,9 +347,13 @@ void RenderFrameHostImpl::SetUpMojoConnection() {
 }
 
 void RenderFrameHostImpl::TearDownMojoConnection() {
-  // While not directly a Mojo endpoint, |geolocation_service_| may attempt to
-  // cancel permission requests.
-  geolocation_service_.reset();
+  // `GeolocationServiceImpl` owns Mojo receivers/proxies, pending permission
+  // callbacks, and active geolocation counts. Delete it explicitly because
+  // `DocumentUserData` outlives a crashed RenderFrame (see
+  // https://crbug.com/1099237).
+  if (GeolocationServiceImpl::GetForCurrentDocument(this)) {
+    GeolocationServiceImpl::DeleteForCurrentDocument(this);
+  }
 
   associated_registry_.reset();
 

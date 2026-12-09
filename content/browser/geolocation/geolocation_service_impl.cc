@@ -8,12 +8,14 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/features.h"
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
@@ -150,9 +152,7 @@ void GeolocationServiceImplContext::HandlePermissionResult(
 
 GeolocationServiceImpl::GeolocationServiceImpl(
     RenderFrameHost* render_frame_host)
-    : render_frame_host_(render_frame_host) {
-  CHECK(render_frame_host, base::NotFatalUntil::M158);
-}
+    : DocumentUserData<GeolocationServiceImpl>(render_frame_host) {}
 
 GeolocationServiceImpl::~GeolocationServiceImpl() {
   DecrementActivityCount();
@@ -179,7 +179,7 @@ void GeolocationServiceImpl::CreateGeolocation(
     bool user_gesture,
     blink::mojom::GeolocationAccuracy accuracy,
     CreateGeolocationCallback callback) {
-  if (!render_frame_host_->IsFeatureEnabled(
+  if (!render_frame_host().IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kGeolocation)) {
     std::move(callback).Run(blink::mojom::PermissionStatus::DENIED);
     return;
@@ -191,10 +191,10 @@ void GeolocationServiceImpl::CreateGeolocation(
       std::move(callback), blink::mojom::PermissionStatus::DENIED);
 
   receiver_set_.current_context()->RequestPermission(
-      render_frame_host_, user_gesture, accuracy,
-      // The owning RenderFrameHost might be destroyed before the permission
-      // request finishes. To avoid calling a callback on a destroyed object,
-      // use a WeakPtr and skip the callback if the object is invalid.
+      &render_frame_host(), user_gesture, accuracy,
+      // `this` might be destroyed before the permission request finishes (on
+      // cross-document navigation, RenderFrame deletion, or frame teardown).
+      // Use a WeakPtr to skip the callback if the service is gone.
       base::BindOnce(
           &GeolocationServiceImpl::CreateGeolocationWithPermissionResult,
           weak_factory_.GetWeakPtr(), std::move(receiver),
@@ -217,9 +217,9 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
   }
 
   requesting_origin_ =
-      render_frame_host_->GetMainFrame()->GetLastCommittedOrigin();
+      render_frame_host().GetMainFrame()->GetLastCommittedOrigin();
   auto requesting_url =
-      render_frame_host_->GetMainFrame()->GetLastCommittedURL();
+      render_frame_host().GetMainFrame()->GetLastCommittedURL();
 
   bool has_precise_permission =
       permission_level == GeolocationPermissionLevel::kPrecise;
@@ -252,12 +252,12 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
   }
   permission_subscription_ =
       PermissionControllerImpl::FromBrowserContext(
-          render_frame_host_->GetBrowserContext())
+          render_frame_host().GetBrowserContext())
           ->SubscribeToPermissionResultChange(
               PermissionDescriptorUtil::
                   CreatePermissionDescriptorForPermissionType(
                       blink::PermissionType::GEOLOCATION),
-              /*render_process_host=*/nullptr, render_frame_host_,
+              /*render_process_host=*/nullptr, &render_frame_host(),
               requesting_url,
               /*should_include_device_status=*/false,
               base::BindRepeating(
@@ -308,7 +308,7 @@ void GeolocationServiceImpl::OnProxyDisconnected(GeolocationProxy* proxy) {
 
 void GeolocationServiceImpl::IncrementActivityCount() {
   is_sending_updates_ = true;
-  auto* web_contents = WebContents::FromRenderFrameHost(render_frame_host_);
+  auto* web_contents = WebContents::FromRenderFrameHost(&render_frame_host());
   static_cast<WebContentsImpl*>(web_contents)
       ->IncrementGeolocationActiveFrameCount();
 }
@@ -316,7 +316,7 @@ void GeolocationServiceImpl::IncrementActivityCount() {
 void GeolocationServiceImpl::DecrementActivityCount() {
   if (is_sending_updates_) {
     is_sending_updates_ = false;
-    auto* web_contents = WebContents::FromRenderFrameHost(render_frame_host_);
+    auto* web_contents = WebContents::FromRenderFrameHost(&render_frame_host());
     static_cast<WebContentsImpl*>(web_contents)
         ->DecrementGeolocationActiveFrameCount();
   }
@@ -329,7 +329,7 @@ void GeolocationServiceImpl::DecrementActivityCount() {
 device::mojom::GeolocationContext*
 GeolocationServiceImpl::GetGeolocationContext() {
   content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(render_frame_host_);
+      content::WebContents::FromRenderFrameHost(&render_frame_host());
 
   if (!web_contents) {
     return nullptr;
@@ -337,5 +337,7 @@ GeolocationServiceImpl::GetGeolocationContext() {
 
   return static_cast<WebContentsImpl*>(web_contents)->GetGeolocationContext();
 }
+
+DOCUMENT_USER_DATA_KEY_IMPL(GeolocationServiceImpl);
 
 }  // namespace content

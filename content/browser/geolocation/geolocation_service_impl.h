@@ -5,9 +5,9 @@
 #ifndef CONTENT_BROWSER_GEOLOCATION_GEOLOCATION_SERVICE_IMPL_H_
 #define CONTENT_BROWSER_GEOLOCATION_GEOLOCATION_SERVICE_IMPL_H_
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_result.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -51,10 +51,9 @@ class GeolocationServiceImplContext {
 };
 
 class CONTENT_EXPORT GeolocationServiceImpl
-    : public blink::mojom::GeolocationService {
+    : public blink::mojom::GeolocationService,
+      public DocumentUserData<GeolocationServiceImpl> {
  public:
-  explicit GeolocationServiceImpl(RenderFrameHost* render_frame_host);
-
   GeolocationServiceImpl(const GeolocationServiceImpl&) = delete;
   GeolocationServiceImpl& operator=(const GeolocationServiceImpl&) = delete;
 
@@ -77,6 +76,11 @@ class CONTENT_EXPORT GeolocationServiceImpl
   void OnDisconnected();
 
  private:
+  explicit GeolocationServiceImpl(RenderFrameHost* render_frame_host);
+
+  friend DocumentUserData;
+  DOCUMENT_USER_DATA_KEY_DECL();
+
   // Private helper to manage connection lifetimes.
   class GeolocationProxy;
 
@@ -101,9 +105,6 @@ class CONTENT_EXPORT GeolocationServiceImpl
   // Tracks the origin for which a granted permission is being observed. Used to
   // terminate access upon permission revocation.
   url::Origin requesting_origin_;
-
-  // Note: |render_frame_host_| owns |this| instance.
-  const raw_ptr<RenderFrameHost, DanglingUntriaged> render_frame_host_;
 
   // Along with each GeolocationService, we store a
   // GeolocationServiceImplContext which primarily exists to manage a
