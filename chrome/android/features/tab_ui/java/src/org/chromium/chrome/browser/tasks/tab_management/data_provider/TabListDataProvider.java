@@ -241,7 +241,7 @@ public abstract class TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to find.
      */
-    protected @Nullable TabModel getTabModelForTabGroupId(TabGroupId tabGroupId) {
+    public @Nullable TabModel getTabModelForTabGroupId(TabGroupId tabGroupId) {
         for (TabModel model : mAttachedTabModels) {
             if (model.isTabStateInitialized() && model.containsTabGroup(tabGroupId)) return model;
         }

@@ -1019,6 +1019,18 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns the TabModel that holds the tab group with {@code tabGroupId}, or null if none of the
+     * {@link TabListDataProvider}'s TabModels holds it. Without a provider, returns the current
+     * TabModel if it holds the group, else null.
+     */
+    private @Nullable TabModel getTabModelForTabGroupId(TabGroupId tabGroupId) {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.getTabModelForTabGroupId(tabGroupId);
+        TabModel tabModel = getCurrentTabModelChecked();
+        return tabModel.containsTabGroup(tabGroupId) ? tabModel : null;
+    }
+
+    /**
      * Returns the tabs in the tab group with {@code tabGroupId}, or an empty list if there are
      * none. Looks in every TabModel the {@link TabListDataProvider} observes, or in the current
      * TabModel without a provider.
@@ -1420,19 +1432,19 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
-     * Toggles the collapsed/expanded state of a tab group inside the TabModel.
+     * Toggles the collapsed/expanded state of a tab group inside the TabModel that holds it.
      *
      * @param tabGroupId The ID of the tab group.
      */
     public void toggleTabGroupExpansion(Token tabGroupId) {
-        TabModel tabModel = getCurrentTabModelChecked();
-        if (!tabModel.containsTabGroup(TabGroupId.fromRawToken(tabGroupId))) return;
+        TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
+        TabModel tabModel = getTabModelForTabGroupId(groupId);
+        if (tabModel == null) return;
 
-        boolean isCollapsed = tabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId));
+        boolean isCollapsed = tabModel.getTabGroupCollapsed(groupId);
         boolean newCollapsedState = !isCollapsed;
 
-        tabModel.setTabGroupCollapsed(
-                TabGroupId.fromRawToken(tabGroupId), newCollapsedState, /* animate= */ false);
+        tabModel.setTabGroupCollapsed(groupId, newCollapsedState, /* animate= */ false);
 
         if (mComponentId == TabComponentId.VERTICAL_TABS) {
             RecordHistogram.recordBooleanHistogram(
@@ -1815,6 +1827,9 @@ public class TabListMediator implements TabListNotificationHandler {
             mTabListGroupMenuCoordinator =
                     new TabListGroupMenuCoordinator(
                             mOnTabGroupMenuItemClickedCallback,
+                            // Only needed by TabOverflowMenuCoordinator, as this menu never
+                            // reads it. Menu actions use the group's own TabModel in
+                            // onTabGroupMenuItemClicked.
                             this::getCurrentTabModelChecked,
                             this::isIncognitoBranded,
                             tabGroupSyncService,
@@ -3367,12 +3382,11 @@ public class TabListMediator implements TabListNotificationHandler {
             Token tabGroupId,
             @Nullable String collaborationId,
             @Nullable ListViewTouchTracker listViewTouchTracker) {
-        TabModel tabModel = getCurrentTabModelChecked();
-        if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))) return;
+        TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
+        TabModel tabModel = getTabModelForTabGroupId(groupId);
+        if (tabModel == null) return;
 
-        EitherGroupId eitherId =
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId)));
+        EitherGroupId eitherId = EitherGroupId.createLocalId(new LocalTabGroupId(groupId));
 
         if (menuId == R.id.close_tab_group || menuId == R.id.delete_tab_group) {
             int tabId =
@@ -3405,7 +3419,7 @@ public class TabListMediator implements TabListNotificationHandler {
                     getOnMaybeTabClosedCallback(tabId));
         } else if (menuId == R.id.edit_group_name) {
             RecordUserAction.record("TabGroupItemMenu.Rename");
-            renameTabGroup(tabGroupId);
+            renameTabGroup(tabModel, tabGroupId);
         } else if (menuId == R.id.ungroup_tab) {
             RecordUserAction.record("TabGroupItemMenu.Ungroup");
             TabUiUtils.ungroupTabGroup(tabModel, tabGroupId);
@@ -3431,10 +3445,8 @@ public class TabListMediator implements TabListNotificationHandler {
         }
     }
 
-    private void renameTabGroup(Token tabGroupId) {
+    private void renameTabGroup(TabModel tabModel, Token tabGroupId) {
         assert mModalDialogManager != null;
-
-        TabModel tabModel = getCurrentTabModelChecked();
 
         var tabGroupVisualDataDialogManager =
                 new TabGroupVisualDataDialogManager(

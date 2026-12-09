@@ -5940,6 +5940,73 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testDataProvider_GroupMenuUngroup_UsesGroupOwnerTabModel() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
+        when(mIncognitoTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(true);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(mIncognitoTabModel);
+
+        mMediator.onTabGroupMenuItemClicked(
+                R.id.ungroup_tab,
+                TAB_GROUP_ID,
+                /* collaborationId= */ null,
+                /* listViewTouchTracker= */ null);
+
+        verify(mIncognitoTabUngrouper)
+                .ungroupTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* trailing= */ false,
+                        /* allowDialog= */ true);
+        verifyNoInteractions(mTabUngrouper);
+    }
+
+    @Test
+    public void testDataProvider_GroupMenuClose_UsesGroupOwnerTabModel() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(mIncognitoTabModel);
+        when(mIncognitoTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(List.of(mTab1, mTab2));
+
+        mMediator.onTabGroupMenuItemClicked(
+                R.id.close_tab_group,
+                TAB_GROUP_ID,
+                /* collaborationId= */ null,
+                /* listViewTouchTracker= */ null);
+
+        verify(mIncognitoTabRemover)
+                .closeTabs(
+                        eq(
+                                TabClosureParams.forCloseTabGroup(
+                                                mIncognitoTabModel,
+                                                TabGroupId.fromRawToken(TAB_GROUP_ID))
+                                        .allowUndo(true)
+                                        .hideTabGroups(true)
+                                        .build()),
+                        /* allowDialog= */ eq(true),
+                        any());
+        verifyNoInteractions(mTabRemover);
+    }
+
+    @Test
+    public void testDataProvider_GroupMenuItemClicked_NoOwnerTabModel_DoesNothing() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        // The current TabModel holds the group, but the provider doesn't (e.g. after stop()).
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(true);
+
+        mMediator.onTabGroupMenuItemClicked(
+                R.id.ungroup_tab,
+                TAB_GROUP_ID,
+                /* collaborationId= */ null,
+                /* listViewTouchTracker= */ null);
+
+        verifyNoInteractions(mTabUngrouper);
+    }
+
+    @Test
     public void testQuickDeleteAnimationTabFiltering() {
         // Add five more tabs.
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
@@ -7575,6 +7642,25 @@ public class TabListMediatorUnitTest {
 
         verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
         histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testDataProvider_ToggleTabGroupExpansion_UsesGroupOwnerTabModel() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(mIncognitoTabModel);
+        when(mIncognitoTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(false);
+
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
+
+        verify(mIncognitoTabModel)
+                .setTabGroupCollapsed(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isCollapsed= */ true,
+                        /* animate= */ false);
+        verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
     }
 
     private void mockTabIndexes(Tab... tabs) {
