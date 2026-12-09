@@ -3371,6 +3371,21 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="ownership taken"/>
 </enum>
 
+<!-- LINT.IfChange(PingSsoFailureReason) -->
+
+<enum name="PingSsoFailureReason">
+  <int value="0" label="Authorization controller failed with an OS error"/>
+  <int value="1" label="No HTTP response in authorization credential"/>
+  <int value="2" label="SSO extension returned an error"/>
+  <int value="3" label="Missing protocol version"/>
+  <int value="4" label="Unexpected protocol version"/>
+  <int value="5" label="Missing auth headers field"/>
+  <int value="6" label="Auth headers field is not a valid JSON object"/>
+  <int value="7" label="All returned auth headers were rejected"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_ping.h:PingSsoFailureReason) -->
+
 <!-- LINT.IfChange(PlatformManagementStatus) -->
 
 <enum name="PlatformManagementStatus">

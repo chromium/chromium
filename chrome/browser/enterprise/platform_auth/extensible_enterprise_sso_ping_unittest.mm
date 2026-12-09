@@ -7,14 +7,22 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <Foundation/Foundation.h>
 
+#include <memory>
 #include <optional>
 
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
+#include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_provider_mac.h"
 #include "net/http/http_request_headers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
 
 namespace {
+
+using enterprise_auth::kPingFailureReasonHistogram;
+using enterprise_auth::PingSsoFailureReason;
 
 constexpr NSString* kAuthHeadersField = @"chrome_sso_auth_headers";
 constexpr NSString* kProtocolVersionField = @"chrome_sso_protocol_ver";
@@ -54,11 +62,13 @@ class ExtensibleEnterpriseSSOPingTest : public testing::Test {
     return ping_delegate_;
   }
   NSURL* url() { return url_; }
+  base::HistogramTester& histogram_tester() { return histogram_tester_; }
 
  private:
   ASAuthorizationSingleSignOnProvider* auth_provider_;
   SSOServicePingAuthControllerDelegate* ping_delegate_;
   NSURL* url_ = [[NSURL alloc] initWithString:@"https://www.example.com/"];
+  base::HistogramTester histogram_tester_;
 };
 
 // Tests that the delegate reports the Ping IdP.
@@ -93,6 +103,7 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, GetHeadersFromHttpResponse) {
   EXPECT_EQ(auth_headers->GetHeaderVector().size(), 2u);
   EXPECT_EQ(auth_headers->GetHeader("X-Auth-Header-1"), "auth_header_value");
   EXPECT_EQ(auth_headers->GetHeader("x-client-request-id"), "request_id_value");
+  histogram_tester().ExpectTotalCount(kPingFailureReasonHistogram, 0);
 }
 
 // Tests that the status code of the response is ignored.
@@ -110,6 +121,7 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, StatusCodeIsIgnored) {
       [ping_delegate() getHeadersFromHttpResponse:response];
   ASSERT_TRUE(auth_headers.has_value());
   EXPECT_EQ(auth_headers->GetHeaderVector().size(), 2u);
+  histogram_tester().ExpectTotalCount(kPingFailureReasonHistogram, 0);
 }
 
 // Tests that the response header fields are matched case-insensitively.
@@ -123,6 +135,7 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, FieldNamesAreCaseInsensitive) {
       [ping_delegate() getHeadersFromHttpResponse:response];
   ASSERT_TRUE(auth_headers.has_value());
   EXPECT_EQ(auth_headers->GetHeaderVector().size(), 2u);
+  histogram_tester().ExpectTotalCount(kPingFailureReasonHistogram, 0);
 
   NSHTTPURLResponse* error_response = CreateResponse(@{
     @"Chrome_SSO_Protocol_Ver" : @"1",
@@ -131,11 +144,15 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, FieldNamesAreCaseInsensitive) {
   });
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:error_response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram, PingSsoFailureReason::kExtensionError, 1);
 }
 
 // Tests that a nil response is a failure.
 TEST_F(ExtensibleEnterpriseSSOPingTest, NilResponseFails) {
   EXPECT_FALSE([ping_delegate() getHeadersFromHttpResponse:nil].has_value());
+  histogram_tester().ExpectUniqueSample(kPingFailureReasonHistogram,
+                                        PingSsoFailureReason::kNoResponse, 1);
 }
 
 // Tests that a response with an error is a failure.
@@ -149,6 +166,8 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, ErrorFails) {
 
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram, PingSsoFailureReason::kExtensionError, 1);
 }
 
 // Tests that a response which doesn't echo the protocol version is a failure.
@@ -158,6 +177,9 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, MissingProtocolVersionFails) {
 
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram,
+      PingSsoFailureReason::kMissingProtocolVersion, 1);
 }
 
 // Tests that a response with another protocol version is a failure.
@@ -169,6 +191,9 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, MismatchedProtocolVersionFails) {
 
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram,
+      PingSsoFailureReason::kUnexpectedProtocolVersion, 1);
 }
 
 // Tests that a response without auth headers is a failure.
@@ -177,6 +202,9 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, MissingAuthHeadersFails) {
 
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram, PingSsoFailureReason::kMissingAuthHeaders,
+      1);
 }
 
 // Tests that auth headers that are not a JSON object are a failure.
@@ -184,11 +212,15 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, MalformedAuthHeadersFail) {
   for (NSString* auth_headers_json in
        @[ @"", @"{\"x-header: json}", @"[\"x-header\"]", @"\"x-header\"" ]) {
     SCOPED_TRACE(auth_headers_json.UTF8String);
+    base::HistogramTester histogram_tester;
     NSHTTPURLResponse* response =
         CreateResponseWithAuthHeaders(auth_headers_json);
 
     EXPECT_FALSE(
         [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+    histogram_tester.ExpectUniqueSample(
+        kPingFailureReasonHistogram,
+        PingSsoFailureReason::kMalformedAuthHeaders, 1);
   }
 }
 
@@ -200,6 +232,7 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, EmptyAuthHeaders) {
       [ping_delegate() getHeadersFromHttpResponse:response];
   ASSERT_TRUE(auth_headers.has_value());
   EXPECT_TRUE(auth_headers->IsEmpty());
+  histogram_tester().ExpectTotalCount(kPingFailureReasonHistogram, 0);
 }
 
 // Tests that headers that don't meet the requirements of the protocol are
@@ -220,6 +253,7 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, NonConformingHeadersAreDropped) {
   ASSERT_TRUE(auth_headers.has_value());
   EXPECT_EQ(auth_headers->GetHeaderVector().size(), 1u);
   EXPECT_EQ(auth_headers->GetHeader("x-valid-header"), "valid_value");
+  histogram_tester().ExpectTotalCount(kPingFailureReasonHistogram, 0);
 }
 
 // Tests that a non-empty JSON object whose headers are all rejected is a
@@ -232,4 +266,34 @@ TEST_F(ExtensibleEnterpriseSSOPingTest, AllHeadersRejectedFails) {
 
   EXPECT_FALSE(
       [ping_delegate() getHeadersFromHttpResponse:response].has_value());
+  histogram_tester().ExpectUniqueSample(
+      kPingFailureReasonHistogram, PingSsoFailureReason::kAllHeadersRejected,
+      1);
+}
+
+// Tests that an OS authorization error records the OS error failure metric.
+TEST_F(ExtensibleEnterpriseSSOPingTest, OsErrorRecordsFailureMetric) {
+  id mock_delegate = OCMPartialMock(ping_delegate());
+  OCMStub([mock_delegate performRequest]);
+
+  base::test::TestFuture<std::unique_ptr<
+      enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>>
+      future;
+  [ping_delegate() getAuthHeadersWithCallback:future.GetCallback()];
+
+  NSError* error = [NSError errorWithDomain:ASAuthorizationErrorDomain
+                                       code:ASAuthorizationErrorNotInteractive
+                                   userInfo:nil];
+  [ping_delegate()
+      authorizationController:OCMClassMock([ASAuthorizationController class])
+         didCompleteWithError:error];
+
+  std::unique_ptr<
+      enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>
+      result = future.Take();
+  ASSERT_TRUE(result);
+  EXPECT_FALSE(result->success);
+  histogram_tester().ExpectUniqueSample(kPingFailureReasonHistogram,
+                                        PingSsoFailureReason::kOsError, 1);
+  [mock_delegate stopMocking];
 }

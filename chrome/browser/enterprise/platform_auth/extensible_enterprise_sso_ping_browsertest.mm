@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_ping.h"
+
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <Foundation/Foundation.h>
 
@@ -364,6 +366,8 @@ IN_PROC_BROWSER_TEST_F(ExtensibleEnterpriseSsoPingBrowserTest,
   EXPECT_EQ(GetPageText(), IdpResponse(kHeaderNotSent, kHeaderNotSent));
   EXPECT_EQ(performed_request_count_, 1);
   histogram_tester.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kPingFailureReasonHistogram,
+                                      PingSsoFailureReason::kExtensionError, 1);
 }
 
 // Tests that the navigation proceeds without headers when the SSO extension
@@ -381,6 +385,9 @@ IN_PROC_BROWSER_TEST_F(ExtensibleEnterpriseSsoPingBrowserTest,
   EXPECT_EQ(GetPageText(), IdpResponse(kHeaderNotSent, kHeaderNotSent));
   EXPECT_EQ(performed_request_count_, 1);
   histogram_tester.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(
+      kPingFailureReasonHistogram,
+      PingSsoFailureReason::kUnexpectedProtocolVersion, 1);
 }
 
 // Tests that the navigation proceeds without headers when the OS fails the SSO
@@ -397,6 +404,8 @@ IN_PROC_BROWSER_TEST_F(ExtensibleEnterpriseSsoPingBrowserTest,
   EXPECT_EQ(GetPageText(), IdpResponse(kHeaderNotSent, kHeaderNotSent));
   EXPECT_EQ(performed_request_count_, 1);
   histogram_tester.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kPingFailureReasonHistogram,
+                                      PingSsoFailureReason::kOsError, 1);
 }
 
 // Tests that a navigation to a URL outside the MDM payload is never sent to the

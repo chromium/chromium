@@ -3548,6 +3548,18 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Enterprise.ExtensibleEnterpriseSSO.Ping.Failure.Reason"
+    enum="PingSsoFailureReason" expires_after="2027-06-01">
+  <owner>ssolarewicz@chromium.org</owner>
+  <owner>cec-growth@google.com</owner>
+  <summary>
+    Records the reason why an Extensible Enterprise SSO authentication request
+    for Ping Identity failed on macOS. Emitted once per failed Ping SSO request
+    when the authorization controller reports an OS error or when the HTTP
+    response from the SSO extension fails validation or header extraction.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.ExtensibleEnterpriseSSO.Supported.Result"
     enum="Boolean" expires_after="2027-06-01">
   <owner>ydago@chromium.org</owner>

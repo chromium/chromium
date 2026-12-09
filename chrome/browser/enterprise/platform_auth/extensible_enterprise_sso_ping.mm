@@ -13,6 +13,7 @@
 
 #include "base/check.h"
 #include "base/json/json_reader.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/values.h"
@@ -23,9 +24,16 @@
 
 namespace {
 
+using enterprise_auth::kPingFailureReasonHistogram;
+using enterprise_auth::PingSsoFailureReason;
+
 constexpr NSString* kProtocolVersionKey = @"chrome_sso_protocol_ver";
 constexpr NSString* kProtocolVersion = @"1";
 constexpr NSString* kAuthHeadersField = @"chrome_sso_auth_headers";
+
+void RecordFailureReason(PingSsoFailureReason reason) {
+  base::UmaHistogramEnumeration(kPingFailureReasonHistogram, reason);
+}
 
 // Returns whether `response` is a successful SSO response. Header fields are
 // looked up with `valueForHTTPHeaderField:` because it matches names
@@ -34,6 +42,7 @@ bool ValidateResponse(NSHTTPURLResponse* response) {
   if (!response) {
     LOG_POLICY(WARNING, EXTENSIBLE_SSO)
         << "[ExtensibleEnterpriseSSO] Ping SSO failed: no response.";
+    RecordFailureReason(PingSsoFailureReason::kNoResponse);
     return false;
   }
 
@@ -44,6 +53,7 @@ bool ValidateResponse(NSHTTPURLResponse* response) {
         << "[ExtensibleEnterpriseSSO] Ping SSO failed with an SSO extension "
            "error: "
         << base::SysNSStringToUTF8(error);
+    RecordFailureReason(PingSsoFailureReason::kExtensionError);
     return false;
   }
 
@@ -52,6 +62,7 @@ bool ValidateResponse(NSHTTPURLResponse* response) {
     LOG_POLICY(WARNING, EXTENSIBLE_SSO)
         << "[ExtensibleEnterpriseSSO] Ping SSO failed: missing protocol "
            "version.";
+    RecordFailureReason(PingSsoFailureReason::kMissingProtocolVersion);
     return false;
   }
   if (![version isEqualToString:kProtocolVersion]) {
@@ -59,6 +70,7 @@ bool ValidateResponse(NSHTTPURLResponse* response) {
         << "[ExtensibleEnterpriseSSO] Ping SSO failed: unexpected protocol "
            "version: "
         << base::SysNSStringToUTF8(version);
+    RecordFailureReason(PingSsoFailureReason::kUnexpectedProtocolVersion);
     return false;
   }
 
@@ -68,10 +80,9 @@ bool ValidateResponse(NSHTTPURLResponse* response) {
     LOG_POLICY(WARNING, EXTENSIBLE_SSO)
         << "[ExtensibleEnterpriseSSO] Ping response is missing the headers "
            "entry";
+    RecordFailureReason(PingSsoFailureReason::kMissingAuthHeaders);
     return false;
   }
-
-  // TODO(crbug.com/564412659): Record metrics.
 
   return true;
 }
@@ -89,6 +100,7 @@ std::optional<base::DictValue> GetAuthHeadersDictionary(
   if (!auth_headers) {
     LOG_POLICY(WARNING, EXTENSIBLE_SSO)
         << "[ExtensibleEnterpriseSSO] Ping auth headers are not a JSON object.";
+    RecordFailureReason(PingSsoFailureReason::kMalformedAuthHeaders);
   }
   return auth_headers;
 }
@@ -199,10 +211,17 @@ std::optional<std::string> ExtractValidHeaderValue(
 
   if (auth_headers.IsEmpty() && !auth_headers_dictionary->empty()) {
     // If all headers were rejected return nullopt to signify failure.
+    RecordFailureReason(PingSsoFailureReason::kAllHeadersRejected);
     return std::nullopt;
   }
 
   return auth_headers;
+}
+
+- (void)authorizationController:(ASAuthorizationController*)controller
+           didCompleteWithError:(NSError*)error {
+  RecordFailureReason(PingSsoFailureReason::kOsError);
+  [super authorizationController:controller didCompleteWithError:error];
 }
 
 @end

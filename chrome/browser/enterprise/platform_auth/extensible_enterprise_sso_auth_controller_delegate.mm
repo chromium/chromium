@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/notreached.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_provider_mac.h"
 #include "chrome/browser/platform_util.h"
 #include "components/policy/core/common/policy_logger.h"
@@ -99,8 +100,11 @@
 // Called when the authentication failed and creates empty `HttpRequestHeaders`.
 - (void)authorizationController:(ASAuthorizationController*)controller
            didCompleteWithError:(NSError*)error {
-  VLOG_POLICY(2, EXTENSIBLE_SSO)
-      << "[ExtensibleEnterpriseSSO] Fetching headers failed";
+  LOG_POLICY(WARNING, EXTENSIBLE_SSO)
+      << "[ExtensibleEnterpriseSSO] " << [self identityProviderName]
+      << " SSO failed with an OS error: "
+      << base::SysNSStringToUTF8(error.domain) << " (" << error.code
+      << "): " << base::SysNSStringToUTF8(error.localizedDescription);
   auto result = std::make_unique<
       enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>(
       /*name=*/[self identityProviderName],
