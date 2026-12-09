@@ -323,8 +323,6 @@ constexpr std::string_view kRendererLinkRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
 constexpr std::string_view kRendererImageRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result";
-constexpr std::string_view kRendererScrollRequestHistogram =
-    "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result";
 constexpr std::string_view kRendererSelectionRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForSelection.Result";
 constexpr std::string_view kRendererCopyRequestHistogram =
@@ -1524,45 +1522,6 @@ void ReadAnythingUntrustedPageHandler::OnPdfImageDataReceived(
   page_->OnImageDataDownloaded(target_tree_id, node_id, bitmap);
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
-
-void ReadAnythingUntrustedPageHandler::ScrollToTargetNode(
-    const ui::AXTreeID& target_tree_id,
-    ui::AXNodeID target_node_id) {
-  if (!IsObservingTree(target_tree_id)) {
-    base::UmaHistogramEnumeration(
-        kRendererScrollRequestHistogram,
-        ReadAnythingRendererRequestResult::kNotObservedTree);
-    VLOG(1) << "Received scroll request for tree_id " << target_tree_id
-            << " which is not currently being observed";
-    return;
-  }
-
-  // If the render frame is in an errored state, return early instead of
-  // scrolling to avoid performing actions on invalid nodes.
-  content::RenderFrameHost* rfh =
-      content::RenderFrameHost::FromAXTreeID(target_tree_id);
-  if (!rfh || rfh->IsErrorDocument()) {
-    return;
-  }
-
-  base::UmaHistogramEnumeration(kRendererScrollRequestHistogram,
-                                ReadAnythingRendererRequestResult::kAllowed);
-  if (!ui::IsValidAXNodeIDFromRenderer(target_node_id)) {
-    VLOG(1) << "Received scroll request with invalid target_node_id "
-            << target_node_id;
-    return;
-  }
-  ui::AXActionData action_data;
-  action_data.target_tree_id = target_tree_id;
-  action_data.target_node_id = target_node_id;
-  action_data.vertical_scroll_alignment =
-      ax::mojom::ScrollAlignment::kScrollAlignmentTop;
-  action_data.scroll_behavior =
-      ax::mojom::ScrollBehavior::kDoNotScrollIfVisible;
-  action_data.action = ax::mojom::Action::kScrollToMakeVisible;
-
-  PerformActionInTargetTree(action_data);
-}
 
 void ReadAnythingUntrustedPageHandler::CloseUI() {
   CHECK(read_anything_controller_);

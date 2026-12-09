@@ -3982,8 +3982,6 @@ recorded in the same way, even if they fit the naming pattern. -->
     <variant name="Copy" summary="requested to copy the tab's selection"/>
     <variant name="ImageDataDownload" summary="requested to download an image"/>
     <variant name="LinkClick" summary="requested to click a link"/>
-    <variant name="ScrollToTargetNode"
-        summary="requested to scroll to a particular node"/>
     <variant name="Selection" summary="requested text selection"/>
   </token>
 </histogram>

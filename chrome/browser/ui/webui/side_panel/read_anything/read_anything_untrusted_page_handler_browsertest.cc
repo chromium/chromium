@@ -1692,13 +1692,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
       ReadAnythingRendererRequestResult::kNotObservedTree,
       /*expected_bucket_count=*/1);
-
-  handler_remote_->ScrollToTargetNode(child_tree_id, /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
-      ReadAnythingRendererRequestResult::kNotObservedTree,
-      /*expected_bucket_count=*/1);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -5122,14 +5115,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
       /*expected_bucket_count=*/1);
 
-  // Scroll requests succeed on privileged schemes.
-  handler_remote_->ScrollToTargetNode(tree_id, /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
-      /*expected_bucket_count=*/1);
-
   // Selection change requests are dropped without error.
   base::test::TestFuture<bool> selection_applied;
   handler_remote_->OnSelectionChange(tree_id, /*anchor_node_id=*/1, 0,
@@ -5192,14 +5177,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
       /*expected_bucket_count=*/1);
 
-  // Scroll requests are dropped on error documents without logging a scroll
-  // request result histogram.
-  handler_remote_->ScrollToTargetNode(tree_id, /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectTotalCount(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
-      /*expected_count=*/0);
-
   // Selection change requests are dropped on error documents.
   base::test::TestFuture<bool> selection_applied;
   handler_remote_->OnSelectionChange(tree_id, /*anchor_node_id=*/1, 0,
@@ -5239,15 +5216,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
-      /*expected_bucket_count=*/1);
-
-  // Scroll requests succeed for PDF tree.
-  handler_remote_->ScrollToTargetNode(pdf_rfh->GetAXTreeID(),
-                                      /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 
@@ -5301,15 +5269,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
-      /*expected_bucket_count=*/1);
-
-  // Scroll requests succeed for local PDF tree.
-  handler_remote_->ScrollToTargetNode(pdf_rfh->GetAXTreeID(),
-                                      /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 
@@ -5367,15 +5326,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 
-  // Scroll requests succeed for PDF content frame tree.
-  handler_remote_->ScrollToTargetNode(pdf_content_rfh->GetAXTreeID(),
-                                      /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
-      /*expected_bucket_count=*/1);
-
   // Selection change requests succeed for PDF content frame tree.
   base::test::TestFuture<bool> selection_applied;
   handler_remote_->OnSelectionChange(
@@ -5417,15 +5367,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
-      /*expected_bucket_count=*/1);
-
-  // Scroll requests succeed for local PDF content frame tree.
-  handler_remote_->ScrollToTargetNode(pdf_content_rfh->GetAXTreeID(),
-                                      /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result",
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 

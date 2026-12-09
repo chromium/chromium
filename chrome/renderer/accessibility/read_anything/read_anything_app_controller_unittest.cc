@@ -109,10 +109,6 @@ class MockReadAnythingUntrustedPageHandler
               (const ui::AXTreeID& target_tree_id, ui::AXNodeID target_node_id),
               (override));
   MOCK_METHOD(void,
-              ScrollToTargetNode,
-              (const ui::AXTreeID& target_tree_id, ui::AXNodeID target_node_id),
-              (override));
-  MOCK_METHOD(void,
               OnSelectionChange,
               (const ui::AXTreeID& target_tree_id,
                ui::AXNodeID anchor_node_id,
