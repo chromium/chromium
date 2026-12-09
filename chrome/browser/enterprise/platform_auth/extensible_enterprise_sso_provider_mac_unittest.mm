@@ -126,6 +126,18 @@ constexpr char kSupportedSuccessDurationHistogram[] =
     "Enterprise.ExtensibleEnterpriseSSO.Supported.Success.Duration";
 constexpr char kSupportedFailureDurationHistogram[] =
     "Enterprise.ExtensibleEnterpriseSSO.Supported.Failure.Duration";
+constexpr char kEntraResultHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Entra.Result";
+constexpr char kEntraSuccessDurationHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Entra.Success.Duration";
+constexpr char kEntraFailureDurationHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Entra.Failure.Duration";
+constexpr char kPingResultHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Ping.Result";
+constexpr char kPingSuccessDurationHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Ping.Success.Duration";
+constexpr char kPingFailureDurationHistogram[] =
+    "Enterprise.ExtensibleEnterpriseSSO.Ping.Failure.Duration";
 constexpr char kFailureReasonHistogram[] =
     "Enterprise.ExtensibleEnterpriseSSO.Failure.Reason";
 
@@ -538,6 +550,10 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacTest,
   histogram_tester_.ExpectTotalCount(kSupportedSuccessDurationHistogram, 1);
   histogram_tester_.ExpectTotalCount(kSupportedFailureDurationHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, true, 1);
+  histogram_tester_.ExpectUniqueSample(kEntraResultHistogram, true, 1);
+  histogram_tester_.ExpectTotalCount(kEntraSuccessDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kEntraFailureDurationHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kPingResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacTest,
@@ -769,6 +785,10 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_TRUE(delegate.performedRequest);
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester_.ExpectUniqueSample(kEntraResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kEntraFailureDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kEntraSuccessDurationHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kPingResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -789,6 +809,8 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_FALSE(delegate.performedRequest);
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kEntraResultHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kPingResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -811,6 +833,10 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_TRUE(ping_delegate.performedRequest);
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester_.ExpectUniqueSample(kPingResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kPingFailureDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kPingSuccessDurationHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kEntraResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -829,6 +855,8 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_TRUE(headers_future.Get().IsEmpty());
   EXPECT_FALSE(delegate.performedRequest);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kPingResultHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kEntraResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -854,6 +882,10 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, true, 1);
   histogram_tester_.ExpectTotalCount(kSupportedSuccessDurationHistogram, 1);
+  histogram_tester_.ExpectUniqueSample(kPingResultHistogram, true, 1);
+  histogram_tester_.ExpectTotalCount(kPingSuccessDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kPingFailureDurationHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kEntraResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -878,6 +910,9 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_TRUE(delegate.performedRequest);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
   histogram_tester_.ExpectTotalCount(kSupportedFailureDurationHistogram, 1);
+  histogram_tester_.ExpectUniqueSample(kPingResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kPingFailureDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kPingSuccessDurationHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
@@ -897,6 +932,8 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
   EXPECT_FALSE(delegate.performedRequest);
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(kEntraResultHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kPingResultHistogram, 0);
 }
 
 TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,

@@ -3570,6 +3570,66 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.ExtensibleEnterpriseSSO.{IdP}.Result"
+    enum="BooleanSuccess" expires_after="2027-06-01">
+  <owner>ssolarewicz@chromium.org</owner>
+  <owner>cec-growth@google.com</owner>
+  <summary>
+    Records whether an Extensible Enterprise SSO authentication request for
+    {IdP} succeeded on macOS. Emitted in
+    enterprise_auth::ExtensibleEnterpriseSSOProvider once the SSO extension
+    request finishes for a URL supported by the OS.
+
+    Success criteria differ by IdP: for Entra, a request counts as successful
+    whenever the OS authorization completes without an OS error, even if the
+    HTTP response is nil or sso_cookies is missing or unparseable. For Ping,
+    response validation and header extraction failures are recorded as failure
+    in addition to OS errors.
+
+    Not emitted when no SSO extension request is made (the IdP is disabled by
+    ExtensibleEnterpriseSSOBlocklist, no SSO extension metadata matches the MDM
+    config, or the configured IdP is not handled by this provider). In those
+    cases Enterprise.ExtensibleEnterpriseSSO.Supported.Result records a failure,
+    so Entra.Result and Ping.Result do not sum to Supported.Result.
+  </summary>
+  <token key="IdP">
+    <variant name="Entra" summary="Microsoft Entra"/>
+    <variant name="Ping" summary="Ping Identity"/>
+  </token>
+</histogram>
+
+<histogram name="Enterprise.ExtensibleEnterpriseSSO.{IdP}.{Status}.Duration"
+    units="ms" expires_after="2027-06-01">
+  <owner>ssolarewicz@chromium.org</owner>
+  <owner>cec-growth@google.com</owner>
+  <summary>
+    The duration of a {Status} Extensible Enterprise SSO interception for {IdP}
+    on macOS. Emitted in enterprise_auth::ExtensibleEnterpriseSSOProvider once
+    the SSO extension request finishes for a URL supported by the OS.
+
+    Success and failure criteria differ by IdP: for Entra, a request counts as
+    successful whenever the OS authorization completes without an OS error, even
+    if the HTTP response is nil or sso_cookies is missing or unparseable. For
+    Ping, response validation and header extraction failures are recorded as
+    Failure in addition to OS errors.
+
+    Not emitted when no SSO extension request is made (the IdP is disabled by
+    ExtensibleEnterpriseSSOBlocklist, no SSO extension metadata matches the MDM
+    config, or the configured IdP is not handled by this provider). In those
+    cases Enterprise.ExtensibleEnterpriseSSO.Supported.Failure.Duration is
+    recorded, so the per-IdP duration counts do not sum to the Supported
+    duration counts.
+  </summary>
+  <token key="IdP">
+    <variant name="Entra" summary="Microsoft Entra"/>
+    <variant name="Ping" summary="Ping Identity"/>
+  </token>
+  <token key="Status">
+    <variant name="Failure" summary="unsuccessful"/>
+    <variant name="Success" summary="successful"/>
+  </token>
+</histogram>
+
 <histogram name="Enterprise.ExtensibleEnterpriseSSO.{Status}.Duration"
     units="ms" expires_after="2027-06-01">
   <owner>ydago@chromium.org</owner>

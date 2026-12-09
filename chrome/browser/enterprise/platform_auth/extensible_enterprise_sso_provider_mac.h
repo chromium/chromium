@@ -55,6 +55,7 @@ class ExtensibleEnterpriseSSOProvider : public PlatformAuthProvider {
     base::Time end_time;
     bool url_is_supported = false;
     bool success = false;
+    std::string idp_name;
     std::optional<FailureReason> failure_reason;
   };
 

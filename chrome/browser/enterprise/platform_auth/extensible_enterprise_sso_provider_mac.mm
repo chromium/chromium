@@ -10,6 +10,7 @@
 #import <memory>
 #import <optional>
 #import <string>
+#import <string_view>
 #import <utility>
 #import <vector>
 
@@ -71,6 +72,16 @@ void OnDataFetched(SSOServiceAuthControllerDelegate*) {
                                     "SSOServiceAuthControllerDelegate";
 }
 
+std::optional<std::string_view> GetIdpHistogramName(std::string_view idp_name) {
+  if (idp_name == kMicrosoftIdentityProvider) {
+    return "Entra";
+  }
+  if (idp_name == kPingIdentityProvider) {
+    return "Ping";
+  }
+  return std::nullopt;
+}
+
 void RecordMetrics(
     std::unique_ptr<ExtensibleEnterpriseSSOProvider::Metrics> metrics) {
   if (metrics->failure_reason.has_value()) {
@@ -102,12 +113,23 @@ void RecordMetrics(
             ? "Enterprise.ExtensibleEnterpriseSSO.Supported.Success.Duration"
             : "Enterprise.ExtensibleEnterpriseSSO.Supported.Failure.Duration",
         duration);
+
+    if (std::optional<std::string_view> idp_histogram_name =
+            GetIdpHistogramName(metrics->idp_name)) {
+      base::UmaHistogramBoolean(
+          base::StrCat({"Enterprise.ExtensibleEnterpriseSSO.",
+                        *idp_histogram_name, ".Result"}),
+          metrics->success);
+      base::UmaHistogramTimes(
+          base::StrCat(
+              {"Enterprise.ExtensibleEnterpriseSSO.", *idp_histogram_name,
+               metrics->success ? ".Success.Duration" : ".Failure.Duration"}),
+          duration);
+    }
   } else {
     base::UmaHistogramTimes(
         "Enterprise.ExtensibleEnterpriseSSO.NotSupported.Duration", duration);
   }
-
-  // TODO(b/564412659): Add IdP specific metrics.
 }
 
 // Function that takes all the possible idp handlers' results and records
@@ -119,8 +141,11 @@ void OnAuthorizationDone(
     std::unique_ptr<ExtensibleEnterpriseSSOProvider::DelegateResult> result) {
   net::HttpRequestHeaders headers;
   metrics->success = result && result->success;
-  if (result && result->success && !result->headers.IsEmpty()) {
-    headers = result->headers;
+  if (result) {
+    metrics->idp_name = result->name;
+    if (result->success && !result->headers.IsEmpty()) {
+      headers = result->headers;
+    }
   }
   metrics->end_time = base::Time::Now();
   RecordMetrics(std::move(metrics));
