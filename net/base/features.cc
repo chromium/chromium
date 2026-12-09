@@ -1295,4 +1295,6 @@ BASE_FEATURE(kTLSKeyExchangeECCPreferP384, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kOptimizedAndroidIPSorting, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kSuppressTLS12FalseStart, base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace net::features
