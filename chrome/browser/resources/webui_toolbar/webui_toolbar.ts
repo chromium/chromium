@@ -6,8 +6,7 @@ import './app.js';
 
 export {IconsetMap} from '//resources/cr_elements/cr_icon/iconset_map.js';
 export {getTrustedHTML} from '//resources/js/static_types.js';
-export {TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
-export {TrackedElementProxyImpl} from '//resources/js/tracked_element/tracked_element_proxy.js';
+export {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 export {AnimationTracker} from '/shared/animation_tracker.js';
 export {EventDispositionFlag} from '/shared/browser_controls_api_data_model.mojom-webui.js';
 export {CrLazyIconset} from '/shared/cr_lazy_iconset.js';

@@ -19,9 +19,7 @@
  *   resizes (document.body). Note: Does NOT detect pure position changes.
  * - IntersectionObserver: Detects viewport intersection for fixed elements
  * - MutationObserver: Used to detect when tracked elements are moved in the
- *   DOM, or when their 'style', 'class', or 'hidden' attributes change
- * - IntersectionObserver (one-shot): Defers post-mutation bounds reads until
- *   after the next layout, avoiding forced synchronous layouts
+ *   DOM, or when their 'style' or 'class' attributes change (position changes)
  * - Scroll events: Detects document scrolling (position changes)
  *
  * ### Known Limitations
@@ -277,14 +275,9 @@ function clampPadding(n: number = 0) {
   return Math.max(0, Math.min(20, n));
 }
 
-function computeIsVisible(element: Element, fixed: boolean = false): boolean {
+function computeIsVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect();
-  if (rect.height <= 0 || rect.width <= 0) {
-    return false;
-  }
-  return !fixed ||
-      (rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight &&
-       rect.left < window.innerWidth);
+  return rect.height > 0 && rect.width > 0;
 }
 
 declare global {
@@ -311,11 +304,8 @@ export class TrackedElementManager {
   // Mapped from native ID.
   private trackedElements_: Map<string, ElementData> = new Map();
   private fixedElementObserver_: IntersectionObserver;
-  // Reports the visibility and bounds of mutated elements after the next
-  // layout.
-  private afterLayoutObserver_: IntersectionObserver;
   private resizeObserver_: ResizeObserver;
-  // Observes attribute changes (style/class/hidden) on tracked elements.
+  // Observes attribute changes (style/class) on tracked elements.
   private attributeMutationObserver_: MutationObserver;
   // Observes document subtree for detached elements being added to DOM.
   private documentMutationObserver_: MutationObserver;
@@ -347,47 +337,26 @@ export class TrackedElementManager {
         new ResizeObserver(entries => entries.forEach(({target}) => {
           // A resize of any element can potentially cause layout shifts in any
           // other elements. Send an update to the resized element immediately
-          // and use debounced updates for all other elements. An element's
-          // first report comes from `afterLayoutObserver_` instead, outside of
-          // this callback.
+          // and use debounced updates for all other elements.
           if (target !== document.body) {
-            const data = this.getDataForElement_(target as HTMLElement);
-            if (data?.lastReportedVisible !== undefined) {
-              this.afterLayoutObserver_.unobserve(target);
-              this.onElementVisibilityChanged_(
-                  target as HTMLElement, computeIsVisible(target, data.fixed));
-            }
+            this.onElementVisibilityChanged_(
+                target as HTMLElement, computeIsVisible(target));
           }
           this.debouncedUpdateAllBoundsCallback_();
         }));
     this.fixedElementObserver_ = new IntersectionObserver(
-        entries => entries.forEach(({target, isIntersecting}) => {
-          this.afterLayoutObserver_.unobserve(target);
-          this.onElementVisibilityChanged_(
-              target as HTMLElement, isIntersecting);
-        }),
+        entries => entries.forEach(
+            ({target, isIntersecting}) => this.onElementVisibilityChanged_(
+                target as HTMLElement, isIntersecting)),
         {root: null});
-    // An IntersectionObserver notifies once for each newly observed element
-    // after the next layout, whether or not the element is rendered.
-    this.afterLayoutObserver_ =
-        new IntersectionObserver(entries => entries.forEach(({target}) => {
-          this.afterLayoutObserver_.unobserve(target);
-          const element = target as HTMLElement;
-          const data = this.getDataForElement_(element);
-          if (!data) {
-            return;
-          }
-          this.onElementVisibilityChanged_(
-              element, computeIsVisible(element, data.fixed));
-        }));
 
     // Observer for attribute changes on tracked elements.
     this.attributeMutationObserver_ = new MutationObserver(mutations => {
       for (const mutation of mutations) {
-        // Style, class, or hidden attribute changed on a tracked element.
+        // Style or class attribute changed on a tracked element.
         const target = mutation.target as HTMLElement;
         if (this.getDataForElement_(target)) {
-          this.updateAfterLayout_(target);
+          this.onElementVisibilityChanged_(target, computeIsVisible(target));
         }
       }
     });
@@ -398,13 +367,14 @@ export class TrackedElementManager {
         if (node instanceof HTMLElement) {
           // Check if the node is a tracked element.
           if (this.getDataForElement_(node)) {
-            this.updateAfterLayout_(node);
+            this.onElementVisibilityChanged_(node, computeIsVisible(node));
           }
           // Check if any descendants are tracked elements.
           node.querySelectorAll('*').forEach(descendant => {
             if (descendant instanceof HTMLElement &&
                 this.getDataForElement_(descendant)) {
-              this.updateAfterLayout_(descendant);
+              this.onElementVisibilityChanged_(
+                  descendant, computeIsVisible(descendant));
             }
           });
         }
@@ -540,7 +510,6 @@ export class TrackedElementManager {
   reset() {
     this.resizeObserver_.disconnect();
     this.fixedElementObserver_.disconnect();
-    this.afterLayoutObserver_.disconnect();
     this.attributeMutationObserver_.disconnect();
     this.documentMutationObserver_.disconnect();
     document.removeEventListener(
@@ -558,9 +527,7 @@ export class TrackedElementManager {
 
   /**
    * Starts tracking an element.
-   * For connected, non-hidden elements, the initial visibility update is sent
-   * after the next layout so that this call does not force one. Detached or
-   * `hidden` elements send `visible: false` synchronously.
+   * A visibility update event will be sent immediately.
    *
    * @param element The element to track.
    * @param nativeId The ElementIdentifier name that C++ uses.
@@ -568,13 +535,11 @@ export class TrackedElementManager {
    * @param onVisibilityChanged Optional callback for visibility changes for
    *     `element`.
    *
-   * Note that `onVisibilityChanged` only receives updates for `element`
-   * (including the initial visibility update). By contrast, a listener added to
-   * `getVisibilityEventTarget(nativeId)` receives all subsequent visibility
-   * events for elements with `nativeId`, which includes the initial post-layout
-   * update for connected, non-hidden elements if attached right after
-   * `startTracking()`, but not the synchronous `visible: false` update for
-   * detached or `hidden` elements.
+   * Note that `onVisibilityChanged` will only receive updates for `element` and
+   * an initial visibility callback will be sent. Contrast this with adding a
+   * listener to the result of calling `getVisibilityEventTarget(nativeId)`,
+   * which will receive all future events for elements with `nativeId` (and only
+   * future events).
    */
   startTracking(
       element: HTMLElement, nativeId: string, options?: Options,
@@ -590,13 +555,14 @@ export class TrackedElementManager {
     element.dataset[SECONDARY_ELEMENT_IDENTIFIER_KEY] = secondaryId;
 
     const parsedOptions = parseOptions(options);
+    const initialVisible = computeIsVisible(element);
     const trackedElement: TrackedElementData = {
       element,
       nativeId,
       secondaryId,
       padding: parsedOptions.padding,
       fixed: parsedOptions.fixed,
-      visible: false,
+      visible: initialVisible,
       bounds: {x: 0, y: 0, width: 0, height: 0},
       onVisibilityChanged: onVisibilityChanged,
       onHighlightChanged: options?.onHighlightChanged,
@@ -625,12 +591,12 @@ export class TrackedElementManager {
       attributeFilter: ['style', 'class', 'hidden'],
     });
 
-    // The first report of a visible element also enables highlighting in C++.
-    // Connected, non-hidden fixed elements already receive an initial
-    // post-layout callback from `fixedElementObserver_`.
-    if (!trackedElement.fixed || !element.isConnected || element.hidden) {
-      this.updateAfterLayout_(element);
+    if (options?.onHighlightChanged) {
+      this.trackedElementHandler_.trackedElementCanHighlightChanged(
+          TrackedElementManager.elementToIdentifier_(trackedElement), true);
     }
+
+    this.onElementVisibilityChanged_(element, initialVisible);
   }
 
   /**
@@ -664,7 +630,6 @@ export class TrackedElementManager {
       this.trackedElementHandler_.trackedElementCanHighlightChanged(
           TrackedElementManager.elementToIdentifier_(trackedElement), false);
     }
-    this.afterLayoutObserver_.unobserve(element);
     this.onElementVisibilityChanged_(element, false);
     if (trackedElement.fixed) {
       this.fixedElementObserver_.unobserve(element);
@@ -685,7 +650,7 @@ export class TrackedElementManager {
 
   notifyElementActivated(element: HTMLElement) {
     const el = this.getDataForElement_(element);
-    if (!el || !this.reportAndCheckElementVisible_(el)) {
+    if (!el) {
       return;
     }
     this.trackedElementHandler_.trackedElementActivated(
@@ -695,44 +660,8 @@ export class TrackedElementManager {
   notifyCustomEvent(element: HTMLElement, customEventName: string) {
     const el = this.getDataForElement_(element);
     assert(el);
-    if (!this.reportAndCheckElementVisible_(el)) {
-      return;
-    }
     this.trackedElementHandler_.trackedElementCustomEvent(
         TrackedElementManager.elementToIdentifier_(el), customEventName);
-  }
-
-  // Reports `trackedElement`'s current visibility to C++ if it has changed,
-  // returning whether it is visible before sending an activation or custom
-  // event IPC (since TrackedElementHandler rejects events for non-visible
-  // elements).
-  private reportAndCheckElementVisible_(trackedElement: TrackedElementData):
-      boolean {
-    const element = trackedElement.element;
-    if (!element.isConnected || element.hidden) {
-      this.afterLayoutObserver_.unobserve(element);
-      this.onElementVisibilityChanged_(element, /*visible=*/ false);
-      return false;
-    }
-    const visible = computeIsVisible(element, trackedElement.fixed);
-    if (Boolean(trackedElement.lastReportedVisible) !== visible) {
-      this.onElementVisibilityChanged_(element, visible);
-    }
-    return !!this.getDataForElement_(element)?.lastReportedVisible;
-  }
-
-  // Reports the visibility and bounds of `element` after the next layout so
-  // mutations do not preempt pending rAF layout or force a synchronous layout.
-  // Detached or `hidden` elements are reported as not visible immediately.
-  private updateAfterLayout_(element: HTMLElement) {
-    // Always unobserve first so a repeated update drops any pending callback
-    // from an earlier frame and waits until after the next layout.
-    this.afterLayoutObserver_.unobserve(element);
-    if (!element.isConnected || element.hidden) {
-      this.onElementVisibilityChanged_(element, /*visible=*/ false);
-      return;
-    }
-    this.afterLayoutObserver_.observe(element);
   }
 
   private onElementVisibilityChanged_(element: HTMLElement, visible: boolean) {
@@ -746,7 +675,19 @@ export class TrackedElementManager {
     const bounds: RectF = visible ? this.getElementBounds_(trackedElement) :
                                     {x: 0, y: 0, width: 0, height: 0};
 
-    // Deduplicate updates if visibility and bounds haven't changed.
+    const update = {visible, bounds, element};
+
+    // Invoke specific visibility changed event.
+    if (trackedElement.onVisibilityChanged) {
+      trackedElement.onVisibilityChanged(update);
+    }
+
+    // Invoke general visibility changed events.
+    this.trackedElements_.get(trackedElement.nativeId)!.eventTarget
+        .dispatchEvent(new CustomEvent(
+            TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, {detail: update}));
+
+    // Deduplicate TS -> C++ updates if visibility and bounds haven't changed.
     if (trackedElement.lastReportedVisible === visible &&
         areBoundsEqual(trackedElement.lastReportedBounds, bounds)) {
       return;
@@ -774,24 +715,13 @@ export class TrackedElementManager {
     this.trackedElementHandler_.trackedElementVisibilityChanged(
         TrackedElementManager.elementToIdentifier_(trackedElement), visible,
         bounds);
-
-    const update = {visible, bounds, element};
-
-    // Invoke specific visibility changed event.
-    if (trackedElement.onVisibilityChanged) {
-      trackedElement.onVisibilityChanged(update);
-    }
-
-    // Invoke general visibility changed events.
-    this.trackedElements_.get(trackedElement.nativeId)
-        ?.eventTarget.dispatchEvent(new CustomEvent(
-            TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, {detail: update}));
   }
 
   private updateAllBounds_() {
     this.trackedElements_.forEach((elementData, _) => {
       elementData.elements.forEach((trackedElement, _) => {
-        this.updateAfterLayout_(trackedElement.element);
+        const element = trackedElement.element;
+        this.onElementVisibilityChanged_(element, computeIsVisible(element));
       });
     });
   }

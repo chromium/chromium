@@ -5,13 +5,12 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {isMac} from 'chrome://resources/js/platform.js';
-import type {TrackedElementVisibilityChangedEvent} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {BrowserProxyImpl, ContextMenuType, getClickSourceType, getContextMenuSourceType, HighlightTracker, isMacContextClick, isPrimaryClick, PressHandler, ToolbarChipButtonElement, TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {BrowserProxyImpl, ContextMenuType, getClickSourceType, getContextMenuSourceType, HighlightTracker, isMacContextClick, isPrimaryClick, PressHandler, ToolbarChipButtonElement, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {MediaButtonElement, OverflowButtonElement, SplitTabsButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -1203,41 +1202,12 @@ suite('OverflowButton', function() {
         browserProxy.toolbarUIHandler.getCallCount('showOverflowMenu'));
   });
 
-  // Waits until every ID in `nativeIds` is reported visible by
-  // `TrackedElementManager` (resolving immediately if already visible).
-  function waitForVisibleIds(
-      manager: TrackedElementManager, nativeIds: string[]): Promise<void> {
-    return Promise
-        .all(nativeIds.map(id => {
-          if (manager.getAllElementsWithNativeId(id, /*visibleOnly=*/ true)
-                  .length > 0) {
-            return Promise.resolve();
-          }
-          return new Promise<void>(resolve => {
-            const target = manager.getVisibilityEventTarget(id);
-            const onVisibilityChanged = (e: Event) => {
-              const detail = (e as TrackedElementVisibilityChangedEvent).detail;
-              if (detail.visible) {
-                target.removeEventListener(
-                    TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT,
-                    onVisibilityChanged);
-                resolve();
-              }
-            };
-            target.addEventListener(
-                TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, onVisibilityChanged);
-          });
-        }))
-        .then(() => {});
-  }
-
-  test('TracksMultipleOverflowedElementIds', async () => {
+  test('TracksMultipleOverflowedElementIds', () => {
     const manager = TrackedElementManager.getInstance();
     overflowButton.style.width = '34px';
     overflowButton.style.height = '34px';
 
     overflowButton.setOverflowedElementIds(['kOverflowId1', 'kOverflowId2']);
-    await waitForVisibleIds(manager, ['kOverflowId1', 'kOverflowId2']);
 
     const buttonRect = overflowButton.getBoundingClientRect();
     const tracked1 = manager.getAllElementsWithNativeId('kOverflowId1', true);
@@ -1254,7 +1224,6 @@ suite('OverflowButton', function() {
     // Updating the list removes old IDs, adds new ones, and preserves existing
     // anchor elements in place.
     overflowButton.setOverflowedElementIds(['kOverflowId2', 'kOverflowId3']);
-    await waitForVisibleIds(manager, ['kOverflowId3']);
     assertEquals(0, manager.getAllElementsWithNativeId('kOverflowId1').length);
     const tracked2After =
         manager.getAllElementsWithNativeId('kOverflowId2', true);
@@ -1270,7 +1239,6 @@ suite('OverflowButton', function() {
     assertEquals(0, manager.getAllElementsWithNativeId('kOverflowId3').length);
 
     document.body.appendChild(overflowButton);
-    await waitForVisibleIds(manager, ['kOverflowId2', 'kOverflowId3']);
     assertEquals(
         1, manager.getAllElementsWithNativeId('kOverflowId2', true).length);
     assertEquals(
