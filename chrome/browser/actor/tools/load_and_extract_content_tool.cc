@@ -14,8 +14,10 @@
 #include "base/barrier_callback.h"
 #include "base/barrier_closure.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -23,9 +25,12 @@
 #include "base/timer/timer.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_util.h"
+#include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/validate_url_util.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -123,6 +128,8 @@ enum class LoadAndExtractContentTool::PerTabResultCode {
   kNewTabCreationFailed,
   kNavigateCommittedErrorPage,
   kLoadAndExtractContentExtractionFailed,
+  kUrlChangedDuringExtraction,
+  kPageContextNotEligible,
   kTabWentAway,
   kWindowWentAway,
   kToolTimeout,
@@ -292,7 +299,10 @@ LoadAndExtractContentTool::ToTabObservationResult(
     case PerTabResultCode::kNavigateCommittedErrorPage:
       return TabObservation::TAB_OBSERVATION_UNKNOWN_ERROR;
     case PerTabResultCode::kLoadAndExtractContentExtractionFailed:
+    case PerTabResultCode::kUrlChangedDuringExtraction:
       return TabObservation::TAB_OBSERVATION_FETCH_ERROR;
+    case PerTabResultCode::kPageContextNotEligible:
+      return TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE;
     case PerTabResultCode::kTabWentAway:
     case PerTabResultCode::kWindowWentAway:
       return TabObservation::TAB_OBSERVATION_TAB_WENT_AWAY;
@@ -312,6 +322,8 @@ mojom::ActionResultCode LoadAndExtractContentTool::ToActionResultCode(
     case PerTabResultCode::kOk:
     case PerTabResultCode::kNavigateCommittedErrorPage:
     case PerTabResultCode::kLoadAndExtractContentExtractionFailed:
+    case PerTabResultCode::kUrlChangedDuringExtraction:
+    case PerTabResultCode::kPageContextNotEligible:
     case PerTabResultCode::kTabWentAway:
     case PerTabResultCode::kWindowWentAway:
     case PerTabResultCode::kToolTimeout:
@@ -332,6 +344,7 @@ struct LoadAndExtractContentTool::PerTabState {
   ActorSurfaceHandle actor_surface_handle;
   std::unique_ptr<LoadAndExtractContentTool::TabObservationDelayer>
       tab_observation_delayer;
+  std::unique_ptr<PrimaryMainFrameUrlChangeObserver> url_change_observer;
 
   // Only empty if the tab was never opened.
   std::optional<TabObservation> tab_observation;
@@ -495,6 +508,22 @@ void LoadAndExtractContentTool::Invoke(ToolResultCallback callback) {
   }
 }
 
+void LoadAndExtractContentTool::RunFromDelayForTesting(
+    ActorSurfaceHandle handle,
+    ToolResultCallback callback) {
+  CHECK_EQ(per_tab_state_.size(), 1u);
+  invoke_callback_ = std::move(callback);
+  PerTabState& state = per_tab_state_.at(0);
+  state.actor_surface_handle = handle;
+  state.tab_observation.emplace();
+  state.tab_observation->set_id(handle.GetTabHandle().raw_value());
+  state.tab_observation->set_screenshot_result(
+      TabObservation::SCREENSHOT_ERROR);
+  tool_delegate().AddActorSurface(handle, /*stop_task_on_detach=*/false,
+                                  base::DoNothing());
+  OnTabObservationDelayComplete(0, PerTabResultCode::kOk);
+}
+
 void LoadAndExtractContentTool::OnTabObservationDelayComplete(
     size_t index,
     PerTabResultCode result_code) {
@@ -515,8 +544,9 @@ void LoadAndExtractContentTool::OnTabObservationDelayComplete(
   // infrastructure rather than re-implementing it here. This would require
   // extending the existing infra to support multiple tabs and to support a new
   // 'finalization' phase after observation where we can close the tabs.
-  ActorSurface* actor_surface = per_tab_state.actor_surface_handle.Get();
-  if (!actor_surface) {
+  content::WebContents* web_contents =
+      GetWebContentsIfSurfaceAlive(per_tab_state.actor_surface_handle.Get());
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
     // The tab is gone, but the task still holds it; remove it.
     RemoveAndCloseTab(per_tab_state);
     per_tab_state.result_code = PerTabResultCode::kTabWentAway;
@@ -524,8 +554,31 @@ void LoadAndExtractContentTool::OnTabObservationDelayComplete(
     return;
   }
 
+  if (base::FeatureList::IsEnabled(
+          kGlicActorWithholdEnterpriseBlockedObservations)) {
+    const EnterprisePolicyChecker& policy_checker =
+        tool_delegate().GetEnterprisePolicyChecker();
+    if (IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents)) {
+      journal().Log(GURL(), task_id(),
+                    "LoadAndExtractContentTool::BlockedByEnterprisePolicy",
+                    JournalDetailsBuilder().Add("url_index", index).Build());
+      PostFinishedTask(
+          base::BindOnce(&LoadAndExtractContentTool::OnTabReadyToClose,
+                         weak_ptr_factory_.GetWeakPtr(), index,
+                         PerTabResultCode::kPageContextNotEligible));
+      return;
+    }
+    if (policy_checker.HasUrlPolicy()) {
+      per_tab_state.url_change_observer =
+          std::make_unique<PrimaryMainFrameUrlChangeObserver>(*web_contents);
+    }
+  }
+
+  journal().Log(GURL(), task_id(),
+                "LoadAndExtractContentTool::ExtractingPageContent",
+                JournalDetailsBuilder().Add("url_index", index).Build());
   optimization_guide::GetAIPageContent(
-      actor_surface->GetWebContents(),
+      web_contents,
       optimization_guide::DefaultAIPageContentOptions(
           /*on_critical_path=*/true),
       base::BindOnce(&LoadAndExtractContentTool::OnGotAIPageContent,
@@ -535,6 +588,42 @@ void LoadAndExtractContentTool::OnTabObservationDelayComplete(
 void LoadAndExtractContentTool::OnGotAIPageContent(
     size_t index,
     optimization_guide::AIPageContentResultOrError result_or_error) {
+  if (base::FeatureList::IsEnabled(
+          kGlicActorWithholdEnterpriseBlockedObservations)) {
+    std::unique_ptr<PrimaryMainFrameUrlChangeObserver> url_change_observer =
+        std::move(per_tab_state_.at(index).url_change_observer);
+    content::WebContents* web_contents = GetWebContentsIfSurfaceAlive(
+        per_tab_state_.at(index).actor_surface_handle.Get());
+    if (!web_contents || web_contents->IsBeingDestroyed()) {
+      PostFinishedTask(
+          base::BindOnce(&LoadAndExtractContentTool::OnTabReadyToClose,
+                         weak_ptr_factory_.GetWeakPtr(), index,
+                         PerTabResultCode::kTabWentAway));
+      return;
+    }
+    if (IsWebContentsBlockedByEnterprisePolicy(
+            tool_delegate().GetEnterprisePolicyChecker(), *web_contents)) {
+      journal().Log(GURL(), task_id(),
+                    "LoadAndExtractContentTool::BlockedByEnterprisePolicy",
+                    JournalDetailsBuilder().Add("url_index", index).Build());
+      PostFinishedTask(
+          base::BindOnce(&LoadAndExtractContentTool::OnTabReadyToClose,
+                         weak_ptr_factory_.GetWeakPtr(), index,
+                         PerTabResultCode::kPageContextNotEligible));
+      return;
+    }
+    if (url_change_observer && url_change_observer->HasUrlChanged()) {
+      journal().Log(GURL(), task_id(),
+                    "LoadAndExtractContentTool::UrlChangedDuringExtraction",
+                    JournalDetailsBuilder().Add("url_index", index).Build());
+      PostFinishedTask(
+          base::BindOnce(&LoadAndExtractContentTool::OnTabReadyToClose,
+                         weak_ptr_factory_.GetWeakPtr(), index,
+                         PerTabResultCode::kUrlChangedDuringExtraction));
+      return;
+    }
+  }
+
   PerTabResultCode result_code = PerTabResultCode::kOk;
 
   TabObservation& tab_observation =
@@ -598,6 +687,7 @@ void LoadAndExtractContentTool::RemoveAndCloseTab(PerTabState& state) {
   // stop_task_on_detach=false, so the task would otherwise keep it. Remove it
   // by its surface handle, which still identifies the task's entry once the tab
   // and its surface are gone.
+  state.url_change_observer.reset();
   tool_delegate().RemoveActorSurface(state.actor_surface_handle);
   // TODO(b/565820285): For a headless page, destroy its surface instead.
   CloseActorSurface(state.actor_surface_handle);
@@ -615,7 +705,10 @@ void LoadAndExtractContentTool::OnAllUrlsCompleted() {
     if (per_tab_state.tab_observation.has_value()) {
       TabObservation& tab_observation = per_tab_state.tab_observation.value();
 
-      if (!tab_observation.has_annotated_page_content_result()) {
+      if (per_tab_state.result_code ==
+          PerTabResultCode::kPageContextNotEligible) {
+        tab_observation.clear_screenshot_result();
+      } else if (!tab_observation.has_annotated_page_content_result()) {
         // Fallback when the tab failed before `OnGotAIPageContent()` ran.
         tab_observation.set_annotated_page_content_result(
             TabObservation::ANNOTATED_PAGE_CONTENT_ERROR);

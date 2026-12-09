@@ -530,7 +530,9 @@ void TabObservationController::OnAllObservationsDone() {
     bool has_failure = false;
     for (const auto& obs : result_->tab_observations) {
       if (obs.result() !=
-          optimization_guide::proto::TabObservation::TAB_OBSERVATION_OK) {
+              optimization_guide::proto::TabObservation::TAB_OBSERVATION_OK &&
+          obs.result() != optimization_guide::proto::TabObservation::
+                              TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE) {
         has_failure = true;
         break;
       }

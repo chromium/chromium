@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstddef>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -11,21 +12,33 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/values.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_tab_close_skip_beforeunload_user_data.h"
+#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/load_and_extract_content_tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -35,20 +48,34 @@
 #include "chrome/common/actor.mojom.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/page_content_annotations/content/page_context_fetcher_options.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "net/base/url_util.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-test-utils.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -78,9 +105,14 @@ class ActorLoadAndExtractContentToolBrowserTest : public ActorToolsTest {
     ActorToolsTest::SetUpOnMainThread();
     browser()->GetWindow()->Show();
     browser()->GetWindow()->Activate();
+    ASSERT_TRUE(base::test::RunUntil([&]() { return browser()->IsActive(); }));
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
         &ActorLoadAndExtractContentToolBrowserTest::HandleStallRequest,
         base::Unretained(this)));
+    embedded_test_server()->RegisterRequestHandler(
+        base::BindRepeating(&ActorLoadAndExtractContentToolBrowserTest::
+                                HandleReplaceStateBlockedRequest,
+                            base::Unretained(this)));
     ASSERT_TRUE(embedded_test_server()->Start());
 
     std::string json = content::JsReplace(
@@ -94,6 +126,39 @@ class ActorLoadAndExtractContentToolBrowserTest : public ActorToolsTest {
     })json",
         net::GetHostAndPort(embedded_test_server()->base_url()));
     SetSafetyListsForTesting(SafetyListManager::GetInstance(), json);
+  }
+
+  void TearDownOnMainThread() override {
+    ActorToolsTest::TearDownOnMainThread();
+    // Wait until any stopped policy task is destroyed before resetting
+    // `policy_checker_`.
+    if (policy_task_) {
+      ASSERT_TRUE(base::test::RunUntil([&]() { return !policy_task_; }));
+    }
+    policy_checker_.reset();
+  }
+
+  ActorEnterprisePolicyChecker& CreatePolicyChecker(Profile* profile) {
+    policy_checker_ = std::make_unique<ActorEnterprisePolicyChecker>(profile);
+    return *policy_checker_;
+  }
+
+  ActorTask* CreatePolicyTask(ActorEnterprisePolicyChecker& policy_checker) {
+    TaskId task_id =
+        actor_keyed_service().CreateTask(TestTaskSourceInfo(), &policy_checker);
+    ActorTask* task = actor_keyed_service().GetTask(task_id);
+    if (task) {
+      policy_task_ = task->GetWeakPtr();
+    }
+    return task;
+  }
+
+  void StopAndWaitForTaskDestroyed(ActorTask& task) {
+    base::WeakPtr<ActorTask> weak_task = task.GetWeakPtr();
+    actor_keyed_service().StopTask(task.id(),
+                                   ActorTask::StoppedReason::kTaskComplete);
+    actor_keyed_service().ResetForTesting();
+    ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_task; }));
   }
 
  protected:
@@ -116,6 +181,22 @@ class ActorLoadAndExtractContentToolBrowserTest : public ActorToolsTest {
       return nullptr;
     }
     return std::make_unique<net::test_server::HungResponse>();
+  }
+
+  std::unique_ptr<net::test_server::HttpResponse>
+  HandleReplaceStateBlockedRequest(
+      const net::test_server::HttpRequest& request) {
+    if (request.GetURL().path() != "/replace_state_blocked") {
+      return nullptr;
+    }
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("text/html");
+    response->set_content(
+        "<!DOCTYPE html><html><body>"
+        "<script>history.replaceState({}, '', '/blocked');</script>"
+        "<p>Blocked content</p></body></html>");
+    return response;
   }
 
   void VerifyActionsResult(
@@ -212,6 +293,8 @@ class ActorLoadAndExtractContentToolBrowserTest : public ActorToolsTest {
  private:
   base::test::ScopedFeatureList scoped_feature_list_{
       kGlicActorLoadAndExtractContentTool};
+  std::unique_ptr<ActorEnterprisePolicyChecker> policy_checker_;
+  base::WeakPtr<ActorTask> policy_task_;
 };
 
 // An observer that watches for new tabs and their navigations.
@@ -800,6 +883,385 @@ IN_PROC_BROWSER_TEST_F(ActorLoadAndExtractContentToolBrowserTest,
 
   observer.VerifyTabCountRestored();
   EXPECT_EQ(observer.tabs_added_count(), 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorLoadAndExtractContentToolBrowserTest,
+                       WithholdsEnterpriseBlockedPageViaPolicyChecker) {
+  const GURL url = embedded_test_server()->GetURL("/replace_state_blocked");
+  ActorEnterprisePolicyChecker& policy_checker =
+      CreatePolicyChecker(browser()->GetProfile());
+  base::test::TestFuture<void> on_url_lists_updated;
+  base::CallbackListSubscription list_update_subscription =
+      policy_checker.AddUrlListsUpdateObserver(
+          on_url_lists_updated.GetRepeatingCallback());
+
+  base::ListValue blocklist;
+  blocklist.Append(base::StrCat(
+      {net::GetHostAndPort(embedded_test_server()->base_url()), "/blocked"}));
+  browser()->GetProfile()->GetPrefs()->SetList(
+      glic::prefs::kGlicActuationOnWebBlockedForURLs, std::move(blocklist));
+  ASSERT_TRUE(on_url_lists_updated.Wait());
+
+  ActorTask* policy_task = CreatePolicyTask(policy_checker);
+  ASSERT_TRUE(policy_task);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<LoadAndExtractContentToolRequest>(
+          std::vector<GURL>{url});
+
+  ActResultFuture result;
+  policy_task->Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectOkResult(result);
+
+  base::test::TestFuture<
+      base::TimeTicks, std::vector<actor::ToolResultWithLatencyInfo>,
+      actor::TaskId, bool,
+      std::optional<page_content_annotations::ScreenshotOptions::
+                        ScreenshotCollectionOptions>,
+      std::unique_ptr<ActionsResult>,
+      std::unique_ptr<actor::AggregatedJournal::PendingAsyncEntry>>
+      obs_future;
+  const std::vector<actor::ToolResultWithLatencyInfo>& action_results =
+      result.Get();
+  actor::BuildActionsResultWithObservations(
+      *browser()->GetProfile(), /*start_time=*/base::TimeTicks::Now(),
+      action_results, *policy_task,
+      /*skip_async_observation_information=*/true,
+      /*screenshot_collection_options=*/std::nullopt, obs_future.GetCallback());
+
+  const std::unique_ptr<ActionsResult>& actions_result = obs_future.Get<5>();
+  ASSERT_TRUE(actions_result);
+  ASSERT_EQ(actions_result->tabs_size(), 1);
+  EXPECT_EQ(actions_result->tabs(0).result(),
+            TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+  EXPECT_FALSE(actions_result->tabs(0).has_annotated_page_content());
+
+  StopAndWaitForTaskDestroyed(*policy_task);
+}
+
+// Intercepts `AIPageContentAgent` requests on a `RenderFrameHost` and holds
+// them until `Respond()` is called, while specifically distinguishing the
+// request initiated by `LoadAndExtractContentTool` from concurrent background
+// extractions (e.g., `PageContentExtractionService`).
+class DelayedAIPageContentInterceptor
+    : public blink::mojom::AIPageContentAgentInterceptorForTesting {
+ public:
+  explicit DelayedAIPageContentInterceptor(
+      content::RenderFrameHost* render_frame_host)
+      : render_frame_host_(render_frame_host) {
+    service_manager::InterfaceProvider::TestApi(
+        render_frame_host_->GetRemoteInterfaces())
+        .SetBinderForName(
+            blink::mojom::AIPageContentAgent::Name_,
+            base::BindRepeating(&DelayedAIPageContentInterceptor::Bind,
+                                base::Unretained(this)));
+  }
+
+  ~DelayedAIPageContentInterceptor() override {
+    receivers_.Clear();
+    if (render_frame_host_ && render_frame_host_->IsRenderFrameLive()) {
+      service_manager::InterfaceProvider::TestApi test_api(
+          render_frame_host_->GetRemoteInterfaces());
+      if (test_api.HasBinderForName(blink::mojom::AIPageContentAgent::Name_)) {
+        test_api.ClearBinderForName(blink::mojom::AIPageContentAgent::Name_);
+      }
+    }
+  }
+
+  void OnRenderFrameDeleted() { render_frame_host_ = nullptr; }
+
+  void ExpectToolBind() { awaiting_tool_bind_ = true; }
+
+  void WaitForToolRequest() {
+    if (tool_request_received_) {
+      return;
+    }
+    tool_request_loop_.emplace();
+    tool_request_loop_->Run();
+    tool_request_loop_.reset();
+  }
+
+  void Respond() {
+    ASSERT_TRUE(render_frame_host_);
+    ASSERT_FALSE(responded_);
+    responded_ = true;
+    service_manager::InterfaceProvider::TestApi test_api(
+        render_frame_host_->GetRemoteInterfaces());
+    ASSERT_TRUE(
+        test_api.HasBinderForName(blink::mojom::AIPageContentAgent::Name_));
+    test_api.ClearBinderForName(blink::mojom::AIPageContentAgent::Name_);
+
+    render_frame_host_->GetRemoteInterfaces()->GetInterface(
+        agent_.BindNewPipeAndPassReceiver());
+    for (auto& request : std::exchange(saved_requests_, {})) {
+      agent_->GetAIPageContent(std::move(request.first),
+                               std::move(request.second));
+    }
+  }
+
+  // blink::mojom::AIPageContentAgentInterceptorForTesting:
+  void GetAIPageContent(blink::mojom::AIPageContentOptionsPtr options,
+                        GetAIPageContentCallback callback) override {
+    if (responded_) {
+      if (agent_.is_bound() && agent_.is_connected()) {
+        agent_->GetAIPageContent(std::move(options), std::move(callback));
+      } else {
+        std::move(callback).Run(nullptr);
+      }
+      return;
+    }
+    saved_requests_.emplace_back(std::move(options), std::move(callback));
+    if (tool_receiver_id_.has_value() &&
+        receivers_.current_receiver() == *tool_receiver_id_) {
+      tool_request_received_ = true;
+      if (tool_request_loop_) {
+        tool_request_loop_->Quit();
+      }
+    }
+  }
+
+  blink::mojom::AIPageContentAgent* GetForwardingInterface() override {
+    NOTREACHED();
+  }
+
+ private:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    mojo::ReceiverId id = receivers_.Add(
+        this, mojo::PendingReceiver<blink::mojom::AIPageContentAgent>(
+                  std::move(handle)));
+    if (awaiting_tool_bind_) {
+      awaiting_tool_bind_ = false;
+      tool_receiver_id_ = id;
+    }
+  }
+
+  raw_ptr<content::RenderFrameHost> render_frame_host_;
+  mojo::Remote<blink::mojom::AIPageContentAgent> agent_;
+  bool awaiting_tool_bind_ = false;
+  std::optional<mojo::ReceiverId> tool_receiver_id_;
+  bool tool_request_received_ = false;
+  bool responded_ = false;
+  std::optional<base::RunLoop> tool_request_loop_;
+  std::vector<std::pair<blink::mojom::AIPageContentOptionsPtr,
+                        GetAIPageContentCallback>>
+      saved_requests_;
+  mojo::ReceiverSet<blink::mojom::AIPageContentAgent> receivers_;
+};
+
+class AIPageContentInterceptObserver : public TabStripModelObserver,
+                                       public content::WebContentsObserver,
+                                       public AggregatedJournal::Observer {
+ public:
+  AIPageContentInterceptObserver(BrowserWindowInterface* browser,
+                                 AggregatedJournal& journal,
+                                 const GURL& target_url)
+      : tab_strip_model_(*browser->GetTabStripModel()),
+        target_url_(target_url) {
+    tab_strip_model_->AddObserver(this);
+    journal_observation_.Observe(&journal);
+  }
+  ~AIPageContentInterceptObserver() override {
+    tab_strip_model_->RemoveObserver(this);
+  }
+
+  void WillAddJournalEntry(const AggregatedJournal::Entry& entry) override {
+    if (entry.data->event ==
+            "LoadAndExtractContentTool::ExtractingPageContent" &&
+        interceptor_) {
+      interceptor_->ExpectToolBind();
+    }
+  }
+
+  void OnTabStripModelChanged(
+      TabStripModel* tab_strip_model,
+      const TabStripModelChange& change,
+      const TabStripSelectionChange& selection) override {
+    if (change.type() == TabStripModelChange::kInserted &&
+        !change.GetInsert()->contents.empty()) {
+      Observe(change.GetInsert()->contents[0].contents);
+    }
+  }
+
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    if (!navigation_handle->HasCommitted() ||
+        !navigation_handle->IsInPrimaryMainFrame()) {
+      return;
+    }
+    if (!interceptor_ && navigation_handle->GetURL() == target_url_) {
+      intercepted_rfh_ = web_contents()->GetPrimaryMainFrame();
+      interceptor_ =
+          std::make_unique<DelayedAIPageContentInterceptor>(intercepted_rfh_);
+      ready_loop_.Quit();
+      return;
+    }
+    if (interceptor_ && navigation_handle->IsSameDocument()) {
+      same_document_navigations_++;
+      if (same_document_wait_loop_ &&
+          same_document_navigations_ >= expected_same_document_navigations_) {
+        same_document_wait_loop_->Quit();
+      }
+    }
+  }
+
+  void RenderFrameDeleted(
+      content::RenderFrameHost* render_frame_host) override {
+    if (render_frame_host == intercepted_rfh_) {
+      if (interceptor_) {
+        interceptor_->OnRenderFrameDeleted();
+        interceptor_.reset();
+      }
+      intercepted_rfh_ = nullptr;
+    }
+  }
+
+  DelayedAIPageContentInterceptor* WaitForInterceptor() {
+    ready_loop_.Run();
+    return interceptor_.get();
+  }
+
+  void WaitForSameDocumentNavigations(size_t count) {
+    if (same_document_navigations_ >= count) {
+      return;
+    }
+    expected_same_document_navigations_ = count;
+    same_document_wait_loop_.emplace();
+    same_document_wait_loop_->Run();
+    same_document_wait_loop_.reset();
+  }
+
+ private:
+  const raw_ref<TabStripModel> tab_strip_model_;
+  const GURL target_url_;
+  base::ScopedObservation<AggregatedJournal, AggregatedJournal::Observer>
+      journal_observation_{this};
+  base::RunLoop ready_loop_;
+  size_t same_document_navigations_ = 0;
+  size_t expected_same_document_navigations_ = 0;
+  std::optional<base::RunLoop> same_document_wait_loop_;
+  raw_ptr<content::RenderFrameHost> intercepted_rfh_ = nullptr;
+  std::unique_ptr<DelayedAIPageContentInterceptor> interceptor_;
+};
+
+void RunPostFetchSameDocumentTest(
+    ActorLoadAndExtractContentToolBrowserTest& test,
+    BrowserWindowInterface* browser,
+    Profile* profile,
+    ActorKeyedService& actor_keyed_service,
+    ActorEnterprisePolicyChecker& policy_checker,
+    const net::EmbeddedTestServer& test_server,
+    bool set_url_blocklist,
+    bool use_replace_state,
+    base::span<const std::string_view> paths,
+    TabObservation::TabObservationResult expected_result) {
+  const GURL url = test_server.GetURL("/actor/simple.html");
+  if (set_url_blocklist) {
+    base::test::TestFuture<void> on_url_lists_updated;
+    base::CallbackListSubscription list_update_subscription =
+        policy_checker.AddUrlListsUpdateObserver(
+            on_url_lists_updated.GetRepeatingCallback());
+
+    base::ListValue blocklist;
+    blocklist.Append(base::StrCat(
+        {net::GetHostAndPort(test_server.base_url()), "/blocked"}));
+    profile->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+    ASSERT_TRUE(on_url_lists_updated.Wait());
+  }
+
+  ActorTask* policy_task = test.CreatePolicyTask(policy_checker);
+  ASSERT_TRUE(policy_task);
+
+  AIPageContentInterceptObserver intercept_observer(
+      browser, actor_keyed_service.GetJournal(), url);
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<LoadAndExtractContentToolRequest>(
+          std::vector<GURL>{url});
+
+  ActResultFuture result;
+  policy_task->Act(ToRequestList(std::move(request)), result.GetCallback());
+
+  auto* interceptor = intercept_observer.WaitForInterceptor();
+  ASSERT_TRUE(interceptor);
+  interceptor->WaitForToolRequest();
+  EXPECT_FALSE(result.IsReady());
+
+  const char* script = use_replace_state ? "history.replaceState({}, '', $1);"
+                                         : "history.pushState({}, '', $1);";
+  for (std::string_view path : paths) {
+    ASSERT_TRUE(content::ExecJs(intercept_observer.web_contents(),
+                                content::JsReplace(script, path)));
+  }
+  intercept_observer.WaitForSameDocumentNavigations(paths.size());
+  ASSERT_NO_FATAL_FAILURE(interceptor->Respond());
+
+  ExpectOkResult(result);
+
+  base::test::TestFuture<
+      base::TimeTicks, std::vector<actor::ToolResultWithLatencyInfo>,
+      actor::TaskId, bool,
+      std::optional<page_content_annotations::ScreenshotOptions::
+                        ScreenshotCollectionOptions>,
+      std::unique_ptr<ActionsResult>,
+      std::unique_ptr<actor::AggregatedJournal::PendingAsyncEntry>>
+      obs_future;
+  const std::vector<actor::ToolResultWithLatencyInfo>& action_results =
+      result.Get();
+  actor::BuildActionsResultWithObservations(
+      *profile, /*start_time=*/base::TimeTicks::Now(), action_results,
+      *policy_task,
+      /*skip_async_observation_information=*/true,
+      /*screenshot_collection_options=*/std::nullopt, obs_future.GetCallback());
+
+  const std::unique_ptr<ActionsResult>& actions_result = obs_future.Get<5>();
+  ASSERT_TRUE(actions_result);
+  ASSERT_EQ(actions_result->tabs_size(), 1);
+  EXPECT_EQ(actions_result->tabs(0).result(), expected_result);
+  EXPECT_EQ(actions_result->tabs(0).has_annotated_page_content(),
+            expected_result == TabObservation::TAB_OBSERVATION_OK);
+  if (expected_result ==
+      TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE) {
+    EXPECT_FALSE(actions_result->tabs(0).has_screenshot_result());
+    EXPECT_FALSE(actions_result->tabs(0).has_annotated_page_content_result());
+  }
+
+  test.StopAndWaitForTaskDestroyed(*policy_task);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorLoadAndExtractContentToolBrowserTest,
+    WithholdsEnterpriseBlockedPageCapturedPostFetchViaPushState) {
+  static constexpr std::string_view kPaths[] = {"/blocked"};
+  RunPostFetchSameDocumentTest(
+      *this, browser(), browser()->GetProfile(), actor_keyed_service(),
+      CreatePolicyChecker(browser()->GetProfile()), *embedded_test_server(),
+      /*set_url_blocklist=*/true,
+      /*use_replace_state=*/false, kPaths,
+      TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorLoadAndExtractContentToolBrowserTest,
+    WithholdsEnterpriseBlockedPageCapturedPostFetchOnABARoundTrip) {
+  static constexpr std::string_view kPaths[] = {"/blocked",
+                                                "/actor/simple.html"};
+  RunPostFetchSameDocumentTest(
+      *this, browser(), browser()->GetProfile(), actor_keyed_service(),
+      CreatePolicyChecker(browser()->GetProfile()), *embedded_test_server(),
+      /*set_url_blocklist=*/true,
+      /*use_replace_state=*/false, kPaths,
+      TabObservation::TAB_OBSERVATION_FETCH_ERROR);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorLoadAndExtractContentToolBrowserTest,
+    AllowsSameDocumentReplaceStateWithoutEnterpriseUrlPolicy) {
+  static constexpr std::string_view kPaths[] = {"/actor/simple.html?q=1"};
+  RunPostFetchSameDocumentTest(
+      *this, browser(), browser()->GetProfile(), actor_keyed_service(),
+      CreatePolicyChecker(browser()->GetProfile()), *embedded_test_server(),
+      /*set_url_blocklist=*/false,
+      /*use_replace_state=*/true, kPaths, TabObservation::TAB_OBSERVATION_OK);
 }
 
 }  // namespace

@@ -295,8 +295,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorPageContextMetricsFunctionalBrowserTest,
       [&](size_t fetch_num, TabObservation* observation,
           const FetchPageContextResult&) {
         if (fetch_num == 1) {
-          observation->set_result(
-              TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+          observation->set_result(TabObservation::TAB_OBSERVATION_FETCH_ERROR);
+          observation->set_annotated_page_content_result(
+              TabObservation::ANNOTATED_PAGE_CONTENT_ERROR);
         } else {
           SuccessfulObservation(observation);
         }
@@ -316,8 +317,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorPageContextMetricsFunctionalBrowserTest,
   RunTestWithPageContextResult(base::BindLambdaForTesting(
       [&](size_t fetch_num, TabObservation* observation,
           const FetchPageContextResult&) {
-        observation->set_result(
-            TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+        observation->set_result(TabObservation::TAB_OBSERVATION_FETCH_ERROR);
+        observation->set_annotated_page_content_result(
+            TabObservation::ANNOTATED_PAGE_CONTENT_ERROR);
       }));
 
   ASSERT_EQ(num_fetches(), 2ul);
@@ -325,6 +327,28 @@ IN_PROC_BROWSER_TEST_F(GlicActorPageContextMetricsFunctionalBrowserTest,
   histogram_tester.ExpectUniqueSample(
       ::actor::kActorPageContextObservationOutcome,
       ActorObservationOutcome::kFailureAfterRetry, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActorPageContextMetricsFunctionalBrowserTest,
+    ObservationOutcomeMetrics_PageContextNotEligibleFailure) {
+  base::HistogramTester histogram_tester;
+
+  RunTestWithPageContextResult(base::BindLambdaForTesting(
+      [&](size_t fetch_num, TabObservation* observation,
+          const FetchPageContextResult&) {
+        observation->set_result(
+            TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+      }));
+
+  ASSERT_EQ(num_fetches(), 1ul);
+
+  histogram_tester.ExpectUniqueSample(
+      ::actor::kActorPageContextObservationOutcome,
+      ActorObservationOutcome::kFailure, 1);
+  histogram_tester.ExpectUniqueSample(
+      ::actor::kActorPageContextTabObservationResult,
+      ActorTabObservationResult::kPageContextNotEligible, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicActorPageContextMetricsFunctionalBrowserTest,

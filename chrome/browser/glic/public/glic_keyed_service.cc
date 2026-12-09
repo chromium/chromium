@@ -640,6 +640,11 @@ GlicActorPolicyChecker& GlicKeyedService::actor_policy_checker() {
   return *actor_policy_checker_;
 }
 
+const actor::EnterprisePolicyChecker*
+GlicKeyedService::GetEnterprisePolicyChecker() const {
+  return actor_policy_checker_.get();
+}
+
 void GlicKeyedService::OnExperimentalTriggeringStateChanged() {
   syncer::DeviceInfoSyncService* device_info_sync_service =
       DeviceInfoSyncServiceFactory::GetForProfile(profile_);

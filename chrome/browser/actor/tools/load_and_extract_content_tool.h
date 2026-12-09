@@ -58,6 +58,11 @@ class LoadAndExtractContentTool : public Tool {
   enum class PerTabResultCode;
   class TabObservationDelayer;
   friend class TabObservationDelayer;  // Allow access to PerTabResultCode.
+  friend class LoadAndExtractContentToolTest;
+
+  // Seeds a single opened tab surface and triggers observation after delay.
+  void RunFromDelayForTesting(ActorSurfaceHandle handle,
+                              ToolResultCallback callback);
 
   // Should be called once we no longer need to keep the tab open, i.e. it has
   // navigated and we've extracted the content (or encountered an error).

@@ -4,21 +4,30 @@
 
 #include "chrome/browser/actor/actor_keyed_service.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
 #include "base/strings/to_string.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
+#include "build/build_config.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
@@ -32,6 +41,11 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_actor_ui_state_manager.h"
+#include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -48,12 +62,26 @@
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
+#include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "url/gurl.h"
 
 namespace actor {
 
@@ -1220,6 +1248,541 @@ TEST_F(ActorKeyedServiceTest,
 
   RunTasksUntilIdle();
   EXPECT_TRUE(flow_delegate.added_tabs().empty());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestActorSurfaceObservationFailsWhenTabDestroyedBeforeSurface) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager());
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(tab_handle);
+  ASSERT_FALSE(surface_handle.is_null());
+
+  // Destroy the `MockTabInterface` before the `ActorSurfaceRegistry` entry is
+  // removed, simulating a teardown race.
+  mock_tab.reset();
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestActorSurfaceObservation(
+      surface_handle, task_id, std::nullopt, obs_future.GetCallback());
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kWebContentsWentAway);
+  EXPECT_EQ(result.error().message, "Tab went away");
+
+  actor_service->GetSurfaceRegistry().OnTabWillBeDestroyed(tab_handle);
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestActorSurfaceObservationFailsWhenWebContentsIsBeingDestroyed) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager());
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://example.com/"));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  ON_CALL(*mock_tab, GetContents()).WillByDefault(testing::Return(wc.get()));
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(tab_handle);
+
+  class DestroyingObserver : public content::WebContentsObserver {
+   public:
+    DestroyingObserver(
+        content::WebContents* wc,
+        ActorKeyedService& service,
+        ActorSurfaceHandle surface_handle,
+        TaskId task_id,
+        base::test::TestFuture<ActorKeyedService::TabObservationResult>& future)
+        : content::WebContentsObserver(wc),
+          service_(service),
+          surface_handle_(surface_handle),
+          task_id_(task_id),
+          future_(future) {}
+
+    void RenderFrameDeleted(
+        content::RenderFrameHost* render_frame_host) override {
+      if (called_ || !web_contents()->IsBeingDestroyed()) {
+        return;
+      }
+      called_ = true;
+      service_->RequestActorSurfaceObservation(
+          surface_handle_, task_id_, std::nullopt, future_->GetCallback());
+      // Must fail asynchronously without entering `FetchPageContext()`.
+      EXPECT_FALSE(future_->IsReady());
+    }
+
+   private:
+    bool called_ = false;
+    const raw_ref<ActorKeyedService> service_;
+    ActorSurfaceHandle surface_handle_;
+    TaskId task_id_;
+    const raw_ref<
+        base::test::TestFuture<ActorKeyedService::TabObservationResult>>
+        future_;
+  };
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  DestroyingObserver observer(wc.get(), *actor_service, surface_handle, task_id,
+                              obs_future);
+  wc.reset();
+
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kWebContentsWentAway);
+  EXPECT_EQ(result.error().message, "Tab went away");
+
+  actor_service->GetSurfaceRegistry().OnTabWillBeDestroyed(tab_handle);
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestTabObservationWithNullTaskIdUsesFallbackPolicyChecker) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  base::ListValue blocklist;
+  blocklist.Append("blocked.example.com");
+  profile()->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://blocked.example.com/secret"));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  ON_CALL(*mock_tab, GetContents()).WillByDefault(testing::Return(wc.get()));
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
+                                       obs_future.GetCallback());
+  EXPECT_FALSE(obs_future.IsReady());
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kPageContextNotEligible);
+  EXPECT_EQ(result.error().message,
+            "Tab observation blocked by enterprise policy");
+
+  // Allowed URL with null `TaskId` passes policy pre-check and proceeds to
+  // fetch.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://allowed.example.com/page"));
+  base::test::TestFuture<ActorKeyedService::TabObservationResult>
+      allowed_future;
+  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
+                                       allowed_future.GetCallback());
+  const auto& allowed_result = allowed_future.Get();
+  // `TestWebContents` completes `FetchPageContext()` rather than failing policy
+  // check.
+  EXPECT_TRUE(allowed_result.has_value());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestTabObservationFallsBackToProfileCheckerAfterTaskStopped) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  TaskId stopped_task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager());
+  actor_service->StopTask(stopped_task_id,
+                          ActorTask::StoppedReason::kTaskComplete);
+  WaitForPostedTask();
+  ASSERT_EQ(actor_service->GetTask(stopped_task_id), nullptr);
+
+  base::ListValue blocklist;
+  blocklist.Append("blocked.example.com");
+  profile()->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  ON_CALL(*mock_tab, GetContents()).WillByDefault(testing::Return(wc.get()));
+
+  // Allowed URL with a stopped/deleted `TaskId` falls back to the profile-level
+  // checker and keeps journal attribution on `stopped_task_id`.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://allowed.example.com/page"));
+  ActorJournalRecorder journal_recorder(actor_service->GetJournal());
+  base::test::TestFuture<ActorKeyedService::TabObservationResult>
+      allowed_future;
+  actor_service->RequestTabObservation(*mock_tab, stopped_task_id, std::nullopt,
+                                       allowed_future.GetCallback());
+  const auto& allowed_result = allowed_future.Get();
+  EXPECT_TRUE(allowed_result.has_value());
+  std::vector<ActorJournalRecorder::Entry> entries =
+      journal_recorder.GetEntries("RequestTabObservation");
+  ASSERT_FALSE(entries.empty());
+  EXPECT_EQ(entries.back().task_id, stopped_task_id);
+  const size_t entry_count = entries.size();
+
+  // Blocked URL with a stopped/deleted `TaskId` is still withheld by policy.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://blocked.example.com/secret"));
+  base::test::TestFuture<ActorKeyedService::TabObservationResult>
+      blocked_future;
+  actor_service->RequestTabObservation(*mock_tab, stopped_task_id, std::nullopt,
+                                       blocked_future.GetCallback());
+  const auto& blocked_result = blocked_future.Get();
+  ASSERT_FALSE(blocked_result.has_value());
+  EXPECT_EQ(
+      blocked_result.error().error_code,
+      page_content_annotations::FetchPageContextError::kPageContextNotEligible);
+  EXPECT_EQ(blocked_result.error().message,
+            "Tab observation blocked by enterprise policy");
+  entries = journal_recorder.GetEntries("RequestTabObservation");
+  ASSERT_GT(entries.size(), entry_count);
+  EXPECT_EQ(entries.back().task_id, stopped_task_id);
+}
+
+class FakeAIPageContentAgent : public blink::mojom::AIPageContentAgent {
+ public:
+  explicit FakeAIPageContentAgent(content::RenderFrameHost* render_frame_host)
+      : frame_token_(render_frame_host->GetGlobalFrameToken()) {
+    service_manager::InterfaceProvider::TestApi(
+        render_frame_host->GetRemoteInterfaces())
+        .SetBinderForName(blink::mojom::AIPageContentAgent::Name_,
+                          base::BindRepeating(&FakeAIPageContentAgent::Bind,
+                                              base::Unretained(this)));
+  }
+
+  ~FakeAIPageContentAgent() override {
+    receivers_.Clear();
+    if (content::RenderFrameHost* rfh =
+            content::RenderFrameHost::FromFrameToken(frame_token_)) {
+      service_manager::InterfaceProvider::TestApi test_api(
+          rfh->GetRemoteInterfaces());
+      if (test_api.HasBinderForName(blink::mojom::AIPageContentAgent::Name_)) {
+        test_api.ClearBinderForName(blink::mojom::AIPageContentAgent::Name_);
+      }
+    }
+  }
+
+  void GetAIPageContent(blink::mojom::AIPageContentOptionsPtr options,
+                        GetAIPageContentCallback callback) override {
+    saved_callbacks_.push_back(std::move(callback));
+    if (on_request_) {
+      std::move(on_request_).Run();
+    }
+  }
+
+  void GetImageBytes(int32_t dom_node_id,
+                     GetImageBytesCallback callback) override {
+    std::move(callback).Run(nullptr);
+  }
+
+  void WaitForRequest() {
+    if (!saved_callbacks_.empty()) {
+      return;
+    }
+    base::RunLoop run_loop;
+    on_request_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  void RespondWithValidContent() {
+    for (GetAIPageContentCallback& callback :
+         std::exchange(saved_callbacks_, {})) {
+      auto page_content = blink::mojom::AIPageContent::New();
+      page_content->root_node = blink::mojom::AIPageContentNode::New();
+      page_content->root_node->content_attributes =
+          blink::mojom::AIPageContentAttributes::New();
+      page_content->root_node->content_attributes->attribute_type =
+          blink::mojom::AIPageContentAttributeType::kRoot;
+      page_content->frame_data = blink::mojom::AIPageContentFrameData::New();
+      page_content->frame_data->frame_interaction_info =
+          blink::mojom::AIPageContentFrameInteractionInfo::New();
+      page_content->frame_data->default_line_height_px = 16;
+      std::move(callback).Run(std::move(page_content));
+    }
+  }
+
+ private:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receivers_.Add(this,
+                   mojo::PendingReceiver<blink::mojom::AIPageContentAgent>(
+                       std::move(handle)));
+  }
+
+  content::GlobalRenderFrameHostToken frame_token_;
+  std::vector<GetAIPageContentCallback> saved_callbacks_;
+  base::OnceClosure on_request_;
+  mojo::ReceiverSet<blink::mojom::AIPageContentAgent> receivers_;
+};
+
+TEST_F(ActorKeyedServiceTest, RequestTabObservationCrossProfileDenied) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  TestingProfile* other_profile =
+      testing_profile_manager()->CreateTestingProfile("other_profile");
+  ASSERT_TRUE(other_profile);
+  auto* other_service = ActorKeyedService::Get(other_profile);
+  ASSERT_TRUE(other_service);
+
+  auto other_tab = std::make_unique<tabs::MockTabInterface>();
+  ON_CALL(*other_tab, GetProfile).WillByDefault(testing::Return(other_profile));
+  other_service->GetSurfaceRegistry().OnTabCreated(*other_tab);
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*other_tab, TaskId(), std::nullopt,
+                                       obs_future.GetCallback());
+  EXPECT_FALSE(obs_future.IsReady());
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kPageContextNotEligible);
+  EXPECT_EQ(result.error().message, "Cross-profile tab observation denied");
+
+  other_service->GetSurfaceRegistry().OnTabWillBeDestroyed(
+      other_tab->GetHandle());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestTabObservationMidFetchBlockedByEnterprisePolicy) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  ActorEnterprisePolicyChecker policy_checker(profile());
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), &policy_checker, ui_state_manager());
+  base::ScopedClosureRunner stop_task_cleanup(base::BindLambdaForTesting([&]() {
+    if (actor_service->GetTask(task_id)) {
+      actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+    }
+    WaitForPostedTask();
+  }));
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://allowed.example.com/page"));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab(wc.get());
+
+  FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*mock_tab, task_id, std::nullopt,
+                                       obs_future.GetCallback());
+  agent.WaitForRequest();
+  EXPECT_FALSE(obs_future.IsReady());
+
+  base::test::TestFuture<void> on_url_lists_updated;
+  base::CallbackListSubscription subscription =
+      policy_checker.AddUrlListsUpdateObserver(
+          on_url_lists_updated.GetRepeatingCallback());
+  base::ListValue blocklist;
+  blocklist.Append("allowed.example.com");
+  profile()->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+  ASSERT_TRUE(on_url_lists_updated.Wait());
+  agent.RespondWithValidContent();
+
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kPageContextNotEligible);
+  EXPECT_EQ(result.error().message,
+            "Tab observation blocked by enterprise policy");
+
+  stop_task_cleanup.RunAndReset();
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestTabObservationMidFetchSurfaceDestroyedWithSuccess) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://allowed.example.com/page"));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab(wc.get());
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+
+  FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
+                                       obs_future.GetCallback());
+  agent.WaitForRequest();
+  EXPECT_FALSE(obs_future.IsReady());
+
+  // Unregister the surface while keeping `wc` alive so `FetchPageContext()`
+  // succeeds while `ValidateFetchedTabObservation()` finds the surface gone.
+  actor_service->GetSurfaceRegistry().OnTabWillBeDestroyed(tab_handle);
+  agent.RespondWithValidContent();
+
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kWebContentsWentAway);
+  EXPECT_EQ(result.error().message, "Tab went away");
+}
+
+TEST_F(ActorKeyedServiceTest,
+       RequestTabObservationMidFetchSameDocumentUrlChangeFails) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  base::ListValue blocklist;
+  blocklist.Append("blocked.example.com");
+  profile()->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://allowed.example.com/page1"));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab(wc.get());
+
+  FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
+                                       obs_future.GetCallback());
+  agent.WaitForRequest();
+  EXPECT_FALSE(obs_future.IsReady());
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://allowed.example.com/page2"), wc->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kWebContentsChanged);
+  EXPECT_EQ(result.error().message, "same-document URL changed");
+}
+
+}  // namespace
+
+class ActorKeyedServiceWithGlicTest : public testing::Test {
+ public:
+  ActorKeyedServiceWithGlicTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {
+            features::kGlicActor,
+            features::kGlic,
+        },
+        {
+#if !BUILDFLAG(IS_ANDROID)
+            // Disable SmartRestart to avoid async D-Bus screensaver queries
+            // flaking BrowserTaskEnvironment teardown.
+            features::kSmartRestart,
+            features::kSmartRestartMetrics,
+#endif
+        });
+  }
+  ~ActorKeyedServiceWithGlicTest() override = default;
+
+  void SetUp() override {
+    TestingProfileManager* testing_profile_manager =
+        TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
+            /*profile_manager=*/true);
+    profile_ = testing_profile_manager->CreateTestingProfile("profile");
+  }
+
+  void TearDown() override {
+    profile_ = nullptr;
+    WaitForPostedTask();
+    TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+    WaitForPostedTask();
+  }
+
+ protected:
+  TestingProfile* profile() { return profile_.get(); }
+
+  const EnterprisePolicyChecker* GetPolicyCheckerForObservation(
+      ActorKeyedService* actor_service,
+      TaskId task_id = TaskId()) {
+    return actor_service->GetPolicyCheckerForObservation(task_id);
+  }
+
+ private:
+  // Bypass Glic global/OS-version eligibility checks (such as Android S+)
+  // so `GlicKeyedServiceFactory` builds `GlicKeyedService` for `profile_`.
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_glic_enablement_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  raw_ptr<TestingProfile> profile_ = nullptr;
+};
+
+namespace {
+
+TEST_F(ActorKeyedServiceWithGlicTest,
+       RequestTabObservationUsesGlicEnterprisePolicyChecker) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  glic::GlicKeyedService* glic_service =
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile());
+  ASSERT_NE(glic_service, nullptr);
+  ASSERT_NE(glic_service->GetEnterprisePolicyChecker(), nullptr);
+  EXPECT_EQ(GetPolicyCheckerForObservation(actor_service),
+            glic_service->GetEnterprisePolicyChecker());
+
+  base::test::TestFuture<void> on_url_lists_updated;
+  base::CallbackListSubscription subscription =
+      glic_service->actor_policy_checker().AddUrlListsUpdateObserver(
+          on_url_lists_updated.GetRepeatingCallback());
+  base::ListValue blocklist;
+  blocklist.Append("blocked.example.com");
+  profile()->GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                                 std::move(blocklist));
+  ASSERT_TRUE(on_url_lists_updated.Wait());
+
+  std::unique_ptr<content::WebContents> wc =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc.get(), GURL("https://blocked.example.com/secret"));
+  auto mock_tab = std::make_unique<tabs::MockTabInterface>();
+  ON_CALL(*mock_tab, GetProfile).WillByDefault(testing::Return(profile()));
+  ON_CALL(*mock_tab, GetContents).WillByDefault(testing::Return(wc.get()));
+  actor_service->GetSurfaceRegistry().OnTabCreated(*mock_tab);
+
+  base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
+  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
+                                       obs_future.GetCallback());
+  const auto& result = obs_future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error().error_code,
+      page_content_annotations::FetchPageContextError::kPageContextNotEligible);
+  EXPECT_EQ(result.error().message,
+            "Tab observation blocked by enterprise policy");
+
+  actor_service->GetSurfaceRegistry().OnTabWillBeDestroyed(
+      mock_tab->GetHandle());
+}
+
+TEST_F(ActorKeyedServiceWithGlicTest,
+       GetPolicyCheckerForObservationReturnsNullAfterShutdown) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  EXPECT_NE(GetPolicyCheckerForObservation(actor_service), nullptr);
+
+  actor_service->Shutdown();
+  EXPECT_EQ(GetPolicyCheckerForObservation(actor_service), nullptr);
 }
 
 }  // namespace

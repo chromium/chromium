@@ -43,6 +43,7 @@ class ProfileManager;
 
 namespace actor {
 class ActorKeyedService;
+class EnterprisePolicyChecker;
 }  // namespace actor
 
 namespace signin {
@@ -303,6 +304,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
   virtual GlicActorPolicyChecker& actor_policy_checker();
 
   bool HasActorPolicyChecker() const { return !!actor_policy_checker_; }
+  const actor::EnterprisePolicyChecker* GetEnterprisePolicyChecker() const;
 
   GlicActivityManager& activity_manager();
   LegacyGlicActivityManager& legacy_activity_manager();

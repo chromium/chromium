@@ -6,6 +6,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -13,14 +15,19 @@
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/actor/actor_critical_action_logger.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
@@ -48,6 +55,8 @@
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
@@ -82,6 +91,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -90,6 +100,23 @@ static constexpr int kNoTabFound = -1;
 void RunLater(base::OnceClosure task) {
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
                                                               std::move(task));
+}
+
+void FailTabObservation(
+    actor::AggregatedJournal* journal,
+    actor::TaskId task_id,
+    page_content_annotations::FetchPageContextError error_code,
+    std::string_view message,
+    base::OnceCallback<void(actor::ActorKeyedService::TabObservationResult)>
+        callback) {
+  if (journal) {
+    journal->Log(GURL(), task_id, "RequestTabObservation",
+                 actor::JournalDetailsBuilder().AddError(message).Build());
+  }
+  RunLater(base::BindOnce(
+      std::move(callback),
+      base::unexpected(page_content_annotations::FetchPageContextErrorDetails{
+          .error_code = error_code, .message = std::string(message)})));
 }
 
 void OnCreateActorTabComplete(
@@ -419,6 +446,7 @@ ActorKeyedService::DemoteTabToHeadlessActorSurface(
 ActorKeyedService::~ActorKeyedService() = default;
 
 void ActorKeyedService::Shutdown() {
+  shut_down_ = true;
   // Ensure all tasks are stopped here so we don't cause them to stop in the
   // dtor.
   GetJournal().Log(GURL(), TaskId(), "ActorKeyedService::Shutdown", {});
@@ -435,6 +463,7 @@ void ActorKeyedService::Shutdown() {
   // Ensure tasks get deleted synchronously to avoid dangling refs.
   CHECK(active_tasks_.empty());
   pending_delete_tasks_.clear();
+  fallback_policy_checker_.reset();
   if (actuation_transport_handler_factory_) {
     stream_transport::TransportService* transport_service =
         stream_transport::TransportServiceFactory::GetForProfile(profile_);
@@ -888,6 +917,30 @@ void ActorKeyedService::NotifyTaskSurfacesChanged(ActorTask& task) {
   task_surfaces_changed_callback_list_.Notify(task);
 }
 
+const EnterprisePolicyChecker*
+ActorKeyedService::GetPolicyCheckerForObservation(TaskId task_id) {
+  if (shut_down_) {
+    return nullptr;
+  }
+  if (!task_id.is_null()) {
+    if (const ActorTask* task = GetTask(task_id)) {
+      return &task->policy_checker();
+    }
+  }
+  if (glic::GlicKeyedService* glic_service =
+          glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile_)) {
+    if (const EnterprisePolicyChecker* checker =
+            glic_service->GetEnterprisePolicyChecker()) {
+      return checker;
+    }
+  }
+  if (!fallback_policy_checker_) {
+    fallback_policy_checker_ =
+        std::make_unique<ActorEnterprisePolicyChecker>(profile_);
+  }
+  return fallback_policy_checker_.get();
+}
+
 void ActorKeyedService::RequestTabObservation(
     tabs::TabInterface& tab,
     TaskId task_id,
@@ -910,33 +963,57 @@ void ActorKeyedService::RequestActorSurfaceObservation(
   TRACE_EVENT0("actor", "ActorKeyedService::RequestTabObservation");
   ActorSurface* actor_surface = actor_surface_handle.Get();
   if (!actor_surface) {
-    journal_.Log(GURL(), task_id, "RequestTabObservation",
-                 JournalDetailsBuilder().AddError("Tab went away").Build());
-    std::move(callback).Run(
-        base::unexpected(page_content_annotations::FetchPageContextErrorDetails{
-            .error_code = page_content_annotations::FetchPageContextError::
-                kWebContentsWentAway,
-            .message = "Tab went away"}));
+    FailTabObservation(
+        &journal_, task_id,
+        page_content_annotations::FetchPageContextError::kWebContentsWentAway,
+        "Tab went away", std::move(callback));
     return;
   }
   if (!GetSurfaceRegistry().Get(actor_surface_handle)) {
-    journal_.Log(GURL(), task_id, "RequestTabObservation",
-                 JournalDetailsBuilder()
-                     .AddError("Cross-profile tab observation denied")
-                     .Build());
-    std::move(callback).Run(
-        base::unexpected(page_content_annotations::FetchPageContextErrorDetails{
-            .error_code = page_content_annotations::FetchPageContextError::
-                kPageContextNotEligible,
-            .message = "Cross-profile tab observation denied"}));
+    FailTabObservation(&journal_, task_id,
+                       page_content_annotations::FetchPageContextError::
+                           kPageContextNotEligible,
+                       "Cross-profile tab observation denied",
+                       std::move(callback));
     return;
   }
-  const GURL& last_committed_url =
-      actor_surface->GetWebContents()->GetLastCommittedURL();
+  content::WebContents* web_contents =
+      GetWebContentsIfSurfaceAlive(actor_surface);
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
+    FailTabObservation(
+        &journal_, task_id,
+        page_content_annotations::FetchPageContextError::kWebContentsWentAway,
+        "Tab went away", std::move(callback));
+    return;
+  }
+  page_content_annotations::FetchPageContextOptions options;
+  if (base::FeatureList::IsEnabled(
+          kGlicActorWithholdEnterpriseBlockedObservations)) {
+    const EnterprisePolicyChecker* policy_checker =
+        GetPolicyCheckerForObservation(task_id);
+    if (!policy_checker) {
+      FailTabObservation(&journal_, task_id,
+                         page_content_annotations::FetchPageContextError::
+                             kPageContextNotEligible,
+                         "Enterprise policy checker unavailable",
+                         std::move(callback));
+      return;
+    }
+    if (IsWebContentsBlockedByEnterprisePolicy(*policy_checker,
+                                               *web_contents)) {
+      FailTabObservation(&journal_, task_id,
+                         page_content_annotations::FetchPageContextError::
+                             kPageContextNotEligible,
+                         "Tab observation blocked by enterprise policy",
+                         std::move(callback));
+      return;
+    }
+    options.fail_on_same_document_url_change = policy_checker->HasUrlPolicy();
+  }
+  const GURL& last_committed_url = web_contents->GetLastCommittedURL();
   auto journal_entry = journal_.CreatePendingAsyncEntry(
       last_committed_url, task_id, MakeBrowserTrackUUID(task_id),
       "RequestTabObservation", {});
-  page_content_annotations::FetchPageContextOptions options;
 
   if (!base::FeatureList::IsEnabled(actor::kGlicActorSkipScreenshot)) {
     options.screenshot_options =
@@ -960,17 +1037,25 @@ void ActorKeyedService::RequestActorSurfaceObservation(
   // 32 is the value specified in the TabObservation proto comment.
   options.annotated_page_content_options->max_meta_elements = 32;
   page_content_annotations::FetchPageContext(
-      *actor_surface->GetWebContents(), options,
+      *web_contents, options,
       CreateActorJournalFetchPageProgressListener(journal_.GetSafeRef(),
                                                   last_committed_url, task_id),
       base::BindOnce(
-          [](ActorSurfaceHandle actor_surface_handle,
+          [](base::WeakPtr<ActorKeyedService> service, TaskId task_id,
+             ActorSurfaceHandle actor_surface_handle,
              base::OnceCallback<void(TabObservationResult)> callback,
              std::unique_ptr<AggregatedJournal::PendingAsyncEntry>
                  pending_journal_entry,
              const GURL& last_committed_url,
              page_content_annotations::FetchPageContextResultCallbackArg
                  result) {
+            if (base::FeatureList::IsEnabled(
+                    kGlicActorWithholdEnterpriseBlockedObservations) &&
+                !ValidateFetchedTabObservation(
+                    service.get(), task_id, actor_surface_handle, result,
+                    *pending_journal_entry, callback)) {
+              return;
+            }
             if (base::FeatureList::IsEnabled(
                     kGlicActorFixPageObservationCrash)) {
               if (!result.has_value()) {
@@ -1019,8 +1104,60 @@ void ActorKeyedService::RequestActorSurfaceObservation(
 
             std::move(callback).Run(std::move(result).value());
           },
-          actor_surface_handle, std::move(callback), std::move(journal_entry),
-          last_committed_url));
+          weak_ptr_factory_.GetWeakPtr(), task_id, actor_surface_handle,
+          std::move(callback), std::move(journal_entry), last_committed_url));
+}
+
+// static
+bool ActorKeyedService::ValidateFetchedTabObservation(
+    ActorKeyedService* service,
+    TaskId task_id,
+    ActorSurfaceHandle actor_surface_handle,
+    const page_content_annotations::FetchPageContextResultCallbackArg& result,
+    AggregatedJournal::PendingAsyncEntry& pending_journal_entry,
+    base::OnceCallback<void(TabObservationResult)>& callback) {
+  using page_content_annotations::FetchPageContextError;
+  if (!service) {
+    // `journal_` inside `ActorKeyedService` may already be destroyed.
+    pending_journal_entry.mark_as_terminated();
+    std::move(callback).Run(
+        base::unexpected(page_content_annotations::FetchPageContextErrorDetails{
+            .error_code = FetchPageContextError::kPageContextNotEligible,
+            .message = "Actor service destroyed"}));
+    return false;
+  }
+  auto fail_pending = [&](FetchPageContextError error_code,
+                          std::string_view message) {
+    pending_journal_entry.EndEntry(
+        JournalDetailsBuilder().AddError(message).Build());
+    std::move(callback).Run(
+        base::unexpected(page_content_annotations::FetchPageContextErrorDetails{
+            .error_code = error_code, .message = std::string(message)}));
+    return false;
+  };
+  content::WebContents* current_contents =
+      GetWebContentsIfSurfaceAlive(actor_surface_handle.Get());
+  if (!current_contents || current_contents->IsBeingDestroyed()) {
+    return fail_pending(
+        result.has_value() ? FetchPageContextError::kWebContentsWentAway
+                           : result.error().error_code,
+        result.has_value() ? "Tab went away" : result.error().message);
+  }
+  const EnterprisePolicyChecker* policy_checker =
+      service->GetPolicyCheckerForObservation(task_id);
+  if (!policy_checker) {
+    return fail_pending(FetchPageContextError::kPageContextNotEligible,
+                        "Enterprise policy checker unavailable");
+  }
+  if (IsWebContentsBlockedByEnterprisePolicy(*policy_checker,
+                                             *current_contents)) {
+    return fail_pending(FetchPageContextError::kPageContextNotEligible,
+                        "Tab observation blocked by enterprise policy");
+  }
+  if (!result.has_value()) {
+    return fail_pending(result.error().error_code, result.error().message);
+  }
+  return true;
 }
 
 //  static

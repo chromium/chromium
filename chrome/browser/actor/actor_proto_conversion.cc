@@ -1923,10 +1923,10 @@ void BuildActionsResultWithObservations(
       task.GetLastActedActorSurfaces();
   for (ActorSurfaceHandle actor_surface_handle : last_acted_actor_surfaces) {
     // Include a TabObservation entry for acted on tabs. If the tab no longer
-    // exists or the fetch context failed, the observation will be empty.
-    // TODO(crbug.com/434263095): We should probably avoid capturing
-    // observations if an action fails with kUrlBlocked. That might be better
-    // implemented by not putting the tab into the LastActedTabs set.
+    // exists, is blocked by enterprise policy, or the fetch context failed, the
+    // observation keeps its tab id with content withheld (e.g.
+    // `TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE` from
+    // `ActorKeyedService::RequestActorSurfaceObservation()`).
     // TODO(b/565820285): Decide how to handle headless surfaces here: observe
     // them, or skip them until headless observation is supported.
     TabHandle tab_handle = actor_surface_handle.GetTabHandle();
