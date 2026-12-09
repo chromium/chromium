@@ -73,7 +73,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar_controller_util.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
-#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/waap/window_creation.h"
 #include "chrome/common/chrome_constants.h"
@@ -1016,13 +1015,6 @@ BrowserWindowInterface* InProcessBrowserTest::CreateGuestBrowser() {
 
 void InProcessBrowserTest::AddBlankTabAndShow(BrowserWindowInterface* browser,
                                               bool wait_for_activation) {
-  // Fallback for tests that call `CreateBrowserWindow()` directly before
-  // showing the window via `AddBlankTabAndShow()`.
-  if (auto* manager = InitialWebUIWindowMetricsManager::From(browser);
-      manager && !manager->GetCreationSourceForTesting().has_value()) {
-    manager->SetWindowCreationInfo(waap::NewWindowCreationSource::kTest,
-                                   base::TimeTicks::Now());
-  }
   content::WebContents* blank_tab = chrome::AddSelectedTabWithURL(
       browser, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
   content::TestNavigationObserver observer(blank_tab);
