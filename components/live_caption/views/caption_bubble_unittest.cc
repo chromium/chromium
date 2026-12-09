@@ -35,6 +35,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/base/hit_test.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
@@ -44,8 +45,10 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -1025,6 +1028,30 @@ TEST_F(CaptionBubbleTest, TruncatesAtDefault250Lines) {
   EXPECT_EQ(std::u16string::npos, label->GetText().find(u"Trunc line 009"));
   EXPECT_NE(std::u16string::npos, label->GetText().find(u"Trunc line 010"));
   EXPECT_NE(std::u16string::npos, label->GetText().find(u"Trunc line 259"));
+}
+
+TEST_F(CaptionBubbleTest, NonClientHitTest) {
+  AddLine("Caption text");
+  bubble_->UpdateControlsVisibility(true);
+  SyncWidgetSizeAndLayout();
+
+  views::BubbleFrameView* frame_view = bubble_->GetBubbleFrameView();
+  ASSERT_TRUE(frame_view);
+  EXPECT_EQ(views::BubbleBorder::FLOAT, frame_view->GetArrow());
+  EXPECT_EQ(gfx::RoundedCornersF(kCornerRadiusDip),
+            frame_view->GetRoundedCorners());
+
+  gfx::Point label_point =
+      bubble_->GetLabelForTesting()->GetBoundsInScreen().CenterPoint();
+  views::View::ConvertPointFromScreen(frame_view, &label_point);
+  EXPECT_EQ(HTCAPTION, frame_view->NonClientHitTest(label_point));
+
+  gfx::Point close_point =
+      bubble_->GetCloseButtonForTesting()->GetBoundsInScreen().CenterPoint();
+  views::View::ConvertPointFromScreen(frame_view, &close_point);
+  EXPECT_EQ(HTCLIENT, frame_view->NonClientHitTest(close_point));
+
+  EXPECT_EQ(HTNOWHERE, frame_view->NonClientHitTest(gfx::Point(-1, -1)));
 }
 
 }  // namespace

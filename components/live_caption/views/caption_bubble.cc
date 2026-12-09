@@ -57,7 +57,6 @@
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect_conversions.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/skia_paint_util.h"
@@ -275,86 +274,6 @@ BEGIN_METADATA(MediaFoundationRendererErrorMessageView)
 END_METADATA
 
 #endif
-
-// CaptionBubble implementation of BubbleFrameView. This class takes care
-// of making the caption draggable.
-class CaptionBubbleFrameView : public views::BubbleFrameView {
-  METADATA_HEADER(CaptionBubbleFrameView, views::BubbleFrameView)
-
- public:
-  CaptionBubbleFrameView(
-      std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons,
-      raw_ptr<views::ScrollView> scrollable)
-      : views::BubbleFrameView(gfx::Insets(), gfx::Insets()),
-        buttons_(buttons),
-        scrollable_(scrollable) {
-    auto border = std::make_unique<views::BubbleBorder>(
-        views::BubbleBorder::FLOAT, views::BubbleBorder::DIALOG_SHADOW);
-    border->set_rounded_corners(gfx::RoundedCornersF(kCornerRadiusDip));
-    views::BubbleFrameView::SetBubbleBorder(std::move(border));
-  }
-
-  ~CaptionBubbleFrameView() override = default;
-  CaptionBubbleFrameView(const CaptionBubbleFrameView&) = delete;
-  CaptionBubbleFrameView& operator=(const CaptionBubbleFrameView&) = delete;
-
-  // TODO(crbug.com/40119836): This does not work on Linux because the bubble is
-  // not a top-level view, so it doesn't receive events. See crbug.com/1074054
-  // for more about why it doesn't work.
-  int NonClientHitTest(const gfx::Point& point) override {
-    // Outside of the window bounds, do nothing.
-    if (!bounds().Contains(point)) {
-      return HTNOWHERE;
-    }
-
-    // |point| is in coordinates relative to CaptionBubbleFrameView, i.e.
-    // (0,0) is the upper left corner of this view. Convert it to screen
-    // coordinates to see whether one of the buttons contains this point.
-    // If it is, return HTCLIENT, so that the click is sent through to be
-    // handled by CaptionBubble::BubblePressed().
-    gfx::Point point_in_screen =
-        GetBoundsInScreen().origin() + gfx::Vector2d(point.x(), point.y());
-    for (views::View* button : buttons_) {
-      // Check `button->GetVisible()` when scrollable is enabled so hidden
-      // footer buttons do not intercept clicks; `!scrollable_` preserves exact
-      // behavior when `kLiveCaptionScrollable` is disabled.
-      if ((!scrollable_ || button->GetVisible()) &&
-          button->GetBoundsInScreen().Contains(point_in_screen)) {
-        return HTCLIENT;
-      }
-    }
-
-    // Only return HTCLIENT for the visible scrollbar so that the text area
-    // remains HTCAPTION and the bubble can still be dragged by its body (mouse
-    // wheel and trackpad scroll events still reach the ScrollView).
-    if (scrollable_ && scrollable_->GetVisible() &&
-        scrollable_->vertical_scroll_bar()->GetVisible() &&
-        scrollable_->vertical_scroll_bar()->layer() &&
-        scrollable_->vertical_scroll_bar()->layer()->opacity() > 0.0f &&
-        scrollable_->vertical_scroll_bar()->GetBoundsInScreen().Contains(
-            point_in_screen)) {
-      return HTCLIENT;
-    }
-
-    // Ensure it's within the BubbleFrameView. This takes into account the
-    // rounded corners and drop shadow of the BubbleBorder.
-    int hit = views::BubbleFrameView::NonClientHitTest(point);
-
-    // After BubbleFrameView::NonClientHitTest processes the bubble-specific
-    // hits such as the rounded corners, it checks hits to the bubble's client
-    // view. Any hits to ClientFrameView::NonClientHitTest return HTCLIENT or
-    // HTNOWHERE. Override these to return HTCAPTION in order to make the
-    // entire widget draggable.
-    return (hit == HTCLIENT || hit == HTNOWHERE) ? HTCAPTION : hit;
-  }
-
- private:
-  const Views buttons_;
-  const raw_ptr<views::ScrollView> scrollable_;
-};
-
-BEGIN_METADATA(CaptionBubbleFrameView)
-END_METADATA
 
 #if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
 // A helper class to the CaptionBubbleLabel which observes AXMode changes and
@@ -830,7 +749,7 @@ CaptionBubble::CaptionBubble(
     base::OnceClosure destroyed_callback,
     base::RepeatingClosure live_caption_language_changed_callback)
     : views::BubbleDialogDelegateView(nullptr,
-                                      views::BubbleBorder::TOP_LEFT,
+                                      views::BubbleBorder::FLOAT,
                                       views::BubbleBorder::DIALOG_SHADOW,
                                       true),
       caption_bubble_settings_(caption_bubble_settings),
@@ -848,6 +767,8 @@ CaptionBubble::CaptionBubble(
   SetShowTitle(false);
   SetTitle(IDS_LIVE_CAPTION_BUBBLE_TITLE);
   set_has_parent(false);
+  set_corner_radius(kCornerRadiusDip);
+  set_frame_margins({.title = gfx::Insets(), .footnote = gfx::Insets()});
 
   controls_animation_.SetSlideDuration(kAnimationDuration);
   controls_animation_.SetTweenType(gfx::Tween::LINEAR);
@@ -1242,18 +1163,55 @@ bool CaptionBubble::ShouldShowCloseButton() const {
   return false;
 }
 
-std::unique_ptr<views::FrameView> CaptionBubble::CreateFrameView(
-    views::Widget* widget) {
-  std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons = GetButtons();
+void CaptionBubble::AddedToWidget() {
+  views::BubbleDialogDelegateView::AddedToWidget();
   caption_bubble_event_observer_ =
-      std::make_unique<CaptionBubbleEventObserver>(this, widget);
+      std::make_unique<CaptionBubbleEventObserver>(this, GetWidget());
+  GetBubbleFrameView()->set_non_client_hit_test_callback(base::BindRepeating(
+      &CaptionBubble::NonClientHitTest, base::Unretained(this)));
+}
 
+// TODO(crbug.com/40119836): This does not work on Linux because the bubble is
+// not a top-level view, so it doesn't receive events. See crbug.com/1074054
+// for more about why it doesn't work.
+int CaptionBubble::NonClientHitTest(const gfx::Point& point) {
+  // `point` is in coordinates relative to BubbleFrameView, i.e. (0, 0) is the
+  // upper left corner of the frame view. Convert it to screen coordinates to
+  // see whether one of the buttons contains this point. If it is, return
+  // HTCLIENT so the click is sent through to the button.
+  gfx::Point point_in_screen =
+      GetBubbleFrameView()->GetBoundsInScreen().origin() +
+      gfx::Vector2d(point.x(), point.y());
+  std::vector<raw_ptr<views::View, DanglingUntriaged>> buttons = GetButtons();
   if (IsScrollabilityEnabled()) {
     buttons.emplace_back(jump_to_bottom_button_.get());
   }
-  auto frame = std::make_unique<CaptionBubbleFrameView>(buttons, scrollable_);
-  frame_ = frame.get();
-  return frame;
+  for (views::View* button : buttons) {
+    // Check `button->GetVisible()` when scrollable is enabled so hidden footer
+    // buttons do not intercept clicks; `!scrollable_` preserves exact behavior
+    // when `kLiveCaptionScrollable` is disabled.
+    if ((!scrollable_ || button->GetVisible()) &&
+        button->GetBoundsInScreen().Contains(point_in_screen)) {
+      return HTCLIENT;
+    }
+  }
+
+  // Only return HTCLIENT for the visible scrollbar so that the text area
+  // remains HTCAPTION and the bubble can still be dragged by its body (mouse
+  // wheel and trackpad scroll events still reach the ScrollView).
+  if (scrollable_ && scrollable_->GetVisible() &&
+      scrollable_->vertical_scroll_bar()->GetVisible() &&
+      scrollable_->vertical_scroll_bar()->layer() &&
+      scrollable_->vertical_scroll_bar()->layer()->opacity() > 0.0f &&
+      scrollable_->vertical_scroll_bar()->GetBoundsInScreen().Contains(
+          point_in_screen)) {
+    return HTCLIENT;
+  }
+
+  // BubbleFrameView already handles points outside the rounded contents bounds
+  // before invoking this callback. Return HTCAPTION so the entire bubble body
+  // remains draggable.
+  return HTCAPTION;
 }
 
 void CaptionBubble::OnWidgetActivationChanged(views::Widget* widget,
