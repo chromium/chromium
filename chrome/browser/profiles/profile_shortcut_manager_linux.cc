@@ -19,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/hash/hash.h"
+#include "base/nix/xdg_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
@@ -55,14 +56,6 @@ namespace {
 constexpr int kAvatarSize = 128;
 
 bool g_disabled_for_unit_tests = false;
-
-// Packaging formats that sandbox the browser can't install desktop entries
-// for the host, and may require desktop entry IDs to have a package-specific
-// prefix.
-bool IsRunningInSandboxedPackage(base::Environment& env) {
-  return env.HasVar("FLATPAK_ID") || env.HasVar("SNAP") ||
-         env.HasVar("CHROME_WEB_APP_DESKTOP_ID_PREFIX");
-}
 
 base::FilePath GetDesktopEntryPath(const std::string& desktop_id) {
   base::Environment env;
@@ -151,6 +144,11 @@ bool DesktopEntryExists(const std::string& desktop_id) {
 
 namespace profiles::internal {
 
+bool IsRunningInSandboxedPackage(base::Environment& env) {
+  return base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone ||
+         env.HasVar("CHROME_WEB_APP_DESKTOP_ID_PREFIX");
+}
+
 base::FilePath GetProfileDesktopEntryDirectory(base::Environment* env) {
   return shell_integration_linux::GetHostXDGDataWriteLocation(env).Append(
       "applications");
@@ -209,7 +207,7 @@ bool ProfileShortcutManager::IsFeatureEnabled() {
     return false;
   }
   base::Environment env;
-  if (IsRunningInSandboxedPackage(env)) {
+  if (profiles::internal::IsRunningInSandboxedPackage(env)) {
     return false;
   }
   // Per-profile desktop entry IDs only exist for profiles in the default user

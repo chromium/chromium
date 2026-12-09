@@ -9,9 +9,11 @@
 #include <string>
 #include <utility>
 
+#include "base/environment.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/nix/xdg_util.h"
 #include "base/run_loop.h"
 #include "base/scoped_environment_variable_override.h"
 #include "base/strings/strcat.h"
@@ -393,4 +395,24 @@ TEST(ProfileShortcutManagerLinuxIconTest, BadgeIconWithAvatar) {
   // Without an app icon, there's nothing to badge.
   EXPECT_TRUE(profiles::internal::BadgeIconWithAvatar(SkBitmap(), avatar)
                   .drawsNothing());
+}
+
+TEST(ProfileShortcutManagerLinuxSandboxTest, IsRunningInSandboxedPackage) {
+  base::ScopedEnvironmentVariableOverride prefix_unset(
+      "CHROME_WEB_APP_DESKTOP_ID_PREFIX");
+  base::Environment env;
+
+  for (auto sandbox_type :
+       {base::nix::AppSandbox::kFlatpak, base::nix::AppSandbox::kSnap}) {
+    base::nix::ScopedAppSandboxOverrideForTesting sandbox(sandbox_type);
+    EXPECT_TRUE(profiles::internal::IsRunningInSandboxedPackage(env));
+  }
+
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox(
+      base::nix::AppSandbox::kNone);
+  EXPECT_FALSE(profiles::internal::IsRunningInSandboxedPackage(env));
+
+  base::ScopedEnvironmentVariableOverride prefix(
+      "CHROME_WEB_APP_DESKTOP_ID_PREFIX", "org.example.");
+  EXPECT_TRUE(profiles::internal::IsRunningInSandboxedPackage(env));
 }

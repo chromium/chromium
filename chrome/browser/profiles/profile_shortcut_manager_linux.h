@@ -37,6 +37,11 @@ namespace profiles::internal {
 inline constexpr base::FilePath::CharType kProfileDesktopEntryIconPrefix[] =
     "Google Profile";
 
+// Returns whether the browser is running in a sandboxed package that cannot
+// install host desktop entries or requires a package-specific desktop entry ID
+// prefix.
+bool IsRunningInSandboxedPackage(base::Environment& env);
+
 // Returns the directory that per-profile desktop entries are installed into:
 // $XDG_DATA_HOME/applications, or $SNAP_REAL_HOME/.local/share/applications
 // in a snap (see shell_integration_linux::GetHostXDGDataWriteLocation()).
