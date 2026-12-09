@@ -95,7 +95,6 @@
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_sync/browser_sync_switches.h"
 #include "components/browsing_data/core/features.h"
-#include "components/collaboration/public/features.h"
 #include "components/commerce/core/commerce_feature_list.h"
 #include "components/commerce/core/flag_descriptions.h"
 #include "components/component_updater/component_updater_command_line_config_policy.h"
@@ -2310,14 +2309,6 @@ const FeatureEntry::FeatureVariation kNtpTabGroupsModuleVariations[] = {
     {"- Fake Zero State", kNtpTabGroupsModuleFakeZeroState, nullptr},
 };
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-const FeatureEntry::FeatureParam kDataSharingShowSendFeedbackDisabled[] = {
-    {"show_send_feedback", "false"}};
-const FeatureEntry::FeatureParam kDataSharingShowSendFeedbackEnabled[] = {
-    {"show_send_feedback", "true"}};
-const FeatureEntry::FeatureVariation kDatasharingVariations[] = {
-    {"with feedback", kDataSharingShowSendFeedbackEnabled},
-    {"without feedback", kDataSharingShowSendFeedbackDisabled}};
 
 #if BUILDFLAG(IS_ANDROID)
 
@@ -9135,10 +9126,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOriginKeyedProcessesByDefaultDescription, kOsAll,
      FEATURE_VALUE_TYPE(features::kOriginKeyedProcessesByDefault)},
 
-    {"collaboration-messaging", flag_descriptions::kCollaborationMessagingName,
-     flag_descriptions::kCollaborationMessagingDescription, kOsAll,
-     FEATURE_VALUE_TYPE(collaboration::features::kCollaborationMessaging)},
-
 #if BUILDFLAG(IS_CHROMEOS)
     {"enable-fake-mouse-heuristic",
      flag_descriptions::kEnableFakeMouseHeuristicName,
@@ -10200,20 +10187,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kDataControlsSearchWithDescription, kOsAll,
      FEATURE_VALUE_TYPE(data_controls::kDataControlsSearchWith)},
 
-    {"data-sharing", flag_descriptions::kDataSharingName,
-     flag_descriptions::kDataSharingDescription, kOsAll,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(data_sharing::features::kDataSharingFeature,
-                                    kDatasharingVariations,
-                                    "Enabled")},
-
     {"collaboration-entreprise-v2",
      flag_descriptions::kCollaborationEntrepriseV2Name,
      flag_descriptions::kCollaborationEntrepriseV2Description, kOsAll,
      FEATURE_VALUE_TYPE(data_sharing::features::kCollaborationEntrepriseV2)},
-
-    {"data-sharing-join-only", flag_descriptions::kDataSharingJoinOnlyName,
-     flag_descriptions::kDataSharingJoinOnlyDescription, kOsAll,
-     FEATURE_VALUE_TYPE(data_sharing::features::kDataSharingJoinOnly)},
 
     {"data-sharing-non-production-environment",
      flag_descriptions::kDataSharingNonProductionEnvironmentName,

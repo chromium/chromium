@@ -28,7 +28,6 @@
 #import "components/autofill/ios/common/features.h"
 #import "components/bookmarks/common/bookmark_features.h"
 #import "components/browser_sync/browser_sync_switches.h"
-#import "components/collaboration/public/features.h"
 #import "components/commerce/core/commerce_feature_list.h"
 #import "components/commerce/core/flag_descriptions.h"
 #import "components/content_settings/core/common/features.h"
@@ -1973,12 +1972,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kLensOverlayEnableLandscapeCompatibilityDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kLensOverlayEnableLandscapeCompatibility)},
-    {"data-sharing", flag_descriptions::kDataSharingName,
-     flag_descriptions::kDataSharingDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(data_sharing::features::kDataSharingFeature)},
-    {"data-sharing-join-only", flag_descriptions::kDataSharingJoinOnlyName,
-     flag_descriptions::kDataSharingJoinOnlyDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(data_sharing::features::kDataSharingJoinOnly)},
     {"ios-soft-lock", flag_descriptions::kIOSSoftLockName,
      flag_descriptions::kIOSSoftLockDescription, flags_ui::kOsIos,
      FEATURE_WITH_PARAMS_VALUE_TYPE(kIOSSoftLock,
@@ -2004,9 +1997,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kLensBypassCompressionForC2paDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(lens::features::kLensBypassCompressionForC2pa)},
-    {"collaboration-messaging", flag_descriptions::kCollaborationMessagingName,
-     flag_descriptions::kCollaborationMessagingDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(collaboration::features::kCollaborationMessaging)},
     {"update-tab-group-colors", flag_descriptions::kUpdateTabGroupColorsName,
      flag_descriptions::kUpdateTabGroupColorsDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(tab_groups::kUpdateTabGroupColors)},

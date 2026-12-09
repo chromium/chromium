@@ -19031,42 +19031,6 @@
             ]
         }
     ],
-    "SharedTabGroups": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "JoinOnlyEnabled",
-                    "enable_features": [
-                        "DataSharingJoinOnly"
-                    ]
-                }
-            ]
-        }
-    ],
-    "SharedTabGroupsIOS": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "DataSharing",
-                        "DataSharingJoinOnly"
-                    ]
-                }
-            ]
-        }
-    ],
     "ShortcutsBackendFastStartup": [
         {
             "platforms": [

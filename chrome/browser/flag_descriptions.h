@@ -502,14 +502,6 @@ inline constexpr char kDataControlsSearchWithDescription[] =
     "Enables the Enterprise Data Controls for restricting data exfiltration "
     "with the \"Search with...\" context menu item.";
 
-inline constexpr char kDataSharingName[] = "Data Sharing";
-inline constexpr char kDataSharingDescription[] =
-    "Enabled all Data Sharing related UI and features.";
-
-inline constexpr char kDataSharingJoinOnlyName[] = "Data Sharing Join Only";
-inline constexpr char kDataSharingJoinOnlyDescription[] =
-    "Enabled Data Sharing Joining flow related UI and features.";
-
 inline constexpr char kDataSharingNonProductionEnvironmentName[] =
     "Data Sharing server environment";
 inline constexpr char kDataSharingNonProductionEnvironmentDescription[] =
@@ -1635,12 +1627,6 @@ inline constexpr char kCollaborationEntrepriseV2Name[] =
 inline constexpr char kCollaborationEntrepriseV2Description[] =
     "Enables the collaboration feature for entreprise users within the same "
     "domain.";
-
-inline constexpr char kCollaborationMessagingName[] = "Collaboration Messaging";
-inline constexpr char kCollaborationMessagingDescription[] =
-    "Enables the messaging framework within the collaboration feature, "
-    "including features such as recent activity, dirty dots, and description "
-    "action chips.";
 
 inline constexpr char kComposeboxRichImageSuggestionsRealboxName[] =
     "Composebox Rich Image Suggestions (Realbox)";
