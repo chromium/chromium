@@ -304,6 +304,10 @@ function createRoutes(): SettingsRoutes {
     if (loadTimeData.getBoolean('showDictationControl')) {
       r.DICTATION = r.AI.createChild('/ai/dictation', 'privacy:mic');
     }
+    if (loadTimeData.getBoolean('showAgentsSettings')) {
+      // TODO(crbug.com/593046030): Use a dedicated Agents icon once finalized.
+      r.AI_AGENTS = r.AI.createChild('/ai/agents', 'settings20:button-magic');
+    }
     // <if expr="_google_chrome">
     if (loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings')) {
       r.ON_DEVICE_AI =

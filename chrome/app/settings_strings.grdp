@@ -4210,6 +4210,15 @@
   <message name="IDS_SETTINGS_SKILLS_THINGS_TO_CONSIDER_BULLET_TWO" desc="Second bullet point under the 'Things to consider' column in the Skills settings page.">
     Skills are saved to your Google Account
   </message>
+  <!-- Agents Settings Page -->
+  <!-- TODO(crbug.com/593046030): Make these translatable when finalized. -->
+  <message name="IDS_SETTINGS_AGENTS_SETTING_LABEL" translateable="false" desc="Label for the Agents settings entry and subpage title.">
+    Agents
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_SETTING_SUBLABEL" translateable="false" desc="Sublabel for the Agents settings entry.">
+    Manage permissions for AI agents
+  </message>
+
   <!-- Dictation Settings Page -->
   <!-- TODO(b/510738735): Make these translatable when finalized. -->
   <message name="IDS_SETTINGS_DICTATION_PREFERENCES_HEADER" translateable="false" desc="Header for the Preferences section in Dictation settings page.">

@@ -64,6 +64,15 @@ export function getHtml(this: SettingsAiPageElement) {
           @click="${this.onDictationRowClick_}">
       </cr-link-row>
     ` : ''}
+    ${this.showAgentsSettings_ ? html`
+      <cr-link-row id="agentsRow" class="hr"
+          start-icon="${routes.AI_AGENTS.getIcon()}"
+          label="$i18n{agentsSettingLabel}"
+          sub-label="$i18n{agentsSettingSublabel}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onAgentsRowClick_}">
+      </cr-link-row>
+    ` : ''}
     <cr-link-row id="indigoRow" class="hr" ?hidden="${!this.showIndigoControl_}"
         start-icon="${this.getIndigoStartIcon_()}" label="$i18n{indigoLabel}"
         sub-label="$i18n{indigoSublabel}" @click="${this.onIndigoRowClick_}"

@@ -441,6 +441,10 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_PASSWORD_CHANGE_ENCRYPTION},
       {"passwordChangeLearnMore", IDS_SETTINGS_PASSWORD_CHANGE_SUBLABEL},
 
+      // Agents settings.
+      {"agentsSettingLabel", IDS_SETTINGS_AGENTS_SETTING_LABEL},
+      {"agentsSettingSublabel", IDS_SETTINGS_AGENTS_SETTING_SUBLABEL},
+
       // Skills settings.
       {"skillsGalleryHeader", IDS_SETTINGS_SKILLS_GALLERY_HEADER},
       {"skillsGalleryLabel", IDS_SETTINGS_SKILLS_GALLERY_LABEL},

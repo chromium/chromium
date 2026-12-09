@@ -747,6 +747,12 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   show_ai_features_section = true;
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
+  const bool show_agents_settings =
+      base::FeatureList::IsEnabled(features::kAgents) &&
+      profile->IsRegularProfile();
+  html_source->AddBoolean("showAgentsSettings", show_agents_settings);
+  show_ai_features_section |= show_agents_settings;
+
   // Within the AI subpage are separate sections for Glic, for GEIC, and for all
   // other AI features. The visibility of these is separately controlled, but
   // we want to show the subpage if any of them are enabled.

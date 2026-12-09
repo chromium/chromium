@@ -8,6 +8,7 @@
 
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/with_feature_override.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -574,3 +575,36 @@ IN_PROC_BROWSER_TEST_F(SettingsUISearchTest, OneHandlerPerFactoryConnection) {
   EXPECT_EQ("CreateSettingsSearchHandler called more than once.",
             bad_message_observer.WaitForBadMessage());
 }
+
+class SettingsUIAgentsTest : public base::test::WithFeatureOverride,
+                             public SettingsUITest {
+ public:
+  SettingsUIAgentsTest() : base::test::WithFeatureOverride(features::kAgents) {}
+};
+
+IN_PROC_BROWSER_TEST_P(SettingsUIAgentsTest, ShowAgentsSettingsGating) {
+  ASSERT_TRUE(NavigateToURL(browser(), GURL(chrome::kChromeUISettingsURL)));
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_EQ(IsParamFeatureEnabled(),
+            content::EvalJs(
+                web_contents,
+                "import('chrome://resources/js/load_time_data.js').then(m => "
+                "m.loadTimeData.getBoolean('showAgentsSettings'))")
+                .ExtractBool());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  BrowserWindowInterface* guest_browser = CreateGuestBrowser();
+  ASSERT_TRUE(NavigateToURL(guest_browser, GURL(chrome::kChromeUISettingsURL)));
+  content::WebContents* guest_web_contents =
+      guest_browser->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_FALSE(
+      content::EvalJs(
+          guest_web_contents,
+          "import('chrome://resources/js/load_time_data.js').then(m => "
+          "m.loadTimeData.getBoolean('showAgentsSettings'))")
+          .ExtractBool());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(SettingsUIAgentsTest);

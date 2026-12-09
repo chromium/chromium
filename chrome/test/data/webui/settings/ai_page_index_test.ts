@@ -51,6 +51,7 @@ suite('AiPageIndex', function() {
       showAiSuggestionsControl: true,
       showInlineCueMenuControl: true,
       showDictationControl: true,
+      showAgentsSettings: true,
       // <if expr="_google_chrome">
       showOnDeviceAiAdvancedSettings: true,
       // </if>
@@ -97,6 +98,10 @@ suite('AiPageIndex', function() {
     Router.getInstance().navigateTo(routes.DICTATION);
     await microtasksFinished();
     assertActiveViews(['dictation']);
+
+    Router.getInstance().navigateTo(routes.AI_AGENTS);
+    await microtasksFinished();
+    assertActiveViews(['agents']);
 
     // <if expr="_google_chrome">
     Router.getInstance().navigateTo(routes.ON_DEVICE_AI);
@@ -191,6 +196,18 @@ suite('AiPageIndex', function() {
     assertFalse(!!index.$.viewManager.querySelector('#dictation[slot=view]'));
   });
 
+  test('agentsSectionVisibility', async function() {
+    assertTrue(!!index.$.viewManager.querySelector('#agents[slot=view]'));
+
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showAgentsSettings: false,
+    });
+    resetRouterForTesting();
+    await createAiPageIndex();
+    assertFalse(!!index.$.viewManager.querySelector('#agents[slot=view]'));
+  });
+
   // <if expr="_google_chrome">
   test('onDeviceAiSectionVisibility', async function() {
     assertTrue(!!index.$.viewManager.querySelector('#onDeviceAi[slot=view]'));
@@ -208,6 +225,7 @@ suite('AiPageIndex', function() {
   // Test that the child views are properly annotated.
   test('DataParentViewId', function() {
     const childViewsId = [
+      'agents',
       'compose',
       'aiSuggestions',
       'inlineCueMenu',

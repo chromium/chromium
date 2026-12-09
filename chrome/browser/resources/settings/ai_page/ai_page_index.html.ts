@@ -81,6 +81,12 @@ export function getHtml(this: SettingsAiPageIndexElement) {
     </settings-dictation-page>
   ` : ''}
 
+  ${this.showAgentsSettings_ ? html`
+    <settings-agents-page slot="view" id="agents" data-parent-view-id="parent"
+        route-path="${this.routes_.AI_AGENTS.path}">
+    </settings-agents-page>
+  ` : ''}
+
 <if expr="_google_chrome">
   ${this.showOnDeviceAiAdvancedSettings_ ? html`
     <settings-on-device-ai-page slot="view" id="onDeviceAi"

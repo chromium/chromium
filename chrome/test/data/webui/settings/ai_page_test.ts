@@ -106,6 +106,7 @@ suite('AiPage', function() {
       showSkillsSettingPage: true,
       showIndigoControl: false,
       showGoogleSearchAiModeWorkspaceControl: true,
+      showAgentsSettings: true,
     });
     resetRouterForTesting();
     createPage();
@@ -125,6 +126,7 @@ suite('AiPage', function() {
         'Settings.AiPage.ElementVisibility.AiSuggestions', false);
 
     assertTrue(isChildVisible(page, '#skillsRow'));
+    assertTrue(isChildVisible(page, '#agentsRow'));
     assertTrue(isChildVisible(page, '#googleSearchAiModeWorkspaceRow'));
     await verifyFeatureVisibilityMetrics(
         'Settings.AiPage.ElementVisibility.GoogleSearchAiModeWorkspace', true);
@@ -147,6 +149,7 @@ suite('AiPage', function() {
       showSkillsSettingPage: false,
       showIndigoControl: true,
       showGoogleSearchAiModeWorkspaceControl: false,
+      showAgentsSettings: false,
     });
     resetRouterForTesting();
     createPage();
@@ -165,6 +168,7 @@ suite('AiPage', function() {
         'Settings.AiPage.ElementVisibility.AiSuggestions', true);
 
     assertFalse(isChildVisible(page, '#skillsRow'));
+    assertFalse(isChildVisible(page, '#agentsRow'));
     assertFalse(isChildVisible(page, '#googleSearchAiModeWorkspaceRow'));
     await verifyFeatureVisibilityMetrics(
         'Settings.AiPage.ElementVisibility.GoogleSearchAiModeWorkspace', false);
@@ -433,5 +437,25 @@ suite('AiPage', function() {
         '#googleSearchAiModeWorkspaceRow');
     assertTrue(!!row);
     assertFalse(isVisible(row));
+  });
+
+  test('agentsRow', () => {
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showAgentsSettings: true,
+    });
+    resetRouterForTesting();
+    createPage();
+
+    const agentsRow =
+        page.shadowRoot.querySelector<CrLinkRowElement>('#agentsRow');
+    assertTrue(!!agentsRow);
+    assertTrue(isVisible(agentsRow));
+    assertEquals('settings20:button-magic', agentsRow.startIcon);
+    agentsRow.click();
+
+    const currentRoute = Router.getInstance().getCurrentRoute();
+    assertEquals(routes.AI_AGENTS, currentRoute);
+    assertEquals(routes.AI, currentRoute.parent);
   });
 });

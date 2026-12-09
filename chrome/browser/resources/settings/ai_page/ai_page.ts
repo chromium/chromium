@@ -69,6 +69,8 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       loadTimeData.getBoolean('showGoogleSearchAiModeWorkspaceControl');
   protected readonly showDictationControl_: boolean =
       loadTimeData.getBoolean('showDictationControl');
+  protected readonly showAgentsSettings_: boolean =
+      loadTimeData.getBoolean('showAgentsSettings');
   // <if expr="_google_chrome">
   protected readonly showOnDeviceAiAdvancedSettings_: boolean =
       loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings');
@@ -169,6 +171,11 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
   protected onDictationRowClick_() {
     const router = Router.getInstance();
     router.navigateTo(router.getRoutes().DICTATION);
+  }
+
+  protected onAgentsRowClick_() {
+    const router = Router.getInstance();
+    router.navigateTo(router.getRoutes().AI_AGENTS);
   }
 
   protected getIndigoStartIcon_(): string {
@@ -295,6 +302,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       map.set(routes.DICTATION.path, '#dictationRow');
     }
 
+    if (routes.AI_AGENTS) {
+      map.set(routes.AI_AGENTS.path, '#agentsRow');
+    }
+
     // <if expr="_google_chrome">
     if (routes.ON_DEVICE_AI) {
       map.set(routes.ON_DEVICE_AI.path, '#onDeviceAiRow');
@@ -307,6 +318,7 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
   // SettingsViewMixinLit implementation.
   override getAssociatedControlFor(childViewId: string): HTMLElement {
     const ids = [
+      'agents',
       'compose',
       'dictation',
       'aiSuggestions',
@@ -320,6 +332,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
 
     let triggerId: string|null = null;
     switch (childViewId) {
+      case 'agents':
+        assert(this.showAgentsSettings_);
+        triggerId = 'agentsRow';
+        break;
       case 'compose':
         assert(this.showComposeControl_);
         triggerId = 'composeRowV2';

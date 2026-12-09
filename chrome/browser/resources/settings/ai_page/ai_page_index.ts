@@ -80,6 +80,8 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
       loadTimeData.getBoolean('showSkillsSettingPage');
   protected readonly showDictationControl_: boolean =
       loadTimeData.getBoolean('showDictationControl');
+  protected readonly showAgentsSettings_: boolean =
+      loadTimeData.getBoolean('showAgentsSettings');
   // <if expr="_google_chrome">
   protected readonly showOnDeviceAiAdvancedSettings_: boolean =
       loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings');
@@ -174,6 +176,11 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
           assert(this.showDictationControl_);
           this.$.viewManager.switchView(
               'dictation', 'no-animation', 'no-animation');
+          break;
+        case routes.AI_AGENTS:
+          assert(this.showAgentsSettings_);
+          this.$.viewManager.switchView(
+              'agents', 'no-animation', 'no-animation');
           break;
         // <if expr="_google_chrome">
         case routes.ON_DEVICE_AI:

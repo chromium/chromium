@@ -69,6 +69,8 @@ build_webui("build") {
     "about_page/about_page.html.ts",
     "about_page/about_page.ts",
     "active_timer.ts",
+    "ai_page/agents_page.html.ts",
+    "ai_page/agents_page.ts",
     "ai_page/ai_info_card.html.ts",
     "ai_page/ai_info_card.ts",
     "ai_page/ai_learn_more_url_util.ts",

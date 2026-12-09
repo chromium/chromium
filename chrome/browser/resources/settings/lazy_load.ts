@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 // Subpages
+import './ai_page/agents_page.js';
 import './ai_page/ai_mode_search_page.js';
 import './ai_page/ai_suggestions_page.js';
 import './ai_page/dictation_page.js';
@@ -160,6 +161,7 @@ export {SettingsLiveTranslateElement} from './a11y_page/live_translate.js';
 export {PageContentPageElement} from './a11y_page/page_content_page.js';
 // </if>
 
+export {SettingsAgentsPageElement} from './ai_page/agents_page.js';
 export {SettingsAiModeSearchPageElement} from './ai_page/ai_mode_search_page.js';
 export {isFeatureDisabledByPolicy, SettingsAiPolicyIndicatorElement} from './ai_page/ai_policy_indicator.js';
 export {SettingsAiSuggestionsPageElement} from './ai_page/ai_suggestions_page.js';
