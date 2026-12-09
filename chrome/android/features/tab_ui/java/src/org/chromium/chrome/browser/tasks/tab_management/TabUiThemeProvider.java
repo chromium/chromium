@@ -14,8 +14,7 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.color.MaterialColors;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.R;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
+import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 
 /** Utility class that provides theme related attributes for Tab UI. */
@@ -97,8 +96,8 @@ public class TabUiThemeProvider {
      * @return The background color.
      */
     public static @ColorInt int getTabGroupDialogBackgroundColor(
-            Context context, boolean isIncognito, @CreationMode int creationMode) {
-        if (creationMode == CreationMode.DIALOG) {
+            Context context, boolean isIncognito, @TabListEditorCreationMode int creationMode) {
+        if (creationMode == TabListEditorCreationMode.DIALOG) {
             return getTabGroupDialogBackgroundColor(context, isIncognito);
         } else {
             return getGridTabSwitcherBackgroundColor(context, isIncognito);
@@ -265,8 +264,8 @@ public class TabUiThemeProvider {
      * @return The background color for the toolbar when tab switcher is in selection edit mode.
      */
     public static @ColorInt int getTabSelectionToolbarBackground(
-            Context context, boolean isIncognito, @CreationMode int creationMode) {
-        if (creationMode == CreationMode.DIALOG) {
+            Context context, boolean isIncognito, @TabListEditorCreationMode int creationMode) {
+        if (creationMode == TabListEditorCreationMode.DIALOG) {
             return getTabGroupDialogBackgroundColor(context, isIncognito);
         }
         return getGridTabSwitcherBackgroundColor(context, isIncognito);

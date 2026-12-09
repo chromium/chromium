@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -29,7 +28,8 @@ public class TabListEditorLayoutBinder {
             // Read the mode from the model and pass it to the view's setter.
             TabListEditorActionViewLayout actionViewLayout =
                     view.findViewById(R.id.action_view_layout);
-            @CreationMode int creationMode = model.get(TabListEditorProperties.CREATION_MODE);
+            @TabListEditorCreationMode
+            int creationMode = model.get(TabListEditorProperties.CREATION_MODE);
             actionViewLayout.setCreationMode(creationMode);
             view.getToolbar().setCreationModeText(creationMode);
         } else if (propertyKey == TabListEditorProperties.DONE_BUTTON_CLICK_HANDLER) {

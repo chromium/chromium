@@ -43,7 +43,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.ItemPickerSelectionHandler;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.NavigationProvider;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.ResetHandler;
@@ -141,12 +140,12 @@ public final class TabListEditorMediatorUnitTest {
                                 .inflate(R.layout.tab_list_editor_layout, /* root= */ null);
         mModel = new PropertyModel.Builder(TabListEditorProperties.ALL_KEYS).build();
 
-        setupMediator(CreationMode.FULL_SCREEN);
+        setupMediator(TabListEditorCreationMode.FULL_SCREEN);
     }
 
     // Mockito.reset() has a generic varargs parameter.
     @SuppressWarnings("unchecked")
-    private void setupMediator(@CreationMode int mode) {
+    private void setupMediator(@TabListEditorCreationMode int mode) {
         if (mMediator != null) {
             mMediator.destroy();
         }
@@ -154,7 +153,7 @@ public final class TabListEditorMediatorUnitTest {
         reset(mSelectionDelegate, mEdgeToEdgeController);
 
         ItemPickerSelectionHandler itemPickerSelectionHandler =
-                mode == CreationMode.ITEM_PICKER ? mItemPickerSelectionHandler : null;
+                mode == TabListEditorCreationMode.ITEM_PICKER ? mItemPickerSelectionHandler : null;
 
         mMediator =
                 new TabListEditorMediator(
@@ -244,7 +243,7 @@ public final class TabListEditorMediatorUnitTest {
     @Test
     public void testConfigureToolbar_NonItemPickerMode() {
         // Test in the default FULL_SCREEN mode.
-        setupMediator(CreationMode.FULL_SCREEN);
+        setupMediator(TabListEditorCreationMode.FULL_SCREEN);
         mMediator.show(new ArrayList<>(), new ArrayList<>(), /* recyclerViewPosition= */ null);
 
         assertFalse(mModel.get(TabListEditorProperties.DONE_BUTTON_VISIBILITY));
@@ -253,7 +252,7 @@ public final class TabListEditorMediatorUnitTest {
 
     @Test
     public void testItemPicker_DifferentSelection() {
-        setupMediator(CreationMode.ITEM_PICKER);
+        setupMediator(TabListEditorCreationMode.ITEM_PICKER);
         mMediator.show(new ArrayList<>(), new ArrayList<>(), /* recyclerViewPosition= */ null);
 
         assertTrue(mModel.get(TabListEditorProperties.DONE_BUTTON_VISIBILITY));
@@ -275,7 +274,7 @@ public final class TabListEditorMediatorUnitTest {
 
     @Test
     public void testSelection_SingleContext_CheckmarkSync() {
-        setupMediator(CreationMode.ITEM_PICKER);
+        setupMediator(TabListEditorCreationMode.ITEM_PICKER);
 
         PropertyModel model1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)

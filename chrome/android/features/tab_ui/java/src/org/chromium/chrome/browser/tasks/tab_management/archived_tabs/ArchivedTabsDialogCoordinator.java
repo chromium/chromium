@@ -74,9 +74,9 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListEditorAction;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorArchiveSettingsAction;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCloseArchivedTabsAction;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.NavigationProvider;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.TabListEditorController;
+import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCreationMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorItemSelectionId;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorRestoreAllArchivedTabsAction;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorRestoreArchivedTabsAction;
@@ -1032,7 +1032,7 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                         mModalDialogManager,
                         mDesktopWindowStateManager,
                         mEdgeToEdgeSupplier,
-                        CreationMode.FULL_SCREEN,
+                        TabListEditorCreationMode.FULL_SCREEN,
                         /* itemPickerSelectionHandler= */ null,
                         mUndoBarController,
                         TabComponentId.ARCHIVED_TABS_DIALOG,

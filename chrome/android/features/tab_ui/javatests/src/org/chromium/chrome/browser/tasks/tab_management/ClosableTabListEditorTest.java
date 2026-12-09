@@ -28,7 +28,6 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListLayoutType;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.GroupedTabListDataProvider;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
@@ -106,7 +105,7 @@ public class ClosableTabListEditorTest {
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     /* desktopWindowStateManager= */ null,
                                     mEdgeToEdgeSupplier,
-                                    CreationMode.FULL_SCREEN,
+                                    TabListEditorCreationMode.FULL_SCREEN,
                                     /* itemPickerSelectionHandler= */ null,
                                     /* undoBarExplicitTrigger= */ null,
                                     /* componentId= */ null,

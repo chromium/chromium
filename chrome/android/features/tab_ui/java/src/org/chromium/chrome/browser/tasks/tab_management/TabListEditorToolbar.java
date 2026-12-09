@@ -25,7 +25,6 @@ import androidx.core.widget.ImageViewCompat;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.NumberRollView;
@@ -214,8 +213,8 @@ class TabListEditorToolbar extends SelectableListToolbar<TabListEditorItemSelect
     }
 
     /** Set the editor toolbar to use creation mode text. */
-    public void setCreationModeText(@CreationMode int creationMode) {
-        if (creationMode == CreationMode.ITEM_PICKER) {
+    public void setCreationModeText(@TabListEditorCreationMode int creationMode) {
+        if (creationMode == TabListEditorCreationMode.ITEM_PICKER) {
             mNumberRollView.setStringForZero(R.string.tab_selection_editor_toolbar_add_recent_tabs);
             mNumberRollView.setString(R.plurals.collaboration_preview_dialog_tabs);
         } else {

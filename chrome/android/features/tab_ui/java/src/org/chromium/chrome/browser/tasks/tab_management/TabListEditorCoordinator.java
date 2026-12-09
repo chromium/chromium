@@ -15,7 +15,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.DrawableRes;
-import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -63,10 +62,6 @@ import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Set;
 
@@ -76,15 +71,6 @@ import java.util.Set;
  */
 @NullMarked
 public class TabListEditorCoordinator {
-    @IntDef({CreationMode.FULL_SCREEN, CreationMode.DIALOG, CreationMode.ITEM_PICKER})
-    @Target(ElementType.TYPE_USE)
-    @Retention(RetentionPolicy.SOURCE)
-    public @interface CreationMode {
-        int FULL_SCREEN = 0;
-        int DIALOG = 1;
-        int ITEM_PICKER = 2;
-    }
-
     public static final int UNLIMITED_SELECTION = 0;
 
     // TODO(crbug.com/41467140): Unify similar interfaces in other components that used the
@@ -402,7 +388,7 @@ public class TabListEditorCoordinator {
             ModalDialogManager modalDialogManager,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
             @Nullable MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeSupplier,
-            @CreationMode int creationMode,
+            @TabListEditorCreationMode int creationMode,
             @Nullable ItemPickerSelectionHandler itemPickerSelectionHandler,
             @Nullable UndoBarExplicitTrigger undoBarExplicitTrigger,
             @TabComponentId @Nullable Integer componentId,

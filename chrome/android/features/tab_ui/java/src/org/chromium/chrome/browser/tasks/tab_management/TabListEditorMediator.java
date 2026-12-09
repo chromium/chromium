@@ -33,7 +33,6 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.RecyclerViewPosition;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.ItemPickerSelectionHandler;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.LifecycleObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.NavigationProvider;
@@ -104,7 +103,7 @@ class TabListEditorMediator
                 @Override
                 public void destroy() {}
             };
-    private final @CreationMode int mCreationMode;
+    private final @TabListEditorCreationMode int mCreationMode;
     private final SelectionObserver<TabListEditorItemSelectionId> mSelectionObserver;
     private final @Nullable ItemPickerSelectionHandler mSelectionHandler;
 
@@ -154,7 +153,7 @@ class TabListEditorMediator
             @TabActionState int initialTabActionState,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
             @Nullable MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeSupplier,
-            @CreationMode int creationMode,
+            @TabListEditorCreationMode int creationMode,
             @Nullable ItemPickerSelectionHandler itemPickerSelectionHandler) {
         mContext = context;
         mCurrentTabModelSupplier = currentTabModelSupplier;
@@ -173,7 +172,7 @@ class TabListEditorMediator
                 (isEnabled) ->
                         mModel.set(TabListEditorProperties.IS_DONE_BUTTON_ENABLED, isEnabled);
 
-        if (mCreationMode == CreationMode.ITEM_PICKER) {
+        if (mCreationMode == TabListEditorCreationMode.ITEM_PICKER) {
             assert mSelectionHandler != null
                     : "ItemPickerSelectionHandler must be set for ITEM_PICKER mode.";
             mSelectionHandler
@@ -262,7 +261,7 @@ class TabListEditorMediator
     private void updateModelsFromSelection(List<TabListEditorItemSelectionId> selectedItems) {
         // If the creation mode is not ITEM_PICKER, the deselection logic is not applied for
         // performance optimization.
-        if (mCreationMode != CreationMode.ITEM_PICKER) return;
+        if (mCreationMode != TabListEditorCreationMode.ITEM_PICKER) return;
 
         TabListModel listModel = mTabListCoordinator.getTabListModel();
         if (listModel == null) return;
@@ -356,7 +355,7 @@ class TabListEditorMediator
         mModel.set(TabListEditorProperties.IS_VISIBLE, true);
         mModel.set(
                 TabListEditorProperties.DONE_BUTTON_VISIBILITY,
-                mCreationMode == CreationMode.ITEM_PICKER);
+                mCreationMode == TabListEditorCreationMode.ITEM_PICKER);
 
         updateColors(assumeNonNull(mCurrentTabModelSupplier.get()).isIncognito());
     }
@@ -447,7 +446,7 @@ class TabListEditorMediator
         mVisibleTabGroups.clear();
         mVisibleTabGroups.trimToSize();
 
-        if (mCreationMode != CreationMode.ITEM_PICKER) {
+        if (mCreationMode != TabListEditorCreationMode.ITEM_PICKER) {
             mResetHandler.resetWithListOfTabs(
                     /* tabs= */ null,
                     /* tabGroupSyncIds= */ null,

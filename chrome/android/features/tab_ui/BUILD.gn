@@ -19,11 +19,13 @@ java_strings_grd("java_strings_grd") {
 android_library("java") {
   sources = [
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabComponentId.java",
+    "java/src/org/chromium/chrome/browser/tasks/tab_management/TabListEditorCreationMode.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabListNotificationHandler.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabSwitcherPaneDrawableCoordinator.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabSwitcherPaneDrawableMediator.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabSwitcherPaneDrawableProperties.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/TabSwitcherPaneDrawableViewBinder.java",
+    "java/src/org/chromium/chrome/browser/tasks/tab_management/TabUiThemeProvider.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/data_provider/FlatTabListDataProvider.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/data_provider/GroupedTabListDataProvider.java",
     "java/src/org/chromium/chrome/browser/tasks/tab_management/data_provider/TabGroupItem.java",

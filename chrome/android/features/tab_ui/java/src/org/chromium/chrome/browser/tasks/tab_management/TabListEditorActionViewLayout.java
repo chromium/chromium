@@ -17,7 +17,6 @@ import androidx.collection.ArraySet;
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.CreationMode;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.widget.NumberRollView;
 import org.chromium.ui.listmenu.ListMenuButton;
@@ -57,7 +56,7 @@ public class TabListEditorActionViewLayout extends LinearLayout {
 
     private @Nullable ActionViewLayoutDelegate mDelegate;
     private boolean mHasMenuOnlyItems;
-    private @CreationMode int mCreationMode;
+    private @TabListEditorCreationMode int mCreationMode;
 
     /** Delegate updates in response to which action views are visible. */
     public interface ActionViewLayoutDelegate {
@@ -99,7 +98,7 @@ public class TabListEditorActionViewLayout extends LinearLayout {
         mMenuButton.setDelegate(delegate);
     }
 
-    public void setCreationMode(@CreationMode int creationMode) {
+    public void setCreationMode(@TabListEditorCreationMode int creationMode) {
         mCreationMode = creationMode;
         update();
     }
@@ -186,7 +185,7 @@ public class TabListEditorActionViewLayout extends LinearLayout {
         boolean hasForcedAnyActionViewToMenu = false;
         final int childMeasureSpec =
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        if (mCreationMode != CreationMode.ITEM_PICKER) {
+        if (mCreationMode != TabListEditorCreationMode.ITEM_PICKER) {
             for (TabListEditorMenuItem menuItem : mMenuItemsWithActionView) {
                 final View actionView = assumeNonNull(menuItem.getActionView());
                 actionView.measure(childMeasureSpec, childMeasureSpec);
