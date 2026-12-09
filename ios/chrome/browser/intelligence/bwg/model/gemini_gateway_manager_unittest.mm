@@ -41,13 +41,30 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/public/provider/chrome/browser/bwg/bwg_gateway_protocol.h"
+#import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
+#import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "url/gurl.h"
+#import "url/origin.h"
+
+namespace ios::provider {
+void SetNavigationConfirmationCallback(
+    void (^callback)(AuthenticationService* authentication_service,
+                     NSString* conversation_id,
+                     const url::Origin& destination_origin,
+                     GeminiNavigationConfirmationCallback completion));
+}  // namespace ios::provider
 
 namespace {
 
@@ -74,6 +91,11 @@ class GeminiGatewayManagerTest : public PlatformTest {
     PlatformTest::SetUp();
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
         OptimizationGuideServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(
@@ -92,6 +114,11 @@ class GeminiGatewayManagerTest : public PlatformTest {
                              forProtocol:@protocol(GeminiCommands)];
   }
 
+  void TearDown() override {
+    ios::provider::ResetGemini();
+    PlatformTest::TearDown();
+  }
+
   // Rebuilds `profile_` and `browser_` with `gemini_service_factory`,
   // `ActorBrowserAgent`, and an active `FakeWebState` for actuation tests.
   void SetUpActuationBrowser(
@@ -101,6 +128,11 @@ class GeminiGatewayManagerTest : public PlatformTest {
     profile_.reset();
 
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
     builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
         OptimizationGuideServiceFactory::GetDefaultFactory());
@@ -322,6 +354,74 @@ TEST_F(GeminiGatewayManagerTest,
 
   EXPECT_FALSE(DispatchCreateTask(manager.actuationHandler));
   EXPECT_EQ(std::nullopt, actor_service->GetActiveTaskState());
+
+  [manager disconnect];
+}
+
+// Tests that `GeminiGatewayManager` forwards the profile's
+// `AuthenticationService` to `actuationHandler`, allowing cross-origin
+// navigation confirmation to reach `ios::provider::ConfirmNavigationToOrigin`.
+TEST_F(GeminiGatewayManagerTest,
+       ActuationHandlerForwardsAuthenticationServiceForNavigationConfirmation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor, kActorOriginGating}, {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini actor is not supported on this form factor.";
+  }
+
+  SetUpActuationBrowser(base::BindOnce(&BuildFakeGeminiService));
+  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
+  FakeGeminiService* fake_gemini_service = static_cast<FakeGeminiService*>(
+      GeminiServiceFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(nullptr, fake_gemini_service);
+  fake_gemini_service->SetActuationPolicyChecker(&policy_checker);
+
+  web::FakeWebState* fake_web_state = static_cast<web::FakeWebState*>(
+      browser_->GetWebStateList()->GetActiveWebState());
+  ASSERT_NE(nullptr, fake_web_state);
+  fake_web_state->SetCurrentURL(GURL("https://www.google.com"));
+
+  GeminiGatewayManager* manager =
+      [[GeminiGatewayManager alloc] initWithBrowser:browser_.get()
+                                  viewStateDelegate:nil];
+  ASSERT_NE(nil, manager.actuationHandler);
+  ASSERT_TRUE(DispatchCreateTask(manager.actuationHandler));
+
+  __block bool provider_called = false;
+  __block AuthenticationService* received_authentication_service = nullptr;
+  __block NSString* received_conversation_id = nil;
+  __block url::Origin received_origin;
+  ios::provider::SetNavigationConfirmationCallback(
+      ^(AuthenticationService* authentication_service,
+        NSString* conversation_id, const url::Origin& destination_origin,
+        GeminiNavigationConfirmationCallback completion) {
+        provider_called = true;
+        received_authentication_service = authentication_service;
+        received_conversation_id = [conversation_id copy];
+        received_origin = destination_origin;
+        completion(YES);
+      });
+
+  NSURLResponse* response = [[NSURLResponse alloc]
+                initWithURL:[NSURL URLWithString:@"https://www.airline.com/a"]
+                   MIMEType:@"text/html"
+      expectedContentLength:0
+           textEncodingName:nil];
+  web::WebStatePolicyDecider::ResponseInfo response_info(
+      /*for_main_frame=*/true);
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  fake_web_state->ShouldAllowResponse(response, response_info,
+                                      decision_future.GetCallback());
+
+  EXPECT_TRUE(decision_future.Get().ShouldAllowNavigation());
+  EXPECT_TRUE(provider_called);
+  EXPECT_EQ(AuthenticationServiceFactory::GetForProfile(profile_.get()),
+            received_authentication_service);
+  EXPECT_NSEQ(kTestConversationID, received_conversation_id);
+  EXPECT_EQ(url::Origin::Create(GURL("https://www.airline.com")),
+            received_origin);
 
   [manager disconnect];
 }

@@ -41,6 +41,8 @@
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -48,6 +50,9 @@
 #import "url/origin.h"
 
 @interface GeminiActuationHandler () <ActorTaskLifecycleObserver>
+
+// Returns the `AuthenticationService` if still connected, or nullptr.
+- (AuthenticationService*)authenticationService;
 
 // Forgets `taskID` if `response` says it went away, so that follow-up requests
 // are rejected.
@@ -420,31 +425,34 @@ absl::flat_hash_set<url::Origin> ParseWritableMainframeOrigins(
   return origins;
 }
 
-// Forwards a navigation confirmation request for `navigation_origin` by the
-// task of `conversation_id` to `confirmation_block` and resolves `callback`
-// with the decision.
-void ForwardNavigationConfirmation(
-    GeminiNavigationConfirmationBlock confirmation_block,
+// Queries the Origin Critic model via the Gemini provider to confirm whether
+// navigating to `navigation_origin` is permitted for `conversation_id`, failing
+// closed on invalid inputs, disconnected handlers, or dropped completions.
+void ConfirmNavigationWithProvider(
+    GeminiActuationHandler* handler,
     NSString* conversation_id,
     const url::Origin& navigation_origin,
     actor::NavigationConfirmationDecisionCallback callback) {
-  if (navigation_origin.opaque()) {
+  AuthenticationService* authentication_service =
+      [handler authenticationService];
+  if (!authentication_service || conversation_id.length == 0 ||
+      navigation_origin.opaque()) {
     std::move(callback).Run(false);
     return;
   }
-  NSString* origin_string =
-      base::SysUTF8ToNSString(navigation_origin.Serialize());
   auto [on_invoke, on_drop] = base::SplitOnceCallback(std::move(callback));
   __block actor::NavigationConfirmationDecisionCallback block_callback =
       std::move(on_invoke);
   __block base::ScopedClosureRunner fail_closed_runner(
       base::BindOnce(std::move(on_drop), false));
-  confirmation_block(conversation_id, origin_string, ^(BOOL allowed) {
-    if (block_callback) {
-      std::ignore = fail_closed_runner.Release();
-      std::move(block_callback).Run(allowed);
-    }
-  });
+  ios::provider::ConfirmNavigationToOrigin(
+      authentication_service, conversation_id, navigation_origin,
+      ^(BOOL allowed) {
+        if (block_callback) {
+          std::ignore = fail_closed_runner.Release();
+          std::move(block_callback).Run(allowed);
+        }
+      });
 }
 
 // Invokes `completion_block` with a `GeminiCreateTaskResponse` if non-nil.
@@ -503,8 +511,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // Map from Gemini conversation IDs to active task IDs.
   std::map<std::string, actor::ActorTaskId> _conversationToTaskIDMap;
 
-  // Confirms the out-of-turn cross-origin navigations of conversation tasks.
-  GeminiNavigationConfirmationBlock _navigationConfirmationHandler;
+  // The `AuthenticationService` used to authenticate Origin Critic navigation
+  // confirmation requests.
+  raw_ptr<AuthenticationService> _authenticationService;
 
   // Identifier of the active `WebState` when the user last sent a chat message.
   web::WebStateID _lastPromptedWebStateID;
@@ -512,12 +521,13 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 #pragma mark - Public
 
-- (instancetype)initWithActorService:(actor::ActorService*)actorService
-                       policyChecker:
-                           (actor::EnterprisePolicyChecker*)policyChecker
-                         prefService:(PrefService*)prefService
-                        webStateList:(WebStateList*)webStateList
-                           browserId:(SessionID)browserId {
+- (instancetype)
+     initWithActorService:(actor::ActorService*)actorService
+            policyChecker:(actor::EnterprisePolicyChecker*)policyChecker
+              prefService:(PrefService*)prefService
+             webStateList:(WebStateList*)webStateList
+    authenticationService:(AuthenticationService*)authenticationService
+                browserId:(SessionID)browserId {
   self = [super init];
   if (self) {
     CHECK(prefService);
@@ -525,6 +535,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     _policyChecker = policyChecker ? policyChecker->GetWeakPtr() : nullptr;
     _prefService = prefService;
     _webStateList = webStateList;
+    _authenticationService = authenticationService;
     _browserId = browserId;
     if (_actorService) {
       _actorService->AddTaskLifecycleObserver(self);
@@ -543,9 +554,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _policyChecker.reset();
   _webStateList = nullptr;
   _prefService = nullptr;
+  _authenticationService = nullptr;
   _taskToWebStateIDMap.clear();
   _conversationToTaskIDMap.clear();
-  _navigationConfirmationHandler = nil;
   _lastPromptedWebStateID = web::WebStateID();
 }
 
@@ -703,15 +714,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                        completionBlock:completionBlock];
 }
 
-- (void)setNavigationConfirmationHandler:
-    (GeminiNavigationConfirmationBlock)handler {
-  _navigationConfirmationHandler = [handler copy];
-  for (const auto& [conversationID, taskID] : _conversationToTaskIDMap) {
-    [self applyNavigationConfirmationHandlerToTaskID:taskID
-                                      conversationID:conversationID];
-  }
-}
-
 #pragma mark - ActorTaskLifecycleObserver
 
 - (void)actorServiceDidStartTaskWithID:(actor::ActorTaskId)taskID
@@ -782,23 +784,16 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   }
   _actorService->AddControlledWebState(taskID, targetWebState);
   _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
-  [self applyNavigationConfirmationHandlerToTaskID:taskID
-                                    conversationID:sourceID];
+  __weak GeminiActuationHandler* weakSelf = self;
+  _actorService->SetNavigationConfirmationCallback(
+      taskID, base::BindRepeating(&ConfirmNavigationWithProvider, weakSelf,
+                                  base::SysUTF8ToNSString(sourceID)));
   _conversationToTaskIDMap[std::move(sourceID)] = taskID;
   return YES;
 }
 
-// Registers `_navigationConfirmationHandler` for `taskID`, or clears it if nil.
-- (void)applyNavigationConfirmationHandlerToTaskID:(actor::ActorTaskId)taskID
-                                    conversationID:
-                                        (const std::string&)conversationID {
-  actor::NavigationConfirmationCallback callback;
-  if (_navigationConfirmationHandler) {
-    callback = base::BindRepeating(&ForwardNavigationConfirmation,
-                                   _navigationConfirmationHandler,
-                                   base::SysUTF8ToNSString(conversationID));
-  }
-  _actorService->SetNavigationConfirmationCallback(taskID, std::move(callback));
+- (AuthenticationService*)authenticationService {
+  return _authenticationService.get();
 }
 
 // Stops `priorTaskID` and creates the task for `request` once the prior task

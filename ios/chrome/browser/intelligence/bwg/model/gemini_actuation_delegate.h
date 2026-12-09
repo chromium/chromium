@@ -12,18 +12,6 @@
 @class GeminiCreateTaskRequest;
 @class GeminiCreateTaskResponse;
 
-// Callback invoked with the origin critic decision (`allowed` = YES if the
-// navigation is permitted).
-typedef void (^GeminiNavigationConfirmationDecisionBlock)(BOOL allowed);
-
-// Block invoked to confirm whether an uncached cross-origin navigation to
-// `navigationOrigin` is aligned with the task of `conversationID` and invoke
-// `completion` with the decision.
-typedef void (^GeminiNavigationConfirmationBlock)(
-    NSString* conversationID,
-    NSString* navigationOrigin,
-    GeminiNavigationConfirmationDecisionBlock completion);
-
 // Protocol for the Gemini actor delegate. This protocol is implemented by a
 // Gemini actuation handler passed downstream to enable it to communicate with
 // the upstream ActorService.
@@ -53,13 +41,6 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
                  completionBlock:(void (^)(GeminiActuationResponse* response))
                                      completionBlock;
-
-// Registers `handler` to confirm the uncached cross-origin navigations of every
-// task created for a conversation, including tasks created later. Passing nil
-// clears it. Such navigations are blocked while no handler is registered.
-- (void)setNavigationConfirmationHandler:
-    (GeminiNavigationConfirmationBlock)handler;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_ACTUATION_DELEGATE_H_

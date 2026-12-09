@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/public/provider/chrome/browser/bwg/bwg_gateway_protocol.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 
@@ -105,13 +106,15 @@
     actor::EnterprisePolicyChecker* policy_checker =
         gemini_service ? gemini_service->GetActuationPolicyChecker() : nullptr;
     _actuationHandler = [[GeminiActuationHandler alloc]
-        initWithActorService:actor::ActorServiceFactory::GetForProfile(profile)
-               policyChecker:policy_checker
-                 prefService:profile->GetPrefs()
-                webStateList:webStateList
-                   browserId:actor_browser_agent
-                                 ? actor_browser_agent->browser_id()
-                                 : SessionID::InvalidValue()];
+         initWithActorService:actor::ActorServiceFactory::GetForProfile(profile)
+                policyChecker:policy_checker
+                  prefService:profile->GetPrefs()
+                 webStateList:webStateList
+        authenticationService:AuthenticationServiceFactory::GetForProfile(
+                                  profile)
+                    browserId:actor_browser_agent
+                                  ? actor_browser_agent->browser_id()
+                                  : SessionID::InvalidValue()];
     _actuationHandler.geminiHandler =
         static_cast<id<GeminiCommands>>(dispatcher);
     _gateway.actuationHandler = _actuationHandler;

@@ -36,8 +36,14 @@
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -46,6 +52,8 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 // Test observer forwarding `ActorService` task lifecycle notifications.
 @interface TestActorTaskLifecycleObserver
@@ -84,6 +92,14 @@
 
 @end
 
+namespace ios::provider {
+void SetNavigationConfirmationCallback(
+    void (^callback)(AuthenticationService* authentication_service,
+                     NSString* conversation_id,
+                     const url::Origin& destination_origin,
+                     GeminiNavigationConfirmationCallback completion));
+}  // namespace ios::provider
+
 namespace {
 
 // Completion blocks for Gemini actuation delegate requests.
@@ -118,8 +134,16 @@ class GeminiActuationHandlerTest : public PlatformTest {
  public:
   GeminiActuationHandlerTest() {
     scoped_feature_list_.InitAndEnableFeature(kActorTools);
-    profile_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    profile_ = std::move(builder).Build();
     actor_service_ = actor::ActorServiceFactory::GetForProfile(profile_.get());
+    authentication_service_ =
+        AuthenticationServiceFactory::GetForProfile(profile_.get());
 
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     mock_actor_overlay_handler_ =
@@ -155,6 +179,9 @@ class GeminiActuationHandlerTest : public PlatformTest {
       [handler disconnect];
     }
     created_handlers_ = nil;
+    ios::provider::ResetGemini();
+    authentication_service_ = nullptr;
+    actor_service_ = nullptr;
   }
 
  protected:
@@ -162,15 +189,27 @@ class GeminiActuationHandlerTest : public PlatformTest {
     return CreateHandlerWithPolicyChecker(&policy_checker_);
   }
 
+  GeminiActuationHandler* CreateHandler(
+      AuthenticationService* authentication_service) {
+    return CreateHandler(&policy_checker_, authentication_service);
+  }
+
   GeminiActuationHandler* CreateHandlerWithPolicyChecker(
       actor::EnterprisePolicyChecker* policy_checker) {
+    return CreateHandler(policy_checker, authentication_service_);
+  }
+
+  GeminiActuationHandler* CreateHandler(
+      actor::EnterprisePolicyChecker* policy_checker,
+      AuthenticationService* authentication_service) {
     GeminiActuationHandler* handler = [[GeminiActuationHandler alloc]
-        initWithActorService:actor_service_
-               policyChecker:policy_checker
-                 prefService:profile_->GetPrefs()
-                webStateList:browser_->GetWebStateList()
-                   browserId:ActorBrowserAgent::FromBrowser(browser_.get())
-                                 ->browser_id()];
+         initWithActorService:actor_service_
+                policyChecker:policy_checker
+                  prefService:profile_->GetPrefs()
+                 webStateList:browser_->GetWebStateList()
+        authenticationService:authentication_service
+                    browserId:ActorBrowserAgent::FromBrowser(browser_.get())
+                                  ->browser_id()];
     [created_handlers_ addPointer:(__bridge void*)handler];
     return handler;
   }
@@ -347,10 +386,12 @@ class GeminiActuationHandlerTest : public PlatformTest {
   }
 
   base::test::TaskEnvironment task_environment_;
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   base::test::ScopedFeatureList scoped_feature_list_;
   actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<actor::ActorService> actor_service_;
+  raw_ptr<AuthenticationService> authentication_service_;
   id<ActorOverlayCommands> mock_actor_overlay_handler_;
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<web::FakeWebState> fake_web_state_;
@@ -2029,12 +2070,11 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
-// Tests that `setNavigationConfirmationHandler:` wires the navigation
-// confirmation block to evaluate out-of-turn cross origin navigation responses
-// with the task's conversation ID and caches approved origins.
-TEST_F(
-    GeminiActuationHandlerTest,
-    SetNavigationConfirmationHandler_EvaluatesAndCachesCrossOriginNavigations) {
+// Tests that `GeminiActuationHandler` queries the Gemini provider for
+// out-of-turn cross-origin navigation responses with the task's
+// `AuthenticationService` and conversation ID, and caches approved origins.
+TEST_F(GeminiActuationHandlerTest,
+       NavigationConfirmation_EvaluatesAndCachesCrossOriginNavigations) {
   base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
@@ -2047,16 +2087,19 @@ TEST_F(
 
   __block bool next_decision = false;
   __block int confirmation_call_count = 0;
-  __block NSString* last_confirmed_origin = nil;
+  __block AuthenticationService* last_authentication_service = nullptr;
   __block NSString* last_conversation_id = nil;
-  [handler setNavigationConfirmationHandler:^(
-               NSString* conversation_id, NSString* navigation_origin,
-               GeminiNavigationConfirmationDecisionBlock completion) {
-    ++confirmation_call_count;
-    last_conversation_id = [conversation_id copy];
-    last_confirmed_origin = [navigation_origin copy];
-    completion(next_decision);
-  }];
+  __block url::Origin last_confirmed_origin;
+  ios::provider::SetNavigationConfirmationCallback(
+      ^(AuthenticationService* authentication_service,
+        NSString* conversation_id, const url::Origin& destination_origin,
+        GeminiNavigationConfirmationCallback completion) {
+        ++confirmation_call_count;
+        last_authentication_service = authentication_service;
+        last_conversation_id = [conversation_id copy];
+        last_confirmed_origin = destination_origin;
+        completion(next_decision);
+      });
 
   web::WebStatePolicyDecider::ResponseInfo response_info(
       /*for_main_frame=*/true);
@@ -2075,13 +2118,15 @@ TEST_F(
                                        approved_future.GetCallback());
   EXPECT_TRUE(approved_future.Get().ShouldAllowNavigation());
   EXPECT_EQ(1, confirmation_call_count);
-  EXPECT_NSEQ(@"https://www.airline.com", last_confirmed_origin);
+  EXPECT_EQ(authentication_service_.get(), last_authentication_service);
   EXPECT_NSEQ(kTestConversationID, last_conversation_id);
+  EXPECT_EQ(url::Origin::Create(GURL("https://www.airline.com")),
+            last_confirmed_origin);
 
   // Case 2: A subsequent navigation to the same approved origin hits
-  // `OriginGatingCache` without invoking the confirmation handler again.
+  // `OriginGatingCache` without querying the provider again.
   next_decision = false;
-  last_confirmed_origin = nil;
+  last_confirmed_origin = url::Origin();
   NSURLResponse* cached_response = [[NSURLResponse
       alloc] initWithURL:[NSURL
                              URLWithString:@"https://www.airline.com/checkout"]
@@ -2094,7 +2139,7 @@ TEST_F(
                                        cached_future.GetCallback());
   EXPECT_TRUE(cached_future.Get().ShouldAllowNavigation());
   EXPECT_EQ(1, confirmation_call_count);
-  EXPECT_EQ(nil, last_confirmed_origin);
+  EXPECT_TRUE(last_confirmed_origin.opaque());
 
   // Case 3: Origin critic rejects a subsequent cross-origin navigation to a
   // different uncached origin.
@@ -2110,28 +2155,32 @@ TEST_F(
                                        rejected_future.GetCallback());
   EXPECT_TRUE(rejected_future.Get().ShouldCancelNavigation());
   EXPECT_EQ(2, confirmation_call_count);
-  EXPECT_NSEQ(@"https://www.hotel.com", last_confirmed_origin);
+  EXPECT_EQ(url::Origin::Create(GURL("https://www.hotel.com")),
+            last_confirmed_origin);
 
   [handler disconnect];
 }
 
-// Tests that a handler registered by `setNavigationConfirmationHandler:` before
-// any task exists applies to the tasks created later, including replacements.
+// Tests that replacement tasks for the same conversation continue querying the
+// Gemini provider with the conversation ID.
 TEST_F(GeminiActuationHandlerTest,
-       SetNavigationConfirmationHandler_AppliesToTasksCreatedLater) {
+       NavigationConfirmation_AppliesToReplacementTasks) {
   base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
   __block int call_count = 0;
+  __block AuthenticationService* last_authentication_service = nullptr;
   __block NSString* last_conversation_id = nil;
-  [handler setNavigationConfirmationHandler:^(
-               NSString* conversation_id, NSString* navigation_origin,
-               GeminiNavigationConfirmationDecisionBlock completion) {
-    ++call_count;
-    last_conversation_id = [conversation_id copy];
-    completion(YES);
-  }];
+  ios::provider::SetNavigationConfirmationCallback(
+      ^(AuthenticationService* authentication_service,
+        NSString* conversation_id, const url::Origin& destination_origin,
+        GeminiNavigationConfirmationCallback completion) {
+        ++call_count;
+        last_authentication_service = authentication_service;
+        last_conversation_id = [conversation_id copy];
+        completion(YES);
+      });
 
   SendChatMessage(handler);
   GeminiCreateTaskRequest* create_request =
@@ -2152,10 +2201,13 @@ TEST_F(GeminiActuationHandlerTest,
                                        first_future.GetCallback());
   EXPECT_TRUE(first_future.Get().ShouldAllowNavigation());
   EXPECT_EQ(1, call_count);
+  EXPECT_EQ(authentication_service_.get(), last_authentication_service);
   EXPECT_NSEQ(kTestConversationID, last_conversation_id);
 
-  // The replacement task for the same conversation keeps the handler.
+  // The replacement task for the same conversation keeps navigation
+  // confirmation wired.
   ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+  last_authentication_service = nullptr;
   last_conversation_id = nil;
   NSURLResponse* replacement_response = [[NSURLResponse alloc]
                 initWithURL:[NSURL URLWithString:@"https://www.hotel.com/b"]
@@ -2168,55 +2220,77 @@ TEST_F(GeminiActuationHandlerTest,
                                        replacement_future.GetCallback());
   EXPECT_TRUE(replacement_future.Get().ShouldAllowNavigation());
   EXPECT_EQ(2, call_count);
+  EXPECT_EQ(authentication_service_.get(), last_authentication_service);
   EXPECT_NSEQ(kTestConversationID, last_conversation_id);
 
   [handler disconnect];
 }
 
-// Tests that passing nil to `setNavigationConfirmationHandler:` clears the
-// registered handler, so that navigations fail closed without invoking it.
+// Tests that uncached cross-origin navigations fail closed when the provider
+// uses its default behavior or when `AuthenticationService` is null.
 TEST_F(GeminiActuationHandlerTest,
-       SetNavigationConfirmationHandler_NilHandlerFailsClosed) {
+       NavigationConfirmation_DefaultAndNullAuthenticationServiceFailClosed) {
   base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
-  GeminiActuationHandler* handler = CreateHandler();
-  SendChatMessage(handler);
-  ASSERT_TRUE(DispatchCreateTaskRequest(
-      handler,
-      [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
-                                      conversationID:kTestConversationID]));
-
-  __block int call_count = 0;
-  [handler setNavigationConfirmationHandler:^(
-               NSString* conversation_id, NSString* navigation_origin,
-               GeminiNavigationConfirmationDecisionBlock completion) {
-    ++call_count;
-    completion(YES);
-  }];
-  [handler setNavigationConfirmationHandler:nil];
-
   web::WebStatePolicyDecider::ResponseInfo response_info(
       /*for_main_frame=*/true);
-  NSURLResponse* cleared_response = [[NSURLResponse alloc]
+  NSURLResponse* response = [[NSURLResponse alloc]
                 initWithURL:[NSURL URLWithString:@"https://www.hotel.com/b"]
                    MIMEType:@"text/html"
       expectedContentLength:0
            textEncodingName:nil];
-  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
-      cleared_future;
-  fake_web_state_->ShouldAllowResponse(cleared_response, response_info,
-                                       cleared_future.GetCallback());
-  EXPECT_TRUE(cleared_future.Get().ShouldCancelNavigation());
-  EXPECT_EQ(0, call_count);
 
-  [handler disconnect];
+  // Default test provider (no callback registered) fails closed.
+  {
+    GeminiActuationHandler* handler = CreateHandler();
+    SendChatMessage(handler);
+    ASSERT_TRUE(DispatchCreateTaskRequest(
+        handler,
+        [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
+                                        conversationID:kTestConversationID]));
+
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
+    fake_web_state_->ShouldAllowResponse(response, response_info,
+                                         future.GetCallback());
+    EXPECT_TRUE(future.Get().ShouldCancelNavigation());
+    [handler disconnect];
+    // Drain the task stop before creating the next task.
+    actor::FlushCurrentSequence();
+  }
+
+  // Null `AuthenticationService` fails closed without querying the provider.
+  {
+    __block int call_count = 0;
+    ios::provider::SetNavigationConfirmationCallback(
+        ^(AuthenticationService* authentication_service,
+          NSString* conversation_id, const url::Origin& destination_origin,
+          GeminiNavigationConfirmationCallback completion) {
+          ++call_count;
+          completion(YES);
+        });
+
+    GeminiActuationHandler* handler =
+        CreateHandler(/*authentication_service=*/nullptr);
+    SendChatMessage(handler);
+    ASSERT_TRUE(DispatchCreateTaskRequest(
+        handler,
+        [[GeminiCreateTaskRequest alloc] initWithTitle:@"Book a flight"
+                                        conversationID:kTestConversationID]));
+
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
+    fake_web_state_->ShouldAllowResponse(response, response_info,
+                                         future.GetCallback());
+    EXPECT_TRUE(future.Get().ShouldCancelNavigation());
+    EXPECT_EQ(0, call_count);
+    [handler disconnect];
+  }
 }
 
-// Tests that `setNavigationConfirmationHandler:` fails closed when the
-// confirmation block drops `completion` without invoking it.
+// Tests that navigation confirmation fails closed when the provider drops its
+// completion block without invoking it.
 TEST_F(GeminiActuationHandlerTest,
-       SetNavigationConfirmationHandler_DroppedCompletionFailsClosed) {
+       NavigationConfirmation_DroppedCompletionFailsClosed) {
   base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
@@ -2228,11 +2302,12 @@ TEST_F(GeminiActuationHandlerTest,
                                       conversationID:kTestConversationID]));
 
   __block int call_count = 0;
-  [handler setNavigationConfirmationHandler:^(
-               NSString* conversation_id, NSString* navigation_origin,
-               GeminiNavigationConfirmationDecisionBlock completion) {
-    ++call_count;
-  }];
+  ios::provider::SetNavigationConfirmationCallback(
+      ^(AuthenticationService* authentication_service,
+        NSString* conversation_id, const url::Origin& destination_origin,
+        GeminiNavigationConfirmationCallback completion) {
+        ++call_count;
+      });
 
   web::WebStatePolicyDecider::ResponseInfo response_info(
       /*for_main_frame=*/true);

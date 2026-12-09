@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_handler.h"
 
 @protocol GeminiCommands;
+class AuthenticationService;
 class PrefService;
 class WebStateList;
 
@@ -31,15 +32,15 @@ class EnterprisePolicyChecker;
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
 
 // Initializes the handler with `actorService`, `policyChecker`, `prefService`,
-// `webStateList`, and `browserId`. Fails closed if `policyChecker` is null or
-// destroyed. Crashes if `prefService` is null.
-- (instancetype)initWithActorService:(actor::ActorService*)actorService
-                       policyChecker:
-                           (actor::EnterprisePolicyChecker*)policyChecker
-                         prefService:(PrefService*)prefService
-                        webStateList:(WebStateList*)webStateList
-                           browserId:(SessionID)browserId
-    NS_DESIGNATED_INITIALIZER;
+// `webStateList`, `authenticationService`, and `browserId`. Fails closed if
+// `policyChecker` is null or destroyed. Crashes if `prefService` is null.
+- (instancetype)
+     initWithActorService:(actor::ActorService*)actorService
+            policyChecker:(actor::EnterprisePolicyChecker*)policyChecker
+              prefService:(PrefService*)prefService
+             webStateList:(WebStateList*)webStateList
+    authenticationService:(AuthenticationService*)authenticationService
+                browserId:(SessionID)browserId NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 // Stops the tasks created by this handler. Their pending requests are answered
