@@ -4,14 +4,22 @@
 
 #include "chrome/browser/ui/views/renderer_context_menu/render_view_context_menu_views.h"
 
+#include <optional>
 #include <utility>
+#include <vector>
 
+#include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "base/task/current_thread.h"
+#include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,12 +28,17 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "components/lens/buildflags.h"
+#include "components/permissions/permission_prompt_observer.h"
+#include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/renderer_context_menu/views/toolkit_delegate_views.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/window.h"
@@ -34,27 +47,50 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/controls/menu/menu_host.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 using content::WebContents;
 
 class RenderViewContextMenuViews::SubmenuViewObserver
     : public views::ViewObserver,
-      public views::WidgetObserver {
+      public views::WidgetObserver,
+      public permissions::PermissionRequestManager::Observer,
+      public permissions::PermissionPromptObserver::Observer,
+      public content::WebContentsObserver {
  public:
+  // `parent` must be non-null and outlive this observer.
   SubmenuViewObserver(RenderViewContextMenuViews* parent,
-                      views::SubmenuView* submenu_view)
-      : parent_(parent), submenu_view_(submenu_view) {
-    submenu_view_observation_.Observe(submenu_view);
-    auto* widget = submenu_view_->host();
-    if (widget) {
-      submenu_widget_observation_.Observe(widget);
+                      views::SubmenuView* submenu_view,
+                      WebContents* web_contents)
+      : parent_(CHECK_DEREF(parent)), root_submenu_view_(submenu_view) {
+    ObserveSubmenuTree(submenu_view, /*check_intersection=*/false);
+    if (auto* widget = root_submenu_view_->host()) {
+      root_widget_ = widget;
+    }
+    if (web_contents) {
+      WebContents* outermost = web_contents->GetOutermostWebContents();
+      Observe(outermost);
+      if (auto* permission_request_manager =
+              permissions::PermissionRequestManager::FromWebContents(
+                  outermost)) {
+        permission_request_manager_observation_.Observe(
+            permission_request_manager);
+      }
+      permissions::PermissionPromptObserver::CreateForWebContents(outermost);
+      if (auto* prompt_observer =
+              permissions::PermissionPromptObserver::FromWebContents(
+                  outermost)) {
+        permission_prompt_observation_.Observe(prompt_observer);
+      }
     }
   }
 
@@ -64,28 +100,58 @@ class RenderViewContextMenuViews::SubmenuViewObserver
   ~SubmenuViewObserver() override = default;
 
   // ViewObserver:
+  void OnChildViewAdded(views::View* observed_view,
+                        views::View* child) override {
+    if (auto* item = views::AsViewClass<views::MenuItemView>(child);
+        item && item->HasSubmenu()) {
+      ObserveSubmenuTree(item->GetSubmenu(), /*check_intersection=*/true);
+    }
+  }
+
   void OnViewIsDeleting(views::View* observed_view) override {
-    // The submenu view is being deleted, make sure the parent no longer
-    // observes it.
-    CHECK_EQ(submenu_view_, observed_view, base::NotFatalUntil::M162);
-    parent_->OnSubmenuClosed();
+    submenu_view_observations_.RemoveObservation(observed_view);
+    std::erase(submenu_views_, observed_view);
+    if (observed_view == root_submenu_view_) {
+      // The root submenu view is being deleted, make sure the parent no longer
+      // observes it.
+      root_submenu_view_ = nullptr;
+      parent_->OnSubmenuClosed();
+      return;
+    }
   }
 
   void OnViewBoundsChanged(views::View* observed_view) override {
-    CHECK_EQ(submenu_view_, observed_view, base::NotFatalUntil::M162);
+    auto* submenu = views::AsViewClass<views::SubmenuView>(observed_view);
+    CHECK(submenu);
     // Check to make sure the host exists. The SubmenuView can drop the
     // reference to the host.
-    if (submenu_view_->host()) {
-      parent_->OnSubmenuViewBoundsChanged(
-          submenu_view_->host()->GetWindowBoundsInScreen());
+    if (auto* host = submenu->host()) {
+      const gfx::Rect bounds = host->GetWindowBoundsInScreen();
+      if (submenu == root_submenu_view_) {
+        parent_->OnSubmenuViewBoundsChanged(bounds);
+      } else if (submenu->IsShowing() &&
+                 parent_->IntersectsPermissionPrompt(bounds)) {
+        parent_->PostCancel();
+      }
     }
   }
 
   void OnViewAddedToWidget(views::View* observed_view) override {
-    CHECK_EQ(submenu_view_, observed_view, base::NotFatalUntil::M162);
-    auto* widget = submenu_view_->host();
-    if (widget) {
-      submenu_widget_observation_.Observe(widget);
+    auto* submenu = views::AsViewClass<views::SubmenuView>(observed_view);
+    CHECK(submenu);
+    auto* widget = submenu->host();
+    if (!widget) {
+      return;
+    }
+    if (submenu == root_submenu_view_) {
+      root_widget_ = widget;
+    }
+    if (!submenu_widget_observations_.IsObservingSource(widget)) {
+      submenu_widget_observations_.AddObservation(widget);
+    }
+    if (parent_->IntersectsPermissionPrompt(
+            widget->GetWindowBoundsInScreen())) {
+      parent_->PostCancel();
     }
   }
 
@@ -94,25 +160,127 @@ class RenderViewContextMenuViews::SubmenuViewObserver
                              const gfx::Rect& new_bounds_in_screen) override {
     // The SubmenuView can drop its reference to the host widget before the
     // asynchronous widget destruction starts.
-    if (submenu_view_->host() == widget) {
+    if (root_submenu_view_ && root_submenu_view_->host() == widget) {
       parent_->OnSubmenuViewBoundsChanged(new_bounds_in_screen);
+      return;
+    }
+    for (views::SubmenuView* submenu : submenu_views_) {
+      if (submenu->host() == widget) {
+        if (submenu->IsShowing() &&
+            parent_->IntersectsPermissionPrompt(new_bounds_in_screen)) {
+          parent_->PostCancel();
+        }
+        return;
+      }
+    }
+  }
+
+  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override {
+    if (!visible) {
+      return;
+    }
+    for (views::SubmenuView* submenu : submenu_views_) {
+      if (submenu->host() == widget) {
+        if (parent_->IntersectsPermissionPrompt(
+                widget->GetWindowBoundsInScreen())) {
+          parent_->PostCancel();
+        }
+        return;
+      }
     }
   }
 
   void OnWidgetDestroying(views::Widget* widget) override {
-    // The widget is being closed, make sure the parent bubble no longer
-    // observes it. Note that the SubmenuView may already have dropped the
-    // reference to the host widget before this is called.
-    parent_->OnSubmenuClosed();
+    submenu_widget_observations_.RemoveObservation(widget);
+    if (widget == root_widget_) {
+      // The root widget is being closed, make sure the parent no longer
+      // observes it. Note that the SubmenuView may already have dropped the
+      // reference to the host widget before this is called.
+      root_widget_ = nullptr;
+      parent_->OnSubmenuClosed();
+      return;
+    }
+  }
+
+  // permissions::PermissionRequestManager::Observer:
+  void OnTabActiveChanged(bool is_active) override {
+    if (!is_active) {
+      // NOTE: Cancel() may synchronously destroy `this`.
+      parent_->Cancel();
+    }
+  }
+
+  void OnPromptAdded() override { CheckOpenMenusAgainstPermissionPrompt(); }
+
+  void OnPermissionRequestManagerDestructed() override {
+    permission_request_manager_observation_.Reset();
+  }
+
+  // permissions::PermissionPromptObserver::Observer:
+  void OnPermissionPromptChanged(bool is_showing,
+                                 const gfx::Size& prompt_size) override {
+    if (is_showing) {
+      CheckOpenMenusAgainstPermissionPrompt();
+    }
+  }
+
+  // content::WebContentsObserver:
+  void WebContentsDestroyed() override {
+    permission_prompt_observation_.Reset();
+    permission_request_manager_observation_.Reset();
   }
 
  private:
-  const raw_ptr<RenderViewContextMenuViews> parent_;
-  const raw_ptr<views::SubmenuView> submenu_view_;
-  base::ScopedObservation<views::View, views::ViewObserver>
-      submenu_view_observation_{this};
-  base::ScopedObservation<views::Widget, views::WidgetObserver>
-      submenu_widget_observation_{this};
+  void CheckOpenMenusAgainstPermissionPrompt() {
+    for (views::SubmenuView* submenu : submenu_views_) {
+      if (submenu->IsShowing() &&
+          parent_->IntersectsPermissionPrompt(
+              submenu->host()->GetWindowBoundsInScreen())) {
+        // NOTE: Cancel() may synchronously destroy `this`.
+        parent_->Cancel();
+        return;
+      }
+    }
+  }
+
+  void ObserveSubmenuTree(views::SubmenuView* submenu,
+                          bool check_intersection) {
+    if (!submenu || submenu_view_observations_.IsObservingSource(submenu)) {
+      return;
+    }
+    submenu_views_.push_back(submenu);
+    submenu_view_observations_.AddObservation(submenu);
+    if (auto* widget = submenu->host()) {
+      if (!submenu_widget_observations_.IsObservingSource(widget)) {
+        submenu_widget_observations_.AddObservation(widget);
+      }
+      if (check_intersection && submenu->IsShowing() &&
+          parent_->IntersectsPermissionPrompt(
+              widget->GetWindowBoundsInScreen())) {
+        parent_->PostCancel();
+      }
+    }
+    for (views::MenuItemView* item : submenu->GetMenuItems()) {
+      if (item->HasSubmenu()) {
+        ObserveSubmenuTree(item->GetSubmenu(), check_intersection);
+      }
+    }
+  }
+
+  const raw_ref<RenderViewContextMenuViews> parent_;
+  raw_ptr<views::SubmenuView> root_submenu_view_;
+  raw_ptr<views::Widget> root_widget_ = nullptr;
+  std::vector<raw_ptr<views::SubmenuView>> submenu_views_;
+  base::ScopedMultiSourceObservation<views::View, views::ViewObserver>
+      submenu_view_observations_{this};
+  base::ScopedMultiSourceObservation<views::Widget, views::WidgetObserver>
+      submenu_widget_observations_{this};
+  base::ScopedObservation<permissions::PermissionRequestManager,
+                          permissions::PermissionRequestManager::Observer>
+      permission_request_manager_observation_{this};
+  base::ScopedObservation<permissions::PermissionPromptObserver,
+                          permissions::PermissionPromptObserver::Observer>
+      permission_prompt_observation_{this};
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -127,7 +295,9 @@ RenderViewContextMenuViews::RenderViewContextMenuViews(
                             params,
                             is_paste_enabled,
                             is_paste_and_match_style_enabled),
-      bidi_submenu_model_(this) {
+      bidi_submenu_model_(this),
+      web_contents_(source_web_contents_ ? source_web_contents_->GetWeakPtr()
+                                         : nullptr) {
   set_toolkit_delegate(std::make_unique<ToolkitDelegateViews>());
 }
 
@@ -428,6 +598,12 @@ void RenderViewContextMenuViews::Show() {
   if (screen_position_client) {
     screen_position_client->ConvertPointToScreen(target_window, &screen_point);
   }
+  if (IntersectsPermissionPrompt(gfx::Rect(screen_point, gfx::Size(1, 1)))) {
+    if (web_contents_) {
+      web_contents_->NotifyContextMenuClosed(params_.link_followed);
+    }
+    return;
+  }
   // Enable recursive tasks on the message loop so we can get updates while
   // the context menu is being displayed.
   base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
@@ -437,15 +613,25 @@ void RenderViewContextMenuViews::Show() {
                            ->menu_view()
                            ->GetSubmenu();
   if (submenu_view) {
-    for (auto& observer : observers_) {
-      if (submenu_view->host()) {
-        observer.OnContextMenuShown(
-            params_, submenu_view->host()->GetWindowBoundsInScreen());
+    if (submenu_view->host()) {
+      const gfx::Rect menu_bounds =
+          submenu_view->host()->GetWindowBoundsInScreen();
+      if (IntersectsPermissionPrompt(menu_bounds)) {
+        Cancel();
+        return;
+      }
+      for (auto& observer : observers_) {
+        observer.OnContextMenuShown(params_, menu_bounds);
       }
     }
 
+    WebContents* web_contents =
+        WebContents::FromRenderFrameHost(GetRenderFrameHost());
+    if (!web_contents) {
+      web_contents = web_contents_.get();
+    }
     submenu_view_observer_ =
-        std::make_unique<SubmenuViewObserver>(this, submenu_view);
+        std::make_unique<SubmenuViewObserver>(this, submenu_view, web_contents);
   }
 }
 
@@ -463,8 +649,42 @@ aura::Window* RenderViewContextMenuViews::GetActiveNativeView() {
   return web_contents->GetNativeView();
 }
 
+bool RenderViewContextMenuViews::IntersectsPermissionPrompt(
+    const gfx::Rect& bounds_in_screen) const {
+  WebContents* web_contents =
+      WebContents::FromRenderFrameHost(GetRenderFrameHost());
+  if (!web_contents) {
+    web_contents = web_contents_.get();
+  }
+  if (!web_contents) {
+    // Fail closed if the WebContents can no longer be resolved.
+    return true;
+  }
+  WebContents* outermost_web_contents = web_contents->GetOutermostWebContents();
+  content::PermissionControllerDelegate* delegate =
+      outermost_web_contents->GetBrowserContext()
+          ->GetPermissionControllerDelegate();
+  if (!delegate) {
+    return false;
+  }
+  std::optional<gfx::Rect> exclusion_area_bounds =
+      delegate->GetExclusionAreaBoundsInScreen(outermost_web_contents);
+  return exclusion_area_bounds &&
+         exclusion_area_bounds->Intersects(bounds_in_screen);
+}
+
+void RenderViewContextMenuViews::PostCancel() {
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&RenderViewContextMenuViews::Cancel,
+                                weak_ptr_factory_.GetWeakPtr()));
+}
+
 void RenderViewContextMenuViews::OnSubmenuViewBoundsChanged(
     const gfx::Rect& new_bounds_in_screen) {
+  if (IntersectsPermissionPrompt(new_bounds_in_screen)) {
+    PostCancel();
+    return;
+  }
   for (auto& observer : observers_) {
     observer.OnContextMenuViewBoundsChanged(new_bounds_in_screen);
   }
