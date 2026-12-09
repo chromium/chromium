@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -40,7 +42,8 @@ import org.chromium.content_public.browser.WebContents;
 /** Unit tests for {@link EngagementSignalsHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class EngagementSignalsHandlerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private CustomTabsSessionToken mSession;
     @Mock private EngagementSignalsCallback mCallback;
@@ -59,11 +62,13 @@ public class EngagementSignalsHandlerUnitTest {
     public void setUp() {
         PrivacyPreferencesManagerImpl.setInstanceForTesting(mPrivacyPreferencesManager);
         TabInteractionRecorder.setInstanceForTesting(mTabInteractionRecorder);
-        when(mPrivacyPreferencesManager.getUsageAndCrashReportingPermittedObservableSupplier())
+        lenient()
+                .when(
+                        mPrivacyPreferencesManager
+                                .getUsageAndCrashReportingPermittedObservableSupplier())
                 .thenReturn(mCrashUploadPermittedSupplier);
         when(mPrivacyPreferencesManager.isUsageAndCrashReportingPermitted())
                 .thenAnswer(inv -> mCrashUploadPermittedSupplier.get());
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         mCrashUploadPermittedSupplier.set(true);
         mEngagementSignalsHandler = new EngagementSignalsHandler(mSession);
     }
@@ -176,6 +181,7 @@ public class EngagementSignalsHandlerUnitTest {
 
     @Test
     public void testNotifyOpenInBrowser_tabHadUserInteraction() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTabInteractionRecorder.didGetUserInteraction()).thenReturn(false);
         mEngagementSignalsHandler.setEngagementSignalsCallback(mCallback);
         mEngagementSignalsHandler.setTabObserverRegistrar(mTabObserverRegistrar);
@@ -191,6 +197,7 @@ public class EngagementSignalsHandlerUnitTest {
 
     @Test
     public void testNotifyOpenInBrowser_tabDidNotHaveUserInteraction() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTabInteractionRecorder.didGetUserInteraction()).thenReturn(false);
         mEngagementSignalsHandler.setEngagementSignalsCallback(mCallback);
         mEngagementSignalsHandler.setTabObserverRegistrar(mTabObserverRegistrar);
