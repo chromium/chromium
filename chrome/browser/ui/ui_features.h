@@ -237,10 +237,6 @@ BASE_DECLARE_FEATURE(kWebuiBrowserVirtualFocusNavigation);
 
 BASE_DECLARE_FEATURE(kTabCopyLinks);
 
-#if !BUILDFLAG(IS_ANDROID)
-BASE_DECLARE_FEATURE(kNewTabButtonContextMenu);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 BASE_DECLARE_FEATURE(kTabHoverCardImages);
 
 // These parameters control how long the hover card system waits before

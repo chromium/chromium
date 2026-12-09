@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/views/tabs/shared/new_tab_button.h"
 
-#include "base/feature_list.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "build/build_config.h"
@@ -13,7 +12,6 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
@@ -86,27 +84,24 @@ void NewTabButton::ShowContextMenuForViewImpl(
     views::View* source,
     const gfx::Point& point,
     ui::mojom::MenuSourceType source_type) {
-  if (base::FeatureList::IsEnabled(features::kNewTabButtonContextMenu)) {
-    if (on_context_menu_will_show_callback_) {
-      on_context_menu_will_show_callback_.Run();
-    }
-
-    context_menu_model_ = std::make_unique<NewTabButtonMenuModel>(browser_);
-
-    int32_t menu_runner_flags =
-        views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU;
-
-    auto on_menu_closed = base::BindRepeating(
-        &NewTabButton::OnContextMenuClosed, base::Unretained(this));
-
-    context_menu_runner_ = std::make_unique<views::MenuRunner>(
-        context_menu_model_.get(), menu_runner_flags,
-        std::move(on_menu_closed));
-
-    context_menu_runner_->RunMenuAt(
-        source->GetWidget(), nullptr, gfx::Rect(point, gfx::Size()),
-        views::MenuAnchorPosition::kTopLeft, source_type);
+  if (on_context_menu_will_show_callback_) {
+    on_context_menu_will_show_callback_.Run();
   }
+
+  context_menu_model_ = std::make_unique<NewTabButtonMenuModel>(browser_);
+
+  int32_t menu_runner_flags =
+      views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU;
+
+  auto on_menu_closed = base::BindRepeating(&NewTabButton::OnContextMenuClosed,
+                                            base::Unretained(this));
+
+  context_menu_runner_ = std::make_unique<views::MenuRunner>(
+      context_menu_model_.get(), menu_runner_flags, std::move(on_menu_closed));
+
+  context_menu_runner_->RunMenuAt(
+      source->GetWidget(), nullptr, gfx::Rect(point, gfx::Size()),
+      views::MenuAnchorPosition::kTopLeft, source_type);
 }
 
 void NewTabButton::OnContextMenuClosed() {

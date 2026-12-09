@@ -2006,10 +2006,6 @@ bool GroupAllUngroupedTabs(BrowserWindowInterface* browser) {
 }
 
 void AddNewTabToRecentGroup(BrowserWindowInterface* browser) {
-  if (!base::FeatureList::IsEnabled(features::kNewTabButtonContextMenu)) {
-    return;
-  }
-
   TabStripModel* tab_strip_model = browser->GetTabStripModel();
 
   if (!tab_strip_model->SupportsTabGroups()) {
