@@ -6558,6 +6558,27 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily"
+    enum="AddressFamily" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>src/net/OWNERS</owner>
+  <summary>
+    The address family of the peer address of a QUIC session that became usable
+    by requests before its handshake was confirmed. Recorded once per
+    QuicChromiumClientSession, when QuicSessionPool activates the session while
+    1-RTT keys are not available yet. This happens for 0-RTT handshakes when the
+    creator of the session does not require confirmation. Not recorded for
+    sessions that are activated after 1-RTT keys are available, or that are
+    never activated: failed or cancelled connection attempts, and attempts that
+    are discarded after the 0-RTT handshake because another usable session
+    exists.
+
+    This is the denominator for
+    Net.QuicSession.ClosedBeforeConfirmation.Activated.IPv4 and .IPv6, which
+    count how many of these sessions are closed before confirmation.
+  </summary>
+</histogram>
+
 <histogram name="Net.QuicSession.ActiveStreamsOnGoAwayAfterPathDegrading"
     units="Streams" expires_after="2025-07-01">
   <owner>renjietang@chromium.org</owner>
@@ -6730,6 +6751,57 @@ chromium-metrics-reviews@google.com.
   <summary>
     The network error code which resulted in all sessions being closed.
   </summary>
+</histogram>
+
+<histogram
+    name="Net.QuicSession.ClosedBeforeConfirmation.Activated.TimeSinceActivation.{AddressFamily}"
+    units="ms" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>src/net/OWNERS</owner>
+  <summary>
+    The time from when a QUIC session became usable by requests before its
+    handshake was confirmed (the sample in
+    Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily) to when the
+    session was closed with the handshake still unconfirmed. For sessions whose
+    peer address was {AddressFamily} when they became usable. Recorded together
+    with Net.QuicSession.ClosedBeforeConfirmation.Activated.{AddressFamily}, for
+    the same sessions. Sessions whose peer address family was unspecified are
+    not recorded.
+  </summary>
+  <token key="AddressFamily">
+    <variant name="IPv4" summary="IPv4"/>
+    <variant name="IPv6" summary="IPv6"/>
+  </token>
+</histogram>
+
+<histogram
+    name="Net.QuicSession.ClosedBeforeConfirmation.Activated.{AddressFamily}"
+    enum="QuicErrorCodes" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>src/net/OWNERS</owner>
+  <summary>
+    The QUIC error code of a connection close that happened before the handshake
+    was confirmed, for QUIC sessions that had already become usable by requests
+    (the sessions counted in
+    Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily) and whose peer
+    address was {AddressFamily} at that time. Recorded in
+    QuicChromiumClientSession::OnConnectionClosed(), at most once per session.
+
+    Not recorded for sessions that never became usable by requests before
+    confirmation (e.g. connection attempts that were cancelled, that required
+    confirmation, or that were discarded because another usable session
+    existed), for sessions closed after confirmation, for sessions whose peer
+    address family was unspecified, or for sessions whose attempt was cancelled
+    for proactive IP pooling. The samples are a subset of
+    Net.QuicSession.ConnectionClose.HandshakeNotConfirmed.Reason. The existing
+    HandshakeNotConfirmed close histograms mix sessions that requests were
+    already using with connection attempts that were never handed out. This
+    histogram separates the former, by address family.
+  </summary>
+  <token key="AddressFamily">
+    <variant name="IPv4" summary="IPv4"/>
+    <variant name="IPv6" summary="IPv6"/>
+  </token>
 </histogram>
 
 <histogram name="Net.QuicSession.ClosedByPublicReset{HandshakeType}"

@@ -39,6 +39,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "net/base/address_family.h"
 #include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/http_user_agent_settings.h"
@@ -1295,6 +1296,51 @@ TEST_P(QuicSessionPoolTest, AsyncZeroRtt) {
   socket_data.ExpectAllWriteDataConsumed();
 }
 
+// A session that the pool activates with 0-RTT keys and that is closed before
+// the handshake is confirmed records the activation and the close.
+TEST_P(QuicSessionPoolTest, ZeroRttSessionClosedBeforeConfirmation) {
+  base::HistogramTester histogram_tester;
+  Initialize();
+  pool_->set_has_quic_ever_worked_on_current_network(true);
+  ProofVerifyDetailsChromium verify_details = DefaultProofVerifyDetails();
+  crypto_client_stream_factory_.AddProofVerifyDetails(&verify_details);
+
+  MockQuicData socket_data(version_);
+  socket_data.AddReadPauseForever();
+  client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket());
+  socket_data.AddSocketDataToFactory(socket_factory_.get());
+
+  crypto_client_stream_factory_.set_handshake_mode(
+      MockCryptoClientStream::ZERO_RTT);
+  host_resolver_->set_synchronous_mode(true);
+  host_resolver_->rules()->AddIPLiteralRule(kDefaultServerHostName,
+                                            "192.168.0.1", "");
+
+  RequestBuilder builder(this);
+  EXPECT_EQ(ERR_IO_PENDING, builder.CallRequest());
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily",
+      ADDRESS_FAMILY_IPV4, 1);
+
+  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
+  ASSERT_FALSE(session->OneRttKeysAvailable());
+  session->connection()->CloseConnection(
+      quic::QUIC_INTERNAL_ERROR, "Close before confirmation",
+      quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.ClosedBeforeConfirmation.Activated.IPv4",
+      quic::QUIC_INTERNAL_ERROR, 1);
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ClosedBeforeConfirmation.Activated.TimeSinceActivation."
+      "IPv4",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 1);
+}
+
 TEST_P(QuicSessionPoolTest, DefaultInitialRtt) {
   Initialize();
   ProofVerifyDetailsChromium verify_details = DefaultProofVerifyDetails();
@@ -1375,6 +1421,7 @@ TEST_P(QuicSessionPoolTest, RequireConfirmation) {
 }
 
 TEST_P(QuicSessionPoolTest, RequireConfirmationAsyncQuicSession) {
+  base::HistogramTester histogram_tester;
   crypto_client_stream_factory_.set_handshake_mode(
       MockCryptoClientStream::ZERO_RTT);
   host_resolver_->set_synchronous_mode(true);
@@ -1407,6 +1454,10 @@ TEST_P(QuicSessionPoolTest, RequireConfirmationAsyncQuicSession) {
 
   QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
   EXPECT_TRUE(session->require_confirmation());
+  // The session had 0-RTT keys, but it was activated only after the handshake
+  // was confirmed.
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 0);
 }
 
 TEST_P(QuicSessionPoolTest, RequireConfirmationStaleAttempt) {
@@ -22868,6 +22919,14 @@ TEST_P(QuicSessionPoolTest,
   // flushes `NotifyFactoryOfSessionClosedLater()`.
   histogram_tester.ExpectTotalCount(
       "Net.QuicHandshakeNotConfirmedNumPacketsReceived", 2);
+  // The discarded session completed CryptoConnect() with 0-RTT keys but was
+  // never activated, so the activation histograms do not count it. The first
+  // session was activated after its handshake was confirmed.
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 0);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Net.QuicSession.ClosedBeforeConfirmation."),
+              testing::IsEmpty());
 
   socket_data1.ExpectAllReadDataConsumed();
   socket_data1.ExpectAllWriteDataConsumed();

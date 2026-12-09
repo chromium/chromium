@@ -25,6 +25,7 @@
 #include "base/test/test_future.h"
 #include "base/time/default_tick_clock.h"
 #include "build/build_config.h"
+#include "net/base/address_family.h"
 #include "net/base/connection_endpoint_metadata.h"
 #include "net/base/connection_migration_information.h"
 #include "net/base/ech_mode.h"
@@ -346,16 +347,16 @@ class QuicChromiumClientSessionTest
             NetLog::Get(), NetLogSource());
     socket->AllowEmulatedConnect(true);
     if (default_network_ != handles::kInvalidNetworkHandle) {
-      socket->ConnectUsingNetwork(default_network_, kIpEndPoint);
+      socket->ConnectUsingNetwork(default_network_, peer_ip_endpoint_);
     } else {
-      socket->Connect(kIpEndPoint);
+      socket->Connect(peer_ip_endpoint_);
     }
     QuicChromiumPacketWriter* writer = new net::QuicChromiumPacketWriter(
         socket.get(), base::SingleThreadTaskRunner::GetCurrentDefault().get());
     auto* connection = new TestingQuicConnection(
         quic::QuicUtils::CreateRandomConnectionId(&random_),
-        quic::QuicSocketAddress(), ToQuicSocketAddress(kIpEndPoint), &helper_,
-        &alarm_factory_, writer, true, quic::Perspective::IS_CLIENT,
+        quic::QuicSocketAddress(), ToQuicSocketAddress(peer_ip_endpoint_),
+        &helper_, &alarm_factory_, writer, true, quic::Perspective::IS_CLIENT,
         quic::test::SupportedVersions(version_), connection_id_generator_);
     ping_alarm_ = quic::test::QuicTestAlarmProxy(
         quic::test::QuicConnectionPeer::GetPingAlarm(connection));
@@ -493,6 +494,68 @@ class QuicChromiumClientSessionTest
         ->max_outgoing_bidirectional_streams();
   }
 
+  // Activates a session that has 0-RTT keys only, as `QuicSessionPool` does,
+  // closes it before the handshake is confirmed, and checks the activation and
+  // close histograms. `peer_endpoint` is the peer address of the session.
+  void VerifyClosedBeforeConfirmationAfterActivation(
+      const IPEndPoint& peer_endpoint,
+      AddressFamily expected_family,
+      std::string_view expected_family_suffix) {
+    constexpr base::TimeDelta kTimeSinceActivation = base::Milliseconds(30);
+    base::HistogramTester histogram_tester;
+    test_tick_clock_.Advance(base::Milliseconds(5));
+    tick_clock_ = &test_tick_clock_;
+    peer_ip_endpoint_ = peer_endpoint;
+    crypto_client_stream_factory_.set_handshake_mode(
+        MockCryptoClientStream::ZERO_RTT);
+    client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+
+    MockQuicData quic_data(version_);
+    quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+    quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+    quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+    quic_data.AddSocketDataToFactory(&socket_factory_);
+
+    Initialize();
+    CompleteCryptoHandshake();
+    ASSERT_FALSE(session_->OneRttKeysAvailable());
+    // `CryptoConnect()` completing with 0-RTT keys is not an activation.
+    histogram_tester.ExpectTotalCount(
+        "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 0);
+
+    session_->OnActivated();
+    histogram_tester.ExpectUniqueSample(
+        "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily",
+        expected_family, 1);
+
+    test_tick_clock_.Advance(kTimeSinceActivation);
+    EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+    session_->connection()->CloseConnection(
+        quic::QUIC_INTERNAL_ERROR, "Close before confirmation",
+        quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+    const std::string error_histogram =
+        base::StrCat({"Net.QuicSession.ClosedBeforeConfirmation.Activated.",
+                      expected_family_suffix});
+    const std::string time_histogram =
+        base::StrCat({"Net.QuicSession.ClosedBeforeConfirmation.Activated."
+                      "TimeSinceActivation.",
+                      expected_family_suffix});
+    histogram_tester.ExpectTotalCount(
+        "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 1);
+    EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                    "Net.QuicSession.ClosedBeforeConfirmation."),
+                testing::ElementsAre(testing::Pair(error_histogram, 1),
+                                     testing::Pair(time_histogram, 1)));
+    histogram_tester.ExpectUniqueSample(error_histogram,
+                                        quic::QUIC_INTERNAL_ERROR, 1);
+    histogram_tester.ExpectUniqueTimeSample(time_histogram,
+                                            kTimeSinceActivation, 1);
+    // The close is also counted by the existing unconfirmed-handshake metrics.
+    histogram_tester.ExpectTotalCount(
+        "Net.QuicSession.ConnectionClose.HandshakeNotConfirmed.Reason", 1);
+  }
+
   const quic::ParsedQuicVersion version_;
   quic::test::QuicFlagSaver flags_;  // Save/restore all QUIC flag values.
   quic::QuicConfig config_;
@@ -521,6 +584,8 @@ class QuicChromiumClientSessionTest
   QuicTestPacketMaker client_maker_;
   QuicTestPacketMaker server_maker_;
   ProofVerifyDetailsChromium verify_details_;
+  // The peer address of the session created by Initialize().
+  IPEndPoint peer_ip_endpoint_ = kIpEndPoint;
   bool migrate_session_early_v2_ = false;
   bool allow_port_migration_ = false;
   bool allow_server_preferred_address_ = true;
@@ -1990,6 +2055,162 @@ TEST_P(QuicChromiumClientSessionTest,
   histogram_tester.ExpectUniqueSample(
       "Net.QuicSession.AbortedPendingStreamRequests", /*sample=*/1,
       /*expected_bucket_count=*/1);
+}
+
+// A session that QuicSessionPool activates before the handshake is confirmed,
+// and that is then closed while still unconfirmed, records the activation and
+// the close.
+TEST_P(QuicChromiumClientSessionTest, ClosedBeforeConfirmationAfterActivation) {
+  VerifyClosedBeforeConfirmationAfterActivation(kIpEndPoint,
+                                                ADDRESS_FAMILY_IPV4, "IPv4");
+}
+
+// Same as above, but the peer address is IPv6.
+TEST_P(QuicChromiumClientSessionTest,
+       ClosedBeforeConfirmationAfterActivationIPv6) {
+  VerifyClosedBeforeConfirmationAfterActivation(
+      IPEndPoint(IPAddress::IPv6Localhost(), kServerPort), ADDRESS_FAMILY_IPV6,
+      "IPv6");
+}
+
+// Same as above, but when the peer address family is unspecified, the
+// activation histogram records ADDRESS_FAMILY_UNSPECIFIED and the
+// family-specific close histograms are not recorded.
+TEST_P(QuicChromiumClientSessionTest,
+       ClosedBeforeConfirmationAfterActivationUnspecifiedAddressFamily) {
+  base::HistogramTester histogram_tester;
+  crypto_client_stream_factory_.set_handshake_mode(
+      MockCryptoClientStream::ZERO_RTT);
+  client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  ASSERT_FALSE(session_->OneRttKeysAvailable());
+
+  quic::test::QuicConnectionPeer::SetDirectPeerAddress(
+      session_->connection(), quic::QuicSocketAddress());
+  session_->OnActivated();
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily",
+      ADDRESS_FAMILY_UNSPECIFIED, 1);
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->connection()->CloseConnection(
+      quic::QUIC_INTERNAL_ERROR, "Close before confirmation",
+      quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily",
+      ADDRESS_FAMILY_UNSPECIFIED, 1);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Net.QuicSession.ClosedBeforeConfirmation."),
+              testing::IsEmpty());
+}
+
+// A session that was activated before confirmation but is closed after the
+// handshake was confirmed records the activation only.
+TEST_P(QuicChromiumClientSessionTest,
+       ClosedAfterConfirmationRecordsActivationOnly) {
+  base::HistogramTester histogram_tester;
+  crypto_client_stream_factory_.set_handshake_mode(
+      MockCryptoClientStream::ZERO_RTT);
+  client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  ASSERT_FALSE(session_->OneRttKeysAvailable());
+  session_->OnActivated();
+
+  crypto_client_stream_factory_.last_stream()
+      ->NotifySessionOneRttKeyAvailable();
+  ASSERT_TRUE(session_->OneRttKeysAvailable());
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->connection()->CloseConnection(
+      quic::QUIC_INTERNAL_ERROR, "Close after confirmation",
+      quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily",
+      ADDRESS_FAMILY_IPV4, 1);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Net.QuicSession.ClosedBeforeConfirmation."),
+              testing::IsEmpty());
+}
+
+// A session that is activated after the handshake was confirmed records
+// neither the activation nor the close.
+TEST_P(QuicChromiumClientSessionTest, ActivatedAfterConfirmationNotRecorded) {
+  base::HistogramTester histogram_tester;
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  ASSERT_TRUE(session_->OneRttKeysAvailable());
+  session_->OnActivated();
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->connection()->CloseConnection(
+      quic::QUIC_INTERNAL_ERROR, "Close after confirmation",
+      quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 0);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Net.QuicSession.ClosedBeforeConfirmation."),
+              testing::IsEmpty());
+}
+
+// A session whose CryptoConnect() completed with 0-RTT keys but that was never
+// activated, as when its attempt is discarded in favor of an existing session,
+// records neither the activation nor the close. Only the existing
+// unconfirmed-handshake metrics record the close.
+TEST_P(QuicChromiumClientSessionTest,
+       ClosedBeforeConfirmationWithoutActivation) {
+  base::HistogramTester histogram_tester;
+  crypto_client_stream_factory_.set_handshake_mode(
+      MockCryptoClientStream::ZERO_RTT);
+  client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  ASSERT_FALSE(session_->OneRttKeysAvailable());
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->connection()->CloseConnection(
+      quic::QUIC_INTERNAL_ERROR, "Close before confirmation",
+      quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", 0);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Net.QuicSession.ClosedBeforeConfirmation."),
+              testing::IsEmpty());
+  histogram_tester.ExpectTotalCount(
+      "Net.QuicSession.ConnectionClose.HandshakeNotConfirmed.Reason", 1);
 }
 
 TEST_P(QuicChromiumClientSessionTest, CanPool) {

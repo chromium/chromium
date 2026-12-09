@@ -2779,6 +2779,7 @@ void QuicSessionPool::ActivateSession(const QuicSessionAliasKey& key,
   ip_aliases_[peer_address].insert(session);
   DCHECK(!session_peer_ip_.contains(session));
   session_peer_ip_[session] = peer_address;
+  session->OnActivated();
 
   if (!active_jobs_.empty() &&
       base::FeatureList::IsEnabled(

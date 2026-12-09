@@ -26,6 +26,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/sparse_histogram.h"
 #include "base/no_destructor.h"
+#include "base/not_fatal_until.h"
 #include "base/numerics/checked_math.h"
 #include "base/observer_list.h"
 #include "base/rand_util.h"
@@ -40,10 +41,12 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/values.h"
+#include "net/base/address_family.h"
 #include "net/base/connection_endpoint_metadata.h"
 #include "net/base/ech_mode.h"
 #include "net/base/features.h"
 #include "net/base/io_buffer.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_activity_monitor.h"
 #include "net/base/network_anonymization_key.h"
@@ -1659,6 +1662,24 @@ bool QuicChromiumClientSession::ShouldSkipUnconfirmedHandshakeMetrics() const {
   return closed_by_proactive_ip_pooling_;
 }
 
+void QuicChromiumClientSession::OnActivated() {
+  if (OneRttKeysAvailable()) {
+    return;
+  }
+  // QuicSessionPool activates a session at most once.
+  CHECK(!activation_before_confirmation_.has_value(),
+        base::NotFatalUntil::M164);
+  if (activation_before_confirmation_.has_value()) {
+    return;
+  }
+  const AddressFamily family = ToIPEndPoint(peer_address()).GetFamily();
+  activation_before_confirmation_ = ActivationBeforeConfirmation{
+      .time = tick_clock_->NowTicks(), .peer_address_family = family};
+  base::UmaHistogramEnumeration(
+      "Net.QuicSession.ActivatedBeforeConfirmation.AddressFamily", family,
+      static_cast<AddressFamily>(ADDRESS_FAMILY_LAST + 1));
+}
+
 QuicChromiumClientStream*
 QuicChromiumClientSession::CreateOutgoingBidirectionalStream() {
   NOTREACHED() << "CreateOutgoingReliableStreamImpl should be called directly";
@@ -2495,6 +2516,31 @@ void QuicChromiumClientSession::OnConnectionClosed(
     UMA_HISTOGRAM_COUNTS_100(
         "Net.QuicSession.CryptoRetransmitCount.HandshakeNotConfirmed",
         connection()->GetStats().crypto_retransmit_count);
+    if (activation_before_confirmation_.has_value()) {
+      std::string_view family;
+      switch (activation_before_confirmation_->peer_address_family) {
+        case ADDRESS_FAMILY_IPV4:
+          family = "IPv4";
+          break;
+        case ADDRESS_FAMILY_IPV6:
+          family = "IPv6";
+          break;
+        case ADDRESS_FAMILY_UNSPECIFIED:
+          break;
+      }
+      if (!family.empty()) {
+        base::UmaHistogramSparse(
+            base::StrCat({"Net.QuicSession.ClosedBeforeConfirmation.Activated.",
+                          family}),
+            error);
+        base::UmaHistogramMediumTimes(
+            base::StrCat({"Net.QuicSession.ClosedBeforeConfirmation.Activated."
+                          "TimeSinceActivation.",
+                          family}),
+            tick_clock_->NowTicks() - activation_before_confirmation_->time);
+      }
+      activation_before_confirmation_.reset();
+    }
   }
 
   base::UmaHistogramCounts1M(
