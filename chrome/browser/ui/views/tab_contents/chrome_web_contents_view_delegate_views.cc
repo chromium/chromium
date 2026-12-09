@@ -86,6 +86,7 @@ std::unique_ptr<RenderViewContextMenuBase>
 ChromeWebContentsViewDelegateViews::BuildMenu(
     content::RenderFrameHost& render_frame_host,
     const content::ContextMenuParams& params) {
+  content::WebContentsGuard guard(*web_contents_);
   std::unique_ptr<RenderViewContextMenuBase> menu =
       RenderViewContextMenuViews::Create(render_frame_host, params,
                                          is_paste_enabled_,
@@ -96,6 +97,7 @@ ChromeWebContentsViewDelegateViews::BuildMenu(
 
 void ChromeWebContentsViewDelegateViews::ShowMenu(
     std::unique_ptr<RenderViewContextMenuBase> menu) {
+  content::WebContentsGuard guard(*web_contents_);
   context_menu_ = std::move(menu);
   if (!context_menu_) {
     return;
