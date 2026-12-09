@@ -107,6 +107,14 @@ div.innerHTML = getTrustedHTML`
       <g id="stop" viewBox="0 -960 960 960">
         <path d="M240-240v-480h480v480H240Z"></path>
       </g>
+      <!-- Source: Material Symbols tune -->
+      <g id="tune" viewBox="0 -960 960 960">
+        <path d="M440-120v-240h80v80h320v80H520v80h-80Zm-320-80v-80h240v80
+            H120Zm160-160v-80H120v-80h160v-80h80v240h-80Zm160-80v-80h400v80
+            H440Zm160-160v-240h80v80h160v80H680v80h-80Zm-480-80v-80h400v80
+            H120Z">
+        </path>
+      </g>
     </defs>
   </svg>
 </cr-iconset>`;

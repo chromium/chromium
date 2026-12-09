@@ -10,15 +10,20 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/cr_input/cr_input.js';
 import '//resources/cr_elements/cr_dialog/cr_dialog.js';
 import '//resources/cr_elements/cr_textarea/cr_textarea.js';
+import '//resources/cr_elements/cr_toast/cr_toast.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/icons.html.js';
+import '../icons.html.js';
 import '/strings.m.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrInputElement} from '//resources/cr_elements/cr_input/cr_input.js';
+import type {CrTextareaElement} from '//resources/cr_elements/cr_textarea/cr_textarea.js';
+import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {browserProxyFactory, ChatRole} from '../context_hub.mojom-webui.js';
+import {browserProxyFactory, ChatRole, MAX_AUTO_TAB_GROUPS_PREFERENCES_LENGTH, PreferencesChangeSource} from '../context_hub.mojom-webui.js';
 import type {ChatMessage, TabGroup as TabGroupMojom, TabInfo} from '../context_hub.mojom-webui.js';
 
 import {getCss} from './tab_groups.css.js';
@@ -42,6 +47,21 @@ export const NOT_ENOUGH_TABS_MESSAGE =
     'Open at least 2 tabs to get suggestions.';
 // Shown when creating/confirming the proposed tab groups fails.
 export const CREATE_GROUPS_FAILED_MESSAGE = 'Couldn\'t create groups.';
+
+// Soft word cap in UI; browser enforces hard UTF-8 byte cap as a bad message.
+export const MAX_PREFERENCES_WORDS = 500;
+export const PREFERENCES_TOO_MANY_WORDS_MESSAGE =
+    `Trim to ${MAX_PREFERENCES_WORDS} words to save.`;
+export const PREFERENCES_TOO_LONG_MESSAGE = 'Shorten the text to save.';
+export const PREFERENCES_SAVE_FAILED_MESSAGE =
+    'Couldn\'t save preferences. Try again.';
+
+const TEXT_ENCODER = new TextEncoder();
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
 
 interface TabGroup {
   label: string;
@@ -115,6 +135,11 @@ export class TabGroupsElement extends CrLitElement {
       feedbackLiked_: {type: Boolean},
       raterName_: {type: String},
       copiedRowSuccess_: {type: Boolean},
+      preferencesSaved_: {type: String},
+      preferencesDraft_: {type: String},
+      preferencesEditorOpen_: {type: Boolean},
+      preferencesError_: {type: String},
+      isSavingPreferences_: {type: Boolean},
     };
   }
 
@@ -128,7 +153,7 @@ export class TabGroupsElement extends CrLitElement {
   protected accessor isGrouped_: boolean = false;
   protected accessor isGrouping_: boolean = false;
   protected accessor isRegrouping_: boolean = false;
-  private autoTabGroupsEnabled_: boolean =
+  protected readonly autoTabGroupsEnabled_: boolean =
       loadTimeData.getBoolean('kAutoTabGroups');
   private maxTabGroupChatHistoryTurns_: number = this.autoTabGroupsEnabled_ ?
       loadTimeData.getInteger('kMaxTabGroupChatHistoryTurns') :
@@ -152,9 +177,16 @@ export class TabGroupsElement extends CrLitElement {
   protected accessor feedbackLiked_: boolean = true;
   protected accessor raterName_: string = '';
   protected accessor copiedRowSuccess_: boolean = false;
+  private accessor preferencesSaved_: string = '';
+  protected accessor preferencesDraft_: string = '';
+  private accessor preferencesEditorOpen_: boolean = false;
+  private accessor preferencesError_: string = '';
+  protected accessor isSavingPreferences_: boolean = false;
   private lastGroupPrompt_: string = 'Default';
   private undoStack_: SuggestionSnapshot[] = [];
   private dragSource_: MoveSource|null = null;
+  private preferencesListenerId_: number|null = null;
+  private preferencesPushVersion_: number = 0;
 
   private trimChatHistory_(history: ChatMessage[]): ChatMessage[] {
     if (this.maxTabGroupChatHistoryTurns_ > 0 &&
@@ -173,6 +205,191 @@ export class TabGroupsElement extends CrLitElement {
     }
     this.fetchExistingTabGroupsAndChats_();
     this.fetchConfirmedTabGroupSummaries_();
+    if (this.autoTabGroupsEnabled_) {
+      this.preferencesListenerId_ =
+          browserProxyFactory.getInstance()
+              .callbackRouter.onAutoTabGroupsPreferencesChanged.addListener(
+                  (text: string, source: PreferencesChangeSource) =>
+                      this.onPreferencesChanged_(text, source));
+      this.fetchPreferences_();
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.preferencesListenerId_ !== null) {
+      browserProxyFactory.getInstance().callbackRouter.removeListener(
+          this.preferencesListenerId_);
+      this.preferencesListenerId_ = null;
+    }
+  }
+
+  private async fetchPreferences_() {
+    const version = this.preferencesPushVersion_;
+    try {
+      const {text} = await browserProxyFactory.getInstance()
+                         .handler.getAutoTabGroupsPreferences();
+      if (!this.isConnected || version !== this.preferencesPushVersion_) {
+        return;
+      }
+      this.applyPreferencesFromBrowser_(text);
+    } catch (e) {
+      console.error('Failed to fetch Auto Tab Groups preferences:', e);
+    }
+  }
+
+  private onPreferencesChanged_(text: string, source: PreferencesChangeSource) {
+    ++this.preferencesPushVersion_;
+    this.applyPreferencesFromBrowser_(text);
+    if (source === PreferencesChangeSource.kRefinement &&
+        !this.showPreferencesEditor_()) {
+      this.shadowRoot.querySelector<CrToastElement>('#preferences-toast')
+          ?.show();
+    }
+  }
+
+  // Keep a dirty draft untouched until the user saves or discards it.
+  private applyPreferencesFromBrowser_(text: string) {
+    const wasDirty = this.isPreferencesDirty_();
+    this.preferencesSaved_ = text;
+    if (!wasDirty) {
+      this.preferencesDraft_ = text;
+    }
+  }
+
+  protected isPreferencesDirty_(): boolean {
+    return this.preferencesDraft_ !== this.preferencesSaved_;
+  }
+
+  protected showPreferencesEditor_(): boolean {
+    return this.autoTabGroupsEnabled_ && this.preferencesEditorOpen_ &&
+        !this.isGrouping_;
+  }
+
+  protected preferencesWordCount_(): number {
+    return countWords(this.preferencesDraft_);
+  }
+
+  private preferencesLimitError_(): string {
+    if (this.preferencesWordCount_() > MAX_PREFERENCES_WORDS) {
+      return PREFERENCES_TOO_MANY_WORDS_MESSAGE;
+    }
+    if (TEXT_ENCODER.encode(this.preferencesDraft_).length >
+        MAX_AUTO_TAB_GROUPS_PREFERENCES_LENGTH) {
+      return PREFERENCES_TOO_LONG_MESSAGE;
+    }
+    return '';
+  }
+
+  protected isPreferencesOverLimit_(): boolean {
+    return !!this.preferencesLimitError_();
+  }
+
+  protected preferencesFooter_(): string {
+    return this.preferencesError_ || this.preferencesLimitError_();
+  }
+
+  protected canSavePreferences_(): boolean {
+    return this.autoTabGroupsEnabled_ && !this.isSavingPreferences_ &&
+        this.isPreferencesDirty_() && !this.isPreferencesOverLimit_();
+  }
+
+  private focusPreferencesInput_() {
+    this.shadowRoot.querySelector<CrTextareaElement>('#preferences-input')
+        ?.focusInput();
+  }
+
+  protected async onOpenPreferencesClick_() {
+    if (!this.autoTabGroupsEnabled_ || this.isGrouping_) {
+      return;
+    }
+    this.preferencesEditorOpen_ = true;
+    this.shadowRoot.querySelector<CrToastElement>('#preferences-toast')?.hide();
+    await this.updateComplete;
+    this.focusPreferencesInput_();
+  }
+
+  protected async onClosePreferencesClick_() {
+    this.preferencesEditorOpen_ = false;
+    await this.updateComplete;
+    (this.shadowRoot.querySelector<HTMLElement>('#preferences-toggle-button') ??
+     this.shadowRoot.querySelector<HTMLElement>('#check-now-button'))
+        ?.focus();
+  }
+
+  protected onPreferencesValueChanged_(e: CustomEvent<{value: string}>) {
+    if (e.detail.value === this.preferencesDraft_) {
+      return;
+    }
+    this.preferencesDraft_ = e.detail.value;
+    this.preferencesError_ = '';
+  }
+
+  protected onPreferencesKeydown_(e: KeyboardEvent) {
+    if (e.isComposing) {
+      return;
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) &&
+        this.canSavePreferences_()) {
+      e.preventDefault();
+      this.onSavePreferencesClick_();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.onClosePreferencesClick_();
+    }
+  }
+
+  private async persistPreferences_(text: string): Promise<boolean> {
+    const pushVersion = this.preferencesPushVersion_;
+    this.preferencesError_ = '';
+    this.isSavingPreferences_ = true;
+    let success = false;
+    try {
+      ({success} = await browserProxyFactory.getInstance()
+                       .handler.setAutoTabGroupsPreferences(text));
+    } catch (e) {
+      console.error('Failed to save Auto Tab Groups preferences:', e);
+    } finally {
+      this.isSavingPreferences_ = false;
+    }
+    if (!this.isConnected) {
+      return success;
+    }
+    if (success) {
+      if (text && this.preferencesPushVersion_ === pushVersion) {
+        this.preferencesSaved_ = text;
+      }
+      // Align with saved text so incoming default pushes aren't ignored.
+      this.preferencesDraft_ = this.preferencesSaved_;
+    } else {
+      this.preferencesError_ = PREFERENCES_SAVE_FAILED_MESSAGE;
+      await this.fetchPreferences_();
+    }
+    return success;
+  }
+
+  protected async onSavePreferencesClick_() {
+    if (!this.canSavePreferences_()) {
+      return;
+    }
+    if (await this.persistPreferences_(this.preferencesDraft_.trim())) {
+      await this.onClosePreferencesClick_();
+    } else {
+      this.focusPreferencesInput_();
+    }
+  }
+
+  protected onDiscardPreferencesClick_() {
+    this.preferencesDraft_ = this.preferencesSaved_;
+    this.preferencesError_ = '';
+    this.focusPreferencesInput_();
+  }
+
+  protected async onResetPreferencesClick_() {
+    if (!this.autoTabGroupsEnabled_ || this.isSavingPreferences_) {
+      return;
+    }
+    await this.persistPreferences_('');
   }
 
   protected onRaterNameValueChanged_(e: CustomEvent<{value: string}>) {
@@ -303,6 +520,8 @@ export class TabGroupsElement extends CrLitElement {
     }
     this.isRegrouping_ = hadSuggestions;
     this.isGrouping_ = true;
+    // Close editor on a new session while preserving any dirty draft.
+    this.preferencesEditorOpen_ = false;
     this.statusMessage_ = '';
     this.editingGroupIndex_ = -1;
     this.lastGroupPrompt_ = command || 'Default';
@@ -381,6 +600,8 @@ export class TabGroupsElement extends CrLitElement {
       const {success} =
           await browserProxyFactory.getInstance().handler.confirmAllTabGroups();
       if (success) {
+        // Browser clears chat history after handing it to refinement.
+        this.chatHistory_ = [];
         this.resetSuggestions_();
         this.clearUndoStack_();
         await this.fetchConfirmedTabGroupSummaries_();
@@ -873,6 +1094,7 @@ export class TabGroupsElement extends CrLitElement {
       }),
       ungrouped: this.ungroupedTabs_.map(
           t => ({title: t.title, url: this.cleanUrl_(t.url)})),
+      preferences: this.preferencesSaved_,
     });
 
     // 14 columns precisely aligned with 'Wave 1 Feedback' Google Sheet:

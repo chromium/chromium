@@ -271,7 +271,9 @@ cr-action-menu .dropdown-item {
   width: 100%;
 }
 
-.footer-actions {
+.footer-actions,
+.prompt-header,
+.preferences-header {
   align-items: center;
   display: flex;
   gap: 8px;
@@ -315,6 +317,58 @@ cr-action-menu .dropdown-item {
   color: var(--cr-secondary-text-color);
   font-size: 13px;
   margin: 0;
+}
+
+.prompt-header .prompt-label,
+.preferences-header .card-title,
+#preferences-toast span {
+  flex: 1;
+}
+
+.preferences-header {
+  gap: 4px;
+}
+
+#preferences-toggle-button {
+  --cr-button-height: 28px;
+  font-size: 12px;
+  padding-inline: 10px;
+}
+
+#preferences-toggle-button cr-icon {
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+}
+
+:host-context([dir='rtl']) #preferences-back-button {
+  transform: scaleX(-1);
+}
+
+#preferences-input {
+  --cr-textarea-autogrow-max-height: 40vh;
+  --cr-textarea-footer-display: flex;
+  width: 100%;
+}
+
+.preferences-count {
+  color: var(--cr-secondary-text-color);
+  font-size: 12px;
+  margin-inline-start: 8px;
+  white-space: nowrap;
+}
+
+.preferences-count.over {
+  color: var(--color-textfield-filled-error, var(--cr-fallback-color-error));
+}
+
+#preferences-toast {
+  gap: 12px;
+}
+
+#preferences-toast cr-icon {
+  --iron-icon-height: 18px;
+  --iron-icon-width: 18px;
+  flex-shrink: 0;
 }
 
 /* Confirmed groups */
