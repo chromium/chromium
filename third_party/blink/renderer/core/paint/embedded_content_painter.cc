@@ -194,7 +194,7 @@ EmbeddedContentPainter::RemoveSvgFilterPaint(
   }
 
   // Then find the parent effect to overwrite with (if it exists).
-  const blink::EffectPaintPropertyNode* candidate_effect =
+  const blink::EffectPaintPropertyNodeOrAlias* candidate_effect =
       PaintPropertyTreeBuilder::GetFirstParentEffectWithoutReferenceFilter(
           &paint_info.context.GetPaintController()
                .CurrentPaintChunkProperties()
@@ -226,7 +226,7 @@ EmbeddedContentPainter::EffectForViewTransitionContent(
   if (!RuntimeEnabledFeatures::ViewTransitionPreventSvgFilterPaintEnabled()) {
     return effect;
   }
-  const EffectPaintPropertyNode* candidate_effect =
+  const EffectPaintPropertyNodeOrAlias* candidate_effect =
       PaintPropertyTreeBuilder::GetFirstParentEffectWithoutReferenceFilter(
           &effect);
   if (!candidate_effect) {

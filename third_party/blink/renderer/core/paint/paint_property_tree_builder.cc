@@ -236,7 +236,7 @@ void PaintPropertyTreeBuilder::SetupContextForFrame(
   if (frame_view.GetFrame().IsCrossOriginToParentOrOuterDocument() &&
       !(context.is_in_drawable_canvas_subtree &&
         CanPaintSubframeForReadBack(frame_view.GetFrame()))) {
-    const blink::EffectPaintPropertyNode* candidate_effect =
+    const blink::EffectPaintPropertyNodeOrAlias* candidate_effect =
         GetFirstParentEffectWithoutReferenceFilter(context.current_effect);
     if (candidate_effect) {
       context.current_effect = candidate_effect;
@@ -4444,7 +4444,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
       NeedsPaintPropertyUpdate() &&
       (properties_ || fragment_data_.HasLocalBorderBoxProperties());
   const EffectPaintPropertyNodeOrAlias* old_effect = nullptr;
-  std::optional<const EffectPaintPropertyNode*> old_unfiltered_ancestor;
+  std::optional<const EffectPaintPropertyNodeOrAlias*> old_unfiltered_ancestor;
   if (check_reference_filter_change) {
     old_effect = fragment_data_.HasLocalBorderBoxProperties()
                      ? &fragment_data_.LocalBorderBoxProperties().Effect()
@@ -4516,7 +4516,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
   if (check_reference_filter_change &&
       (old_unfiltered_ancestor.has_value() ||
        old_effect != context_.current_effect)) {
-    const EffectPaintPropertyNode* old_unfiltered =
+    const EffectPaintPropertyNodeOrAlias* old_unfiltered =
         old_unfiltered_ancestor.has_value()
             ? *old_unfiltered_ancestor
             : PaintPropertyTreeBuilder::
@@ -5129,19 +5129,16 @@ bool PaintPropertyTreeBuilder::ScheduleDeferredOpacityNodeUpdate(
 }
 
 // static
-const blink::EffectPaintPropertyNode*
+const blink::EffectPaintPropertyNodeOrAlias*
 PaintPropertyTreeBuilder::GetFirstParentEffectWithoutReferenceFilter(
     const blink::EffectPaintPropertyNodeOrAlias* node_or_alias) {
-  if (!node_or_alias) {
-    return nullptr;
-  }
-  const blink::EffectPaintPropertyNode* current_effect =
-      &node_or_alias->Unalias();
-  const blink::EffectPaintPropertyNode* candidate_effect = nullptr;
+  const blink::EffectPaintPropertyNodeOrAlias* current_effect = node_or_alias;
+  const blink::EffectPaintPropertyNodeOrAlias* candidate_effect = nullptr;
   while (current_effect) {
-    const blink::EffectPaintPropertyNode* next_effect =
-        current_effect->UnaliasedParent();
-    if (current_effect->HasReferenceFilter()) {
+    const blink::EffectPaintPropertyNodeOrAlias* next_effect =
+        current_effect->Parent();
+    if (!current_effect->IsParentAlias() &&
+        current_effect->Unalias().HasReferenceFilter()) {
       candidate_effect = next_effect;
     }
     current_effect = next_effect;

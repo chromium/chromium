@@ -494,7 +494,7 @@ class PaintPropertyTreeBuilder {
 
   // Returns the parent of the highest effect that has a reference filter
   // applied.
-  static const blink::EffectPaintPropertyNode*
+  static const blink::EffectPaintPropertyNodeOrAlias*
   GetFirstParentEffectWithoutReferenceFilter(
       const blink::EffectPaintPropertyNodeOrAlias* node_or_alias);
 

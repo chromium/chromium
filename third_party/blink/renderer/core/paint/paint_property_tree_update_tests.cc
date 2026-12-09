@@ -2861,4 +2861,58 @@ TEST_P(PaintPropertyTreeUpdateTest,
   EXPECT_FLOAT_EQ(updated_effect.Unalias().Opacity(), 0.5f);
 }
 
+TEST_P(PaintPropertyTreeUpdateTest,
+       EffectAddedAboveIsolationAndReferenceFilterUpdatesChildFrame) {
+  SetBodyInnerHTML(R"HTML(
+    <svg width="0" height="0">
+      <filter id="f">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </svg>
+    <div id="outer">
+      <div id="outer_isolated"
+           style="contain: layout paint; width: 200px; height: 200px;">
+        <div id="filtered" style="filter: url(#f);">
+          <iframe id="child_frame" sandbox width="100" height="100"></iframe>
+        </div>
+      </div>
+    </div>
+  )HTML");
+  SetChildFrameHTML(
+      "<div style='width:50px;height:50px;background:red'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* outer_isolated_props =
+      PaintPropertiesForElement("outer_isolated");
+  ASSERT_TRUE(outer_isolated_props);
+  ASSERT_TRUE(outer_isolated_props->EffectIsolationNode());
+
+  const auto* child_layout_view = ChildDocument().GetLayoutView();
+  ASSERT_TRUE(child_layout_view);
+  const auto& initial_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_EQ(&initial_effect, outer_isolated_props->EffectIsolationNode());
+  EXPECT_FLOAT_EQ(initial_effect.Unalias().Opacity(), 1.0f);
+
+  GetElementById("outer")->setAttribute(html_names::kStyleAttr,
+                                        AtomicString("opacity: 0.5;"));
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* outer_props = PaintPropertiesForElement("outer");
+  ASSERT_TRUE(outer_props);
+  ASSERT_TRUE(outer_props->Effect());
+  const auto& updated_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_EQ(&updated_effect.Unalias(), outer_props->Effect());
+  EXPECT_FLOAT_EQ(updated_effect.Unalias().Opacity(), 0.5f);
+
+  GetElementById("outer")->removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(PaintPropertiesForElement("outer"));
+  const auto& restored_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FLOAT_EQ(restored_effect.Unalias().Opacity(), 1.0f);
+}
+
 }  // namespace blink
