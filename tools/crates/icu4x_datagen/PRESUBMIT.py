@@ -44,7 +44,11 @@ def CheckIcu4xVersionsMatchChromiumCratesIo(input_api, output_api):
 
     # 1. Check that Cargo.toml dependency versions match Cargo.lock.
     for name, spec in sorted(datagen_toml.get('dependencies', {}).items()):
-        if not (name == 'icu' or name.startswith('icu_')):
+        if not (
+            name == 'icu'
+            or name.startswith('icu_')
+            or name == 'timezone_provider'
+        ):
             continue
         version_req = spec if isinstance(spec, str) else spec.get(
             'version', '')
@@ -55,11 +59,13 @@ def CheckIcu4xVersionsMatchChromiumCratesIo(input_api, output_api):
                 f'  {name}: Cargo.toml specifies {version_req}, '
                 f'but icu4x_datagen/Cargo.lock has {locked_version}')
 
-    # 2. Check that icu_* crates in both Cargo.lock files have identical
-    # versions.
+    # 2. Check that icu_* and timezone_provider crates in both Cargo.lock files
+    # have identical versions.
     shared_icu_crates = sorted(
-        name for name in (set(datagen_versions) & set(chromium_versions))
-        if name.startswith('icu_'))
+        name
+        for name in (set(datagen_versions) & set(chromium_versions))
+        if name.startswith('icu_') or name == 'timezone_provider'
+    )
     for name in shared_icu_crates:
         if datagen_versions[name] != chromium_versions[name]:
             mismatches.append(

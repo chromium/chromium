@@ -15,6 +15,7 @@ mod config;
 mod dump_json;
 mod filters;
 mod overlay;
+mod temporal;
 
 use crate::config::DatagenTomlConfig;
 use crate::dump_json::DumpJsonArgs;
@@ -39,7 +40,7 @@ const DEFAULT_TZDB_TAG: &str = SourceDataProvider::TESTED_TZDB_TAG;
 const DEFAULT_SEGMENTER_LSTM_TAG: &str = SourceDataProvider::TESTED_SEGMENTER_LSTM_TAG;
 
 /// Path to ICU4C's `zoneinfo64.txt` relative to the Chromium `src/` root.
-const ZONEINFO64_TXT_REL_PATH: &str = "third_party/icu/source/data/misc/zoneinfo64.txt";
+pub(crate) const ZONEINFO64_TXT_REL_PATH: &str = "third_party/icu/source/data/misc/zoneinfo64.txt";
 
 /// Parse a TZDB release tag (`YYYY[a-z]+`, e.g. `"2026f"`, `"2026aa"`) into an
 /// orderable key `(year, suffix_len, suffix)` so tags compare chronologically
@@ -303,6 +304,18 @@ enum Commands {
         #[arg(long, num_args = 1..)]
         patches: Vec<PathBuf>,
     },
+    /// Generate Temporal IANA identifier normalizer data
+    /// (`//third_party/rust/icu4x_data/temporal/iana_normalizer.rs.data`).
+    GenerateTemporal {
+        /// Path to the existing `//third_party/rust/icu4x_data` crate.
+        #[arg(long, default_value = "third_party/rust/icu4x_data")]
+        icu4x_data_dir: PathBuf,
+
+        /// Override TZDB tag. When omitted, reads the exact `TZVersion` from
+        /// `third_party/icu/source/data/misc/zoneinfo64.txt`.
+        #[arg(long)]
+        tzdb_tag: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -543,6 +556,7 @@ fn main() -> Result<()> {
             deduplicate_cross_platform_data(&data_root, &platform_list)?;
 
             write_crate_files(
+                &src_root,
                 &icu4x_data_dir,
                 &platform_list,
                 &source_tags.cldr_tag,
@@ -550,7 +564,19 @@ fn main() -> Result<()> {
                 &source_tags.segmenter_lstm_tag,
             )?;
 
+            if marker_args.iter().any(|m| m == "chromium" || m == "all") {
+                temporal::generate_temporal_data(
+                    &src_root,
+                    &icu4x_data_dir,
+                    source_tags.tzdb_tag.as_deref(),
+                )?;
+            }
+
             Ok(())
+        }
+        Commands::GenerateTemporal { icu4x_data_dir, tzdb_tag } => {
+            let src_root = chromium_src_root();
+            temporal::generate_temporal_data(&src_root, &icu4x_data_dir, tzdb_tag.as_deref())
         }
     }
 }
@@ -636,8 +662,45 @@ fn deduplicate_cross_platform_data(data_root: &Path, platforms: &[Icu4xPlatform]
     Ok(())
 }
 
+/// Format Rust source text via Chromium's `rustfmt` piped over stdin/stdout.
+/// Piping over stdin avoids both `rustfmt`'s `@generated` file skip and
+/// `ignore`/`gitignore.rs` panics on temporary paths outside `src/`. Returns
+/// `content` unchanged if Chromium's `rustfmt` binary is not present.
+pub(crate) fn format_rust_with_chromium_rustfmt(src_root: &Path, content: &str) -> Result<String> {
+    let rustfmt = src_root
+        .join("third_party/rust-toolchain/bin/rustfmt")
+        .with_extension(std::env::consts::EXE_EXTENSION);
+    if !rustfmt.exists() {
+        return Ok(content.to_string());
+    }
+    let mut cmd = std::process::Command::new(&rustfmt);
+    let config_path = src_root.join(".rustfmt.toml");
+    if config_path.exists() {
+        cmd.arg(format!("--config-path={}", config_path.display()));
+    }
+    cmd.arg("--emit=stdout")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child =
+        cmd.spawn().with_context(|| format!("Failed to spawn {}", rustfmt.display()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use std::io::Write;
+        stdin.write_all(content.as_bytes())?;
+    }
+    let output = child.wait_with_output()?;
+    anyhow::ensure!(
+        output.status.success(),
+        "rustfmt failed (exit {:?}): {}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).context("rustfmt produced non-UTF-8 output")
+}
+
 /// Write `src/lib.rs` and `sources.gni` in `//third_party/rust/icu4x_data`.
 fn write_crate_files(
+    src_root: &Path,
     icu4x_data_dir: &Path,
     platforms: &[Icu4xPlatform],
     cldr_tag: &str,
@@ -747,42 +810,19 @@ macro_rules! segmenter_lstm_tag {
     std::fs::write(icu4x_data_dir.join("sources.gni"), sources_gni)?;
 
     // 3. Format `src/lib.rs` and `src/data/*/mod.rs` with Chromium's `rustfmt`
-    //    if present. Note that `mod.rs` starts with `// @generated`, which
-    //    file-based `rustfmt` skips, whereas `git cl format` pipes via stdin.
-    let rustfmt = Path::new("third_party/rust-toolchain/bin/rustfmt")
-        .with_extension(std::env::consts::EXE_EXTENSION);
-    if rustfmt.exists() {
-        let mut cmd = std::process::Command::new(&rustfmt);
-        if Path::new(".rustfmt.toml").exists() {
-            cmd.arg("--config-path=.rustfmt.toml");
-        }
-        cmd.arg(src_dir.join("lib.rs"));
-        let _ = cmd.status();
-
-        for plat in platforms {
-            let mod_rs = data_root.join(plat.as_str()).join("mod.rs");
-            if mod_rs.exists() {
-                let mut fmt_cmd = std::process::Command::new(&rustfmt);
-                if Path::new(".rustfmt.toml").exists() {
-                    fmt_cmd.arg("--config-path=.rustfmt.toml");
-                }
-                fmt_cmd
-                    .arg("--emit=stdout")
-                    .stdin(std::process::Stdio::piped())
-                    .stdout(std::process::Stdio::piped());
-                if let Ok(mut child) = fmt_cmd.spawn() {
-                    if let Some(mut stdin) = child.stdin.take() {
-                        use std::io::Write;
-                        let content = std::fs::read(&mod_rs)?;
-                        let _ = stdin.write_all(&content);
-                    }
-                    if let Ok(output) = child.wait_with_output() {
-                        if output.status.success() && !output.stdout.is_empty() {
-                            std::fs::write(&mod_rs, output.stdout)?;
-                        }
-                    }
-                }
-            }
+    //    if present.
+    let lib_rs_path = src_dir.join("lib.rs");
+    if lib_rs_path.exists() {
+        let content = std::fs::read_to_string(&lib_rs_path)?;
+        let formatted = format_rust_with_chromium_rustfmt(src_root, &content)?;
+        std::fs::write(&lib_rs_path, formatted)?;
+    }
+    for plat in platforms {
+        let mod_rs = data_root.join(plat.as_str()).join("mod.rs");
+        if mod_rs.exists() {
+            let content = std::fs::read_to_string(&mod_rs)?;
+            let formatted = format_rust_with_chromium_rustfmt(src_root, &content)?;
+            std::fs::write(&mod_rs, formatted)?;
         }
     }
 

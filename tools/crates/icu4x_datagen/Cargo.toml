@@ -6,8 +6,14 @@ edition = "2021"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+databake = "0.2"
+# Pin databake-derive to 0.2.0 because 0.2.1+ rejects `pub(crate) is_dst` on
+# `timezone_provider::experimental_tzif::LocalTimeRecord` in
+# `timezone_provider 0.2.6` (enabled transitively by `features = ["datagen"]`).
+databake-derive = "=0.2.0"
 env_logger = { version = "0.11", default-features = false, features = ["color"] }
-# Keep ICU4X crate versions in sync with //third_party/rust/chromium_crates_io/Cargo.toml.
+flate2 = "1"
+# Keep ICU4X and Temporal crate versions in sync with //third_party/rust/chromium_crates_io/Cargo.toml.
 icu = { version = "=2.4.0", features = ["datagen", "unstable"] }
 icu_experimental = { version = "=0.7.0", features = ["datagen"] }
 icu_locale_core = "=2.4.0"
@@ -20,4 +26,7 @@ log = { version = "0.4", features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 strum = { version = "0.28", features = ["derive"] }
+tar = "0.4"
+timezone_provider = { version = "=0.2.6", default-features = false, features = ["datagen"] }
 toml = "0.8"
+ureq = "3"

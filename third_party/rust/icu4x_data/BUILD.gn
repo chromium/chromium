@@ -76,3 +76,29 @@ cargo_crate("lib") {
   ]
   library_configs -= _configs_to_remove
 }
+
+cargo_crate("temporal") {
+  crate_name = "icu4x_temporal_data"
+  crate_type = "rlib"
+  crate_root = "temporal/lib.rs"
+  sources = [ "temporal/lib.rs" ]
+  inputs = [ "temporal/iana_normalizer.rs.data" ]
+
+  build_native_rust_unit_tests = false
+  edition = "2024"
+  cargo_pkg_authors = "The Chromium Authors"
+  cargo_pkg_name = "icu4x_temporal_data"
+  cargo_pkg_description =
+      "Pre-built Temporal IANA identifier normalizer data for Chromium"
+  cargo_pkg_version = "2.4.0"
+
+  allow_unsafe = false
+
+  visibility = [ "//third_party/rust/timezone_provider/*" ]
+
+  _configs_to_remove = [
+    "//build/config/coverage:default_coverage",
+    "//build/config/compiler:chromium_code",
+  ]
+  library_configs -= _configs_to_remove
+}

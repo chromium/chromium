@@ -16,10 +16,14 @@ cost.
 
 - `README.chromium` / `LICENSE`: Chromium third-party dependency metadata and
   `Unicode-3.0` license file.
-- `BUILD.gn`: Defines `//third_party/rust/icu4x_data:lib`, selecting the target
-  platform's data bundle via `--cfg=icu4x_data_platform_<platform>` (mirroring
+- `BUILD.gn`: Defines `//third_party/rust/icu4x_data:lib` (selecting the target
+  platform's data bundle via `--cfg=icu4x_data_platform_<platform>`, mirroring
   `//third_party/icu/BUILD.gn`, overridable via the `icu4x_override_data_dir`
-  GN arg).
+  GN arg) and `//third_party/rust/icu4x_data:temporal` (`icu4x_temporal_data`,
+  exporting `iana_normalizer_singleton!` for `//third_party/rust/timezone_provider`).
+- `temporal/`: Pre-built Temporal IANA identifier normalizer data
+  (`temporal/lib.rs` and `temporal/iana_normalizer.rs.data`), generated from the
+  IANA TZDB release matching `//third_party/icu/source/data/misc/zoneinfo64.txt`.
 - `sources.gni`: Auto-generated lists of `.rs.data` and `mod.rs` inputs per
   platform for GN dependency tracking.
 - `src/lib.rs`: Exports `cldr_tag!`, `unicode_tag!`, and `segmenter_lstm_tag!`
@@ -60,6 +64,11 @@ python3 tools/crates/run_icu4x_datagen.py generate
 # platforms' `mod.rs` files `include!("../common/<file>.rs.data")` and are only
 # re-deduplicated when all 8 platforms are generated together.
 python3 tools/crates/run_icu4x_datagen.py generate --platforms common
+
+# Regenerate only Temporal IANA normalizer data (`temporal/`) matching
+# //third_party/icu/source/data/misc/zoneinfo64.txt without running CLDR
+# generation (useful during //third_party/icu TZDB rolls):
+python3 tools/crates/run_icu4x_datagen.py generate-temporal
 
 # Inspect how //third_party/icu/filters/*.json map to ICU4X filter categories:
 python3 tools/crates/run_icu4x_datagen.py inspect-filters
