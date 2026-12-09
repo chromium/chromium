@@ -137,6 +137,17 @@ const base::FeatureParam<int> kUcbMaxExploreImpressions(
     "ContextualCueingV2MultiSourceUcbMaxExploreImpressions",
     50);
 
+BASE_FEATURE(kContextualCueingV2UcbControlArm,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const base::FeatureParam<double> kUcbControlArmBaselineThreshold(
+    &kContextualCueingV2UcbControlArm,
+    "ContextualCueingV2UcbControlArmBaselineThreshold",
+    0.0);
+const base::FeatureParam<double> kUcbControlArmReexploreProbability(
+    &kContextualCueingV2UcbControlArm,
+    "ContextualCueingV2UcbControlArmReexploreProbability",
+    0.05);
+
 const base::FeatureParam<std::string> kHelpCenterArticleLink(
     &kContextualCueingV2,
     "ContextualCueingV2HelpCenterArticleLink",

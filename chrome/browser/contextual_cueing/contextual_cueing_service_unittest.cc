@@ -7,6 +7,7 @@
 #include <limits>
 #include <memory>
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -50,6 +51,15 @@ class ContextualCueingServiceV2Test : public testing::Test {
               ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal);
     task_environment_.FastForwardBy(base::Seconds(1));
     EXPECT_EQ(svc->CanShowCue(url), ContextualCueingDecision::kSuccess);
+  }
+
+  void SeedDismissals(UcbTargetKey key, int count) {
+    const GURL url("https://example.com");
+    for (int i = 0; i < count; ++i) {
+      service_->OnCueShown(url, key, /*record_ucb_stats=*/true,
+                           CueIntrusiveness::kQuiet);
+      service_->OnCueDismissed(key, /*record_ucb_stats=*/true);
+    }
   }
 
  protected:
@@ -541,6 +551,274 @@ TEST_F(ContextualCueingServiceV2Test,
 
   EXPECT_GT(service2->GetUcbScore(UcbTargetKey::kGlicEdu),
             service2->GetUcbScore(UcbTargetKey::kGlicShopping));
+}
+
+TEST_F(ContextualCueingServiceV2Test, SelectUcbWinner_EmptyReturnsNullopt) {
+  EXPECT_EQ(service()->SelectUcbWinner({}), std::nullopt);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_PicksHighestScoreAndPreservesOrderOnTie) {
+  // Cold start: all candidates have equal UCB scores, so candidate order breaks
+  // ties.
+  const std::vector<UcbTargetKey> shopping_first = {UcbTargetKey::kGlicShopping,
+                                                    UcbTargetKey::kGlicEdu};
+  auto tie_shopping = service()->SelectUcbWinner(shopping_first);
+  ASSERT_TRUE(tie_shopping.has_value());
+  EXPECT_EQ(tie_shopping->candidate_index, 0u);
+  EXPECT_DOUBLE_EQ(tie_shopping->score,
+                   service()->GetUcbScore(UcbTargetKey::kGlicShopping));
+
+  const std::vector<UcbTargetKey> edu_first = {UcbTargetKey::kGlicEdu,
+                                               UcbTargetKey::kGlicShopping};
+  auto tie_edu = service()->SelectUcbWinner(edu_first);
+  ASSERT_TRUE(tie_edu.has_value());
+  EXPECT_EQ(tie_edu->candidate_index, 0u);
+
+  // Give kGlicShopping poor UCB history and kTestSource moderate history while
+  // leaving kGlicEdu unexplored.
+  SeedDismissals(UcbTargetKey::kGlicShopping, 6);
+  GURL url("https://example.com");
+  service()->OnCueShown(url, UcbTargetKey::kTestSource,
+                        /*record_ucb_stats=*/true, CueIntrusiveness::kQuiet);
+  service()->OnCueShown(url, UcbTargetKey::kTestSource,
+                        /*record_ucb_stats=*/true, CueIntrusiveness::kQuiet);
+  service()->OnCueClicked(UcbTargetKey::kTestSource, /*record_ucb_stats=*/true);
+
+  // Even when kGlicShopping appears first, kGlicEdu wins with the highest UCB
+  // score.
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping,
+                                                UcbTargetKey::kTestSource,
+                                                UcbTargetKey::kGlicEdu};
+  auto winner = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(winner.has_value());
+  EXPECT_EQ(winner->candidate_index, 2u);
+  EXPECT_DOUBLE_EQ(winner->score,
+                   service()->GetUcbScore(UcbTargetKey::kGlicEdu));
+
+  // Ties at non-zero winning indices (including duplicate keys) preserve the
+  // earliest tied candidate index.
+  const std::vector<UcbTargetKey> tied_later = {
+      UcbTargetKey::kGlicShopping, UcbTargetKey::kGlicEdu,
+      UcbTargetKey::kAbaSearchJourney};
+  auto later_tie_winner = service()->SelectUcbWinner(tied_later);
+  ASSERT_TRUE(later_tie_winner.has_value());
+  EXPECT_EQ(later_tie_winner->candidate_index, 1u);
+
+  const std::vector<UcbTargetKey> duplicate_keys = {UcbTargetKey::kGlicShopping,
+                                                    UcbTargetKey::kGlicEdu,
+                                                    UcbTargetKey::kGlicEdu};
+  auto duplicate_winner = service()->SelectUcbWinner(duplicate_keys);
+  ASSERT_TRUE(duplicate_winner.has_value());
+  EXPECT_EQ(duplicate_winner->candidate_index, 1u);
+  EXPECT_FALSE(duplicate_winner->is_reexploration);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_ControlArmDisabledAllowsNegativeScore) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kContextualCueingV2UcbControlArm);
+
+  SeedDismissals(UcbTargetKey::kGlicShopping, 6);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping};
+  auto winner = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(winner.has_value());
+  EXPECT_EQ(winner->candidate_index, 0u);
+  EXPECT_FALSE(winner->is_reexploration);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_ControlArmSuppressesBelowThresholdAndAllowsBoundary) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2UcbControlArm,
+      {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.5"},
+       {"ContextualCueingV2UcbControlArmReexploreProbability", "0.0"}});
+
+  int rng_calls = 0;
+  auto rng_reset =
+      service()->SetRandDoubleGeneratorForTesting(base::BindRepeating(
+          [](int* calls) {
+            ++(*calls);
+            return 0.0;
+          },
+          &rng_calls));
+
+  // Cold-start score at 0 total impressions is beta / gamma = 0.5, which meets
+  // the 0.5 threshold (>=) and wins without invoking the RNG.
+  ASSERT_DOUBLE_EQ(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.5);
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping};
+  auto boundary_winner = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(boundary_winner.has_value());
+  EXPECT_EQ(boundary_winner->candidate_index, 0u);
+  EXPECT_FALSE(boundary_winner->is_reexploration);
+  EXPECT_EQ(rng_calls, 0);
+
+  // After 2 dismissals, score drops below 0.5 (~0.3557), so the lone candidate
+  // is suppressed when re-exploration probability is 0.0 (and RNG is skipped).
+  SeedDismissals(UcbTargetKey::kGlicShopping, 2);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.5);
+  EXPECT_EQ(service()->SelectUcbWinner(candidates), std::nullopt);
+  EXPECT_EQ(rng_calls, 0);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_ControlArmMultiCandidateFallsBackToHealthyArm) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2UcbControlArm,
+      {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.0"},
+       {"ContextualCueingV2UcbControlArmReexploreProbability", "0.0"}});
+
+  int rng_calls = 0;
+  auto rng_reset =
+      service()->SetRandDoubleGeneratorForTesting(base::BindRepeating(
+          [](int* calls) {
+            ++(*calls);
+            return 0.0;
+          },
+          &rng_calls));
+
+  // Push kGlicShopping below 0.0 while leaving kGlicEdu unexplored (> 0.0).
+  SeedDismissals(UcbTargetKey::kGlicShopping, 6);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+  ASSERT_GT(service()->GetUcbScore(UcbTargetKey::kGlicEdu), 0.0);
+
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping,
+                                                UcbTargetKey::kGlicEdu};
+  auto winner = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(winner.has_value());
+  EXPECT_EQ(winner->candidate_index, 1u);
+  EXPECT_FALSE(winner->is_reexploration);
+  EXPECT_EQ(rng_calls, 0);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_ControlArmProbabilisticReexploration) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2UcbControlArm,
+      {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.0"},
+       {"ContextualCueingV2UcbControlArmReexploreProbability", "0.25"}});
+
+  // Give both kGlicShopping (15 dismissals) and kGlicEdu (10 dismissals) scores
+  // below 0.0, with kGlicEdu higher than kGlicShopping.
+  SeedDismissals(UcbTargetKey::kGlicShopping, 15);
+  SeedDismissals(UcbTargetKey::kGlicEdu, 10);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicEdu), 0.0);
+  ASSERT_GT(service()->GetUcbScore(UcbTargetKey::kGlicEdu),
+            service()->GetUcbScore(UcbTargetKey::kGlicShopping));
+
+  double next_roll = 0.0;
+  auto rng_reset =
+      service()->SetRandDoubleGeneratorForTesting(base::BindRepeating(
+          [](const double* roll) { return *roll; }, &next_roll));
+
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping,
+                                                UcbTargetKey::kGlicEdu};
+
+  // Roll < 0.25 re-explores the highest-scoring suppressed candidate
+  // (kGlicEdu).
+  next_roll = 0.0;
+  auto reexplored_zero = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(reexplored_zero.has_value());
+  EXPECT_EQ(reexplored_zero->candidate_index, 1u);
+  EXPECT_TRUE(reexplored_zero->is_reexploration);
+  EXPECT_DOUBLE_EQ(reexplored_zero->score,
+                   service()->GetUcbScore(UcbTargetKey::kGlicEdu));
+
+  next_roll = 0.249;
+  auto reexplored_near = service()->SelectUcbWinner(candidates);
+  ASSERT_TRUE(reexplored_near.has_value());
+  EXPECT_EQ(reexplored_near->candidate_index, 1u);
+  EXPECT_TRUE(reexplored_near->is_reexploration);
+
+  // Roll == 0.25 and > 0.25 suppress.
+  next_roll = 0.25;
+  EXPECT_EQ(service()->SelectUcbWinner(candidates), std::nullopt);
+  next_roll = 0.99;
+  EXPECT_EQ(service()->SelectUcbWinner(candidates), std::nullopt);
+
+  // Ties among suppressed candidates preserve candidate order when
+  // re-exploring.
+  next_roll = 0.1;
+  const std::vector<UcbTargetKey> tied_suppressed = {UcbTargetKey::kGlicEdu,
+                                                     UcbTargetKey::kGlicEdu};
+  auto tied_winner = service()->SelectUcbWinner(tied_suppressed);
+  ASSERT_TRUE(tied_winner.has_value());
+  EXPECT_EQ(tied_winner->candidate_index, 0u);
+  EXPECT_TRUE(tied_winner->is_reexploration);
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       SelectUcbWinner_ControlArmParamEdgeCases) {
+  SeedDismissals(UcbTargetKey::kGlicShopping, 6);
+  ASSERT_LT(service()->GetUcbScore(UcbTargetKey::kGlicShopping), 0.0);
+
+  int rng_calls = 0;
+  auto rng_reset =
+      service()->SetRandDoubleGeneratorForTesting(base::BindRepeating(
+          [](int* calls) {
+            ++(*calls);
+            return 0.5;
+          },
+          &rng_calls));
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping};
+
+  // Re-exploration probability >= 1.0 (including exact 1.0 boundary) always
+  // re-explores without calling RNG, while empty candidates still return
+  // std::nullopt.
+  for (const char* probability : {"1.0", "1.5"}) {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2UcbControlArm,
+        {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.0"},
+         {"ContextualCueingV2UcbControlArmReexploreProbability", probability}});
+    EXPECT_EQ(service()->SelectUcbWinner({}), std::nullopt);
+    auto winner = service()->SelectUcbWinner(candidates);
+    ASSERT_TRUE(winner.has_value());
+    EXPECT_TRUE(winner->is_reexploration);
+    EXPECT_EQ(rng_calls, 0);
+  }
+
+  // Negative re-exploration probability suppresses without calling RNG.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2UcbControlArm,
+        {{"ContextualCueingV2UcbControlArmBaselineThreshold", "0.0"},
+         {"ContextualCueingV2UcbControlArmReexploreProbability", "-0.5"}});
+    EXPECT_EQ(service()->SelectUcbWinner(candidates), std::nullopt);
+    EXPECT_EQ(rng_calls, 0);
+  }
+
+  // Negative baseline threshold below the arm's score (~-0.04) allows it to
+  // win normally without calling RNG.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2UcbControlArm,
+        {{"ContextualCueingV2UcbControlArmBaselineThreshold", "-1.0"},
+         {"ContextualCueingV2UcbControlArmReexploreProbability", "0.0"}});
+    auto winner = service()->SelectUcbWinner(candidates);
+    ASSERT_TRUE(winner.has_value());
+    EXPECT_FALSE(winner->is_reexploration);
+    EXPECT_EQ(rng_calls, 0);
+  }
+
+  // Negative baseline threshold still above the arm's score suppresses it.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kContextualCueingV2UcbControlArm,
+        {{"ContextualCueingV2UcbControlArmBaselineThreshold", "-0.01"},
+         {"ContextualCueingV2UcbControlArmReexploreProbability", "0.0"}});
+    EXPECT_EQ(service()->SelectUcbWinner(candidates), std::nullopt);
+    EXPECT_EQ(rng_calls, 0);
+  }
 }
 
 TEST_F(ContextualCueingServiceV2Test, UcbPrefNamesAndDefaultKeysAreStable) {

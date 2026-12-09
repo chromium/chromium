@@ -6,8 +6,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/numerics/clamped_math.h"
+#include "base/rand_util.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "chrome/browser/contextual_cueing/cue_target.h"
@@ -23,7 +27,20 @@
 #endif
 
 namespace {
+
 const contextual_cueing::TargetStats kEmptyStats;
+
+contextual_cueing::UCBHyperparameters GetUcbHyperparameters() {
+  return contextual_cueing::UCBHyperparameters{
+      .c = contextual_cueing::kUcbExplorationWeight.Get(),
+      .alpha = contextual_cueing::kUcbAlpha.Get(),
+      .beta = contextual_cueing::kUcbBeta.Get(),
+      .gamma = contextual_cueing::kUcbGamma.Get(),
+      .max_explore_impressions =
+          contextual_cueing::kUcbMaxExploreImpressions.Get(),
+  };
+}
+
 }  // namespace
 
 namespace contextual_cueing {
@@ -58,6 +75,7 @@ std::string GetSurveyCujName(const std::string& cuj) {
 ContextualCueingService::ContextualCueingService(PrefService* profile_prefs)
     : recent_nudge_tracker_(kCueCapCount.Get(), kCueCapTime.Get()),
       recent_visited_origins_(kVisitedOriginsLimit.Get()),
+      rand_double_generator_(base::BindRepeating(&base::RandDouble)),
       profile_prefs_(profile_prefs) {
   CHECK(profile_prefs_);
   // Restore per-target UCB stats from the persisted prefs so UCB scoring
@@ -241,15 +259,64 @@ int ContextualCueingService::GetTotalImpressions() const {
 
 double ContextualCueingService::GetUcbScore(UcbTargetKey key) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  UCBHyperparameters params{
-      .c = kUcbExplorationWeight.Get(),
-      .alpha = kUcbAlpha.Get(),
-      .beta = kUcbBeta.Get(),
-      .gamma = kUcbGamma.Get(),
-      .max_explore_impressions = kUcbMaxExploreImpressions.Get(),
-  };
   return CalculateUCBScore(GetStatsForTarget(key), GetTotalImpressions(),
-                           params);
+                           GetUcbHyperparameters());
+}
+
+std::optional<ContextualCueingService::UcbSelectionResult>
+ContextualCueingService::SelectUcbWinner(
+    base::span<const UcbTargetKey> candidates) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (candidates.empty()) {
+    return std::nullopt;
+  }
+
+  const UCBHyperparameters params = GetUcbHyperparameters();
+  const int total_impressions = GetTotalImpressions();
+
+  size_t best_index = 0;
+  double best_score = CalculateUCBScore(GetStatsForTarget(candidates[0]),
+                                        total_impressions, params);
+  for (size_t i = 1; i < candidates.size(); ++i) {
+    const double score = CalculateUCBScore(GetStatsForTarget(candidates[i]),
+                                           total_impressions, params);
+    if (score > best_score) {
+      best_score = score;
+      best_index = i;
+    }
+  }
+
+  if (!base::FeatureList::IsEnabled(kContextualCueingV2UcbControlArm)) {
+    return UcbSelectionResult{.candidate_index = best_index,
+                              .score = best_score};
+  }
+
+  const double baseline_threshold = kUcbControlArmBaselineThreshold.Get();
+  if (best_score >= baseline_threshold) {
+    return UcbSelectionResult{.candidate_index = best_index,
+                              .score = best_score};
+  }
+
+  const double reexplore_probability = kUcbControlArmReexploreProbability.Get();
+  if (reexplore_probability <= 0.0) {
+    return std::nullopt;
+  }
+  if (reexplore_probability >= 1.0 ||
+      rand_double_generator_.Run() < reexplore_probability) {
+    return UcbSelectionResult{.candidate_index = best_index,
+                              .score = best_score,
+                              .is_reexploration = true};
+  }
+  return std::nullopt;
+}
+
+base::AutoReset<base::RepeatingCallback<double()>>
+ContextualCueingService::SetRandDoubleGeneratorForTesting(
+    base::RepeatingCallback<double()> generator) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(generator);
+  return base::AutoReset<base::RepeatingCallback<double()>>(
+      &rand_double_generator_, std::move(generator));
 }
 
 }  // namespace contextual_cueing
