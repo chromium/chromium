@@ -152,7 +152,6 @@ class PaymentsFormDataImporter {
   //    the alternative is having most functions be public until the last
   //    second, which probably carries slightly higher risk.
   friend class autofill::FormDataImporter;
-  friend class autofill::FormDataImporterTestApi;
 
   // Returns the extracted card if one was found in the form.
   //

@@ -69,6 +69,8 @@ class FormDataImporter : public history::HistoryServiceObserver {
   payments::PaymentsFormDataImporter& GetPaymentsFormDataImporter();
 
  private:
+  friend class FormDataImporterTestApi;
+
   // Defines data extracted from the form.
   struct ExtractedFormData {
     ExtractedFormData();
@@ -113,15 +115,6 @@ class FormDataImporter : public history::HistoryServiceObserver {
 
   // FormDataImporter to handle payments-related functionality.
   payments::PaymentsFormDataImporter payments_form_data_importer_;
-
-  friend class FormDataImporterTestApi;
-
-  // TODO(crbug.com/481379161): Remove `payments::PaymentsFormDataImporter` as a
-  //    friend class once the FDI->PaymentsFDI migration is complete. This is
-  //    very much not ideal and temporary, but the alternative is temporarily
-  //    passing in class variables as parameters until the last second, which
-  //    probably carries slightly higher risk.
-  friend class payments::PaymentsFormDataImporter;
 };
 
 }  // namespace autofill
