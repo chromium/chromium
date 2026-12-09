@@ -58,9 +58,8 @@ class OutputVolumeMonitor {
   virtual std::optional<OutputVolumeState> GetState() const = 0;
 
  private:
-  // Defined in output_volume_monitor_<platform>.cc, or in
-  // output_volume_monitor.cc as a null fallback on platforms without an
-  // implementation.
+  // Defined in output_volume_monitor_<platform>.cc/.mm, or in
+  // output_volume_monitor_null.cc on platforms without an implementation.
   static std::unique_ptr<OutputVolumeMonitor> CreateForPlatform(
       StateChangedCallback callback);
 };

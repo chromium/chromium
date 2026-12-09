@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ttc {
@@ -23,23 +24,49 @@ class FakeOutputVolumeMonitor : public OutputVolumeMonitor {
 };
 
 std::unique_ptr<OutputVolumeMonitor> CreateFake(
+    int* call_count,
     OutputVolumeMonitor::StateChangedCallback callback) {
+  ++(*call_count);
   return std::make_unique<FakeOutputVolumeMonitor>();
 }
 
 TEST(OutputVolumeMonitorTest, FactoryForTestingReplacesPlatformMonitor) {
+  base::test::TaskEnvironment task_environment;
+  int fake_calls = 0;
   {
     OutputVolumeMonitor::ScopedFactoryForTesting factory(
-        base::BindRepeating(&CreateFake));
+        base::BindRepeating(&CreateFake, &fake_calls));
     std::unique_ptr<OutputVolumeMonitor> monitor =
         OutputVolumeMonitor::Create(base::DoNothing());
     ASSERT_TRUE(monitor);
+    EXPECT_EQ(fake_calls, 1);
     EXPECT_EQ(monitor->GetState(),
               (OutputVolumeState{.muted = true, .level = 0.5f}));
   }
-  // Without the factory, `Create()` falls back to the platform's monitor,
-  // which unit tests don't have.
-  EXPECT_FALSE(OutputVolumeMonitor::Create(base::DoNothing()));
+  // Without the factory, `Create()` falls back to the platform's monitor and
+  // does not call the expired test factory.
+  std::unique_ptr<OutputVolumeMonitor> fallback =
+      OutputVolumeMonitor::Create(base::DoNothing());
+  EXPECT_EQ(fake_calls, 1);
+}
+
+TEST(OutputVolumeMonitorTest, PlatformMonitorReturnsValidBoundsWhenPresent) {
+  base::test::TaskEnvironment task_environment;
+  std::optional<OutputVolumeState> reported;
+  std::unique_ptr<OutputVolumeMonitor> monitor = OutputVolumeMonitor::Create(
+      base::BindRepeating([](std::optional<OutputVolumeState>* out,
+                             const OutputVolumeState& state) { *out = state; },
+                          &reported));
+  if (!monitor) {
+    return;
+  }
+  task_environment.RunUntilIdle();
+  std::optional<OutputVolumeState> state =
+      reported ? reported : monitor->GetState();
+  if (state && state->level) {
+    EXPECT_GE(*state->level, 0.0f);
+    EXPECT_LE(*state->level, 1.0f);
+  }
 }
 
 }  // namespace
