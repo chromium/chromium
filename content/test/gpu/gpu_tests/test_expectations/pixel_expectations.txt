@@ -451,7 +451,6 @@ crbug.com/40935289 crbug.com/581012244 [ angle-vulkan arm fuchsia web-engine-she
 crbug.com/40935289 crbug.com/581012244 [ angle-vulkan arm fuchsia web-engine-shell ] Pixel_Video_VP9 [ Failure ]
 # finder:enable-general
 crbug.com/40935289 [ fuchsia web-engine-shell ] Pixel_Video_HEVC [ Failure ]
-crbug.com/519220175 [ angle-swiftshader fuchsia web-engine-shell ] Pixel_ReflectedDiv [ Failure ]
 
 
 
@@ -555,7 +554,6 @@ crbug.com/444653106 [ mac amd-0x7340 renderer-graphite-dawn-metal ] Pixel_CSSFil
 
 # Flakily loses DevTools websocket connection during browser startup.
 crbug.com/536089774 [ android android-pixel-10 android-webview-instrumentation ] Pixel_Video_MP4_FourColors_Aspect_4x3 [ RetryOnFailure ]
-crbug.com/536089774 [ android android-pixel-10 android-webview-instrumentation ] Pixel_Video_MP4_FourColors_Rot_180 [ RetryOnFailure ]
 crbug.com/536089774 [ android android-pixel-10 android-webview-instrumentation ] Pixel_ViewTransitionsCapture [ RetryOnFailure ]
 
 # M2/ASAN has flaky timeout issues in pixel tests.
