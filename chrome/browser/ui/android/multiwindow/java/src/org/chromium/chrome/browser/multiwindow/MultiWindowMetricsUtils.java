@@ -16,6 +16,10 @@ import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.multiwindow.UiUtils.NameWindowDialogSource;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -49,6 +53,34 @@ public class MultiWindowMetricsUtils {
         // Be sure to also update enums.xml when updating these values.
         int NUM_ENTRIES = 5;
     }
+
+    // These values are persisted to logs. Entries should not be renumbered and
+    // numeric values should never be reused.
+    // LINT.IfChange(MoveToWindowResult)
+    @IntDef({
+        MoveToWindowResult.NEW_WINDOW,
+        MoveToWindowResult.EXISTING_ACTIVE_WINDOW,
+        MoveToWindowResult.EXISTING_INACTIVE_WINDOW,
+        MoveToWindowResult.TARGET_SELECTOR_CANCELED,
+        MoveToWindowResult.MAX_INSTANCES_EXCEEDED,
+        MoveToWindowResult.PRE_API_31,
+        MoveToWindowResult.DESTINATION_UNAVAILABLE,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @Target(ElementType.TYPE_USE)
+    public @interface MoveToWindowResult {
+        int NEW_WINDOW = 0;
+        int EXISTING_ACTIVE_WINDOW = 1;
+        int EXISTING_INACTIVE_WINDOW = 2;
+        int TARGET_SELECTOR_CANCELED = 3;
+        int MAX_INSTANCES_EXCEEDED = 4;
+        int PRE_API_31 = 5;
+        int DESTINATION_UNAVAILABLE = 6;
+
+        int NUM_ENTRIES = 7;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:MoveToWindowResult)
 
     private static void ensureInitialized() {
         if (sIsInitialized) return;
@@ -311,5 +343,33 @@ public class MultiWindowMetricsUtils {
                 assert false : "Unexpected @NameWindowDialogSource.";
                 break;
         }
+    }
+
+    /**
+     * Records the outcome of moving one or more tabs to another window.
+     *
+     * @param tabCount The number of tabs being moved (must be &gt; 0).
+     * @param result The {@link MoveToWindowResult} outcome.
+     */
+    public static void recordMoveTabsToWindowResult(int tabCount, @MoveToWindowResult int result) {
+        assert tabCount > 0;
+        recordMoveToWindowResult(tabCount == 1 ? ".Tab" : ".MultiTab", result);
+    }
+
+    /**
+     * Records the outcome of moving a tab group to another window.
+     *
+     * @param result The {@link MoveToWindowResult} outcome.
+     */
+    public static void recordMoveTabGroupToWindowResult(@MoveToWindowResult int result) {
+        recordMoveToWindowResult(".TabGroup", result);
+    }
+
+    private static void recordMoveToWindowResult(
+            String tabObjectType, @MoveToWindowResult int result) {
+        RecordHistogram.recordEnumeratedHistogram(
+                "Android.MultiWindowMode.MoveToWindow.Result" + tabObjectType,
+                result,
+                MoveToWindowResult.NUM_ENTRIES);
     }
 }

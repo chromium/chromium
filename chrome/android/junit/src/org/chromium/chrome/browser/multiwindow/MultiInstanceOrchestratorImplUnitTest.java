@@ -53,6 +53,8 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
@@ -62,6 +64,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.SessionStartupPolicy;
+import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.MoveToWindowResult;
 import org.chromium.chrome.browser.multiwindow.TabbedStartupWindowPolicyDelegate.StartupMode;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -125,6 +128,8 @@ public class MultiInstanceOrchestratorImplUnitTest {
     private static final int DEST_WINDOW_ID = 1;
     private static final int NONEXISTENT_INSTANCE_ID = 14;
     private static final int PARENT_TAB_ID_1 = 1;
+    private static final String MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX =
+            "Android.MultiWindowMode.MoveToWindow.Result";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -146,9 +151,11 @@ public class MultiInstanceOrchestratorImplUnitTest {
     private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
     private TabGroupMetadata mTabGroupMetadata;
     private LoadUrlParams mUrlParams;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setup() {
+        mUserActionTester = new UserActionTester();
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
         MultiWindowTestUtils.enableMultiInstance();
         MultiWindowUtils.setInstanceForTesting(mMultiWindowUtils);
@@ -184,6 +191,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     @After
     public void teardown() {
+        mUserActionTester.tearDown();
         ApplicationStatus.destroyForJUnitTests();
         MultiWindowTestUtils.resetInstanceInfo();
     }
@@ -519,6 +527,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testMoveTabsToNewWindow_validInput() {
         // Setup.
         List<Tab> tabs = List.of(mTab1, mTab2);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.NEW_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToNewWindow(
@@ -528,6 +540,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabsToNewWindow(
                         tabs,
@@ -569,6 +582,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
         MultiWindowUtils.setMaxInstancesForTesting(maxInstances);
         MultiWindowUtils.setInstanceCountForTesting(maxInstances);
         List<Tab> tabs = List.of(mTab1, mTab2);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.MAX_INSTANCES_EXCEEDED);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToNewWindow(
@@ -578,6 +595,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
 
         // Verify that tab reparenting is not initiated, and a message is shown.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate, never())
                 .reparentTabsToNewWindow(any(), anyInt(), anyBoolean(), any(), anyInt(), anyInt());
         verify(mMultiInstanceManager1).showInstanceCreationLimitMessage();
@@ -591,6 +609,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
         MultiWindowUtils.setInstanceCountForTesting(maxInstances);
         List<Tab> tabs = List.of(mTab1);
         setupActivityForTab(mTab1, mActivity);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".Tab",
+                        MoveToWindowResult.MAX_INSTANCES_EXCEEDED);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToNewWindow(
@@ -600,6 +622,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
 
         // Verify that tab reparenting is not initiated, and a message is shown.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate, never())
                 .reparentTabsToNewWindow(any(), anyInt(), anyBoolean(), any(), anyInt(), anyInt());
         verify(mMultiInstanceManager1, never()).showInstanceCreationLimitMessage();
@@ -639,6 +662,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
         // Setup.
         List<Tab> tabs = List.of(mTab1, mTab2);
         int destTabIndex = 0;
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
@@ -649,6 +676,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabsToExistingWindow(
                         eq(mTabbedActivity2), eq(tabs), eq(destTabIndex), eq(-1), eq(true));
@@ -658,6 +686,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testMoveTabsToWindowByIdChecked_toDestTabIndex_singleTab() {
         // Setup.
         int destTabIndex = 1;
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".Tab",
+                        MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
@@ -668,6 +700,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabsToExistingWindow(
                         eq(mTabbedActivity2),
@@ -718,6 +751,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
         // Setup.
         List<Tab> tabs = List.of(mTab1, mTab2);
         mTabbedActivity2.finish();
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.DESTINATION_UNAVAILABLE);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
@@ -728,6 +765,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate, never())
                 .reparentTabsToExistingWindow(any(), any(), anyInt(), anyInt(), anyBoolean());
         verify(mTabReparentingDelegate, never())
@@ -739,6 +777,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
         // Setup.
         List<Tab> tabs = List.of(mTab1, mTab2);
         MultiWindowUtils.setActivityByWindowIdForTesting(DEST_WINDOW_ID, /* activity= */ null);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.EXISTING_INACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToWindowByIdChecked(
@@ -749,6 +791,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabsToNewWindow(
                         eq(tabs),
@@ -821,6 +864,10 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testMoveTabsToOtherWindow_showsDialog() {
         // Setup.
         List<Tab> tabs = List.of(mTab1, mTab2);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToOtherWindow(tabs, NewWindowAppSource.MENU);
@@ -835,10 +882,39 @@ public class MultiInstanceOrchestratorImplUnitTest {
         callbackCaptor
                 .getValue()
                 .onResult(getTestInstanceInfo(DEST_WINDOW_ID, /* isIncognito= */ false));
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabsToExistingWindow(
                         eq(mTabbedActivity2), eq(tabs), eq(-1), eq(-1), eq(true));
         verify(mMultiInstanceManager1).closeChromeWindowIfEmpty(SOURCE_WINDOW_ID);
+    }
+
+    @Test
+    @DisableFeatures({ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW})
+    public void testMoveTabsToOtherWindow_targetSelectorCanceled() {
+        // Setup.
+        List<Tab> tabs = List.of(mTab1);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".Tab",
+                        MoveToWindowResult.TARGET_SELECTOR_CANCELED);
+
+        // Act.
+        mMultiInstanceOrchestrator.moveTabsToOtherWindow(tabs, NewWindowAppSource.MENU);
+
+        // Verify.
+        ArgumentCaptor<Callback<InstanceInfo>> callbackCaptor = MockitoHelper.callbackCaptor();
+        verify(mMultiInstanceManager1)
+                .showTargetSelectorDialog(
+                        callbackCaptor.capture(),
+                        eq(PersistedInstanceType.ACTIVE),
+                        eq(R.string.menu_move_tab_to_other_window));
+        callbackCaptor.getValue().onResult(null);
+        watcher.assertExpected();
+        verify(mTabReparentingDelegate, never())
+                .reparentTabsToExistingWindow(any(), any(), anyInt(), anyInt(), anyBoolean());
+        verify(mTabReparentingDelegate, never())
+                .reparentTabsToNewWindow(any(), anyInt(), anyBoolean(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -871,20 +947,32 @@ public class MultiInstanceOrchestratorImplUnitTest {
         var reparentingTabsTask = mock(ReparentingTabsTask.class);
         ReparentingTabsTask.setReparentingTabsTaskForTesting(reparentingTabsTask);
         when(reparentingTabsTask.begin(any(), any(), any(), any())).thenReturn(true);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        MoveToWindowResult.PRE_API_31);
 
         mMultiInstanceOrchestrator.moveTabsToOtherWindow(
                 List.of(mTab1, mTab2), NewWindowAppSource.MENU);
 
+        watcher.assertExpected();
         verify(reparentingTabsTask).begin(eq(mTabbedActivity1), any(), eq(null), eq(null));
+        assertEquals(0, mUserActionTester.getActionCount("MobileMenuMoveToOtherWindow"));
     }
 
     @Test
     public void testMoveTabGroupToNewWindow_validInput() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.NEW_WINDOW);
+
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToNewWindow(
                 mTabGroupMetadata, NewWindowAppSource.KEYBOARD_SHORTCUT);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabGroupToNewWindow(
                         mTabGroupMetadata,
@@ -917,12 +1005,17 @@ public class MultiInstanceOrchestratorImplUnitTest {
         int maxInstances = 3;
         MultiWindowUtils.setMaxInstancesForTesting(maxInstances);
         MultiWindowUtils.setInstanceCountForTesting(maxInstances);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.MAX_INSTANCES_EXCEEDED);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToNewWindow(
                 mTabGroupMetadata, NewWindowAppSource.KEYBOARD_SHORTCUT);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate, never())
                 .reparentTabGroupToNewWindow(any(), anyInt(), anyBoolean(), anyInt());
         verify(mMultiInstanceManager1).showInstanceCreationLimitMessage();
@@ -948,12 +1041,18 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     @Test
     public void testMoveTabGroupToWindowByIdChecked_toActiveDestWindow() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
+
         // Act.
         int destTabIndex = 0;
         mMultiInstanceOrchestrator.moveTabGroupToWindowByIdChecked(
                 DEST_WINDOW_ID, mTabGroupMetadata, destTabIndex, /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabGroupToExistingWindow(
                         eq(mTabbedActivity2), eq(mTabGroupMetadata), eq(destTabIndex), eq(true));
@@ -963,12 +1062,17 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testMoveTabGroupToWindowByIdChecked_withFinishingActivity() {
         // Setup.
         mTabbedActivity2.finish();
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.EXISTING_INACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToWindowByIdChecked(
                 DEST_WINDOW_ID, mTabGroupMetadata, /* destTabIndex= */ 0, /* bringToFront= */ true);
 
         // Verify that it falls back to moveTabGroupToNewWindow.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate, never())
                 .reparentTabGroupToExistingWindow(any(), any(), anyInt(), anyBoolean());
         verify(mTabReparentingDelegate)
@@ -983,12 +1087,17 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testMoveTabGroupToWindowByIdChecked_withDestroyedActivity() {
         // Setup.
         MultiWindowUtils.setActivityByWindowIdForTesting(DEST_WINDOW_ID, /* activity= */ null);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.EXISTING_INACTIVE_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToWindowByIdChecked(
                 DEST_WINDOW_ID, mTabGroupMetadata, /* destTabIndex= */ 0, /* bringToFront= */ true);
 
         // Verify.
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabGroupToNewWindow(
                         mTabGroupMetadata,
@@ -1020,6 +1129,11 @@ public class MultiInstanceOrchestratorImplUnitTest {
     @Test
     @DisableFeatures({ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW})
     public void testMoveTabGroupToOtherWindow_showsDialog() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
+
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToOtherWindow(
                 mTabGroupMetadata, NewWindowAppSource.MENU);
@@ -1034,10 +1148,38 @@ public class MultiInstanceOrchestratorImplUnitTest {
         callbackCaptor
                 .getValue()
                 .onResult(getTestInstanceInfo(DEST_WINDOW_ID, /* isIncognito= */ false));
+        watcher.assertExpected();
         verify(mTabReparentingDelegate)
                 .reparentTabGroupToExistingWindow(
                         eq(mTabbedActivity2), eq(mTabGroupMetadata), eq(-1), eq(true));
         verify(mMultiInstanceManager1).closeChromeWindowIfEmpty(SOURCE_WINDOW_ID);
+    }
+
+    @Test
+    @DisableFeatures({ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW})
+    public void testMoveTabGroupToOtherWindow_targetSelectorCanceled() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        MoveToWindowResult.TARGET_SELECTOR_CANCELED);
+
+        // Act.
+        mMultiInstanceOrchestrator.moveTabGroupToOtherWindow(
+                mTabGroupMetadata, NewWindowAppSource.MENU);
+
+        // Verify.
+        ArgumentCaptor<Callback<InstanceInfo>> callbackCaptor = MockitoHelper.callbackCaptor();
+        verify(mMultiInstanceManager1)
+                .showTargetSelectorDialog(
+                        callbackCaptor.capture(),
+                        eq(PersistedInstanceType.ACTIVE),
+                        eq(R.string.menu_move_group_to_other_window));
+        callbackCaptor.getValue().onResult(null);
+        watcher.assertExpected();
+        verify(mTabReparentingDelegate, never())
+                .reparentTabGroupToExistingWindow(any(), any(), anyInt(), anyBoolean());
+        verify(mTabReparentingDelegate, never())
+                .reparentTabGroupToNewWindow(any(), anyInt(), anyBoolean(), anyInt());
     }
 
     @Test
@@ -1689,12 +1831,19 @@ public class MultiInstanceOrchestratorImplUnitTest {
         when(mTab1.isIncognitoBranded()).thenReturn(isIncognito);
         configureInstancesForOtherWindowTests(
                 isIncognito, /* atInstanceLimit= */ false, eligibleOtherWindowExists ? 1 : 0);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".MultiTab",
+                        eligibleOtherWindowExists
+                                ? MoveToWindowResult.EXISTING_ACTIVE_WINDOW
+                                : MoveToWindowResult.NEW_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabsToOtherWindow(tabs, NewWindowAppSource.MENU);
 
         // Verify.
         if (!eligibleOtherWindowExists) {
+            watcher.assertExpected();
             verify(mTabReparentingDelegate)
                     .reparentTabsToNewWindow(
                             tabs,
@@ -1715,6 +1864,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                                                     : PersistedInstanceType.REGULAR)),
                             eq(R.string.menu_move_tab_to_other_window));
             callbackCaptor.getValue().onResult(getTestInstanceInfo(DEST_WINDOW_ID, isIncognito));
+            watcher.assertExpected();
             verify(mTabReparentingDelegate)
                     .reparentTabsToExistingWindow(
                             eq(mTabbedActivity2), eq(tabs), eq(-1), eq(-1), eq(true));
@@ -1730,6 +1880,12 @@ public class MultiInstanceOrchestratorImplUnitTest {
         setupTabGroupMetadata(isIncognito);
         configureInstancesForOtherWindowTests(
                 isIncognito, /* atInstanceLimit= */ false, eligibleOtherWindowExists ? 1 : 0);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        MOVE_TO_WINDOW_RESULT_HISTOGRAM_PREFIX + ".TabGroup",
+                        eligibleOtherWindowExists
+                                ? MoveToWindowResult.EXISTING_ACTIVE_WINDOW
+                                : MoveToWindowResult.NEW_WINDOW);
 
         // Act.
         mMultiInstanceOrchestrator.moveTabGroupToOtherWindow(
@@ -1737,6 +1893,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
         // Verify.
         if (!eligibleOtherWindowExists) {
+            watcher.assertExpected();
             verify(mTabReparentingDelegate)
                     .reparentTabGroupToNewWindow(
                             mTabGroupMetadata,
@@ -1755,6 +1912,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                                                     : PersistedInstanceType.REGULAR)),
                             eq(R.string.menu_move_group_to_other_window));
             callbackCaptor.getValue().onResult(getTestInstanceInfo(DEST_WINDOW_ID, isIncognito));
+            watcher.assertExpected();
             verify(mTabReparentingDelegate)
                     .reparentTabGroupToExistingWindow(
                             eq(mTabbedActivity2), eq(mTabGroupMetadata), eq(-1), eq(true));

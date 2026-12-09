@@ -18,7 +18,6 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -30,6 +29,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
+import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.MoveToWindowResult;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -218,6 +218,8 @@ import java.util.function.Supplier;
 
         if (!MultiWindowUtils.isWithinInstanceLimit(
                 MultiWindowUtils.getAllAppTaskIds(sourceActivity))) {
+            MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                    tabs.size(), MoveToWindowResult.MAX_INSTANCES_EXCEEDED);
             var multiInstanceManager = getMultiInstanceManager(sourceActivity);
             if (multiInstanceManager != null) {
                 multiInstanceManager.showInstanceCreationLimitMessage();
@@ -233,6 +235,8 @@ import java.util.function.Supplier;
                 finalizeCallback,
                 source,
                 /* destGroupTabId= */ Tab.INVALID_TAB_ID);
+        MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                tabs.size(), MoveToWindowResult.NEW_WINDOW);
     }
 
     @Override
@@ -264,6 +268,8 @@ import java.util.function.Supplier;
                 && !tabbedActivity.isActivityFinishingOrDestroyed()) {
             mTabReparentingDelegate.reparentTabsToExistingWindow(
                     tabbedActivity, tabs, destTabIndex, destGroupTabId, bringToFront);
+            MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                    tabs.size(), MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
         } else if (destActivity == null || !destActivity.isFinishing()) {
             Activity sourceActivity = TabUtils.getActivity(tabs.get(0));
             boolean openAdjacently =
@@ -276,6 +282,11 @@ import java.util.function.Supplier;
                     /* finalizeCallback= */ null,
                     NewWindowAppSource.TAB_REPARENTING_TO_INSTANCE_WITH_NO_ACTIVITY,
                     destGroupTabId);
+            MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                    tabs.size(), MoveToWindowResult.EXISTING_INACTIVE_WINDOW);
+        } else {
+            MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                    tabs.size(), MoveToWindowResult.DESTINATION_UNAVAILABLE);
         }
     }
 
@@ -314,7 +325,12 @@ import java.util.function.Supplier;
             ((MultiInstanceManagerApi31) multiInstanceManager)
                     .showTargetSelectorDialog(
                             (instanceInfo) -> {
-                                if (instanceInfo == null) return;
+                                if (instanceInfo == null) {
+                                    MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                                            tabs.size(),
+                                            MoveToWindowResult.TARGET_SELECTOR_CANCELED);
+                                    return;
+                                }
                                 moveTabsToWindowByIdChecked(
                                         instanceInfo.instanceId,
                                         tabs,
@@ -340,6 +356,8 @@ import java.util.function.Supplier;
 
         if (!MultiWindowUtils.isWithinInstanceLimit(
                 MultiWindowUtils.getAllAppTaskIds(sourceActivity))) {
+            MultiWindowMetricsUtils.recordMoveTabGroupToWindowResult(
+                    MoveToWindowResult.MAX_INSTANCES_EXCEEDED);
             MultiInstanceManager multiInstanceManager = getMultiInstanceManager(sourceActivity);
             if (multiInstanceManager != null) {
                 multiInstanceManager.showInstanceCreationLimitMessage();
@@ -350,6 +368,7 @@ import java.util.function.Supplier;
                             sourceActivity, tabGroupMetadata.tabIdsToUrls.size());
             mTabReparentingDelegate.reparentTabGroupToNewWindow(
                     tabGroupMetadata, INVALID_WINDOW_ID, openAdjacently, source);
+            MultiWindowMetricsUtils.recordMoveTabGroupToWindowResult(MoveToWindowResult.NEW_WINDOW);
         }
     }
 
@@ -367,6 +386,8 @@ import java.util.function.Supplier;
                 && !tabbedActivity.isActivityFinishingOrDestroyed()) {
             mTabReparentingDelegate.reparentTabGroupToExistingWindow(
                     tabbedActivity, tabGroupMetadata, destTabIndex, bringToFront);
+            MultiWindowMetricsUtils.recordMoveTabGroupToWindowResult(
+                    MoveToWindowResult.EXISTING_ACTIVE_WINDOW);
         } else {
             boolean openAdjacently =
                     sourceActivity != null
@@ -377,6 +398,8 @@ import java.util.function.Supplier;
                     destWindowId,
                     openAdjacently,
                     NewWindowAppSource.TAB_REPARENTING_TO_INSTANCE_WITH_NO_ACTIVITY);
+            MultiWindowMetricsUtils.recordMoveTabGroupToWindowResult(
+                    MoveToWindowResult.EXISTING_INACTIVE_WINDOW);
         }
     }
 
@@ -407,7 +430,11 @@ import java.util.function.Supplier;
         if (multiInstanceManager != null) {
             multiInstanceManager.showTargetSelectorDialog(
                     (instanceInfo) -> {
-                        if (instanceInfo == null) return;
+                        if (instanceInfo == null) {
+                            MultiWindowMetricsUtils.recordMoveTabGroupToWindowResult(
+                                    MoveToWindowResult.TARGET_SELECTOR_CANCELED);
+                            return;
+                        }
                         moveTabGroupToWindowByIdChecked(
                                 instanceInfo.instanceId,
                                 tabGroupMetadata,
@@ -612,7 +639,8 @@ import java.util.function.Supplier;
                         intent,
                         /* startActivityOptions= */ null,
                         /* finalizeCallback= */ null);
-        RecordUserAction.record("MobileMenuMoveToOtherWindow");
+        MultiWindowMetricsUtils.recordMoveTabsToWindowResult(
+                tabs.size(), MoveToWindowResult.PRE_API_31);
     }
 
     private static void openUrlInOtherWindowApi31(

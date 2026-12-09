@@ -4448,6 +4448,26 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.MultiWindowMode.MoveToWindow.Result{TabObjectType}"
+    enum="MoveToWindowResult" expires_after="2027-06-09">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>aishwaryarj@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Records the terminal outcome of moving a {TabObjectType} to another Chrome
+    window across all move entry points routed through MultiInstanceOrchestrator
+    (including app menu, tab/group context menus, drag-and-drop, keyboard
+    shortcuts, toolbar/strip actions, Recent Tabs restore, and DevTools). Note
+    that drag tear-out launches into newly created windows invoke
+    move*ToWindowByIdChecked on the newly launched activity's window ID and
+    therefore record EXISTING_ACTIVE_WINDOW (tear-outs are separately tracked by
+    drag-and-drop histograms). Does not record pre-API 31 tab-group no-ops or
+    drag-and-drop rejections before reaching MultiInstanceOrchestrator (such as
+    instance-limit rejections during drag start).
+  </summary>
+  <token key="TabObjectType" variants="TabObjectType"/>
+</histogram>
+
 <histogram name="Android.MultiWindowMode.NewWindow.AppSource4"
     enum="NewWindowAppSource" expires_after="2027-07-29">
   <owner>aishwaryarj@google.com</owner>

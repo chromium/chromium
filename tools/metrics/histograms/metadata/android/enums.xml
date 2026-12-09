@@ -2209,6 +2209,20 @@ chromium-metrics-reviews@google.com.
   <int value="13" label="SCROLL"/>
 </enum>
 
+<!-- LINT.IfChange(MoveToWindowResult) -->
+
+<enum name="MoveToWindowResult">
+  <int value="0" label="New window"/>
+  <int value="1" label="Existing active window"/>
+  <int value="2" label="Existing inactive window"/>
+  <int value="3" label="Target selector canceled"/>
+  <int value="4" label="Max instances exceeded"/>
+  <int value="5" label="Pre-API 31"/>
+  <int value="6" label="Destination unavailable"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/android/multiwindow/java/src/org/chromium/chrome/browser/multiwindow/MultiWindowMetricsUtils.java:MoveToWindowResult) -->
+
 <enum name="MultipleUserProfilesState">
   <int value="0" label="Unknown"/>
   <int value="1" label="Single user profile"/>

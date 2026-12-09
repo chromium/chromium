@@ -15,7 +15,6 @@ import android.os.SystemClock;
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -239,7 +238,6 @@ import java.util.List;
         intent.setClassName(appContext, ChromeTabbedActivity.class.getName());
         MultiWindowUtils.setOpenInOtherWindowIntentExtras(
                 intent, context, targetActivity.getClass());
-        RecordUserAction.record("MobileMenuMoveToOtherWindow");
 
         assert !(destGroupTabId != Tab.INVALID_TAB_ID && destTabIndex != TabList.INVALID_TAB_INDEX)
                 : "Only one of dest tab index or dest group tab id should be specified.";

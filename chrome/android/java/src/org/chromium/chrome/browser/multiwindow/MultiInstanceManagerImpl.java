@@ -346,6 +346,9 @@ public class MultiInstanceManagerImpl extends MultiInstanceManager
 
             Tab currentTab = tabModelSelector.getCurrentTab();
             if (currentTab != null) {
+                if (fromMenu) {
+                    RecordUserAction.record("MobileMenuMoveToOtherWindow");
+                }
                 MultiInstanceOrchestratorFactory.getInstance()
                         .moveTabsToOtherWindow(Collections.singletonList(currentTab), appSource);
             }
