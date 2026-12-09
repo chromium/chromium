@@ -4904,8 +4904,7 @@ bool RenderViewContextMenu::IsQRCodeGeneratorEnabled() const {
   }
 
   if (sharing_hub::SharingIsDisabledByPolicy(GetProfile())) {
-    // If the sharing hub is disabled, clicking the QR code item (which tries to
-    // show the sharing hub) won't work.
+    // Hide the QR code item when sharing is disabled by enterprise policy.
     return false;
   }
 

@@ -116,7 +116,6 @@ source_set("impl") {
       "//chrome/browser/glic",
       "//chrome/browser/page_info",
       "//chrome/browser/search_engines",
-      "//chrome/browser/sharing_hub",
       "//chrome/browser/signin",
       "//chrome/browser/themes",
       "//chrome/browser/translate",

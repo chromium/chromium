@@ -14,7 +14,6 @@ source_set("sharing") {
 
   public_deps = [
     "//base",
-    "//chrome/browser/share",
     "//chrome/browser/sharing",
     "//chrome/browser/ui/views/location_bar",
     "//chrome/browser/ui/views/page_action",

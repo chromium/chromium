@@ -1,4 +1,4 @@
-Image Editor for Desktop
+Desktop Region Capture
 
-Contains functionality to launch a PWA image editor for desktop platforms,
-and code to capture a region of the browser window to send to that app.
+Contains screenshot and region-selection overlay support for desktop features
+such as Lens region search.

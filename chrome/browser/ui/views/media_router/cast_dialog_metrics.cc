@@ -92,25 +92,12 @@ DialogActivationLocationAndCastMode GetActivationLocationAndCastMode(
           return DialogActivationLocationAndCastMode::kAppMenuAndRemotePlayback;
       }
       break;
-    case MediaRouterDialogActivationLocation::SHARING_HUB:
-      switch (cast_mode) {
-        case MediaCastMode::PRESENTATION:
-          return DialogActivationLocationAndCastMode::
-              kSharingHubAndPresentation;
-        case MediaCastMode::TAB_MIRROR:
-          return DialogActivationLocationAndCastMode::kSharingHubAndTabMirror;
-        case MediaCastMode::DESKTOP_MIRROR:
-          return DialogActivationLocationAndCastMode::
-              kSharingHubAndDesktopMirror;
-        case MediaCastMode::REMOTE_PLAYBACK:
-          return DialogActivationLocationAndCastMode::
-              kSharingHubAndRemotePlayback;
-      }
-      break;
     // |OVERFLOW_MENU| refers to extension icons hidden in the app menu. That
-    // mode is no longer available for the Cast toolbar icon.
+    // mode is no longer available for the Cast toolbar icon. |SHARING_HUB| is
+    // obsolete after removing the desktop Sharing Hub.
     case MediaRouterDialogActivationLocation::OVERFLOW_MENU:
     case MediaRouterDialogActivationLocation::SYSTEM_TRAY:
+    case MediaRouterDialogActivationLocation::SHARING_HUB:
     case MediaRouterDialogActivationLocation::TOTAL_COUNT:
       break;
   }

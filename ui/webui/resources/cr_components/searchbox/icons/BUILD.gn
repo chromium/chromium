@@ -62,8 +62,6 @@ generate_grd("build_grdp") {
     "incognito_cr23_old.svg",
     "journeys_cr23.svg",
     "journeys_cr23_old.svg",
-    "mac_share_cr23.svg",
-    "mac_share_cr23_old.svg",
     "mic_old.svg",
     "note_custom.svg",
     "note_custom_old.svg",
@@ -81,8 +79,6 @@ generate_grd("build_grdp") {
     "search_cr23_old.svg",
     "search_spark.svg",
     "search_spark_old.svg",
-    "share_cr23.svg",
-    "share_cr23_old.svg",
     "sites.svg",
     "spark.svg",
     "spark_old.svg",
@@ -98,8 +94,6 @@ generate_grd("build_grdp") {
     "translation_cr23_old.svg",
     "trending_up_cr23.svg",
     "trending_up_cr23_old.svg",
-    "win_share_cr23.svg",
-    "win_share_cr23_old.svg",
   ]
   if (!is_chrome_branded) {
     input_files += [

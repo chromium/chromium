@@ -231,20 +231,6 @@ constexpr char kTabIconResourceName[] =
 constexpr char kTrendingUpIconResourceName[] =
     "//resources/cr_components/searchbox/icons/trending_up_cr23.svg";
 
-#if BUILDFLAG(IS_MAC)
-constexpr char kMacShareIconResourceName[] =
-    "//resources/cr_components/searchbox/icons/mac_share_cr23.svg";
-#elif BUILDFLAG(IS_WIN)
-constexpr char kWinShareIconResourceName[] =
-    "//resources/cr_components/searchbox/icons/win_share_cr23.svg";
-#elif BUILDFLAG(IS_LINUX)
-constexpr char kLinuxShareIconResourceName[] =
-    "//resources/cr_components/searchbox/icons/share_cr23.svg";
-#else
-constexpr char kShareIconResourceName[] =
-    "//resources/cr_components/searchbox/icons/share_cr23.svg";
-#endif
-
 bool MatchHasSideTypeAndRenderType(
     const AutocompleteMatch& match,
     omnibox::GroupConfig_SideType side_type,
@@ -851,32 +837,6 @@ std::string SearchboxHandler::VectorIconToResourceName(
     resource_name = kGoogleLensMonochromeLogoIcon;
   } else if (icon.name == vector_icons::kGoogleSitesIcon.name) {
     resource_name = kGoogleSitesIconResourceName;
-  }
-#endif
-
-#if BUILDFLAG(IS_MAC)
-  if (icon.name == (features::IsRoundedIconsEnabled()
-                        ? omnibox::kIosShareIcon.name
-                        : omnibox::kShareMacChromeRefreshOldIcon.name)) {
-    resource_name = kMacShareIconResourceName;
-  }
-#elif BUILDFLAG(IS_WIN)
-  if (icon.name == (features::IsRoundedIconsEnabled()
-                        ? omnibox::kShareWindowsIcon.name
-                        : omnibox::kShareWinChromeRefreshOldIcon.name)) {
-    resource_name = kWinShareIconResourceName;
-  }
-#elif BUILDFLAG(IS_LINUX)
-  if (icon.name == (features::IsRoundedIconsEnabled()
-                        ? omnibox::kSendIcon.name
-                        : omnibox::kShareLinuxChromeRefreshOldIcon.name)) {
-    resource_name = kLinuxShareIconResourceName;
-  }
-#else
-  if (icon.name == (features::IsRoundedIconsEnabled()
-                        ? omnibox::kShareIcon.name
-                        : omnibox::kShareChromeRefreshOldIcon.name)) {
-    resource_name = kShareIconResourceName;
   }
 #endif
 

@@ -52,16 +52,16 @@ enum class DialogActivationLocationAndCastMode {
   kAppMenuAndPresentation,
   kAppMenuAndTabMirror,
   kAppMenuAndDesktopMirror,
-  kAppMenuAndLocalFile,  // Obsolete.
-  kSharingHubAndPresentation,
-  kSharingHubAndTabMirror,
-  kSharingHubAndDesktopMirror,
+  kAppMenuAndLocalFile,         // Obsolete.
+  kSharingHubAndPresentation,   // Obsolete.
+  kSharingHubAndTabMirror,      // Obsolete.
+  kSharingHubAndDesktopMirror,  // Obsolete.
   kPinnedIconAndRemotePlayback,
   kEphemeralIconAndRemotePlayback,
   kContextMenuAndRemotePlayback,
   kPageAndRemotePlayback,
   kAppMenuAndRemotePlayback,
-  kSharingHubAndRemotePlayback,
+  kSharingHubAndRemotePlayback,  // Obsolete.
 
   // NOTE: Do not reorder existing entries, and add entries only immediately
   // above this line. Remember to also update
@@ -79,7 +79,7 @@ enum class MediaRouterDialogActivationLocation {
   PAGE = 3,
   APP_MENU = 4,
   SYSTEM_TRAY = 5,
-  SHARING_HUB = 6,
+  SHARING_HUB = 6,  // Obsolete.
 
   // NOTE: Add entries only immediately above this line. Remember to also update
   // tools/metrics/histograms/enums.xml.

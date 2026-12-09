@@ -6,11 +6,8 @@
 #define CHROME_BROWSER_IMAGE_EDITOR_SCREENSHOT_FLOW_H_
 
 #include <memory>
-#include <string>
 
-#include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "base/supports_user_data.h"
 #include "build/build_config.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
@@ -41,19 +38,6 @@ class EventTarget;
 }  // namespace ui
 
 namespace image_editor {
-
-// Class to associate screenshot capture data with Profile across navigation.
-class ScreenshotCapturedData : public base::SupportsUserData::Data {
- public:
-  ScreenshotCapturedData();
-  ~ScreenshotCapturedData() override;
-  ScreenshotCapturedData(const ScreenshotCapturedData&) = delete;
-  ScreenshotCapturedData& operator=(const ScreenshotCapturedData&) = delete;
-
-  static constexpr char kDataKey[] = "share_hub_screenshot_data";
-
-  base::FilePath screenshot_filepath;
-};
 
 // Result codes to distinguish between how the capture mode was closed.
 enum class ScreenshotCaptureResultCode {
@@ -116,10 +100,8 @@ class ScreenshotFlow : public content::WebContentsObserver,
   ScreenshotFlow& operator=(const ScreenshotFlow&) = delete;
   ~ScreenshotFlow() override;
 
-  // Runs the entire screen capture and optional image editing flow:
-  // Enters screenshot capture mode, allowing the user to choose a region of
-  // the browser window to capture. Shows postprocessing options including
-  // copying to the clipboard or saving.
+  // Runs the screen capture flow: enters screenshot capture mode, allowing the
+  // user to choose a region of the browser window to capture.
   void Start(ScreenshotCaptureCallback flow_callback);
 
   // Runs the screen capture flow, capturing the entire viewport rather than
@@ -222,7 +204,7 @@ class ScreenshotFlow : public content::WebContentsObserver,
   // Observer for |web_contents_|.
   std::unique_ptr<UnderlyingWebContentsObserver> web_contents_observer_;
 
-  // Callback provided to Start().
+  // Callback provided to Start() or StartFullscreenCapture().
   ScreenshotCaptureCallback flow_callback_;
 
   // Callback provided to StartForRegionSelection().

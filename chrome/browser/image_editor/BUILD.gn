@@ -7,15 +7,6 @@ assert(is_chromeos || is_linux || is_mac || is_win,
        "Image Editor is for desktop plaforms only")
 assert(!is_fuchsia, "Fuchsia shouldn't use anything in //chrome")
 
-static_library("image_editor_component_util") {
-  sources = [
-    "image_editor_component_info.cc",
-    "image_editor_component_info.h",
-  ]
-
-  deps = [ "//base" ]
-}
-
 static_library("image_editor") {
   sources = [
     "screenshot_flow.cc",

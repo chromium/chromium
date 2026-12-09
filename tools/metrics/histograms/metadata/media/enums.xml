@@ -2160,7 +2160,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Page"/>
   <int value="4" label="App Menu"/>
   <int value="5" label="System Tray"/>
-  <int value="6" label="Sharing Hub"/>
+  <int value="6" label="(Obsolete) Sharing Hub"/>
 </enum>
 
 <enum name="MediaRouterDialogActivationLocationAndCastMode">
@@ -2184,15 +2184,15 @@ chromium-metrics-reviews@google.com.
   <int value="17" label="App menu and tab mirroring"/>
   <int value="18" label="App menu and desktop mirroring"/>
   <int value="19" label="(Obsolete) App menu and local file"/>
-  <int value="20" label="Sharing Hub and presentation"/>
-  <int value="21" label="Sharing Hub and tab mirroring"/>
-  <int value="22" label="Sharing Hub and desktop mirroring"/>
+  <int value="20" label="(Obsolete) Sharing Hub and presentation"/>
+  <int value="21" label="(Obsolete) Sharing Hub and tab mirroring"/>
+  <int value="22" label="(Obsolete) Sharing Hub and desktop mirroring"/>
   <int value="23" label="Pinned toolbar icon and remote playback"/>
   <int value="24" label="Ephemeral icon and remote playback"/>
   <int value="25" label="Context menu and remote playback"/>
   <int value="26" label="Page and remote playback"/>
   <int value="27" label="App menu and remote playback"/>
-  <int value="28" label="Sharing Hub and remote playback"/>
+  <int value="28" label="(Obsolete) Sharing Hub and remote playback"/>
 </enum>
 
 <enum name="MediaRouterIconState">

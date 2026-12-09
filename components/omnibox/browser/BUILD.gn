@@ -95,8 +95,6 @@ aggregate_vector_icons("omnibox_vector_icons") {
     "search_spark.icon",
     "search_spark_old.icon",
     "secure_page_info_chrome_refresh_old.icon",
-    "share.icon",
-    "share_chrome_refresh_old.icon",
     "spark.icon",
     "star.icon",
     "star_active_chrome_refresh_old.icon",
@@ -117,27 +115,6 @@ aggregate_vector_icons("omnibox_vector_icons") {
     "wb_sunny.icon",
     "wb_sunny_filled.icon",
   ]
-
-  if (is_mac) {
-    sources += [
-      "ios_share.icon",
-      "share_mac_chrome_refresh_old.icon",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "share_win_chrome_refresh_old.icon",
-      "share_windows.icon",
-    ]
-  }
-
-  if (is_linux) {
-    sources += [
-      "send.icon",
-      "share_linux_chrome_refresh_old.icon",
-    ]
-  }
 }
 
 static_library("vector_icons") {
