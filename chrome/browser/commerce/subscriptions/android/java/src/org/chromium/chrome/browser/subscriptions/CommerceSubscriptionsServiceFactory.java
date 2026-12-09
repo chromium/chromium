@@ -52,7 +52,9 @@ public class CommerceSubscriptionsServiceFactory {
         PriceDropNotificationManager priceDropNotificationManager =
                 PriceDropNotificationManagerFactory.create(profile);
         return new CommerceSubscriptionsService(
-                ShoppingServiceFactory.getForProfile(profile), priceDropNotificationManager);
+                profile,
+                ShoppingServiceFactory.getForProfile(profile),
+                priceDropNotificationManager);
     }
 
     /** Sets the CommerceSubscriptionsService for testing. */

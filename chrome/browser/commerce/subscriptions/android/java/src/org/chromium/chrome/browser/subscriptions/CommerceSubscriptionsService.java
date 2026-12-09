@@ -10,17 +10,18 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.lifetime.Destroyable;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.commerce.core.CommerceFeatureUtils;
 import org.chromium.components.commerce.core.ShoppingService;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.concurrent.TimeUnit;
 
@@ -35,9 +36,9 @@ import java.util.concurrent.TimeUnit;
 public class CommerceSubscriptionsService implements Destroyable {
     @VisibleForTesting
     public static final String CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP =
-            ChromePreferenceKeys.COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP;
+            Pref.COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP;
 
-    private final SharedPreferencesManager mSharedPreferencesManager;
+    private final Profile mProfile;
     private final PriceDropNotificationManager mPriceDropNotificationManager;
     private @Nullable ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     private @Nullable PauseResumeWithNativeObserver mPauseResumeWithNativeObserver;
@@ -45,10 +46,11 @@ public class CommerceSubscriptionsService implements Destroyable {
 
     /** Creates a new instance. */
     CommerceSubscriptionsService(
+            Profile profile,
             ShoppingService shoppingService,
             PriceDropNotificationManager priceDropNotificationManager) {
+        mProfile = profile;
         mShoppingService = shoppingService;
-        mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
         mPriceDropNotificationManager = priceDropNotificationManager;
     }
 
@@ -82,15 +84,14 @@ public class CommerceSubscriptionsService implements Destroyable {
     }
 
     private void maybeRecordMetricsAndInitializeSubscriptions() {
-        if (System.currentTimeMillis()
-                        - mSharedPreferencesManager.readLong(
-                                CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP, -1)
+        // This service is only created for original profiles.
+        PrefService prefs = UserPrefs.get(mProfile);
+        if (System.currentTimeMillis() - prefs.getLong(CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP)
                 < TimeUnit.SECONDS.toMillis(
                         CommerceSubscriptionsServiceConfig.getStaleTabLowerBoundSeconds())) {
             return;
         }
-        mSharedPreferencesManager.writeLong(
-                CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP, System.currentTimeMillis());
+        prefs.setLong(CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP, System.currentTimeMillis());
         if (!CommerceFeatureUtils.isShoppingListEligible(mShoppingService)) return;
         recordMetricsForEligibleAccount();
     }

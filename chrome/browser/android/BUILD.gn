@@ -909,6 +909,7 @@ if (is_android) {
       "//components/commerce/core:feature_list",
       "//components/commerce/core:heuristics_provider",
       "//components/commerce/core:merchant_signal_db_proto",
+      "//components/commerce/core:pref_names",
       "//components/commerce/core:proto",
       "//components/content_capture/android",
       "//components/content_settings/android",

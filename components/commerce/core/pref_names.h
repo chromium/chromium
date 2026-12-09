@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_COMMERCE_CORE_PREF_NAMES_H_
 #define COMPONENTS_COMMERCE_CORE_PREF_NAMES_H_
 
+#include "build/build_config.h"
+
 namespace commerce {
 
 // keep-sorted start block=yes newline_separated=yes skip_lines=1
@@ -36,6 +38,15 @@ inline constexpr char kShoppingListBookmarkLastUpdateTime[] =
 inline constexpr char kShoppingListEnabledPrefName[] = "shopping_list_enabled";
 
 // keep-sorted end
+
+#if BUILDFLAG(IS_ANDROID)
+// Int64 containing the time (in milliseconds since the Unix epoch) at which
+// Chrome-managed commerce subscriptions were last initialized. -1 if never.
+// Migrated from the Android SharedPreferences key
+// "Chrome.CommerceSubscriptions.ChromeManagedTimestamp".
+inline constexpr char kCommerceSubscriptionsChromeManagedTimestamp[] =
+    "commerce_subscriptions.chrome_managed_timestamp";
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace commerce
 

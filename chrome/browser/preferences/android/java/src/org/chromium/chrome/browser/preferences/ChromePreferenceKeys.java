@@ -136,13 +136,6 @@ public final class ChromePreferenceKeys {
      */
     public static final String CLOUD_MANAGEMENT_DM_TOKEN = "Chrome.Policy.CloudManagementDMToken";
 
-    /**
-     * Save the timestamp of the last time that chrome-managed commerce subscriptions are
-     * initialized.
-     */
-    public static final String COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP =
-            "Chrome.CommerceSubscriptions.ChromeManagedTimestamp";
-
     public static final String CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT =
             "contextual_search_tap_triggered_promo_count";
 
@@ -970,7 +963,8 @@ public final class ChromePreferenceKeys {
                 CLIPBOARD_SHARED_URI_TIMESTAMP,
                 CLOUD_MANAGEMENT_CLIENT_ID,
                 CLOUD_MANAGEMENT_DM_TOKEN,
-                COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP,
+                // Migrated 12/2026 to prefs::kCommerceSubscriptionsChromeManagedTimestamp.
+                "Chrome.CommerceSubscriptions.ChromeManagedTimestamp",
                 CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED,
                 // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedNonNtpSettings.
                 "Chrome.CrossDeviceImport.FinishedBottomOmnibox",

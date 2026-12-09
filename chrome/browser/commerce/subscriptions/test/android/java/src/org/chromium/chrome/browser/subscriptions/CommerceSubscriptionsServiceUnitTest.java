@@ -14,7 +14,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import org.junit.After;
 import org.junit.Before;
@@ -29,14 +28,12 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactoryJni;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFactory;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerImpl;
@@ -52,7 +49,6 @@ import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 
 import java.util.concurrent.TimeUnit;
 
@@ -65,8 +61,6 @@ public class CommerceSubscriptionsServiceUnitTest {
     @Mock TabModelSelector mTabModelSelector;
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     @Mock private Profile mProfile;
-    @Mock private PrefService mPrefService;
-    @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private CommerceFeatureUtils.Natives mCommerceFeatureUtilsJniMock;
     @Mock private ShoppingServiceFactory.Natives mShoppingServiceFactoryJniMock;
 
@@ -74,7 +68,7 @@ public class CommerceSubscriptionsServiceUnitTest {
     private ArgumentCaptor<PauseResumeWithNativeObserver> mPauseResumeWithNativeObserverCaptor;
 
     private CommerceSubscriptionsService mService;
-    private SharedPreferencesManager mSharedPreferencesManager;
+    private final PrefService mPrefService = PrefService.createForTesting();
     private MockNotificationManagerProxy mMockNotificationManager;
     private PriceDropNotificationManager mPriceDropNotificationManager;
 
@@ -87,8 +81,7 @@ public class CommerceSubscriptionsServiceUnitTest {
         doReturn(mShoppingService).when(mShoppingServiceFactoryJniMock).getForProfile(any());
 
         doNothing().when(mActivityLifecycleDispatcher).register(any());
-        mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
-        mSharedPreferencesManager.writeLong(
+        mPrefService.setLong(
                 CommerceSubscriptionsService.CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP,
                 System.currentTimeMillis()
                         - TimeUnit.SECONDS.toMillis(
@@ -101,13 +94,13 @@ public class CommerceSubscriptionsServiceUnitTest {
         NotificationProxyUtils.setNotificationEnabledForTest(false);
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mMockNotificationManager);
 
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
-        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
 
         mPriceDropNotificationManager = PriceDropNotificationManagerFactory.create(mProfile);
         mService =
-                new CommerceSubscriptionsService(mShoppingService, mPriceDropNotificationManager);
+                new CommerceSubscriptionsService(
+                        mProfile, mShoppingService, mPriceDropNotificationManager);
     }
 
     @After
@@ -157,7 +150,7 @@ public class CommerceSubscriptionsServiceUnitTest {
 
     @Test
     public void testOnResume_TooFrequent() {
-        mSharedPreferencesManager.writeLong(
+        mPrefService.setLong(
                 CommerceSubscriptionsService.CHROME_MANAGED_SUBSCRIPTIONS_TIMESTAMP,
                 System.currentTimeMillis());
 
