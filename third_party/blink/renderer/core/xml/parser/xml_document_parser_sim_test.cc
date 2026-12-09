@@ -99,6 +99,26 @@ class XMLDocumentParserParameterizedSimTest
     : public SimTest,
       public testing::WithParamInterface<bool> {
  protected:
+  Document* LoadXmlWithXsltStylesheet(const char* xml,
+                                      const char* xsl,
+                                      bool expect_cap_alert = false) {
+    SimRequest main_resource("https://example.com/test.xml", "application/xml");
+    SimSubresourceRequest sheet_resource("https://example.com/sheet.xsl",
+                                         "text/xsl");
+    LoadURL("https://example.com/test.xml");
+    main_resource.Write(xml);
+    main_resource.Finish();
+
+    EXPECT_EQ(GetDocument().UsingRustXmlParserForTesting(), GetParam());
+    if (expect_cap_alert) {
+      EXPECT_TRUE(GetDocument().IsCAPAlert());
+    }
+
+    sheet_resource.Complete(xsl);
+    test::RunPendingTasks();
+    return MainFrame().GetFrame()->GetDocument();
+  }
+
   ScopedXMLParsingRustForTest scoped_rust_{GetParam()};
 };
 
@@ -783,6 +803,193 @@ TEST_F(XMLDocumentParserSimTest,
   EXPECT_EQ(iframe->textContent(),
             "<p>&lt;/iframe&gt;&lt;script id=\"injected\"&gt;"
             "&lt;/script&gt;</p>");
+}
+
+// https://crbug.com/581418287
+TEST_P(XMLDocumentParserParameterizedSimTest,
+       XsltImplicitHtmlCdataSectionElementsEscaped) {
+  ScopedXMLRustForNonXsltForTest rust_non_xslt(GetParam());
+  ScopedXSLTForTest disable_xslt(false);
+  ScopedEnableXSLTForCAPAlertsForTest enable_cap(true);
+
+  Document* transformed_doc = LoadXmlWithXsltStylesheet(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\">\n"
+      "  <info>&lt;span id=\"inner\"&gt;sample_data&lt;/span&gt;</info>\n"
+      "</alert>",
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
+      "xmlns:cap=\"urn:oasis:names:tc:emergency:cap:1.2\">"
+      "<xsl:output cdata-section-elements=\"pre\"/>"
+      "<xsl:template match=\"/\">"
+      "<html><body>"
+      "<pre id=\"content\"><xsl:value-of select=\"/cap:alert/cap:info\"/></pre>"
+      "</body></html>"
+      "</xsl:template>"
+      "</xsl:stylesheet>",
+      /*expect_cap_alert=*/true);
+  ASSERT_TRUE(transformed_doc);
+  EXPECT_TRUE(transformed_doc->IsHTMLDocument());
+  EXPECT_EQ(transformed_doc->contentType(), "text/html");
+  EXPECT_FALSE(transformed_doc->getElementById(AtomicString("inner")));
+
+  Element* pre = transformed_doc->getElementById(AtomicString("content"));
+  ASSERT_TRUE(pre);
+  EXPECT_FALSE(pre->firstElementChild());
+  EXPECT_EQ(pre->textContent(), "<span id=\"inner\">sample_data</span>");
+}
+
+// https://crbug.com/581418287
+TEST_P(XMLDocumentParserParameterizedSimTest,
+       XsltExplicitXmlCdataSectionElementsPreserved) {
+  ScopedXMLRustForNonXsltForTest rust_non_xslt(GetParam());
+  ScopedXSLTForTest disable_xslt(false);
+  ScopedEnableXSLTForCAPAlertsForTest enable_cap(true);
+
+  Document* transformed_doc = LoadXmlWithXsltStylesheet(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\">\n"
+      "  <info>&lt;span id=\"inner\"&gt;sample_data&lt;/span&gt;</info>\n"
+      "</alert>",
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
+      "xmlns:cap=\"urn:oasis:names:tc:emergency:cap:1.2\">"
+      "<xsl:output method=\"xml\" cdata-section-elements=\"pre\"/>"
+      "<xsl:template match=\"/\">"
+      "<html><body>"
+      "<pre id=\"content\"><xsl:value-of select=\"/cap:alert/cap:info\"/></pre>"
+      "</body></html>"
+      "</xsl:template>"
+      "</xsl:stylesheet>",
+      /*expect_cap_alert=*/true);
+  ASSERT_TRUE(transformed_doc);
+  EXPECT_TRUE(transformed_doc->IsXMLDocument());
+  Element* pre = transformed_doc->getElementById(AtomicString("content"));
+  ASSERT_TRUE(pre);
+  EXPECT_FALSE(pre->firstElementChild());
+  ASSERT_TRUE(pre->firstChild());
+  EXPECT_EQ(pre->firstChild()->getNodeType(), Node::kCdataSectionNode);
+  EXPECT_EQ(pre->textContent(), "<span id=\"inner\">sample_data</span>");
+}
+
+// https://crbug.com/581418287
+TEST_P(XMLDocumentParserParameterizedSimTest,
+       XsltImplicitXmlCdataSectionElementsPreserved) {
+  ScopedXMLRustForNonXsltForTest rust_non_xslt(GetParam());
+  ScopedXSLTForTest enable_xslt(true);
+
+  Document* transformed_doc = LoadXmlWithXsltStylesheet(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<root><info>&lt;span id=\"inner\"&gt;sample_data&lt;/span&gt;</info>"
+      "</root>",
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+      "<xsl:output cdata-section-elements=\"pre\"/>"
+      "<xsl:template match=\"/\">"
+      "<result><pre id=\"content\"><xsl:value-of select=\"/root/info\"/></pre>"
+      "</result>"
+      "</xsl:template>"
+      "</xsl:stylesheet>");
+  ASSERT_TRUE(transformed_doc);
+  EXPECT_TRUE(transformed_doc->IsXMLDocument());
+  ASSERT_TRUE(transformed_doc->documentElement());
+  EXPECT_EQ(transformed_doc->documentElement()->tagName(), "result");
+  Element* pre = transformed_doc->QuerySelector(AtomicString("pre"));
+  ASSERT_TRUE(pre);
+  EXPECT_FALSE(pre->firstElementChild());
+  ASSERT_TRUE(pre->firstChild());
+  EXPECT_EQ(pre->firstChild()->getNodeType(), Node::kCdataSectionNode);
+  EXPECT_EQ(pre->textContent(), "<span id=\"inner\">sample_data</span>");
+}
+
+// https://crbug.com/581418287
+TEST_P(XMLDocumentParserParameterizedSimTest,
+       XsltProcessorCdataSectionElements) {
+  ScopedXMLRustForNonXsltForTest rust_non_xslt(GetParam());
+  ScopedXSLTForTest enable_xslt(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <body>
+    <script>
+      const parser = new DOMParser();
+      const srcDoc = parser.parseFromString(
+          '<root><item>&lt;span id="inner"&gt;sample_data&lt;/span&gt;</item></root>',
+          'application/xml');
+      function makeSheet(methodAttr) {
+        return parser.parseFromString(
+            '<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">' +
+            '<xsl:output ' + methodAttr + ' cdata-section-elements="pre"/>' +
+            '<xsl:template match="/">' +
+            '<html><body><pre id="content"><xsl:value-of select="/root/item"/></pre></body></html>' +
+            '<pre id="tail"><xsl:value-of select="/root/item"/></pre>' +
+            '</xsl:template></xsl:stylesheet>',
+            'application/xml');
+      }
+
+      const implicitProc = new XSLTProcessor();
+      implicitProc.importStylesheet(makeSheet(''));
+      const explicitProc = new XSLTProcessor();
+      explicitProc.importStylesheet(makeSheet('method="html"'));
+
+      const htmlDoc = implicitProc.transformToDocument(srcDoc);
+      const explicitDoc = explicitProc.transformToDocument(srcDoc);
+      const htmlPre = htmlDoc.getElementById('content');
+      const htmlTail = htmlDoc.getElementById('tail');
+      const explicitPre = explicitDoc.getElementById('content');
+      const explicitTail = explicitDoc.getElementById('tail');
+      document.body.setAttribute('data-doc-type', htmlDoc.contentType);
+      document.body.setAttribute('data-doc-children', String(htmlPre.children.length));
+      document.body.setAttribute('data-doc-text', htmlPre.textContent);
+      document.body.setAttribute('data-doc-matches-explicit',
+          String(htmlPre.innerHTML === explicitPre.innerHTML &&
+                 htmlTail.innerHTML === explicitTail.innerHTML));
+      document.body.setAttribute('data-doc-tail-children', String(htmlTail.children.length));
+      document.body.setAttribute('data-doc-tail-text', htmlTail.textContent);
+
+      const xmlOwner = parser.parseFromString('<owner/>', 'application/xml');
+      const frag = implicitProc.transformToFragment(srcDoc, xmlOwner);
+      const explicitFrag = explicitProc.transformToFragment(srcDoc, xmlOwner);
+      const fragPre = frag.querySelector('#content');
+      const fragTail = frag.querySelector('#tail');
+      const explicitFragPre = explicitFrag.querySelector('#content');
+      const explicitFragTail = explicitFrag.querySelector('#tail');
+      document.body.setAttribute('data-frag-children', String(fragPre.children.length));
+      document.body.setAttribute('data-frag-text', fragPre.textContent);
+      document.body.setAttribute('data-frag-tail-children', String(fragTail.children.length));
+      document.body.setAttribute('data-frag-tail-text', fragTail.textContent);
+      document.body.setAttribute('data-frag-matches-explicit',
+          String(fragPre.innerHTML === explicitFragPre.innerHTML &&
+                 fragTail.innerHTML === explicitFragTail.innerHTML));
+    </script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  Element* body = GetDocument().body();
+  ASSERT_TRUE(body);
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-type")), "text/html");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-children")), "0");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-text")),
+            "<span id=\"inner\">sample_data</span>");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-tail-children")), "0");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-tail-text")),
+            "<span id=\"inner\">sample_data</span>");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-doc-matches-explicit")),
+            "true");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-frag-children")), "0");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-frag-text")),
+            "<span id=\"inner\">sample_data</span>");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-frag-tail-children")), "0");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-frag-tail-text")),
+            "<span id=\"inner\">sample_data</span>");
+  EXPECT_EQ(body->getAttribute(AtomicString("data-frag-matches-explicit")),
+            "true");
 }
 
 }  // namespace

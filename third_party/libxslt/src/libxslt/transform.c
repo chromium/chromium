@@ -3356,6 +3356,53 @@ xsltApplyOneTemplate(xsltTransformContextPtr ctxt,
  ************************************************************************/
 
 /**
+ * xsltConvertCDataToText:
+ * @doc:  the result document
+ *
+ * Retype every CDATA section node in @doc into a plain text node.
+ *
+ * When no output method is specified, the result tree is built under the
+ * xml output method rules, so text under "cdata-section-elements" is stored
+ * as CDATA section nodes. "cdata-section-elements" only applies to the xml
+ * output method (XSLT 1.0, section 16.1). If the html output method is then
+ * selected by default, those nodes must be normalized, since the HTML
+ * serializer writes CDATA section nodes (HTML_PRESERVE_NODE) verbatim.
+ */
+static void
+xsltConvertCDataToText(xmlDocPtr doc)
+{
+    xmlNodePtr cur;
+
+    if (doc == NULL)
+        return;
+
+    cur = doc->children;
+    while (cur != NULL) {
+        if (cur->type == XML_CDATA_SECTION_NODE) {
+            cur->type = XML_TEXT_NODE;
+            cur->name = xmlStringText;
+        }
+
+        if ((cur->type == XML_ELEMENT_NODE) && (cur->children != NULL)) {
+            cur = cur->children;
+            continue;
+        }
+
+        while (cur != NULL) {
+            if (cur->next != NULL) {
+                cur = cur->next;
+                break;
+            }
+            cur = cur->parent;
+            if ((cur == NULL) || (cur == (xmlNodePtr) doc)) {
+                cur = NULL;
+                break;
+            }
+        }
+    }
+}
+
+/**
  * xsltDocumentElem:
  * @ctxt:  an XSLT processing context
  * @node:  The current node
@@ -3777,6 +3824,14 @@ xsltDocumentElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
             if (tmp == root) {
                 ctxt->type = XSLT_OUTPUT_HTML;
                 res->type = XML_HTML_DOCUMENT_NODE;
+                /*
+                 * XSLT 1.0 section 16.1: cdata-section-elements only applies
+                 * to the xml output method, so normalize any CDATA nodes
+                 * created before the default html method was selected.
+                 */
+                if ((ctxt->style != NULL) &&
+                    (ctxt->style->cdataSection != NULL))
+                    xsltConvertCDataToText(res);
                 if (((doctypePublic != NULL) || (doctypeSystem != NULL))) {
                     res->intSubset = xmlCreateIntSubset(res, doctype,
                                                         doctypePublic,
@@ -6118,6 +6173,14 @@ xsltApplyStylesheetInternal(xsltStylesheetPtr style, xmlDocPtr doc,
 		*  transformation on the doc, but functions like
 		*/
                 res->type = XML_HTML_DOCUMENT_NODE;
+                /*
+                 * XSLT 1.0 section 16.1: cdata-section-elements only applies
+                 * to the xml output method, so normalize any CDATA nodes
+                 * created before the default html method was selected.
+                 */
+                if ((ctxt->style != NULL) &&
+                    (ctxt->style->cdataSection != NULL))
+                    xsltConvertCDataToText(res);
                 if (((doctypePublic != NULL) || (doctypeSystem != NULL))) {
                     res->intSubset = xmlCreateIntSubset(res, doctype,
                                                         doctypePublic,

@@ -12,12 +12,14 @@
 #include <libxml/uri.h>
 #include <libxml/xmlmemory.h>
 #include <libxslt/transform.h>
+#include <libxslt/xslt.h>
 #include <libxslt/xsltInternals.h>
 #include <libxslt/xsltutils.h>
 
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -828,6 +830,267 @@ TEST(XMLDocumentParserTest,
   EXPECT_EQ(SerializeAsHTML(
                 "<ns:iframe xmlns:ns=\"urn:test\">&lt;escaped&gt;</ns:iframe>"),
             "<ns:iframe xmlns:ns=\"urn:test\">&lt;escaped&gt;</ns:iframe>\n");
+}
+
+namespace {
+
+bool NodeListContainsCDataSection(xmlNodePtr node) {
+  for (xmlNodePtr cur = node; cur != nullptr; cur = cur->next) {
+    if (cur->type == XML_CDATA_SECTION_NODE) {
+      return true;
+    }
+    if (cur->type != XML_ENTITY_REF_NODE &&
+        NodeListContainsCDataSection(cur->children)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool DocContainsCDataSection(xmlDocPtr doc) {
+  return doc && NodeListContainsCDataSection(doc->children);
+}
+
+struct XsltTransformOutput {
+  std::optional<xmlElementType> doc_type;
+  bool has_cdata = false;
+  std::string serialized;
+};
+
+XsltTransformOutput RunLibxsltTransform(const std::string& stylesheet_xml,
+                                        const std::string& source_xml) {
+  XsltTransformOutput result;
+  xmlDocPtr style_doc = xmlReadMemory(
+      stylesheet_xml.data(), static_cast<int>(stylesheet_xml.size()),
+      "style.xsl", nullptr,
+      XML_PARSE_NOENT | XML_PARSE_DTDATTR | XML_PARSE_NOWARNING |
+          XML_PARSE_NOCDATA);
+  EXPECT_NE(nullptr, style_doc);
+  if (!style_doc) {
+    return result;
+  }
+  xsltStylesheetPtr sheet = xsltParseStylesheetDoc(style_doc);
+  EXPECT_NE(nullptr, sheet);
+  if (!sheet) {
+    xmlFreeDoc(style_doc);
+    return result;
+  }
+  sheet->omitXmlDeclaration = 1;
+
+  xmlDocPtr source_doc =
+      xmlReadMemory(source_xml.data(), static_cast<int>(source_xml.size()),
+                    "source.xml", nullptr, XSLT_PARSE_OPTIONS | XML_PARSE_HUGE);
+  EXPECT_NE(nullptr, source_doc);
+  if (!source_doc) {
+    xsltFreeStylesheet(sheet);
+    return result;
+  }
+
+  xsltTransformContextPtr ctxt = xsltNewTransformContext(sheet, source_doc);
+  EXPECT_NE(nullptr, ctxt);
+  if (ctxt) {
+    xmlDocPtr res = xsltApplyStylesheetUser(sheet, source_doc, nullptr, nullptr,
+                                            nullptr, ctxt);
+    EXPECT_NE(nullptr, res);
+    if (res) {
+      result.doc_type = res->type;
+      result.has_cdata = DocContainsCDataSection(res);
+      xmlChar* out = nullptr;
+      int out_len = 0;
+      EXPECT_GE(xsltSaveResultToString(&out, &out_len, res, sheet), 0);
+      if (out) {
+        result.serialized.assign(reinterpret_cast<const char*>(out),
+                                 static_cast<size_t>(out_len));
+        xmlFree(out);
+      }
+      xmlFreeDoc(res);
+    }
+    xsltFreeTransformContext(ctxt);
+  }
+
+  xmlFreeDoc(source_doc);
+  xsltFreeStylesheet(sheet);
+  return result;
+}
+
+}  // namespace
+
+// https://crbug.com/581418287
+TEST(XMLDocumentParserTest, XsltImplicitHtmlCdataSectionElementsEscaped) {
+  test::TaskEnvironment task_environment;
+  const std::string source_xml =
+      "<r>"
+      "<code>&lt;span id=\"inner\"&gt;sample&lt;/span&gt;</code>"
+      "<js>1 &lt; 2 &amp;&amp; 3 &gt; 1</js>"
+      "</r>";
+
+  struct TestCase {
+    const char* name;
+    const char* ns_decls;
+    const char* cdata_elements;
+    const char* body;
+    const char* expected_substring;
+    const char* forbidden_substring;
+  };
+
+  const TestCase kCases[] = {
+      {"value-of", "", "pre",
+       "<xsl:template match=\"/\"><html><body>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"copy-of-text", "", "pre",
+       "<xsl:template match=\"/\"><html><body>"
+       "<pre><xsl:copy-of select=\"/r/code/text()\"/></pre>"
+       "</body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"literal-text", "", "pre",
+       "<xsl:template match=\"/\"><html><body>"
+       "<pre>lit &lt;span id=\"inner\"&gt;x&lt;/span&gt;</pre>"
+       "</body></html></xsl:template>",
+       "lit &lt;span id=\"inner\"&gt;x&lt;/span&gt;", "<span id=\"inner\">"},
+      {"xsl-text", "", "pre",
+       "<xsl:template match=\"/\"><html><body>"
+       "<pre><xsl:text>&lt;span id=\"inner\"&gt;t&lt;/span&gt;</xsl:text></pre>"
+       "</body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;t&lt;/span&gt;", "<span id=\"inner\">"},
+      {"uppercase-html-root", "", "pre",
+       "<xsl:template match=\"/\"><HTML><body>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</body></HTML></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"leading-comment", "", "pre",
+       "<xsl:template match=\"/\"><xsl:comment>c</xsl:comment><html><body>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"second-top-level-element-after-html", "", "pre",
+       "<xsl:template match=\"/\"><html><body/></html>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"rvt-copy-of", "", "pre",
+       "<xsl:variable name=\"v\"><pre><xsl:value-of select=\"/r/code\"/>"
+       "</pre></xsl:variable>"
+       "<xsl:template match=\"/\"><html><body>"
+       "<xsl:copy-of select=\"$v\"/></body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"namespaced-listed-element", "xmlns:svg=\"http://www.w3.org/2000/svg\"",
+       "svg:text",
+       "<xsl:template match=\"/\"><html><body><svg:svg><svg:text>"
+       "<xsl:value-of select=\"/r/code\"/></svg:text></svg:svg>"
+       "</body></html></xsl:template>",
+       "&lt;span id=\"inner\"&gt;sample&lt;/span&gt;", "<span id=\"inner\">"},
+      {"script-rawtext-preserved", "", "script",
+       "<xsl:template match=\"/\"><html><head>"
+       "<script><xsl:value-of select=\"/r/js\"/></script>"
+       "</head></html></xsl:template>",
+       "<script>1 < 2 && 3 > 1</script>", "&lt;"},
+      {"style-rawtext-preserved", "", "style",
+       "<xsl:template match=\"/\"><html><head>"
+       "<style><xsl:value-of select=\"/r/js\"/></style>"
+       "</head></html></xsl:template>",
+       "<style>1 < 2 && 3 > 1</style>", "&lt;"},
+  };
+
+  for (const auto& tc : kCases) {
+    SCOPED_TRACE(tc.name);
+    const std::string implicit_xsl =
+        std::string(
+            "<xsl:stylesheet version=\"1.0\" "
+            "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" ") +
+        tc.ns_decls + "><xsl:output cdata-section-elements=\"" +
+        tc.cdata_elements + "\"/>" + tc.body + "</xsl:stylesheet>";
+    const std::string explicit_html_xsl =
+        std::string(
+            "<xsl:stylesheet version=\"1.0\" "
+            "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" ") +
+        tc.ns_decls + "><xsl:output method=\"html\" cdata-section-elements=\"" +
+        tc.cdata_elements + "\"/>" + tc.body + "</xsl:stylesheet>";
+
+    XsltTransformOutput implicit_out =
+        RunLibxsltTransform(implicit_xsl, source_xml);
+    XsltTransformOutput explicit_out =
+        RunLibxsltTransform(explicit_html_xsl, source_xml);
+
+    EXPECT_EQ(implicit_out.doc_type, XML_HTML_DOCUMENT_NODE);
+    EXPECT_FALSE(implicit_out.has_cdata);
+    EXPECT_EQ(implicit_out.serialized, explicit_out.serialized);
+    EXPECT_NE(implicit_out.serialized.find(tc.expected_substring),
+              std::string::npos);
+    EXPECT_EQ(implicit_out.serialized.find(tc.forbidden_substring),
+              std::string::npos);
+  }
+}
+
+// https://crbug.com/581418287
+TEST(XMLDocumentParserTest,
+     XsltImplicitHtmlCdataSectionElementsDisableOutputEscapingFailSafe) {
+  test::TaskEnvironment task_environment;
+  const std::string source_xml = "<r><s>&lt;b&gt;bold&lt;/b&gt;</s></r>";
+
+  // When a stylesheet omits method= and places a disable-output-escaping="yes"
+  // node inside an element listed in cdata-section-elements, CDATA conversion
+  // fails safe by escaping the listed element while leaving non-listed elements
+  // unaffected.
+  const std::string xsl =
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+      "<xsl:output cdata-section-elements=\"pre\"/>"
+      "<xsl:template match=\"/\"><html><body>"
+      "<pre><xsl:value-of select=\"/r/s\" "
+      "disable-output-escaping=\"yes\"/></pre>"
+      "<div><xsl:value-of select=\"/r/s\" "
+      "disable-output-escaping=\"yes\"/></div>"
+      "</body></html></xsl:template>"
+      "</xsl:stylesheet>";
+
+  XsltTransformOutput out = RunLibxsltTransform(xsl, source_xml);
+  EXPECT_EQ(out.doc_type, XML_HTML_DOCUMENT_NODE);
+  EXPECT_FALSE(out.has_cdata);
+  EXPECT_NE(out.serialized.find("<pre>&lt;b&gt;bold&lt;/b&gt;</pre>"),
+            std::string::npos);
+  EXPECT_NE(out.serialized.find("<div><b>bold</b></div>"), std::string::npos);
+}
+
+// https://crbug.com/581418287
+TEST(XMLDocumentParserTest, XsltXmlCdataSectionElementsPreserved) {
+  test::TaskEnvironment task_environment;
+  const std::string source_xml =
+      "<r><code>&lt;span id=\"inner\"&gt;sample&lt;/span&gt;</code></r>";
+
+  const std::pair<const char*, const char*> kXmlCases[] = {
+      {"explicit-xml-with-html-root",
+       "<xsl:stylesheet version=\"1.0\" "
+       "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+       "<xsl:output method=\"xml\" cdata-section-elements=\"pre\"/>"
+       "<xsl:template match=\"/\"><html><body>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</body></html></xsl:template></xsl:stylesheet>"},
+      {"implicit-xml-non-html-root",
+       "<xsl:stylesheet version=\"1.0\" "
+       "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+       "<xsl:output cdata-section-elements=\"pre\"/>"
+       "<xsl:template match=\"/\"><doc>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</doc></xsl:template></xsl:stylesheet>"},
+      {"implicit-xml-non-blank-text-before-html",
+       "<xsl:stylesheet version=\"1.0\" "
+       "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+       "<xsl:output cdata-section-elements=\"pre\"/>"
+       "<xsl:template match=\"/\">prefix<html><body>"
+       "<pre><xsl:value-of select=\"/r/code\"/></pre>"
+       "</body></html></xsl:template></xsl:stylesheet>"},
+  };
+
+  for (const auto& [name, xsl] : kXmlCases) {
+    SCOPED_TRACE(name);
+    XsltTransformOutput out = RunLibxsltTransform(xsl, source_xml);
+    EXPECT_EQ(out.doc_type, XML_DOCUMENT_NODE);
+    EXPECT_TRUE(out.has_cdata);
+    EXPECT_NE(
+        out.serialized.find("<![CDATA[<span id=\"inner\">sample</span>]]>"),
+        std::string::npos);
+  }
 }
 
 }  // namespace blink
