@@ -13,11 +13,17 @@
 #include "base/component_export.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "services/webnn/public/cpp/graph_validation_utils.h"
 #include "services/webnn/public/cpp/operand_descriptor.h"
 #include "services/webnn/public/mojom/webnn_graph.mojom.h"
 
 namespace webnn {
+
+// Selects ML Drift's IrModel initialization pipeline instead of the legacy
+// GraphFloat32 pipeline for LiteRT GPU compilation.
+COMPONENT_EXPORT(WEBNN_SERVICE)
+BASE_DECLARE_FEATURE(kWebNNLiteRTUseIrModel);
 
 struct Float16 {
   uint16_t data;

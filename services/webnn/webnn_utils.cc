@@ -23,6 +23,8 @@
 
 namespace webnn {
 
+BASE_FEATURE(kWebNNLiteRTUseIrModel, base::FEATURE_DISABLED_BY_DEFAULT);
+
 namespace {
 
 #if BUILDFLAG(BUILD_TFLITE_WITH_XNNPACK)

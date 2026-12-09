@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -37,6 +38,7 @@
 #include "services/webnn/webnn_constant_operand.h"
 #include "services/webnn/webnn_graph_impl.h"
 #include "services/webnn/webnn_switches.h"
+#include "services/webnn/webnn_utils.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/dawn/include/dawn/native/DawnNative.h"
 #include "third_party/dawn/include/dawn/webgpu.h"
@@ -511,6 +513,11 @@ class GraphImplLiteRt::ComputeResources {
       // single-subgraph models so it's not necessary. This avoids some
       // shared-weight path bugs in ML Drift.
       gpu_options->EnableConstantTensorSharing(false);
+      // Explicitly select ML Drift's IrModel vs legacy GraphFloat32 pipeline so
+      // behavior stays controlled by `kWebNNLiteRTUseIrModel` regardless of
+      // upstream LiteRT defaults.
+      gpu_options->SetUseIrModel(
+          base::FeatureList::IsEnabled(kWebNNLiteRTUseIrModel));
     }
 #if BUILDFLAG(BUILD_LITERT_WITH_XNNPACK)
     accelerators |= ::litert::HwAccelerators::kCpu;
