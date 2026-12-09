@@ -48,6 +48,7 @@
 namespace blink {
 
 class ExceptionState;
+class ScriptState;
 class StorageAccessHandle;
 class V8UnionSharedWorkerOptionsOrString;
 class V8UnionTrustedScriptURLOrUSVString;
@@ -59,11 +60,11 @@ class CORE_EXPORT SharedWorker final
   DEFINE_WRAPPERTYPEINFO();
 
  public:
-  // Creates and binds a shared worker for the given `context` using `url` and
-  // `name_or_options` for the initialization. Any reportable errors are
+  // Creates and binds a shared worker for the given `script_state` using `url`
+  // and `name_or_options` for the initialization. Any reportable errors are
   // recorded in `exception_state`.
   static SharedWorker* Create(
-      ExecutionContext* context,
+      ScriptState* script_state,
       const V8UnionTrustedScriptURLOrUSVString* url,
       const V8UnionSharedWorkerOptionsOrString* name_or_options,
       ExceptionState& exception_state);
@@ -73,7 +74,7 @@ class CORE_EXPORT SharedWorker final
   // workers in some non-default storage partition.
   static SharedWorker* Create(
       base::PassKey<StorageAccessHandle>,
-      ExecutionContext* context,
+      ScriptState* script_state,
       const String& url,
       const V8UnionSharedWorkerOptionsOrString* name_or_options,
       ExceptionState& exception_state,
@@ -100,7 +101,7 @@ class CORE_EXPORT SharedWorker final
   friend class SharedWorkerPermissionsPolicyTest;
 
   static SharedWorker* CreateImpl(
-      ExecutionContext* context,
+      ScriptState* script_state,
       const String& url,
       const V8UnionSharedWorkerOptionsOrString* name_or_options,
       ExceptionState& exception_state,

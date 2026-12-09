@@ -14,6 +14,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -45,6 +46,7 @@
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host.mojom-blink.h"
 #include "third_party/blink/public/platform/scheduler/web_scoped_virtual_time_pauser.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/public/platform/web_worker_fetch_context.h"
 #include "third_party/blink/renderer/bindings/core/v8/sanitize_script_errors.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/post_message_helper.h"
@@ -98,6 +100,8 @@
 #include "third_party/blink/renderer/core/workers/worker_settings.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
@@ -1454,7 +1458,7 @@ TEST_F(DedicatedWorkerDisabledTest, DedicatedWorkerDisabledInFrame) {
   NavigateTo(KURL("https://example.com/"));
   DummyExceptionStateForTesting exception_state;
   DedicatedWorker* worker = DedicatedWorker::Create(
-      GetFrame().DomWindow(),
+      ToScriptStateForMainWorld(&GetFrame()),
       MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
           "https://example.com/worker.js"),
       WorkerOptions::Create(), exception_state);
@@ -1489,11 +1493,43 @@ class DedicatedWorkerConstructorTestBase : public PageTestBase {
   DedicatedWorker* CreateWorker(const String& url,
                                 ExceptionState& exception_state) {
     return DedicatedWorker::Create(
-        GetFrame().DomWindow(),
+        ToScriptStateForMainWorld(&GetFrame()),
         MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(url),
         WorkerOptions::Create(), exception_state);
   }
 };
+
+TEST_F(DedicatedWorkerConstructorTestBase,
+       StorageRestrictedIsolatedWorldBlocksWorkerCreation) {
+  constexpr int32_t kBlockedWorldId = 34;
+  WebIsolatedWorldInfo info;
+  info.is_restricted = true;
+  SetIsolatedWorldInfo(kBlockedWorldId, info);
+  base::ScopedClosureRunner reset_world(base::BindOnce([] {
+    SetIsolatedWorldInfo(kBlockedWorldId, WebIsolatedWorldInfo());
+    ClearIsolatedWorldRestrictionForTesting(kBlockedWorldId);
+  }));
+
+  LocalFrame& frame = GetFrame();
+  ScriptState* main_state = ToScriptStateForMainWorld(&frame);
+  ScriptState* blocked_state =
+      ToScriptState(&frame, *DOMWrapperWorld::EnsureIsolatedWorld(
+                                main_state->GetIsolate(), kBlockedWorldId));
+  {
+    ScriptState::Scope scope(blocked_state);
+    DummyExceptionStateForTesting dedicated_ec;
+    auto* url = MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
+        "https://example.test/worker.js");
+    EXPECT_EQ(DedicatedWorker::Create(blocked_state, url,
+                                      WorkerOptions::Create(), dedicated_ec),
+              nullptr);
+    EXPECT_EQ(dedicated_ec.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(dedicated_ec.Message(),
+              "Worker creation is disabled in this isolated world.");
+  }
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kWorkerStart));
+}
 
 class DedicatedWorkerConstructorTest
     : public DedicatedWorkerConstructorTestBase,
@@ -2527,7 +2563,7 @@ class DedicatedWorkerPermissionsPolicyTest : public PageTestBase {
       options->setAllow(allow);
     }
     return DedicatedWorker::Create(
-        GetFrame().DomWindow(),
+        ToScriptStateForMainWorld(&GetFrame()),
         MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(url), options,
         exception_state);
   }
@@ -3015,7 +3051,7 @@ TEST_F(DedicatedWorkerTest, PermissionsPolicyInWorkerGlobalScope) {
   WorkerOptions* options = WorkerOptions::Create();
   options->setAllow("usb 'none'");
   DedicatedWorker* worker = DedicatedWorker::Create(
-      GetFrame().DomWindow(),
+      ToScriptStateForMainWorld(&GetFrame()),
       MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
           script_url.GetString()),
       options, exception_state);

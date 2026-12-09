@@ -17,9 +17,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_union_sharedworkeroptions_string.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_trustedscripturl_usvstring.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_storage_access_types.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_storage_estimate.h"
+#include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -32,6 +34,7 @@
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/network/http_parsers.h"
 #include "third_party/blink/renderer/platform/testing/scoped_mocked_url.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -358,7 +361,7 @@ TEST_P(StorageAccessHandleTest, LoadHandle) {
   {
     V8TestingScope scope;
     storage_access_handle->SharedWorker(
-        scope.GetExecutionContext(),
+        scope.GetScriptState(),
         MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(""), nullptr,
         scope.GetExceptionState());
     EXPECT_EQ(scope.GetExceptionState().CodeAs<DOMExceptionCode>(),
@@ -514,6 +517,7 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   storage_only_types->setCaches(true);
   storage_only_types->setGetDirectory(true);
   storage_only_types->setEstimate(true);
+  storage_only_types->setSharedWorker(true);
 
   ScriptState* main_state = ToScriptStateForMainWorld(frame);
   ScriptState* blocked_state =
@@ -545,6 +549,9 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_FALSE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate));
+  EXPECT_FALSE(window->document()->IsUseCounted(
+      WebFeature::
+          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker));
 
   // Main-world construction records storage counters and binds the remote.
   {
@@ -570,6 +577,9 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_TRUE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate));
+  EXPECT_TRUE(window->document()->IsUseCounted(
+      WebFeature::
+          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker));
 }
 
 TEST(StorageAccessHandleIsolatedWorldTest,
@@ -626,9 +636,6 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_TRUE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_BroadcastChannel));
-  EXPECT_TRUE(window->document()->IsUseCounted(
-      WebFeature::
-          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker));
 
   // Storage-gated request-time counters are skipped.
   EXPECT_FALSE(window->document()->IsUseCounted(
@@ -648,6 +655,9 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_FALSE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate));
+  EXPECT_FALSE(window->document()->IsUseCounted(
+      WebFeature::
+          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker));
 }
 
 TEST(StorageAccessHandleIsolatedWorldTest,
@@ -727,6 +737,16 @@ TEST(StorageAccessHandleIsolatedWorldTest,
               static_cast<uint16_t>(DOMExceptionCode::kSecurityError));
     EXPECT_EQ(dir_err->message(),
               StorageAccessHandle::kStorageDisabledInIsolatedWorld);
+
+    DummyExceptionStateForTesting sw_ec;
+    auto* sw_url = MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
+        "https://www.example.com/shared.js");
+    EXPECT_EQ(handle->SharedWorker(blocked_state, sw_url, nullptr, sw_ec),
+              nullptr);
+    EXPECT_EQ(sw_ec.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(sw_ec.Message(),
+              StorageAccessHandle::kStorageDisabledInIsolatedWorld);
   }
 
   // Ungated accessors (e.g., `locks()`) remain usable on a handle constructed
@@ -763,6 +783,9 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_FALSE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate_Use));
+  EXPECT_FALSE(window->document()->IsUseCounted(
+      WebFeature::
+          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker_Use));
 
   // Main world retains access and records the *_Use counters.
   {
@@ -791,6 +814,14 @@ TEST(StorageAccessHandleIsolatedWorldTest,
     DummyExceptionStateForTesting dir_ec;
     handle->getDirectory(main_state, dir_ec);
     EXPECT_FALSE(dir_ec.HadException());
+
+    DummyExceptionStateForTesting sw_ec;
+    auto* sw_url = MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
+        "https://www.example.com/shared.js");
+    auto* sw_options = MakeGarbageCollected<V8UnionSharedWorkerOptionsOrString>(
+        g_empty_string);
+    handle->SharedWorker(main_state, sw_url, sw_options, sw_ec);
+    EXPECT_FALSE(sw_ec.HadException());
   }
 
   EXPECT_TRUE(window->document()->IsUseCounted(
@@ -811,6 +842,48 @@ TEST(StorageAccessHandleIsolatedWorldTest,
   EXPECT_TRUE(window->document()->IsUseCounted(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate_Use));
+  EXPECT_TRUE(window->document()->IsUseCounted(
+      WebFeature::
+          kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker_Use));
+
+  // Even when the page enforces Trusted Types, blocked-world `SharedWorker()`
+  // fails on the isolated-world check before invoking Trusted Types.
+  window->GetContentSecurityPolicy()->AddPolicies(ParseContentSecurityPolicies(
+      "require-trusted-types-for 'script'",
+      network::mojom::ContentSecurityPolicyType::kEnforce,
+      network::mojom::ContentSecurityPolicySource::kMeta,
+      *(window->GetSecurityOrigin())));
+  {
+    ScriptState::Scope scope(blocked_state);
+    DummyExceptionStateForTesting tt_sw_ec;
+    auto* sw_url = MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
+        "https://www.example.com/shared.js");
+    EXPECT_EQ(handle->SharedWorker(blocked_state, sw_url, nullptr, tt_sw_ec),
+              nullptr);
+    EXPECT_EQ(tt_sw_ec.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+    EXPECT_EQ(tt_sw_ec.Message(),
+              StorageAccessHandle::kStorageDisabledInIsolatedWorld);
+  }
+  EXPECT_FALSE(window->document()->IsUseCounted(
+      WebFeature::kTrustedTypesAssignmentError));
+
+  // Verify Trusted Types is enforced for the main world.
+  {
+    ScriptState::Scope scope(main_state);
+    DummyExceptionStateForTesting main_tt_ec;
+    auto* sw_url = MakeGarbageCollected<V8UnionTrustedScriptURLOrUSVString>(
+        "https://www.example.com/shared.js");
+    auto* sw_options = MakeGarbageCollected<V8UnionSharedWorkerOptionsOrString>(
+        g_empty_string);
+    EXPECT_EQ(handle->SharedWorker(main_state, sw_url, sw_options, main_tt_ec),
+              nullptr);
+    EXPECT_TRUE(main_tt_ec.HadException());
+    EXPECT_NE(main_tt_ec.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+  }
+  EXPECT_TRUE(window->document()->IsUseCounted(
+      WebFeature::kTrustedTypesAssignmentError));
 }
 
 class StorageAccessHandleIsolatedWorldSimTest : public SimTest {
@@ -877,6 +950,7 @@ TEST_F(StorageAccessHandleIsolatedWorldSimTest,
       "    {caches: true},"
       "    {getDirectory: true},"
       "    {estimate: true},"
+      "    {SharedWorker: true},"
       "  ];"
       "  const out = [];"
       "  for (const opt of opts) {"
@@ -892,7 +966,8 @@ TEST_F(StorageAccessHandleIsolatedWorldSimTest,
   EXPECT_EQ(
       EvalIsolatedWorld(child_web_frame, kBlockedWorldId, "window._saOutcomes"),
       StrCat({expected_item, "|", expected_item, "|", expected_item, "|",
-              expected_item, "|", expected_item, "|", expected_item}));
+              expected_item, "|", expected_item, "|", expected_item, "|",
+              expected_item}));
   EXPECT_EQ(permission_bind_count, 0);
 
   // Requesting an ungated capability (locks) still reaches PermissionService.
