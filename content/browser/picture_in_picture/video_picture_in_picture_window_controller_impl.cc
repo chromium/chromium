@@ -13,6 +13,7 @@
 #include "content/browser/media/media_web_contents_observer.h"
 #include "content/browser/media/session/media_session_impl.h"
 #include "content/browser/picture_in_picture/document_picture_in_picture_window_controller_impl.h"
+#include "content/browser/picture_in_picture/picture_in_picture_service_impl.h"
 #include "content/browser/picture_in_picture/picture_in_picture_session.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/content_browser_client.h"
@@ -24,6 +25,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_client.h"
 #include "media/base/media_switches.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 
 namespace content {
 
@@ -99,7 +101,12 @@ void VideoPictureInPictureWindowControllerImpl::Show() {
       media_session_action_previous_slide_handled_);
   window_->SetFaviconImages(favicon_images_);
   window_->SetSourceTitle(source_title_);
+  base::WeakPtr<WebContents> weak_web_contents = web_contents()->GetWeakPtr();
   window_->ShowInactive();
+  if (!weak_web_contents || web_contents()->IsBeingDestroyed() ||
+      !active_session_ || !window_) {
+    return;
+  }
   GetWebContentsImpl()->SetHasPictureInPictureVideo(true);
 }
 
@@ -347,15 +354,33 @@ PictureInPictureResult VideoPictureInPictureWindowControllerImpl::StartSession(
     }
   }
 
+  const bool was_immersive = is_immersive_;
+  const PictureInPictureSession* const previous_session = active_session_.get();
+  base::WeakPtr<WebContents> weak_web_contents = web_contents()->GetWeakPtr();
+  base::WeakPtr<PictureInPictureServiceImpl> weak_service =
+      service->GetWeakPtr();
+
   is_immersive_ = immersive_options.has_value();
 
   PictureInPictureResult result = PictureInPictureResult::kNotSupported;
   WebContentsDelegate* delegate = web_contents()->GetDelegate();
   if (delegate && (IsImmersive() ? delegate->IsImmersivePlaybackEnabled()
                                  : delegate->IsPictureInPictureEnabled())) {
-    base::WeakPtr<WebContents> weak_web_contents = web_contents()->GetWeakPtr();
     result = GetWebContentsImpl()->EnterPictureInPicture();
     if (!weak_web_contents) {
+      return PictureInPictureResult::kNotSupported;
+    }
+    if (!weak_service || web_contents()->IsBeingDestroyed()) {
+      if (!active_session_) {
+        is_immersive_ = false;
+        on_window_created_notify_observers_callback_.Reset();
+        if (result == PictureInPictureResult::kSuccess &&
+            !web_contents()->IsBeingDestroyed()) {
+          GetWebContentsImpl()->ExitPictureInPicture();
+        }
+      } else if (active_session_.get() == previous_session) {
+        is_immersive_ = was_immersive;
+      }
       return PictureInPictureResult::kNotSupported;
     }
   }
@@ -363,7 +388,11 @@ PictureInPictureResult VideoPictureInPictureWindowControllerImpl::StartSession(
   // Picture-in-Picture may not be supported by all embedders, so we should only
   // create the session if the EnterPictureInPicture request was successful.
   if (result != PictureInPictureResult::kSuccess) {
-    is_immersive_ = false;
+    if (!active_session_) {
+      is_immersive_ = false;
+    } else if (active_session_.get() == previous_session) {
+      is_immersive_ = was_immersive;
+    }
     return result;
   }
 
@@ -377,15 +406,44 @@ PictureInPictureResult VideoPictureInPictureWindowControllerImpl::StartSession(
   active_session_ = std::make_unique<PictureInPictureSession>(
       service, player_id, std::move(player_remote),
       session_remote->InitWithNewPipeAndPassReceiver(), std::move(observer));
+  const PictureInPictureSession* const expected_session = active_session_.get();
+
+  auto is_session_invalidated = [&](bool require_window = true) {
+    if (!weak_web_contents || web_contents()->IsBeingDestroyed() ||
+        !weak_service || active_session_.get() != expected_session ||
+        (require_window && !window_)) {
+      if (weak_web_contents && !active_session_) {
+        on_window_created_notify_observers_callback_.Reset();
+      }
+      *session_remote = mojo::NullRemote();
+      *window_size = gfx::Size();
+      return true;
+    }
+    return false;
+  };
 
   // There can be a window already if this session is replacing an old one,
   // without the old one being closed first.
   if (!window_) {
-    window_ =
+    auto window =
         GetContentClient()->browser()->CreateWindowForVideoPictureInPicture(
             this);
+    if (is_session_invalidated(/*require_window=*/false)) {
+      return PictureInPictureResult::kNotSupported;
+    }
+    if (!window) {
+      is_immersive_ = false;
+      on_window_created_notify_observers_callback_.Reset();
+      active_session_->Shutdown();
+      if (weak_web_contents && active_session_.get() == expected_session) {
+        active_session_ = nullptr;
+      }
+      *session_remote = mojo::NullRemote();
+      *window_size = gfx::Size();
+      return PictureInPictureResult::kNotSupported;
+    }
+    window_ = std::move(window);
   }
-  DCHECK(window_) << "Picture in Picture requires a valid window.";
 
   // If this is an immersive Picture-in-Picture session, set the immersive
   // options on the window.
@@ -398,9 +456,15 @@ PictureInPictureResult VideoPictureInPictureWindowControllerImpl::StartSession(
   EmbedSurface(surface_id, natural_size);
   SetShowPlayPauseButton(show_play_pause_button);
   Show();
+  if (is_session_invalidated()) {
+    return PictureInPictureResult::kNotSupported;
+  }
 
   if (on_window_created_notify_observers_callback_) {
     std::move(on_window_created_notify_observers_callback_).Run();
+    if (is_session_invalidated()) {
+      return PictureInPictureResult::kNotSupported;
+    }
   }
 
   // TODO(crbug.com/40227464): Rather than set this synchronously, we should

@@ -63,6 +63,8 @@ class CONTENT_EXPORT PictureInPictureServiceImpl final
       const media::VideoSpatialFormat& spatial_format,
       StartSessionCallback) final;
 
+  base::WeakPtr<PictureInPictureServiceImpl> GetWeakPtr();
+
  private:
   friend class PictureInPictureSession;
 
@@ -81,8 +83,12 @@ class CONTENT_EXPORT PictureInPictureServiceImpl final
       std::unique_ptr<PendingSession> pending_session,
       ImmersivePlaybackConfirmationResult result);
 
+  // Invalidated on each `StartSession()` call to cancel in-flight immersive
+  // confirmation callbacks.
   base::WeakPtrFactory<PictureInPictureServiceImpl>
       immersive_confirmation_weak_factory_{this};
+
+  base::WeakPtrFactory<PictureInPictureServiceImpl> weak_factory_{this};
 };
 
 }  // namespace content

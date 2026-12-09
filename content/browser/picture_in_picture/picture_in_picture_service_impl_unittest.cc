@@ -9,9 +9,12 @@
 #include <tuple>
 #include <utility>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/bad_message.h"
 #include "content/browser/media/session/media_session_impl.h"
@@ -19,7 +22,10 @@
 #include "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.h"
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/test/test_render_frame_host.h"
@@ -115,7 +121,14 @@ class TestOverlayWindow : public VideoOverlayWindow {
 
   bool IsActive() const override { return false; }
   void Close() override {}
-  void ShowInactive() override {}
+  void ShowInactive() override {
+    if (on_show_inactive_) {
+      std::move(on_show_inactive_).Run();
+    }
+  }
+  void set_on_show_inactive(base::OnceClosure callback) {
+    on_show_inactive_ = std::move(callback);
+  }
   void Hide() override {}
   bool IsVisible() const override { return false; }
   gfx::Rect GetBounds() override { return gfx::Rect(size_); }
@@ -153,6 +166,7 @@ class TestOverlayWindow : public VideoOverlayWindow {
  private:
   gfx::Size size_;
   viz::SurfaceId surface_id_;
+  base::OnceClosure on_show_inactive_;
 };
 
 class PictureInPictureTestBrowserClient : public TestContentBrowserClient {
@@ -160,10 +174,22 @@ class PictureInPictureTestBrowserClient : public TestContentBrowserClient {
   PictureInPictureTestBrowserClient() = default;
   ~PictureInPictureTestBrowserClient() override = default;
 
+  void set_on_show_inactive(base::OnceClosure callback) {
+    on_show_inactive_ = std::move(callback);
+  }
+
   std::unique_ptr<VideoOverlayWindow> CreateWindowForVideoPictureInPicture(
       VideoPictureInPictureWindowController* controller) override {
-    return TestOverlayWindow::Create(controller);
+    auto window = TestOverlayWindow::Create(controller);
+    if (on_show_inactive_) {
+      static_cast<TestOverlayWindow*>(window.get())
+          ->set_on_show_inactive(std::move(on_show_inactive_));
+    }
+    return window;
   }
+
+ private:
+  base::OnceClosure on_show_inactive_;
 };
 
 // Helper class with a dummy implementation of the media::mojom::MediaPlayer
@@ -252,7 +278,18 @@ class PictureInPictureServiceImplTest : public RenderViewHostImplTestHarness {
 
   PictureInPictureServiceImpl& service() { return *service_impl_; }
 
+  void ResetInitialService() {
+    if (service_impl_) {
+      service_impl_.ExtractAsDangling()->ResetAndDeleteThis();
+    }
+    service_remote_.reset();
+  }
+
   PictureInPictureDelegate& delegate() { return delegate_; }
+
+  PictureInPictureTestBrowserClient& browser_client() {
+    return browser_client_;
+  }
 
   const viz::SurfaceId& surface_id() const { return surface_id_; }
 
@@ -1336,6 +1373,363 @@ TEST_F(PictureInPictureServiceImplTest,
   controller->EmbedSurface(direct_surface_id, gfx::Size());
   EXPECT_EQ(window_size(), controller->GetSize());
   EXPECT_EQ(direct_surface_id, test_window->surface_id());
+}
+
+// Regression test for crbug.com/588924705: A discarded and crashed frame must
+// not start a Picture-in-Picture session (which previously made the hidden tab
+// active, triggered a synchronous reload and early RFH swap, and freed
+// `PictureInPictureServiceImpl` while `StartSessionInternal()` was on the
+// stack).
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_DiscardedAndCrashedFrameDoesNotStartSession) {
+  base::test::ScopedFeatureList feature_list{features::kWebContentsDiscard};
+  ResetInitialService();
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://example.com"));
+
+  mojo::Remote<blink::mojom::PictureInPictureService> local_service_remote;
+  PictureInPictureServiceImpl::Create(
+      main_test_rfh(), local_service_remote.BindNewPipeAndPassReceiver());
+
+  contents()->WasHidden();
+  contents()->Discard(base::DoNothing());
+  TestRenderFrameHost* discarded_rfh = main_test_rfh();
+  discarded_rfh->GetProcess()->SimulateCrash();
+
+  ASSERT_FALSE(discarded_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(contents()->GetController().NeedsReload());
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents())).Times(0);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  bool callback_called = false;
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out(10, 10);
+  local_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      base::BindLambdaForTesting(
+          [&](mojo::PendingRemote<blink::mojom::PictureInPictureSession> remote,
+              const gfx::Size& size) {
+            callback_called = true;
+            if (remote.is_valid()) {
+              session_remote_out.Bind(std::move(remote));
+            }
+            window_size_out = size;
+          }));
+  local_service_remote.FlushForTesting();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(gfx::Size(), window_size_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
+  EXPECT_TRUE(contents()->GetController().NeedsReload());
+}
+
+// Regression test for crbug.com/588924705: A discarded frame whose renderer
+// process has not exited yet must still be rejected from starting a session.
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_DiscardedLiveFrameDoesNotStartSession) {
+  base::test::ScopedFeatureList feature_list{features::kWebContentsDiscard};
+  ResetInitialService();
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://example.com"));
+
+  mojo::Remote<blink::mojom::PictureInPictureService> local_service_remote;
+  PictureInPictureServiceImpl::Create(
+      main_test_rfh(), local_service_remote.BindNewPipeAndPassReceiver());
+
+  contents()->WasHidden();
+  contents()->Discard(base::DoNothing());
+  ASSERT_TRUE(main_test_rfh()->IsRenderFrameLive());
+  ASSERT_TRUE(contents()->GetController().NeedsReload());
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents())).Times(0);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out(10, 10);
+  local_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      BindSession(session_remote_out, window_size_out));
+  local_service_remote.FlushForTesting();
+
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(gfx::Size(), window_size_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
+  EXPECT_TRUE(contents()->GetController().NeedsReload());
+}
+
+// Regression test for crbug.com/588924705: A crashed frame in a hidden tab that
+// needs reload (even without `kWebContentsDiscard`, e.g. Android background
+// crash) must not start a Picture-in-Picture session.
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_CrashedFrameWithNeedsReloadDoesNotStartSession) {
+  ResetInitialService();
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://example.com"));
+
+  mojo::Remote<blink::mojom::PictureInPictureService> local_service_remote;
+  PictureInPictureServiceImpl::Create(
+      main_test_rfh(), local_service_remote.BindNewPipeAndPassReceiver());
+
+  contents()->WasHidden();
+  contents()->GetController().SetNeedsReload();
+  main_test_rfh()->GetProcess()->SimulateCrash();
+  ASSERT_FALSE(main_test_rfh()->IsRenderFrameLive());
+  ASSERT_TRUE(contents()->GetController().NeedsReload());
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents())).Times(0);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out(10, 10);
+  local_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      BindSession(session_remote_out, window_size_out));
+  local_service_remote.FlushForTesting();
+
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(gfx::Size(), window_size_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
+  EXPECT_TRUE(contents()->GetController().NeedsReload());
+}
+
+// Regression test for crbug.com/588924705: If an observer synchronously
+// destroys the requesting frame (and `PictureInPictureServiceImpl`) during
+// `Show()`, neither `VideoPictureInPictureWindowControllerImpl::StartSession()`
+// nor `PictureInPictureServiceImpl::StartSessionInternal()` may use-after-free.
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_ServiceDeletedDuringShowDoesNotUseAfterFree) {
+  class DetachFrameOnPipObserver : public WebContentsObserver {
+   public:
+    DetachFrameOnPipObserver(WebContents* web_contents,
+                             TestRenderFrameHost* frame_to_detach)
+        : WebContentsObserver(web_contents),
+          frame_to_detach_(frame_to_detach) {}
+
+    void MediaPictureInPictureChanged(bool is_picture_in_picture) override {
+      if (is_picture_in_picture && frame_to_detach_) {
+        frame_to_detach_.ExtractAsDangling()->Detach();
+      }
+    }
+
+   private:
+    raw_ptr<TestRenderFrameHost> frame_to_detach_;
+  };
+
+  TestRenderFrameHost* child_rfh = main_test_rfh()->AppendChild("subframe");
+  NavigationSimulator::CreateRendererInitiated(GURL("https://example.com"),
+                                               child_rfh)
+      ->Commit();
+
+  mojo::Remote<blink::mojom::PictureInPictureService> child_service_remote;
+  PictureInPictureServiceImpl::Create(
+      child_rfh, child_service_remote.BindNewPipeAndPassReceiver());
+
+  DetachFrameOnPipObserver detach_observer(contents(), child_rfh);
+
+  bool observer_notified = false;
+  GetController()->SetOnWindowCreatedNotifyObserversCallback(
+      base::BindLambdaForTesting([&]() { observer_notified = true; }));
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents()))
+      .WillOnce(testing::Return(PictureInPictureResult::kSuccess));
+  EXPECT_CALL(delegate(), ExitPictureInPicture()).Times(1);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out;
+  child_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      BindSession(session_remote_out, window_size_out));
+  child_service_remote.FlushForTesting();
+
+  EXPECT_FALSE(observer_notified);
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
+}
+
+// Regression test for crbug.com/588924705: If `EnterPictureInPicture()`
+// synchronously destroys the requesting frame/service, `StartSession()` must
+// exit PiP and return without creating a session with a dangling service.
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_ServiceDeletedDuringEnterPipDoesNotUseAfterFree) {
+  TestRenderFrameHost* child_rfh = main_test_rfh()->AppendChild("subframe");
+  NavigationSimulator::CreateRendererInitiated(GURL("https://example.com"),
+                                               child_rfh)
+      ->Commit();
+
+  mojo::Remote<blink::mojom::PictureInPictureService> child_service_remote;
+  PictureInPictureServiceImpl::Create(
+      child_rfh, child_service_remote.BindNewPipeAndPassReceiver());
+
+  bool observer_notified = false;
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents()))
+      .WillOnce([this, &child_rfh, &observer_notified]() {
+        GetController()->SetOnWindowCreatedNotifyObserversCallback(
+            base::BindLambdaForTesting([&]() { observer_notified = true; }));
+        child_rfh->Detach();
+        child_rfh = nullptr;
+        return PictureInPictureResult::kSuccess;
+      });
+  EXPECT_CALL(delegate(), ExitPictureInPicture()).Times(1);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out;
+  child_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      BindSession(session_remote_out, window_size_out));
+  child_service_remote.FlushForTesting();
+
+  EXPECT_FALSE(observer_notified);
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
+}
+
+// Regression test for crbug.com/588924705: If
+// `VideoOverlayWindow::ShowInactive` synchronously destroys the requesting
+// frame (and `PictureInPictureServiceImpl`), `Show()` must return without
+// setting `HasPictureInPictureVideo(true)` and without use-after-free.
+TEST_F(PictureInPictureServiceImplTest,
+       StartSession_ServiceDeletedDuringShowInactiveDoesNotUseAfterFree) {
+  class RecordPipChangedObserver : public WebContentsObserver {
+   public:
+    explicit RecordPipChangedObserver(WebContents* web_contents)
+        : WebContentsObserver(web_contents) {}
+
+    void MediaPictureInPictureChanged(bool is_picture_in_picture) override {
+      pip_changed_called_ = true;
+    }
+
+    bool pip_changed_called() const { return pip_changed_called_; }
+
+   private:
+    bool pip_changed_called_ = false;
+  };
+
+  TestRenderFrameHost* child_rfh = main_test_rfh()->AppendChild("subframe");
+  NavigationSimulator::CreateRendererInitiated(GURL("https://example.com"),
+                                               child_rfh)
+      ->Commit();
+
+  mojo::Remote<blink::mojom::PictureInPictureService> child_service_remote;
+  PictureInPictureServiceImpl::Create(
+      child_rfh, child_service_remote.BindNewPipeAndPassReceiver());
+
+  RecordPipChangedObserver pip_observer(contents());
+  browser_client().set_on_show_inactive(base::BindLambdaForTesting([&]() {
+    child_rfh->Detach();
+    child_rfh = nullptr;
+  }));
+
+  bool observer_notified = false;
+  GetController()->SetOnWindowCreatedNotifyObserversCallback(
+      base::BindLambdaForTesting([&]() { observer_notified = true; }));
+
+  EXPECT_CALL(delegate(), IsPictureInPictureEnabled())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(delegate(), EnterPictureInPicture(contents()))
+      .WillOnce(testing::Return(PictureInPictureResult::kSuccess));
+  EXPECT_CALL(delegate(), ExitPictureInPicture()).Times(1);
+
+  PictureInPictureMediaPlayerReceiver player_receiver;
+  DummyPictureInPictureSessionObserver observer;
+  mojo::Receiver<blink::mojom::PictureInPictureSessionObserver>
+      observer_receiver(&observer);
+  mojo::PendingRemote<blink::mojom::PictureInPictureSessionObserver>
+      observer_remote;
+  observer_receiver.Bind(observer_remote.InitWithNewPipeAndPassReceiver());
+
+  mojo::Remote<blink::mojom::PictureInPictureSession> session_remote_out;
+  gfx::Size window_size_out;
+  child_service_remote->StartSession(
+      player_id(),
+      player_receiver.BindMediaPlayerReceiverAndPassRemoteForPipe(),
+      surface_id(), window_size(), show_play_pause_button(),
+      std::move(observer_remote), source_bounds(),
+      /*request_immersive=*/false, spatial_format(),
+      BindSession(session_remote_out, window_size_out));
+  child_service_remote.FlushForTesting();
+
+  EXPECT_FALSE(pip_observer.pip_changed_called());
+  EXPECT_FALSE(observer_notified);
+  EXPECT_FALSE(session_remote_out);
+  EXPECT_EQ(nullptr, GetController()->active_session_for_testing());
+  EXPECT_FALSE(contents()->HasPictureInPictureVideo());
 }
 
 }  // namespace content
