@@ -43,8 +43,13 @@ EventTrigger* EventTrigger::Create(ExecutionContext* execution_context,
         "EventTrigger must have a non-empty eventType");
     return nullptr;
   }
+  Node* event_target = options->getEventTargetOr(nullptr);
+  if (!event_target) {
+    exception_state.ThrowTypeError("EventTrigger must have an eventTarget");
+    return nullptr;
+  }
   return MakeGarbageCollected<EventTrigger>(options->eventType(),
-                                            *options->eventTarget());
+                                            *event_target);
 }
 
 bool EventTrigger::CanTrigger() const {
