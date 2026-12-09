@@ -6,9 +6,9 @@
 
 #import "base/base64.h"
 #import "base/memory/raw_ptr.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
-#import "base/values.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/cobrowse/model/assistant_aim_tab_helper.h"
@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -258,13 +259,10 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageFromChildFrameIgnored) {
   handshake_response.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   // Create a script message with is_main_frame = false.
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/false,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -288,12 +286,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageNoTabHelperIgnored) {
   handshake_response.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -317,9 +312,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageNoBodyIgnored) {
       },
       &callback_invoked));
 
-  // Create a script message with a null body.
+  // Create a script message with an empty body.
   web::ScriptMessage script_message(
-      /*body=*/nullptr,
+      web::ScriptMessageValue(),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -344,9 +339,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageBodyNotDictIgnored) {
       &callback_invoked));
 
   // Create a script message where body is a simple string value.
-  base::Value body("invalid_body_type");
+  std::string example_string = "invalid_body_type";
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(example_string),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -371,12 +366,8 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageMissingKeyIgnored) {
       &callback_invoked));
 
   // Create a dictionary missing the "message" key.
-  base::DictValue dict;
-  dict.Set("wrong_key", base::Value("some_value"));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(@{@"wrong_key" : @"some_value"}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -401,12 +392,8 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageInvalidBase64Ignored) {
       &callback_invoked));
 
   // "!!!" is not a valid base64 string.
-  base::DictValue dict;
-  dict.Set("message", base::Value("!!!"));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(@{@"message" : @"!!!"}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -433,12 +420,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageInvalidProtobufIgnored) {
   // Correct base64 encoding of "invalid_proto_data".
   std::string base64_message = base::Base64Encode("invalid_proto_data");
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -474,12 +458,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessagePropagatedSuccessfully) {
   message.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -515,12 +496,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageIneligibleIgnored) {
   message.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -554,12 +532,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageBeingDestroyedIgnored) {
   message.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com/search?udm=50&q=test"),
@@ -591,12 +566,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageFromInvalidUrlIgnored) {
   message.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://www.google.com"),
@@ -626,12 +598,9 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageFromAmpUrlIgnored) {
   message.SerializeToString(&serialized_message);
   std::string base64_message = base::Base64Encode(serialized_message);
 
-  base::DictValue dict;
-  dict.Set("message", base::Value(base64_message));
-  base::Value body(std::move(dict));
-
   web::ScriptMessage script_message(
-      std::make_unique<base::Value>(std::move(body)),
+      web::ScriptMessageValue(
+          @{@"message" : base::SysUTF8ToNSString(base64_message)}),
       /*is_user_interacting=*/true,
       /*is_main_frame=*/true,
       /*request_url=*/GURL("https://amp.google.com/search?udm=50&q=test"),
