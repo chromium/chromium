@@ -14,12 +14,15 @@
 
 #include "client/ios_handler/in_process_intermediate_dump_handler.h"
 
+#include <string.h>
 #include <sys/utsname.h>
 
 #include <atomic>
 #include <iterator>
+#include <memory>
 #include <thread>
 
+#include "base/apple/scoped_mach_vm.h"
 #include "base/files/file_path.h"
 #include "build/build_config.h"
 #include "client/annotation.h"
@@ -30,10 +33,13 @@
 #include "minidump/minidump_file_writer.h"
 #include "snapshot/ios/process_snapshot_ios_intermediate_dump.h"
 #include "snapshot/minidump/process_snapshot_minidump.h"
+#include "test/ios/memory_tagging_test_util.h"
+#include "test/mac/mach_errors.h"
 #include "test/scoped_set_thread_name.h"
 #include "test/scoped_temp_dir.h"
 #include "test/test_paths.h"
 #include "util/file/filesystem.h"
+#include "util/ios/memory_tagging.h"
 #include "util/misc/capture_context.h"
 
 namespace crashpad {
@@ -66,6 +72,9 @@ class InProcessIntermediateDumpHandlerTest : public testing::Test {
   void TearDown() override {
     EXPECT_TRUE(writer_->Close());
     writer_.reset();
+    if (IsSkipped()) {
+      EXPECT_TRUE(LoggingRemoveFile(path_));
+    }
     EXPECT_FALSE(IsRegularFile(path_));
   }
 
@@ -462,6 +471,258 @@ TEST_F(InProcessIntermediateDumpHandlerTest,
     }
   }
   EXPECT_TRUE(found_our_buffer);
+}
+
+TEST_F(InProcessIntermediateDumpHandlerTest,
+       TestCaptureMemoryPointedToByThreadStateHeapAndNonCanonical) {
+  auto heap_buffer = std::make_unique<char[]>(1024);
+  memset(heap_buffer.get(), 'A', 1024);
+  heap_buffer[128] = 'B';
+
+  // Allocate an explicitly untagged page (without `VM_FLAGS_MTE`) so the
+  // address stays untagged even if stack MTE is ever enabled, and stays
+  // in-bounds for `MaybeCaptureMemoryAround()`'s 512-byte capture window.
+  vm_address_t untagged_region = 0;
+  kern_return_t kr = vm_allocate(
+      mach_task_self(), &untagged_region, vm_page_size, VM_FLAGS_ANYWHERE);
+  ASSERT_EQ(kr, KERN_SUCCESS) << MachErrorMessage(kr, "vm_allocate");
+  base::apple::ScopedMachVM untagged_owner(untagged_region, vm_page_size);
+  memset(reinterpret_cast<void*>(untagged_region), 'C', 1024);
+
+  // Non-canonical bit outside `kMTETagMask` (bit 60) must fail cleanly and not
+  // appear in captured memory.
+  uint64_t non_canonical_ptr =
+      ((untagged_region + 128) & ~internal::kMTETagMask) | (0x10ULL << 56);
+  // Untagged memory carrying a synthetic non-zero bit 56 tag must not trigger
+  // `EXC_ARM_MTE_CANONICAL_FAIL`.
+  uint64_t tagged_untagged_ptr =
+      ((untagged_region + 128) & ~internal::kMTETagMask) | (0x01ULL << 56);
+
+  std::atomic<uint8_t> wait_for_main_thread(1);
+  std::atomic<uint8_t> thread_started(0);
+  static_assert(sizeof(std::atomic<uint8_t>) == 1);
+
+  std::string thread_name("CaptureHeapMemThread");
+  std::thread t([&]() {
+    const ScopedSetThreadName scoped_set_thread_name(thread_name);
+    void* ptr = heap_buffer.get() + 128;
+    // Publish readiness and spin inside a single assembly block so no C++ calls
+    // (e.g. `std::atomic::load()` at `-O0` or under sanitizers) can clobber the
+    // pinned registers while the main thread captures thread state.
+#if defined(ARCH_CPU_ARM64)
+    register void* reg_ptr asm("x20") = ptr;
+    register uint64_t reg_non_canonical asm("x21") = non_canonical_ptr;
+    register uint64_t reg_tagged_untagged asm("x22") = tagged_untagged_ptr;
+    asm volatile(
+        "mov w9, #1\n"
+        "stlrb w9, [%[started]]\n"
+        "1:\n"
+        "ldarb w9, [%[wait]]\n"
+        "cbz w9, 2f\n"
+        "yield\n"
+        "b 1b\n"
+        "2:\n"
+        :
+        : [started] "r"(&thread_started),
+          [wait] "r"(&wait_for_main_thread),
+          "r"(reg_ptr),
+          "r"(reg_non_canonical),
+          "r"(reg_tagged_untagged)
+        : "x9", "memory");
+#elif defined(ARCH_CPU_X86_64)
+    register void* reg_ptr asm("r12") = ptr;
+    register uint64_t reg_non_canonical asm("r13") = non_canonical_ptr;
+    register uint64_t reg_tagged_untagged asm("r14") = tagged_untagged_ptr;
+    asm volatile(
+        "movb $1, (%[started])\n"
+        "1:\n"
+        "cmpb $0, (%[wait])\n"
+        "je 2f\n"
+        "pause\n"
+        "jmp 1b\n"
+        "2:\n"
+        :
+        : [started] "r"(&thread_started),
+          [wait] "r"(&wait_for_main_thread),
+          "r"(reg_ptr),
+          "r"(reg_non_canonical),
+          "r"(reg_tagged_untagged)
+        : "cc", "memory");
+#endif
+  });
+
+  while (thread_started.load(std::memory_order_acquire) == 0) {
+    std::this_thread::yield();
+  }
+
+  WriteReportAndCloseWriter();
+
+  wait_for_main_thread.store(0, std::memory_order_release);
+  t.join();
+
+  internal::ProcessSnapshotIOSIntermediateDump process_snapshot;
+  ASSERT_TRUE(process_snapshot.InitializeWithFilePath(path(), {}));
+
+  const bool mte_enabled = internal::IsMemoryTaggingEnabled();
+  const uint64_t expected_heap_addr =
+      mte_enabled ? (reinterpret_cast<uint64_t>(heap_buffer.get()) &
+                     ~internal::kMTETagMask)
+                  : reinterpret_cast<uint64_t>(heap_buffer.get());
+  const uint64_t expected_untagged_addr =
+      static_cast<uint64_t>(untagged_region) & ~internal::kMTETagMask;
+
+  bool found_heap_buffer = false;
+  bool found_non_canonical = false;
+  bool found_tagged_untagged = false;
+  bool found_tagged_address_entry = false;
+  for (const auto* thread : process_snapshot.Threads()) {
+    if (thread->ThreadName() == thread_name) {
+      for (const auto* memory : thread->ExtraMemory()) {
+        if (memory->Address() == expected_heap_addr) {
+          found_heap_buffer = true;
+          EXPECT_EQ(memory->Size(), 512u);
+
+          ReadToString delegate;
+          ASSERT_TRUE(memory->Read(&delegate));
+          EXPECT_EQ(delegate.result.size(), 512u);
+          EXPECT_EQ(delegate.result[128], 'B');
+          EXPECT_EQ(delegate.result[129], 'A');
+        } else if (memory->Address() == non_canonical_ptr - 128) {
+          found_non_canonical = true;
+        } else if (memory->Address() == expected_untagged_addr) {
+          found_tagged_untagged = true;
+          EXPECT_EQ(memory->Size(), 512u);
+
+          ReadToString delegate;
+          ASSERT_TRUE(memory->Read(&delegate));
+          EXPECT_EQ(delegate.result.size(), 512u);
+          EXPECT_EQ(delegate.result[0], 'C');
+          EXPECT_EQ(delegate.result[511], 'C');
+        } else if (memory->Address() == tagged_untagged_ptr - 128) {
+          found_tagged_address_entry = true;
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(found_heap_buffer);
+  EXPECT_FALSE(found_non_canonical);
+  EXPECT_FALSE(found_tagged_address_entry);
+  if (mte_enabled) {
+    EXPECT_TRUE(found_tagged_untagged);
+  } else {
+    EXPECT_FALSE(found_tagged_untagged);
+  }
+}
+
+TEST_F(InProcessIntermediateDumpHandlerTest,
+       TestForcedVMRemapFullDumpAndModules) {
+  internal::ScopedForceMemoryTaggingForTesting force_mte;
+
+  WriteReportAndCloseWriter();
+
+  internal::ProcessSnapshotIOSIntermediateDump process_snapshot;
+  ASSERT_TRUE(process_snapshot.InitializeWithFilePath(path(), {}));
+  EXPECT_GT(process_snapshot.Modules().size(), 0u);
+  EXPECT_GT(process_snapshot.Threads().size(), 0u);
+}
+
+TEST_F(InProcessIntermediateDumpHandlerTest,
+       TestCaptureMemoryPointedToByThreadStateTaggedMemory) {
+#if !defined(ARCH_CPU_ARM64) || !defined(VM_FLAGS_MTE)
+  GTEST_SKIP() << "Hardware MTE requires ARM64 and VM_FLAGS_MTE";
+#else
+  if (!internal::IsMemoryTaggingEnabled()) {
+    GTEST_SKIP() << "Hardware MTE is not enabled in this process";
+  }
+
+  vm_address_t mte_region = 0;
+  kern_return_t kr = vm_allocate(mach_task_self(),
+                                 &mte_region,
+                                 vm_page_size,
+                                 VM_FLAGS_ANYWHERE | VM_FLAGS_MTE);
+  ASSERT_EQ(kr, KERN_SUCCESS) << MachErrorMessage(kr, "vm_allocate");
+  base::apple::ScopedMachVM mte_owner(mte_region, vm_page_size);
+
+  // Assign tag 3 to [0, 128) and tag 7 to [128, 512) so the 512-byte register
+  // capture window crosses an MTE granule tag boundary.
+  for (size_t offset = 0; offset < 128; offset += 16) {
+    vm_address_t granule = (mte_region + offset) | (0x3ULL << 56);
+    SetMemoryTagForTesting(granule);
+    memset(reinterpret_cast<void*>(granule), 'M', 16);
+  }
+  for (size_t offset = 128; offset < 512; offset += 16) {
+    vm_address_t granule = (mte_region + offset) | (0x7ULL << 56);
+    SetMemoryTagForTesting(granule);
+    memset(reinterpret_cast<void*>(granule), 'T', 16);
+  }
+  uint64_t live_mte_ptr = (mte_region + 128) | (0x7ULL << 56);
+  uint64_t stale_mte_ptr = (mte_region + 128) | (0x3ULL << 56);
+
+  std::atomic<uint8_t> wait_for_main_thread(1);
+  std::atomic<uint8_t> thread_started(0);
+  static_assert(sizeof(std::atomic<uint8_t>) == 1);
+
+  std::string thread_name("CaptureTaggedMemThread");
+  std::thread t([&]() {
+    const ScopedSetThreadName scoped_set_thread_name(thread_name);
+    register uint64_t reg_live asm("x20") = live_mte_ptr;
+    register uint64_t reg_stale asm("x21") = stale_mte_ptr;
+    asm volatile(
+        "mov w9, #1\n"
+        "stlrb w9, [%[started]]\n"
+        "1:\n"
+        "ldarb w9, [%[wait]]\n"
+        "cbz w9, 2f\n"
+        "yield\n"
+        "b 1b\n"
+        "2:\n"
+        :
+        : [started] "r"(&thread_started),
+          [wait] "r"(&wait_for_main_thread),
+          "r"(reg_live),
+          "r"(reg_stale)
+        : "x9", "memory");
+  });
+
+  while (thread_started.load(std::memory_order_acquire) == 0) {
+    std::this_thread::yield();
+  }
+
+  WriteReportAndCloseWriter();
+
+  wait_for_main_thread.store(0, std::memory_order_release);
+  t.join();
+
+  internal::ProcessSnapshotIOSIntermediateDump process_snapshot;
+  ASSERT_TRUE(process_snapshot.InitializeWithFilePath(path(), {}));
+
+  const uint64_t expected_untagged_mte =
+      static_cast<uint64_t>(mte_region) & ~internal::kMTETagMask;
+  bool found_mixed_mte = false;
+  bool found_tagged_mte_entry = false;
+  for (const auto* thread : process_snapshot.Threads()) {
+    if (thread->ThreadName() == thread_name) {
+      for (const auto* memory : thread->ExtraMemory()) {
+        if (memory->Address() == expected_untagged_mte) {
+          found_mixed_mte = true;
+          EXPECT_EQ(memory->Size(), 512u);
+
+          ReadToString delegate;
+          ASSERT_TRUE(memory->Read(&delegate));
+          EXPECT_EQ(delegate.result.size(), 512u);
+          EXPECT_EQ(delegate.result[0], 'M');
+          EXPECT_EQ(delegate.result[127], 'M');
+          EXPECT_EQ(delegate.result[128], 'T');
+          EXPECT_EQ(delegate.result[511], 'T');
+        } else if ((memory->Address() & internal::kMTETagMask) != 0) {
+          found_tagged_mte_entry = true;
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(found_mixed_mte);
+  EXPECT_FALSE(found_tagged_mte_entry);
+#endif
 }
 
 }  // namespace test

@@ -26,6 +26,7 @@
 #include "base/check_op.h"
 #include "base/posix/eintr_wrapper.h"
 #include "build/build_config.h"
+#include "util/ios/memory_tagging.h"
 #include "util/ios/raw_logging.h"
 #include "util/ios/scoped_vm_read.h"
 
@@ -111,11 +112,12 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
                                                     char* buffer,
                                                     size_t max_length,
                                                     size_t* string_length) {
+  const bool mte_enabled = IsMemoryTaggingEnabled();
   size_t length = 0;
   while (length < max_length) {
-    vm_address_t data_address = reinterpret_cast<vm_address_t>(value + length);
+    vm_address_t data_address = reinterpret_cast<vm_address_t>(value) + length;
     // Calculate bytes to read past `data_address`, either the number of bytes
-    // to the end of the page, or the remaining bytes in `buffer`, whichever is
+    // to the end of the page, or the remaining bytes in `buffer`, whichever is
     // smaller.
     size_t data_to_end_of_page =
         getpagesize() - (data_address - trunc_page(data_address));
@@ -125,15 +127,41 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
 
     char* buffer_start = buffer + length;
     size_t bytes_read = 0;
-    kern_return_t kr =
-        vm_read_overwrite(mach_task_self(),
-                          data_address,
-                          bytes_to_read,
-                          reinterpret_cast<vm_address_t>(buffer_start),
-                          &bytes_read);
-    if (kr != KERN_SUCCESS || bytes_read <= 0) {
-      CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
-      return false;
+    if (mte_enabled) {
+      // Under hardware MTE, `vm_read_overwrite()` on the original address
+      // raises synchronous `EXC_ARM_MTE_TAGCHECK_FAIL` when scanning across
+      // differently-tagged granules, and `EXC_ARM_MTE_CANONICAL_FAIL` on
+      // non-canonical addresses. First create an untagged copy-on-write alias
+      // via `ScopedUntaggedVMRemap`, then copy from that alias via
+      // `vm_read_overwrite()` so page-in failures (such as a truncated `mmap`
+      // or locked data-protected file) return a Mach error instead of faulting
+      // the handler thread.
+      ScopedUntaggedVMRemap remap;
+      if (!remap.Remap(data_address, bytes_to_read)) {
+        CRASHPAD_RAW_LOG("ReadCStringInternal ScopedUntaggedVMRemap failed");
+        return false;
+      }
+      kern_return_t kr =
+          vm_read_overwrite(mach_task_self(),
+                            remap.data(),
+                            bytes_to_read,
+                            reinterpret_cast<vm_address_t>(buffer_start),
+                            &bytes_read);
+      if (kr != KERN_SUCCESS || bytes_read <= 0) {
+        CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
+        return false;
+      }
+    } else {
+      kern_return_t kr =
+          vm_read_overwrite(mach_task_self(),
+                            data_address,
+                            bytes_to_read,
+                            reinterpret_cast<vm_address_t>(buffer_start),
+                            &bytes_read);
+      if (kr != KERN_SUCCESS || bytes_read <= 0) {
+        CRASHPAD_RAW_LOG("ReadCStringInternal vm_read_overwrite failed");
+        return false;
+      }
     }
 
     char* nul = static_cast<char*>(memchr(buffer_start, '\0', bytes_read));
@@ -151,15 +179,37 @@ bool IOSIntermediateDumpWriter::ReadCStringInternal(const char* value,
 bool IOSIntermediateDumpWriter::AddPropertyBytes(IntermediateDumpKey key,
                                                  const void* value,
                                                  size_t value_length) {
+  if (value_length == 0) {
+    return Property(key, nullptr, 0);
+  }
+
   constexpr size_t kMaxPropertyBytesSmallSize = 512;
   if (value_length <= kMaxPropertyBytesSmallSize) {
     char buffer[kMaxPropertyBytesSmallSize];
     vm_size_t out_size = 0;
-    kern_return_t kr = vm_read_overwrite(mach_task_self(),
-                                         reinterpret_cast<vm_address_t>(value),
-                                         value_length,
-                                         reinterpret_cast<vm_address_t>(buffer),
-                                         &out_size);
+    kern_return_t kr;
+    if (IsMemoryTaggingEnabled()) {
+      // Under hardware MTE, create an untagged copy-on-write alias first so
+      // `vm_read_overwrite()` does not raise `EXC_ARM_MTE_TAGCHECK_FAIL` or
+      // `EXC_ARM_MTE_CANONICAL_FAIL`, while still letting the kernel handle
+      // page-in failures (such as a truncated `mmap`) without faulting. Keep
+      // the alias scoped to the copy so it is released before `Property()`.
+      ScopedUntaggedVMRemap remap;
+      if (!remap.Remap(value, value_length)) {
+        return false;
+      }
+      kr = vm_read_overwrite(mach_task_self(),
+                             remap.data(),
+                             value_length,
+                             reinterpret_cast<vm_address_t>(buffer),
+                             &out_size);
+    } else {
+      kr = vm_read_overwrite(mach_task_self(),
+                             reinterpret_cast<vm_address_t>(value),
+                             value_length,
+                             reinterpret_cast<vm_address_t>(buffer),
+                             &out_size);
+    }
     if (kr != KERN_SUCCESS) {
       // It's expected that this will sometimes fail. Don't log here.
       return false;
@@ -229,6 +279,10 @@ bool IOSIntermediateDumpWriter::FlushWriteBuffer() {
 
 bool IOSIntermediateDumpWriter::BufferedWrite(const void* data,
                                               size_t data_size) {
+  if (data_size == 0) {
+    return true;
+  }
+
   const char* data_char = static_cast<const char*>(data);
   // If `buffer_` is occupied, fill it up first, and flush if full.
   if (buffer_occupied_ > 0) {

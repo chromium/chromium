@@ -21,6 +21,47 @@
 namespace crashpad {
 namespace internal {
 
+//! \brief A scoped helper that creates an untagged copy-on-write mapping via
+//!     `mach_make_memory_entry_64(..., VM_PROT_READ | MAP_MEM_VM_COPY)` plus
+//!     `vm_map(..., copy=TRUE)` for reading under ARM64 hardware MTE without
+//!     triggering tag or canonicality faults.
+//!
+//! Runs during crash.
+class ScopedUntaggedVMRemap {
+ public:
+  ScopedUntaggedVMRemap();
+
+  ScopedUntaggedVMRemap(const ScopedUntaggedVMRemap&) = delete;
+  ScopedUntaggedVMRemap& operator=(const ScopedUntaggedVMRemap&) = delete;
+
+  ~ScopedUntaggedVMRemap();
+
+  //! \brief Strips the 4-bit MTE tag, rejects non-zero top-byte bits 63
+  //!     through 60, remaps the enclosing pages copy-on-write, and verifies
+  //!     `VM_PROT_READ`.
+  //!
+  //! \param[in] data Memory address to remap.
+  //! \param[in] data_length Length in bytes of \a data.
+  //!
+  //! \return `true` on success, `false` on failure.
+  bool Remap(const void* data, size_t data_length);
+
+  bool Remap(vm_address_t address, size_t data_length) {
+    return Remap(reinterpret_cast<const void*>(address), data_length);
+  }
+
+  vm_address_t data() const { return data_; }
+  vm_address_t region_start() const { return region_start_; }
+  vm_size_t region_size() const { return region_size_; }
+
+  void Reset();
+
+ private:
+  vm_address_t data_;
+  vm_address_t region_start_;
+  vm_size_t region_size_;
+};
+
 //! \brief Non-templated internal class to be used by ScopedVMRead.
 //!
 //! Note: RUNS-DURING-CRASH.
@@ -60,8 +101,10 @@ class ScopedVMReadInternal {
   mach_msg_type_number_t region_size_;
 };
 
-//! \brief A scoped wrapper for calls to `vm_read` and `vm_deallocate`.  Allows
-//!     in-process handler to safely read memory for the intermediate dump.
+//! \brief A scoped wrapper for calls to `vm_read` (using an untagged
+//!     copy-on-write alias from `mach_make_memory_entry_64` + `vm_map` first
+//!     when hardware MTE is enabled) and `vm_deallocate`. Allows in-process
+//!     handler to safely read memory for the intermediate dump.
 //!
 //! Note: RUNS-DURING-CRASH.
 template <typename T>

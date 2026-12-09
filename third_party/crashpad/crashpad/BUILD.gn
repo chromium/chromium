@@ -105,9 +105,9 @@ if (crashpad_is_in_chromium || crashpad_is_in_fuchsia) {
     fuchsia_test_package("crashpad-test") {
       test_components = [ ":crashpad-test-component" ]
 
-      deps = [
-        "//src/connectivity/network/dns:component",
-        "//src/connectivity/network/netstack3:component-for-tests",
+      subpackages = [
+        "//src/connectivity/network/dns:package",
+        "//src/connectivity/network/netstack3:package-for-tests",
       ]
 
       test_specs = {

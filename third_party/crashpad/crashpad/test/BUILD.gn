@@ -83,6 +83,7 @@ static_library("test") {
   }
 
   if (crashpad_is_ios) {
+    sources += [ "ios/memory_tagging_test_util.h" ]
     sources -= [
       "multiprocess.h",
       "multiprocess_exec.cc",

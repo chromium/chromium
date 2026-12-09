@@ -167,14 +167,20 @@ class IOSIntermediateDumpWriter final {
     return AddPropertyBytes(key, value, count * sizeof(T));
   }
 
-  //! \brief Adds a property using `vm_read` or `vm_read_overwrite`.
+  //! \brief Adds a property using `vm_read`, `vm_read_overwrite`, or
+  //!     copy-on-write `vm_remap` (when hardware MTE is enabled).
   //!
   //! \return `true` if able to read `value` `value_length` and write a
   //!     kProperty command with the `key` `value` `value_length` tuple.
   //!
-  //! \note This method automatically chooses between `vm_read_overwrite` with
-  //!     a local stack buffer for small reads (<= 512 bytes) and `vm_read`
-  //!     for larger reads to avoid unnecessary virtual memory allocations.
+  //! \note When hardware MTE is disabled, this method chooses between
+  //!     `vm_read_overwrite` with a local stack buffer for small reads
+  //!     (<= 512 bytes) and `vm_read` for larger reads to avoid unnecessary
+  //!     virtual memory allocations. When hardware MTE is enabled, small reads
+  //!     create an untagged copy-on-write alias via `ScopedUntaggedVMRemap`
+  //!     before calling `vm_read_overwrite`, and larger reads use
+  //!     `ScopedVMRead`. When `value_length` is 0, an empty property is
+  //!     written directly without reading `value`.
   bool AddPropertyBytes(IntermediateDumpKey key,
                         const void* value,
                         size_t value_length);
@@ -188,11 +194,13 @@ class IOSIntermediateDumpWriter final {
                           const char* value);
 
  private:
-  //! \return `true` if able to vm_read_overwrite \a value into
-  //!     \a buffer while only reading one page at a time up to a NUL byte.
-  //!     Sets the final length of \a buffer to \a string_length.
-  //!     Returns `false` if unable to vm_read \a value or when no NUL byte can
-  //!     be found within /a max_length (unterminated).
+  //! \return `true` if able to read \a value into \a buffer (via
+  //!     `vm_read_overwrite`, using an untagged copy-on-write alias from
+  //!     `ScopedUntaggedVMRemap` first when hardware MTE is enabled) while
+  //!     only reading one page at a time up to a NUL byte. Sets the final
+  //!     length of \a buffer to \a string_length. Returns `false` if unable to
+  //!     read \a value or when no NUL byte can be found within \a max_length
+  //!     (unterminated).
   bool ReadCStringInternal(const char* value,
                            char* buffer,
                            size_t max_length,

@@ -27,11 +27,11 @@
     children: [
         {
             name: "dns_resolver",
-            url: "#meta/dns_resolver.cm",
+            url: "dns-resolver#meta/dns_resolver.cm",
         },
         {
             name: "netstack",
-            url: "#meta/netstack3.cm",
+            url: "netstack#meta/netstack3.cm",
         },
         {
             name: "crashpad_test",

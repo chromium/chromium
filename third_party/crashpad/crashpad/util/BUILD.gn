@@ -420,6 +420,8 @@ crashpad_static_library("util") {
       "ios/ios_intermediate_dump_writer.h",
       "ios/ios_system_data_collector.h",
       "ios/ios_system_data_collector.mm",
+      "ios/memory_tagging.cc",
+      "ios/memory_tagging.h",
       "ios/raw_logging.cc",
       "ios/raw_logging.h",
       "ios/scoped_background_task.h",
@@ -876,6 +878,7 @@ source_set("util_test") {
     sources += [
       "ios/ios_intermediate_dump_reader_test.cc",
       "ios/ios_intermediate_dump_writer_test.cc",
+      "ios/memory_tagging_test.cc",
       "ios/scoped_vm_map_test.cc",
       "ios/scoped_vm_read_test.cc",
     ]

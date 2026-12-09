@@ -29,6 +29,7 @@
 #include "build/build_config.h"
 #include "snapshot/snapshot_constants.h"
 #include "util/ios/ios_intermediate_dump_writer.h"
+#include "util/ios/memory_tagging.h"
 #include "util/ios/raw_logging.h"
 #include "util/ios/scoped_vm_map.h"
 #include "util/ios/scoped_vm_read.h"
@@ -417,6 +418,16 @@ vm_address_t CalculateStackRegion(vm_address_t stack_pointer,
 //!    from within a ScopedArray.
 void MaybeCaptureMemoryAround(IOSIntermediateDumpWriter* writer,
                               uint64_t address) {
+  if (IsMemoryTaggingEnabled()) {
+    if ((address & kNonMTETopByteMask) != 0) {
+      return;
+    }
+    // Strip the 4-bit MTE tag so recorded region addresses stay untagged and
+    // can be coalesced across registers holding different tags for the same
+    // address.
+    address &= ~kMTETagMask;
+  }
+
   constexpr uint64_t non_address_offset = 0x10000;
   if (address < non_address_offset)
     return;

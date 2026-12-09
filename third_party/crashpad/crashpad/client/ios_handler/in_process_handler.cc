@@ -26,6 +26,7 @@
 #include "minidump/minidump_file_writer.h"
 #include "util/file/directory_reader.h"
 #include "util/file/filesystem.h"
+#include "util/ios/memory_tagging.h"
 #include "util/ios/raw_logging.h"
 
 namespace {
@@ -73,6 +74,9 @@ bool InProcessHandler::Initialize(
     const std::map<std::string, std::string>& annotations,
     ProcessPendingReportsObservationCallback callback) {
   INITIALIZATION_STATE_SET_INITIALIZING(initialized_);
+  // Warm up `__builtin_available()` OS version detection and
+  // `os_security_config_get()` outside of a crash context.
+  static_cast<void>(IsMemoryTaggingEnabled());
   annotations_ = annotations;
   database_ = CrashReportDatabase::Initialize(database);
   if (!database_) {

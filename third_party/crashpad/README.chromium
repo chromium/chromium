@@ -2,7 +2,7 @@ Name: Crashpad
 Short Name: crashpad
 URL: https://chromium.googlesource.com/crashpad/crashpad
 Version: N/A
-Revision: 11afc65037b9ab7b4959db1da3601953ddfa8fc7
+Revision: a5b4dbdbce2d95e3389f467469547e0b7f09f673
 Update Mechanism: Manual
 License: Apache-2.0
 License File: crashpad/LICENSE
