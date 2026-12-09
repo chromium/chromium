@@ -22,7 +22,7 @@ files relevant to the task before making or reviewing changes:
   **mandatory read** when authoring, migrating, or reviewing tests and Transit
   Layer code — layer separation, simplifying/shrinking tests, reusing and
   growing composable Transit Layer building blocks vs. common transition
-  methods, naming, `Outcome`, element scoping, `WebPageFacility`, `inNewTask()`,
+  methods, naming, `Outcome`, element scoping, `WebPage`, `inNewTask()`,
   `*Fast()` helpers, `ViewFinder`, and hop-on test-util conversions. When
   reviewing, check surrounding callers and parent `Station` / `Facility` classes
   as well, and avoid pushing unnecessary boilerplate (such as `Outcome` on

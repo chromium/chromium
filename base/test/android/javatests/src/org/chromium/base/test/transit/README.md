@@ -23,7 +23,7 @@ than `chrome/android/javatests` need these deps:
 ```
 
 Add `//content/public/test/android:content_transit_java` when declaring DOM
-elements with `WebPageFacility` / `HtmlElement`.
+elements with `WebPage` / `HtmlElement`.
 
 A minimal batched test:
 
@@ -397,16 +397,12 @@ Useful patterns and specialized bases:
   `Station` in every transition to it (with the `Station` as parent if they have
   none), so UI that is usually present (e.g. a toolbar) can be modelled as a
   child and exited on its own when it goes away. Callers can skip one with
-  `Outcome#withoutDefaultChild()`, or attach extra `Facility` instances to a
-  page transition via `BasePageStation.Builder#withFacility(facility)`.
+  `Outcome#withoutDefaultChild()`, or attach extra `Facility` or `State`
+  instances to a page transition via
+  `BasePageStation.Builder#withFacility(facility)` or `withState(state)`.
 * **`ScrollableFacility`**: Base for scrollable lists, menus, and RecyclerViews
   (`declareContainerView(...)` and `declareItems(ItemsBuilder)`), providing item
   actions like `scrollToAndSelectTo()`.
-* **`WebPageFacility`** (`//content/public/test/android:content_transit_java`):
-  Base `Facility` for declaring DOM elements inside a loaded web page using CSS
-  selectors via `declareHtmlElement(cssSelector)` on any host `Station`
-  implementing `WebContentsElementProvider` (e.g. `WebPageStation` and
-  `CctPageStation`).
 
 A Facility's parent is its Station by default. It can instead be another,
 already active, Facility of the same Station, e.g. a submenu of a menu, by
@@ -431,6 +427,18 @@ A State has no parent by default, unless declared as a default child of a
 ties it to another `ConditionalState`: exiting the parent then also exits the
 State, and the State looks for Views in the parent's Activity if it declares
 none.
+
+Specialized base:
+
+* **`WebPage`** (`//content/public/test/android:content_transit_java`): Base
+  `State` for declaring DOM elements inside a loaded web page using CSS
+  selectors via `declareHtmlElement(cssSelector)` or `declareHtmlElement(spec)`.
+  By default its `WebContents` comes from its immediate parent
+  `ConditionalState`, which must implement `WebContentsElementProvider` (e.g.
+  `WebPageStation`, `CctPageStation`, or `WebappPageStation`); attach one to a
+  page transition via `BasePageStation.Builder#withState(state)`, or pass a
+  `Supplier<@Nullable WebContents>` to `WebPage(Supplier)` for standalone or
+  nested use.
 
 [**`State`**]: https://source.chromium.org/search?q=symbol:org.chromium.base.test.transit.State&ss=chromium
 
@@ -485,7 +493,7 @@ accessors (`value()` while `ACTIVE`, `getFromPast()` after exit):
   is fulfilled mid-transition (shown with a leading `+[N]` in logs).
 * **`HtmlElement`** (`//content/public/test/android:content_transit_java`):
   DOM node matched by CSS selector (`HtmlElementSpec`), declared via
-  `WebPageFacility#declareHtmlElement(cssSelector)`.
+  `WebPage#declareHtmlElement(cssSelector)`.
 * **Absence assertions**: `declareNoView(...)` asserts a matching `View` is not
   displayed when entering the state.
 * **Custom result elements**: `declareEnterConditionAsElement(conditionWithResult)`

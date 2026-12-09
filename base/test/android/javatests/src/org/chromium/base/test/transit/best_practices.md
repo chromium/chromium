@@ -126,10 +126,11 @@ See [Elements](README.md#elements) for default scoping, varargs `declareView`,
 * **Let `DisplayedCondition` handle layout**: only add
   `ViewElement.initialSettleTimeOption(ms)` when a View's screen bounds animate
   across frames.
-* **HTML DOM elements**: subclass `WebPageFacility`
+* **HTML DOM elements**: subclass `WebPage`
   (`//content/public/test/android:content_transit_java`) and attach it via
-  `BasePageStation.Builder#withFacility(facility)` instead of polling with
-  `JavaScriptUtils` or `DOMUtils`.
+  `BasePageStation.Builder#withState(state)` (or call `setParent()` before
+  entering, or use `WebPage(Supplier)` standalone/nested) instead of polling
+  with `JavaScriptUtils` or `DOMUtils`.
 * **Flag-gated UI**: declare conditional affordances with
   `declareOptionalView(...)` and `assert ChromeFeatureList.sFoo.isEnabled()` in
   the transition method so invalid flag states fail immediately instead of
