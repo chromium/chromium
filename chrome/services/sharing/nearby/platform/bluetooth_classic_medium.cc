@@ -83,9 +83,6 @@ bool BluetoothClassicMedium::StartDiscovery(
     return true;
   }
 
-  // TODO(hansberry): Verify with Nearby team if this is correct behavior.
-  discovered_bluetooth_devices_map_.clear();
-
   bool success =
       adapter_->AddObserver(adapter_observer_.BindNewPipeAndPassRemote());
   if (!success) {
@@ -104,6 +101,14 @@ bool BluetoothClassicMedium::StartDiscovery(
     return false;
   }
 
+  // Do not clear |discovered_bluetooth_devices_map_| because callers retain
+  // raw pointers and references to BluetoothDevice instances across discovery
+  // sessions. Clear discovery timestamps instead so devices observed in the
+  // new session fire device_discovered_cb.
+  for (auto& [address, device] : discovered_bluetooth_devices_map_) {
+    device.ClearLastDiscoveredTime();
+  }
+
   discovery_session_.Bind(std::move(discovery_session));
   discovery_session_.set_disconnect_handler(
       base::BindOnce(&BluetoothClassicMedium::DiscoveringChanged,
@@ -116,9 +121,8 @@ bool BluetoothClassicMedium::StartDiscovery(
 }
 
 bool BluetoothClassicMedium::StopDiscovery() {
-  // TODO(hansberry): Verify with Nearby team if this is correct behavior:
-  // Do not clear |discovered_bluetooth_devices_map_| because the caller still
-  // needs references to BluetoothDevices to remain valid.
+  // Do not clear |discovered_bluetooth_devices_map_| because callers still
+  // need pointers/references to BluetoothDevices to remain valid.
 
   bool stop_discovery_success = true;
   if (discovery_session_) {
@@ -251,20 +255,28 @@ void BluetoothClassicMedium::DeviceAdded(
   }
 
   const std::string& address = device->address;
-  if (discovered_bluetooth_devices_map_.contains(address)) {
-    auto& bluetooth_device = discovered_bluetooth_devices_map_.at(address);
-    bool name_changed = device->name.has_value() &&
-                        device->name.value() != bluetooth_device.GetName();
-    bluetooth_device.UpdateDevice(std::move(device), base::TimeTicks::Now());
-    if (name_changed) {
-      discovery_callback_->device_name_changed_cb(bluetooth_device);
+  auto it = discovered_bluetooth_devices_map_.find(address);
+  if (it != discovered_bluetooth_devices_map_.end()) {
+    auto& bluetooth_device = it->second;
+    if (bluetooth_device.GetLastDiscoveredTime().has_value()) {
+      bool name_changed = device->name.has_value() &&
+                          device->name.value() != bluetooth_device.GetName();
+      bluetooth_device.UpdateDevice(std::move(device), base::TimeTicks::Now());
+      if (name_changed) {
+        discovery_callback_->device_name_changed_cb(bluetooth_device);
+      }
+    } else {
+      // Entry already exists as a GetRemoteDevice() placeholder or from a
+      // previously lost/earlier discovery session. Report it as newly
+      // discovered so callers register it via device_discovered_cb.
+      bluetooth_device.UpdateDevice(std::move(device), base::TimeTicks::Now());
+      discovery_callback_->device_discovered_cb(bluetooth_device);
     }
   } else {
-    discovered_bluetooth_devices_map_.emplace(
+    auto [inserted_it, inserted] = discovered_bluetooth_devices_map_.emplace(
         std::piecewise_construct, std::make_tuple(address),
         std::make_tuple(std::move(device), base::TimeTicks::Now()));
-    discovery_callback_->device_discovered_cb(
-        discovered_bluetooth_devices_map_.at(address));
+    discovery_callback_->device_discovered_cb(inserted_it->second);
   }
 }
 
@@ -281,29 +293,29 @@ void BluetoothClassicMedium::DeviceRemoved(
   }
 
   const std::string& address = device->address;
-  if (!discovered_bluetooth_devices_map_.contains(address)) {
+  auto it = discovered_bluetooth_devices_map_.find(address);
+  if (it == discovered_bluetooth_devices_map_.end() ||
+      !it->second.GetLastDiscoveredTime().has_value()) {
     return;
   }
 
-  discovery_callback_->device_lost_cb(
-      discovered_bluetooth_devices_map_.at(address));
-  discovered_bluetooth_devices_map_.erase(address);
+  // Clear the discovery timestamp instead of erasing the entry so raw
+  // pointers/references retained by callers remain valid.
+  it->second.ClearLastDiscoveredTime();
+  discovery_callback_->device_lost_cb(it->second);
 }
 
 void BluetoothClassicMedium::RemoveStaleBluetoothDevices() {
   base::TimeTicks earliest_acceptable_discovery_time =
       base::TimeTicks::Now() - kStaleBluetoothDeviceTimeout;
-  auto it = discovered_bluetooth_devices_map_.begin();
-  while (it != discovered_bluetooth_devices_map_.end()) {
-    if (it->second.GetLastDiscoveredTime().has_value() &&
-        it->second.GetLastDiscoveredTime().value() <
+  for (auto& [address, device] : discovered_bluetooth_devices_map_) {
+    if (device.GetLastDiscoveredTime().has_value() &&
+        device.GetLastDiscoveredTime().value() <
             earliest_acceptable_discovery_time) {
+      device.ClearLastDiscoveredTime();
       if (discovery_callback_) {
-        discovery_callback_->device_lost_cb(it->second);
+        discovery_callback_->device_lost_cb(device);
       }
-      it = discovered_bluetooth_devices_map_.erase(it);
-    } else {
-      ++it;
     }
   }
 }

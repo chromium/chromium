@@ -46,10 +46,16 @@ class FakeDiscoverySession : public mojom::DiscoverySession {
 class FakeSocket : public mojom::Socket {
  public:
   FakeSocket(mojo::ScopedDataPipeProducerHandle receive_stream,
-             mojo::ScopedDataPipeConsumerHandle send_stream)
+             mojo::ScopedDataPipeConsumerHandle send_stream,
+             base::OnceClosure on_destroy_callback)
       : receive_stream_(std::move(receive_stream)),
-        send_stream_(std::move(send_stream)) {}
-  ~FakeSocket() override = default;
+        send_stream_(std::move(send_stream)),
+        on_destroy_callback_(std::move(on_destroy_callback)) {}
+  ~FakeSocket() override {
+    if (on_destroy_callback_) {
+      std::move(on_destroy_callback_).Run();
+    }
+  }
 
  private:
   // mojom::Socket:
@@ -59,6 +65,7 @@ class FakeSocket : public mojom::Socket {
 
   mojo::ScopedDataPipeProducerHandle receive_stream_;
   mojo::ScopedDataPipeConsumerHandle send_stream_;
+  base::OnceClosure on_destroy_callback_;
 };
 
 class FakeServerSocket : public mojom::ServerSocket {
@@ -203,8 +210,11 @@ void FakeAdapter::ConnectToServiceInsecurely(
   mojo::PendingRemote<mojom::Socket> pending_socket;
 
   mojo::MakeSelfOwnedReceiver(
-      std::make_unique<FakeSocket>(std::move(receive_pipe_producer_handle),
-                                   std::move(send_pipe_consumer_handle)),
+      std::make_unique<FakeSocket>(
+          std::move(receive_pipe_producer_handle),
+          std::move(send_pipe_consumer_handle),
+          base::BindOnce(&FakeAdapter::OnSocketDestroyed,
+                         weak_ptr_factory_.GetWeakPtr())),
       pending_socket.InitWithNewPipeAndPassReceiver());
 
   mojom::ConnectToServiceResultPtr connect_to_service_result =
@@ -309,6 +319,10 @@ void FakeAdapter::SetDiscoverySessionDestroyedCallback(
   on_discovery_session_destroyed_callback_ = std::move(callback);
 }
 
+void FakeAdapter::SetSocketDestroyedCallback(base::OnceClosure callback) {
+  on_socket_destroyed_callback_ = std::move(callback);
+}
+
 bool FakeAdapter::IsDiscoverySessionActive() {
   return discovery_session_;
 }
@@ -361,6 +375,12 @@ void FakeAdapter::OnDiscoverySessionDestroyed() {
   discovery_session_ = nullptr;
   if (on_discovery_session_destroyed_callback_)
     std::move(on_discovery_session_destroyed_callback_).Run();
+}
+
+void FakeAdapter::OnSocketDestroyed() {
+  if (on_socket_destroyed_callback_) {
+    std::move(on_socket_destroyed_callback_).Run();
+  }
 }
 
 }  // namespace bluetooth

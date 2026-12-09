@@ -6,6 +6,7 @@
 #define CHROME_SERVICES_SHARING_NEARBY_TEST_SUPPORT_FAKE_ADAPTER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/services/sharing/nearby/test_support/fake_device.h"
 #include "chrome/services/sharing/nearby/test_support/fake_gatt_service.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
@@ -69,6 +70,7 @@ class FakeAdapter : public mojom::Adapter {
       std::unique_ptr<FakeGattService> fake_gatt_service);
   void SetExtendedAdvertisementSupport(bool extended_advertisement_support);
   void SetDiscoverySessionDestroyedCallback(base::OnceClosure callback);
+  void SetSocketDestroyedCallback(base::OnceClosure callback);
   bool IsDiscoverySessionActive();
   void NotifyDeviceAdded(mojom::DeviceInfoPtr device_info);
   void NotifyDeviceChanged(mojom::DeviceInfoPtr device_info);
@@ -96,6 +98,7 @@ class FakeAdapter : public mojom::Adapter {
  private:
   void OnAdvertisementDestroyed(const device::BluetoothUUID& service_uuid);
   void OnDiscoverySessionDestroyed();
+  void OnSocketDestroyed();
 
   bool should_advertisement_registration_succeed_ = true;
   std::map<device::BluetoothUUID, std::pair<std::vector<uint8_t>, bool>>
@@ -106,6 +109,7 @@ class FakeAdapter : public mojom::Adapter {
   bool should_discovery_succeed_ = true;
   raw_ptr<mojom::DiscoverySession> discovery_session_ = nullptr;
   base::OnceClosure on_discovery_session_destroyed_callback_;
+  base::OnceClosure on_socket_destroyed_callback_;
 
   std::set<std::pair<std::string, device::BluetoothUUID>>
       allowed_connections_for_address_and_uuid_pair_;
@@ -118,6 +122,7 @@ class FakeAdapter : public mojom::Adapter {
   std::unique_ptr<FakeDevice> fake_device_;
 
   mojo::RemoteSet<mojom::AdapterObserver> observers_;
+  base::WeakPtrFactory<FakeAdapter> weak_ptr_factory_{this};
 };
 
 }  // namespace bluetooth
