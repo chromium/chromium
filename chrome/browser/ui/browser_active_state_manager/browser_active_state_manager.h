@@ -7,11 +7,15 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ref.h"
+#include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 // Feature controller responsible for managing the active state of a browser
 // window and notifying registered observers when active state changes.
+// Instances must be accessed and destroyed on the sequence on which they are
+// created (the UI thread).
 class BrowserActiveStateManager {
  public:
   DECLARE_USER_DATA(BrowserActiveStateManager);
@@ -43,15 +47,19 @@ class BrowserActiveStateManager {
   const raw_ref<BrowserWindowInterface> browser_;
 
   // The active state of this browser window.
-  bool is_active_ = false;
+  bool is_active_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   using DidBecomeActiveCallbackList =
       base::RepeatingCallbackList<void(BrowserWindowInterface*)>;
-  DidBecomeActiveCallbackList did_become_active_callback_list_;
+  DidBecomeActiveCallbackList did_become_active_callback_list_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   using DidBecomeInactiveCallbackList =
       base::RepeatingCallbackList<void(BrowserWindowInterface*)>;
-  DidBecomeInactiveCallbackList did_become_inactive_callback_list_;
+  DidBecomeInactiveCallbackList did_become_inactive_callback_list_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
+  SEQUENCE_CHECKER(sequence_checker_);
 
   ui::ScopedUnownedUserData<BrowserActiveStateManager>
       scoped_unowned_user_data_;
