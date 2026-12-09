@@ -50,8 +50,6 @@ build_webui("build") {
     "settings.html",
   ]
 
-  web_component_files = [ "site_settings/protected_content_page.ts" ]
-
   # -----------------ts_files start ----------------------------
 
   ts_files = [
@@ -523,6 +521,8 @@ build_webui("build") {
     "site_settings/pdf_documents_page.ts",
     "site_settings/popups_page.html.ts",
     "site_settings/popups_page.ts",
+    "site_settings/protected_content_page.html.ts",
+    "site_settings/protected_content_page.ts",
     "site_settings/protocol_handlers.html.ts",
     "site_settings/protocol_handlers.ts",
     "site_settings/recent_site_permissions.html.ts",

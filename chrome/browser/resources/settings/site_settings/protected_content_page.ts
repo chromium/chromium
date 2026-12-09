@@ -46,6 +46,27 @@ export class ProtectedContentPageElement extends
   }
 
   protected accessor searchTerm_: string = '';
+  protected readonly searchLabel_: string =
+      loadTimeData.getString('siteSettingsAllSitesSearch');
+  // </if>
+  // <if expr="not is_chromeos and not is_win">
+  protected readonly searchLabel_: string = '';
+  // </if>
+
+  // <if expr="is_win or is_macosx">
+  protected readonly allowedSubLabel_: string =
+      loadTimeData.getString('siteSettingsProtectedContentAllowedSubLabel');
+  // </if>
+  // <if expr="not is_win and not is_macosx">
+  protected readonly allowedSubLabel_: string = '';
+  // </if>
+
+  // <if expr="is_win and _google_chrome">
+  protected readonly allowOptionSubLabel_: string = loadTimeData.getString(
+      'siteSettingsProtectedContentIdentifiersAllowedSubLabel');
+  // </if>
+  // <if expr="is_chromeos or (is_win and not _google_chrome)">
+  protected readonly allowOptionSubLabel_: string = '';
   // </if>
 
   protected readonly isGuest_: boolean = loadTimeData.getBoolean('isGuest');
@@ -54,6 +75,9 @@ export class ProtectedContentPageElement extends
   protected onSearchTermChanged_(e: CustomEvent<{value: string}>) {
     this.searchTerm_ = e.detail.value;
   }
+  // </if>
+  // <if expr="not is_chromeos and not is_win">
+  protected onSearchTermChanged_() {}
   // </if>
 
   // SettingsViewMixinLit implementation.
