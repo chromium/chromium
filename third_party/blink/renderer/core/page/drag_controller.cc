@@ -33,6 +33,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
+#include "third_party/blink/public/common/widget/constants.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/platform/web_common.h"
 #include "third_party/blink/public/platform/web_drag_data.h"
@@ -1101,12 +1102,6 @@ gfx::Rect DragRectForSelectionDrag(const LocalFrame& frame) {
 }
 
 const gfx::Size MaxDragImageSize(float device_scale_factor) {
-#if BUILDFLAG(IS_MAC)
-  // Match Safari's drag image size.
-  static const gfx::Size kMaxDragImageSize(400, 400);
-#else
-  static const gfx::Size kMaxDragImageSize(200, 200);
-#endif
   return gfx::ScaleToFlooredSize(kMaxDragImageSize, device_scale_factor);
 }
 

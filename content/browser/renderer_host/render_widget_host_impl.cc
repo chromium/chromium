@@ -173,6 +173,7 @@
 #include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/skbitmap_operations.h"
 #include "ui/snapshot/snapshot.h"
 
@@ -438,6 +439,27 @@ gfx::Rect ClampPopupBounds(const gfx::Rect& bounds) {
   clamped.set_width(std::min(clamped.width(), kMaxPopupWidthOrHeight));
   clamped.set_height(std::min(clamped.height(), kMaxPopupWidthOrHeight));
   return clamped;
+}
+
+// The platform draws a renderer-supplied drag image at `cursor_offset` from the
+// pointer, and does not clip it to the web contents. Crop the image to its
+// top-left `kMaxDragImageSize` region and clamp `cursor_offset` to the cropped
+// image, so that the image stays small and the pointer is always within it.
+// ash::DragDropController::SetDragImage() applies the same limits on ChromeOS.
+void ClampDragImage(gfx::ImageSkia& image, gfx::Vector2d& cursor_offset) {
+  if (!base::FeatureList::IsEnabled(features::kClampDragImage) ||
+      image.isNull()) {
+    return;
+  }
+
+  if (image.width() > blink::kMaxDragImageSize.width() ||
+      image.height() > blink::kMaxDragImageSize.height()) {
+    image = gfx::ImageSkiaOperations::ExtractSubset(
+        image, gfx::Rect(blink::kMaxDragImageSize));
+  }
+  cursor_offset =
+      gfx::Vector2d(std::clamp(cursor_offset.x(), 0, image.width()),
+                    std::clamp(cursor_offset.y(), 0, image.height()));
 }
 
 }  // namespace
@@ -3511,6 +3533,7 @@ void RenderWidgetHostImpl::StartDragging(
   float scale = GetScaleFactorForView(GetView());
   gfx::ImageSkia image = gfx::ImageSkia::CreateFromBitmap(bitmap, scale);
   gfx::Vector2d offset = cursor_offset_in_dip;
+  ClampDragImage(image, offset);
   gfx::Rect rect = drag_obj_rect_in_dip;
 #if BUILDFLAG(IS_WIN)
   // Scale the offset by device scale factor, otherwise the drag

@@ -174,6 +174,10 @@ BASE_FEATURE(kCacheStorageOpaqueResponseCredentialedForCorp,
 // This should avoid a possible stall due to frames not being presented.
 BASE_FEATURE(kCDPScreenshotNewSurface, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Killswitch for limiting the size of renderer-supplied drag images and keeping
+// the pointer within them. See https://crbug.com/582885948.
+BASE_FEATURE(kClampDragImage, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Killswitch for clamping the size of renderer-supplied popup bounds to a
 // fixed maximum. See https://crbug.com/544041106.
 BASE_FEATURE(kClampPopupBounds, base::FEATURE_ENABLED_BY_DEFAULT);
