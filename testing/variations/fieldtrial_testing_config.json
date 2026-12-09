@@ -7277,6 +7277,22 @@
             ]
         }
     ],
+    "DeferComponentUpdatesDuringPageLoad": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DeferComponentUpdatesDuringPageLoad"
+                    ]
+                }
+            ]
+        }
+    ],
     "DeferTabSwitchThumbnailCapture": [
         {
             "platforms": [
