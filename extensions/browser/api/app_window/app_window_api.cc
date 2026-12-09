@@ -413,6 +413,10 @@ ExtensionFunction::ResponseAction AppWindowCreateFunction::Run() {
           ->HadDevToolsAttached(app_window->web_contents())) {
     AppWindowClient::Get()->OpenDevToolsWindow(app_window->web_contents(),
                                                base::DoNothing());
+    // Showing the DevTools window may synchronously close the app window.
+    if (!weak_app_window) {
+      return RespondNow(Error(app_window_constants::kPrematureWindowClose));
+    }
   }
 
   // Delay sending the response until the newly created window has finished its

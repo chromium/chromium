@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
@@ -21,6 +22,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/app_window/app_window_geometry_cache.h"
 #include "extensions/browser/app_window/native_app_window.h"
@@ -37,6 +39,7 @@
 #include "ui/display/display_switches.h"
 #include "ui/views/border.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/client_view.h"
 #include "url/gurl.h"
 
@@ -350,6 +353,45 @@ class ClosingOnShowAppWindowClient : public ChromeAppWindowClient {
   }
 };
 
+// Closes the app window synchronously from OpenDevToolsWindow(), simulating
+// the native window being closed while the DevTools window is shown.
+class ClosingOnOpenDevToolsAppWindowClient : public ChromeAppWindowClient {
+ public:
+  ClosingOnOpenDevToolsAppWindowClient() = default;
+  ~ClosingOnOpenDevToolsAppWindowClient() override = default;
+
+  std::unique_ptr<extensions::NativeAppWindow> CreateNativeAppWindow(
+      extensions::AppWindow* window,
+      extensions::AppWindow::CreateParams* params) override {
+    auto native_window =
+        std::make_unique<native_app_window::NativeAppWindowViews>();
+    native_window->Init(window, *params);
+    widget_ = native_window->widget()->GetWeakPtr();
+    return native_window;
+  }
+
+  void OpenDevToolsWindow(content::WebContents* web_contents,
+                          base::OnceClosure callback) override {
+    open_devtools_called_ = true;
+    ASSERT_TRUE(widget_);
+    widget_->CloseNow();
+  }
+
+  bool open_devtools_called() const { return open_devtools_called_; }
+
+ private:
+  base::WeakPtr<views::Widget> widget_;
+  bool open_devtools_called_ = false;
+};
+
+// DevTools client that tolerates its agent host closing with the inspected
+// WebContents.
+class ClosableDevToolsProtocolClient
+    : public content::TestDevToolsProtocolClient {
+ public:
+  ClosableDevToolsProtocolClient() { set_agent_host_can_close(); }
+};
+
 }  // namespace
 
 // Regression test for crbug.com/516948486.
@@ -529,6 +571,54 @@ IN_PROC_BROWSER_TEST_F(AppWindowAPITest, UafInAppWindowInitShow) {
                 });
               })
             )"));
+  EXPECT_EQ(0u, GetAppWindowCount());
+
+  extensions::AppWindowClient::Set(nullptr);
+  extensions::AppWindowClient::Set(ChromeAppWindowClient::GetInstance());
+}
+
+// When a window whose key was previously inspected is recreated,
+// `AppWindowCreateFunction::Run()` opens DevTools for it. If that synchronously
+// closes the native window and deletes `AppWindow`, `Run()` must not continue
+// accessing the destroyed `AppWindow`.
+IN_PROC_BROWSER_TEST_F(AppWindowAPITest, UafInAppWindowCreateOpenDevTools) {
+  const extensions::Extension* extension = LoadExtension(
+      test_data_dir_.AppendASCII("platform_apps").AppendASCII("window_api"));
+  ASSERT_TRUE(extension);
+
+  extensions::ProcessManager* process_manager =
+      extensions::ProcessManager::Get(browser()->GetProfile());
+  extensions::ExtensionHost* background_host =
+      process_manager->GetBackgroundHostForExtension(extension->id());
+  ASSERT_TRUE(background_host);
+
+  constexpr char kCreateScript[] = R"(
+    new Promise(resolve => {
+      chrome.app.window.create('test.html', {id: 'inspected'}, () => {
+        resolve(chrome.runtime.lastError ? chrome.runtime.lastError.message
+                                         : 'ok');
+      });
+    })
+  )";
+
+  // Inspect the first window, then close it while inspected so that its key
+  // is remembered by the registry.
+  EXPECT_EQ("ok",
+            content::EvalJs(background_host->host_contents(), kCreateScript));
+  extensions::AppWindow* first_window = GetFirstAppWindow();
+  ASSERT_TRUE(first_window);
+  ClosableDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(first_window->web_contents());
+  CloseAppWindow(first_window);
+  ASSERT_EQ(0u, GetAppWindowCount());
+
+  ClosingOnOpenDevToolsAppWindowClient test_client;
+  extensions::AppWindowClient::Set(nullptr);
+  extensions::AppWindowClient::Set(&test_client);
+
+  EXPECT_EQ("App window is closed before ready to commit first navigation.",
+            content::EvalJs(background_host->host_contents(), kCreateScript));
+  EXPECT_TRUE(test_client.open_devtools_called());
   EXPECT_EQ(0u, GetAppWindowCount());
 
   extensions::AppWindowClient::Set(nullptr);
