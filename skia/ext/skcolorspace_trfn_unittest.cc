@@ -53,5 +53,19 @@ TEST(SkiaUtils, ScaleTrfn) {
   EXPECT_FALSE(IsScaledTransferFunction(x, z, &alpha_recovered));
 }
 
+TEST(SkiaUtils, ScaleTrfnHighHdrHeadroom) {
+  const auto& srgb = SkNamedTransferFn::kSRGB;
+  for (float scale : {64.f, 92.f}) {
+    SCOPED_TRACE(scale);
+    auto scaled = ScaleTransferFunction(srgb, scale);
+    float recovered = 0.f;
+    ASSERT_TRUE(IsScaledTransferFunction(srgb, scaled, &recovered));
+    EXPECT_FLOAT_EQ(scale, recovered);
+
+    scaled.b *= 1.01f;
+    EXPECT_FALSE(IsScaledTransferFunction(srgb, scaled, nullptr));
+  }
+}
+
 }  // namespace
 }  // namespace skia

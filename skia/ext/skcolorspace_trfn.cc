@@ -4,6 +4,7 @@
 
 #include "skia/ext/skcolorspace_trfn.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -93,7 +94,14 @@ bool IsScaledTransferFunction(const skcms_TransferFunction& x,
       alpha = alphas[i];
       continue;
     }
-    if (std::abs(alpha - alphas[i]) > kEpsilon) {
+    // The power terms store a factor of alpha^(1/g). Raising their ratio
+    // to g recovers alpha, but also amplifies small relative errors by
+    // roughly g. For a given g, the same relative error in the recovered
+    // scale gives an absolute error proportional to |alpha|. For example,
+    // scaling sRGB by 64 can give 64.0 from c and 64.000023 from b.
+    // Scale the tolerance accordingly, keeping kEpsilon as its minimum.
+    if (std::abs(alpha - alphas[i]) >
+        kEpsilon * std::max(1.f, std::abs(alpha))) {
       return false;
     }
   }
