@@ -45,7 +45,7 @@ iframe {
   padding: 16px;
 }
 
-#toggleDescription {
+.toggle-description {
   flex: 1;
 }
 

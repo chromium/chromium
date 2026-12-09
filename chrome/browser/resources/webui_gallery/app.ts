@@ -224,6 +224,10 @@ export class WebuiGalleryAppElement extends CrLitElement {
     assert(link);
     link.remove();
   }
+
+  protected onWebuiRefresh2027Change_(e: CustomEvent<boolean>) {
+    document.documentElement.toggleAttribute('webui-refresh-2027', e.detail);
+  }
 }
 
 declare global {

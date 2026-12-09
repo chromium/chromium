@@ -21,9 +21,20 @@ export function getHtml(this: WebuiGalleryAppElement) {
   </cr-menu-selector>
 
   <div class="cr-row">
-    <span id="toggleDescription">Follow color pipeline</span>
-    <cr-toggle aria-labelledby="toggleDescription"
+    <span id="colorPipelineDescription" class="toggle-description">
+      Follow color pipeline
+    </span>
+    <cr-toggle aria-labelledby="colorPipelineDescription"
         @change="${this.onFollowColorPipelineChange_}">
+    </cr-toggle>
+  </div>
+
+  <div class="cr-row">
+    <span id="webuiRefresh2027Description" class="toggle-description">
+      WebUI Refresh 2027
+    </span>
+    <cr-toggle aria-labelledby="webuiRefresh2027Description"
+        @change="${this.onWebuiRefresh2027Change_}">
     </cr-toggle>
   </div>
 </div>
