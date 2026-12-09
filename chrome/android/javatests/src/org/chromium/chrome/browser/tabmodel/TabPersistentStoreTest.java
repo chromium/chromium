@@ -58,7 +58,6 @@ import org.chromium.chrome.browser.app.tabmodel.HeadlessTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ShadowTabStoreValidator;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
@@ -68,6 +67,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.MockTabAttributes;
 import org.chromium.chrome.browser.tab.Tab;
@@ -182,7 +182,7 @@ public class TabPersistentStoreTest {
                                                     TestTabModelSelector.this,
                                                     getTabCreatorManager(),
                                                     TabWindowManagerSingleton.getInstance(),
-                                                    sCipherFactory,
+                                                    sSessionStateCryptor,
                                                     /* isAuthoritative= */ true,
                                                     /* recordLegacyTabCountMetrics= */ true);
                                     tabPersistentStore.addObserver(mTabPersistentStoreObserver);
@@ -277,7 +277,7 @@ public class TabPersistentStoreTest {
                 }
             };
     private static TabWindowManager sTabWindowManager;
-    private static CipherFactory sCipherFactory;
+    private static SessionStateCryptor sSessionStateCryptor;
 
     /** Class for mocking out the directory containing all of the TabState files. */
     private TestTabModelDirectory mMockDirectory;
@@ -306,7 +306,7 @@ public class TabPersistentStoreTest {
                     sTabWindowManager = TabWindowManagerSingleton.getInstance();
                 });
 
-        sCipherFactory = new CipherFactory();
+        sSessionStateCryptor = new SessionStateCryptor();
     }
 
     @AfterClass
@@ -434,7 +434,7 @@ public class TabPersistentStoreTest {
                             modelSelector,
                             creatorManager,
                             TabWindowManagerSingleton.getInstance(),
-                            sCipherFactory,
+                            sSessionStateCryptor,
                             /* isAuthoritative= */ true,
                             /* recordLegacyTabCountMetrics= */ true);
                 });
@@ -807,7 +807,7 @@ public class TabPersistentStoreTest {
         return TabStateFileManager.restoreTabState(
                         mMockDirectory.getDataDirectory(),
                         tab.getId(),
-                        sCipherFactory,
+                        sSessionStateCryptor,
                         /* useFlatBuffer= */ true)
                 .rootId;
     }

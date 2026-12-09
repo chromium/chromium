@@ -24,10 +24,10 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBuilder;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -204,7 +204,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
      */
     @WorkerThread
     static List<PersistedAppTabState> loadPersistedTabsOnBackgroundThread(
-            @Nullable File stateDir, CipherFactory cipherFactory) {
+            @Nullable File stateDir, SessionStateCryptor sessionStateCryptor) {
         ThreadUtils.assertOnBackgroundThread();
         if (stateDir == null) {
             return Collections.emptyList();
@@ -227,7 +227,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
             }
             TabState tabState =
                     TabStateFileManager.restoreTabState(
-                            stateDir, tabId, cipherFactory, TriState.FALSE);
+                            stateDir, tabId, sessionStateCryptor, TriState.FALSE);
             result.add(new PersistedAppTabState(tabId, entry.getValue(), tabState));
         }
         return result;

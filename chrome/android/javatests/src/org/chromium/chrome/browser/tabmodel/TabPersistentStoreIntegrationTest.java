@@ -40,11 +40,11 @@ import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
@@ -418,7 +418,7 @@ public class TabPersistentStoreIntegrationTest {
 
         // Verify saved state.
         File dataDir = mTabPersistentStore.getStateDirectory();
-        final var cipherFactory = new CipherFactory();
+        final var sessionStateCryptor = new SessionStateCryptor();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -428,7 +428,7 @@ public class TabPersistentStoreIntegrationTest {
                                 TabStateFileManager.restoreTabState(
                                         dataDir,
                                         tab.getId(),
-                                        cipherFactory,
+                                        sessionStateCryptor,
                                         /* useFlatBuffer= */ true);
                         assertNotNull(currentState);
                         String expectedUrl = tab.getUrl().getSpec();

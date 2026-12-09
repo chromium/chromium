@@ -19,9 +19,9 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.content.TabCreationMode;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
 import org.chromium.chrome.browser.tab.TabBuilder;
@@ -90,7 +90,7 @@ public class CustomTabResumeManager {
             "org.chromium.chrome.browser.customtabs.EXTRA_RESUMPTION_TAB_TTL_MS";
 
     private final BrowserServicesIntentDataProvider mIntentDataProvider;
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
     private final Map<Integer, String> mTabIdToEmbedderTabIdMap = new HashMap<>();
     private final Set<Tab> mObservedTabs = new HashSet<>();
     private final TabObserver mTabObserver;
@@ -173,12 +173,13 @@ public class CustomTabResumeManager {
      * Constructs a resumption manager for the given intent provider.
      *
      * @param intentDataProvider The intent provider of the CCT session.
-     * @param cipherFactory The cipher factory for encrypting persisted state.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} for encrypting persisted state.
      */
     public CustomTabResumeManager(
-            BrowserServicesIntentDataProvider intentDataProvider, CipherFactory cipherFactory) {
+            BrowserServicesIntentDataProvider intentDataProvider,
+            SessionStateCryptor sessionStateCryptor) {
         mIntentDataProvider = intentDataProvider;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
         mTabObserver =
                 new TabObserver() {
                     @Override
@@ -226,7 +227,7 @@ public class CustomTabResumeManager {
     /**
      * Attempts to restore a previously saved tab state for the CCT session.
      *
-     * @param cipherFactory The cipher factory for decrypting state files.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} for decrypting state files.
      * @param profile The profile associated with the CCT.
      * @param tabModelSelector The selector to retrieve the active tab model.
      * @param isOffTheRecord Whether the tab is in incognito mode.
@@ -236,7 +237,7 @@ public class CustomTabResumeManager {
      * @return The restored {@link Tab}, or {@code null} if restoration is not possible.
      */
     public @Nullable Tab maybeRestoreTab(
-            CipherFactory cipherFactory,
+            SessionStateCryptor sessionStateCryptor,
             Profile profile,
             TabModelSelector tabModelSelector,
             boolean isOffTheRecord,
@@ -248,7 +249,7 @@ public class CustomTabResumeManager {
         String embedderTabId = getEmbedderTabId();
         if (embedderTabId == null) return null;
 
-        TabState restoredState = restoreTabState(embedderTabId, cipherFactory);
+        TabState restoredState = restoreTabState(embedderTabId, sessionStateCryptor);
         if (restoredState == null) return null;
 
         int tabId = getTabId(embedderTabId);
@@ -426,9 +427,9 @@ public class CustomTabResumeManager {
         int maxTabs = rawMaxTabs != null ? rawMaxTabs : DEFAULT_MAX_RESUMPTION_TABS;
         Long rawTtlMs = mIntentDataProvider.getResumptionTabTtlMs();
         long ttlMs = rawTtlMs != null ? rawTtlMs : DEFAULT_RESUMPTION_TAB_TTL_MS;
-        CipherFactory cipherFactory = mCipherFactory;
+        SessionStateCryptor sessionStateCryptor = mSessionStateCryptor;
         if (clonedState.contentsState != null) {
-            cipherFactory.ensureGcmKey();
+            sessionStateCryptor.ensureGcmKey();
         }
 
         Log.i(
@@ -437,7 +438,9 @@ public class CustomTabResumeManager {
                 tabId);
         PostTask.postTask(
                 TaskTraits.BEST_EFFORT_MAY_BLOCK,
-                () -> saveStateAndPruneDisk(clonedState, tabId, maxTabs, ttlMs, cipherFactory));
+                () ->
+                        saveStateAndPruneDisk(
+                                clonedState, tabId, maxTabs, ttlMs, sessionStateCryptor));
     }
 
     // ==========================================
@@ -445,7 +448,7 @@ public class CustomTabResumeManager {
     // ==========================================
 
     private static @Nullable TabState restoreTabState(
-            String embedderTabId, CipherFactory cipherFactory) {
+            String embedderTabId, SessionStateCryptor sessionStateCryptor) {
         if (sInMemoryStateCache.containsKey(embedderTabId)) {
             Log.i(
                     TAG,
@@ -459,7 +462,7 @@ public class CustomTabResumeManager {
         try {
             TabState state =
                     TabStateFileManager.restoreTabState(
-                            getStorageDirectory(), tabId, cipherFactory, TriState.NOT_SET);
+                            getStorageDirectory(), tabId, sessionStateCryptor, TriState.NOT_SET);
             Log.i(
                     TAG,
                     "restoreTabState: restoreTabState returned %s TabState",
@@ -503,7 +506,11 @@ public class CustomTabResumeManager {
     }
 
     private static void saveStateAndPruneDisk(
-            TabState state, int tabId, int maxTabs, long ttlMs, CipherFactory cipherFactory) {
+            TabState state,
+            int tabId,
+            int maxTabs,
+            long ttlMs,
+            SessionStateCryptor sessionStateCryptor) {
         try {
             File dir = getStorageDirectory();
             if (!dir.exists()) {
@@ -513,7 +520,7 @@ public class CustomTabResumeManager {
                 }
             }
             TabStateFileManager.saveState(
-                    dir, state, tabId, /* isEncrypted= */ true, cipherFactory);
+                    dir, state, tabId, /* isEncrypted= */ true, sessionStateCryptor);
             Log.i(
                     TAG,
                     "saveTabStateDeferred: successfully saved state to disk for tabId: %d",

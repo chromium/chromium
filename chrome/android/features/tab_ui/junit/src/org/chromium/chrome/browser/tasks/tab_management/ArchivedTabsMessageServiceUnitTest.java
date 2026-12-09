@@ -52,11 +52,11 @@ import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabArchiver;
@@ -397,7 +397,8 @@ public class ArchivedTabsMessageServiceUnitTest {
 
         verify(mArchivedTabsDialogCoordinator).destroy();
         verify(newOrchestrator)
-                .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
+                .maybeCreateAndInitTabModels(
+                        eq(mTabContentManager), any(SessionStateCryptor.class));
         verify(newOrchestrator).acquireLease(LeaseReason.DRAG_TO_ARCHIVE);
         verify(mTabArchiver).archiveAndRemoveTabs(any(), eq(List.of(mTab)));
         verify(mLease).destroy();
@@ -487,13 +488,15 @@ public class ArchivedTabsMessageServiceUnitTest {
                             return null;
                         })
                 .when(newOrchestrator)
-                .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
+                .maybeCreateAndInitTabModels(
+                        eq(mTabContentManager), any(SessionStateCryptor.class));
         ArchivedTabModelOrchestrator.setInstanceForTesting(newOrchestrator);
 
         model.get(CLICK_HANDLER).run();
 
         verify(newOrchestrator)
-                .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
+                .maybeCreateAndInitTabModels(
+                        eq(mTabContentManager), any(SessionStateCryptor.class));
         verify(mArchivedTabsDialogCoordinator).destroy();
         verify(newDialogCoordinator).show(mOnTabSelectingListener);
     }

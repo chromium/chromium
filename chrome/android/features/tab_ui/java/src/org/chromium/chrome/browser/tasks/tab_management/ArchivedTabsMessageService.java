@@ -33,12 +33,12 @@ import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab_ui.OnTabSelectingListener;
@@ -305,7 +305,7 @@ public class ArchivedTabsMessageService
                         ? mArchivedTabModelOrchestrator
                         : ArchivedTabModelOrchestrator.getForProfile(mProfile);
         if (!orchestrator.isTabModelInitialized()) {
-            orchestrator.maybeCreateAndInitTabModels(mTabContentManager, new CipherFactory());
+            orchestrator.maybeCreateAndInitTabModels(mTabContentManager, new SessionStateCryptor());
         }
         return orchestrator;
     }

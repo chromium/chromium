@@ -14,8 +14,8 @@ import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncControllerImpl;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -47,7 +47,7 @@ import java.util.function.Supplier;
 @NullMarked
 public class HeadlessTabModelOrchestrator implements Destroyable {
     // Shared across all HeadlessTabModelOrchestrators.
-    private static final CipherFactory sCipherInstance = new CipherFactory();
+    private static final SessionStateCryptor sSessionStateCryptor = new SessionStateCryptor();
     private final TabPersistentStore mTabPersistentStore;
     private final @Nullable TabPersistentStore mShadowTabPersistentStore;
     private final TabModelSelectorImpl mTabModelSelector;
@@ -86,7 +86,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
                         recordingTabCreatorManager,
                         tabWindowManager,
                         windowTag,
-                        sCipherInstance,
+                        sSessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         /* isFromRecreating= */ false);
 
@@ -103,7 +103,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
                         policy,
                         mTabPersistentStore,
                         windowTag,
-                        sCipherInstance,
+                        sSessionStateCryptor,
                         TabOrchestratorType.HEADLESS,
                         /* isNonOtrOnly= */ true,
                         /* isFromRecreating= */ false);
@@ -131,7 +131,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
         if (mShadowTabPersistentStore != null) mShadowTabPersistentStore.onNativeLibraryReady();
 
         // Ignore incognito files since we don't support incognito.
-        // 1. We don't have a valid CipherFactory to decrypt from.
+        // 1. We don't have a valid SessionStateCryptor to decrypt from.
         // 2. The purpose of headless is primarily for history/sync features which don't work on
         // incognito.
         mTabPersistentStore.loadState(

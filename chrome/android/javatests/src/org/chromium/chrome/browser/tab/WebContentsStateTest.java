@@ -17,9 +17,9 @@ import org.chromium.base.StreamUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TestTabModelDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
@@ -81,7 +81,7 @@ public class WebContentsStateTest {
         File tabStateFile = new File(mTestTabModelDirectory.getBaseDirectory(), "tab0");
         TabState tabState =
                 TabStateFileManager.restoreTabStateInternal(
-                        tabStateFile, false, new CipherFactory());
+                        tabStateFile, false, new SessionStateCryptor());
         // Garbage-in, garbage out. Client code must be tolerant to null TabState
         Assert.assertNotNull(tabState);
         Assert.assertNotNull(tabState.contentsState);

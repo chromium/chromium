@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.crypto;
+package org.chromium.chrome.browser.session_crypto;
 
 import android.os.Bundle;
 import android.os.PersistableBundle;
@@ -44,8 +44,9 @@ import javax.crypto.spec.SecretKeySpec;
  * <p>To securely save temporary session data to disk:
  *
  * <ul>
- *   <li>Encrypt data with {@link CipherFactory#encrypt(byte[])} before storing it.
- *   <li>Store encryption parameters in the Bundle via {@link CipherFactory#saveToBundle(Bundle)}.
+ *   <li>Encrypt data with {@link SessionStateCryptor#encrypt(byte[])} before storing it.
+ *   <li>Store encryption parameters in the Bundle via {@link
+ *       SessionStateCryptor#saveToBundle(Bundle)}.
  * </ul>
  *
  * <p>Explicitly ending the session destroys the {@link Bundle}, making the previous session's data
@@ -60,14 +61,15 @@ import javax.crypto.spec.SecretKeySpec;
  */
 @AnyThread
 @NullMarked
-public class CipherFactory {
-    private static final String TAG = "CipherFactory";
+public class SessionStateCryptor {
+    private static final String TAG = "SessionStateCryptor";
 
     // Constants for AES-256-GCM encryption.
     static final int GCM_KEY_LENGTH = 32;
     static final int GCM_NONCE_LENGTH = 12;
     private static final int GCM_TAG_LENGTH_BITS = 128;
     static final int GCM_TAG_LENGTH_BYTES = GCM_TAG_LENGTH_BITS / 8;
+    // Keep legacy CipherFactory bundle key prefixes for upgrade compatibility.
     static final String BUNDLE_KEY_GCM =
             "org.chromium.content.browser.crypto.CipherFactory.KEY_GCM";
     static final String PERSISTENT_BUNDLE_KEY_GCM =
@@ -91,10 +93,10 @@ public class CipherFactory {
     private byte @Nullable [] mTabStateStorageKey;
 
     /**
-     * Constructor for a new {@link CipherFactory}. Each CipherFactory will use different encryption
-     * keys.
+     * Constructor for a new {@link SessionStateCryptor}. Each SessionStateCryptor will use
+     * different encryption keys.
      */
-    public CipherFactory() {}
+    public SessionStateCryptor() {}
 
     /** Sets the encryption key for tab state storage, this key comes from C++. */
     public void setKeyForTabStateStorage(byte[] key) {

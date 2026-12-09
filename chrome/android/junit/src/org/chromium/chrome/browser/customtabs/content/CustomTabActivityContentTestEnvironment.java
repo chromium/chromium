@@ -47,7 +47,6 @@ import org.chromium.chrome.browser.browserservices.ui.controller.Verifier;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.content.WebContentsFactoryJni;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CloseButtonNavigator;
 import org.chromium.chrome.browser.customtabs.CustomTabAuthUrlHeuristics;
 import org.chromium.chrome.browser.customtabs.CustomTabAuthUrlHeuristicsJni;
@@ -68,6 +67,7 @@ import org.chromium.chrome.browser.preloading.PreloadingDataBridge;
 import org.chromium.chrome.browser.preloading.PreloadingDataBridgeJni;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -120,7 +120,7 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
     @Mock public MockWebContents webContents;
     @Mock public CustomTabMinimizationManagerHolder mMinimizationManagerHolder;
     @Spy public ProfileProvider profileProvider;
-    @Mock public CipherFactory cipherFactory;
+    @Mock public SessionStateCryptor sessionStateCryptor;
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
     @Mock CustomTabAuthUrlHeuristics.Natives mCustomTabAuthUrlHeuristicsJniMock;
@@ -228,7 +228,7 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
                 () -> mSavedInstanceState,
                 /* windowAndroid= */ null,
                 tabModelInitializer,
-                cipherFactory,
+                sessionStateCryptor,
                 lifecycleDispatcher,
                 resumeManager);
     }

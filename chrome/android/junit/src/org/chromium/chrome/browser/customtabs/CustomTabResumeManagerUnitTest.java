@@ -34,8 +34,8 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
 import org.chromium.chrome.browser.tab.TabBuilder;
@@ -66,7 +66,7 @@ public class CustomTabResumeManagerUnitTest {
     private final PausedExecutorService mExecutor = new PausedExecutorService();
 
     @Mock private BrowserServicesIntentDataProvider mIntentDataProvider;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
     @Mock private Profile mProfile;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
@@ -81,14 +81,14 @@ public class CustomTabResumeManagerUnitTest {
     @Before
     public void setUp() {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
         setUpTabModelMocks();
         clearStorageDirectory();
 
         when(mRestoredTab.getUserDataHost()).thenReturn(new UserDataHost());
         TabBuilder.setTabForTesting(mRestoredTab);
 
-        mResumeManager = new CustomTabResumeManager(mIntentDataProvider, mCipherFactory);
+        mResumeManager = new CustomTabResumeManager(mIntentDataProvider, mSessionStateCryptor);
     }
 
     @After
@@ -225,7 +225,7 @@ public class CustomTabResumeManagerUnitTest {
         when(mIntentDataProvider.isRestoreTabRequested()).thenReturn(false);
         assertNull(
                 mResumeManager.maybeRestoreTab(
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mProfile,
                         mTabModelSelector,
                         /* isOffTheRecord= */ false,
@@ -245,7 +245,7 @@ public class CustomTabResumeManagerUnitTest {
 
         Tab restoredTab =
                 mResumeManager.maybeRestoreTab(
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mProfile,
                         mTabModelSelector,
                         /* isOffTheRecord= */ false,
@@ -267,12 +267,12 @@ public class CustomTabResumeManagerUnitTest {
         File storageDir = ensureStorageDirectory();
         int tabId = Math.max(1, "session-456".hashCode() & 0x7fffffff);
         TabStateFileManager.saveState(
-                storageDir, state, tabId, /* isEncrypted= */ true, mCipherFactory);
+                storageDir, state, tabId, /* isEncrypted= */ true, mSessionStateCryptor);
 
         // Try to restore it.
         Tab restoredTab =
                 mResumeManager.maybeRestoreTab(
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mProfile,
                         mTabModelSelector,
                         /* isOffTheRecord= */ false,
@@ -426,8 +426,8 @@ public class CustomTabResumeManagerUnitTest {
         TabStateExtractor.setTabStateForTesting(TEST_TAB_ID, new TabState());
         mTabObserverCaptor.getValue().onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN);
         Bundle emptyBundle = new Bundle();
-        mCipherFactory.saveToBundle(emptyBundle);
-        assertFalse(new CipherFactory().restoreFromBundle(emptyBundle));
+        mSessionStateCryptor.saveToBundle(emptyBundle);
+        assertFalse(new SessionStateCryptor().restoreFromBundle(emptyBundle));
         mExecutor.runAll();
 
         TabState state = createValidTabState(3000L);
@@ -436,9 +436,9 @@ public class CustomTabResumeManagerUnitTest {
 
         // Save bundle before draining background tasks (simulating onSaveInstanceState()).
         Bundle savedBundle = new Bundle();
-        mCipherFactory.saveToBundle(savedBundle);
-        CipherFactory restoredCipherFactory = new CipherFactory();
-        assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+        mSessionStateCryptor.saveToBundle(savedBundle);
+        SessionStateCryptor restoredSessionStateCryptor = new SessionStateCryptor();
+        assertTrue(restoredSessionStateCryptor.restoreFromBundle(savedBundle));
 
         // Drain disk write, clear in-memory cache, and restore from disk with restored key.
         mExecutor.runAll();
@@ -447,7 +447,7 @@ public class CustomTabResumeManagerUnitTest {
 
         Tab restoredTab =
                 mResumeManager.maybeRestoreTab(
-                        restoredCipherFactory,
+                        restoredSessionStateCryptor,
                         mProfile,
                         mTabModelSelector,
                         /* isOffTheRecord= */ false,

@@ -17,10 +17,10 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TestTabModelDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -37,12 +37,12 @@ import java.nio.ByteBuffer;
 @RunWith(ChromeJUnit4ClassRunner.class)
 public class TabStateTest {
     private TestTabModelDirectory mTestTabModelDirectory;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     @Before
     public void setUp() {
         NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
         mTestTabModelDirectory =
                 new TestTabModelDirectory(
                         ApplicationProvider.getApplicationContext(), "TabStateTest", null);
@@ -60,7 +60,8 @@ public class TabStateTest {
 
         File tabStateFile = new File(mTestTabModelDirectory.getBaseDirectory(), info.filename);
         TabState tabState =
-                TabStateFileManager.restoreTabStateInternal(tabStateFile, false, mCipherFactory);
+                TabStateFileManager.restoreTabStateInternal(
+                        tabStateFile, false, mSessionStateCryptor);
         Assert.assertNotNull(tabState);
         Assert.assertEquals(info.url, tabState.contentsState.getVirtualUrlFromState());
         Assert.assertEquals(info.title, tabState.contentsState.getDisplayTitleFromState());
@@ -90,7 +91,8 @@ public class TabStateTest {
         mTestTabModelDirectory.writeTabStateFile(info);
         File tabStateFile = new File(mTestTabModelDirectory.getBaseDirectory(), info.filename);
         TabState tabState =
-                TabStateFileManager.restoreTabStateInternal(tabStateFile, false, mCipherFactory);
+                TabStateFileManager.restoreTabStateInternal(
+                        tabStateFile, false, mSessionStateCryptor);
         Assert.assertNotNull(tabState);
         WebContentsState state = tabState.contentsState;
         Assert.assertNotNull(state);
@@ -120,7 +122,8 @@ public class TabStateTest {
         mTestTabModelDirectory.writeTabStateFile(info);
         File tabStateFile = new File(mTestTabModelDirectory.getBaseDirectory(), info.filename);
         TabState tabState =
-                TabStateFileManager.restoreTabStateInternal(tabStateFile, false, mCipherFactory);
+                TabStateFileManager.restoreTabStateInternal(
+                        tabStateFile, false, mSessionStateCryptor);
         Assert.assertNotNull(tabState);
         WebContentsState state = tabState.contentsState;
         Assert.assertNotNull(state);

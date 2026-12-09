@@ -47,7 +47,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.TabbedModeTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
@@ -55,6 +54,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.TestProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabState;
@@ -101,7 +101,7 @@ public class TabbedModeTabPersistencePolicyTest {
     @Mock TabModelSelector mArchivedTabModelSelector;
 
     private TestTabModelDirectory mMockDirectory;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     @Before
     public void setUp() throws Exception {
@@ -142,7 +142,7 @@ public class TabbedModeTabPersistencePolicyTest {
                         TabStateDirectory.TABBED_MODE_DIRECTORY);
         TabStateDirectory.setBaseStateDirectoryForTests(mMockDirectory.getBaseDirectory());
 
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
 
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
 
@@ -210,7 +210,7 @@ public class TabbedModeTabPersistencePolicyTest {
                                     new TabbedModeTabModelOrchestrator(
                                             false,
                                             mActivityLifecycleDispatcher,
-                                            mCipherFactory,
+                                            mSessionStateCryptor,
                                             ObservableSuppliers.createNonNull(false),
                                             /* isFromRecreating= */ false,
                                             /* deferredStartupPostedSupplier= */ ObservableSuppliers

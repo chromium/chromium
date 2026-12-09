@@ -69,7 +69,8 @@ public class ModelTrackingOrchestrator {
          * @param migrationManager The migration manager for the window.
          * @param tabModelSelector The {@link TabModelSelector} to observe changes for.
          * @param activeTabCache Used to cache active tab state for the window.
-         * @param hasCipherFactory Whether a cipher factory was provided for OTR data.
+         * @param hasSessionStateCryptor Whether a {@code SessionStateCryptor} was provided for OTR
+         *     data.
          * @param isAuthoritative Whether this store is the authoritative store for the window.
          * @param tabStateStorageService The storage service for the window.
          */
@@ -78,7 +79,7 @@ public class ModelTrackingOrchestrator {
                 PersistentStoreMigrationManager migrationManager,
                 TabModelSelector tabModelSelector,
                 ActiveTabCache activeTabCache,
-                boolean hasCipherFactory,
+                boolean hasSessionStateCryptor,
                 boolean isAuthoritative,
                 TabStateStorageService tabStateStorageService);
     }
@@ -173,7 +174,8 @@ public class ModelTrackingOrchestrator {
      * @param migrationManager The migration manager for the window.
      * @param tabModelSelector The {@link TabModelSelector} to observe changes for.
      * @param activeTabCache Used to cache active tab state for the window.
-     * @param hasCipherFactory Whether a cipher factory was provided for OTR data.
+     * @param hasSessionStateCryptor Whether a {@code SessionStateCryptor} was provided for OTR
+     *     data.
      * @param isAuthoritative Whether this store is the authoritative store for the window.
      * @param tabStateStorageService The storage service for the window.
      */
@@ -182,7 +184,7 @@ public class ModelTrackingOrchestrator {
             PersistentStoreMigrationManager migrationManager,
             TabModelSelector tabModelSelector,
             ActiveTabCache activeTabCache,
-            boolean hasCipherFactory,
+            boolean hasSessionStateCryptor,
             boolean isAuthoritative,
             TabStateStorageService tabStateStorageService) {
         this(
@@ -190,7 +192,7 @@ public class ModelTrackingOrchestrator {
                 migrationManager,
                 tabModelSelector,
                 activeTabCache,
-                hasCipherFactory,
+                hasSessionStateCryptor,
                 isAuthoritative,
                 tabStateStorageService,
                 StorageCollectionSynchronizer::new);
@@ -202,7 +204,7 @@ public class ModelTrackingOrchestrator {
             PersistentStoreMigrationManager migrationManager,
             TabModelSelector tabModelSelector,
             ActiveTabCache activeTabCache,
-            boolean hasCipherFactory,
+            boolean hasSessionStateCryptor,
             boolean isAuthoritative,
             TabStateStorageService tabStateStorageService,
             CollectionKeyedFactory<StorageCollectionSynchronizer> synchronizerFactory) {
@@ -217,7 +219,7 @@ public class ModelTrackingOrchestrator {
             mRegularModelCaughtUp = true;
         }
 
-        if (hasCipherFactory) {
+        if (hasSessionStateCryptor) {
             mIncognitoSynchronizerManager = new SynchronizerManager(/* incognito= */ true);
 
             TabModel incognitoModel = tabModelSelector.getModel(true);

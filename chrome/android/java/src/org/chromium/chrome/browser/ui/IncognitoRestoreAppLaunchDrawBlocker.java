@@ -17,12 +17,12 @@ import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
@@ -70,7 +70,7 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
      */
     private final Runnable mUnblockDrawRunnable;
 
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
 
     /** A boolean so we don't fire unblock draw runnable twice. */
     private boolean mIsUnblockDrawRunnableInvoked;
@@ -128,7 +128,8 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
      * @param activityLifecycleDispatcher A {@link ActivityLifecycleDispatcher} which would allow to
      *     listen for onFinishNativeInitialization signal.
      * @param unblockDrawRunnable A {@link Runnable} to unblock the draw operation.
-     * @param cipherFactory The {@link CipherFactory} used for encrypting and decrypting.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used for encrypting and
+     *     decrypting.
      */
     IncognitoRestoreAppLaunchDrawBlocker(
             Supplier<@Nullable Bundle> savedInstanceStateSupplier,
@@ -138,7 +139,7 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
             Supplier<Boolean> shouldIgnoreIntentSupplier,
             ActivityLifecycleDispatcher activityLifecycleDispatcher,
             Runnable unblockDrawRunnable,
-            CipherFactory cipherFactory) {
+            SessionStateCryptor sessionStateCryptor) {
         mSavedInstanceStateSupplier = savedInstanceStateSupplier;
         mPersistentStateSupplier = persistentStateSupplier;
         mTabModelSelectorSupplier = tabModelSelectorSupplier;
@@ -146,7 +147,7 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
         mShouldIgnoreIntentSupplier = shouldIgnoreIntentSupplier;
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
         mUnblockDrawRunnable = unblockDrawRunnable;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
 
         mActivityLifecycleDispatcher.register(mNativeInitObserver);
         mTabModelSelectorSupplier.addSyncObserverAndPostIfNonNull(
@@ -205,7 +206,7 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
         Bundle savedInstanceState = mSavedInstanceStateSupplier.get();
         if (savedInstanceState == null) return false;
 
-        if (!mCipherFactory.restoreFromBundle(savedInstanceState)) return false;
+        if (!mSessionStateCryptor.restoreFromBundle(savedInstanceState)) return false;
 
         // There were no Incognito tabs before the Activity got destroyed. So we don't need to block
         // draw here.
@@ -233,7 +234,7 @@ public class IncognitoRestoreAppLaunchDrawBlocker {
             return false;
         }
 
-        if (!mCipherFactory.restoreFromPersistableBundle(persistentState)) return false;
+        if (!mSessionStateCryptor.restoreFromPersistableBundle(persistentState)) return false;
 
         // There were no Incognito tabs before the Activity got destroyed. So we don't need to block
         // draw here.

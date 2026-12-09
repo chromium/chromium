@@ -27,7 +27,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.build.BuildConfig;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
@@ -50,7 +50,7 @@ public class ActiveTabCacheTest {
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
-    private final CipherFactory mCipherFactory = new CipherFactory();
+    private final SessionStateCryptor mSessionStateCryptor = new SessionStateCryptor();
     private ActiveTabCache mActiveTabCache;
 
     @After
@@ -63,7 +63,7 @@ public class ActiveTabCacheTest {
     public void testSaveAndRestore() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -91,7 +91,7 @@ public class ActiveTabCacheTest {
                             new ActiveTabCache(
                                     WINDOW_TAG,
                                     page.getActivity().getTabModelSelectorSupplier().get(),
-                                    mCipherFactory);
+                                    mSessionStateCryptor);
                 });
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
@@ -114,7 +114,7 @@ public class ActiveTabCacheTest {
     public void testReplaceActiveTab() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -153,7 +153,7 @@ public class ActiveTabCacheTest {
     public void testClearActiveTab() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -169,12 +169,12 @@ public class ActiveTabCacheTest {
 
     @Test
     @MediumTest
-    public void testSaveIncognito_NullCipherFactory_ThrowsException() {
+    public void testSaveIncognito_NullSessionStateCryptor_ThrowsException() {
         Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
 
         WebPageStation page = mActivityTestRule.startOnIncognitoBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ false);
+        initActiveTabCache(/* hasSessionStateCryptor= */ false);
         assertTrue(tab.isOffTheRecord());
 
         Holder<Boolean> threwException = new Holder<>(false);
@@ -190,18 +190,18 @@ public class ActiveTabCacheTest {
 
     @Test
     @MediumTest
-    public void testRestoreIncognito_NullCipherFactory_ThrowsException() {
+    public void testRestoreIncognito_NullSessionStateCryptor_ThrowsException() {
         Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
 
         WebPageStation page = mActivityTestRule.startOnIncognitoBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
 
         waitForActiveTabFileCreation(/* incognito= */ true);
 
-        initActiveTabCache(/* hasCipherFactory= */ false);
+        initActiveTabCache(/* hasSessionStateCryptor= */ false);
 
         Holder<Boolean> threwException = new Holder<>(false);
         try {
@@ -217,12 +217,12 @@ public class ActiveTabCacheTest {
 
     @Test
     @MediumTest
-    public void testSaveAndRestoreRegular_WithCipherFactory() {
+    public void testSaveAndRestoreRegular_WithSessionStateCryptor() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
-        // Pass a cipher factory even though it's regular tab. It will not be used.
+        // Pass a SessionStateCryptor even though it's regular tab. It will not be used.
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
 
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -239,7 +239,7 @@ public class ActiveTabCacheTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    // Restoration should still work even with a cipher factory.
+                    // Restoration should still work even with a SessionStateCryptor.
                     LoadedTabState tabState =
                             mActiveTabCache.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
                     assertNotNull(tabState);
@@ -252,7 +252,7 @@ public class ActiveTabCacheTest {
     public void testFlatBufferUsage() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -263,7 +263,7 @@ public class ActiveTabCacheTest {
     public void testCleanupWindow() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -284,7 +284,7 @@ public class ActiveTabCacheTest {
     public void testClearGlobalState() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
@@ -305,7 +305,7 @@ public class ActiveTabCacheTest {
     public void testTrackingActiveTab() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
         Tab tab1 = page.getTab();
-        initActiveTabCache(/* hasCipherFactory= */ true);
+        initActiveTabCache(/* hasSessionStateCryptor= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> mActiveTabCache.startTracking(/* incognito= */ false));
@@ -361,7 +361,7 @@ public class ActiveTabCacheTest {
                             new ActiveTabCache(
                                     WINDOW_TAG,
                                     finalPage.getActivity().getTabModelSelectorSupplier().get(),
-                                    mCipherFactory);
+                                    mSessionStateCryptor);
                 });
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -409,7 +409,7 @@ public class ActiveTabCacheTest {
                 .closeTabs();
     }
 
-    private void initActiveTabCache(boolean hasCipherFactory) {
+    private void initActiveTabCache(boolean hasSessionStateCryptor) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mActiveTabCache =
@@ -419,7 +419,7 @@ public class ActiveTabCacheTest {
                                             .getActivity()
                                             .getTabModelSelectorSupplier()
                                             .get(),
-                                    hasCipherFactory ? mCipherFactory : null);
+                                    hasSessionStateCryptor ? mSessionStateCryptor : null);
                 });
     }
 

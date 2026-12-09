@@ -20,12 +20,12 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel.PersistedAppTabState;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -87,7 +87,7 @@ public class CustomTabAppTabModelOrchestrator {
 
     private final String mClientPackageName;
     private final @Nullable String mAccountId;
-    private final CipherFactory mCipherFactory = new CipherFactory();
+    private final SessionStateCryptor mSessionStateCryptor = new SessionStateCryptor();
     private final List<BaseCustomTabActivity> mActivities = new ArrayList<>();
     private final List<TabModelSelector> mActivityTabModelSelectors = new ArrayList<>();
     private final Map<BaseCustomTabActivity, Callback<TabModelSelector>> mSelectorObservers =
@@ -267,7 +267,7 @@ public class CustomTabAppTabModelOrchestrator {
                                             mClientPackageName, mAccountId);
                             List<PersistedAppTabState> persistedTabs =
                                     CustomTabAppTabModel.loadPersistedTabsOnBackgroundThread(
-                                            stateDir, mCipherFactory);
+                                            stateDir, mSessionStateCryptor);
                             PostTask.postTask(
                                     TaskTraits.UI_DEFAULT,
                                     () -> {

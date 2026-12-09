@@ -11,8 +11,8 @@ import android.os.PersistableBundle;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 
 import java.util.function.Supplier;
@@ -23,7 +23,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerFactory {
     private final Supplier<@Nullable Bundle> mSavedInstanceStateSupplier;
     private final Supplier<@Nullable PersistableBundle> mPersistentStateSupplier;
     private final MonotonicObservableSupplier<TabModelSelector> mTabModelSelectorSupplier;
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
 
     /**
      * @param savedInstanceStateSupplier A {@link Supplier<Bundle>} instance to pass in the bundle
@@ -35,17 +35,18 @@ public class IncognitoRestoreAppLaunchDrawBlockerFactory {
      * @param tabModelSelectorSupplier A {@link MonotonicObservableSupplier<TabModelSelector>} that
      *     allows to listen for onTabStateInitialized signals which is used a fallback to unblock
      *     draw.
-     * @param cipherFactory The {@link CipherFactory} used for encrypting and decrypting.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used for encrypting and
+     *     decrypting.
      */
     public IncognitoRestoreAppLaunchDrawBlockerFactory(
             Supplier<@Nullable Bundle> savedInstanceStateSupplier,
             Supplier<@Nullable PersistableBundle> persistentStateSupplier,
             MonotonicObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
-            CipherFactory cipherFactory) {
+            SessionStateCryptor sessionStateCryptor) {
         mSavedInstanceStateSupplier = savedInstanceStateSupplier;
         mPersistentStateSupplier = persistentStateSupplier;
         mTabModelSelectorSupplier = tabModelSelectorSupplier;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
     }
 
     /**
@@ -70,6 +71,6 @@ public class IncognitoRestoreAppLaunchDrawBlockerFactory {
                 shouldIgnoreIntentSupplier,
                 activityLifecycleDispatcher,
                 unblockDrawRunnable,
-                mCipherFactory);
+                mSessionStateCryptor);
     }
 }

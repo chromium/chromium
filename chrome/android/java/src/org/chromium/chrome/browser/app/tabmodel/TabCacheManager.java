@@ -12,7 +12,7 @@ import android.util.ArrayMap;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
 /**
  * Manager and entry point for {@link TabCache} storage scopes.
@@ -28,7 +28,7 @@ import org.chromium.chrome.browser.crypto.CipherFactory;
  *       {@link TabCache} instances.
  *   <li><b>Tier 3 (Storage Engine - {@link TabCache}):</b> The lightweight instance-level caching
  *       engine that handles asynchronous FlatBuffer serialization, zero-copy mmap deserialization,
- *       optional encryption via {@link CipherFactory}, and preloading.
+ *       optional encryption via {@link SessionStateCryptor}, and preloading.
  * </ul>
  */
 @NullMarked
@@ -41,13 +41,13 @@ public class TabCacheManager {
      * Creates a {@link TabCache} instance with the given tag.
      *
      * @param tag The tag used as the cache directory and SharedPreferences name.
-     * @param cipherFactory The {@link CipherFactory} used to encrypt incognito tab states, or null
-     *     for unencrypted storage.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used to encrypt incognito tab
+     *     states, or null for unencrypted storage.
      * @return A new {@link TabCache} instance.
      */
-    public static TabCache create(String tag, @Nullable CipherFactory cipherFactory) {
+    public static TabCache create(String tag, @Nullable SessionStateCryptor sessionStateCryptor) {
         assertOnUiThread();
-        return new TabCache(getOrCreateDirScope(tag), cipherFactory);
+        return new TabCache(getOrCreateDirScope(tag), sessionStateCryptor);
     }
 
     /* package */ static TabCacheDirScope getOrCreateDirScope(String tag) {

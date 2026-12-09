@@ -10,7 +10,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -22,8 +22,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
  *
  * <p>Note: ActiveTabCache cannot be profile-scoped since it is meant to be available pre-native.
  * Instead, it is logically partitioned per window and per model type using {@link TabCacheKey}
- * (keyed by {@code windowTag} and {@code isIncognito} boolean) with {@link CipherFactory} providing
- * incognito encryption. Do NOT introduce dependencies on {@code Profile}.
+ * (keyed by {@code windowTag} and {@code isIncognito} boolean) with {@link SessionStateCryptor}
+ * providing incognito encryption. Do NOT introduce dependencies on {@code Profile}.
  */
 @NullMarked
 public class ActiveTabCache {
@@ -35,10 +35,12 @@ public class ActiveTabCache {
         /**
          * @param windowTag The tag for the window being tracked.
          * @param selector The selector associated with the window.
-         * @param cipherFactory The cipher factory for the store.
+         * @param sessionStateCryptor The {@link SessionStateCryptor} for the store.
          */
         ActiveTabCache build(
-                String windowTag, TabModelSelector selector, @Nullable CipherFactory cipherFactory);
+                String windowTag,
+                TabModelSelector selector,
+                @Nullable SessionStateCryptor sessionStateCryptor);
     }
 
     private final Callback<@Nullable Tab> mOnRegularActiveTabChanged =
@@ -47,7 +49,7 @@ public class ActiveTabCache {
             (tab) -> onActiveTabChanged(true, tab);
 
     private final TabModelSelector mTabModelSelector;
-    private final @Nullable CipherFactory mCipherFactory;
+    private final @Nullable SessionStateCryptor mSessionStateCryptor;
 
     private final TabCacheKey mRegularTabCacheKey;
     private final TabCacheKey mIncognitoTabCacheKey;
@@ -56,23 +58,26 @@ public class ActiveTabCache {
     /**
      * @param windowTag The tag for the window being tracked.
      * @param selector The {@link TabModelSelector} to track.
-     * @param cipherFactory The {@link CipherFactory} used to encrypt the incognito file.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used to encrypt the incognito
+     *     file.
      */
     public ActiveTabCache(
-            String windowTag, TabModelSelector selector, @Nullable CipherFactory cipherFactory) {
+            String windowTag,
+            TabModelSelector selector,
+            @Nullable SessionStateCryptor sessionStateCryptor) {
         assertOnUiThread();
         mTabModelSelector = selector;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
         mRegularTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ false);
         mIncognitoTabCacheKey = new TabCacheKey(windowTag, /* isIncognito= */ true);
-        mTabCache = TabCacheManager.create(CACHE_TAG, cipherFactory);
+        mTabCache = TabCacheManager.create(CACHE_TAG, sessionStateCryptor);
 
-        if (cipherFactory == null) {
+        if (sessionStateCryptor == null) {
             clearActiveTab(/* incognito= */ true);
         }
 
         mTabCache.preloadTab(mRegularTabCacheKey);
-        if (cipherFactory != null) {
+        if (sessionStateCryptor != null) {
             mTabCache.preloadTab(mIncognitoTabCacheKey);
         }
     }
@@ -85,7 +90,7 @@ public class ActiveTabCache {
     public void saveActiveTab(Tab tab) {
         assertOnUiThread();
         boolean isOffTheRecord = tab.isOffTheRecord();
-        assert !isOffTheRecord || mCipherFactory != null;
+        assert !isOffTheRecord || mSessionStateCryptor != null;
 
         TabCacheKey key = isOffTheRecord ? mIncognitoTabCacheKey : mRegularTabCacheKey;
         mTabCache.saveTab(key, tab);

@@ -31,11 +31,11 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel.PersistedAppTabState;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -89,13 +89,13 @@ public class CustomTabAppTabModelUnitTest {
     @Mock private Profile mRegularProfile;
     @Mock private Profile mIncognitoProfile;
 
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
     private File mStateDir;
 
     @Before
     public void setUp() throws Exception {
         mStateDir = mTempFolder.newFolder("app_tabs");
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
 
         when(mRegularProfile.isOffTheRecord()).thenReturn(false);
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
@@ -211,7 +211,7 @@ public class CustomTabAppTabModelUnitTest {
                 TabStateFileManager.getTabStateFile(
                         stateDir, tabId, /* encrypted= */ false, /* isFlatbuffer= */ false);
         TabStateFileManager.saveStateInternal(
-                file, state, /* encrypted= */ false, /* cipherFactory= */ null);
+                file, state, /* encrypted= */ false, /* sessionStateCryptor= */ null);
     }
 
     private CustomTabAppTabModel createModel(List<TabModelSelector> selectors) {
@@ -225,7 +225,7 @@ public class CustomTabAppTabModelUnitTest {
                 () ->
                         persistedTabs.set(
                                 CustomTabAppTabModel.loadPersistedTabsOnBackgroundThread(
-                                        mStateDir, mCipherFactory)));
+                                        mStateDir, mSessionStateCryptor)));
         RobolectricUtil.runAllBackgroundAndUi();
         return CustomTabAppTabModel.create(
                 mRegularProfile, selectors, persistedTabs.get(), activeTabId);

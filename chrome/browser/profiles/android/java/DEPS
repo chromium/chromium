@@ -1,6 +1,6 @@
 include_rules = [
   "-chrome/browser",
-  "+chrome/browser/android/crypto",
+  "+chrome/browser/android/session_crypto",
   "+chrome/browser/flags/android/java",
   "+chrome/browser/preferences/android",
   "-content/public/android",

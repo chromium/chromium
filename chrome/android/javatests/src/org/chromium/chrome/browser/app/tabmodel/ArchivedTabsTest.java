@@ -33,9 +33,9 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -342,7 +342,7 @@ public class ArchivedTabsTest {
                             ArchivedTabModelOrchestrator orchestrator =
                                     ArchivedTabModelOrchestrator.getForProfile(mProfile);
                             orchestrator.maybeCreateAndInitTabModels(
-                                    tabContentManager, new CipherFactory());
+                                    tabContentManager, new SessionStateCryptor());
                             return orchestrator;
                         });
 

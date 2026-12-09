@@ -30,7 +30,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
@@ -40,6 +39,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabDestroyStatus;
@@ -82,7 +82,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
     private final boolean mIsFromRecreating;
     private final NonNullObservableSupplier<Boolean> mDeferredStartupPostedSupplier;
     private final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
     private final TabArchiveSettings.Observer mTabArchiveSettingsObserver =
             this::onTabArchiveSettingsChanged;
     private final AccumulatingTabCreator mRegularShadowTabCreator = new AccumulatingTabCreator();
@@ -107,7 +107,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
      * @param tabMergingEnabled Whether we are on the platform where tab merging is enabled.
      * @param activityLifecycleDispatcher Used to determine if the current activity context is still
      *     valid when running deferred tasks.
-     * @param cipherFactory The {@link CipherFactory} used for encrypting and decrypting files.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used for encrypting and decrypting
+     *     files.
      * @param isRecreatingSupplier A supplier of whether the current activity is recreating.
      * @param isFromRecreating Whether the activity is launched from recreating.
      * @param deferredStartupPostedSupplier A supplier of whether deferred startup has been posted
@@ -116,13 +117,13 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
     public TabbedModeTabModelOrchestrator(
             boolean tabMergingEnabled,
             ActivityLifecycleDispatcher activityLifecycleDispatcher,
-            CipherFactory cipherFactory,
+            SessionStateCryptor sessionStateCryptor,
             Supplier<Boolean> isRecreatingSupplier,
             boolean isFromRecreating,
             NonNullObservableSupplier<Boolean> deferredStartupPostedSupplier) {
         mTabMergingEnabled = tabMergingEnabled;
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
         mIsRecreatingSupplier = isRecreatingSupplier;
         mIsFromRecreating = isFromRecreating;
         mDeferredStartupPostedSupplier = deferredStartupPostedSupplier;
@@ -258,7 +259,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         windowTag,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         mIsFromRecreating);
 
@@ -340,7 +341,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             windowTag,
-                            mCipherFactory,
+                            mSessionStateCryptor,
                             TabOrchestratorType.TABBED,
                             /* isNonOtrOnly= */ false,
                             mIsFromRecreating);
@@ -461,7 +462,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
 
         ArchivedTabModelOrchestrator archivedOrchestrator =
                 ArchivedTabModelOrchestrator.getForProfile(profile);
-        archivedOrchestrator.maybeCreateAndInitTabModels(tabContentManager, mCipherFactory);
+        archivedOrchestrator.maybeCreateAndInitTabModels(tabContentManager, mSessionStateCryptor);
         archivedOrchestrator.initializeHistoricalTabModelObserver(
                 assumeNonNull(getArchivedHistoricalObserverSupplier()));
 
@@ -546,7 +547,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         ArchivedTabModelOrchestrator archivedOrchestrator =
                 ArchivedTabModelOrchestrator.getForProfile(profile);
         if (!archivedOrchestrator.areTabModelsInitialized()) {
-            archivedOrchestrator.maybeCreateAndInitTabModels(mTabContentManager, mCipherFactory);
+            archivedOrchestrator.maybeCreateAndInitTabModels(
+                    mTabContentManager, mSessionStateCryptor);
         }
         Supplier<@Nullable TabModel> supplier = getArchivedHistoricalObserverSupplier();
         if (supplier != null) {

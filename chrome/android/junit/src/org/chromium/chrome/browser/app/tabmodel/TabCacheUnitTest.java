@@ -25,7 +25,7 @@ import org.robolectric.android.util.concurrent.PausedExecutorService;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabState;
@@ -44,7 +44,7 @@ public class TabCacheUnitTest {
     private static final String CUSTOM_DIR_B = "custom_dir_b";
 
     private final PausedExecutorService mExecutor = new PausedExecutorService();
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
     private TabCache mTabCache;
 
     @Before
@@ -55,7 +55,7 @@ public class TabCacheUnitTest {
         TabCache.clearGlobalState(CUSTOM_DIR_A);
         TabCache.clearGlobalState(CUSTOM_DIR_B);
         mExecutor.runAll();
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
     }
 
     @After
@@ -79,14 +79,14 @@ public class TabCacheUnitTest {
 
     @Test
     public void testTabCacheManagerCreate() {
-        TabCache cache = TabCacheManager.create(CUSTOM_DIR_A, mCipherFactory);
+        TabCache cache = TabCacheManager.create(CUSTOM_DIR_A, mSessionStateCryptor);
         assertNotNull(cache);
         assertEquals(CUSTOM_DIR_A, cache.getTag());
     }
 
     @Test
     public void testSaveTab_ValidRegular() {
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(10);
@@ -104,7 +104,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testSaveTab_ValidIncognito() {
-        initTabCache(/* hasCipherFactory= */ true);
+        initTabCache(/* hasSessionStateCryptor= */ true);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(20);
@@ -122,7 +122,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testSaveTab_NullStateDeletesFile() {
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(10);
@@ -144,7 +144,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testPreloadAndGetPreLoadedTabOrLoad() {
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(10);
@@ -167,7 +167,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testGetAllTabIds() {
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
         assertTrue(mTabCache.getAllTabIds().isEmpty());
 
         Tab tab1 = mock(Tab.class);
@@ -202,7 +202,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testClearKey() {
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(10);
@@ -226,7 +226,7 @@ public class TabCacheUnitTest {
         TabCacheKey customKey = new TabCacheKey("cleanup_test", /* isIncognito= */ false);
         TabState tabState = createMockTabState();
 
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
         mTabCache.saveTabState(customKey, 42, tabState);
         mExecutor.runAll();
         assertTrue(getCacheFile(customKey.getFileName()).exists());
@@ -241,7 +241,7 @@ public class TabCacheUnitTest {
         TabCacheKey customKey = new TabCacheKey("clear_global_test", /* isIncognito= */ false);
         TabState tabState = createMockTabState();
 
-        initTabCache(/* hasCipherFactory= */ false);
+        initTabCache(/* hasSessionStateCryptor= */ false);
         mTabCache.saveTabState(customKey, 42, tabState);
         mExecutor.runAll();
         assertTrue(getCacheFile(customKey.getFileName()).exists());
@@ -253,8 +253,8 @@ public class TabCacheUnitTest {
 
     @Test
     public void testCustomDirectoryConstructionAndIsolation() {
-        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
-        TabCache cacheB = TabCacheManager.create(CUSTOM_DIR_B, /* cipherFactory= */ null);
+        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
+        TabCache cacheB = TabCacheManager.create(CUSTOM_DIR_B, /* sessionStateCryptor= */ null);
 
         Tab tab1 = mock(Tab.class);
         when(tab1.getId()).thenReturn(10);
@@ -300,8 +300,8 @@ public class TabCacheUnitTest {
 
     @Test
     public void testClearAllWipesOnlyTargetDirectory() {
-        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
-        TabCache cacheB = TabCacheManager.create(CUSTOM_DIR_B, /* cipherFactory= */ null);
+        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
+        TabCache cacheB = TabCacheManager.create(CUSTOM_DIR_B, /* sessionStateCryptor= */ null);
 
         Tab tab1 = mock(Tab.class);
         when(tab1.getId()).thenReturn(10);
@@ -347,7 +347,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testStaticCleanupWithCustomDirectory() {
-        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
+        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
         TabCacheKey customKey = new TabCacheKey("cleanup_custom_test", /* isIncognito= */ false);
         TabState tabState = createMockTabState();
 
@@ -368,17 +368,17 @@ public class TabCacheUnitTest {
 
     @Test
     public void testSameTagSharesSameDirScope() {
-        TabCache cache1 = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
-        TabCache cache2 = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
+        TabCache cache1 = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
+        TabCache cache2 = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
         assertEquals(cache1.getDirScope(), cache2.getDirScope());
 
-        TabCache cacheOther = TabCacheManager.create(CUSTOM_DIR_B, /* cipherFactory= */ null);
+        TabCache cacheOther = TabCacheManager.create(CUSTOM_DIR_B, /* sessionStateCryptor= */ null);
         assertNotEquals(cache1.getDirScope(), cacheOther.getDirScope());
     }
 
     @Test
     public void testResetForTesting() {
-        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* cipherFactory= */ null);
+        TabCache cacheA = TabCacheManager.create(CUSTOM_DIR_A, /* sessionStateCryptor= */ null);
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(10);
         when(tab.isOffTheRecord()).thenReturn(false);
@@ -403,7 +403,7 @@ public class TabCacheUnitTest {
 
     @Test
     public void testSaveTab_IncognitoInitializesGcmKeyBeforeBackgroundTasksDrain() {
-        initTabCache(/* hasCipherFactory= */ true);
+        initTabCache(/* hasSessionStateCryptor= */ true);
 
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(21);
@@ -415,22 +415,24 @@ public class TabCacheUnitTest {
 
         // Save bundle before draining background tasks (simulating onSaveInstanceState()).
         Bundle savedBundle = new Bundle();
-        mCipherFactory.saveToBundle(savedBundle);
-        CipherFactory restoredCipherFactory = new CipherFactory();
-        assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+        mSessionStateCryptor.saveToBundle(savedBundle);
+        SessionStateCryptor restoredSessionStateCryptor = new SessionStateCryptor();
+        assertTrue(restoredSessionStateCryptor.restoreFromBundle(savedBundle));
 
         mExecutor.runAll();
         assertTrue(getCacheFile(key.getFileName()).exists());
 
-        TabCache restoredCache = TabCacheManager.create(CACHE_DIR_NAME, restoredCipherFactory);
+        TabCache restoredCache =
+                TabCacheManager.create(CACHE_DIR_NAME, restoredSessionStateCryptor);
         LoadedTabState loaded = restoredCache.getPreLoadedTabOrLoad(key);
         assertNotNull(loaded);
         assertEquals(21, loaded.tabId);
     }
 
-    private void initTabCache(boolean hasCipherFactory) {
+    private void initTabCache(boolean hasSessionStateCryptor) {
         mTabCache =
-                TabCacheManager.create(CACHE_DIR_NAME, hasCipherFactory ? mCipherFactory : null);
+                TabCacheManager.create(
+                        CACHE_DIR_NAME, hasSessionStateCryptor ? mSessionStateCryptor : null);
     }
 
     private TabState createMockTabState() {

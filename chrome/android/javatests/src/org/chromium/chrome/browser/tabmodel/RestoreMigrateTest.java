@@ -30,10 +30,10 @@ import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabIdManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
@@ -58,7 +58,7 @@ public class RestoreMigrateTest {
     private final TestProfile mIncognitoProfile = TestProfile.createIncognito(mProfile);
 
     private Context mAppContext;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     private void writeStateFile(final TabModelSelector selector, int index) {
         TabModelSelectorMetadata data =
@@ -96,7 +96,7 @@ public class RestoreMigrateTest {
         ContextUtils.initApplicationContextForTests(mAppContext);
         TabIdManager.resetInstanceForTesting();
 
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
     }
 
     static class AdvancedMockContextWithTestDir extends AdvancedMockContext {
@@ -143,7 +143,7 @@ public class RestoreMigrateTest {
                             selector,
                             null,
                             TabWindowManagerSingleton.getInstance(),
-                            mCipherFactory,
+                            mSessionStateCryptor,
                             /* isAuthoritative= */ true,
                             /* recordLegacyTabCountMetrics= */ true);
                 });

@@ -47,7 +47,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -59,6 +58,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridgeJni;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabStateStorageService;
@@ -110,7 +110,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     private ChromeTabbedActivity mChromeActivity;
     private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
             new OneshotSupplierImpl<>();
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
     private final List<TabModelJniBridge> mInitializedTabModels = new ArrayList<>();
     private long mNextTabModelBridgePtr = 1L;
     private JniUniquePtr<RecentlyClosedBridge.NativeRecentlyClosedTabsBridge>
@@ -125,7 +125,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
             super(
                     /* tabMergingEnabled= */ false,
                     mActivityLifecycleDispatcher,
-                    mCipherFactory,
+                    mSessionStateCryptor,
                     ObservableSuppliers.createNonNull(false),
                     /* isFromRecreating= */ false,
                     mDeferredStartupPostedSupplier);
@@ -149,7 +149,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
                 .thenReturn(ObservableSuppliers.createMonotonic(mTabModel));
         when(mTabModelSelector.getProfile(anyBoolean())).thenReturn(mProfile);
         when(mArchivedTabModelOrchestrator.acquireLease(anyInt())).thenReturn(mDeclutterLease);
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
         TabModelJniBridgeJni.setInstanceForTesting(mTabModelJniBridgeJni);
         when(mTabModelJniBridgeJni.init(any(), any(), anyInt(), any(), anyInt()))
                 .thenAnswer(

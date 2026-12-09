@@ -25,9 +25,9 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -46,7 +46,7 @@ public class CookiesFetcherTest {
     @Mock private CookiesFetcher.Natives mCookiesFetcherJni;
     @Mock private ImportantFileWriterAndroid.Natives mImportantFileWriterJni;
 
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     private CanonicalCookie mCookie0;
     private CanonicalCookie mCookie1;
@@ -80,7 +80,7 @@ public class CookiesFetcherTest {
                             }
                         });
 
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
 
         mCookie0 =
                 new CanonicalCookie(
@@ -175,7 +175,7 @@ public class CookiesFetcherTest {
     @Test
     public void testRestoreCookies_NoOtrProfile_NoExistingFile() throws Exception {
         setupProfileProvider(mProfile1, null);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         assertCookieFileExists(fetcher, false);
         assertLegacyCookieFileExists(false);
@@ -194,7 +194,7 @@ public class CookiesFetcherTest {
             throws Exception {
         setupProfileProvider(mProfile1, null);
         Mockito.when(mProfile1.isInitialProfile()).thenReturn(true);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         File cookieFile = new File(fetchLegacyFileName());
         try (PrintWriter writer = new PrintWriter(cookieFile)) {
@@ -217,7 +217,7 @@ public class CookiesFetcherTest {
     public void testRestoreCookies_NoOtrProfile_InitialProfile_ExistingFile() throws Exception {
         setupProfileProvider(mProfile1, null);
         Mockito.when(mProfile1.isInitialProfile()).thenReturn(true);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         File cookieFile = new File(fetchAbsoluteFilePath(fetcher));
         try (PrintWriter writer = new PrintWriter(cookieFile)) {
@@ -241,7 +241,7 @@ public class CookiesFetcherTest {
             throws Exception {
         setupProfileProvider(mProfile1, null);
         Mockito.when(mProfile1.isInitialProfile()).thenReturn(false);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         File cookieFile = new File(fetchLegacyFileName());
         try (PrintWriter writer = new PrintWriter(cookieFile)) {
@@ -260,7 +260,7 @@ public class CookiesFetcherTest {
     @Test
     public void testRestoreCookies_HasOtrProfile_NoExistingFile() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
         assertLegacyCookieFileExists(false);
         CallbackHelper restoreCallback = new CallbackHelper();
         fetcher.restoreCookies(restoreCallback::notifyCalled);
@@ -272,7 +272,7 @@ public class CookiesFetcherTest {
     @Test
     public void testPersistRestoreCookies() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         fetcher.persistCookies();
         Mockito.verify(mCookiesFetcherJni)
@@ -321,13 +321,14 @@ public class CookiesFetcherTest {
     public void testRestoreCookies_InitialProfile_LegacyFile() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
         Mockito.when(mProfile1.isInitialProfile()).thenReturn(true);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         CanonicalCookie[] cookies = new CanonicalCookie[3];
         cookies[0] = mCookie0;
         cookies[1] = mCookie1;
         cookies[2] = mCookie2;
-        CookiesFetcher.saveFetchedCookiesToDisk(fetchLegacyFileName(), mCipherFactory, cookies);
+        CookiesFetcher.saveFetchedCookiesToDisk(
+                fetchLegacyFileName(), mSessionStateCryptor, cookies);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertLegacyCookieFileExists(true);
@@ -368,13 +369,14 @@ public class CookiesFetcherTest {
     public void testRestoreCookies_NotInitialProfile_LegacyFile() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
         Mockito.when(mProfile1.isInitialProfile()).thenReturn(false);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         CanonicalCookie[] cookies = new CanonicalCookie[3];
         cookies[0] = mCookie0;
         cookies[1] = mCookie1;
         cookies[2] = mCookie2;
-        CookiesFetcher.saveFetchedCookiesToDisk(fetchLegacyFileName(), mCipherFactory, cookies);
+        CookiesFetcher.saveFetchedCookiesToDisk(
+                fetchLegacyFileName(), mSessionStateCryptor, cookies);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertLegacyCookieFileExists(true);
@@ -413,24 +415,24 @@ public class CookiesFetcherTest {
     @Test
     public void testPersistCookies_InitializesGcmKeyBeforeBackgroundTasksDrain() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         // Trigger async cookie persistence without running background tasks yet, simulating
         // Activity#onSaveInstanceState() running before native cookie fetch finishes.
         fetcher.persistCookies();
         Bundle savedBundle = new Bundle();
-        mCipherFactory.saveToBundle(savedBundle);
+        mSessionStateCryptor.saveToBundle(savedBundle);
 
-        CipherFactory restoredCipherFactory = new CipherFactory();
-        Assert.assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+        SessionStateCryptor restoredSessionStateCryptor = new SessionStateCryptor();
+        Assert.assertTrue(restoredSessionStateCryptor.restoreFromBundle(savedBundle));
 
-        // Finish async persistence and verify the bundle-restored factory can decrypt the file.
+        // Finish async persistence and verify the bundle-restored cryptor can decrypt the file.
         fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0, mCookie1});
         RobolectricUtil.runAllBackgroundAndUi();
         assertCookieFileExists(fetcher, true);
 
         CookiesFetcher restoredFetcher =
-                new CookiesFetcher(mProfileProvider, restoredCipherFactory);
+                new CookiesFetcher(mProfileProvider, restoredSessionStateCryptor);
         CallbackHelper restoreCallback = new CallbackHelper();
         restoredFetcher.restoreCookies(restoreCallback::notifyCalled);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -443,7 +445,7 @@ public class CookiesFetcherTest {
     @Test
     public void testRestoreCookies_CorruptedFileFailsClosed() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
-        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher fetcher = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         fetcher.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
         RobolectricUtil.runAllBackgroundAndUi();
@@ -467,16 +469,16 @@ public class CookiesFetcherTest {
     @Test
     public void testRestoreCookies_WrongKeyFailsClosed() throws Exception {
         setupProfileProvider(mProfile1, mIncognitoProfile1);
-        CookiesFetcher writer = new CookiesFetcher(mProfileProvider, mCipherFactory);
+        CookiesFetcher writer = new CookiesFetcher(mProfileProvider, mSessionStateCryptor);
 
         writer.onCookieFetchFinished(new CanonicalCookie[] {mCookie0});
         RobolectricUtil.runAllBackgroundAndUi();
         assertCookieFileExists(writer, true);
 
-        // Initialize a distinct GCM key on the reader factory to exercise GCM tag verification.
-        CipherFactory otherCipherFactory = new CipherFactory();
-        otherCipherFactory.ensureGcmKey();
-        CookiesFetcher reader = new CookiesFetcher(mProfileProvider, otherCipherFactory);
+        // Initialize a distinct GCM key on the reader cryptor to exercise GCM tag verification.
+        SessionStateCryptor otherSessionStateCryptor = new SessionStateCryptor();
+        otherSessionStateCryptor.ensureGcmKey();
+        CookiesFetcher reader = new CookiesFetcher(mProfileProvider, otherSessionStateCryptor);
         CallbackHelper restoreCallback = new CallbackHelper();
         reader.restoreCookies(restoreCallback::notifyCalled);
         RobolectricUtil.runAllBackgroundAndUi();

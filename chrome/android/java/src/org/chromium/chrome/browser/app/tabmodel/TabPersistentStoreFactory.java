@@ -10,8 +10,8 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager.StoreType;
@@ -52,7 +52,7 @@ public class TabPersistentStoreFactory {
      * @param tabCreatorManager Used to create new tabs during state restoration.
      * @param tabWindowManager Used to coordinate tab state across multiple windows.
      * @param windowTag The unique identifier for the window instance.
-     * @param cipherFactory Used for encrypting and decrypting tab state files.
+     * @param sessionStateCryptor Used for encrypting and decrypting tab state files.
      * @param recordLegacyTabCountMetrics Whether to record legacy metrics regarding tab counts.
      * @param isFromRecreating Whether the current activity is launched from recreating.
      */
@@ -64,7 +64,7 @@ public class TabPersistentStoreFactory {
             TabCreatorManager tabCreatorManager,
             TabWindowManager tabWindowManager,
             String windowTag,
-            CipherFactory cipherFactory,
+            SessionStateCryptor sessionStateCryptor,
             boolean recordLegacyTabCountMetrics,
             boolean isFromRecreating) {
         if (migrationManager == null) {
@@ -81,7 +81,7 @@ public class TabPersistentStoreFactory {
                             tabModelSelector,
                             tabCreatorManager,
                             tabWindowManager,
-                            cipherFactory,
+                            sessionStateCryptor,
                             /* isAuthoritative= */ true,
                             recordLegacyTabCountMetrics);
             buildAuthoritativeLegacyStoreInitTracker(legacyStore, migrationManager);
@@ -95,7 +95,7 @@ public class TabPersistentStoreFactory {
                     tabCreatorManager,
                     tabPersistencePolicy,
                     migrationManager,
-                    cipherFactory,
+                    sessionStateCryptor,
                     new TabCountTracker(windowTag, orchestratorType),
                     ModelTrackingOrchestrator::new,
                     ActiveTabCache::new,
@@ -128,7 +128,8 @@ public class TabPersistentStoreFactory {
      * @param authoritativeStore The primary {@link TabPersistentStore} that acts as the source of
      *     truth.
      * @param windowTag The unique identifier for the window instance.
-     * @param cipherFactory The cipher factory to use for encryption to the store.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} to use for encryption to the
+     *     store.
      * @param orchestratorType The orchestrator type representing the tab model orchestrator.
      * @param isNonOtrOnly Whether the shadow store should only handle non-OTR data. If true,
      *     incognito tab state will not be restored and may be destroyed if a TabStateStore is
@@ -144,7 +145,7 @@ public class TabPersistentStoreFactory {
             TabPersistencePolicy tabPersistencePolicy,
             TabPersistentStore authoritativeStore,
             String windowTag,
-            CipherFactory cipherFactory,
+            SessionStateCryptor sessionStateCryptor,
             @TabOrchestratorType int orchestratorType,
             boolean isNonOtrOnly,
             boolean isFromRecreating) {
@@ -164,9 +165,9 @@ public class TabPersistentStoreFactory {
         TabPersistentStore shadowTabPersistentStore;
         if (shadowStoreType == StoreType.TAB_STATE_STORE) {
             // Headless and Archived models specifically choose not to restore incognito tabs
-            // during Legacy to TabStateStore migrations by withholding passing a cipher factory to
-            // the shadow store. In this case, the shadow store will delete incognito tab state
-            // during migrations.
+            // during Legacy to TabStateStore migrations by withholding passing a
+            // SessionStateCryptor to the shadow store. In this case, the shadow store will delete
+            // incognito tab state during migrations.
             assert isTabStorageEnabled();
             TabStateStore tabStateStore =
                     new TabStateStore(
@@ -176,7 +177,7 @@ public class TabPersistentStoreFactory {
                             shadowTabCreatorManager,
                             tabPersistencePolicy,
                             migrationManager,
-                            isNonOtrOnly ? null : cipherFactory,
+                            isNonOtrOnly ? null : sessionStateCryptor,
                             new TabCountTracker(windowTag, orchestratorType),
                             ModelTrackingOrchestrator::new,
                             ActiveTabCache::new,
@@ -192,7 +193,7 @@ public class TabPersistentStoreFactory {
                             selector,
                             shadowTabCreatorManager,
                             TabWindowManagerSingleton.getInstance(),
-                            cipherFactory,
+                            sessionStateCryptor,
                             /* isAuthoritative= */ false,
                             /* recordLegacyTabCountMetrics= */ false);
             buildShadowLegacyStoreCatchupTracker(authoritativeStore, migrationManager);

@@ -22,7 +22,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Matchers;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.WebContentsState;
@@ -52,11 +52,11 @@ public class TabStateFlatBufferTest {
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
-    private static CipherFactory sCipherFactory;
+    private static SessionStateCryptor sSessionStateCryptor;
 
     @BeforeClass
     public static void beforeClass() {
-        sCipherFactory = new CipherFactory();
+        sSessionStateCryptor = new SessionStateCryptor();
     }
 
     @Test
@@ -64,9 +64,9 @@ public class TabStateFlatBufferTest {
     public void testFlatBufferTabStateRegularTab() throws ExecutionException, IOException {
         TabState state = getTestTabState(false);
         File file = getTestFile(1, false);
-        TabStateFileManager.saveStateInternal(file, state, false, sCipherFactory);
+        TabStateFileManager.saveStateInternal(file, state, false, sSessionStateCryptor);
         TabState restoredTabState =
-                TabStateFileManager.restoreTabStateInternal(file, false, sCipherFactory);
+                TabStateFileManager.restoreTabStateInternal(file, false, sSessionStateCryptor);
         verifyTabStateResult(restoredTabState, state);
     }
 
@@ -75,9 +75,9 @@ public class TabStateFlatBufferTest {
     public void testFlatBufferTabStateIncognitoTab() throws ExecutionException, IOException {
         TabState state = getTestTabState(true);
         File file = getTestFile(2, true);
-        TabStateFileManager.saveStateInternal(file, state, false, sCipherFactory);
+        TabStateFileManager.saveStateInternal(file, state, false, sSessionStateCryptor);
         TabState restoredTabState =
-                TabStateFileManager.restoreTabStateInternal(file, false, sCipherFactory);
+                TabStateFileManager.restoreTabStateInternal(file, false, sSessionStateCryptor);
         verifyTabStateResult(restoredTabState, state);
     }
 
@@ -86,14 +86,14 @@ public class TabStateFlatBufferTest {
     public void testFlatBufferMetrics() throws ExecutionException, IOException {
         TabState state = getTestTabState(false);
         File file = getTestFile(1, false);
-        TabStateFileManager.saveStateInternal(file, state, false, sCipherFactory);
+        TabStateFileManager.saveStateInternal(file, state, false, sSessionStateCryptor);
         var histograms =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tabs.TabState.RestoreMethod",
                         TabStateFileManager.TabStateRestoreMethod.FLATBUFFER);
         TabState restoredTabState =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), 1, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(), 1, sSessionStateCryptor, TriState.NOT_SET);
         Assert.assertNotNull(restoredTabState);
         histograms.assertExpected();
     }
@@ -103,14 +103,14 @@ public class TabStateFlatBufferTest {
     public void testLegacyHandWrittenMetrics() throws ExecutionException, IOException {
         TabState state = getTestTabState(false);
         File file = getLegacyTestFile(1, false);
-        TabStateFileManager.saveStateInternal(file, state, false, sCipherFactory);
+        TabStateFileManager.saveStateInternal(file, state, false, sSessionStateCryptor);
         var histograms =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tabs.TabState.RestoreMethod",
                         TabStateFileManager.TabStateRestoreMethod.LEGACY_HAND_WRITTEN);
         TabState restoredTabState =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), 1, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(), 1, sSessionStateCryptor, TriState.NOT_SET);
         Assert.assertNotNull(restoredTabState);
         histograms.assertExpected();
     }
@@ -132,7 +132,7 @@ public class TabStateFlatBufferTest {
                         TabStateFileManager.TabStateRestoreMethod.FAILED);
         TabState restoredTabState =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), 1, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(), 1, sSessionStateCryptor, TriState.NOT_SET);
         Assert.assertNull(restoredTabState);
         histograms.assertExpected();
     }
@@ -149,10 +149,10 @@ public class TabStateFlatBufferTest {
                         /* isFlatbuffer= */ true),
                 state,
                 /* encrypted= */ true,
-                sCipherFactory);
+                sSessionStateCryptor);
         TabState restored =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), 4, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(), 4, sSessionStateCryptor, TriState.NOT_SET);
         Assert.assertTrue(restored.isIncognito);
     }
 
@@ -174,14 +174,14 @@ public class TabStateFlatBufferTest {
                         /* isFlatbuffer= */ true);
         Assert.assertFalse(legacyTabStateFile.exists());
         TabStateFileManager.saveStateInternal(
-                legacyTabStateFile, state, /* encrypted= */ true, sCipherFactory);
+                legacyTabStateFile, state, /* encrypted= */ true, sSessionStateCryptor);
         Assert.assertTrue(legacyTabStateFile.exists());
         TabStateFileManager.saveState(
                 temporaryFolder.getRoot(),
                 state,
                 /* tabId= */ 4,
                 /* isEncrypted= */ false,
-                sCipherFactory);
+                sSessionStateCryptor);
         Assert.assertTrue(flatBufferTabStateFile.exists());
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
@@ -211,14 +211,17 @@ public class TabStateFlatBufferTest {
         Assert.assertFalse(legacyTabStateFile.exists());
         Assert.assertFalse(flatBufferTabStateFile.exists());
         TabStateFileManager.saveStateInternal(
-                legacyTabStateFile, state, /* encrypted= */ false, sCipherFactory);
+                legacyTabStateFile, state, /* encrypted= */ false, sSessionStateCryptor);
         TabStateFileManager.saveStateInternal(
-                flatBufferTabStateFile, state, /* encrypted= */ false, sCipherFactory);
+                flatBufferTabStateFile, state, /* encrypted= */ false, sSessionStateCryptor);
         Assert.assertTrue(legacyTabStateFile.exists());
         Assert.assertTrue(flatBufferTabStateFile.exists());
         TabState restored =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), /* id= */ 4, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(),
+                        /* id= */ 4,
+                        sSessionStateCryptor,
+                        TriState.NOT_SET);
         Assert.assertEquals(restored.legacyFileToDelete, legacyTabStateFile);
     }
 
@@ -234,10 +237,13 @@ public class TabStateFlatBufferTest {
                         /* isFlatbuffer= */ false);
         Assert.assertFalse(legacyTabStateFile.exists());
         TabStateFileManager.saveStateInternal(
-                legacyTabStateFile, state, /* encrypted= */ false, sCipherFactory);
+                legacyTabStateFile, state, /* encrypted= */ false, sSessionStateCryptor);
         TabState restored =
                 TabStateFileManager.restoreTabState(
-                        temporaryFolder.getRoot(), /* id= */ 4, sCipherFactory, TriState.NOT_SET);
+                        temporaryFolder.getRoot(),
+                        /* id= */ 4,
+                        sSessionStateCryptor,
+                        TriState.NOT_SET);
         Assert.assertNull(restored.legacyFileToDelete);
     }
 
@@ -248,9 +254,9 @@ public class TabStateFlatBufferTest {
         File legacyFile = getLegacyTestFile(/* tabId= */ 1, /* isEncrypted= */ false);
         File flatBufferFile = getTestFile(/* tabId= */ 1, /* isEncrypted= */ false);
         TabStateFileManager.saveStateInternal(
-                legacyFile, state, /* encrypted= */ false, sCipherFactory);
+                legacyFile, state, /* encrypted= */ false, sSessionStateCryptor);
         TabStateFileManager.saveStateInternal(
-                flatBufferFile, state, /* encrypted= */ false, sCipherFactory);
+                flatBufferFile, state, /* encrypted= */ false, sSessionStateCryptor);
         var histograms =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tabs.TabState.MigrationStatus",
@@ -266,7 +272,7 @@ public class TabStateFlatBufferTest {
         TabState state = getTestTabState(/* isIncognito= */ false);
         File flatBufferFile = getTestFile(/* tabId= */ 1, /* isEncrypted= */ false);
         TabStateFileManager.saveStateInternal(
-                flatBufferFile, state, /* encrypted= */ false, sCipherFactory);
+                flatBufferFile, state, /* encrypted= */ false, sSessionStateCryptor);
         var histograms =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tabs.TabState.MigrationStatus", TabStateMigrationStatus.FLATBUFFER);
@@ -280,7 +286,7 @@ public class TabStateFlatBufferTest {
         TabState state = getTestTabState(/* isIncognito= */ false);
         File legacyFile = getLegacyTestFile(/* tabId= */ 1, /* isEncrypted= */ false);
         TabStateFileManager.saveStateInternal(
-                legacyFile, state, /* encrypted= */ false, sCipherFactory);
+                legacyFile, state, /* encrypted= */ false, sSessionStateCryptor);
         var histograms =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tabs.TabState.MigrationStatus",

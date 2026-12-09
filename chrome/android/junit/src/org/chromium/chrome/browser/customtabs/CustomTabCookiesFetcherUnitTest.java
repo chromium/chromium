@@ -23,8 +23,8 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.cookies.CookiesFetcher;
 import org.chromium.chrome.browser.cookies.CookiesFetcherJni;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
 import java.io.File;
 import java.io.IOException;
@@ -57,7 +57,7 @@ public class CustomTabCookiesFetcherUnitTest {
     @Test
     public void testFilesCleanedUpPostRestore() throws IOException, TimeoutException {
         CustomTabCookiesFetcher cctCookiesFetcher =
-                new CustomTabCookiesFetcher(mProfileProvider, new CipherFactory(), 7);
+                new CustomTabCookiesFetcher(mProfileProvider, new SessionStateCryptor(), 7);
 
         File cookieDir = cctCookiesFetcher.getCookieDir();
 

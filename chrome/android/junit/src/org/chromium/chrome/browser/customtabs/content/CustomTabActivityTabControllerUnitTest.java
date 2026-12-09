@@ -286,7 +286,7 @@ public class CustomTabActivityTabControllerUnitTest {
         env.isOffTheRecord = true;
         Tab savedTab = env.prepareTab();
         env.saveTab(savedTab);
-        when(env.cipherFactory.restoreFromBundle(any())).thenReturn(true);
+        when(env.sessionStateCryptor.restoreFromBundle(any())).thenReturn(true);
         mTabController.setUpInitialTab(null);
         mTabController.finishNativeInitialization();
         assertEquals(savedTab, env.tabProvider.getTab());
@@ -298,7 +298,7 @@ public class CustomTabActivityTabControllerUnitTest {
         env.isOffTheRecord = true;
         Tab savedTab = env.prepareTab();
         env.saveTab(savedTab);
-        when(env.cipherFactory.restoreFromBundle(any())).thenReturn(false);
+        when(env.sessionStateCryptor.restoreFromBundle(any())).thenReturn(false);
         mTabController.setUpInitialTab(null);
         mTabController.finishNativeInitialization();
         assertEquals(env.tabFromFactory, env.tabProvider.getTab());
@@ -312,7 +312,7 @@ public class CustomTabActivityTabControllerUnitTest {
         env.saveTab(savedTab);
         mTabController = env.createTabController();
         when(env.intentDataProvider.isOffTheRecord()).thenReturn(true);
-        when(env.cipherFactory.restoreFromBundle(any())).thenReturn(false);
+        when(env.sessionStateCryptor.restoreFromBundle(any())).thenReturn(false);
         env.setOffTheRecordProfileExists(true);
         env.addTabAwaitingReparenting(savedTab);
 
@@ -328,7 +328,7 @@ public class CustomTabActivityTabControllerUnitTest {
         env.isOffTheRecord = true;
         mTabController = env.createTabController();
         when(env.intentDataProvider.isOffTheRecord()).thenReturn(true);
-        when(env.cipherFactory.restoreFromBundle(any())).thenReturn(true);
+        when(env.sessionStateCryptor.restoreFromBundle(any())).thenReturn(true);
 
         CookiesFetcher mockFetcher = mock(CookiesFetcher.class);
         mTabController.setCookiesFetcherForTesting(mockFetcher);
@@ -355,7 +355,7 @@ public class CustomTabActivityTabControllerUnitTest {
         env.saveTab(savedTab);
         mTabController = env.createTabController();
         when(env.intentDataProvider.isOffTheRecord()).thenReturn(true);
-        when(env.cipherFactory.restoreFromBundle(any())).thenReturn(true);
+        when(env.sessionStateCryptor.restoreFromBundle(any())).thenReturn(true);
 
         CookiesFetcher mockFetcher = mock(CookiesFetcher.class);
         mTabController.setCookiesFetcherForTesting(mockFetcher);
@@ -713,7 +713,7 @@ public class CustomTabActivityTabControllerUnitTest {
 
         Tab restoredTab = env.prepareTab();
         env.resumeManager =
-                spy(new CustomTabResumeManager(env.intentDataProvider, env.cipherFactory));
+                spy(new CustomTabResumeManager(env.intentDataProvider, env.sessionStateCryptor));
         doReturn(restoredTab)
                 .when(env.resumeManager)
                 .maybeRestoreTab(

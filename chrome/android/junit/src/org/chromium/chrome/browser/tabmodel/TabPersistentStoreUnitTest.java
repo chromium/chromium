@@ -65,11 +65,11 @@ import org.chromium.chrome.browser.actor.BackgroundPoolTab;
 import org.chromium.chrome.browser.actor.BackgroundTabPool;
 import org.chromium.chrome.browser.actor.BackgroundTabPoolManager;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabId;
@@ -144,7 +144,7 @@ public class TabPersistentStoreUnitTest {
     @Captor private ArgumentCaptor<TabModelObserver> mTabModelObserverCaptor;
 
     private TabPersistentStoreImpl mPersistentStore;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     @Before
     public void setUp() {
@@ -167,7 +167,7 @@ public class TabPersistentStoreUnitTest {
         when(mPersistencePolicy.isMergeInProgress()).thenReturn(false);
         when(mPersistencePolicy.performInitialization(any(TaskRunner.class))).thenReturn(false);
 
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
         NotificationProxyUtils.setNotificationEnabledForTest(true);
     }
 
@@ -202,7 +202,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true) {
                     @Override
@@ -234,7 +234,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -272,7 +272,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -310,7 +310,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -354,7 +354,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -382,7 +382,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -436,7 +436,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -469,7 +469,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -531,7 +531,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -556,7 +556,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -579,7 +579,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(true, false);
@@ -602,7 +602,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -841,7 +841,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -897,7 +897,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -931,7 +931,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -965,7 +965,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -1013,7 +1013,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -1055,7 +1055,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -1137,7 +1137,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1176,7 +1176,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1362,7 +1362,7 @@ public class TabPersistentStoreUnitTest {
                             mTabModelSelector,
                             mTabCreatorManager,
                             mTabWindowManager,
-                            mCipherFactory,
+                            mSessionStateCryptor,
                             /* isAuthoritative= */ false,
                             /* recordLegacyTabCountMetrics= */ false);
             assertThat(store).isNotNull();
@@ -1385,7 +1385,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ false);
         headlessStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -1409,7 +1409,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ false);
         tabbedStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -1431,7 +1431,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ false,
                         /* recordLegacyTabCountMetrics= */ false);
         store.saveState();
@@ -1459,7 +1459,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1493,7 +1493,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ false,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1527,7 +1527,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1565,7 +1565,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1598,7 +1598,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1635,7 +1635,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1675,7 +1675,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1700,7 +1700,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -1768,7 +1768,7 @@ public class TabPersistentStoreUnitTest {
                         /* isFlatbuffer= */ true),
                 regularState,
                 /* encrypted= */ false,
-                mCipherFactory);
+                mSessionStateCryptor);
 
         TabState incognitoState = new TabState();
         incognitoState.contentsState =
@@ -1785,7 +1785,7 @@ public class TabPersistentStoreUnitTest {
                         /* isFlatbuffer= */ true),
                 incognitoState,
                 /* encrypted= */ true,
-                mCipherFactory);
+                mSessionStateCryptor);
 
         mPersistentStore =
                 new TabPersistentStoreImpl(
@@ -1794,7 +1794,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -1864,7 +1864,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         assertNull(mPersistentStore.getSeenTabUrlMapForTesting());
@@ -1912,7 +1912,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -1956,7 +1956,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2015,7 +2015,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         TabPersistentStore.TabPersistentStoreObserver observer =
@@ -2081,7 +2081,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2114,7 +2114,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -2152,7 +2152,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2184,7 +2184,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2218,7 +2218,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2250,7 +2250,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ false,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2282,7 +2282,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2341,7 +2341,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2383,7 +2383,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
 
@@ -2417,7 +2417,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -2580,7 +2580,7 @@ public class TabPersistentStoreUnitTest {
                 mTabModelSelector,
                 mTabCreatorManager,
                 mTabWindowManager,
-                mCipherFactory,
+                mSessionStateCryptor,
                 /* isAuthoritative= */ true,
                 /* recordLegacyTabCountMetrics= */ true);
     }
@@ -2618,7 +2618,7 @@ public class TabPersistentStoreUnitTest {
                         /* isFlatbuffer= */ true),
                 state,
                 /* encrypted= */ false,
-                mCipherFactory);
+                mSessionStateCryptor);
 
         Tab restoredTab = mock(Tab.class);
         when(restoredTab.getId()).thenReturn(tabId);
@@ -2647,7 +2647,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.initializeRestoreVars(
@@ -2752,7 +2752,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -2793,7 +2793,7 @@ public class TabPersistentStoreUnitTest {
                         /* isFlatbuffer= */ true),
                 openerState,
                 /* encrypted= */ false,
-                mCipherFactory);
+                mSessionStateCryptor);
 
         TabState childState = new TabState();
         childState.contentsState =
@@ -2809,7 +2809,7 @@ public class TabPersistentStoreUnitTest {
                         /* isFlatbuffer= */ true),
                 childState,
                 /* encrypted= */ false,
-                mCipherFactory);
+                mSessionStateCryptor);
 
         TabModelSelectorMetadata metadata =
                 new TabModelSelectorMetadata(
@@ -2832,7 +2832,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -3049,7 +3049,7 @@ public class TabPersistentStoreUnitTest {
                 mTabModelSelector,
                 mTabCreatorManager,
                 mTabWindowManager,
-                mCipherFactory,
+                mSessionStateCryptor,
                 /* isAuthoritative= */ true,
                 /* recordLegacyTabCountMetrics= */ false);
     }
@@ -3081,7 +3081,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         TabPersistentStore.TabPersistentStoreObserver observer =
@@ -3172,7 +3172,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -3239,7 +3239,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -3262,8 +3262,8 @@ public class TabPersistentStoreUnitTest {
         reset(mSequencedTaskRunner);
 
         Bundle emptyBundle = new Bundle();
-        mCipherFactory.saveToBundle(emptyBundle);
-        assertFalse(new CipherFactory().restoreFromBundle(emptyBundle));
+        mSessionStateCryptor.saveToBundle(emptyBundle);
+        assertFalse(new SessionStateCryptor().restoreFromBundle(emptyBundle));
 
         // Reset store with a valid incognito TabState; SaveTabTask#onPreExecute() must initialize
         // the GCM key synchronously before the mock SequencedTaskRunner runs doInBackground().
@@ -3274,7 +3274,7 @@ public class TabPersistentStoreUnitTest {
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         /* isAuthoritative= */ true,
                         /* recordLegacyTabCountMetrics= */ true);
         mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
@@ -3298,7 +3298,7 @@ public class TabPersistentStoreUnitTest {
         mPersistentStore.addTabToSaveQueue(incognitoTab);
         verify(mSequencedTaskRunner).execute(any(), any());
         Bundle savedBundle = new Bundle();
-        mCipherFactory.saveToBundle(savedBundle);
-        assertTrue(new CipherFactory().restoreFromBundle(savedBundle));
+        mSessionStateCryptor.saveToBundle(savedBundle);
+        assertTrue(new SessionStateCryptor().restoreFromBundle(savedBundle));
     }
 }

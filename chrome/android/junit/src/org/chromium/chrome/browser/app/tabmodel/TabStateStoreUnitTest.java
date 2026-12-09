@@ -35,9 +35,9 @@ import org.chromium.base.Callback;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.ScopedStorageBatch;
 import org.chromium.chrome.browser.tab.StorageLoadWarningCode;
@@ -85,7 +85,7 @@ public class TabStateStoreUnitTest {
     @Mock private TabCreator mTabCreator;
     @Mock private TabPersistencePolicy mTabPersistencePolicy;
     @Mock private PersistentStoreMigrationManager mMigrationManager;
-    @Mock private CipherFactory mCipherFactory;
+    @Mock private SessionStateCryptor mSessionStateCryptor;
     @Mock private TabStateStorageService mTabStateStorageService;
     @Mock private ScopedStorageBatch mScopedStorageBatch;
     @Mock private TabPersistentStoreObserver mObserver;
@@ -128,7 +128,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -141,7 +141,7 @@ public class TabStateStoreUnitTest {
     private void loadAndRestoreNonAuthoritativeStore() {
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         clearInvocations(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -188,7 +188,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -447,7 +447,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -474,7 +474,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -501,7 +501,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -528,7 +528,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -548,7 +548,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testOnNativeLibraryReady_withKey() {
         byte[] key = new byte[] {1, 2, 3};
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(key);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(key);
 
         mTabStateStore.onNativeLibraryReady();
 
@@ -561,7 +561,7 @@ public class TabStateStoreUnitTest {
     public void testOnNativeLibraryReady_generatesKey() {
         mTabStateStore.onNativeLibraryReady();
         byte[] newKey = new byte[] {4, 5, 6};
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(null);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(null);
         when(mTabStateStorageService.generateKey(WINDOW_TAG)).thenReturn(newKey);
 
         mTabStateStore =
@@ -572,7 +572,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -580,7 +580,7 @@ public class TabStateStoreUnitTest {
                         /* isFromRecreating= */ false);
         mTabStateStore.onNativeLibraryReady();
 
-        verify(mCipherFactory).setKeyForTabStateStorage(newKey);
+        verify(mSessionStateCryptor).setKeyForTabStateStorage(newKey);
         verify(mTabStateStorageService, never()).setKey(any(), any());
     }
 
@@ -765,7 +765,7 @@ public class TabStateStoreUnitTest {
     public void testLoadAndRestore_Success() {
         mTabStateStore.onNativeLibraryReady();
         Assert.assertFalse(mTabStateStore.hasLoadWarnings());
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -794,7 +794,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadAndRestore_Cancel() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         TabState tabState = new TabState();
@@ -821,7 +821,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadAndRestore_WillCloseAllTabs_CancelsLoading() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         TabState tabState = new TabState();
@@ -893,7 +893,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -943,7 +943,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -981,7 +981,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testTabCountTracker_getRestoredTabCount() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -993,7 +993,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testTabCountTracker_clearTabCount() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -1005,7 +1005,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testClearCurrentWindowOnRestore_Authoritative() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         reset(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -1105,7 +1105,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1114,7 +1114,7 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         reset(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -1171,7 +1171,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1180,7 +1180,7 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         reset(
                 mMigrationManager,
@@ -1227,7 +1227,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1236,7 +1236,7 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         reset(
                 mMigrationManager,
@@ -1292,7 +1292,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1301,7 +1301,7 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         clearInvocations(
                 mMigrationManager,
@@ -1371,7 +1371,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        mCipherFactory,
+                        mSessionStateCryptor,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1393,7 +1393,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_IgnoreRegular() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ true);
 
@@ -1407,7 +1407,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_NoIgnoreRegular() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1421,7 +1421,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_IgnoreIncognito() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -1436,7 +1436,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_LoadIncognito() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1449,8 +1449,8 @@ public class TabStateStoreUnitTest {
     }
 
     @Test
-    public void testLoadState_NoCipherFactory() {
-        // Create a new TabStateStore instance without a CipherFactory
+    public void testLoadState_NoSessionStateCryptor() {
+        // Create a new TabStateStore instance without a SessionStateCryptor
         TabStateStore noCipherTabStateStore =
                 new TabStateStore(
                         TabOrchestratorType.TABBED,
@@ -1459,7 +1459,7 @@ public class TabStateStoreUnitTest {
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
-                        /* cipherFactory= */ null,
+                        /* sessionStateCryptor= */ null,
                         mTabCountTracker,
                         mModelTrackingOrchestratorFactory,
                         mActiveTabCacheFactory,
@@ -1557,7 +1557,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadAndRestore_WillCloseOnlyIncognito_Authoritative() {
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         LoadedTabState regularTab = new LoadedTabState(0, new TabState());
@@ -1597,7 +1597,7 @@ public class TabStateStoreUnitTest {
     public void testLoadAndRestore_WillCloseOnlyIncognito_NonAuthoritative() {
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
-        when(mCipherFactory.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         LoadedTabState regularTab = new LoadedTabState(0, new TabState());

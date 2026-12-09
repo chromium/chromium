@@ -30,10 +30,10 @@ import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
@@ -57,7 +57,7 @@ public class MultiInstanceMigrationTest {
     private final TestProfile mIncognitoProfile = TestProfile.createIncognito(mProfile);
 
     private Context mAppContext;
-    private CipherFactory mCipherFactory;
+    private SessionStateCryptor mSessionStateCryptor;
 
     @Before
     public void setUp() {
@@ -69,7 +69,7 @@ public class MultiInstanceMigrationTest {
                                 .getApplicationContext());
         ContextUtils.initApplicationContextForTests(mAppContext);
 
-        mCipherFactory = new CipherFactory();
+        mSessionStateCryptor = new SessionStateCryptor();
 
         // Set the shared pref stating that the legacy file migration has occurred. The
         // multi-instance migration won't happen if the legacy path is taken.
@@ -108,7 +108,7 @@ public class MultiInstanceMigrationTest {
                                     selector,
                                     null,
                                     TabWindowManagerSingleton.getInstance(),
-                                    mCipherFactory,
+                                    mSessionStateCryptor,
                                     /* isAuthoritative= */ true,
                                     /* recordLegacyTabCountMetrics= */ true);
                     store.waitForMigrationToFinish();

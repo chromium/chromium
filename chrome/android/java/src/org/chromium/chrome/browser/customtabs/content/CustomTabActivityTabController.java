@@ -42,7 +42,6 @@ import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.cookies.CookiesFetcher;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabCookiesFetcher;
 import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabNavigationEventObserver;
@@ -60,6 +59,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.RedirectHandlerTabHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
@@ -109,7 +109,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     private final Supplier<@Nullable Bundle> mSavedInstanceStateSupplier;
     private final ActivityWindowAndroid mWindowAndroid;
     private final TabModelInitializer mTabModelInitializer;
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
 
     @Nullable private final SessionHolder mSession;
     private final Intent mIntent;
@@ -134,7 +134,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
             Supplier<@Nullable Bundle> savedInstanceStateSupplier,
             ActivityWindowAndroid windowAndroid,
             TabModelInitializer tabModelInitializer,
-            CipherFactory cipherFactory,
+            SessionStateCryptor sessionStateCryptor,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             @Nullable CustomTabResumeManager resumeManager) {
         mActivity = activity;
@@ -152,7 +152,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         mSavedInstanceStateSupplier = savedInstanceStateSupplier;
         mWindowAndroid = windowAndroid;
         mTabModelInitializer = tabModelInitializer;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
 
         mSession = mIntentDataProvider.getSession();
         mIntent = assertNonNull(mIntentDataProvider.getIntent());
@@ -551,7 +551,8 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         ProfileProvider profileProvider = mProfileProviderSupplier.get();
         assumeNonNull(profileProvider);
         mCookiesFetcher =
-                new CustomTabCookiesFetcher(profileProvider, mCipherFactory, mActivity.getTaskId());
+                new CustomTabCookiesFetcher(
+                        profileProvider, mSessionStateCryptor, mActivity.getTaskId());
     }
 
     @Override
@@ -595,7 +596,8 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         // state is needed. It is also skipped when the activity is recreated while the process
         // stays alive (e.g. a move to another display): the OTR profile survives and still holds
         // the cookies, and creating the tab synchronously lets the rest of startup see it.
-        boolean hadCipherData = mCipherFactory.restoreFromBundle(mSavedInstanceStateSupplier.get());
+        boolean hadCipherData =
+                mSessionStateCryptor.restoreFromBundle(mSavedInstanceStateSupplier.get());
         if (hadCipherData
                 && mIntentDataProvider.isOffTheRecord()
                 && !isOffTheRecordProfileUsedByTabAwaitingReparenting()) {
@@ -709,9 +711,10 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         if (mSavedInstanceStateSupplier.get() == null) return null;
 
         // An in-process recreation reparents the live tab through AsyncTabParamsManager without
-        // reading its encrypted TabState file, so it can be restored before CipherFactory has
+        // reading its encrypted TabState file, so it can be restored before SessionStateCryptor has
         // lazily generated a key.
-        boolean hadCipherData = mCipherFactory.restoreFromBundle(mSavedInstanceStateSupplier.get());
+        boolean hadCipherData =
+                mSessionStateCryptor.restoreFromBundle(mSavedInstanceStateSupplier.get());
         if (!hadCipherData
                 && mIntentDataProvider.isOffTheRecord()
                 && !isOffTheRecordProfileUsedByTabAwaitingReparenting()) {
@@ -1069,7 +1072,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     private @Nullable Tab maybeRestoreTab(Profile profile, @Nullable String appId) {
         if (mResumeManager != null && appId != null) {
             return mResumeManager.maybeRestoreTab(
-                    mCipherFactory,
+                    mSessionStateCryptor,
                     profile,
                     mTabFactory.getTabModelSelector(),
                     mIntentDataProvider.isOffTheRecord(),

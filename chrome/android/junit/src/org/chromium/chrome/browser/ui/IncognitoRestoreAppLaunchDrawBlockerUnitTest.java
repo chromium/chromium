@@ -42,13 +42,13 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 
@@ -61,7 +61,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
     @Mock private Bundle mSavedInstanceStateMock;
     @Mock private PersistableBundle mPersistentStateMock;
     @Mock private Intent mIntentMock;
-    @Mock private CipherFactory mCipherFactoryMock;
+    @Mock private SessionStateCryptor mSessionStateCryptorMock;
     @Mock private TabModelSelector mTabModelSelectorMock;
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcherMock;
     @Mock private Runnable mUnblockDrawRunnableMock;
@@ -116,7 +116,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                         mShouldIgnoreIntentSupplier,
                         mActivityLifecycleDispatcherMock,
                         mUnblockDrawRunnableMock,
-                        mCipherFactoryMock);
+                        mSessionStateCryptorMock);
         RobolectricUtil.runAllBackgroundAndUi();
 
         // Check that the we added the native init observer.
@@ -147,7 +147,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         }
         verifyNoMoreInteractions(
                 mIntentMock,
-                mCipherFactoryMock,
+                mSessionStateCryptorMock,
                 mTabModelSelectorMock,
                 mUnblockDrawRunnableMock,
                 mActivityLifecycleDispatcherMock);
@@ -180,13 +180,16 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 /* isAvailable= */ true);
 
         // Test condition
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
-        doReturn(false).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         assertFalse(
                 "Shouldn't block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1)).getLong(eq(PREVIOUS_VERSION_CODE), anyLong());
         verify(mIntentMock, times(1))
                 .getBooleanExtra(IntentHandler.EXTRA_INVOKED_FROM_LAUNCH_NEW_INCOGNITO_TAB, false);
@@ -197,8 +200,10 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions.
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
 
         // Test condition
         doReturn(false)
@@ -210,8 +215,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertFalse(
                 "Shouldn't block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -227,7 +233,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(true)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -235,7 +241,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(false).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(false)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(false)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -250,8 +258,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertFalse(
                 "Shouldn't block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mSavedInstanceStateMock, times(1))
@@ -267,7 +276,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(false)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -275,7 +284,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -290,8 +301,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertFalse(
                 "Shouldn't block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -308,7 +320,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
         mIncognitoRestoreAppLaunchDrawBlocker.resetIsUnblockDrawRunnableInvokedForTesting();
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(true)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -316,7 +328,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(false).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(false)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(false)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -335,8 +349,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 "Should not block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mSavedInstanceStateMock, times(1))
@@ -358,7 +373,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
         mIncognitoRestoreAppLaunchDrawBlocker.resetIsUnblockDrawRunnableInvokedForTesting();
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(false)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -366,7 +381,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -385,9 +402,10 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 "Should not block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
 
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -409,7 +427,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(true)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -417,7 +435,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(false).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(false)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(false)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -435,8 +455,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertTrue("Should block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mSavedInstanceStateMock, times(1))
@@ -454,7 +475,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(false)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -462,7 +483,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -480,8 +503,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertTrue("Should block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -499,7 +523,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(true)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -507,7 +531,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(false).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(false)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(false)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -526,8 +552,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mSavedInstanceStateMock, times(1))
@@ -544,7 +571,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(false)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -552,7 +579,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoRestoreAppLaunchDrawBlocker.IS_INCOGNITO_SELECTED, false);
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -571,9 +600,10 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
 
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -591,7 +621,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(true).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(true).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(true)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -612,8 +642,8 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
-        verify(mCipherFactoryMock, never()).restoreFromPersistableBundle(any());
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, never()).restoreFromPersistableBundle(any());
         verify(mSavedInstanceStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mSavedInstanceStateMock, times(1))
@@ -632,7 +662,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 /* isAvailable= */ true);
         mSavedInstanceStateMock = null;
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -651,8 +683,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, never()).restoreFromBundle(any());
-        verify(mCipherFactoryMock, times(1)).restoreFromPersistableBundle(mPersistentStateMock);
+        verify(mSessionStateCryptorMock, never()).restoreFromBundle(any());
+        verify(mSessionStateCryptorMock, times(1))
+                .restoreFromPersistableBundle(mPersistentStateMock);
         verify(mPersistentStateMock, times(1))
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
         verify(mPersistentStateMock, times(1))
@@ -670,7 +703,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         // Premise conditions
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(
                 /* isAvailable= */ true);
-        doReturn(false).when(mCipherFactoryMock).restoreFromBundle(mSavedInstanceStateMock);
+        doReturn(false).when(mSessionStateCryptorMock).restoreFromBundle(mSavedInstanceStateMock);
         doReturn(false)
                 .when(mSavedInstanceStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -682,7 +715,9 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
                 .when(mPersistentStateMock)
                 .getLong(eq(PREVIOUS_VERSION_CODE), anyLong());
 
-        doReturn(true).when(mCipherFactoryMock).restoreFromPersistableBundle(mPersistentStateMock);
+        doReturn(true)
+                .when(mSessionStateCryptorMock)
+                .restoreFromPersistableBundle(mPersistentStateMock);
         doReturn(true)
                 .when(mPersistentStateMock)
                 .getBoolean(IncognitoReauthControllerImpl.KEY_IS_INCOGNITO_REAUTH_PENDING, false);
@@ -701,7 +736,7 @@ public class IncognitoRestoreAppLaunchDrawBlockerUnitTest {
         assertFalse("Should block draw.", mIncognitoRestoreAppLaunchDrawBlocker.shouldBlockDraw());
 
         // Verify all the mocks were called.
-        verify(mCipherFactoryMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
+        verify(mSessionStateCryptorMock, times(1)).restoreFromBundle(mSavedInstanceStateMock);
         verify(mPersistentStateMock, times(1)).getLong(eq(PREVIOUS_VERSION_CODE), anyLong());
         verify(mIntentMock, times(1))
                 .getBooleanExtra(IntentHandler.EXTRA_INVOKED_FROM_LAUNCH_NEW_INCOGNITO_TAB, false);

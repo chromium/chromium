@@ -134,7 +134,6 @@ import org.chromium.chrome.browser.compositor.overlays.strip.WebUiPreloadManager
 import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator;
 import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulatorFactory;
 import org.chromium.chrome.browser.cookies.CookiesFetcher;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.data_sharing.DataSharingIntentUtils;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabGroupUtils;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
@@ -262,6 +261,7 @@ import org.chromium.chrome.browser.search_engines.SearchEngineChoiceNotification
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.searchwidget.SearchActivityClientImpl;
 import org.chromium.chrome.browser.selection.ChromeSelectionDropdownMenuDelegate;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 import org.chromium.chrome.browser.share.ShareDelegate;
@@ -529,11 +529,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     }
 
     /**
-     * A {@link CipherFactory} instance that is shared among all {@link ChromeTabbedActivity}
+     * A {@link SessionStateCryptor} instance that is shared among all {@link ChromeTabbedActivity}
      * instances.
      */
-    private static class CipherLazyHolder {
-        private static final CipherFactory sCipherInstance = new CipherFactory();
+    private static class SessionStateCryptorLazyHolder {
+        private static final SessionStateCryptor sSessionStateCryptor = new SessionStateCryptor();
     }
 
     // These values are persisted to logs. Entries should not be renumbered and
@@ -829,7 +829,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                 this::getSavedInstanceState,
                                 this::getPersistentInstanceState,
                                 getTabModelSelectorSupplier(),
-                                CipherLazyHolder.sCipherInstance),
+                                SessionStateCryptorLazyHolder.sSessionStateCryptor),
                         this::shouldBlockDrawForTabLayout);
     }
 
@@ -1851,7 +1851,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             if (mIncognitoCookiesFetcher == null) {
                                 mIncognitoCookiesFetcher =
                                         new CookiesFetcher(
-                                                profileProvider, CipherLazyHolder.sCipherInstance);
+                                                profileProvider,
+                                                SessionStateCryptorLazyHolder.sSessionStateCryptor);
                             }
                             IncognitoStartup.onResumeWithNative(
                                     profileProvider,
@@ -2637,15 +2638,16 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 // after a reboot.
                 if (isFromUpdate(persistentState)) {
                     hadCipherData =
-                            CipherLazyHolder.sCipherInstance.restoreFromPersistableBundle(
-                                    persistentState);
+                            SessionStateCryptorLazyHolder.sSessionStateCryptor
+                                    .restoreFromPersistableBundle(persistentState);
                     if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
                         Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent incognito cipher.");
                     }
                 } else {
                     // TODO(crbug.com/474346053): Refactor where the keys are declared and which
                     //  classes handle cleaning up incognito state.
-                    CipherLazyHolder.sCipherInstance.clearPersistentIncognitoState(persistentState);
+                    SessionStateCryptorLazyHolder.sSessionStateCryptor
+                            .clearPersistentIncognitoState(persistentState);
                     persistentState.remove(KEY_IS_INCOGNITO_REAUTH_PENDING);
                     persistentState.remove(IS_INCOGNITO_SELECTED);
                     if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
@@ -2655,7 +2657,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             }
             if (!hadCipherData) {
                 hadCipherData =
-                        CipherLazyHolder.sCipherInstance.restoreFromBundle(getSavedInstanceState());
+                        SessionStateCryptorLazyHolder.sSessionStateCryptor.restoreFromBundle(
+                                getSavedInstanceState());
             }
 
             boolean hasSavedOrPersistentInstanceState =
@@ -4076,7 +4079,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 new TabbedModeTabModelOrchestrator(
                         tabMergingEnabled,
                         getLifecycleDispatcher(),
-                        CipherLazyHolder.sCipherInstance,
+                        SessionStateCryptorLazyHolder.sSessionStateCryptor,
                         () -> mIsRecreating,
                         isFromRecreating(),
                         getDeferredStartupPostedSupplier());
@@ -5684,7 +5687,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     public void onSaveInstanceState(Bundle outState) {
         try (TraceEvent e = TraceEvent.scoped("ChromeTabbedActivity.onSaveInstanceState")) {
             super.onSaveInstanceState(outState);
-            CipherLazyHolder.sCipherInstance.saveToBundle(outState);
+            SessionStateCryptorLazyHolder.sSessionStateCryptor.saveToBundle(outState);
             saveToBaseBundle(outState);
         }
     }
@@ -5697,7 +5700,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         super.onSaveInstanceState(outState, outPersistentState);
         if (shouldPersistAcrossReboots()) {
             saveToBaseBundle(outPersistentState);
-            CipherLazyHolder.sCipherInstance.saveToPersistableBundle(outPersistentState);
+            SessionStateCryptorLazyHolder.sSessionStateCryptor.saveToPersistableBundle(
+                    outPersistentState);
             outPersistentState.putLong(
                     PREVIOUS_VERSION_CODE, ApkInfo.getPackageVersionCodeAsLong());
 

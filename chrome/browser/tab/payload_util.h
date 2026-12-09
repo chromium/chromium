@@ -20,7 +20,7 @@ namespace tabs {
 // On Android, the key used for encryption is stored in the app's bundle and may
 // be returned by the OS if the app is resumed. Explicitly closing the app, or
 // an update to the app will invalidate the key and cause the stored data to be
-// lost see CipherFactory.java for details.
+// lost see SessionStateCryptor.java for details.
 
 // Generates a new key for sealing OTR payloads.
 std::vector<uint8_t> GenerateKeyForOtrPayloads();

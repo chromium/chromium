@@ -19,10 +19,10 @@ import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.BackgroundOnlyAsyncTask;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -52,7 +52,7 @@ public class CookiesFetcher implements Destroyable {
     private static final String TAG = "CookiesFetcher";
 
     private final ProfileProvider mProfileProvider;
-    private final CipherFactory mCipherFactory;
+    private final SessionStateCryptor mSessionStateCryptor;
     private final ProfileManager.Observer mProfileManagerObserver;
     private final String mCookieDirPath;
 
@@ -61,9 +61,10 @@ public class CookiesFetcher implements Destroyable {
      *
      * <p>Consumers must call {@link #destroy()} on this object.
      */
-    public CookiesFetcher(ProfileProvider profileProvider, CipherFactory cipherFactory) {
+    public CookiesFetcher(
+            ProfileProvider profileProvider, SessionStateCryptor sessionStateCryptor) {
         mProfileProvider = profileProvider;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
 
         mProfileManagerObserver =
                 new ProfileManager.Observer() {
@@ -139,7 +140,7 @@ public class CookiesFetcher implements Destroyable {
         }
         // Ensure the GCM key exists synchronously before Activity#onSaveInstanceState() runs,
         // since encryption happens asynchronously after the native cookie fetch completes.
-        mCipherFactory.ensureGcmKey();
+        mSessionStateCryptor.ensureGcmKey();
         CookiesFetcherJni.get().persistCookies(offTheRecordProfile, this);
     }
 
@@ -179,7 +180,7 @@ public class CookiesFetcher implements Destroyable {
                     if (fileIn == null) return cookies; // Nothing to read
 
                     byte[] encrypted = Files.readAllBytes(fileIn.toPath());
-                    byte[] decrypted = mCipherFactory.decrypt(encrypted);
+                    byte[] decrypted = mSessionStateCryptor.decrypt(encrypted);
                     if (decrypted == null) {
                         // Something is wrong. Can't decrypt, don't restore cookies.
                         return cookies;
@@ -313,7 +314,7 @@ public class CookiesFetcher implements Destroyable {
                     Log.e(TAG, "Unable to save OTR cookies because file is null");
                     return null;
                 }
-                saveFetchedCookiesToDisk(fileName, mCipherFactory, cookies);
+                saveFetchedCookiesToDisk(fileName, mSessionStateCryptor, cookies);
                 return null;
             }
         }.executeOnExecutor(AsyncTask.SERIAL_EXECUTOR);
@@ -321,13 +322,13 @@ public class CookiesFetcher implements Destroyable {
 
     @VisibleForTesting
     static void saveFetchedCookiesToDisk(
-            String fileName, CipherFactory cipherFactory, CanonicalCookie[] cookies) {
+            String fileName, SessionStateCryptor sessionStateCryptor, CanonicalCookie[] cookies) {
         try {
             ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(byteOut)) {
                 CanonicalCookie.saveListToStream(out, cookies);
             }
-            byte[] encrypted = cipherFactory.encrypt(byteOut.toByteArray());
+            byte[] encrypted = sessionStateCryptor.encrypt(byteOut.toByteArray());
             if (encrypted == null) {
                 // Something is wrong. Can't encrypt, don't save cookies.
                 return;

@@ -12,8 +12,8 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.cookies.CookiesFetcher;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -43,8 +43,8 @@ public class CustomTabCookiesFetcher extends CookiesFetcher {
      * @see {@link CookiesFetcher}.
      */
     public CustomTabCookiesFetcher(
-            ProfileProvider profileProvider, CipherFactory cipherFactory, int taskId) {
-        super(profileProvider, cipherFactory);
+            ProfileProvider profileProvider, SessionStateCryptor sessionStateCryptor, int taskId) {
+        super(profileProvider, sessionStateCryptor);
         mTaskId = taskId;
     }
 

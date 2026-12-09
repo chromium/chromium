@@ -15,10 +15,10 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator;
@@ -49,7 +49,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
     private final AccumulatingTabCreator mIncognitoShadowTabCreator = new AccumulatingTabCreator();
     private @MonotonicNonNull RecordingTabCreatorManager mRecordingTabCreatorManager;
     private @Nullable Activity mActivity;
-    private @Nullable CipherFactory mCipherFactory;
+    private @Nullable SessionStateCryptor mSessionStateCryptor;
 
     /** Creates the TabModelSelector and the TabPersistentStore. */
     public void createTabModels(
@@ -60,9 +60,9 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
             @ActivityType int activityType,
             @Nullable @CustomTabProfileType Integer customTabProfileType,
             AsyncTabParamsManager asyncTabParamsManager,
-            CipherFactory cipherFactory) {
+            SessionStateCryptor sessionStateCryptor) {
         mActivity = activity;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
 
         // Instantiate TabModelSelectorImpl
         NextTabPolicySupplier nextTabPolicySupplier = () -> NextTabPolicy.LOCATIONAL;
@@ -98,7 +98,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         getCustomTabsWindowTag(activity.getTaskId()),
-                        cipherFactory,
+                        sessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         /* isFromRecreating= */ false);
 
@@ -130,7 +130,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             getCustomTabsWindowTag(mActivity.getTaskId()),
-                            mCipherFactory,
+                            mSessionStateCryptor,
                             TabOrchestratorType.CUSTOM,
                             /* isNonOtrOnly= */ false,
                             /* isFromRecreating= */ false);
@@ -145,7 +145,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
         "mActivity",
         "mTabModelSelector",
         "mTabPersistencePolicy",
-        "mCipherFactory",
+        "mSessionStateCryptor",
         "mTabPersistentStore",
         "mRecordingTabCreatorManager"
     })
@@ -153,7 +153,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
         assert mActivity != null;
         assert mTabModelSelector != null;
         assert mTabPersistencePolicy != null;
-        assert mCipherFactory != null;
+        assert mSessionStateCryptor != null;
         assert mTabPersistentStore != null;
         assert mRecordingTabCreatorManager != null;
     }

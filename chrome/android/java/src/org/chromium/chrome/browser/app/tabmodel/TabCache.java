@@ -13,7 +13,7 @@ import android.util.ArraySet;
 import org.chromium.base.StrictModeContext;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.crypto.CipherFactory;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -30,30 +30,33 @@ import java.util.concurrent.FutureTask;
 
 /**
  * Pure multi-tab FlatBuffer storage engine. Manages asynchronous FlatBuffer serialization,
- * zero-copy mmap deserialization, CipherFactory incognito encryption, and multi-key preloading. Has
- * zero dependency on TabModelSelector or UI observables.
+ * zero-copy mmap deserialization, SessionStateCryptor incognito encryption, and multi-key
+ * preloading. Has zero dependency on TabModelSelector or UI observables.
  *
  * <p>Storage is logically partitioned per arbitrary string tag (managed by {@link
- * TabCacheDirScope}) and regular/incognito state via {@link TabCacheKey} and {@link CipherFactory}.
+ * TabCacheDirScope}) and regular/incognito state via {@link TabCacheKey} and {@link
+ * SessionStateCryptor}.
  */
 @NullMarked
 public class TabCache {
     private final TabCacheDirScope mDirScope;
-    private final @Nullable CipherFactory mCipherFactory;
+    private final @Nullable SessionStateCryptor mSessionStateCryptor;
     private final ArrayMap<TabCacheKey, FutureTask<@Nullable LoadedTabState>> mPreloadTasks =
             new ArrayMap<>();
 
     /**
-     * Package-private constructor. Use {@link TabCacheManager#create(String, CipherFactory)} to
-     * instantiate.
+     * Package-private constructor. Use {@link TabCacheManager#create(String, SessionStateCryptor)}
+     * to instantiate.
      *
      * @param dirScope The directory scope managing storage and tasks for this cache.
-     * @param cipherFactory The {@link CipherFactory} used to encrypt incognito tab state files.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used to encrypt incognito tab
+     *     state files.
      */
-    /* package */ TabCache(TabCacheDirScope dirScope, @Nullable CipherFactory cipherFactory) {
+    /* package */ TabCache(
+            TabCacheDirScope dirScope, @Nullable SessionStateCryptor sessionStateCryptor) {
         assertOnUiThread();
         mDirScope = dirScope;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
     }
 
     /**
@@ -107,7 +110,7 @@ public class TabCache {
         cancelTask(key);
 
         boolean isOffTheRecord = key.isIncognito();
-        assert !isOffTheRecord || mCipherFactory != null;
+        assert !isOffTheRecord || mSessionStateCryptor != null;
 
         String fileName = key.getFileName();
         if (tabState == null || tabState.contentsState == null) {
@@ -116,8 +119,8 @@ public class TabCache {
         }
 
         mDirScope.getSharedPreferences().edit().putInt(fileName, tabId).apply();
-        if (isOffTheRecord && mCipherFactory != null) {
-            mCipherFactory.ensureGcmKey();
+        if (isOffTheRecord && mSessionStateCryptor != null) {
+            mSessionStateCryptor.ensureGcmKey();
         }
         int currClearCount = mDirScope.getClearCounter().get();
         mDirScope
@@ -128,7 +131,7 @@ public class TabCache {
 
                             File file = new File(mDirScope.getOrCreateCacheDirectory(), fileName);
                             TabStateFileManager.saveStateInternal(
-                                    file, tabState, isOffTheRecord, mCipherFactory);
+                                    file, tabState, isOffTheRecord, mSessionStateCryptor);
                         });
     }
 
@@ -139,7 +142,7 @@ public class TabCache {
      */
     public void preloadTab(TabCacheKey key) {
         assertOnUiThread();
-        if (key.isIncognito() && mCipherFactory == null) {
+        if (key.isIncognito() && mSessionStateCryptor == null) {
             return;
         }
         if (mPreloadTasks.containsKey(key)) {
@@ -175,7 +178,7 @@ public class TabCache {
 
     private @Nullable LoadedTabState restoreTab(TabCacheKey key) {
         boolean incognito = key.isIncognito();
-        assert !incognito || mCipherFactory != null;
+        assert !incognito || mSessionStateCryptor != null;
 
         String fileName = key.getFileName();
         File file = new File(mDirScope.getOrCreateCacheDirectory(), fileName);
@@ -186,7 +189,7 @@ public class TabCache {
 
         TabState tabState =
                 TabStateFileManager.restoreTabStateInternal(
-                        file, /* isEncrypted= */ incognito, mCipherFactory);
+                        file, /* isEncrypted= */ incognito, mSessionStateCryptor);
         if (tabState == null) return null;
 
         return new LoadedTabState(tabId, tabState);

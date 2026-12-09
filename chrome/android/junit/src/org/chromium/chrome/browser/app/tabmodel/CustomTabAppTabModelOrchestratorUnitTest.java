@@ -52,7 +52,6 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeRobolectricTestRunner;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
@@ -67,6 +66,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.WebContentsState;
@@ -121,7 +121,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
     @Mock private CustomTabDelegateFactory mDelegateFactory;
     @Mock private BrowserServicesIntentDataProvider mIntentDataProvider;
     @Mock private TabCreatorManager mTabCreatorManager;
-    @Mock private CipherFactory mCipherFactory;
+    @Mock private SessionStateCryptor mSessionStateCryptor;
 
     private TestCustomTabActivity mActivity1;
     private TestCustomTabActivity mActivity2;
@@ -230,7 +230,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
                         mTabCreatorManager,
                         () -> null,
                         () -> null,
-                        mCipherFactory);
+                        mSessionStateCryptor);
         factory.setActivityType(ActivityType.CUSTOM_TAB);
         return factory;
     }
@@ -579,7 +579,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
                         mTabCreatorManager,
                         () -> null,
                         () -> null,
-                        mCipherFactory);
+                        mSessionStateCryptor);
         factoryA.setActivityType(ActivityType.CUSTOM_TAB);
 
         TabModelOrchestrator activityOrchA = factoryA.createTabModelOrchestrator();

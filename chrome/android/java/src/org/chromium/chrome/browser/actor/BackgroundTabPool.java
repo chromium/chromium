@@ -68,7 +68,7 @@ public class BackgroundTabPool
         mProfileToken = profileToken;
         mTabCache =
                 TabCacheManager.create(
-                        ACTOR_DIR_TAG_PREFIX + profileToken, /* cipherFactory= */ null);
+                        ACTOR_DIR_TAG_PREFIX + profileToken, /* sessionStateCryptor= */ null);
         mOnEmptyCallback = onEmptyCallback;
         mAssociationStore = new PlaceholderAssociationStore(profileToken);
         populatePlaceholderAssociations();

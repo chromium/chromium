@@ -18,8 +18,8 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.CombinedTabRestorer.CombinedTabRestorerDelegate;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.ScopedStorageBatch;
 import org.chromium.chrome.browser.tab.StorageLoadedData;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
@@ -61,7 +61,7 @@ public class TabStateStore implements TabPersistentStore {
     private final TabCountTracker mTabCountTracker;
     private final ModelTrackingOrchestrator.Factory mOrchestratorFactory;
     private final TabPersistencePolicy mTabPersistencePolicy;
-    private final @Nullable CipherFactory mCipherFactory;
+    private final @Nullable SessionStateCryptor mSessionStateCryptor;
     private final boolean mIsAuthoritative;
     private final TabStateAttributes.Observer mAttributesObserver =
             this::onTabStateDirtinessChanged;
@@ -69,7 +69,7 @@ public class TabStateStore implements TabPersistentStore {
     private final ActiveTabCache mActiveTabCache;
     private final boolean mIsFromRecreating;
     private @MonotonicNonNull ModelTrackingOrchestrator mModelTrackingManager;
-    private boolean mHasCipherFactory;
+    private boolean mHasSessionStateCryptor;
 
     private @Nullable TabModelSelectorTabRegistrationObserver mTabRegistrationObserver;
     private @Nullable CombinedTabRestorer mCombinedTabRestorer;
@@ -197,8 +197,8 @@ public class TabStateStore implements TabPersistentStore {
      *     creators, or faked out creators if in non-authoritative mode.
      * @param tabPersistencePolicy The {@link TabPersistencePolicy} to use for the window.
      * @param migrationManager The migration manager for the window.
-     * @param cipherFactory The {@link CipherFactory} to use for encryption. If null, it will not be
-     *     possible to load/save off the record nodes.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} to use for encryption. If null, it
+     *     will not be possible to load/save off the record nodes.
      * @param tabCountTracker Tracks the number of tabs in the window.
      * @param orchestratorFactory The factory to create {@link ModelTrackingOrchestrator} instances.
      * @param activeTabCacheFactory The factory to create {@link ModelTrackingOrchestrator}
@@ -213,7 +213,7 @@ public class TabStateStore implements TabPersistentStore {
             TabCreatorManager tabCreatorManager,
             TabPersistencePolicy tabPersistencePolicy,
             PersistentStoreMigrationManager migrationManager,
-            @Nullable CipherFactory cipherFactory,
+            @Nullable SessionStateCryptor sessionStateCryptor,
             TabCountTracker tabCountTracker,
             ModelTrackingOrchestrator.Factory orchestratorFactory,
             ActiveTabCache.Factory activeTabCacheFactory,
@@ -225,7 +225,7 @@ public class TabStateStore implements TabPersistentStore {
         mTabCreatorManager = tabCreatorManager;
         mTabPersistencePolicy = tabPersistencePolicy;
         mMigrationManager = migrationManager;
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
         mIsAuthoritative = isAuthoritative;
         mOrchestratorFactory = orchestratorFactory;
         mTabCountTracker = tabCountTracker;
@@ -233,7 +233,7 @@ public class TabStateStore implements TabPersistentStore {
 
         // Begins fetching the active tab immediately.
         mActiveTabCache =
-                activeTabCacheFactory.build(mWindowTag, mTabModelSelector, mCipherFactory);
+                activeTabCacheFactory.build(mWindowTag, mTabModelSelector, mSessionStateCryptor);
     }
 
     @Initializer
@@ -248,17 +248,17 @@ public class TabStateStore implements TabPersistentStore {
         assert service != null;
         mTabStateStorageService = service;
 
-        if (mCipherFactory != null) {
-            byte[] key = mCipherFactory.getKeyForTabStateStorage();
+        if (mSessionStateCryptor != null) {
+            byte[] key = mSessionStateCryptor.getKeyForTabStateStorage();
             if (key == null) {
                 key = mTabStateStorageService.generateKey(mWindowTag);
-                mCipherFactory.setKeyForTabStateStorage(key);
+                mSessionStateCryptor.setKeyForTabStateStorage(key);
             } else {
                 mTabStateStorageService.setKey(mWindowTag, key);
             }
-            mHasCipherFactory = true;
+            mHasSessionStateCryptor = true;
         } else {
-            mHasCipherFactory = false;
+            mHasSessionStateCryptor = false;
         }
 
         if (mMigrationManager.shouldRazeStoreForWindow(mIsAuthoritative)) {
@@ -275,7 +275,7 @@ public class TabStateStore implements TabPersistentStore {
                         mMigrationManager,
                         mTabModelSelector,
                         mActiveTabCache,
-                        mHasCipherFactory,
+                        mHasSessionStateCryptor,
                         mIsAuthoritative,
                         mTabStateStorageService);
 
@@ -320,7 +320,7 @@ public class TabStateStore implements TabPersistentStore {
     public void loadState(boolean ignoreIncognitoFiles, boolean ignoreRegularFiles) {
         assertInitialized();
 
-        ignoreIncognitoFiles |= !mHasCipherFactory;
+        ignoreIncognitoFiles |= !mHasSessionStateCryptor;
         mModelTrackingManager.setLoadIncognitoTabsOnStart(!ignoreIncognitoFiles);
 
         mRestoredTabCount = 0;
@@ -634,7 +634,7 @@ public class TabStateStore implements TabPersistentStore {
     }
 
     private void assertOtrOperationSafe(boolean isOtrOperation) {
-        assert !isOtrOperation || mHasCipherFactory;
+        assert !isOtrOperation || mHasSessionStateCryptor;
     }
 
     @VisibleForTesting

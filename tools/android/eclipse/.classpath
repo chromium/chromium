@@ -100,7 +100,6 @@ to the classpath for downstream development. See "additional_entries" below.
     <classpathentry kind="src" path="chrome/browser/android/browserservices/intents/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/browserservices/metrics/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/browserservices/verification/java/src"/>
-    <classpathentry kind="src" path="chrome/browser/android/crypto/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/customtabs/branding/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/examples/partner_browser_customizations_provider/src"/>
     <classpathentry kind="src" path="chrome/browser/android/httpclient/java/src"/>
@@ -109,6 +108,7 @@ to the classpath for downstream development. See "additional_entries" below.
     <classpathentry kind="src" path="chrome/browser/android/lifecycle/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/messages/java/src"/>
     <classpathentry kind="src" path="chrome/browser/android/metrics/javatests/src"/>
+    <classpathentry kind="src" path="chrome/browser/android/session_crypto/java/src"/>
     <classpathentry kind="src" path="chrome/browser/autofill/android/java/src"/>
     <classpathentry kind="src" path="chrome/browser/back_press/android/java/src"/>
     <classpathentry kind="src" path="chrome/browser/banners/android/java/src"/>

@@ -39,10 +39,10 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabArchiver;
@@ -199,7 +199,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     private @MonotonicNonNull WindowAndroid mWindow;
     private @MonotonicNonNull TabArchiver mTabArchiver;
     private @MonotonicNonNull TabCreator mArchivedTabCreator;
-    private @MonotonicNonNull CipherFactory mCipherFactory;
+    private @MonotonicNonNull SessionStateCryptor mSessionStateCryptor;
     private boolean mInitCalled;
     private boolean mNativeLibraryReadyCalled;
     private boolean mLoadStateCalled;
@@ -260,7 +260,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                 TabContentManager tabContentManager = orchestrator.getTabContentManager();
                 if (tabContentManager != null) {
                     orchestrator.maybeCreateAndInitTabModels(
-                            tabContentManager, new CipherFactory());
+                            tabContentManager, new SessionStateCryptor());
                 }
             }
             return orchestrator;
@@ -273,7 +273,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
             return null;
         }
         orchestrator = getForProfile(profile);
-        orchestrator.maybeCreateAndInitTabModels(tabContentManager, new CipherFactory());
+        orchestrator.maybeCreateAndInitTabModels(tabContentManager, new SessionStateCryptor());
         return orchestrator;
     }
 
@@ -722,11 +722,11 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
      * to do.
      */
     public void maybeCreateAndInitTabModels(
-            TabContentManager tabContentManager, CipherFactory cipherFactory) {
+            TabContentManager tabContentManager, SessionStateCryptor sessionStateCryptor) {
         // NullAway complains about the early return. Split the method in two so the inner method
         // is the initializer.
         if (mIsDestroyed || mInitCalled) return;
-        maybeCreateAndInitTabModelsInternal(tabContentManager, cipherFactory);
+        maybeCreateAndInitTabModelsInternal(tabContentManager, sessionStateCryptor);
     }
 
     private void updateTabContentManager(@Nullable TabContentManager tabContentManager) {
@@ -745,7 +745,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         "mTabPersistencePolicy",
         "mTabPersistentStore",
         "mWindow",
-        "mCipherFactory",
+        "mSessionStateCryptor",
     })
     private void assertCreated() {
         assert mArchivedTabCreator != null;
@@ -753,7 +753,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         assert mTabPersistencePolicy != null;
         assert mTabPersistentStore != null;
         assert mWindow != null;
-        assert mCipherFactory != null;
+        assert mSessionStateCryptor != null;
     }
 
     @EnsuresNonNull({
@@ -772,7 +772,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     }
 
     private void maybeCreateAndInitTabModelsInternal(
-            TabContentManager tabContentManager, CipherFactory cipherFactory) {
+            TabContentManager tabContentManager, SessionStateCryptor sessionStateCryptor) {
         mInitCalled = true;
         ThreadUtils.assertOnUiThread();
         assert tabContentManager != null;
@@ -780,7 +780,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         Context context = ContextUtils.getApplicationContext();
         mWindow = new WindowAndroid(context, /* occlusionTrackingAllowed= */ false);
         mArchivedTabCreator = new ArchivedTabCreator(mWindow);
-        mCipherFactory = cipherFactory;
+        mSessionStateCryptor = sessionStateCryptor;
 
         mTabModelSelector =
                 new ArchivedTabModelSelectorImpl(
@@ -815,7 +815,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         ARCHIVED_WINDOW_TAG,
-                        cipherFactory,
+                        sessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ false,
                         /* isFromRecreating= */ false);
 
@@ -1293,7 +1293,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             ARCHIVED_WINDOW_TAG,
-                            mCipherFactory,
+                            mSessionStateCryptor,
                             TabOrchestratorType.ARCHIVED,
                             /* isNonOtrOnly= */ true,
                             /* isFromRecreating= */ false);
@@ -1445,8 +1445,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         mWindow = windowAndroid;
     }
 
-    public void setCipherFactoryForTesting(CipherFactory cipherFactory) {
-        mCipherFactory = cipherFactory;
+    public void setSessionStateCryptorForTesting(SessionStateCryptor sessionStateCryptor) {
+        mSessionStateCryptor = sessionStateCryptor;
     }
 
     public static void setInstanceForTesting(@Nullable ArchivedTabModelOrchestrator instance) {
