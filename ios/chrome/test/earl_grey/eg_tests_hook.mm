@@ -22,8 +22,6 @@
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/string_split.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/task/sequenced_task_runner.h"
-#import "base/task/thread_pool.h"
 #import "base/test/allow_check_is_test_for_testing.h"
 #import "base/time/time.h"
 #import "components/commerce/core/mock_shopping_service.h"
@@ -31,8 +29,6 @@
 #import "components/data_sharing/public/data_sharing_service.h"
 #import "components/data_sharing/test_support/mock_preview_server_proxy.h"
 #import "components/feature_engagement/public/feature_activation.h"
-#import "components/gcm_driver/gcm_profile_service.h"
-#import "components/gcm_driver/instance_id/fake_gcm_driver_for_instance_id.h"
 #import "components/password_manager/core/browser/sharing/fake_recipients_fetcher.h"
 #import "components/password_manager/ios/fake_bulk_leak_check_service.h"
 #import "components/saved_tab_groups/delegate/tab_group_sync_delegate.h"
@@ -76,6 +72,7 @@
 #import "ios/chrome/common/ui/reauthentication/fake_reauthentication_module.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 #import "ios/chrome/test/app/signin_test_util.h"
+#import "ios/chrome/test/app/sync_test_util.h"
 #import "ios/chrome/test/earl_grey/duo_simulator_util.h"
 #import "ios/chrome/test/earl_grey/test_switches.h"
 #import "ios/chrome/test/providers/signin/fake_trusted_vault_client_backend.h"
@@ -121,17 +118,6 @@
   return self.mockInteraction;
 }
 @end
-
-namespace {
-
-class FakeGCMProfileService : public gcm::GCMProfileService {
- public:
-  explicit FakeGCMProfileService(std::unique_ptr<gcm::GCMDriver> driver)
-      : gcm::GCMProfileService(std::move(driver)) {}
-  ~FakeGCMProfileService() override = default;
-};
-
-}  // namespace
 
 namespace tests_hook {
 
@@ -382,19 +368,6 @@ std::unique_ptr<commerce::ShoppingService> CreateShoppingService(
   return service;
 }
 
-std::unique_ptr<gcm::GCMProfileService> CreateGCMProfileService(
-    ProfileIOS& profile) {
-  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner(
-      base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}));
-  auto fake_gcm_driver =
-      std::make_unique<instance_id::FakeGCMDriverForInstanceID>(
-          profile.GetStatePath().Append(FILE_PATH_LITERAL("gcm_test_store")),
-          blocking_task_runner);
-  return std::make_unique<FakeGCMProfileService>(std::move(fake_gcm_driver));
-}
-
 std::unique_ptr<ExtensionService> CreateExtensionService(ProfileIOS& profile) {
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   if (!command_line->HasSwitch(test_switches::kEnableFakeExtensionService)) {
@@ -447,6 +420,7 @@ GetOverriddenRecipientsFetcher() {
 
 void SetUpTestsIfPresent() {
   base::test::AllowCheckIsTestForTesting();
+  chrome_test_util::SetUpFakeGCMServer();
 }
 
 void RunTestsIfPresent() {

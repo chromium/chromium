@@ -32,7 +32,6 @@ void FakeSyncInvalidationSender::Start(FakeServer* fake_server,
                                        const base::FilePath& storage_dir,
                                        bool reflection_blocking_enabled) {
   CHECK(fake_server);
-  CHECK(!storage_dir.empty());
   CHECK(!fake_server_observation_.IsObserving());
   reflection_blocking_enabled_ = reflection_blocking_enabled;
   fake_server_observation_.Observe(fake_server);

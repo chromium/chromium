@@ -4,102 +4,27 @@
 
 #include "components/gcm_driver/instance_id/fake_gcm_driver_for_instance_id.h"
 
-#include <algorithm>
-
-#include "base/files/file_util.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
-#include "base/json/json_reader.h"
-#include "base/json/json_writer.h"
 #include "base/location.h"
-#include "base/logging.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/task/task_runner.h"
-#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
-#include "components/gcm_driver/common/gcm_message.h"
 #include "components/gcm_driver/gcm_client.h"
 
 namespace instance_id {
 
-const base::FilePath::CharType kStoredTokensFileName[] =
-    FILE_PATH_LITERAL("StoredTokensTest");
-
 FakeGCMDriverForInstanceID::FakeGCMDriverForInstanceID()
     : gcm::FakeGCMDriver(base::FilePath(),
                          base::SingleThreadTaskRunner::GetCurrentDefault()) {}
-
-FakeGCMDriverForInstanceID::FakeGCMDriverForInstanceID(
-    const base::FilePath& store_path,
-    const scoped_refptr<base::SequencedTaskRunner>& blocking_task_runner)
-    : FakeGCMDriver(store_path, blocking_task_runner), store_path_(store_path) {
-  if (store_path_.empty()) {
-    return;
-  }
-
-  std::string encoded_data;
-  base::ScopedAllowBlockingForTesting scoped_allow_blocking;
-  if (!base::DirectoryExists(store_path_)) {
-    const bool success = base::CreateDirectory(store_path_);
-    DCHECK(success) << "Failed to create GCM store directory";
-  }
-
-  if (!base::ReadFileToString(store_path_.Append(kStoredTokensFileName),
-                              &encoded_data)) {
-    // Do not fail in case the file does not exist.
-    return;
-  }
-
-  std::optional<base::Value> data = base::JSONReader::Read(
-      encoded_data, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  DCHECK(data.has_value() && data->is_dict())
-      << "Failed to read data from stored FCM tokens file";
-
-  for (const auto [key, value] : data.value().GetDict()) {
-    DVLOG(1) << "Loaded FCM token from file, key: " << key
-             << ", value: " << value.GetString();
-    tokens_[key] = value.GetString();
-  }
-}
 
 FakeGCMDriverForInstanceID::~FakeGCMDriverForInstanceID() = default;
 
 gcm::InstanceIDHandler*
 FakeGCMDriverForInstanceID::GetInstanceIDHandlerInternal() {
   return this;
-}
-
-void FakeGCMDriverForInstanceID::SetOnAppHandlerAddedCallback(
-    base::RepeatingClosure callback) {
-  on_app_handler_added_callback_ = std::move(callback);
-}
-
-void FakeGCMDriverForInstanceID::AddAppHandler(const std::string& app_id,
-                                               gcm::GCMAppHandler* handler) {
-  FakeGCMDriver::AddAppHandler(app_id, handler);
-  if (on_app_handler_added_callback_) {
-    on_app_handler_added_callback_.Run();
-  }
-}
-
-bool FakeGCMDriverForInstanceID::HasTokenForAppId(
-    const std::string& app_id,
-    const std::string& token) const {
-#if BUILDFLAG(IS_ANDROID)
-  // FCM registration tokens on Android should be handled by
-  // FakeInstanceIDWithSubtype.
-  NOTREACHED();
-#else
-  for (const auto& [key, stored_token] : tokens_) {
-    if (token == stored_token && base::StartsWith(key, app_id)) {
-      return true;
-    }
-  }
-  return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void FakeGCMDriverForInstanceID::AddInstanceIDData(
@@ -142,8 +67,6 @@ void FakeGCMDriverForInstanceID::GetToken(
   } else {
     token = GenerateTokenImpl();
     tokens_[key] = token;
-
-    StoreTokensIfNeeded();
   }
 
   last_gettoken_app_id_ = app_id;
@@ -194,26 +117,6 @@ void FakeGCMDriverForInstanceID::DeleteToken(
 
 std::string FakeGCMDriverForInstanceID::GenerateTokenImpl() {
   return base::NumberToString(base::RandUint64());
-}
-
-void FakeGCMDriverForInstanceID::StoreTokensIfNeeded() {
-  if (store_path_.empty()) {
-    return;
-  }
-
-  base::DictValue value;
-  for (const auto& key_and_token : tokens_) {
-    value.Set(key_and_token.first, key_and_token.second);
-  }
-
-  std::string encoded_data;
-  bool success = base::JSONWriter::Write(value, &encoded_data);
-  DCHECK(success) << "Failed to encode FCM tokens";
-
-  base::ScopedAllowBlockingForTesting scoped_allow_blocking;
-  success =
-      base::WriteFile(store_path_.Append(kStoredTokensFileName), encoded_data);
-  DCHECK(success) << "Failed to store FCM tokens";
 }
 
 }  // namespace instance_id

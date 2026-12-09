@@ -49,11 +49,12 @@ class FakeSyncInvalidationSender : public FakeServer::Observer {
       const net::test_server::EmbeddedTestServer& embedded_test_server) const;
 
   // Starts observing `fake_server` (which must not be null and must outlive
-  // this object) and initializes storage in `storage_dir` to persist state
-  // across `PRE_` tests. When `reflection_blocking_enabled` is true,
-  // invalidations caused by a client's own commits (matching
-  // `committer_cache_guid`) are suppressed, matching production server
-  // reflection blocking.
+  // this object). Subclasses that manage their own on-disk state use
+  // `storage_dir` to persist state across `PRE_` tests; subclasses without
+  // owned storage expect or allow an empty `storage_dir`. When
+  // `reflection_blocking_enabled` is true, invalidations caused by a client's
+  // own commits (matching `committer_cache_guid`) are suppressed, matching
+  // production server reflection blocking.
   virtual void Start(FakeServer* fake_server,
                      const base::FilePath& storage_dir,
                      bool reflection_blocking_enabled);

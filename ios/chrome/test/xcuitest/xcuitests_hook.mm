@@ -122,11 +122,6 @@ std::unique_ptr<commerce::ShoppingService> CreateShoppingService(
   return nullptr;
 }
 
-std::unique_ptr<gcm::GCMProfileService> CreateGCMProfileService(
-    ProfileIOS& profile) {
-  return nullptr;
-}
-
 std::unique_ptr<ExtensionService> CreateExtensionService(ProfileIOS& profile) {
   return nullptr;
 }

@@ -193,13 +193,6 @@ static_library("test_support") {
       "test/fake_gcm_server_sync_invalidation_sender.h",
     ]
   }
-
-  if (is_ios) {
-    sources += [
-      "test/fake_gcm_driver_sync_invalidation_sender.cc",
-      "test/fake_gcm_driver_sync_invalidation_sender.h",
-    ]
-  }
 }
 
 source_set("unit_tests") {

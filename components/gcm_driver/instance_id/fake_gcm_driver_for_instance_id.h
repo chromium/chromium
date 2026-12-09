@@ -9,13 +9,7 @@
 #include <string>
 #include <utility>
 
-#include "base/files/file_path.h"
-#include "base/functional/callback.h"
 #include "components/gcm_driver/fake_gcm_driver.h"
-
-namespace base {
-class SequencedTaskRunner;
-}
 
 namespace instance_id {
 
@@ -23,9 +17,6 @@ class FakeGCMDriverForInstanceID : public gcm::FakeGCMDriver,
                                    protected gcm::InstanceIDHandler {
  public:
   FakeGCMDriverForInstanceID();
-  explicit FakeGCMDriverForInstanceID(
-      const base::FilePath& store_path,
-      const scoped_refptr<base::SequencedTaskRunner>& blocking_task_runner);
 
   FakeGCMDriverForInstanceID(const FakeGCMDriverForInstanceID&) = delete;
   FakeGCMDriverForInstanceID& operator=(const FakeGCMDriverForInstanceID&) =
@@ -35,17 +26,9 @@ class FakeGCMDriverForInstanceID : public gcm::FakeGCMDriver,
 
   // FakeGCMDriver overrides:
   gcm::InstanceIDHandler* GetInstanceIDHandlerInternal() override;
-  void AddAppHandler(const std::string& app_id,
-                     gcm::GCMAppHandler* handler) override;
-
-  void SetOnAppHandlerAddedCallback(base::RepeatingClosure callback);
 
   // Expose protected method for testing.
   using gcm::FakeGCMDriver::DispatchMessage;
-
-  // Returns true if the given `app_id` has the expected `token`.
-  bool HasTokenForAppId(const std::string& app_id,
-                        const std::string& token) const;
 
   const std::string& last_gettoken_app_id() const {
     return last_gettoken_app_id_;
@@ -81,22 +64,13 @@ class FakeGCMDriverForInstanceID : public gcm::FakeGCMDriver,
                          GetInstanceIDDataCallback callback) override;
 
  private:
-  // Stores generated FCM registration tokens to a file, to keep the same tokens
-  // across browser restarts in tests.
-  void StoreTokensIfNeeded();
-
   std::string GenerateTokenImpl();
-
-  // Used to store FCM registration tokens across browser restarts in tests.
-  const base::FilePath store_path_;
 
   std::map<std::string, std::pair<std::string, std::string>> instance_id_data_;
   std::map<std::string, std::string> tokens_;
   std::string last_gettoken_app_id_;
   std::string last_gettoken_authorized_entity_;
   std::string last_deletetoken_app_id_;
-
-  base::RepeatingClosure on_app_handler_added_callback_;
 };
 
 }  // namespace instance_id

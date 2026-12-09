@@ -5,10 +5,11 @@
 #ifndef COMPONENTS_SYNC_TEST_FAKE_GCM_SERVER_SYNC_INVALIDATION_SENDER_H_
 #define COMPONENTS_SYNC_TEST_FAKE_GCM_SERVER_SYNC_INVALIDATION_SENDER_H_
 
+#include <memory>
 #include <string>
 
 #include "base/containers/flat_map.h"
-#include "components/gcm_driver/fake_gcm_server.h"
+#include "base/memory/raw_ref.h"
 #include "components/sync/protocol/sync_invalidations_payload.pb.h"
 #include "components/sync/test/fake_sync_invalidation_sender.h"
 
@@ -16,6 +17,10 @@ namespace base {
 class CommandLine;
 class FilePath;
 }  // namespace base
+
+namespace gcm {
+class FakeGCMServer;
+}  // namespace gcm
 
 namespace net::test_server {
 class EmbeddedTestServer;
@@ -27,7 +32,15 @@ namespace fake_server {
 // invalidations over loopback HTTP and TCP sockets via `gcm::FakeGCMServer`.
 class FakeGCMServerSyncInvalidationSender : public FakeSyncInvalidationSender {
  public:
+  // Owns a new `gcm::FakeGCMServer`, initialized via `InitializeAndListen()`
+  // and started via `Start()`.
   FakeGCMServerSyncInvalidationSender();
+
+  // Uses an externally owned, already-started `fake_gcm_server` (must not be
+  // null and must outlive `this`).
+  explicit FakeGCMServerSyncInvalidationSender(
+      gcm::FakeGCMServer* fake_gcm_server);
+
   ~FakeGCMServerSyncInvalidationSender() override;
 
   // FakeSyncInvalidationSender:
@@ -48,7 +61,8 @@ class FakeGCMServerSyncInvalidationSender : public FakeSyncInvalidationSender {
           token_to_payload) override;
 
  private:
-  gcm::FakeGCMServer fake_gcm_server_;
+  std::unique_ptr<gcm::FakeGCMServer> owned_fake_gcm_server_;
+  const raw_ref<gcm::FakeGCMServer> fake_gcm_server_;
   bool initialized_ = false;
   bool started_ = false;
 };

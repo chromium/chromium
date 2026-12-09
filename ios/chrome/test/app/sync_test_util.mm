@@ -4,27 +4,31 @@
 
 #import "ios/chrome/test/app/sync_test_util.h"
 
+#import <memory>
 #import <set>
 #import <string>
+#import <utility>
 
 #import "base/base64.h"
 #import "base/check.h"
+#import "base/command_line.h"
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
 #import "base/memory/ptr_util.h"
+#import "base/no_destructor.h"
 #import "base/path_service.h"
 #import "base/scoped_observation.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "base/threading/thread_restrictions.h"
 #import "base/time/time.h"
 #import "base/uuid.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #import "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #import "components/data_sharing/public/group_data.h"
-#import "components/gcm_driver/gcm_profile_service.h"
-#import "components/gcm_driver/instance_id/fake_gcm_driver_for_instance_id.h"
+#import "components/gcm_driver/fake_gcm_server.h"
 #import "components/history/core/browser/history_service.h"
 #import "components/metrics/demographics/demographic_metrics_test_utils.h"
 #import "components/saved_tab_groups/internal/saved_tab_group_sync_bridge.h"
@@ -48,7 +52,7 @@
 #import "components/sync/service/sync_service.h"
 #import "components/sync/service/sync_service_impl.h"
 #import "components/sync/test/entity_builder_factory.h"
-#import "components/sync/test/fake_gcm_driver_sync_invalidation_sender.h"
+#import "components/sync/test/fake_gcm_server_sync_invalidation_sender.h"
 #import "components/sync/test/fake_server.h"
 #import "components/sync/test/fake_server_network_resources.h"
 #import "components/sync/test/fake_server_nigori_helper.h"
@@ -62,7 +66,6 @@
 #import "components/sync_sessions/session_store.h"
 #import "components/sync_sessions/session_sync_test_helper.h"
 #import "ios/chrome/browser/autofill/model/personal_data_manager_factory.h"
-#import "ios/chrome/browser/gcm/model/ios_chrome_gcm_profile_service_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/paths/paths.h"
@@ -75,20 +78,10 @@
 #import "ios/chrome/browser/synced_sessions/model/distant_session.h"
 #import "ios/chrome/browser/synced_sessions/model/distant_tab.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
 #import "testing/gtest/include/gtest/gtest.h"
 
 namespace {
-
-instance_id::FakeGCMDriverForInstanceID* GetFakeGCMDriver(ProfileIOS* profile) {
-  CHECK(profile);
-  gcm::GCMProfileService* gcm_service =
-      IOSChromeGCMProfileServiceFactory::GetForProfile(profile);
-  if (!gcm_service) {
-    return nullptr;
-  }
-  return static_cast<instance_id::FakeGCMDriverForInstanceID*>(
-      gcm_service->driver());
-}
 
 // Overrides the network callback of `profile`'s SyncServiceImpl with
 // `create_http_post_provider_factory_cb`.
@@ -103,16 +96,55 @@ void OverrideSyncNetwork(ProfileIOS* profile,
   }
 }
 
+// Owns the process-wide `EmbeddedTestServer` and `gcm::FakeGCMServer`.
+// Lives for the entire app process (`base::NoDestructor`) because
+// `GCMDriverDesktop` / `GServicesSettings` caches the `--gcm-mcs-endpoint`
+// switch read when `ProfileIOS` loads and stays connected to the same ports
+// across per-test `TearDownFakeSyncServer()` / `SetUpFakeSyncServer()` cycles.
+class FakeGCMServerContext {
+ public:
+  static FakeGCMServerContext& GetInstance() {
+    static base::NoDestructor<FakeGCMServerContext> instance;
+    return *instance;
+  }
+
+  FakeGCMServerContext(const FakeGCMServerContext&) = delete;
+  FakeGCMServerContext& operator=(const FakeGCMServerContext&) = delete;
+
+  gcm::FakeGCMServer& server() { return fake_gcm_server_; }
+
+ private:
+  friend class base::NoDestructor<FakeGCMServerContext>;
+
+  FakeGCMServerContext() {
+    base::FilePath user_data_dir;
+    CHECK(base::PathService::Get(ios::DIR_USER_DATA, &user_data_dir));
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_sync_primitives;
+    CHECK(embedded_test_server_.InitializeAndListen());
+    CHECK(fake_gcm_server_.InitializeAndListen());
+    fake_gcm_server_.RegisterRequestHandler(embedded_test_server_);
+    fake_gcm_server_.Start(user_data_dir.AppendASCII("FakeGCMServer"));
+    embedded_test_server_.StartAcceptingConnections();
+    // TODO(crbug.com/582626795): Avoid mutating `base::CommandLine` after
+    // threads have started.
+    fake_gcm_server_.AppendCommandLineSwitches(
+        base::CommandLine::ForCurrentProcess(), embedded_test_server_);
+  }
+
+  ~FakeGCMServerContext() = default;
+
+  net::test_server::EmbeddedTestServer embedded_test_server_;
+  gcm::FakeGCMServer fake_gcm_server_;
+};
+
 // Encapsulates the fake sync server and its test invalidation infrastructure.
 class FakeSyncServerContext : public ProfileManagerObserverIOS {
  public:
   explicit FakeSyncServerContext(const base::FilePath& base_path)
       : server_(std::make_unique<fake_server::FakeServer>(base_path)),
-        invalidation_sender_(
-            std::make_unique<
-                fake_server::FakeGCMDriverSyncInvalidationSender>()) {
-    invalidation_sender_->Start(server_.get(), base_path,
-                                /*reflection_blocking_enabled=*/false);
+        invalidation_sender_(&FakeGCMServerContext::GetInstance().server()) {
+    invalidation_sender_.Start(server_.get(), /*storage_dir=*/base::FilePath(),
+                               /*reflection_blocking_enabled=*/false);
     // Ensure the active scene's initial profile has finished loading before
     // attaching the observer and overriding sync network.
     CHECK(chrome_test_util::GetOriginalProfile());
@@ -127,7 +159,6 @@ class FakeSyncServerContext : public ProfileManagerObserverIOS {
     }
     profile_manager_observation_.Reset();
     for (ProfileIOS* profile : manager->GetLoadedProfiles()) {
-      OnProfileUnloaded(manager, profile);
       OverrideSyncNetwork(profile, syncer::CreateHttpPostProviderFactory());
     }
   }
@@ -149,32 +180,20 @@ class FakeSyncServerContext : public ProfileManagerObserverIOS {
 
   void OnProfileLoaded(ProfileManagerIOS* manager,
                        ProfileIOS* profile) override {
-    if (instance_id::FakeGCMDriverForInstanceID* fake_gcm_driver =
-            GetFakeGCMDriver(profile)) {
-      invalidation_sender_->AddFakeGCMDriver(fake_gcm_driver);
-    }
     OverrideSyncNetwork(profile,
                         fake_server::CreateFakeServerHttpPostProviderFactory(
                             server_->AsWeakPtr()));
   }
 
   void OnProfileUnloaded(ProfileManagerIOS* manager,
-                         ProfileIOS* profile) override {
-    if (instance_id::FakeGCMDriverForInstanceID* fake_gcm_driver =
-            GetFakeGCMDriver(profile)) {
-      invalidation_sender_->RemoveFakeGCMDriver(fake_gcm_driver);
-    }
-  }
+                         ProfileIOS* profile) override {}
 
   void OnProfileMarkedForPermanentDeletion(ProfileManagerIOS* manager,
                                            ProfileIOS* profile) override {}
 
  private:
   std::unique_ptr<fake_server::FakeServer> server_;
-  // TODO(crbug.com/582626795): Adopt `FakeGCMServerSyncInvalidationSender` on
-  // iOS as well.
-  std::unique_ptr<fake_server::FakeGCMDriverSyncInvalidationSender>
-      invalidation_sender_;
+  fake_server::FakeGCMServerSyncInvalidationSender invalidation_sender_;
   base::ScopedObservation<ProfileManagerIOS, ProfileManagerObserverIOS>
       profile_manager_observation_{this};
 };
@@ -310,6 +329,10 @@ std::string GetLocalDeviceCacheGuid() {
 }  // namespace
 
 namespace chrome_test_util {
+
+void SetUpFakeGCMServer() {
+  FakeGCMServerContext::GetInstance();
+}
 
 bool IsFakeSyncServerSetUp() {
   return GetFakeServer() != nullptr;

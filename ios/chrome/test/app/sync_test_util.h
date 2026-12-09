@@ -36,6 +36,10 @@ class SavedTabGroupTab;
 
 namespace chrome_test_util {
 
+// Starts the process-wide `FakeGCMServer` and appends `--gcm-*` command-line
+// switches so `GCMDriverDesktop` connects to it when profiles load.
+void SetUpFakeGCMServer();
+
 // Whether or not the fake sync server has already been setup by
 // `SetUpFakeSyncServer()`.
 bool IsFakeSyncServerSetUp();

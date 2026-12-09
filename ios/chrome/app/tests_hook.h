@@ -63,10 +63,6 @@ namespace gaia {
 class GaiaSource;
 }  // namespace gaia
 
-namespace gcm {
-class GCMProfileService;
-}  // namespace gcm
-
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
@@ -198,11 +194,6 @@ std::unique_ptr<tab_groups::TabGroupSyncService> CreateTabGroupSyncService(
 // Allows overriding the ShoppingService factory. The real factory will be used
 // if this hook returns null.
 std::unique_ptr<commerce::ShoppingService> CreateShoppingService(
-    ProfileIOS& profile);
-
-// Allows overriding the GCMProfileService factory. The real factory will be
-// used if this hook returns null.
-std::unique_ptr<gcm::GCMProfileService> CreateGCMProfileService(
     ProfileIOS& profile);
 
 // Allows overriding the ExtensionService factory. The real factory will be
