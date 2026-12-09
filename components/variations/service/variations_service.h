@@ -466,10 +466,6 @@ class VariationsService
   // Notify observers that a variations seed has been successfully fetched.
   void NotifySeedFetched();
 
-  // Notifies observers that the country, administrative area, or seed date day
-  // has changed.
-  void NotifyCountryOrAdminAreaChanged();
-
   // Updates the stored session country and administrative area from a trusted
   // response and notifies observers if the geo values changed or
   // `response_date` crossed a UTC day boundary.
