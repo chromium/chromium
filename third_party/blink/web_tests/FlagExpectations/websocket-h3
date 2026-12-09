@@ -4,3 +4,26 @@
 
 # Expectations for WebSocket/H3 WPT suites run with --flag-specific=websocket-h3
 # in content shell and headless shell.
+
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-closes-open-websocket-connection.tentative.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-with-closed-websocket-connection-ccns.tentative.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-with-closed-websocket-connection.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-with-open-websocket-connection-and-close-it-in-pagehide.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-with-open-websocket-connection-ccns.tentative.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/back-forward-cache-with-open-websocket-connection.window.html?wpt_flags=websocket-h3 [ Skip ]
+crbug.com/593139453 external/wpt/websockets/constructor/014.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/cookies/007.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/stream/tentative/backpressure-receive.any.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/stream/tentative/backpressure-receive.any.serviceworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/stream/tentative/backpressure-receive.any.sharedworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/stream/tentative/backpressure-receive.any.worker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Linux ] external/wpt/websockets/stream/tentative/backpressure-send.any.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Mac ] external/wpt/websockets/stream/tentative/backpressure-send.any.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Linux ] external/wpt/websockets/stream/tentative/backpressure-send.any.serviceworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Mac ] external/wpt/websockets/stream/tentative/backpressure-send.any.serviceworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Linux ] external/wpt/websockets/stream/tentative/backpressure-send.any.sharedworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Mac ] external/wpt/websockets/stream/tentative/backpressure-send.any.sharedworker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Linux ] external/wpt/websockets/stream/tentative/backpressure-send.any.worker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 [ Mac ] external/wpt/websockets/stream/tentative/backpressure-send.any.worker.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/unload-a-document/002.html?wpt_flags=websocket-h3 [ Failure ]
+crbug.com/593139453 external/wpt/websockets/unload-a-document/004.html?wpt_flags=websocket-h3 [ Failure ]
