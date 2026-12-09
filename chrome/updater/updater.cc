@@ -124,7 +124,7 @@ int HandleUpdaterCommands(UpdaterScope updater_scope,
   }
 
   // Starts and connects to the external crash handler as early as possible.
-  StartCrashReporter(updater_scope, kUpdaterVersion);
+  StartCrashReporter(updater_scope, kUpdaterVersion, CrashHandlerStart::kWait);
 
   InitializeCrashReporting(updater_scope);
 

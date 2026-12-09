@@ -14,9 +14,9 @@
 
 namespace updater {
 
-ScopedIPCSupportWrapper::ScopedIPCSupportWrapper() {
+ScopedIPCSupportWrapper::ScopedIPCSupportWrapper(MojoRole role) {
   mojo::core::Configuration config;
-  config.is_broker_process = true;
+  config.is_broker_process = role == MojoRole::kBroker;
   mojo::core::Init(config);
   ipc_thread_.StartWithOptions(
       base::Thread::Options(base::MessagePumpType::IO, 0));

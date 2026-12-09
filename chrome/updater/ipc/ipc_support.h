@@ -13,9 +13,20 @@
 
 namespace updater {
 
+// Whether the Mojo node of a process is a broker.
+enum class MojoRole {
+  kBroker,
+  kNonBroker,
+};
+
 class ScopedIPCSupportWrapper {
  public:
-  ScopedIPCSupportWrapper();
+  // Initializes Mojo for this process and keeps IPC support running until this
+  // object is destroyed. Pass `MojoRole::kNonBroker` only in a process that
+  // accepts a non-isolated invitation (`mojo::IncomingInvitation::Accept`) from
+  // a broker; such a process can't use isolated connections, which the rest of
+  // the updater's IPC uses.
+  explicit ScopedIPCSupportWrapper(MojoRole role = MojoRole::kBroker);
   ScopedIPCSupportWrapper(const ScopedIPCSupportWrapper&) = delete;
   ScopedIPCSupportWrapper& operator=(const ScopedIPCSupportWrapper&) = delete;
   ~ScopedIPCSupportWrapper();

@@ -69,7 +69,11 @@ std::vector<std::string> MakeCrashHandlerArgs(UpdaterScope updater_scope) {
 }  // namespace
 
 void StartCrashReporter(UpdaterScope updater_scope,
-                        const std::string& version) {
+                        const std::string& version,
+                        CrashHandlerStart start) {
+  // Crashpad uses `asynchronous_start` only on Windows.
+  CHECK(start == CrashHandlerStart::kWait || BUILDFLAG(IS_WIN));
+  const bool asynchronous_start = start == CrashHandlerStart::kAsync;
   static bool started = false;
   CHECK(!started);
   started = true;
@@ -112,13 +116,13 @@ void StartCrashReporter(UpdaterScope updater_scope,
           /*metrics_dir=*/base::FilePath(),
           CreateExternalConstants()->CrashUploadURL().possibly_invalid_spec(),
           annotations, MakeCrashHandlerArgs(updater_scope),
-          /*restartable=*/true,
-          /*asynchronous_start=*/false, attachments)) {
+          /*restartable=*/true, asynchronous_start, attachments)) {
     VLOG(1) << "Failed to start handler.";
     return;
   }
 
-  VLOG(1) << "Crash handler launched and ready.";
+  VLOG(1) << (asynchronous_start ? "Crash handler is starting."
+                                 : "Crash handler launched and ready.");
 }
 
 int CrashReporterMain() {

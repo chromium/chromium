@@ -11,9 +11,21 @@ namespace updater {
 
 enum class UpdaterScope;
 
+// How `StartCrashReporter()` starts the crash handler.
+enum class CrashHandlerStart {
+  // Returns once the handler has started.
+  kWait,
+  // Windows only. Returns without waiting for the handler to start; crashes in
+  // the meantime wait for it, and a later startup failure is only logged.
+  kAsync,
+};
+
 // Starts a new instance of this executable running as the crash reporter
-// process.
-void StartCrashReporter(UpdaterScope updater_scope, const std::string& version);
+// process. `start` must be `CrashHandlerStart::kWait` on platforms other than
+// Windows.
+void StartCrashReporter(UpdaterScope updater_scope,
+                        const std::string& version,
+                        CrashHandlerStart start);
 
 // Runs the crash reporter message loop within the current process. On return,
 // the current process should exit.
