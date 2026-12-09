@@ -52,6 +52,27 @@ class CertUtilsTest : public testing::Test {
   }
 
  protected:
+  // Creates a primary off-the-record profile in Enterprise Isolated Mode.
+  // Callers must have a `ScopedIsolatedModeOverrideForTesting` in scope.
+  Profile* CreateIsolatedModeProfile() {
+    TestingProfile* isolated_parent =
+        profile_manager_.CreateTestingProfile("isolated_mode_parent");
+    EXPECT_TRUE(isolated_parent);
+    if (!isolated_parent) {
+      return nullptr;
+    }
+    Profile* isolated_profile =
+        isolated_parent->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+    EXPECT_TRUE(isolated_profile);
+    if (!isolated_profile) {
+      return nullptr;
+    }
+    EXPECT_TRUE(isolated_profile->IsEnterpriseIsolatedModeProfile());
+    return isolated_profile->IsEnterpriseIsolatedModeProfile()
+               ? isolated_profile
+               : nullptr;
+  }
+
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
   raw_ptr<TestingProfile> profile_ = nullptr;
@@ -151,13 +172,8 @@ TEST_F(CertUtilsTest,
        CreateClientCertProfileSelections_IsolatedModeMilestone2) {
   enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
       scoped_isolated_mode;
-  TestingProfile* isolated_parent =
-      profile_manager_.CreateTestingProfile("isolated_mode_parent");
-  ASSERT_TRUE(isolated_parent);
-  Profile* isolated_profile =
-      isolated_parent->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  Profile* isolated_profile = CreateIsolatedModeProfile();
   ASSERT_TRUE(isolated_profile);
-  ASSERT_TRUE(isolated_profile->IsEnterpriseIsolatedModeProfile());
 
   {
     base::test::ScopedFeatureList scoped_feature_list;
@@ -172,10 +188,59 @@ TEST_F(CertUtilsTest,
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndEnableFeature(
         enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2);
-    EXPECT_EQ(isolated_parent,
+    EXPECT_EQ(isolated_profile->GetOriginalProfile(),
               CreateClientCertProfileSelections().ApplyProfileSelection(
                   isolated_profile));
   }
+}
+
+TEST_F(
+    CertUtilsTest,
+    GetBrowserCertificateProvisioningServiceForProfile_IsolatedModeMilestone2Disabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2);
+  enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
+      scoped_isolated_mode;
+
+  Profile* isolated_profile = CreateIsolatedModeProfile();
+  ASSERT_TRUE(isolated_profile);
+
+  EXPECT_EQ(nullptr, GetBrowserCertificateProvisioningServiceForProfile(
+                         isolated_profile));
+}
+
+TEST_F(
+    CertUtilsTest,
+    GetBrowserCertificateProvisioningServiceForProfile_IncognitoDisallowedWhenMilestone2Enabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2);
+
+  Profile* incognito_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(incognito_profile);
+  ASSERT_TRUE(incognito_profile->IsIncognitoProfile());
+
+  EXPECT_EQ(nullptr, GetBrowserCertificateProvisioningServiceForProfile(
+                         incognito_profile));
+}
+
+TEST_F(
+    CertUtilsTest,
+    GetBrowserCertificateProvisioningServiceForProfile_IsolatedModeMilestone2Enabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2);
+  enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
+      scoped_isolated_mode;
+
+  Profile* isolated_profile = CreateIsolatedModeProfile();
+  ASSERT_TRUE(isolated_profile);
+
+  EXPECT_EQ(
+      browser_provisioning_service_,
+      GetBrowserCertificateProvisioningServiceForProfile(isolated_profile));
 }
 
 }  // namespace client_certificates

@@ -80,6 +80,8 @@ if (!is_chromeos) {
       "//components/device_signals/core/browser:pref_names",
       "//components/enterprise/client_certificates/core",
       "//components/enterprise/client_certificates/core:test_support",
+      "//components/enterprise/isolated_mode",
+      "//components/enterprise/isolated_mode:test_support",
       "//components/policy/test_support",
       "//components/prefs",
       "//content/test:test_support",
