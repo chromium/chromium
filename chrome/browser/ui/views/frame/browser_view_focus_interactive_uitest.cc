@@ -4,6 +4,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -22,19 +23,24 @@
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/constrained_window/constrained_window_views.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/popup_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/models/dialog_model.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/focus/focus_manager.h"
@@ -337,6 +343,57 @@ IN_PROC_BROWSER_TEST_F(BrowserViewFocusTest, FocusOrderAfterClosingRightTab) {
 
   TestSplitTabFocusOrder();
 }
+
+// On Linux, window-modal dialogs are child widgets of the browser window's
+// `DesktopNativeWidgetAura`, so their activation goes through
+// `wm::FocusController`.
+#if BUILDFLAG(IS_LINUX)
+class BrowserViewDeferredShowFocusTest : public BrowserViewFocusTest {
+ public:
+  BrowserViewDeferredShowFocusTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kInitialWebUI, {}},
+         {features::kWebUIReloadButton,
+          {{features::kWebUIReloadButtonDeferBrowserViewShow.name, "true"}}}},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests that a window-modal dialog shown while the browser window's `Show()`
+// is deferred keeps focus once the browser window is shown, instead of focus
+// going to the omnibox.
+IN_PROC_BROWSER_TEST_F(BrowserViewDeferredShowFocusTest,
+                       WindowModalDialogKeepsFocus) {
+  BrowserWindowInterface* new_browser = CreateBrowserWindowForTesting(
+      BrowserWindowCreateParams(browser()->GetProfile(),
+                                /*from_user_gesture=*/true));
+  ASSERT_TRUE(new_browser);
+  chrome::AddTabAt(new_browser, GURL(), -1, true);
+  new_browser->GetWindow()->Show();
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTextfieldId);
+  views::Widget* dialog_widget = constrained_window::ShowBrowserModal(
+      ui::DialogModel::Builder()
+          .AddTextfield(kTextfieldId, u"label", u"")
+          .SetInitiallyFocusedField(kTextfieldId)
+          .Build(),
+      new_browser->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(dialog_widget);
+
+  WaitForInitialWebUIToolbar(new_browser);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return new_browser->GetWindow()->IsVisible() && dialog_widget->IsVisible();
+  }));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return dialog_widget->IsActive() &&
+           dialog_widget->GetFocusManager()->GetFocusedView();
+  }));
+  EXPECT_FALSE(ui_test_utils::IsViewFocused(new_browser, VIEW_ID_OMNIBOX));
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if defined(USE_AURA)
 // Invariant test (relied on by Autofill's `HasOpenHtmlFormPopup` in

@@ -16,6 +16,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/events/event.h"
 #include "ui/wm/core/focus_rules.h"
+#include "ui/wm/core/window_modality_controller.h"
 #include "ui/wm/core/window_util.h"
 #include "ui/wm/public/activation_change_observer.h"
 
@@ -219,8 +220,14 @@ void FocusController::FocusAndActivateWindow(
     ActivationChangeObserver::ActivationReason reason,
     aura::Window* window,
     bool no_stacking) {
-  if (window &&
-      (window->Contains(focused_window_) || window->Contains(active_window_))) {
+  // If `window` has an activatable modal transient child that is not active
+  // yet (e.g. one shown while `window` was hidden), fall through to the rules
+  // below so activation is redirected to it.
+  const bool window_is_already_focused_or_active =
+      window &&
+      (window->Contains(focused_window_) || window->Contains(active_window_));
+  if (window_is_already_focused_or_active &&
+      !WindowHasActivatableModalChild(window)) {
     if (!no_stacking) {
       StackActiveWindow();
     }
@@ -534,6 +541,13 @@ void FocusController::WindowFocusedFromInputEvent(aura::Window* window,
         ActivationChangeObserver::ActivationReason::INPUT_EVENT, window,
         /*no_stacking=*/is_mouse_entered_event);
   }
+}
+
+bool FocusController::WindowHasActivatableModalChild(
+    const aura::Window* window) const {
+  const aura::Window* modal_transient = GetModalTransient(window);
+  return modal_transient && !modal_transient->Contains(active_window_) &&
+         rules_->CanActivateWindow(modal_transient);
 }
 
 }  // namespace wm

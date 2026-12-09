@@ -137,6 +137,10 @@ class COMPONENT_EXPORT(UI_WM) FocusController : public ActivationClient,
   void WindowFocusedFromInputEvent(aura::Window* window,
                                    const ui::Event* event);
 
+  // Returns true if `window` has an activatable modal transient child that does
+  // not already contain `active_window_`.
+  bool WindowHasActivatableModalChild(const aura::Window* window) const;
+
   raw_ptr<aura::Window> active_window_ = nullptr;
   raw_ptr<aura::Window> focused_window_ = nullptr;
 

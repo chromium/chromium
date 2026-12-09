@@ -703,6 +703,7 @@ class FocusControllerTestBase : public aura::test::AuraTestBase {
   virtual void StackWindowAtTopOnActivation() {}
   virtual void HideFocusedWindowDuringActivationLoss() {}
   virtual void ActivateWhileActivating() {}
+  virtual void ActivateWindowWithInactiveModalTransient() {}
   virtual void RestackChildrenDoesNotChangeFocus() {}
   virtual void ReparentingFocusTest() {}
 
@@ -1275,6 +1276,24 @@ class FocusControllerDirectTestBase : public FocusControllerTestBase {
         EXPECT_EQ(2, GetActiveWindowId());
       });
     }
+  }
+
+  // Verifies that reactivating a window whose modal transient became visible
+  // without being activated moves activation to the modal transient.
+  void ActivateWindowWithInactiveModalTransient() override {
+    aura::Window* w1 = root_window()->GetChildById(1);
+    aura::Window* w3 = root_window()->GetChildById(3);
+
+    ActivateWindow(w1);
+    EXPECT_EQ(1, GetActiveWindowId());
+
+    ::wm::AddTransientChild(w1, w3);
+    w3->SetProperty(aura::client::kModalKey, ui::mojom::ModalType::kWindow);
+    EXPECT_EQ(1, GetActiveWindowId());
+
+    ActivateWindow(w1);
+    EXPECT_EQ(3, GetActiveWindowId());
+    EXPECT_EQ(3, GetFocusedWindowId());
   }
 
   // Verifies that changing the stacking order of children does not change
@@ -2044,6 +2063,9 @@ FOCUS_CONTROLLER_TEST(FocusControllerApiTest,
                       HideFocusedWindowDuringActivationLoss)
 
 FOCUS_CONTROLLER_TEST(FocusControllerApiTest, ActivateWhileActivating)
+
+FOCUS_CONTROLLER_TEST(FocusControllerApiTest,
+                      ActivateWindowWithInactiveModalTransient)
 
 // See description above TransientChildWindowActivationTest() for details.
 FOCUS_CONTROLLER_TEST(FocusControllerParentHideTest,
