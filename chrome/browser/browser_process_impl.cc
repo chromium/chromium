@@ -194,6 +194,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "chrome/browser/flags/android/chrome_session_state.h"
 #include "chrome/browser/ssl/chrome_security_state_client.h"
 #include "chrome/browser/webapps/webapps_client_android.h"
 #include "chrome/browser/webauthn/android/chrome_webauthn_client_android.h"
@@ -319,9 +320,9 @@ static constexpr base::TimeDelta kEndSessionTimeout = base::Seconds(10);
 #endif
 // LINT.ThenChange(//chrome/browser/shutdown_watchdog_mac.cc:EndSessionTimeout)
 
-#if BUILDFLAG(IS_MAC)
 namespace {
 
+#if BUILDFLAG(IS_MAC)
 // A KeyProvider that always reports `kTemporarilyUnavailable` for a given tag
 // and is never used for encryption. Used when running with a non-default user
 // data directory so that default user data directory ("v10") encrypted data
@@ -342,9 +343,44 @@ class UnavailableKeyProvider : public os_crypt_async::KeyProvider {
  private:
   const std::string tag_;
 };
+#endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_ANDROID)
+// Returns whether a custom tab is in the foreground: a Custom Tab (including
+// ones Chrome opens itself, such as info pages and the media viewer), a Trusted
+// Web Activity, or an Auth Tab. Every other activity type counts as the
+// browser.
+bool IsCustomTabInForeground() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  switch (chrome::android::GetActivityType()) {
+    case chrome::android::ActivityType::kCustomTab:
+    case chrome::android::ActivityType::kTrustedWebActivity:
+    case chrome::android::ActivityType::kAuthTab:
+      return true;
+    case chrome::android::ActivityType::kTabbed:
+    case chrome::android::ActivityType::kWebapp:
+    case chrome::android::ActivityType::kWebApk:
+    case chrome::android::ActivityType::kPreFirstTab:
+    case chrome::android::ActivityType::kDevTools:
+      return false;
+  }
+  NOTREACHED();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Returns the callback that tells the activity reporter whether a custom tab is
+// in the foreground, or a null callback on platforms without custom tabs.
+base::RepeatingCallback<bool()> GetCustomTabInForegroundProvider() {
+#if BUILDFLAG(IS_ANDROID)
+  return base::BindRepeating(&IsCustomTabInForeground);
+#else
+  return base::NullCallback();
+#endif
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
-#endif  // BUILDFLAG(IS_MAC)
 
 using content::BrowserThread;
 using content::ChildProcessSecurityPolicy;
@@ -1496,6 +1532,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
           google_brand::GetBrand(&brand);
           return brand;
         }),
+        GetCustomTabInForegroundProvider(),
         base::BindRepeating(&updater::SetActive),
 #if BUILDFLAG(IS_WIN)
         InstallUtil::IsPerUserInstall()

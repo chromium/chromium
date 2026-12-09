@@ -65,12 +65,18 @@ class ActivityReporter {
 
 // Must be called on a SequencedTaskRunner. When `ReportActive` is called, the
 // ActivityReporter will also run `updater_active_callback` if
-// USE_LEGACY_ACTIVE_DEFINITION is false.
+// `USE_LEGACY_ACTIVE_DEFINITION` is false. Each report counts the use under
+// `kChromeActivityId`. `custom_tab_in_foreground_provider` must be null outside
+// Android, and may be null on Android; if it isn't and
+// `features::kActivityReporterCustomTabAppId` is enabled, each `ReportActive()`
+// call runs it on the reporter's sequence and also counts the use under
+// `kCustomTabActivityId` if it returns true, else under `kBrowserActivityId`.
 std::unique_ptr<ActivityReporter> CreateActivityReporter(
     base::RepeatingCallback<PrefService*()> pref_service_provider,
     scoped_refptr<update_client::NetworkFetcherFactory> network_fetcher_factory,
     base::RepeatingCallback<version_info::Channel()> channel_provider,
     base::RepeatingCallback<std::string()> brand_provider,
+    base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
     base::RepeatingClosure updater_active_callback,
     bool per_user_install);
 

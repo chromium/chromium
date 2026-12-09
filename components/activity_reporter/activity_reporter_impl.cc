@@ -106,6 +106,7 @@ class ActivityReporterImpl final : public ActivityReporter {
           network_fetcher_factory,
       base::RepeatingCallback<version_info::Channel()> channel_provider,
       base::RepeatingCallback<std::string()> brand_provider,
+      base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
       base::RepeatingClosure updater_active_callback,
       bool per_user_install)
       : configurator_(base::MakeRefCounted<ActivityReporterConfigurator>(
@@ -117,6 +118,8 @@ class ActivityReporterImpl final : public ActivityReporter {
         updater_active_callback_(std::move(updater_active_callback)),
         channel_provider_(std::move(channel_provider)),
         brand_provider_(std::move(brand_provider)),
+        custom_tab_in_foreground_provider_(
+            std::move(custom_tab_in_foreground_provider)),
         clock_(base::DefaultClock::GetInstance()) {}
 
   ActivityReporterImpl(
@@ -124,6 +127,7 @@ class ActivityReporterImpl final : public ActivityReporter {
       scoped_refptr<update_client::UpdateClient> update_client,
       base::RepeatingCallback<version_info::Channel()> channel_provider,
       base::RepeatingCallback<std::string()> brand_provider,
+      base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
       base::RepeatingClosure updater_active_callback,
       const base::Clock* clock)
       :  // Provides the persisted data and the pref service that this reporter
@@ -137,6 +141,8 @@ class ActivityReporterImpl final : public ActivityReporter {
         updater_active_callback_(std::move(updater_active_callback)),
         channel_provider_(std::move(channel_provider)),
         brand_provider_(std::move(brand_provider)),
+        custom_tab_in_foreground_provider_(
+            std::move(custom_tab_in_foreground_provider)),
         clock_(clock) {
     CHECK(clock_);
   }
@@ -208,9 +214,19 @@ class ActivityReporterImpl final : public ActivityReporter {
   }
 
  private:
-  // Returns the app ids to report active use under.
+  // Returns the app ids to report active use under: `kChromeActivityId`, and
+  // if `custom_tab_in_foreground_provider_` is not null and
+  // `features::kActivityReporterCustomTabAppId` is enabled, also
+  // `kCustomTabActivityId` or `kBrowserActivityId`.
   std::vector<std::string_view> GetAppIdsToReport() const {
-    return {kChromeActivityId};
+    if (!custom_tab_in_foreground_provider_ ||
+        !base::FeatureList::IsEnabled(
+            features::kActivityReporterCustomTabAppId)) {
+      return {kChromeActivityId};
+    }
+    return {kChromeActivityId, custom_tab_in_foreground_provider_.Run()
+                                   ? kCustomTabActivityId
+                                   : kBrowserActivityId};
   }
 
   // Returns the app ids that are due for a report at `now`, and records `now`
@@ -285,10 +301,10 @@ class ActivityReporterImpl final : public ActivityReporter {
         kPingFreshnessAgeExclusiveMax.InHours(), kPingFreshnessAgeBucketCount);
   }
 
-  // Replaces the ping freshness of each id in `app_ids` that is due for
-  // rotation (see `IsRotationDue()`), then commits the prefs if it replaced
-  // any. Does nothing if `features::kActivityReporterPingFreshnessRotation` is
-  // disabled.
+  // If any id in `app_ids` is due for rotation (see `IsRotationDue()`),
+  // replaces the ping freshness of every activity app id that has one and
+  // commits the prefs. Does nothing if
+  // `features::kActivityReporterPingFreshnessRotation` is disabled.
   void RotatePingFreshness(const std::vector<std::string>& app_ids,
                            base::Time now) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -298,17 +314,20 @@ class ActivityReporterImpl final : public ActivityReporter {
     }
     update_client::PersistedData& data = *configurator_->GetPersistedData();
     const base::TimeDelta max_age = features::GetPingFreshnessRotationMaxAge();
-    bool rotated = false;
-    for (const std::string& id : app_ids) {
-      if (!IsRotationDue(
-              update_client::GetPingFreshnessState(data, id, now, max_age))) {
-        continue;
-      }
-      data.RotatePingFreshness(id);
-      rotated = true;
-    }
-    if (!rotated) {
+    const bool any_due = std::ranges::any_of(
+        app_ids, [&data, now, max_age](const std::string& id) {
+          return IsRotationDue(
+              update_client::GetPingFreshnessState(data, id, now, max_age));
+        });
+    if (!any_due) {
       return;
+    }
+    // Rotate every activity app id together so an unrotated value cannot link
+    // pre-rotation and post-rotation requests. `RotatePingFreshness()` is a
+    // no-op for ids that have no value yet.
+    for (const std::string_view id :
+         {kChromeActivityId, kBrowserActivityId, kCustomTabActivityId}) {
+      data.RotatePingFreshness(std::string(id));
     }
 
     // Commit the new values now, so that the next session reuses them instead
@@ -339,6 +358,8 @@ class ActivityReporterImpl final : public ActivityReporter {
   base::RepeatingClosure updater_active_callback_;
   base::RepeatingCallback<version_info::Channel()> channel_provider_;
   base::RepeatingCallback<std::string()> brand_provider_;
+  // If null, reports go only under `kChromeActivityId`.
+  base::RepeatingCallback<bool()> custom_tab_in_foreground_provider_;
   const raw_ptr<const base::Clock> clock_;
   base::WeakPtrFactory<ActivityReporterImpl> weak_factory_{this};
 };
@@ -350,11 +371,13 @@ std::unique_ptr<ActivityReporter> CreateActivityReporterImpl(
     scoped_refptr<update_client::NetworkFetcherFactory> network_fetcher_factory,
     base::RepeatingCallback<version_info::Channel()> channel_provider,
     base::RepeatingCallback<std::string()> brand_provider,
+    base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
     base::RepeatingClosure updater_active_callback,
     bool per_user_install) {
   return std::make_unique<ActivityReporterImpl>(
       std::move(pref_service_provider), std::move(network_fetcher_factory),
       std::move(channel_provider), std::move(brand_provider),
+      std::move(custom_tab_in_foreground_provider),
       std::move(updater_active_callback), per_user_install);
 }
 
@@ -363,11 +386,13 @@ std::unique_ptr<ActivityReporter> CreateActivityReporterForTesting(
     scoped_refptr<update_client::UpdateClient> update_client,
     base::RepeatingCallback<version_info::Channel()> channel_provider,
     base::RepeatingCallback<std::string()> brand_provider,
+    base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
     base::RepeatingClosure updater_active_callback,
     const base::Clock* clock) {
   return std::make_unique<ActivityReporterImpl>(
       std::move(pref_service_provider), std::move(update_client),
       std::move(channel_provider), std::move(brand_provider),
+      std::move(custom_tab_in_foreground_provider),
       std::move(updater_active_callback), clock);
 }
 

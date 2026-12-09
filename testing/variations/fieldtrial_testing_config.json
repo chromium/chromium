@@ -252,6 +252,22 @@
             ]
         }
     ],
+    "ActivityReporterCustomTabAppId": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ActivityReporterCustomTabAppId"
+                    ]
+                }
+            ]
+        }
+    ],
     "AddressInfobarDisplayLength": [
         {
             "platforms": [

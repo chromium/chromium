@@ -36,6 +36,7 @@ std::unique_ptr<ActivityReporter> CreateActivityReporterForTesting(
     scoped_refptr<update_client::UpdateClient> update_client,
     base::RepeatingCallback<version_info::Channel()> channel_provider,
     base::RepeatingCallback<std::string()> brand_provider,
+    base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
     base::RepeatingClosure updater_active_callback,
     const base::Clock* clock);
 

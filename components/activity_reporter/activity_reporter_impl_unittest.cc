@@ -4,6 +4,9 @@
 
 #include "components/activity_reporter/activity_reporter_impl.h"
 
+#include <stddef.h>
+
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -139,6 +142,7 @@ std::unique_ptr<ActivityReporter> CreateReporterForPrefs(
       /*network_fetcher_factory=*/nullptr,
       base::BindRepeating([] { return version_info::Channel::UNKNOWN; }),
       base::BindRepeating([] { return std::string("TEST"); }),
+      /*custom_tab_in_foreground_provider=*/base::NullCallback(),
       base::DoNothing(), /*per_user_install=*/false);
 }
 
@@ -155,7 +159,7 @@ class ActivityReporterImplTest : public testing::Test {
         mock_update_client_,
         base::BindRepeating([] { return version_info::Channel::UNKNOWN; }),
         base::BindRepeating([] { return std::string("TEST"); }),
-        base::DoNothing(), clock);
+        custom_tab_in_foreground_provider_, base::DoNothing(), clock);
   }
 
   // Returns the DateLastActive of `app_id` persisted in `pref_service_`.
@@ -165,7 +169,8 @@ class ActivityReporterImplTest : public testing::Test {
 
   // Dirties `kTestPref` (with a new value each call, so the pref store has a
   // pending write again even after a previous commit), calls `ReportActive()`,
-  // and returns the completion callback that the reporter passed to `Update()`.
+  // appends the update check's app ids to `update_checks_`, and returns the
+  // completion callback that the reporter passed to `Update()`.
   update_client::Callback ReportActiveWithPendingWrite() {
     pref_service_.SetInteger(kTestPref,
                              pref_service_.GetInteger(kTestPref) + 1);
@@ -173,10 +178,12 @@ class ActivityReporterImplTest : public testing::Test {
 
     update_client::Callback completion_callback;
     EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
-        .WillOnce([&](const std::vector<std::string>&,
+        .WillOnce([this, &completion_callback](
+                      const std::vector<std::string>& ids,
                       update_client::UpdateClient::CrxDataCallback,
                       update_client::UpdateClient::CrxStateChangeCallback, bool,
                       update_client::Callback callback) {
+          update_checks_.push_back(ids);
           completion_callback = std::move(callback);
         });
     activity_reporter_->ReportActive();
@@ -184,9 +191,28 @@ class ActivityReporterImplTest : public testing::Test {
     return completion_callback;
   }
 
-  // Returns the ping freshness that an update check would send now.
-  std::string GetPingFreshness() const {
-    return persisted_data_->GetPingFreshness(std::string(kChromeActivityId));
+  // Calls `ReportActive()` while a custom tab is in the foreground.
+  void ReportCustomTabActive() {
+    custom_tab_in_foreground_ = true;
+    activity_reporter_->ReportActive();
+    custom_tab_in_foreground_ = false;
+  }
+
+  // Makes the mock update client append the app ids of each update check to
+  // `update_checks_`.
+  void RecordUpdateChecks() {
+    EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+        .WillRepeatedly(
+            [this](const std::vector<std::string>& ids,
+                   update_client::UpdateClient::CrxDataCallback,
+                   update_client::UpdateClient::CrxStateChangeCallback, bool,
+                   update_client::Callback) { update_checks_.push_back(ids); });
+  }
+
+  // Returns the ping freshness of `app_id` that an update check would send now.
+  std::string GetPingFreshness(
+      std::string_view app_id = kChromeActivityId) const {
+    return persisted_data_->GetPingFreshness(std::string(app_id));
   }
 
   // Writes a new ping freshness, as the update client does when an update
@@ -229,10 +255,24 @@ class ActivityReporterImplTest : public testing::Test {
           /*activity_data_service=*/nullptr);
   scoped_refptr<MockUpdateClient> mock_update_client_ =
       base::MakeRefCounted<MockUpdateClient>();
+  // What the reporter's `custom_tab_in_foreground_provider` returns.
+  bool custom_tab_in_foreground_ = false;
+  // The `custom_tab_in_foreground_provider` that `CreateReporter()` passes.
+  base::RepeatingCallback<bool()> custom_tab_in_foreground_provider_ =
+      base::BindLambdaForTesting([this] { return custom_tab_in_foreground_; });
+  // The app ids of each update check, once `RecordUpdateChecks()` is called.
+  std::vector<std::vector<std::string>> update_checks_;
   // The default clock reads the mock time that update_client uses to time the
   // ping freshness. `task_environment_.GetMockClock()` is offset from it.
   std::unique_ptr<ActivityReporter> activity_reporter_ =
       CreateReporter(base::DefaultClock::GetInstance());
+};
+
+// Enables reporting under the custom tab and browser app ids.
+class ActivityReporterImplAppIdTest : public ActivityReporterImplTest {
+ protected:
+  base::test::ScopedFeatureList feature_list_{
+      features::kActivityReporterCustomTabAppId};
 };
 
 TEST_F(ActivityReporterImplTest, ReportActiveThrottles) {
@@ -261,6 +301,350 @@ TEST_F(ActivityReporterImplTest, ReportActiveThrottles) {
   task_environment_.FastForwardBy(base::Hours(5));
   activity_reporter_->ReportActive();
   EXPECT_EQ(call_count, 2);
+}
+
+TEST_F(ActivityReporterImplTest,
+       ReportActiveReportsOnlyChromeWhenAppIdFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kActivityReporterCustomTabAppId);
+  RecordUpdateChecks();
+
+  ReportCustomTabActive();
+  task_environment_.FastForwardBy(base::Hours(5));
+  activity_reporter_->ReportActive();
+  EXPECT_THAT(update_checks_, ElementsAre(ElementsAre(kChromeActivityId),
+                                          ElementsAre(kChromeActivityId)));
+}
+
+TEST_F(ActivityReporterImplAppIdTest, ReportActiveReportsChromeAndBrowser) {
+  RecordUpdateChecks();
+
+  activity_reporter_->ReportActive();
+  EXPECT_THAT(update_checks_,
+              ElementsAre(ElementsAre(kChromeActivityId, kBrowserActivityId)));
+}
+
+TEST_F(ActivityReporterImplAppIdTest, ReportActiveReportsChromeAndCustomTab) {
+  RecordUpdateChecks();
+
+  ReportCustomTabActive();
+  EXPECT_THAT(update_checks_, ElementsAre(ElementsAre(kChromeActivityId,
+                                                      kCustomTabActivityId)));
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveReportsOnlyChromeWithoutProvider) {
+  custom_tab_in_foreground_provider_ = base::NullCallback();
+  activity_reporter_ = CreateReporter(base::DefaultClock::GetInstance());
+  RecordUpdateChecks();
+
+  activity_reporter_->ReportActive();
+  EXPECT_THAT(update_checks_, ElementsAre(ElementsAre(kChromeActivityId)));
+}
+
+TEST_F(ActivityReporterImplAppIdTest, ReportActiveSendsComponentDataOfEachApp) {
+  base::test::TestFuture<const CrxComponents&> components_future;
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+      .WillOnce(
+          [&components_future](
+              const std::vector<std::string>& ids,
+              update_client::UpdateClient::CrxDataCallback crx_data_callback,
+              update_client::UpdateClient::CrxStateChangeCallback, bool,
+              update_client::Callback) {
+            std::move(crx_data_callback)
+                .Run(ids, components_future.GetCallback());
+          });
+  ReportCustomTabActive();
+
+  ASSERT_TRUE(components_future.IsReady());
+  const CrxComponents& components = components_future.Get();
+  ASSERT_EQ(components.size(), 2u);
+  ASSERT_TRUE(components[0].has_value());
+  EXPECT_EQ(components[0]->app_id, kChromeActivityId);
+  ASSERT_TRUE(components[1].has_value());
+  EXPECT_EQ(components[1]->app_id, kCustomTabActivityId);
+  EXPECT_EQ(components[1]->version, version_info::GetVersion());
+  EXPECT_EQ(components[1]->brand, "TEST");
+  EXPECT_EQ(components[1]->channel, "unknown");
+  EXPECT_FALSE(components[1]->updates_enabled);
+}
+
+TEST_F(ActivityReporterImplAppIdTest, ReportActiveThrottlesEachAppSeparately) {
+  RecordUpdateChecks();
+
+  // Hour 0: the first report.
+  activity_reporter_->ReportActive();
+  // Hour 1: a recent browser report doesn't throttle a custom tab report.
+  task_environment_.FastForwardBy(base::Hours(1));
+  ReportCustomTabActive();
+  // Hour 5: Chrome and the browser are due. The custom tab isn't.
+  task_environment_.FastForwardBy(base::Hours(4));
+  activity_reporter_->ReportActive();
+  ReportCustomTabActive();
+  // Hour 6: the custom tab is due.
+  task_environment_.FastForwardBy(base::Hours(1));
+  ReportCustomTabActive();
+  // Hour 10: Chrome is due. The custom tab isn't.
+  task_environment_.FastForwardBy(base::Hours(4));
+  ReportCustomTabActive();
+
+  EXPECT_THAT(update_checks_,
+              ElementsAre(ElementsAre(kChromeActivityId, kBrowserActivityId),
+                          ElementsAre(kCustomTabActivityId),
+                          ElementsAre(kChromeActivityId, kBrowserActivityId),
+                          ElementsAre(kCustomTabActivityId),
+                          ElementsAre(kChromeActivityId)));
+}
+
+TEST_F(ActivityReporterImplTest,
+       ReportActiveReportsChromeAtSameTimesWithAppIdFeatureOnOrOff) {
+  for (const bool feature_enabled : {false, true}) {
+    SCOPED_TRACE(feature_enabled ? "feature enabled" : "feature disabled");
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(features::kActivityReporterCustomTabAppId,
+                                      feature_enabled);
+    // A new reporter, so that no earlier report throttles this run.
+    activity_reporter_ = CreateReporter(base::DefaultClock::GetInstance());
+    update_checks_.clear();
+    RecordUpdateChecks();
+
+    // Reports every hour for 12 hours, in a custom tab at hours 1, 4, 7, and
+    // 10, and in the browser otherwise.
+    std::vector<int> chrome_report_hours;
+    for (int hour = 0; hour < 12; ++hour) {
+      custom_tab_in_foreground_ = hour % 3 == 1;
+      const size_t update_check_count = update_checks_.size();
+      activity_reporter_->ReportActive();
+      if (update_checks_.size() > update_check_count &&
+          std::ranges::contains(update_checks_.back(), kChromeActivityId)) {
+        chrome_report_hours.push_back(hour);
+      }
+      task_environment_.FastForwardBy(base::Hours(1));
+    }
+    custom_tab_in_foreground_ = false;
+
+    EXPECT_THAT(chrome_report_hours, ElementsAre(0, 5, 10));
+    testing::Mock::VerifyAndClearExpectations(mock_update_client_.get());
+  }
+}
+
+TEST_F(ActivityReporterImplAppIdTest, ReportActiveMarksFirstReportOfEachApp) {
+  // The reporter must write each app's first-time marker before that app's
+  // update check sends it.
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+      .Times(2)
+      .WillRepeatedly(
+          [this](const std::vector<std::string>& ids,
+                 update_client::UpdateClient::CrxDataCallback,
+                 update_client::UpdateClient::CrxStateChangeCallback, bool,
+                 update_client::Callback) {
+            for (const std::string& id : ids) {
+              EXPECT_EQ(GetDateLastActive(id), update_client::kDateFirstTime);
+            }
+          });
+
+  ReportCustomTabActive();
+  EXPECT_EQ(GetDateLastActive(kBrowserActivityId), update_client::kDateUnknown);
+
+  // Reports only the browser, since Chrome was just reported.
+  activity_reporter_->ReportActive();
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveKeepsPersistedDateLastActiveOfEachApp) {
+  persisted_data_->SetDateLastActive(std::string(kChromeActivityId), 7000);
+  persisted_data_->SetDateLastActive(std::string(kBrowserActivityId), 7050);
+  persisted_data_->SetDateLastActive(std::string(kCustomTabActivityId), 7100);
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).Times(2);
+
+  activity_reporter_->ReportActive();
+  ReportCustomTabActive();
+  EXPECT_EQ(GetDateLastActive(kChromeActivityId), 7000);
+  EXPECT_EQ(GetDateLastActive(kBrowserActivityId), 7050);
+  EXPECT_EQ(GetDateLastActive(kCustomTabActivityId), 7100);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       InitialDateLastActiveStateRecordedOnlyForChrome) {
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).Times(2);
+
+  base::HistogramTester histogram_tester;
+  ReportCustomTabActive();
+  // The first report of the browser doesn't record it.
+  activity_reporter_->ReportActive();
+  histogram_tester.ExpectUniqueSample(
+      "ActivityReporter.InitialDateLastActiveState",
+      InitialDateLastActiveState::kUnknown, 1);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveWithoutChromeRecordsNoPingFreshnessMetrics) {
+  WritePingFreshness();
+  RecordUpdateChecks();
+  activity_reporter_->ReportActive();
+
+  // Only the custom tab is due an hour later.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Hours(1));
+  ReportCustomTabActive();
+  EXPECT_THAT(update_checks_.back(), ElementsAre(kCustomTabActivityId));
+  histogram_tester.ExpectTotalCount(kPingFreshnessStateHistogram, 0);
+  histogram_tester.ExpectTotalCount(kPingFreshnessAgeHistogram, 0);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveRotatesAllPingFreshnessWhenAnyReportedAppIsDue) {
+  base::test::ScopedFeatureList feature_list(
+      features::kActivityReporterPingFreshnessRotation);
+  persisted_data_->SetDateLastData({std::string(kCustomTabActivityId)},
+                                   kTestDaynum, base::DoNothing());
+  task_environment_.FastForwardBy(base::Hours(10));
+  persisted_data_->SetDateLastData(
+      {std::string(kChromeActivityId), std::string(kBrowserActivityId)},
+      kTestDaynum, base::DoNothing());
+  const std::string chrome_ping_freshness = GetPingFreshness();
+  const std::string browser_ping_freshness =
+      GetPingFreshness(kBrowserActivityId);
+  const std::string custom_tab_ping_freshness =
+      GetPingFreshness(kCustomTabActivityId);
+  // Only the custom tab has expired; Chrome and the browser are still fresh.
+  task_environment_.FastForwardBy(update_client::kPingFreshnessMaxAge -
+                                  base::Hours(10));
+
+  // Because one reported app is due, the reporter replaces the values of every
+  // activity app id that has one (including the unreported browser) and commits
+  // them before the update check.
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+      .WillOnce([this, &chrome_ping_freshness, &browser_ping_freshness,
+                 &custom_tab_ping_freshness] {
+        EXPECT_NE(GetPingFreshness(), chrome_ping_freshness);
+        EXPECT_NE(GetPingFreshness(kBrowserActivityId), browser_ping_freshness);
+        EXPECT_NE(GetPingFreshness(kCustomTabActivityId),
+                  custom_tab_ping_freshness);
+      });
+  ReportCustomTabActive();
+  EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
+  // Only Chrome's pre-rotation state is recorded.
+  histogram_tester.ExpectUniqueSample(kPingFreshnessStateHistogram,
+                                      update_client::PingFreshnessState::kFresh,
+                                      1);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveWithoutChromeRotatesAllPingFreshnessWhenDue) {
+  base::test::ScopedFeatureList feature_list(
+      features::kActivityReporterPingFreshnessRotation);
+  persisted_data_->SetDateLastData({std::string(kCustomTabActivityId)},
+                                   kTestDaynum, base::DoNothing());
+  task_environment_.FastForwardBy(base::Hours(10));
+  persisted_data_->SetDateLastData(
+      {std::string(kChromeActivityId), std::string(kBrowserActivityId)},
+      kTestDaynum, base::DoNothing());
+  const std::string chrome_ping_freshness = GetPingFreshness();
+  const std::string browser_ping_freshness =
+      GetPingFreshness(kBrowserActivityId);
+  const std::string custom_tab_ping_freshness =
+      GetPingFreshness(kCustomTabActivityId);
+
+  // Report Chrome and the browser while all three values are still fresh, so
+  // Chrome is throttled an hour later when the custom tab expires.
+  task_environment_.FastForwardBy(update_client::kPingFreshnessMaxAge -
+                                  base::Hours(11));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
+  activity_reporter_->ReportActive();
+  testing::Mock::VerifyAndClearExpectations(mock_update_client_.get());
+  ASSERT_FALSE(pref_service_.user_prefs_store()->committed());
+
+  // Only the custom tab is due and expired; Chrome and the browser are fresh
+  // and throttled. All three values rotate together and no PingFreshness*
+  // histograms are recorded.
+  task_environment_.FastForwardBy(base::Hours(1));
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+      .WillOnce([this, &chrome_ping_freshness, &browser_ping_freshness,
+                 &custom_tab_ping_freshness](
+                    const std::vector<std::string>& ids,
+                    update_client::UpdateClient::CrxDataCallback,
+                    update_client::UpdateClient::CrxStateChangeCallback, bool,
+                    update_client::Callback) {
+        EXPECT_THAT(ids, ElementsAre(kCustomTabActivityId));
+        EXPECT_NE(GetPingFreshness(), chrome_ping_freshness);
+        EXPECT_NE(GetPingFreshness(kBrowserActivityId), browser_ping_freshness);
+        EXPECT_NE(GetPingFreshness(kCustomTabActivityId),
+                  custom_tab_ping_freshness);
+      });
+  ReportCustomTabActive();
+  EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
+  histogram_tester.ExpectTotalCount(kPingFreshnessStateHistogram, 0);
+  histogram_tester.ExpectTotalCount(kPingFreshnessAgeHistogram, 0);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveJointRotationLeavesMissingPingFreshnessEmpty) {
+  base::test::ScopedFeatureList feature_list(
+      features::kActivityReporterPingFreshnessRotation);
+  WritePingFreshness();
+  const std::string chrome_ping_freshness = GetPingFreshness();
+  task_environment_.FastForwardBy(update_client::kPingFreshnessMaxAge);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+      .WillOnce([this, &chrome_ping_freshness] {
+        EXPECT_NE(GetPingFreshness(), chrome_ping_freshness);
+        EXPECT_TRUE(GetPingFreshness(kBrowserActivityId).empty());
+        EXPECT_TRUE(GetPingFreshness(kCustomTabActivityId).empty());
+      });
+  ReportCustomTabActive();
+  EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
+  histogram_tester.ExpectUniqueSample(
+      kPingFreshnessStateHistogram, update_client::PingFreshnessState::kExpired,
+      1);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveDoesNotRotateWhenOnlyUnreportedAppIsExpired) {
+  base::test::ScopedFeatureList feature_list(
+      features::kActivityReporterPingFreshnessRotation);
+  persisted_data_->SetDateLastData({std::string(kBrowserActivityId)},
+                                   kTestDaynum, base::DoNothing());
+  task_environment_.FastForwardBy(base::Hours(10));
+  persisted_data_->SetDateLastData(
+      {std::string(kChromeActivityId), std::string(kCustomTabActivityId)},
+      kTestDaynum, base::DoNothing());
+  const std::string chrome_ping_freshness = GetPingFreshness();
+  const std::string browser_ping_freshness =
+      GetPingFreshness(kBrowserActivityId);
+  const std::string custom_tab_ping_freshness =
+      GetPingFreshness(kCustomTabActivityId);
+  // Only the unreported browser has expired.
+  task_environment_.FastForwardBy(update_client::kPingFreshnessMaxAge -
+                                  base::Hours(10));
+
+  RecordUpdateChecks();
+  ReportCustomTabActive();
+  EXPECT_THAT(update_checks_, ElementsAre(ElementsAre(kChromeActivityId,
+                                                      kCustomTabActivityId)));
+  EXPECT_FALSE(pref_service_.user_prefs_store()->committed());
+  EXPECT_EQ(GetPingFreshness(), chrome_ping_freshness);
+  EXPECT_EQ(GetPingFreshness(kBrowserActivityId), browser_ping_freshness);
+  EXPECT_EQ(GetPingFreshness(kCustomTabActivityId), custom_tab_ping_freshness);
+}
+
+TEST_F(ActivityReporterImplAppIdTest,
+       ReportActiveCommitsPendingWriteOnErrorWithSeveralApps) {
+  base::HistogramTester histogram_tester;
+  update_client::Callback completion_callback = ReportActiveWithPendingWrite();
+  EXPECT_THAT(update_checks_,
+              ElementsAre(ElementsAre(kChromeActivityId, kBrowserActivityId)));
+
+  // A single completion, even on error, completes the update check of every
+  // app id.
+  std::move(completion_callback).Run(update_client::Error::UPDATE_CHECK_ERROR);
+  EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
+  activity_reporter_.reset();
+  histogram_tester.ExpectUniqueSample("ActivityReporter.IncompleteReports", 0,
+                                      1);
 }
 
 TEST_F(ActivityReporterImplTest, ReportActiveSendsComponentData) {
@@ -770,6 +1154,7 @@ TEST(ActivityReporterFactoryTest, CreatesRealReporterOnlyWithReportActivity) {
       /*network_fetcher_factory=*/nullptr,
       base::BindRepeating([] { return version_info::Channel::UNKNOWN; }),
       base::BindRepeating([] { return std::string("TEST"); }),
+      /*custom_tab_in_foreground_provider=*/base::NullCallback(),
       base::DoNothing(), /*per_user_install=*/false);
   ASSERT_TRUE(reporter);
   reporter.reset();

@@ -60,15 +60,19 @@ chromium-metrics-reviews@google.com.
     the ActivityReporterPingFreshnessRotation feature is enabled, the reporter
     also writes a new value right after it records this histogram, if the value
     has reached the max age (the feature's PingFreshnessRotationMaxAge
-    parameter: 53 hours by default, clamped to between 24 hours and 28 days), or
-    if the time it was written is unknown or in the future. Recorded before that
-    replacement, so samples can exceed the max age. Not recorded when there is
-    no value yet, or when the time the value was written is unknown or in the
-    future (see ActivityReporter.PingFreshnessState). Samples are truncated to
-    whole hours: ages under 1 hour fall in the underflow bucket, and ages of 28
-    days or more in the overflow bucket. Describes only the Chrome activity app
-    id, and is recorded only for update checks that include it. Emitted at most
-    once every 5 hours in a browser session.
+    parameter: 53 hours by default, clamped to between 24 hours and 28 days), if
+    the time it was written is unknown or in the future, or if another app id in
+    the update check is due for rotation. Recorded before that replacement, so
+    samples can exceed the max age. The value is also replaced when another app
+    id triggers joint rotation on an update check that omits the Chrome activity
+    app id (while it is throttled), even though this histogram is not recorded
+    on that update check. Not recorded when there is no value yet, or when the
+    time the value was written is unknown or in the future (see
+    ActivityReporter.PingFreshnessState). Samples are truncated to whole hours:
+    ages under 1 hour fall in the underflow bucket, and ages of 28 days or more
+    in the overflow bucket. Describes only the Chrome activity app id, and is
+    recorded only for update checks that include it. Emitted at most once every
+    5 hours in a browser session.
   </summary>
 </histogram>
 
@@ -81,11 +85,12 @@ chromium-metrics-reviews@google.com.
     Reporter starts an update check for an activity report. A value expires when
     it reaches the max age, which the PingFreshnessRotationMaxAge parameter of
     the ActivityReporterPingFreshnessRotation feature sets: 53 hours by default,
-    clamped to between 24 hours and 28 days. When the feature is enabled, the
-    reporter then replaces values that are expired, or whose write time is
-    unknown or in the future. Describes only the Chrome activity app id, and is
-    recorded only for update checks that include it. Emitted at most once every
-    5 hours in a browser session.
+    clamped to between 24 hours and 28 days. When the feature is enabled, if any
+    app id in the update check is expired, or has an unknown or future write
+    time, the reporter then replaces the values of all activity app ids that
+    have one. Describes only the Chrome activity app id, and is recorded only
+    for update checks that include it. Emitted at most once every 5 hours in a
+    browser session.
   </summary>
 </histogram>
 

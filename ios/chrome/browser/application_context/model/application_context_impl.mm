@@ -469,8 +469,9 @@ ApplicationContextImpl::GetActivityReporter() {
             // Never send cookies for activity reports.
             base::BindRepeating([](const GURL& url) { return false; })),
         base::BindRepeating(&::GetChannel),
-        base::BindRepeating(&ios::provider::GetBrandCode), base::DoNothing(),
-        true);
+        base::BindRepeating(&ios::provider::GetBrandCode),
+        /*custom_tab_in_foreground_provider=*/base::NullCallback(),
+        base::DoNothing(), /*per_user_install=*/true);
   }
   return activity_reporter_.get();
 }

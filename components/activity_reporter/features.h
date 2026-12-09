@@ -11,6 +11,7 @@
 
 namespace activity_reporter::features {
 
+BASE_DECLARE_FEATURE(kActivityReporterCustomTabAppId);
 BASE_DECLARE_FEATURE(kActivityReporterPingFreshnessRotation);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kPingFreshnessRotationMaxAge);
 

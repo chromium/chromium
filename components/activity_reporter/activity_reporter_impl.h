@@ -31,6 +31,7 @@ std::unique_ptr<ActivityReporter> CreateActivityReporterImpl(
     scoped_refptr<update_client::NetworkFetcherFactory> network_fetcher_factory,
     base::RepeatingCallback<version_info::Channel()> channel_provider,
     base::RepeatingCallback<std::string()> brand_provider,
+    base::RepeatingCallback<bool()> custom_tab_in_foreground_provider,
     base::RepeatingClosure updater_active_callback,
     bool per_user_install);
 

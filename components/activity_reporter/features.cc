@@ -25,6 +25,13 @@ constexpr base::TimeDelta kMaxPingFreshnessRotationMaxAge = base::Days(28);
 
 }  // namespace
 
+// Enables reporting active use on Android also under `kCustomTabActivityId`
+// while a custom tab is in the foreground, else under `kBrowserActivityId`.
+// TODO(crbug.com/539943682): Once the new app ids launch, remove the feature
+// and its mentions in README.md and fieldtrial_testing_config.json.
+BASE_FEATURE(kActivityReporterCustomTabAppId,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables replacing the ping freshness before each report's update check if it
 // is `GetPingFreshnessRotationMaxAge()` old or older, or if its write time is
 // unknown or in the future.

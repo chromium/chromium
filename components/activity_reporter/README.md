@@ -23,15 +23,44 @@ transmitted information and deduplication algorithm in more detail.
 ## Ping Freshness
 
 When the `ActivityReporterPingFreshnessRotation` feature is enabled (it is
-disabled by default), the activity reporter replaces the `ping_freshness` value
-of each app id in a report's update check if the value has reached its max age,
-or if the time it was written is unknown or in the future. This limits how long
-one value can link the reports of a client whose update checks don't complete.
-The feature's `PingFreshnessRotationMaxAge` parameter sets the max age: 53 hours
-by default (`update_client::kPingFreshnessMaxAge`), clamped to between 24 hours
-and 28 days. The `ActivityReporter.PingFreshness*` histograms describe only the
+disabled by default), the activity reporter checks the `ping_freshness` value of
+each app id in a report's update check. If any value has reached its max age, or
+if the time it was written is unknown or in the future, the reporter replaces
+the `ping_freshness` value of every activity app id that has one. Rotating them
+together keeps an old value from being sent alongside a new one and linking a
+client's reports across a rotation when update checks don't complete. The
+feature's `PingFreshnessRotationMaxAge` parameter sets the max age: 53 hours by
+default (`update_client::kPingFreshnessMaxAge`), clamped to between 24 hours and
+28 days. The `ActivityReporter.PingFreshness*` histograms describe only the
 value of `kChromeActivityId`, and are recorded only for update checks that
 include it.
+
+## Custom Tabs
+
+Every platform that builds the activity reporter reports active use under
+`kChromeActivityId`. On Android, when the `ActivityReporterCustomTabAppId`
+feature is enabled, the reporter also reports each use under a second app id:
+`kCustomTabActivityId` while a custom tab (a Custom Tab, including ones Chrome
+opens itself such as info pages and the media viewer, a Trusted Web Activity, or
+an Auth Tab) is in the foreground, else `kBrowserActivityId` (the tabbed
+browser, WebAPKs, webapps, DevTools, and every other activity type). The update
+server can then count custom tab users and browser users, and
+`kChromeActivityId` still counts all users. Each app id is throttled and
+deduplicated on its own: using both the browser and a custom tab on the same day
+counts as one active user of each of the three app ids. A single update check
+carries every app id that is due. The feature is disabled by default, so that a
+Finch experiment controls the rollout; with it on or off, `kChromeActivityId` is
+reported at the same times.
+
+Callers of `ReportActive()` don't say which app was used: on each call, the
+reporter runs the `custom_tab_in_foreground_provider` callback that its embedder
+passed to `CreateActivityReporter()`. Embedders without custom tabs pass a null
+callback (enforced by a `CHECK` outside Android). Android calls
+`ReportActive()` when it closes a UMA log or ends a foreground session, before
+switching to the next activity type, so each session reports its own activity.
+Use can still go uncounted if the process is killed before its session ends, or
+if a report on a new calendar day is throttled within 5 hours of the previous
+report for the same app id.
 
 ## Incognito Mode and Privacy
 
@@ -47,9 +76,11 @@ As a result:
 * Active user input inside an Incognito window triggers `ReportActive()` just
   as it would in a normal browsing window.
 * The reporter is unaware of whether the user is browsing in normal, Guest, or
-  Incognito mode. The transmitted payload only reports that the browser binary
-  itself was used. It contains no profile attributes, URLs, tabs, or indicators
-  of Incognito usage.
+  Incognito mode. The transmitted payload only reports that the browser was used
+  (and on Android, with `ActivityReporterCustomTabAppId` enabled, whether it was
+  the browser or a custom tab). It contains no profile attributes, URLs, tabs,
+  identity of the app that opened a custom tab, or indicators of Incognito
+  usage.
 * Network requests use the system network context
   (`SystemNetworkContextManager`) with cookies explicitly disabled.
 
@@ -73,12 +104,14 @@ As a result:
   last active date.
 
 ### Impact of Incognito and Normal Browsing on Reports
-* **Single Installation Metric**: Both normal and Incognito browsing report
-  under the same single application identifier (`kChromeActivityId`).
+* **Same App Ids**: Normal and Incognito browsing report under the same app
+  ids: `kChromeActivityId`, and on Android with `ActivityReporterCustomTabAppId`
+  enabled, also `kBrowserActivityId` in the browser or `kCustomTabActivityId` in
+  a custom tab.
 * **Deduplication**: In-memory throttling drops subsequent reports for the same
   app id triggered within a 5-hour window, and the update server aggregates
   reports by calendar date.
 * **Count Aggregation**: Browsing in normal mode, Incognito mode, or a
   combination of both on the same day counts as **exactly one active user (1
-  DAU)** for that installation. Using Incognito mode neither creates a separate
-  active user nor leaks that Incognito was used.
+  DAU)** of each app id that the browsing reports under. Using Incognito mode
+  neither creates a separate active user nor leaks that Incognito was used.
