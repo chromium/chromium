@@ -440,6 +440,13 @@ public class FuseboxSessionState implements UserData {
         return mIsActive && isFromOtherPage && isUnedited;
     }
 
+    /** Enters explicit AI Mode on the native controller when a session bridge is active. */
+    void enterExplicitAimMode() {
+        if (mComposeBoxQueryControllerBridge != null) {
+            mComposeBoxQueryControllerBridge.enterExplicitAimMode();
+        }
+    }
+
     /** Modifies this session input to have the values of the given input. */
     public void applyAutocompleteInput(AutocompleteInput input) {
         mAutocompleteInput.copyFrom(input);

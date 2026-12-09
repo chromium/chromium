@@ -541,7 +541,14 @@ public class FuseboxMediatorUnitTest {
         recreateMediator();
     }
 
-    private void clickToolButton(int protoId) {
+    private void clickToolButton(@ToolMode int protoId) {
+        for (PopupButtonData data :
+                mModel.get(FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST)) {
+            if (data.protoId == protoId) {
+                data.onClicked.run();
+                return;
+            }
+        }
         List<PopupButtonData> toolButtons =
                 mModel.get(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST);
         for (PopupButtonData data : toolButtons) {
@@ -4679,5 +4686,39 @@ public class FuseboxMediatorUnitTest {
         mMediator.onPlusButtonClicked();
 
         histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void onAiModeToolClicked_entersExplicitAimModeBeforeRequestType() {
+        doRunnable(() -> assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType()))
+                .when(mComposeboxQueryControllerBridge)
+                .enterExplicitAimMode();
+        mMediator.onPlusButtonClicked();
+
+        clickToolButton(ToolMode.TOOL_MODE_UNSPECIFIED);
+
+        verify(mComposeboxQueryControllerBridge).enterExplicitAimMode();
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
+    }
+
+    @Test
+    public void onImageGenToolClicked_doesNotEnterExplicitAimMode() {
+        mMediator.onPlusButtonClicked();
+
+        clickToolButton(ToolMode.TOOL_MODE_IMAGE_GEN);
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void onRequestTypeButtonClicked_desktopToolRemoval_doesNotEnterExplicitAimMode() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ true);
+        recreateMediator();
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
     }
 }
