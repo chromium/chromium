@@ -39,7 +39,7 @@ StringType CFStringToStringWithEncodingT(CFStringRef cfstring,
                                        /*isExternalRepresentation=*/false,
                                        /*buffer=*/nullptr,
                                        /*maxBufLen=*/0, &out_size);
-  if (converted == 0 || out_size <= 0) {
+  if (converted == 0 || converted < length || out_size <= 0) {
     return StringType();
   }
 
@@ -59,7 +59,7 @@ StringType CFStringToStringWithEncodingT(CFStringRef cfstring,
                        /*isExternalRepresentation=*/false,
                        reinterpret_cast<UInt8*>(&out_buffer[0]), out_size,
                        /*usedBufLen=*/nullptr);
-  if (converted == 0) {
+  if (converted == 0 || converted < length) {
     return StringType();
   }
 

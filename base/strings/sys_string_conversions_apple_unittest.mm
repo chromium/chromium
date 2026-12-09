@@ -53,4 +53,16 @@ TEST(SysStrings, RoundTripsFromUTF16) {
   }
 }
 
+// Check that UTF-16 strings with broken surrogate pair round-trip to
+// NSString, but converting an NSString with broken surrogate pair to
+// UTF-8 results in an empty string instead of truncating it.
+TEST(SysStrings, BrokenSurrogatePair) {
+  constexpr std::u16string_view string_with_broken_surrogate_pair =
+      u"chromium.org\xD800.evil";
+
+  NSString* nsstring = SysUTF16ToNSString(string_with_broken_surrogate_pair);
+  EXPECT_EQ(string_with_broken_surrogate_pair, SysNSStringToUTF16(nsstring));
+  EXPECT_EQ(std::string(), SysNSStringToUTF8(nsstring));
+}
+
 }  // namespace base
