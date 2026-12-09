@@ -931,8 +931,8 @@ TEST_F(DeclarativePerformanceObserverTest, RecordsPrerenderActivation) {
   const base::Value& nav_val = (*report_entries)[0];
   const base::DictValue* nav_entry = nav_val.GetIfDict();
   ASSERT_TRUE(nav_entry);
-  EXPECT_EQ(*(nav_entry->FindString("entryType")), "navigation");
-  EXPECT_EQ(*(nav_entry->FindString("deliveryType")), "navigational-prefetch");
+  EXPECT_EQ(nav_entry->FindStr("entryType"), "navigation");
+  EXPECT_EQ(nav_entry->FindStr("deliveryType"), "");
   EXPECT_EQ(*(nav_entry->FindDouble("activationStart")), 123.0);
 }
 

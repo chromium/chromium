@@ -98,8 +98,6 @@ blink::mojom::PerformanceNavigationTimingDataPtr BuildNavigationEntry(
 
   if (navigation_handle.WasResponseCached()) {
     resource.delivery_type = "cache";
-  } else if (navigation_handle.IsPrerenderedPageActivation()) {
-    resource.delivery_type = "navigational-prefetch";
   }
   return data;
 }
@@ -470,7 +468,6 @@ void DeclarativePerformanceObserver::OnPrerenderActivation(
     navigation_entry_->activation_start =
         (navigation_handle->NavigationStart() - navigation_start_)
             .InMillisecondsF();
-    navigation_entry_->resource->delivery_type = "navigational-prefetch";
   }
 
   // During prerender activation, the tab itself does not change visibility, so
