@@ -550,13 +550,12 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
   }
 
   bool IsEligible(base::WeakPtr<content::WebContents> contents) {
-    base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+    base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
         future;
     target_->CheckEligibility(std::move(contents),
                               contextual_cueing::CueIntrusiveness::kLoud,
                               future.GetCallback());
-    const auto& [eligible, unused_generator] = future.Get();
-    return eligible;
+    return future.Get().eligible;
   }
 
   PageContentAnnotationsResult CreateEligibleResult() {
@@ -634,9 +633,9 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_CacheMiss_AnnotationArrives) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible, &callback_ran));
@@ -665,9 +664,9 @@ TEST_F(GlicCueTargetAsyncTest,
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible, &callback_ran));
@@ -703,9 +702,9 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_CacheMiss_Timeout) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible, &callback_ran));
@@ -729,9 +728,9 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_NewCheckCancelsPending) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible1, &callback1_ran));
@@ -751,9 +750,9 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_NewCheckCancelsPending) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible2, &callback2_ran));
@@ -776,9 +775,9 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_TabStateDestroyedDuringWait) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible, &callback_ran));
@@ -802,9 +801,9 @@ TEST_F(GlicCueTargetAsyncTest, DestructorFiresPendingCallback) {
   target_->CheckEligibility(
       web_contents()->GetWeakPtr(), contextual_cueing::CueIntrusiveness::kLoud,
       base::BindOnce(
-          [](bool* out_eligible, bool* out_ran, bool eligible,
-             contextual_cueing::CueTarget::ContentGenerator) {
-            *out_eligible = eligible;
+          [](bool* out_eligible, bool* out_ran,
+             contextual_cueing::CueTarget::EligibilityCheckResult result) {
+            *out_eligible = result.eligible;
             *out_ran = true;
           },
           &eligible, &callback_ran));
@@ -874,7 +873,7 @@ TEST_F(GlicCueTargetAsyncTest,
   content::WebContentsTester::For(web_contents())->NavigateAndCommit(url);
 
   // Start an in-flight eligibility check (cache miss).
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       future;
   target_->CheckEligibility(web_contents()->GetWeakPtr(),
                             contextual_cueing::CueIntrusiveness::kLoud,
@@ -884,8 +883,7 @@ TEST_F(GlicCueTargetAsyncTest,
   // Disabling History Sync should immediately cancel the pending check without
   // waiting for the annotation timeout timer.
   SetHistorySyncEnabled(false);
-  const auto& [eligible, unused_generator] = future.Get();
-  EXPECT_FALSE(eligible);
+  EXPECT_FALSE(future.Get().eligible);
 
   // While History Sync is off, CheckEligibility() should fail fast.
   EXPECT_FALSE(IsEligible(web_contents()->GetWeakPtr()));
@@ -902,7 +900,7 @@ TEST_F(GlicCueTargetAsyncTest,
 
   // Because disabling History Sync cleared cached_result_, a subsequent check
   // must wait for a new annotation rather than resolving from the stale cache.
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       trailing_future;
   target_->CheckEligibility(web_contents()->GetWeakPtr(),
                             contextual_cueing::CueIntrusiveness::kLoud,
@@ -911,9 +909,7 @@ TEST_F(GlicCueTargetAsyncTest,
   EXPECT_FALSE(trailing_future.IsReady());
 
   SetHistorySyncEnabled(false);
-  const auto& [trailing_eligible, unused_trailing_generator] =
-      trailing_future.Get();
-  EXPECT_FALSE(trailing_eligible);
+  EXPECT_FALSE(trailing_future.Get().eligible);
 }
 
 TEST_F(GlicCueTargetTest, RequiresModelExecutionAndSupportsIntrusiveness) {

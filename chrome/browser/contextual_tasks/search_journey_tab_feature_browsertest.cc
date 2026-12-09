@@ -765,19 +765,19 @@ IN_PROC_BROWSER_TEST_F(SearchJourneyCueBrowserTest, GeneratesCueText) {
   contextual_cueing::CueTarget* cue_target = GetCueTarget(source_tab);
   ASSERT_TRUE(cue_target);
 
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       eligibility;
   cue_target->CheckEligibility(source_tab->GetContents()->GetWeakPtr(),
                                contextual_cueing::CueIntrusiveness::kLoud,
                                eligibility.GetCallback());
-  auto [eligible, generator] = eligibility.Take();
-  ASSERT_TRUE(eligible);
-  ASSERT_TRUE(generator);
+  auto result = eligibility.Take();
+  ASSERT_TRUE(result.eligible);
+  ASSERT_TRUE(result.generator);
 
   base::test::TestFuture<
       std::optional<optimization_guide::proto::ContextualCue>>
       cue;
-  std::move(generator).Run(cue.GetCallback());
+  std::move(result.generator).Run(cue.GetCallback());
   ASSERT_TRUE(cue.Get().has_value());
   EXPECT_EQ(
       cue.Get()->anchored_message_cue().action_text(),
@@ -1184,7 +1184,8 @@ class FakeNonAbaCueTarget : public contextual_cueing::CueTarget {
       msg->set_action_text("Open");
       std::move(generate_callback).Run(std::move(cue));
     });
-    std::move(callback).Run(/*eligible=*/true, std::move(generator));
+    std::move(callback).Run(EligibilityCheckResult{
+        .eligible = true, .generator = std::move(generator)});
   }
   void OnAnchoredMessageClicked(contextual_cueing::CueActionData) override {}
   void OnEditPrompt(contextual_cueing::CueActionData) override {}

@@ -11,7 +11,7 @@
 #include <string>
 #include <variant>
 
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "components/optimization_guide/proto/features/contextual_cueing.pb.h"
@@ -132,26 +132,32 @@ class CueTarget {
   // and returns the result via GenerateCallback.
   using ContentGenerator = base::OnceCallback<void(GenerateCallback)>;
 
+  // Result of a target's page-level eligibility check.
+  struct EligibilityCheckResult {
+    // True if this target has relevant content for the page at the requested
+    // prominence level.
+    bool eligible = false;
+
+    // Optional generator closure. If non-null, the controller will invoke it to
+    // produce content if the framework decides to show the cue for this target.
+    // If null (and `eligible` is true), the controller will centrally generate
+    // content.
+    ContentGenerator generator;
+  };
+  using EligibilityCallback = base::OnceCallback<void(EligibilityCheckResult)>;
+
   // Evaluates whether this target can show a cue on the current page.
   //
   // Called at page navigation/load for all non-backed-off targets in
   // parallel via base::BarrierCallback, or for a single target through
   // `ContextualCueingController::EvaluateCueForTarget()`. The controller
   // passes in the highest UI prominence tier currently allowed by global
-  // quotas:
-  //
-  //   - eligible: true if this target has relevant content for the page at
-  //               the requested prominence level.
-  //   - generator: optional generator closure. If non-null, the controller
-  //                will invoke it to produce content if the framework decides
-  //                to show the cue for this target. If null (and eligible is
-  //                true), the controller will centrally generate content.
+  // quotas, and the target reports its result via `callback` (see
+  // `EligibilityCheckResult` fields for semantics).
   //
   // May be asynchronous (e.g., waiting for page content annotations).
   // Implementations must safely handle `web_contents` being destroyed during
   // async execution.
-  using EligibilityCallback =
-      base::OnceCallback<void(bool eligible, ContentGenerator generator)>;
   virtual void CheckEligibility(
       base::WeakPtr<content::WebContents> web_contents,
       CueIntrusiveness intrusiveness,

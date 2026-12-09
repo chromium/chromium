@@ -61,9 +61,10 @@ void TestCueTarget::CheckEligibility(
              GenerateCallback cb) { std::move(cb).Run(std::move(result)); },
           generate_result);
     }
-    std::move(callback).Run(true, std::move(generator));
+    std::move(callback).Run(EligibilityCheckResult{
+        .eligible = true, .generator = std::move(generator)});
   } else {
-    std::move(callback).Run(false, ContentGenerator());
+    std::move(callback).Run(EligibilityCheckResult{.eligible = false});
   }
 }
 

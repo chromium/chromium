@@ -424,11 +424,10 @@ void ContextualCueingController::EvaluateCuesImpl(
         web_contents->GetWeakPtr(), intrusiveness,
         base::BindOnce(
             [](CueTargetType t, base::OnceCallback<void(EligibilityResult)> cb,
-               bool eligible, CueTarget::ContentGenerator generator) {
+               CueTarget::EligibilityCheckResult result) {
               std::move(cb).Run(EligibilityResult{
                   .type = t,
-                  .eligible = eligible,
-                  .generator = std::move(generator),
+                  .result = std::move(result),
               });
             },
             type, barrier));
@@ -475,7 +474,7 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
   bool any_eligible = false;
 
   for (auto& r : results) {
-    if (!r.eligible) {
+    if (!r.result.eligible) {
       CUEING_LOG(base::StringPrintf("target %s not eligible", GetName(r.type)));
       continue;
     }
@@ -506,7 +505,7 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
           GetName(r.type)));
       best_score = std::numeric_limits<double>::infinity();
       best_type = r.type;
-      winning_generator = std::move(r.generator);
+      winning_generator = std::move(r.result.generator);
       break;
     }
 
@@ -516,7 +515,7 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
     if (score > best_score) {
       best_score = score;
       best_type = r.type;
-      winning_generator = std::move(r.generator);
+      winning_generator = std::move(r.result.generator);
     }
   }
 

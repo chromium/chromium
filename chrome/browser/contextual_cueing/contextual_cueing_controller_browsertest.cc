@@ -3153,7 +3153,9 @@ class AsyncTestCueTarget : public TestCueTarget {
 
   void ReplyEligibility(bool eligible, ContentGenerator generator) {
     if (saved_callback_) {
-      std::move(saved_callback_).Run(eligible, std::move(generator));
+      std::move(saved_callback_)
+          .Run(EligibilityCheckResult{.eligible = eligible,
+                                      .generator = std::move(generator)});
     }
   }
 
@@ -4371,12 +4373,12 @@ class PendingCheckCueTarget : public TestCueTarget {
       // Simulate GlicCueTabState::CancelPendingCheck() cancelling the earlier
       // check with eligible=false when a new evaluation begins.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(std::move(pending_callback_), false,
-                                    ContentGenerator()));
+          FROM_HERE, base::BindOnce(std::move(pending_callback_),
+                                    EligibilityCheckResult{.eligible = false}));
       pending_callback_ = std::move(callback);
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(std::move(pending_callback_), true,
-                                    ContentGenerator()));
+          FROM_HERE, base::BindOnce(std::move(pending_callback_),
+                                    EligibilityCheckResult{.eligible = true}));
       return;
     }
     pending_callback_ = std::move(callback);

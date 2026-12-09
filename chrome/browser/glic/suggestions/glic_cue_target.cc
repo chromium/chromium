@@ -121,8 +121,8 @@ void GlicCueTarget::CheckEligibility(
   if (!web_contents) {
     CUEING_LOG("GlicCueTarget::CheckEligibility failed: WebContents gone.");
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback), false, ContentGenerator()));
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  EligibilityCheckResult{.eligible = false}));
     return;
   }
 
@@ -130,8 +130,8 @@ void GlicCueTarget::CheckEligibility(
   if (!cue_tab_state) {
     CUEING_LOG("GlicCueTarget::CheckEligibility failed: No GlicCueTabState");
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback), false, ContentGenerator()));
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  EligibilityCheckResult{.eligible = false}));
     return;
   }
   cue_tab_state->CheckEligibility(intrusiveness, std::move(callback), this);

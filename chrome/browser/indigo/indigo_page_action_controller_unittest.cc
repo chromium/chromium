@@ -563,19 +563,19 @@ class IndigoPageActionControllerTestBase : public testing::Test {
       return;
     }
     CHECK(cue_target_);
-    base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+    base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
         eligibility_future;
     cue_target_->CheckEligibility(tab_interface_->GetContents()->GetWeakPtr(),
                                   contextual_cueing::CueIntrusiveness::kLoud,
                                   eligibility_future.GetCallback());
-    auto [eligible, content_generator] = eligibility_future.Take();
-    ASSERT_TRUE(eligible);
-    ASSERT_TRUE(content_generator);
+    auto result = eligibility_future.Take();
+    ASSERT_TRUE(result.eligible);
+    ASSERT_TRUE(result.generator);
 
     base::test::TestFuture<
         std::optional<optimization_guide::proto::ContextualCue>>
         cue_future;
-    std::move(content_generator).Run(cue_future.GetCallback());
+    std::move(result.generator).Run(cue_future.GetCallback());
     ASSERT_TRUE(cue_future.Get().has_value());
 
     cue_target_->OnAnchoredMessageShown(

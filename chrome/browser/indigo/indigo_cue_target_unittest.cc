@@ -158,24 +158,24 @@ TEST_F(IndigoCueTargetTest, OnAnchoredMessageShownReactiveRecordsMetrics) {
 }
 
 TEST_F(IndigoCueTargetTest, CheckEligibility_NullWebContents) {
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       future;
   cue_target_->CheckEligibility(nullptr,
                                 contextual_cueing::CueIntrusiveness::kLoud,
                                 future.GetCallback());
-  EXPECT_FALSE(future.Get<0>());
+  EXPECT_FALSE(future.Get().eligible);
 }
 
 TEST_F(IndigoCueTargetTest, CheckEligibility_LocallyIneligible) {
   service_->SetLocalEligibilityForTesting(LocalEligibility::kNotSignedIn);
   EXPECT_FALSE(cue_target_->IsEligible());
 
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       future;
   cue_target_->CheckEligibility(tab_interface_->GetContents()->GetWeakPtr(),
                                 contextual_cueing::CueIntrusiveness::kLoud,
                                 future.GetCallback());
-  EXPECT_FALSE(future.Get<0>());
+  EXPECT_FALSE(future.Get().eligible);
 }
 
 TEST_F(IndigoCueTargetTest, CheckEligibility_EligibleGeneratesContent) {
@@ -186,15 +186,16 @@ TEST_F(IndigoCueTargetTest, CheckEligibility_EligibleGeneratesContent) {
   EXPECT_CALL(*mock_skills_service_, RefreshDiscoverySkills()).Times(1);
   base::HistogramTester histogram_tester;
 
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       future;
   cue_target_->CheckEligibility(tab_interface_->GetContents()->GetWeakPtr(),
                                 contextual_cueing::CueIntrusiveness::kLoud,
                                 future.GetCallback());
-  EXPECT_TRUE(future.Get<0>());
+  auto result = future.Take();
+  EXPECT_TRUE(result.eligible);
 
   contextual_cueing::CueTarget::ContentGenerator generator =
-      std::get<1>(future.Take());
+      std::move(result.generator);
   ASSERT_TRUE(generator);
 
   base::test::TestFuture<
@@ -223,12 +224,12 @@ TEST_F(IndigoCueTargetTest, CheckEligibility_Ineligible) {
       .SetOptimizationGuideDecisionForTesting(
           optimization_guide::OptimizationGuideDecision::kFalse);
 
-  base::test::TestFuture<bool, contextual_cueing::CueTarget::ContentGenerator>
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
       future;
   cue_target_->CheckEligibility(tab_interface_->GetContents()->GetWeakPtr(),
                                 contextual_cueing::CueIntrusiveness::kLoud,
                                 future.GetCallback());
-  EXPECT_FALSE(future.Get<0>());
+  EXPECT_FALSE(future.Get().eligible);
 }
 
 }  // namespace

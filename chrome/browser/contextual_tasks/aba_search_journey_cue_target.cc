@@ -95,8 +95,10 @@ void AbaSearchJourneyCueTarget::CheckEligibility(
                                weak_ptr_factory_.GetWeakPtr());
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(std::move(callback), eligible, std::move(generator)));
+      FROM_HERE, base::BindOnce(std::move(callback),
+                                EligibilityCheckResult{
+                                    .eligible = eligible,
+                                    .generator = std::move(generator)}));
 }
 
 void AbaSearchJourneyCueTarget::OnChipShown() {

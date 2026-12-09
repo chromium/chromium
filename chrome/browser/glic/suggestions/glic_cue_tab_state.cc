@@ -160,8 +160,9 @@ void GlicCueTabState::CheckEligibility(
         "not observing category classifier.");
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(std::move(callback), false,
-                       contextual_cueing::CueTarget::ContentGenerator()));
+        base::BindOnce(std::move(callback),
+                       contextual_cueing::CueTarget::EligibilityCheckResult{
+                           .eligible = false}));
     return;
   }
 
@@ -172,8 +173,9 @@ void GlicCueTabState::CheckEligibility(
         eligible));
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(std::move(callback), eligible,
-                       contextual_cueing::CueTarget::ContentGenerator()));
+        base::BindOnce(std::move(callback),
+                       contextual_cueing::CueTarget::EligibilityCheckResult{
+                           .eligible = eligible}));
     return;
   }
 
@@ -197,8 +199,9 @@ void GlicCueTabState::CancelPendingCheck() {
     annotation_timeout_timer_.Stop();
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(std::move(pending_check_->callback), false,
-                       contextual_cueing::CueTarget::ContentGenerator()));
+        base::BindOnce(std::move(pending_check_->callback),
+                       contextual_cueing::CueTarget::EligibilityCheckResult{
+                           .eligible = false}));
     pending_check_.reset();
   }
 }
@@ -226,8 +229,9 @@ void GlicCueTabState::ResolvePendingCheck() {
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(std::move(callback), eligible,
-                     contextual_cueing::CueTarget::ContentGenerator()));
+      base::BindOnce(std::move(callback),
+                     contextual_cueing::CueTarget::EligibilityCheckResult{
+                         .eligible = eligible}));
 }
 
 void GlicCueTabState::OnAnnotationTimeout() {

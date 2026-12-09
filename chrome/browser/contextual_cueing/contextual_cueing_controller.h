@@ -161,8 +161,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
   // barrier and forwarded to OnAllEligibilityChecksComplete.
   struct EligibilityResult {
     CueTargetType type;
-    bool eligible;
-    CueTarget::ContentGenerator generator;
+    CueTarget::EligibilityCheckResult result;
   };
 
   // Called when every candidate target has responded to CheckEligibility.

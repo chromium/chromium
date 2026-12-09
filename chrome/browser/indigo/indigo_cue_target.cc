@@ -77,16 +77,16 @@ void IndigoCueTarget::CheckEligibility(
     EligibilityCallback callback) {
   if (!web_contents || !IsEligible()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback), false, ContentGenerator()));
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  EligibilityCheckResult{.eligible = false}));
     return;
   }
 
   auto* controller = IndigoPageActionController::From(&tab_.get());
   if (!controller) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback), false, ContentGenerator()));
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  EligibilityCheckResult{.eligible = false}));
     return;
   }
 
@@ -97,9 +97,10 @@ void IndigoCueTarget::CheckEligibility(
 
 void IndigoCueTarget::OnEligibilityChecked(EligibilityCallback callback,
                                            bool eligible) {
-  std::move(callback).Run(eligible,
-                          base::BindOnce(&IndigoCueTarget::GenerateContent,
-                                         weak_ptr_factory_.GetWeakPtr()));
+  std::move(callback).Run(EligibilityCheckResult{
+      .eligible = eligible,
+      .generator = base::BindOnce(&IndigoCueTarget::GenerateContent,
+                                  weak_ptr_factory_.GetWeakPtr())});
 }
 
 void IndigoCueTarget::GenerateContent(
