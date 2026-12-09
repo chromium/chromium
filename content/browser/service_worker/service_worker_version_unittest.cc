@@ -43,6 +43,8 @@
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/common/features.h"
+#include "content/public/browser/service_worker_external_request_result.h"
+#include "content/public/browser/service_worker_external_request_timeout_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_task_environment.h"
@@ -181,6 +183,31 @@ class ServiceWorkerVersionTest
     int updated_count = 0;
   };
 
+  class NoWorkObserver : public ServiceWorkerVersion::Observer {
+   public:
+    explicit NoWorkObserver(ServiceWorkerVersion* version)
+        : weak_version_(version->GetWeakPtr()) {
+      version->AddObserver(this);
+    }
+    ~NoWorkObserver() override {
+      if (is_observing_ && weak_version_) {
+        weak_version_->RemoveObserver(this);
+      }
+    }
+    void OnNoWork(ServiceWorkerVersion* version) override {
+      EXPECT_TRUE(weak_version_);
+      ++no_work_count_;
+      is_observing_ = false;
+      version->RemoveObserver(this);
+    }
+    int no_work_count() const { return no_work_count_; }
+
+   private:
+    base::WeakPtr<ServiceWorkerVersion> weak_version_;
+    bool is_observing_ = true;
+    int no_work_count_ = 0;
+  };
+
   ServiceWorkerVersionTest()
       : task_environment_(BrowserTaskEnvironment::IO_MAINLOOP,
                           base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
@@ -308,6 +335,9 @@ class ServiceWorkerVersionTest
   // and friend access doesn't inherit in C++.
   bool is_update_scheduled() const { return version_->is_update_scheduled_; }
   bool IsRegistrationStale() { return version_->IsRegistrationStale(); }
+  bool HasStartCallbacks(ServiceWorkerVersion* version) const {
+    return !version->start_callbacks_.empty();
+  }
 
   void SetupTestTickClock() { version_->SetTickClockForTesting(&tick_clock_); }
 
@@ -3956,6 +3986,160 @@ TEST_P(ServiceWorkerVersionTest,
   // `registration_->active_version_` before `observers_` are notified.
   EXPECT_TRUE(raw_version->FinishRequest(request_id, /*was_handled=*/true));
   EXPECT_EQ(1, observer.no_work_count);
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that FinishRequestWithFetchCount() keeps the version alive until it
+// returns when removing the in-flight request destroys an error callback
+// holding the sole remaining reference to the version.
+TEST_P(ServiceWorkerVersionTest,
+       FinishRequest_VersionDestroyedByErrorCallback) {
+  auto* client = helper_->AddNewPendingInstanceClient<
+      DelayedFakeEmbeddedWorkerInstanceClient>(helper_.get());
+  client->UnblockStartWorker();
+
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  ResetWorkerHost(version_.get());
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::FETCH_MAIN_FRAME,
+      base::BindOnce([](scoped_refptr<ServiceWorkerVersion>,
+                        blink::ServiceWorkerStatusCode) {},
+                     version_));
+
+  // Transition `version_` to `kStopping` with `worker_is_idle_on_renderer_`
+  // set while `request_id` is still in-flight so FinishRequest() reaches
+  // OnNoWorkInBrowser() and notifies observers after removing `request_id`.
+  version_->SetDevToolsAttached(true);
+  version_->TriggerIdleTerminationAsap();
+  ASSERT_TRUE(RequestTermination(version_.get()));
+  ASSERT_EQ(blink::EmbeddedWorkerStatus::kStopping, version_->running_status());
+
+  ServiceWorkerVersion* raw_version = version_.get();
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  NoWorkObserver observer(raw_version);
+
+  StopTimeoutTimer(version_.get());
+  // Drop all external references so the in-flight request's error callback
+  // holds the sole reference to `raw_version`.
+  registration_.reset();
+  version_.reset();
+  ASSERT_TRUE(weak_version);
+  ASSERT_TRUE(raw_version->HasOneRef());
+
+  EXPECT_TRUE(raw_version->FinishRequest(request_id, /*was_handled=*/true));
+  EXPECT_EQ(1, observer.no_work_count());
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that a non-timing-out external request does not retain a
+// self-reference cycle that keeps a doomed, otherwise unreferenced version
+// alive.
+TEST_P(ServiceWorkerVersionTest,
+       StartExternalRequest_DoesNotHoldSelfReference) {
+  using Result = ServiceWorkerExternalRequestResult;
+  using TimeoutType = ServiceWorkerExternalRequestTimeoutType;
+
+  auto* client = helper_->AddNewPendingInstanceClient<
+      DelayedFakeEmbeddedWorkerInstanceClient>(helper_.get());
+  client->UnblockStartWorker();
+
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+
+  const base::Uuid active_uuid = base::Uuid::GenerateRandomV4();
+  ASSERT_EQ(Result::kOk, version_->StartExternalRequest(
+                             active_uuid, TimeoutType::kDoesNotTimeout));
+  ASSERT_EQ(1u, version_->GetExternalRequestCountForTest());
+
+  version_->Doom();
+  ASSERT_EQ(blink::EmbeddedWorkerStatus::kStopping, version_->running_status());
+  ASSERT_EQ(1u, version_->GetExternalRequestCountForTest());
+
+  StopTimeoutTimer(version_.get());
+  ResetWorkerHost(version_.get());
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+
+  registration_.reset();
+  EXPECT_TRUE(version_->HasOneRef());
+  version_.reset();
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that a default-timeout external request is still cleaned up via
+// WeakPtr on timeout while the version is alive.
+TEST_P(ServiceWorkerVersionTest, StartExternalRequest_CleanedUpOnTimeout) {
+  using Result = ServiceWorkerExternalRequestResult;
+  using TimeoutType = ServiceWorkerExternalRequestTimeoutType;
+
+  SetupTestTickClock();
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+
+  const base::Uuid timeout_uuid = base::Uuid::GenerateRandomV4();
+  ASSERT_EQ(Result::kOk, version_->StartExternalRequest(timeout_uuid,
+                                                        TimeoutType::kDefault));
+  EXPECT_EQ(1u, version_->GetExternalRequestCountForTest());
+
+  tick_clock_.Advance(kTestTimeoutBeyondRequestTimeout);
+  version_->RunUserTasksForTesting();
+  EXPECT_EQ(0u, version_->GetExternalRequestCountForTest());
+}
+
+// Verifies that FinishRequestWithFetchCount() does not resurrect the refcount,
+// schedule updates, or notify OnNoWorkInBrowser() if re-entered from a
+// callback run during ~ServiceWorkerVersion().
+TEST_P(ServiceWorkerVersionTest, FinishRequest_ReenteredDuringDestructor) {
+  auto* client = helper_->AddNewPendingInstanceClient<
+      DelayedFakeEmbeddedWorkerInstanceClient>(helper_.get());
+  client->UnblockStartWorker();
+
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->set_last_update_check(GetYesterday());
+  ASSERT_TRUE(IsRegistrationStale());
+
+  int request_id = version_->StartRequestForFunctionalEvent(
+      ServiceWorkerMetrics::EventType::FETCH_MAIN_FRAME, base::DoNothing());
+
+  // Transition `version_` to `kStopping` with `worker_is_idle_on_renderer_`
+  // set while `request_id` is still in-flight so all three `!in_dtor_` guards
+  // (`protect`, `ScheduleUpdate`, and `OnNoWorkInBrowser`) are exercised when
+  // `FinishRequest()` runs inside `~ServiceWorkerVersion()`.
+  version_->SetDevToolsAttached(true);
+  version_->TriggerIdleTerminationAsap();
+  ASSERT_TRUE(RequestTermination(version_.get()));
+  ASSERT_EQ(blink::EmbeddedWorkerStatus::kStopping, version_->running_status());
+  StopTimeoutTimer(version_.get());
+
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  NoWorkObserver observer(version_.get());
+  bool callback_called = false;
+  // In `kStopping`, StartWorker() queues into `start_callbacks_` without
+  // resetting `worker_is_idle_on_renderer_`.
+  version_->StartWorker(
+      ServiceWorkerMetrics::EventType::FETCH_MAIN_FRAME,
+      base::BindLambdaForTesting([&](blink::ServiceWorkerStatusCode status) {
+        callback_called = true;
+        EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorAbort, status);
+        ASSERT_TRUE(weak_version);
+        EXPECT_TRUE(
+            weak_version->FinishRequest(request_id, /*was_handled=*/false));
+      }));
+  ASSERT_TRUE(HasStartCallbacks(version_.get()));
+
+  ResetWorkerHost(version_.get());
+  ASSERT_TRUE(version_->HasOneRef());
+
+  // Dropping the last reference runs `start_callbacks_` synchronously inside
+  // `~ServiceWorkerVersion()` while `in_dtor_` is true and `weak_version` is
+  // still valid.
+  version_.reset();
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(0, observer.no_work_count());
   EXPECT_FALSE(weak_version);
 }
 
