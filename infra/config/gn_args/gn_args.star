@@ -151,16 +151,6 @@ gn_args.config(
 )
 
 gn_args.config(
-    name = "arm-generic",
-    args_file = "//build/args/chromeos/arm-generic.gni",
-)
-
-gn_args.config(
-    name = "arm-generic-crostoolchain",
-    args_file = "//build/args/chromeos/arm-generic-crostoolchain.gni",
-)
-
-gn_args.config(
     name = "arm64",
     args = {
         "target_cpu": "arm64",

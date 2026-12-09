@@ -103,35 +103,6 @@ try_.builder(
 )
 
 try_.builder(
-    name = "chromeos-arm-generic-dbg",
-    mirrors = [
-        "ci/chromeos-arm-generic-dbg",
-    ],
-    gn_args = "ci/chromeos-arm-generic-dbg",
-    ssd = True,
-    contact_team_email = "chromeos-chrome-build@google.com",
-)
-
-try_.builder(
-    name = "chromeos-arm-generic-rel",
-    branch_selector = branches.selector.CROS_LTS_BRANCHES,
-    mirrors = ["ci/chromeos-arm-generic-rel"],
-    gn_args = gn_args.config(
-        configs = [
-            "ci/chromeos-arm-generic-rel",
-            "dcheck_always_on",
-        ],
-    ),
-    ssd = True,
-    contact_team_email = "chromeos-chrome-build@google.com",
-    experiments = {
-        # crbug/940930
-        "chromium.enable_cleandead": 100,
-    },
-    main_list_view = "try",
-)
-
-try_.builder(
     name = "chromeos-arm64-generic-rel",
     branch_selector = branches.selector.CROS_LTS_BRANCHES,
     mirrors = ["ci/chromeos-arm64-generic-rel"],

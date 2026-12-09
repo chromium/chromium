@@ -67,8 +67,6 @@ chromium/try/chromeos-amd64-generic-asan-rel
 chromium/try/chromeos-amd64-generic-cfi-thin-lto-rel
 chromium/try/chromeos-amd64-generic-dbg
 chromium/try/chromeos-amd64-generic-rel
-chromium/try/chromeos-arm-generic-dbg
-chromium/try/chromeos-arm-generic-rel
 chromium/try/chromeos-arm64-generic-rel
 chromium/try/chromeos-libfuzzer-asan-rel
 chromium/try/chromeos-x64-libfuzzer-asan-rel-tests
