@@ -1716,6 +1716,20 @@ TEST_F(AILanguageModelTest, CrashRecoveryWithInitialPrompts) {
               ElementsAre("ShiE", "UfooE", "UbarEM"));
 }
 
+TEST_F(AILanguageModelTest, CrashRecoveryWithInitialPromptsAfterFork) {
+  auto options = blink::mojom::AILanguageModelCreateOptions::New();
+  options->initial_prompts.push_back(MakePrompt(Role::kSystem, "hi"));
+  auto session = CreateSession(std::move(options));
+  Append(*session, MakeInput("foo"));
+
+  auto forked = Fork(*session);
+  fake_broker_->launcher().CrashService();
+  task_environment()->RunUntilIdle();
+
+  EXPECT_THAT(Prompt(*forked, MakeInput("bar")),
+              ElementsAre("ShiE", "UfooE", "UbarEM"));
+}
+
 TEST_F(AILanguageModelTest, CrashRecoveryMeasureInputUsage) {
   auto session = CreateSession();
   Append(*session, MakeInput("foo"));

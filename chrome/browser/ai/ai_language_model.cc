@@ -1274,6 +1274,7 @@ void AILanguageModel::ForkInternal(
       *context_bound_object_set_, session_params_.Clone(), model_client_,
       std::move(session), logger_);
   clone->context_ = std::make_unique<Context>(*context_);
+  clone->initial_input_ = initial_input_.Clone();
 
   clone->tools_ = mojo::Clone(tools_);
   clone->thinking_effort_ = thinking_effort_;
