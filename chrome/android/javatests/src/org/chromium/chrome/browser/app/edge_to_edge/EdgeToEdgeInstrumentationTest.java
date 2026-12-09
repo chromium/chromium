@@ -617,10 +617,7 @@ public class EdgeToEdgeInstrumentationTest {
      */
     @Test
     @MediumTest
-    @EnableFeatures({
-        ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true",
-        ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE
-    })
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
     public void testTopEdgeToEdge_controlContainerTopMarginRestoredOnDirectTabSwitch() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -695,10 +692,7 @@ public class EdgeToEdgeInstrumentationTest {
      */
     @Test
     @MediumTest
-    @EnableFeatures({
-        ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true",
-        ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE
-    })
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
     public void testTopEdgeToEdge_customNtpWithStatusIndicator() {
         TabbedRootUiCoordinator.setDisableTopControlsAnimationsForTesting(true);
         ThreadUtils.runOnUiThreadBlocking(
