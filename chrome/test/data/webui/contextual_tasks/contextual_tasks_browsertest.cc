@@ -1087,10 +1087,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
 // TODO(crbug.com/565086795): Flaky on Android.
 #if BUILDFLAG(IS_ANDROID)
 #define MAYBE_OverflowMenu DISABLED_OverflowMenu
-#define MAYBE_Toolbar DISABLED_Toolbar
 #else
 #define MAYBE_OverflowMenu OverflowMenu
-#define MAYBE_Toolbar Toolbar
 #endif
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, PostMessageHandler) {
   RunTest("contextual_tasks/post_message_handler_test.js", "mocha.run();");
@@ -1108,7 +1106,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_OverflowMenu) {
   RunTest("contextual_tasks/overflow_menu_test.js", "mocha.run();");
 }
 
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_Toolbar) {
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, Toolbar) {
   RunTest("contextual_tasks/toolbar_test.js", "mocha.run();");
 }
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, OnboardingTooltip) {
