@@ -24,6 +24,7 @@
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/test_utils.h"
@@ -93,7 +94,18 @@ class TtcSitePolicyBrowserTest : public TtcCoreBrowserTestBase {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(TtcSitePolicyBrowserTest, GetScreenshotDisallowedUrl) {
+class TtcSitePolicyGetScreenshotBrowserTest : public TtcSitePolicyBrowserTest {
+ public:
+  TtcSitePolicyGetScreenshotBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(kTtcGetScreenshot);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyGetScreenshotBrowserTest,
+                       GetScreenshotDisallowedUrl) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -112,7 +124,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyBrowserTest, GetScreenshotDisallowedUrl) {
                     actor::mojom::ActionResultCode::kActionsBlockedForScheme);
 }
 
-IN_PROC_BROWSER_TEST_F(TtcSitePolicyBrowserTest,
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyGetScreenshotBrowserTest,
                        GetScreenshotBlockedBySafetyList) {
   actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
     "navigation_blocked": [
@@ -140,7 +152,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyBrowserTest,
                     actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
 }
 
-IN_PROC_BROWSER_TEST_F(TtcSitePolicyBrowserTest,
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyGetScreenshotBrowserTest,
                        GetScreenshotBlockedByEnterprisePolicy) {
   ttc_service().SetEnterprisePolicyCheckerForTesting(
       std::make_unique<actor::MockPolicyChecker>(

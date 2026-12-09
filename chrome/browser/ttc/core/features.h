@@ -102,6 +102,10 @@ inline constexpr base::FeatureParam<base::TimeDelta> kTtcHoldToSpeakThreshold{
 // exfiltration and top-domain impersonation.
 BASE_DECLARE_FEATURE(kTtcOpenUrlValidation);
 
+// Enables the `get_screenshot` tool for TTC.
+// TODO(b/592436054): Re-enable by default once follow-up work lands.
+BASE_DECLARE_FEATURE(kTtcGetScreenshot);
+
 }  // namespace ttc
 
 #endif  // CHROME_BROWSER_TTC_CORE_FEATURES_H_

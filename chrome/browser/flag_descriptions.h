@@ -1886,6 +1886,10 @@ inline constexpr char kTtcGetPointerDescription[] =
     "Enables the get_pointer tool for TTC. With snapshots, the tool can answer "
     "from snapshots of the page taken during the user's turn.";
 
+inline constexpr char kTtcGetScreenshotName[] = "TTC Get Screenshot";
+inline constexpr char kTtcGetScreenshotDescription[] =
+    "Enables the get_screenshot tool for TTC.";
+
 inline constexpr char kTtcHoldToSpeakName[] = "TTC Hold-to-Speak";
 inline constexpr char kTtcHoldToSpeakDescription[] =
     "Enables a hold-to-speak shortcut during TTC sessions.";

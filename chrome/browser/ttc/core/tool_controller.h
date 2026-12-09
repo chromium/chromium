@@ -115,6 +115,7 @@ class ToolController {
   void OnGetPointerDone(base::ElapsedTimer timer,
                         ToolResponseCallback callback,
                         ToolResponse response);
+  // Only called if `kTtcGetScreenshot` is enabled.
   void GetScreenshot(ToolResponseCallback callback);
   void GoBack(ToolResponseCallback callback);
   void GoForward(ToolResponseCallback callback);

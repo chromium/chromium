@@ -13442,6 +13442,11 @@ const FeatureEntry kFeatureEntries[] = {
                                     kTtcGetPointerVariations,
                                     "TtcGetPointer")},
 
+    // TODO(b/592436054): Remove this flag once enabled by default.
+    {"ttc-get-screenshot", flag_descriptions::kTtcGetScreenshotName,
+     flag_descriptions::kTtcGetScreenshotDescription, kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(ttc::kTtcGetScreenshot)},
+
     // TODO(b/590170353): Remove this flag once we have a settings page
     // to toggle it.
     {"ttc-hold-to-speak", flag_descriptions::kTtcHoldToSpeakName,

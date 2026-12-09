@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -415,8 +416,11 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
         SiteBasedSearch(tool_request.arguments, std::move(callback));
         return;
       case actor::ToolId::kGetScreenshot:
-        GetScreenshot(std::move(callback));
-        return;
+        if (base::FeatureList::IsEnabled(kTtcGetScreenshot)) {
+          GetScreenshot(std::move(callback));
+          return;
+        }
+        break;
       case actor::ToolId::kGetPointer:
         if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
           GetPointer(std::move(callback));
@@ -462,23 +466,36 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   CHECK(actor_service);
 
   static constexpr actor::ToolIdSet kSupportedToolIds = {
-      actor::ToolId::kPerformSearch,    actor::ToolId::kGoBack,
-      actor::ToolId::kGoForward,        actor::ToolId::kReloadPage,
-      actor::ToolId::kFindAndHighlight, actor::ToolId::kPlayVideo,
-      actor::ToolId::kPauseVideo,       actor::ToolId::kSeekToTimestamp,
-      actor::ToolId::kTranslatePage,    actor::ToolId::kPromptGeminiPanel,
-      actor::ToolId::kCloseGeminiPanel, actor::ToolId::kCloseTab,
-      actor::ToolId::kCreateTab,        actor::ToolId::kSwitchTab,
-      actor::ToolId::kOpenUrl,          actor::ToolId::kEnterFullscreen,
-      actor::ToolId::kExitFullscreen,   actor::ToolId::kOpenKnownPage,
-      actor::ToolId::kSiteBasedSearch,  actor::ToolId::kGetScreenshot,
-      actor::ToolId::kUndoCloseTab,     actor::ToolId::kClick,
+      actor::ToolId::kPerformSearch,
+      actor::ToolId::kGoBack,
+      actor::ToolId::kGoForward,
+      actor::ToolId::kReloadPage,
+      actor::ToolId::kFindAndHighlight,
+      actor::ToolId::kPlayVideo,
+      actor::ToolId::kPauseVideo,
+      actor::ToolId::kSeekToTimestamp,
+      actor::ToolId::kTranslatePage,
+      actor::ToolId::kPromptGeminiPanel,
+      actor::ToolId::kCloseGeminiPanel,
+      actor::ToolId::kCloseTab,
+      actor::ToolId::kCreateTab,
+      actor::ToolId::kSwitchTab,
+      actor::ToolId::kOpenUrl,
+      actor::ToolId::kEnterFullscreen,
+      actor::ToolId::kExitFullscreen,
+      actor::ToolId::kOpenKnownPage,
+      actor::ToolId::kSiteBasedSearch,
+      actor::ToolId::kUndoCloseTab,
+      actor::ToolId::kClick,
       actor::ToolId::kScrollPage,
   };
 
   actor::ToolIdSet supported_tool_ids = kSupportedToolIds;
   if (SupportsWindowManagementTools()) {
     supported_tool_ids.Put(actor::ToolId::kCreateWindow);
+  }
+  if (base::FeatureList::IsEnabled(kTtcGetScreenshot)) {
+    supported_tool_ids.Put(actor::ToolId::kGetScreenshot);
   }
   if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
     supported_tool_ids.Put(actor::ToolId::kGetPointer);
@@ -805,6 +822,7 @@ void ToolController::OnGetPointerDone(base::ElapsedTimer timer,
 }
 
 void ToolController::GetScreenshot(ToolResponseCallback callback) {
+  CHECK(base::FeatureList::IsEnabled(kTtcGetScreenshot));
   PerformActionOnTrackedContents(
       [](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {

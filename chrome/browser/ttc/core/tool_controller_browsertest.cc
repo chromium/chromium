@@ -2641,10 +2641,58 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest,
   EXPECT_EQ(0, EvalInt("window.scrollY"));
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshot) {
+// `get_screenshot` is behind `kTtcGetScreenshot`, off by default: the model is
+// not offered it and cannot call it.
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       GetScreenshotDisabledByDefault) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
+
+  const std::string tool_name(
+      actor::GetScreenshotToolRequest::kModelFacingName);
+  EXPECT_FALSE(
+      std::ranges::contains(session_controller->GetToolDefinitions(), tool_name,
+                            [](const ToolDefinition& tool) -> std::string_view {
+                              return tool.declaration.name;
+                            }));
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = tool_name;
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kToolUnknown);
+}
+
+class ToolControllerGetScreenshotBrowserTest
+    : public ToolControllerBrowserTest {
+ public:
+  ToolControllerGetScreenshotBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(kTtcGetScreenshot);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest, GetScreenshot) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const std::vector<ToolDefinition> tools =
+      session_controller->GetToolDefinitions();
+  const auto it = std::ranges::find(
+      tools, actor::GetScreenshotToolRequest::kModelFacingName,
+      [](const ToolDefinition& tool) -> std::string_view {
+        return tool.declaration.name;
+      });
+  ASSERT_NE(it, tools.end());
+  EXPECT_FALSE(it->declaration.description.empty());
+  EXPECT_EQ(it->behavior, ToolDefinition::Behavior::kBlocking);
+  EXPECT_EQ(it->verbalization, ToolDefinition::Verbalization::kStandard);
 
   ASSERT_TRUE(content::NavigateToURL(
       web_contents(),
@@ -2688,7 +2736,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshot) {
 #define MAYBE_GetScreenshotTabClosedDuringUrlCheck \
   GetScreenshotTabClosedDuringUrlCheck
 #endif
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                        MAYBE_GetScreenshotTabClosedDuringUrlCheck) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -2730,7 +2778,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                        GetScreenshotNavigatedAwayDuringUrlCheck) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -2765,7 +2813,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
                     actor::mojom::ActionResultCode::kCrossOriginNavigation);
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshotCrashedTab) {
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
+                       GetScreenshotCrashedTab) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -2801,7 +2850,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetScreenshotCrashedTab) {
   EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kRendererCrashed);
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                        GetScreenshotPageChangedDuringCapture) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -2857,7 +2906,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 #define MAYBE_GetScreenshotTabClosedDuringCapture \
   GetScreenshotTabClosedDuringCapture
 #endif
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                        MAYBE_GetScreenshotTabClosedDuringCapture) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
@@ -3037,7 +3086,6 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor::ToolId::kPromptGeminiPanel,
       actor::ToolId::kCloseGeminiPanel,
       actor::ToolId::kSiteBasedSearch,
-      actor::ToolId::kGetScreenshot,
       actor::ToolId::kUndoCloseTab,
       actor::ToolId::kClick,
       actor::ToolId::kScrollPage,
@@ -3069,8 +3117,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
               expected_tools[i]->declaration.resolved_arguments);
     EXPECT_EQ(tools[i].behavior, ToolDefinition::Behavior::kBlocking);
     const auto expected_verbalization =
-        (expected_tools[i]->id == actor::ToolId::kFindAndHighlight ||
-         expected_tools[i]->id == actor::ToolId::kGetScreenshot)
+        (expected_tools[i]->id == actor::ToolId::kFindAndHighlight)
             ? ToolDefinition::Verbalization::kStandard
             : ToolDefinition::Verbalization::kSilentAction;
     EXPECT_EQ(tools[i].verbalization, expected_verbalization);
