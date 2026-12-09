@@ -14,10 +14,10 @@ Date:   Mon Aug 6 14:09:22 2018 +0000
     Commit-Queue: Che-yu Wu <cheyuw@google.com>
     Cr-Commit-Position: refs/heads/master@{#580862}
 
-diff --git a/third_party/zlib/contrib/minizip/unzip.c b/third_party/zlib/contrib/minizip/unzip.c
+diff --git a/src/unzip.c b/src/unzip.c
 index 82275d6c1775d..c8a01b23efd42 100644
---- a/third_party/zlib/contrib/minizip/unzip.c
-+++ b/third_party/zlib/contrib/minizip/unzip.c
+--- a/src/unzip.c
++++ b/src/unzip.c
 @@ -1499,6 +1501,7 @@ extern int ZEXPORT unzOpenCurrentFile3(unzFile file, int* method,
              zdecode(s->keys,s->pcrc_32_tab,source[i]);
  
@@ -41,10 +41,10 @@ Date:   Mon Jun 15 11:33:46 2026 +0200
     Change-Id: Ifaf8620c6e0c345118712bce6e1206bbb83b3a2d
     Reviewed-on: https://chromium-review.googlesource.com/7942389
 
-diff --git a/third_party/zlib/contrib/minizip/unzip.c b/third_party/zlib/contrib/minizip/unzip.c
+diff --git a/src/unzip.c b/src/unzip.c
 index 0264f7ac570f7..4eb0de302cfdf 100644
---- a/third_party/zlib/contrib/minizip/unzip.c
-+++ b/third_party/zlib/contrib/minizip/unzip.c
+--- a/src/unzip.c
++++ b/src/unzip.c
 @@ -1284,6 +1284,8 @@ local int unz64local_CheckCurrentFileCoherencyHeader(unz64_s* s, uInt* piSizeVar
  */
      if (unz64local_getShort(&s->z_filefunc, s->filestream,&uFlags) != UNZ_OK)

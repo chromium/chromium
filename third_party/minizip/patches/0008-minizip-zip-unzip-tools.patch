@@ -8,10 +8,10 @@ Subject: [PATCH] Build minizip zip and unzip tools
  third_party/zlib/contrib/minizip/minizip.c |  7 +++----
  2 files changed, 9 insertions(+), 11 deletions(-)
 
-diff --git a/third_party/zlib/contrib/minizip/miniunz.c b/third_party/zlib/contrib/minizip/miniunz.c
+diff --git a/src/miniunz.c b/src/miniunz.c
 index cd577ea03ad55..e8a5c726c4c72 100644
---- a/third_party/zlib/contrib/minizip/miniunz.c
-+++ b/third_party/zlib/contrib/minizip/miniunz.c
+--- a/src/miniunz.c
++++ b/src/miniunz.c
 @@ -11,7 +11,7 @@
           Copyright (C) 2009-2010 Mathias Svensson ( https://result42.com )
  */
@@ -48,10 +48,10 @@ index cd577ea03ad55..e8a5c726c4c72 100644
      ret = mkdir (dirname,0775);
  #else
      (void)dirname;
-diff --git a/third_party/zlib/contrib/minizip/minizip.c b/third_party/zlib/contrib/minizip/minizip.c
+diff --git a/src/minizip.c b/src/minizip.c
 index f68bea1daab2b..91d051a38bee3 100644
---- a/third_party/zlib/contrib/minizip/minizip.c
-+++ b/third_party/zlib/contrib/minizip/minizip.c
+--- a/src/minizip.c
++++ b/src/minizip.c
 @@ -11,8 +11,7 @@
           Copyright (C) 2009-2010 Mathias Svensson ( https://result42.com )
  */

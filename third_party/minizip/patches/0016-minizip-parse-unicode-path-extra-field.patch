@@ -102,10 +102,10 @@ Date:   Wed Sep 16 15:45:40 2026 +0200
     Change-Id: Ia5d64fb92d2abe5eba1e74f7180688a7a4362987
     Reviewed-on: https://chromium-review.googlesource.com/c/chromium/src/+/8418328
 
-diff --git a/third_party/zlib/contrib/minizip/unzip.c b/third_party/zlib/contrib/minizip/unzip.c
+diff --git a/src/unzip.c b/src/unzip.c
 index 838092494056a..d6ac9c5d06d03 100644
---- a/third_party/zlib/contrib/minizip/unzip.c
-+++ b/third_party/zlib/contrib/minizip/unzip.c
+--- a/src/unzip.c
++++ b/src/unzip.c
 @@ -63,6 +63,7 @@
  */
  
@@ -251,10 +251,10 @@ index 838092494056a..d6ac9c5d06d03 100644
      }
      return err;
  }
-diff --git a/third_party/zlib/contrib/minizip/unzip.h b/third_party/zlib/contrib/minizip/unzip.h
+diff --git a/src/unzip.h b/src/unzip.h
 index c85c65e56c2a1..5b5e820a44032 100644
---- a/third_party/zlib/contrib/minizip/unzip.h
-+++ b/third_party/zlib/contrib/minizip/unzip.h
+--- a/src/unzip.h
++++ b/src/unzip.h
 @@ -42,6 +42,8 @@
  #ifndef _unz64_H
  #define _unz64_H

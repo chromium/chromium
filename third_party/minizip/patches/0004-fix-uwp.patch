@@ -1,7 +1,7 @@
-diff --git a/third_party/zlib/contrib/minizip/iowin32.c b/third_party/zlib/contrib/minizip/iowin32.c
+diff --git a/src/iowin32.c b/src/iowin32.c
 index bbd7773e67146..3f6867fd7e40b 100644
---- a/third_party/zlib/contrib/minizip/iowin32.c
-+++ b/third_party/zlib/contrib/minizip/iowin32.c
+--- a/src/iowin32.c
++++ b/src/iowin32.c
 @@ -29,19 +29,12 @@
  #define _WIN32_WINNT 0x601
  #endif

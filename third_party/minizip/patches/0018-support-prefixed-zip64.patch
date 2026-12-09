@@ -29,10 +29,10 @@ Date:   Fri May 16 15:35:36 2025 +0200
     Change-Id: Icda653b2c9ac59161fb2aba9ac287fe510ee8653
     Reviewed-on: https://chromium-review.googlesource.com/c/chromium/src/+/6554217
 
-diff --git a/third_party/zlib/contrib/minizip/unzip.c b/third_party/zlib/contrib/minizip/unzip.c
+diff --git a/src/unzip.c b/src/unzip.c
 index d6ac9c5d06d03..fc921557d6619 100644
---- a/third_party/zlib/contrib/minizip/unzip.c
-+++ b/third_party/zlib/contrib/minizip/unzip.c
+--- a/src/unzip.c
++++ b/src/unzip.c
 @@ -439,6 +439,46 @@ local ZPOS64_T unz64local_SearchCentralDir64(const zlib_filefunc64_32_def* pzlib
      if (uL != 1)
          return CENTRALDIRINVALID;
