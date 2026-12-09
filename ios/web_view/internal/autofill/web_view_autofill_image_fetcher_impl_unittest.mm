@@ -63,7 +63,9 @@ TEST_F(WebViewAutofillImageFetcherImplTest, ResolveCardArtImage) {
       ui::ResourceBundle::GetSharedInstance()
           .GetNativeImageNamed(autofill::CreditCard::IconResourceId("visaCC"))
           .ToUIImage();
-  input_image = [UIImage imageWithCGImage:[input_image CGImage]
+  CGImageRef input_cg_image = input_image.CGImage;
+  ASSERT_TRUE(input_cg_image);
+  input_image = [UIImage imageWithCGImage:input_cg_image
                                     scale:1
                               orientation:input_image.imageOrientation];
   ASSERT_EQ(input_image.scale, 1);

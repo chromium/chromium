@@ -108,7 +108,7 @@ TEST_F(WebViewKvoTest, Title) {
   ASSERT_TRUE(test::LoadUrl(web_view_, net::NSURLWithGURL(page_1_url)));
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForJSCompletionTimeout, ^{
-        return [page_1_title isEqualToString:web_view_.title];
+        return [web_view_.title isEqualToString:page_1_title];
       }));
   EXPECT_NSEQ(page_1_title, observer.lastValue);
 
@@ -118,7 +118,7 @@ TEST_F(WebViewKvoTest, Title) {
       test::WaitForWebViewContainingTextOrTimeout(web_view_, @"Body 2"));
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForJSCompletionTimeout, ^{
-        return [page_2_title isEqualToString:web_view_.title];
+        return [web_view_.title isEqualToString:page_2_title];
       }));
   EXPECT_NSEQ(page_2_title, observer.lastValue);
 
@@ -128,7 +128,7 @@ TEST_F(WebViewKvoTest, Title) {
       test::WaitForWebViewContainingTextOrTimeout(web_view_, @"Link 1"));
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForJSCompletionTimeout, ^{
-        return [page_1_title isEqualToString:web_view_.title];
+        return [web_view_.title isEqualToString:page_1_title];
       }));
   EXPECT_NSEQ(page_1_title, observer.lastValue);
 }

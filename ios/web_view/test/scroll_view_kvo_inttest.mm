@@ -19,17 +19,18 @@ typedef ios_web_view::WebViewInttestBase ScrollViewKvoTest;
 
 // Tests that UIScrollView correctly reports |contentOffset| state.
 TEST_F(ScrollViewKvoTest, contentOffset) {
+  UIScrollView* scroll_view = web_view_.scrollView;
+  ASSERT_TRUE(scroll_view);
   Observer* offset_observer = [[Observer alloc] init];
-  [offset_observer setObservedObject:web_view_.scrollView
-                             keyPath:@"contentOffset"];
+  [offset_observer setObservedObject:scroll_view keyPath:@"contentOffset"];
   Observer* size_observer = [[Observer alloc] init];
-  [size_observer setObservedObject:web_view_.scrollView keyPath:@"contentSize"];
+  [size_observer setObservedObject:scroll_view keyPath:@"contentSize"];
 
   // A page must be loaded before changing |contentOffset|. Otherwise the change
   // is ignored because the underlying UIScrollView hasn't been created.
-  [web_view_
-      loadRequest:[NSURLRequest
-                      requestWithURL:[NSURL URLWithString:@"about:blank"]]];
+  NSURL* blank_url = [NSURL URLWithString:@"about:blank"];
+  ASSERT_TRUE(blank_url);
+  [web_view_ loadRequest:[NSURLRequest requestWithURL:blank_url]];
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForPageLoadTimeout, ^bool {
         return size_observer.lastValue;

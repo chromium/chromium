@@ -12,14 +12,14 @@
 @synthesize previousValue = _previousValue;
 
 - (void)setObservedObject:(NSObject*)object keyPath:(NSString*)keyPath {
-  [_object removeObserver:self forKeyPath:_keyPath];
+  [self stopObserving];
 
   _lastValue = nil;
   _previousValue = nil;
   _keyPath = [keyPath copy];
   _object = object;
   [_object addObserver:self
-            forKeyPath:_keyPath
+            forKeyPath:keyPath
                options:NSKeyValueObservingOptionNew
                context:nil];
 }
@@ -28,7 +28,7 @@
                       ofObject:(id)object
                         change:(NSDictionary<NSKeyValueChangeKey, id>*)change
                        context:(void*)context {
-  if (![object isEqual:_object] || ![keyPath isEqualToString:_keyPath]) {
+  if (![object isEqual:_object] || ![keyPath isEqual:_keyPath]) {
     // Ignore extraneous call from previous |_object| or |_keyPath|.
     return;
   }
@@ -37,7 +37,16 @@
 }
 
 - (void)dealloc {
-  [_object removeObserver:self forKeyPath:_keyPath];
+  [self stopObserving];
+}
+
+#pragma mark - Private
+
+// Stops observing the current `_object`, if any.
+- (void)stopObserving {
+  if (NSString* keyPath = _keyPath) {
+    [_object removeObserver:self forKeyPath:keyPath];
+  }
 }
 
 @end

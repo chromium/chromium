@@ -38,7 +38,7 @@ class WebViewBackForwardListTest : public WebViewInttestBase {
     bool success = test::LoadUrl(web_view_, net::NSURLWithGURL(url));
     success = success && base::test::ios::WaitUntilConditionOrTimeout(
                              base::test::ios::kWaitForJSCompletionTimeout, ^{
-                               return [title isEqualToString:web_view_.title];
+                               return [web_view_.title isEqualToString:title];
                              });
     return success;
   }
@@ -115,7 +115,9 @@ TEST_F(WebViewBackForwardListTest,
   // will be changed after navigation operations.
   ASSERT_EQ(web_view_.backForwardList, list);
   // Tests if it is no-op when going to current item.
-  EXPECT_FALSE([web_view_ goToBackForwardListItem:list.currentItem]);
+  CWVBackForwardListItem* current_item = list.currentItem;
+  ASSERT_TRUE(current_item);
+  EXPECT_FALSE([web_view_ goToBackForwardListItem:current_item]);
 
   ASSERT_EQ(web_view_.backForwardList, list);
   // Tests |backList|

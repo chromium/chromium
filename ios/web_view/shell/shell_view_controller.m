@@ -390,9 +390,12 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
                                   URL = @"https://pay.google.com/payments/"
                                         @"home#paymentMethods";
                                 }
-                                NSURLRequest* request = [NSURLRequest
-                                    requestWithURL:[NSURL URLWithString:URL]];
-                                [strongSelf.webView loadRequest:request];
+                                NSURL* paymentsURL = [NSURL URLWithString:URL];
+                                if (paymentsURL) {
+                                  NSURLRequest* request =
+                                      [NSURLRequest requestWithURL:paymentsURL];
+                                  [strongSelf.webView loadRequest:request];
+                                }
                               }]];
     [alertController
         addAction:[UIAlertAction actionWithTitle:@"Done"
@@ -794,12 +797,13 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
                               weakSelf.field.text = @"";
                               weakSelf.webView = [weakSelf
                                   createWebViewWithConfiguration:configuration];
-                              [weakSelf.webView
-                                  loadRequest:[NSURLRequest
-                                                  requestWithURL:
-                                                      [NSURL
-                                                          URLWithString:
-                                                              @"about:blank"]]];
+                              NSURL* blankURL =
+                                  [NSURL URLWithString:@"about:blank"];
+                              if (blankURL) {
+                                [weakSelf.webView
+                                    loadRequest:[NSURLRequest
+                                                    requestWithURL:blankURL]];
+                              }
                             }]];
 
   // Developers can choose to use system or Chrome context menu in the shell
@@ -978,7 +982,9 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
     NSLog(@"Checking weak status of %@ passwords.", @(passwords.count));
     for (CWVPassword* password in passwords) {
       dispatch_async(dispatch_get_main_queue(), ^{
-        BOOL isWeak = [CWVWeakCheckUtils isPasswordWeak:password.password];
+        NSString* passwordValue = password.password;
+        BOOL isWeak =
+            passwordValue && [CWVWeakCheckUtils isPasswordWeak:passwordValue];
         NSLog(@"Weak password status for %@ at %@ is %s", password.username,
               password.site, isWeak ? "true" : "false");
       });
@@ -997,7 +1003,9 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
            completionHandler:^(NSSet<NSString*>* reusedPasswords) {
              int useCount = 0;
              for (CWVPassword* password in passwords) {
-               if ([reusedPasswords containsObject:password.password]) {
+               NSString* passwordValue = password.password;
+               if (passwordValue &&
+                   [reusedPasswords containsObject:passwordValue]) {
                  useCount++;
                }
              }
@@ -1094,9 +1102,9 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
                               style:UIAlertActionStyleDefault
                             handler:^(UIAlertAction* action) {
                               NSString* allFramesSource =
-                                  weakAlertController.textFields[0].text;
+                                  weakAlertController.textFields[0].text ?: @"";
                               NSString* mainFrameSource =
-                                  weakAlertController.textFields[1].text;
+                                  weakAlertController.textFields[1].text ?: @"";
                               [weakSelf
                                   addUserScriptForAllFrames:allFramesSource
                                            forMainFrameOnly:mainFrameSource];
@@ -1115,8 +1123,8 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
   [self presentViewController:alertController animated:YES completion:nil];
 }
 
-- (void)addUserScriptForAllFrames:(nullable NSString*)allFramesSource
-                 forMainFrameOnly:(nullable NSString*)mainFrameSource {
+- (void)addUserScriptForAllFrames:(NSString*)allFramesSource
+                 forMainFrameOnly:(NSString*)mainFrameSource {
   CWVWebViewConfiguration* configuration = self.webView.configuration;
   [self removeWebView];
   if (allFramesSource.length) {
@@ -1244,11 +1252,11 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField*)field {
-  CWVOmniboxInput* input = [[CWVOmniboxInput alloc] initWithText:field.text
+  NSString* enteredText = field.text ?: @"";
+  CWVOmniboxInput* input = [[CWVOmniboxInput alloc] initWithText:enteredText
                                    shouldUseHTTPSAsDefaultScheme:NO];
   NSURL* URL = input.URL;
   if (input.type != CWVOmniboxInputTypeURL) {
-    NSString* enteredText = field.text;
     enteredText =
         [enteredText stringByAddingPercentEncodingWithAllowedCharacters:
                          [NSCharacterSet URLQueryAllowedCharacterSet]];
@@ -1386,10 +1394,14 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
                      completionHandler:(void (^)(UIContextMenuConfiguration*))
                                            completionHandler {
   void (^copyHandler)(UIAction*) = ^(UIAction* action) {
+    NSString* URLString = element.hyperlink.absoluteString;
+    NSData* URLData = [URLString dataUsingEncoding:NSUTF8StringEncoding];
+    if (!URLString || !URLData) {
+      return;
+    }
     NSDictionary* item = @{
-      (NSString*)(UTTypeURL) : element.hyperlink.absoluteString,
-      (NSString*)(UTTypeUTF8PlainText) : [element.hyperlink.absoluteString
-          dataUsingEncoding:NSUTF8StringEncoding],
+      (NSString*)(UTTypeURL) : URLString,
+      (NSString*)(UTTypeUTF8PlainText) : URLData,
     };
     [[UIPasteboard generalPasteboard] setItems:@[ item ]];
   };
@@ -1508,7 +1520,15 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
 
 - (void)webView:(CWVWebView*)webView
     didLoadFavicons:(NSArray<CWVFavicon*>*)favIcons {
-  NSLog(@"%@", NSStringFromSelector(_cmd));
+  NSMutableArray<NSURL*>* faviconURLs = [NSMutableArray array];
+  for (CWVFavicon* favicon in favIcons) {
+    // `URL` is nil when the page declares an icon URL that NSURL rejects.
+    NSURL* faviconURL = favicon.URL;
+    if (faviconURL) {
+      [faviconURLs addObject:faviconURL];
+    }
+  }
+  NSLog(@"%@ %@", NSStringFromSelector(_cmd), faviconURLs);
 }
 
 #pragma mark CWVNavigationDelegate methods
@@ -1705,10 +1725,11 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
   self.downloadTask = task;
   NSString* documentDirectoryPath = NSSearchPathForDirectoriesInDomains(
       NSDocumentDirectory, NSUserDomainMask, YES)[0];
-  self.downloadFilePath = [documentDirectoryPath
+  NSString* downloadFilePath = [documentDirectoryPath
       stringByAppendingPathComponent:task.suggestedFileName];
+  self.downloadFilePath = downloadFilePath;
   task.delegate = self;
-  [task startDownloadToLocalFileAtPath:self.downloadFilePath];
+  [task startDownloadToLocalFileAtPath:downloadFilePath];
 }
 
 #pragma mark CWVAutofillDataManagerObserver
@@ -1732,8 +1753,9 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
 - (void)downloadTask:(CWVDownloadTask*)downloadTask
     didFinishWithError:(nullable NSError*)error {
   NSLog(@"%@", NSStringFromSelector(_cmd));
-  if (!error) {
-    NSURL* url = [NSURL fileURLWithPath:self.downloadFilePath];
+  NSString* downloadFilePath = self.downloadFilePath;
+  if (!error && downloadFilePath) {
+    NSURL* url = [NSURL fileURLWithPath:downloadFilePath];
     self.documentInteractionController =
         [UIDocumentInteractionController interactionControllerWithURL:url];
     [self.documentInteractionController presentOptionsMenuFromRect:CGRectZero

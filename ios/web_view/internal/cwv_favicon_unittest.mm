@@ -53,4 +53,23 @@ TEST_F(CWVFaviconTest, FactoryInitialization) {
   EXPECT_NSEQ(sizes2, favicon2.sizes);
 }
 
+// Tests that a favicon whose GURL is rejected by NSURL has a nil `URL` but
+// keeps its type.
+TEST_F(CWVFaviconTest, InvalidNSURL) {
+  // A valid GURL that NSURL rejects.
+  GURL icon_url("https://{}/fav.ico");
+  ASSERT_TRUE(icon_url.is_valid());
+  ASSERT_FALSE(net::NSURLWithGURL(icon_url));
+
+  web::FaviconURL favicon_url(icon_url, web::FaviconURL::IconType::kFavicon,
+                              std::vector<gfx::Size>());
+  std::vector<web::FaviconURL> favicon_urls = {favicon_url};
+  NSArray<CWVFavicon*>* favicons =
+      [CWVFavicon faviconsFromFaviconURLs:favicon_urls];
+
+  ASSERT_EQ(1u, favicons.count);
+  EXPECT_FALSE(favicons.firstObject.URL);
+  EXPECT_EQ(CWVFaviconTypeFavicon, favicons.firstObject.type);
+}
+
 }  // namespace ios_web_view

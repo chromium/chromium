@@ -330,7 +330,7 @@ class WebViewPasswordStoreObserver
 
   // Only change the password if it actually changed and not empty.
   if (newPassword && newPassword.length > 0 &&
-      ![newPassword isEqualToString:password.password]) {
+      ![newPassword isEqual:password.password]) {
     passwordForm->password_value =
         password_manager::PasswordString(base::SysNSStringToUTF16(newPassword));
   }
@@ -338,7 +338,7 @@ class WebViewPasswordStoreObserver
   // Because a password's primary key depends on its username, changing the
   // username requires that |UpdateLoginWithPrimaryKey| is called instead.
   if (newUsername && newUsername.length > 0 &&
-      ![newUsername isEqualToString:password.username]) {
+      ![newUsername isEqual:password.username]) {
     // Make a local copy of the old password before updating it.
     auto oldPasswordForm = *passwordForm;
     passwordForm->username_value = base::SysNSStringToUTF16(newUsername);

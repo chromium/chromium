@@ -31,6 +31,13 @@ namespace ios_web_view {
 
 namespace {
 
+// Loads `url_string` in `web_view`, failing if `url_string` is not a valid URL.
+[[nodiscard]] bool LoadUrlString(CWVWebView* web_view, NSString* url_string) {
+  NSURL* url = [NSURL URLWithString:url_string];
+  EXPECT_TRUE(url);
+  return url && test::LoadUrl(web_view, url);
+}
+
 // Returns the first WKWebView found in the view hierarchy of `view`.
 WKWebView* FindWKWebView(UIView* view) {
   if (WKWebView* web_view = base::apple::ObjCCast<WKWebView>(view)) {
@@ -232,8 +239,8 @@ TEST_F(CWVWebViewTest, PrewarmThenDecode) {
   NSData* serialized_state = nil;
   {
     CWVWebView* web_view = CreateWebView();
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     NSKeyedArchiver* archiver =
@@ -282,8 +289,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeLegacy) {
   {
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     NSKeyedArchiver* archiver =
@@ -332,8 +339,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeOptimized) {
   {
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     NSKeyedArchiver* archiver =
@@ -381,8 +388,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeMigrateLegacyToOptimized) {
     CWVWebView.useOptimizedSessionStorage = NO;
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     NSKeyedArchiver* archiver =
@@ -433,8 +440,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeMigrateOptimizedToLegacy) {
     CWVWebView.useOptimizedSessionStorage = YES;
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     NSKeyedArchiver* archiver =
@@ -486,8 +493,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeLegacyAfterShutdown) {
   {
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     // Shutdown before serialization.
@@ -537,8 +544,8 @@ TEST_F(CWVWebViewTest, EncodeDecodeOptimizedAfterShutdown) {
   {
     CWVWebView* web_view = CreateWebView();
 
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:newtab"]));
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:newtab"));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
     ASSERT_TRUE([web_view canGoBack]);
 
     // Shutdown before serialization.
@@ -583,7 +590,7 @@ TEST_F(CWVWebViewTest, EncodeDecodeOptimizedAfterShutdown) {
 TEST_F(CWVWebViewTest, ObscuredContentInsets) {
   if (@available(iOS 26.0, *)) {
     CWVWebView* web_view = CreateWebView();
-    ASSERT_TRUE(test::LoadUrl(web_view, [NSURL URLWithString:@"about:blank"]));
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
 
     UIEdgeInsets insets = UIEdgeInsetsMake(10, 20, 30, 40);
     ASSERT_FALSE(

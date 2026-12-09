@@ -109,14 +109,15 @@ WebViewInttestBase::WebViewInttestBase() : WebViewInttestBase(nil) {}
 
 WebViewInttestBase::WebViewInttestBase(CWVEarlyInitFlags* flags) {
   // Explicitly start global state machinery before accessing any CWV APIs.
-  if (!flags) {
-    flags = [[CWVEarlyInitFlags alloc] init];
+  CWVEarlyInitFlags* init_flags = flags;
+  if (!init_flags) {
+    init_flags = [[CWVEarlyInitFlags alloc] init];
     // TODO(crbug.com/520177478): Remove when this option is enabled by default,
     // or when there is an alternate solution for setting CWVEarlyInitFlags
     // in unittests.
-    flags.autofillAcrossIframesEnabled = YES;
+    init_flags.autofillAcrossIframesEnabled = YES;
   }
-  [[CWVGlobalState sharedInstance] earlyInitWithFlags:flags];
+  [[CWVGlobalState sharedInstance] earlyInitWithFlags:init_flags];
   [[CWVGlobalState sharedInstance] start];
 
   [CWVWebView setWebInspectorEnabled:YES];

@@ -92,7 +92,7 @@
   if (identifiersCount > 0) {
     NSString* identifier = identifierComponents[identifiersCount - 1];
     UIViewController* rootViewController = self.window.rootViewController;
-    if ([identifier isEqualToString:rootViewController.restorationIdentifier]) {
+    if ([rootViewController.restorationIdentifier isEqualToString:identifier]) {
       return rootViewController;
     }
   }

@@ -25,10 +25,14 @@ TEST_F(WebViewRestorableStateTest, EncodeDecode) {
   ASSERT_FALSE([web_view_ visibleURL]);
   ASSERT_FALSE([web_view_ canGoBack]);
   ASSERT_FALSE([web_view_ canGoForward]);
-  ASSERT_TRUE(test::LoadUrl(web_view_, [NSURL URLWithString:@"about:newtab"]));
+  NSURL* new_tab_url = [NSURL URLWithString:@"about:newtab"];
+  ASSERT_TRUE(new_tab_url);
+  ASSERT_TRUE(test::LoadUrl(web_view_, new_tab_url));
   ASSERT_NSEQ(@"about:newtab", [web_view_ lastCommittedURL].absoluteString);
   ASSERT_NSEQ(@"about:newtab", [web_view_ visibleURL].absoluteString);
-  ASSERT_TRUE(test::LoadUrl(web_view_, [NSURL URLWithString:@"about:blank"]));
+  NSURL* blank_url = [NSURL URLWithString:@"about:blank"];
+  ASSERT_TRUE(blank_url);
+  ASSERT_TRUE(test::LoadUrl(web_view_, blank_url));
   ASSERT_NSEQ(@"about:blank", [web_view_ lastCommittedURL].absoluteString);
   ASSERT_NSEQ(@"about:blank", [web_view_ visibleURL].absoluteString);
   ASSERT_TRUE([web_view_ canGoBack]);

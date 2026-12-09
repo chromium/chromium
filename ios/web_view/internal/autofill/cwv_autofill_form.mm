@@ -48,8 +48,8 @@
   NSString* description = [super debugDescription];
   NSMutableArray<NSString*>* descriptionStrings =
       [NSMutableArray arrayWithObject:description];
-  if (_name) {
-    [descriptionStrings addObject:_name];
+  if (NSString* name = _name) {
+    [descriptionStrings addObject:name];
   }
   if (_type == CWVAutofillFormTypeUnknown) {
     [descriptionStrings addObject:@"Unknown"];
