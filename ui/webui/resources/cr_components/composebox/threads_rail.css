@@ -26,7 +26,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  inline-size: 64px;
+  inline-size: var(--lhs-folded-rail-width, 64px);
   padding-block: 0 24px;
   position: relative;
 }

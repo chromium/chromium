@@ -28,6 +28,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -114,6 +115,7 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/image/image_skia_rep_default.h"
 #include "ui/native_theme/native_theme.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -418,6 +420,10 @@ base::DictValue MakeModuleInteractionTriggerIdDictionary() {
   return std::move(*value_with_error).TakeDict();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+bool IsHttpsUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(url::kHttpsScheme);
+}
 
 }  // namespace
 
@@ -1210,6 +1216,31 @@ void NewTabPageHandler::OnLogoAvailable(
       image_doodle->share_url = logo->metadata.short_link;
     }
     doodle->image = std::move(image_doodle);
+    // SanitizedImageSource rejects non-HTTPS URLs (including http://).
+    auto make_small_doodle =
+        [](const GURL& url, int width_px,
+           int height_px) -> new_tab_page::mojom::SmallImageDoodlePtr {
+      if (!IsHttpsUrl(url) || width_px <= 0 || height_px <= 0) {
+        return nullptr;
+      }
+      auto small_doodle = new_tab_page::mojom::SmallImageDoodle::New();
+      small_doodle->image_url = url;
+      small_doodle->width = base::checked_cast<uint32_t>(width_px);
+      small_doodle->height = base::checked_cast<uint32_t>(height_px);
+      return small_doodle;
+    };
+    if (IsHttpsUrl(logo->metadata.super_g_url)) {
+      doodle->super_g_url = logo->metadata.super_g_url;
+    }
+    if (IsHttpsUrl(logo->metadata.dark_super_g_url)) {
+      doodle->dark_super_g_url = logo->metadata.dark_super_g_url;
+    }
+    doodle->small_doodle = make_small_doodle(logo->metadata.small_url,
+                                             logo->metadata.small_width_px,
+                                             logo->metadata.small_height_px);
+    doodle->dark_small_doodle = make_small_doodle(
+        logo->metadata.dark_small_url, logo->metadata.dark_small_width_px,
+        logo->metadata.dark_small_height_px);
   } else {
     std::move(callback).Run(nullptr);
     return;

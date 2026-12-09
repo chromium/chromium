@@ -17,16 +17,21 @@
   /* Search: aim_header_brandmark.html .lhs-brandmark-superg and
    * .lhs-brandmark-wordmark path */
   --brandmark-spring-easing: cubic-bezier(0.4, 1.38, 0.22, 0.96);
-  /* NTP: collapse stagger constants (5 * 6ms + 80ms = 110ms) from
-   * aim_header_brandmark.html .lhs-brandmark-wordmark. */
+  /* Search: coupled transition timings that stay in sync across elements or
+   * properties. */
   --brandmark-collapse-letter-duration: 80ms;
   --brandmark-collapse-letter-step-delay: 6ms;
+  --brandmark-doodle-collapse-duration: 300ms;
   --brandmark-last-letter-index: 5;
+  --brandmark-super-g-collapse-delay: 28ms;
+  --brandmark-super-g-expand-duration: 140ms;
+  --brandmark-wordmark-collapse-opacity-duration: 55ms;
+  --brandmark-wordmark-expand-delay: 40ms;
   --brandmark-super-g-url: url(
       chrome://resources/cr_components/searchbox/icons/google_g_gradient.svg);
-  /* NTP: zero inline-size keeps the 92px wordmark from widening
-   * <cr-left-hand-side>'s initial fit-content width while #container paints
-   * above #folded and #expanded. */
+  /* NTP: zero inline-size keeps the wordmark from widening <cr-left-hand-side>'s
+   * initial fit-content width while #container paints above #folded and
+   * #expanded. */
   align-self: start;
   display: block;
   inline-size: 0;
@@ -37,6 +42,10 @@
 /* Search: aim_header_brandmark.html .lhs-brandmark */
 #container {
   display: grid;
+  /* Explicit folded-rail track lets #logoButton center over the folded rail via
+   * justify-self: center while inline-size: 0 keeps #brandmark from widening
+   * <cr-left-hand-side>'s initial fit-content width. */
+  grid-template-columns: var(--lhs-folded-rail-width, 64px);
   pointer-events: none;
   /* NTP: Search uses position: fixed; inline-size: 100%; z-index: 1001. */
   inline-size: 0;
@@ -45,18 +54,15 @@
   z-index: 1;
 }
 
-/* Search: aim_header_brandmark.html .lhs-brandmark-superg and .superg-logo
- * (26px Super G at top: 37px, left: 18.5px). */
+/* Search: aim_header_brandmark.html .lhs-brandmark-superg and .superg-logo */
 #logoButton {
   align-self: start;
   grid-area: 1 / 1;
-  justify-self: start;
+  justify-self: center;
   opacity: 1;
   transform: scale(1);
   visibility: visible;
-  /* NTP: 40px <cr-icon-button> matching cr_components/composebox/
-   * threads_rail.css #logoButton (30px top / 12px inline-start margin places
-   * the centered 26px glyph at top: 37px, inline-start: 19px). */
+  /* NTP: matches cr_components/composebox/threads_rail.css #logoButton. */
   --cr-icon-button-fill-color: transparent;
   --cr-icon-button-focus-outline-color: var(
       --threads-rail-focus-outline-color, var(--cr-focus-outline-color));
@@ -74,14 +80,28 @@
   justify-content: center;
   margin: 0;
   margin-block-start: 30px;
-  margin-inline-start: 12px;
   pointer-events: var(--lhs-folded-pointer-events, auto);
+}
+
+/* Search: aim_header_brandmark.html .superg-logo.doodle-superg-logo and
+ * .doodle-superg-logo-image */
+#logoButton[data-is-doodle] {
+  --cr-icon-button-size: 52px;
+  background-size: contain;
+  forced-color-adjust: none;
+  margin-block-start: 23px;
 }
 
 /* NTP: matches cr_components/composebox/threads_rail.css #logoButton. */
 @media (forced-colors: active) {
-  #logoButton {
+  #logoButton:not([data-is-doodle]) {
     --cr-icon-image: var(--brandmark-super-g-url);
+  }
+
+  /* Suppress cr-icon-button's ButtonText #maskedImage overlay so the
+   * full-color Doodle Super G background-image remains visible. */
+  #logoButton[data-is-doodle] {
+    --cr-icon-image: linear-gradient(transparent, transparent);
   }
 }
 
@@ -90,8 +110,8 @@
 :host([expanded]) #logoButton {
   opacity: 0;
   pointer-events: none;
-  /* 16.6px / 26px ~= 0.64 aligns the 26px Super G with the 92x30 wordmark's
-   * cap-height at the handoff point. */
+  /* Search exit-motion token: scales the outgoing Super G (standard or Doodle)
+   * down as it fades out into the wordmark. */
   transform: scale(0.64);
   visibility: hidden;
 }
@@ -107,7 +127,7 @@
   margin-inline-start: 20px;
   pointer-events: none;
   visibility: hidden;
-  /* NTP: Search uses position: sticky; top: 32px. */
+  /* NTP: Search positions this with position: sticky. */
   border-radius: 4px;
   margin-block-start: 32px;
   text-decoration: none;
@@ -120,11 +140,37 @@
   outline-offset: 2px;
 }
 
-/* NTP: overflow: visible keeps spring-tilted glyphs unclipped. */
-#wordmark svg {
+#wordmark svg,
+#doodleWordmark {
   display: block;
   forced-color-adjust: none;
+}
+
+/* Search: aim_header_brandmark.html .lhs-brandmark-wordmark (Doodle mask).
+ * NTP: Applied on #doodleWordmark rather than #wordmark so #wordmark's
+ * :focus-visible outline is not clipped by the border-box mask clip. */
+#doodleWordmark {
+  mask-image: linear-gradient(
+      90deg, #000 0%, #000 38%, transparent 54%, transparent 100%);
+  mask-position: 100% 0;
+  mask-size: 260% 100%;
+}
+
+/* NTP: Mirror the feathered mask wipe so RTL reveals from inline-start. */
+:host-context([dir='rtl']) #doodleWordmark {
+  mask-image: linear-gradient(
+      270deg, #000 0%, #000 38%, transparent 54%, transparent 100%);
+  mask-position: 0% 0;
+}
+
+/* NTP: overflow: visible keeps spring-tilted glyphs unclipped. */
+#wordmark svg {
   overflow: visible;
+}
+
+/* Search: aim_header_brandmark.html .lhs-brandmark-wordmark (Doodle branch) */
+#wordmark[data-is-doodle] {
+  opacity: 0;
 }
 
 /* Search: aim_header_brandmark.html .lhs-brandmark-wordmark path */
@@ -149,6 +195,20 @@
 }
 
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
+ * .lhs-brandmark-wordmark (Doodle branch) */
+:host([expanded]) #wordmark[data-is-doodle] {
+  opacity: 1;
+}
+
+:host([expanded]) #doodleWordmark {
+  mask-position: 0% 0;
+}
+
+:host-context([dir='rtl']):host([expanded]) #doodleWordmark {
+  mask-position: 100% 0;
+}
+
+/* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-wordmark path */
 :host([expanded]) #wordmark path {
   opacity: 1;
@@ -167,39 +227,56 @@
  * whenever it is not 1. */
 @container not style(--cr-animations-disabled: 1) {
   /* Search: aim_header_brandmark.html .lhs-brandmark-superg (non-hover-toggle
-   * branch). */
+   * branch; shared by standard and Doodle Super G). */
   #logoButton {
-    transition: opacity 65ms linear 28ms,
-        transform 260ms var(--brandmark-spring-easing) 28ms,
+    transition: opacity 65ms linear var(--brandmark-super-g-collapse-delay),
+        transform 260ms var(--brandmark-spring-easing)
+            var(--brandmark-super-g-collapse-delay),
         visibility 0s;
   }
 
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
-   * .lhs-brandmark-superg */
+   * .lhs-brandmark-superg (shared by standard and Doodle Super G). */
   :host([expanded]) #logoButton {
     transition: opacity 50ms linear 34ms,
-        transform 140ms var(--brandmark-spring-easing),
-        visibility 0s linear 140ms;
+        transform var(--brandmark-super-g-expand-duration)
+            var(--brandmark-spring-easing),
+        visibility 0s linear var(--brandmark-super-g-expand-duration);
   }
 
   /* Search: aim_header_brandmark.html .lhs-brandmark-wordmark (delays hiding
-   * until letter 0 finishes its 5 * 6ms delay + 80ms transform = 110ms). */
-  #wordmark {
+   * until the last collapsing letter finishes tucking in). */
+  #wordmark:not([data-is-doodle]) {
     transition: visibility 0s linear calc(
         var(--brandmark-last-letter-index) *
             var(--brandmark-collapse-letter-step-delay) +
         var(--brandmark-collapse-letter-duration));
   }
 
+  /* Search: aim_header_brandmark.html .lhs-brandmark-wordmark (Doodle branch:
+   * fades out and delays hiding until #doodleWordmark finishes wiping). */
+  #wordmark[data-is-doodle] {
+    transition: opacity var(--brandmark-wordmark-collapse-opacity-duration)
+            linear 40ms,
+        visibility 0s linear var(--brandmark-doodle-collapse-duration);
+  }
+
+  /* Search: aim_header_brandmark.html .lhs-brandmark-wordmark (Doodle branch:
+   * wipes out behind its feathered mask). */
+  #doodleWordmark {
+    transition: mask-position var(--brandmark-doodle-collapse-duration)
+        var(--brandmark-standard-easing);
+  }
+
   /* Search: aim_header_brandmark.html .lhs-brandmark-wordmark path and
    * .gws-output-pages-elements-search_form_logo__letter-1..6. step-end holds
-   * the expanded dark-mode fill past the 55ms opacity fade-out so letters do
-   * not flash back to brand colors while collapsing. */
+   * the expanded dark-mode fill past the opacity fade-out so letters do not
+   * flash back to brand colors while collapsing. */
   #wordmark path {
     transition:
         transform var(--brandmark-collapse-letter-duration)
             var(--brandmark-accelerate-easing),
-        opacity 55ms linear,
+        opacity var(--brandmark-wordmark-collapse-opacity-duration) linear,
         fill var(--brandmark-collapse-letter-duration) step-end;
     transition-delay: calc(
         (var(--brandmark-last-letter-index) - var(--i)) *
@@ -208,8 +285,24 @@
 
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-wordmark */
-  :host([expanded]) #wordmark {
+  :host([expanded]) #wordmark:not([data-is-doodle]) {
     transition: visibility 0s;
+  }
+
+  /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
+   * .lhs-brandmark-wordmark (Doodle branch: fades in after the wordmark expand
+   * delay). */
+  :host([expanded]) #wordmark[data-is-doodle] {
+    transition: opacity 50ms linear var(--brandmark-wordmark-expand-delay),
+        visibility 0s;
+  }
+
+  /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
+   * .lhs-brandmark-wordmark (Doodle branch: wipes in behind its feathered
+   * mask). */
+  :host([expanded]) #doodleWordmark {
+    transition: mask-position 350ms var(--brandmark-standard-easing)
+        var(--brandmark-wordmark-expand-delay);
   }
 
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
@@ -219,8 +312,9 @@
     transition: transform 420ms var(--brandmark-spring-easing),
         opacity 95ms linear,
         fill 280ms var(--brandmark-standard-easing);
-    transition-delay: calc(40ms + var(--i) * 22ms),
-        calc(40ms + var(--i) * 22ms),
+    transition-delay:
+        calc(var(--brandmark-wordmark-expand-delay) + var(--i) * 22ms),
+        calc(var(--brandmark-wordmark-expand-delay) + var(--i) * 22ms),
         calc(120ms + var(--i) * 30ms);
   }
 }

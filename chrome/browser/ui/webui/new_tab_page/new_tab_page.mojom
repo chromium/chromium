@@ -109,12 +109,32 @@ struct AllModeImageDoodle {
   url.mojom.Url? share_url;
 };
 
+// Small wordmark doodle image for the expanded LHS threads rail.
+struct SmallImageDoodle {
+  // HTTPS URL pointing to the doodle wordmark image, fetched via
+  // chrome://image (SanitizedImageSource). Can point to untrusted content.
+  url.mojom.Url image_url;
+  // Positive dimensions of the image in pixels (> 0).
+  uint32 width;
+  uint32 height;
+};
+
 // A doodle. Retrieved from the Google doodle server.
 struct Doodle {
   // Set for simple and animated doodles.
   AllModeImageDoodle? image;
   // Localized description of the doodle.
   string description;
+  // HTTPS URL to the light-mode SuperG doodle image, fetched via
+  // chrome://image (SanitizedImageSource). Can point to untrusted content.
+  url.mojom.Url? super_g_url;
+  // HTTPS URL to the dark-mode SuperG doodle image, fetched via
+  // chrome://image (SanitizedImageSource). Can point to untrusted content.
+  url.mojom.Url? dark_super_g_url;
+  // Light-mode small wordmark doodle image.
+  SmallImageDoodle? small_doodle;
+  // Dark-mode small wordmark doodle image.
+  SmallImageDoodle? dark_small_doodle;
 };
 
 // A channel through which a doodle can be shared.

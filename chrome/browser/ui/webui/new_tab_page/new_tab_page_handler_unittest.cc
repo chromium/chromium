@@ -872,6 +872,14 @@ TEST_F(NewTabPageHandlerTest, GetAnimatedDoodle) {
   logo.metadata.height_px = 2;
   logo.metadata.dark_width_px = 3;
   logo.metadata.dark_height_px = 4;
+  logo.metadata.super_g_url = GURL("https://doodle.com/light_super_g.png");
+  logo.metadata.dark_super_g_url = GURL("https://doodle.com/dark_super_g.png");
+  logo.metadata.small_url = GURL("https://doodle.com/light_small.png");
+  logo.metadata.small_width_px = 120;
+  logo.metadata.small_height_px = 44;
+  logo.metadata.dark_small_url = GURL("https://doodle.com/dark_small.png");
+  logo.metadata.dark_small_width_px = 240;
+  logo.metadata.dark_small_height_px = 88;
 
   auto doodle = GetDoodle(logo);
 
@@ -902,6 +910,58 @@ TEST_F(NewTabPageHandlerTest, GetAnimatedDoodle) {
   EXPECT_EQ("https://doodle.com/on_click_url", doodle->image->on_click_url);
   EXPECT_EQ("https://doodle.com/short_link", doodle->image->share_url);
   EXPECT_EQ("alt text", doodle->description);
+  EXPECT_EQ("https://doodle.com/light_super_g.png", doodle->super_g_url);
+  EXPECT_EQ("https://doodle.com/dark_super_g.png", doodle->dark_super_g_url);
+  ASSERT_TRUE(doodle->small_doodle);
+  EXPECT_EQ("https://doodle.com/light_small.png",
+            doodle->small_doodle->image_url);
+  EXPECT_EQ(120u, doodle->small_doodle->width);
+  EXPECT_EQ(44u, doodle->small_doodle->height);
+  ASSERT_TRUE(doodle->dark_small_doodle);
+  EXPECT_EQ("https://doodle.com/dark_small.png",
+            doodle->dark_small_doodle->image_url);
+  EXPECT_EQ(240u, doodle->dark_small_doodle->width);
+  EXPECT_EQ(88u, doodle->dark_small_doodle->height);
+}
+
+TEST_F(NewTabPageHandlerTest, GetDoodleIgnoresInvalidRailDoodleFields) {
+  search_provider_logos::EncodedLogo logo;
+  logo.encoded_image =
+      base::MakeRefCounted<base::RefCountedString>("light image");
+  logo.metadata.type = search_provider_logos::LogoType::SIMPLE;
+  logo.metadata.mime_type = "image/png";
+  logo.metadata.super_g_url = GURL("http://doodle.com/light_super_g.png");
+  logo.metadata.dark_super_g_url = GURL("javascript:alert(1)");
+  logo.metadata.small_url = GURL("http://doodle.com/light_small.png");
+  logo.metadata.small_width_px = 120;
+  logo.metadata.small_height_px = 44;
+  logo.metadata.dark_small_url = GURL("https://doodle.com/dark_small.png");
+  logo.metadata.dark_small_width_px = 0;
+  logo.metadata.dark_small_height_px = -1;
+
+  auto doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  EXPECT_FALSE(doodle->super_g_url.has_value());
+  EXPECT_FALSE(doodle->dark_super_g_url.has_value());
+  EXPECT_FALSE(doodle->small_doodle);
+  EXPECT_FALSE(doodle->dark_small_doodle);
+
+  // Also reject non-HTTP schemes like file: and data:.
+  logo.metadata.super_g_url = GURL("file:///tmp/light_super_g.png");
+  logo.metadata.dark_super_g_url = GURL("data:image/png;base64,AA==");
+  logo.metadata.small_url = GURL("data:image/png;base64,AA==");
+  logo.metadata.dark_small_url = GURL("file:///tmp/dark_small.png");
+  logo.metadata.dark_small_width_px = 120;
+  logo.metadata.dark_small_height_px = 44;
+
+  doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  EXPECT_FALSE(doodle->super_g_url.has_value());
+  EXPECT_FALSE(doodle->dark_super_g_url.has_value());
+  EXPECT_FALSE(doodle->small_doodle);
+  EXPECT_FALSE(doodle->dark_small_doodle);
 }
 
 TEST_F(NewTabPageHandlerTest, GetDoodleWithoutShareUrl) {

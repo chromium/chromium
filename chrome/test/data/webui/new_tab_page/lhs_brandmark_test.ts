@@ -4,7 +4,7 @@
 
 import 'chrome://new-tab-page/new_tab_page.js';
 
-import type {LhsBrandmarkElement} from 'chrome://new-tab-page/new_tab_page.js';
+import type {Doodle, LhsBrandmarkElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {ThreadsRailAction, ThreadsRailExpandedAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -53,6 +53,7 @@ suite('NewTabPageLhsBrandmarkTest', () => {
   });
 
   teardown(() => {
+    document.documentElement.dir = '';
     document.documentElement.style.removeProperty('--cr-animations-disabled');
     document.documentElement.style.removeProperty(
         '--color-new-tab-page-threads-rail-brand-primary-font');
@@ -71,6 +72,7 @@ suite('NewTabPageLhsBrandmarkTest', () => {
     assertEquals(GOOGLE_BASE_URL, wordmark.getAttribute('href'));
     assertEquals(
         AIM_THREADS_GOOGLE_SEARCH_LABEL, wordmark.getAttribute('aria-label'));
+    assertFalse(wordmark.hasAttribute('title'));
 
     const paths = wordmark.querySelectorAll('svg path');
     assertEquals(EXPECTED_LIGHT_LETTER_FILLS.length, paths.length);
@@ -103,7 +105,7 @@ suite('NewTabPageLhsBrandmarkTest', () => {
             EXPECTED_LIGHT_LETTER_FILLS[0], getComputedStyle(letters[0]!).fill);
 
         // Overriding --cr-animations-disabled to 0 enables collapse transitions
-        // and reverse stagger delays (30ms -> 0ms).
+        // and reverse stagger delays.
         document.documentElement.style.setProperty(
             '--cr-animations-disabled', '0');
         assertEquals(
@@ -153,7 +155,7 @@ suite('NewTabPageLhsBrandmarkTest', () => {
         }
 
         // Overriding --cr-animations-disabled to 0 enables expand transitions
-        // and forward stagger delays (40..150ms, fill 120..270ms).
+        // and forward stagger delays.
         document.documentElement.style.setProperty(
             '--cr-animations-disabled', '0');
         assertEquals(
@@ -273,4 +275,185 @@ suite('NewTabPageLhsBrandmarkTest', () => {
     assertEquals(0, metrics.count('NewTabPage.ThreadsRail.Action'));
     assertEquals(0, metrics.count('NewTabPage.ThreadsRail.ExpandedAction'));
   });
+
+  test(
+      'renders and transitions Doodle SuperG and feathered Doodle wordmark',
+      async () => {
+        const doodle: Doodle = {
+          image: null,
+          description: 'Celebrating Earth Day',
+          superGUrl: 'https://www.google.com/logos/light_super_g.png',
+          darkSuperGUrl: 'https://www.google.com/logos/dark_super_g.png',
+          smallDoodle: {
+            imageUrl: 'https://www.google.com/logos/light_small.png',
+            width: 120,
+            height: 44,
+          },
+          darkSmallDoodle: {
+            imageUrl: 'https://www.google.com/logos/dark_small.png',
+            width: 240,
+            height: 88,
+          },
+        };
+
+        // Null doodle keeps standard Super G and Google SVG wordmark.
+        assertFalse(brandmark.$.logoButton.hasAttribute('data-is-doodle'));
+        assertFalse(brandmark.$.wordmark.hasAttribute('data-is-doodle'));
+
+        // Active doodle renders the Doodle Super G and aspect-clamped Doodle
+        // wordmark with feathered mask wipe on #doodleWordmark (not #wordmark,
+        // so #wordmark's focus outline is not clipped).
+        brandmark.doodle = doodle;
+        await microtasksFinished();
+
+        const logoButton = brandmark.$.logoButton;
+        const wordmark = brandmark.$.wordmark;
+
+        assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertEquals(52, logoButton.offsetWidth);
+        assertEquals(52, logoButton.offsetHeight);
+        assertTrue(logoButton.getAttribute('style')!.includes(
+            `chrome://image?url=${encodeURIComponent(doodle.superGUrl!)}`));
+        assertEquals('Celebrating Earth Day', logoButton.getAttribute('title'));
+        assertFalse(logoButton.hasAttribute('aria-label'));
+
+        // Collapsed Doodle wordmark hides #wordmark at opacity 0 while masking
+        // #doodleWordmark at 100% 0 (keeping #wordmark itself unmasked).
+        assertTrue(wordmark.hasAttribute('data-is-doodle'));
+        assertFalse(!!wordmark.querySelector('svg'));
+        const doodleImg =
+            wordmark.querySelector<HTMLImageElement>('#doodleWordmark')!;
+        assertTrue(!!doodleImg);
+        assertEquals(92, doodleImg.width);
+        assertEquals(34, doodleImg.height);
+        assertEquals(
+            `chrome://image?url=${
+                encodeURIComponent(doodle.smallDoodle!.imageUrl)}`,
+            doodleImg.getAttribute('src'));
+        assertEquals('0', getComputedStyle(wordmark).opacity);
+        assertEquals('none', getComputedStyle(wordmark).maskImage);
+        assertEquals('100% 0px', getComputedStyle(doodleImg).maskPosition);
+
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '0');
+        assertEquals(
+            '0.055s, 0s', getComputedStyle(wordmark).transitionDuration);
+        assertEquals('0.3s', getComputedStyle(doodleImg).transitionDuration);
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '1');
+
+        // Expand: Doodle Super G hides; Doodle wordmark wipes to 0% 0 at
+        // opacity 1.
+        brandmark.expanded = true;
+        await microtasksFinished();
+
+        assertTrue(logoButton.inert);
+        assertEquals('0', getComputedStyle(logoButton).opacity);
+        assertFalse(wordmark.inert);
+        assertEquals('visible', getComputedStyle(wordmark).visibility);
+        assertEquals('1', getComputedStyle(wordmark).opacity);
+        assertEquals('none', getComputedStyle(wordmark).maskImage);
+        assertEquals('0% 0px', getComputedStyle(doodleImg).maskPosition);
+        assertEquals(
+            'Celebrating Earth Day', wordmark.getAttribute('aria-label'));
+        assertFalse(wordmark.hasAttribute('title'));
+
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '0');
+        assertEquals(
+            '0.05s, 0s', getComputedStyle(wordmark).transitionDuration);
+        assertEquals('0.35s', getComputedStyle(doodleImg).transitionDuration);
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '1');
+
+        // Dark mode switches to dark Super G and dark aspect-clamped wordmark.
+        brandmark.isDark = true;
+        await microtasksFinished();
+        assertTrue(logoButton.getAttribute('style')!.includes(
+            `chrome://image?url=${encodeURIComponent(doodle.darkSuperGUrl!)}`));
+        const darkImg =
+            wordmark.querySelector<HTMLImageElement>('#doodleWordmark')!;
+        assertEquals(92, darkImg.width);
+        assertEquals(34, darkImg.height);
+        assertEquals(
+            `chrome://image?url=${
+                encodeURIComponent(doodle.darkSmallDoodle!.imageUrl)}`,
+            darkImg.getAttribute('src'));
+
+        // Independent fallback: if darkSmallDoodle is missing while
+        // darkSuperGUrl is present, #logoButton stays Doodle while #wordmark
+        // falls back to the themed dark-mode Google SVG wordmark.
+        brandmark.doodle = {
+          ...doodle,
+          darkSmallDoodle: null,
+        };
+        await microtasksFinished();
+        assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertFalse(wordmark.hasAttribute('data-is-doodle'));
+        assertTrue(!!wordmark.querySelector('svg'));
+        assertEquals(
+            AIM_THREADS_GOOGLE_SEARCH_LABEL,
+            wordmark.getAttribute('aria-label'));
+        assertFalse(wordmark.hasAttribute('title'));
+        assertEquals(
+            DEFAULT_DARK_WORDMARK_FILL,
+            getComputedStyle(wordmark.querySelector('svg path')!).fill);
+
+        // Tall/square Doodle wordmarks are clamped to #wordmark's height while
+        // preserving aspect ratio.
+        brandmark.isDark = false;
+        brandmark.doodle = {
+          ...doodle,
+          smallDoodle: {
+            imageUrl: 'https://www.google.com/logos/square_small.png',
+            width: 100,
+            height: 100,
+          },
+        };
+        await microtasksFinished();
+        const squareImg =
+            wordmark.querySelector<HTMLImageElement>('#doodleWordmark')!;
+        assertEquals(44, squareImg.width);
+        assertEquals(44, squareImg.height);
+
+        // RTL mirrors the feathered mask wipe on #doodleWordmark to reveal from
+        // inline-start.
+        document.documentElement.dir = 'rtl';
+        brandmark.expanded = false;
+        await microtasksFinished();
+        assertTrue(getComputedStyle(squareImg).maskImage.includes('270deg'));
+        assertEquals('0% 0px', getComputedStyle(squareImg).maskPosition);
+
+        brandmark.expanded = true;
+        await microtasksFinished();
+        assertEquals('100% 0px', getComputedStyle(squareImg).maskPosition);
+
+        // Non-HTTPS URLs (including http:// and javascript:) are rejected and
+        // fall back to standard assets.
+        brandmark.doodle = {
+          ...doodle,
+          superGUrl: 'http://www.google.com/logos/light_super_g.png',
+          smallDoodle: {
+            imageUrl: 'http://www.google.com/logos/light_small.png',
+            width: 120,
+            height: 44,
+          },
+        };
+        await microtasksFinished();
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+        assertFalse(wordmark.hasAttribute('data-is-doodle'));
+
+        brandmark.doodle = {
+          ...doodle,
+          superGUrl: 'javascript:alert(1)',
+          smallDoodle: {
+            imageUrl: 'javascript:alert(1)',
+            width: 120,
+            height: 44,
+          },
+        };
+        await microtasksFinished();
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+        assertFalse(wordmark.hasAttribute('data-is-doodle'));
+      });
 });

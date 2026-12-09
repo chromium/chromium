@@ -12,6 +12,7 @@
  * #expanded can cross-fade over the rail background while #brandmark animates
  * continuously above them. */
 :host {
+  --lhs-folded-rail-width: 64px;
   background-color: var(--color-new-tab-page-threads-rail-background);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
