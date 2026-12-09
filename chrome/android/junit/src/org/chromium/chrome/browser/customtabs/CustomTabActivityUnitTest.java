@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -38,7 +39,8 @@ public class CustomTabActivityUnitTest {
         }
     }
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BrowserServicesIntentDataProvider mIntentDataProvider;
 
@@ -68,7 +70,6 @@ public class CustomTabActivityUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testAllowCrossUidActivitySwitchFromBelow_preVanillaIceCream() {
-        when(mIntentDataProvider.hasTargetNetwork()).thenReturn(true);
         CustomTabActivity.maybeAllowCrossUidActivitySwitchFromBelow(mActivity, mIntentDataProvider);
         assertNull(mActivity.mAllowCrossUidActivitySwitchFromBelow);
     }

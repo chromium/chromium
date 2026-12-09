@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
 import org.robolectric.util.TempDirectory;
 
@@ -34,7 +35,9 @@ import java.util.concurrent.TimeoutException;
 @RunWith(BaseRobolectricTestRunner.class)
 public class CustomTabCookiesFetcherUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private ProfileProvider mProfileProvider;
 
     @Mock private CookiesFetcher.Natives mCookiesFetcherJni;
@@ -43,19 +46,18 @@ public class CustomTabCookiesFetcherUnitTest {
 
     @Before
     public void setUp() {
-
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
 
         CookiesFetcherJni.setInstanceForTesting(mCookiesFetcherJni);
-
-        TempDirectory tmpDir = new TempDirectory();
-        String cookieFileDir = tmpDir.create("foo").toAbsolutePath().toString();
-        Mockito.when(mCookiesFetcherJni.getCookieFileDirectory(Mockito.any()))
-                .thenReturn(cookieFileDir);
     }
 
     @Test
     public void testFilesCleanedUpPostRestore() throws IOException, TimeoutException {
+        TempDirectory tmpDir = new TempDirectory();
+        String cookieFileDir = tmpDir.create("foo").toAbsolutePath().toString();
+        Mockito.when(mCookiesFetcherJni.getCookieFileDirectory(Mockito.any()))
+                .thenReturn(cookieFileDir);
+
         CustomTabCookiesFetcher cctCookiesFetcher =
                 new CustomTabCookiesFetcher(mProfileProvider, new SessionStateCryptor(), 7);
 
