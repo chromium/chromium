@@ -61,6 +61,12 @@ compile_ts("util_scripts") {
   sources = [ "resources/utils.ts" ]
 }
 
+compile_ts("frame_tree_utils") {
+  sources = [ "resources/frame_tree_utils.ts" ]
+
+  deps = [ "//ios/web/js_messaging:frame_tree_constants" ]
+}
+
 compile_ts("error_reporting") {
   sources = [ "resources/error_reporting.ts" ]
 

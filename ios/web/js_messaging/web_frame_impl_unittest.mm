@@ -28,6 +28,7 @@
 #import "ios/web/common/features.h"
 #import "ios/web/js_messaging/java_script_content_world_util.h"
 #import "ios/web/js_messaging/java_script_feature_manager.h"
+#import "ios/web/js_messaging/web_frame_tree_details.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_test.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -888,6 +889,36 @@ TEST_F(WebFrameImplTest, TreeDetailsNullWhenFeatureDisabled) {
                               /*is_main_frame=*/true, security_origin_,
                               &fake_web_state_, ContentWorld::kIsolatedWorld);
   EXPECT_EQ(nullptr, isolated_frame.GetFrameTreeDetails());
+  EXPECT_EQ(nullptr, isolated_frame.GetChildFrameWithToken("child_token"));
+}
+
+// Tests `GetChildFrameWithToken()` returns the matching direct child frame in
+// `kIsolatedWorld`, and `nullptr` for unknown tokens or in `kPageContentWorld`.
+TEST_F(WebFrameImplTest, GetChildFrameWithToken) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(web::features::kWebFrameTree);
+
+  constexpr char kChildFrameId[] = "1effd8f52a067c8d3a01762d3c41dfd9";
+  constexpr char kToken[] = "child_token";
+
+  WebFrameImpl parent_frame(mock_frame_info_, kFrameId, /*is_main_frame=*/true,
+                            security_origin_, &fake_web_state_,
+                            ContentWorld::kIsolatedWorld);
+  WebFrameImpl child_frame(mock_frame_info_, kChildFrameId,
+                           /*is_main_frame=*/false, security_origin_,
+                           &fake_web_state_, ContentWorld::kIsolatedWorld);
+  ASSERT_NE(nullptr, parent_frame.GetFrameTreeDetails());
+  ASSERT_NE(nullptr, child_frame.GetFrameTreeDetails());
+  parent_frame.GetFrameTreeDetails()->AddChildFrame(
+      child_frame.GetFrameTreeDetails(), kToken);
+
+  EXPECT_EQ(&child_frame, parent_frame.GetChildFrameWithToken(kToken));
+  EXPECT_EQ(nullptr, parent_frame.GetChildFrameWithToken("unknown_token"));
+
+  WebFrameImpl page_frame(mock_frame_info_, kFrameId, /*is_main_frame=*/true,
+                          security_origin_, &fake_web_state_,
+                          ContentWorld::kPageContentWorld);
+  EXPECT_EQ(nullptr, page_frame.GetChildFrameWithToken(kToken));
 }
 
 }  // namespace web

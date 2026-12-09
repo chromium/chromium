@@ -273,6 +273,15 @@ BrowserState* WebFrameImpl::GetBrowserState() {
   return GetWebState() ? GetWebState()->GetBrowserState() : nullptr;
 }
 
+WebFrame* WebFrameImpl::GetChildFrameWithToken(const std::string& token) {
+  if (!frame_tree_details_) {
+    return nullptr;
+  }
+  WebFrameTreeDetails* child_tree_details =
+      frame_tree_details_->GetChildFrameWithToken(token);
+  return child_tree_details ? child_tree_details->GetFrame() : nullptr;
+}
+
 WebFrameTreeDetails* WebFrameImpl::GetFrameTreeDetails() {
   return frame_tree_details_.get();
 }

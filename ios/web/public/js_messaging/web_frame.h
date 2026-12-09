@@ -46,6 +46,15 @@ class WebFrame : public base::SupportsUserData {
   // `nullptr`, for example, if the WebState has been destroyed.
   virtual BrowserState* GetBrowserState() = 0;
 
+  // Returns the direct child `WebFrame` associated with `token`, or `nullptr`
+  // if no matching child exists or if frame tree tracking is unavailable
+  // (e.g., outside `kIsolatedWorld` or when `kWebFrameTree` is disabled).
+  // `token` is an identifier that uniquely identifies a subframe in both
+  // JavaScript and the native frame tree representation, and is obtained in the
+  // isolated world via `getChildTokenForElement` from
+  // `//ios/web/public/js_messaging/resources/frame_tree_utils.ts`.
+  virtual WebFrame* GetChildFrameWithToken(const std::string& token) = 0;
+
   // Calls the JavaScript function `name` in the frame context. For example, to
   // call trackFormMutations(delay) function from formHandlers API, pass
   // 'form.trackFormMutations' as `name` and the value for the delay parameter

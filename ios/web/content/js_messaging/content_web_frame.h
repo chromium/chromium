@@ -47,6 +47,7 @@ class ContentWebFrame : public WebFrame,
   url::Origin GetSecurityOrigin() const override;
   GURL GetUrl() const override;
   BrowserState* GetBrowserState() override;
+  WebFrame* GetChildFrameWithToken(const std::string& token) override;
   base::WeakPtr<WebFrame> AsWeakPtr() override;
 
   bool CallJavaScriptFunction(const std::string& name,

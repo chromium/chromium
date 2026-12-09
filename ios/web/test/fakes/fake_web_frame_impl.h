@@ -34,6 +34,7 @@ class FakeWebFrameImpl : public FakeWebFrame, public WebFrameInternal {
   url::Origin GetSecurityOrigin() const override;
   GURL GetUrl() const override;
   BrowserState* GetBrowserState() override;
+  WebFrame* GetChildFrameWithToken(const std::string& token) override;
   bool CallJavaScriptFunction(const std::string& name,
                               const base::ListValue& parameters) override;
   bool CallJavaScriptFunction(

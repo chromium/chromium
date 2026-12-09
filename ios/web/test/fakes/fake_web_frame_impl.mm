@@ -129,6 +129,15 @@ BrowserState* FakeWebFrameImpl::GetBrowserState() {
   return browser_state_;
 }
 
+WebFrame* FakeWebFrameImpl::GetChildFrameWithToken(const std::string& token) {
+  if (!frame_tree_details_) {
+    return nullptr;
+  }
+  WebFrameTreeDetails* child_tree_details =
+      frame_tree_details_->GetChildFrameWithToken(token);
+  return child_tree_details ? child_tree_details->GetFrame() : nullptr;
+}
+
 WebFrameTreeDetails* FakeWebFrameImpl::GetFrameTreeDetails() {
   return frame_tree_details_.get();
 }

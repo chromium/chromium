@@ -225,9 +225,22 @@ optimize_ts("frame_tree_listeners_js") {
   ]
 }
 
+optimize_ts("frame_tree_utils_test_api") {
+  testonly = true
+  visibility = [ ":unittests" ]
+
+  sources = [ "resources/frame_tree_utils_test_api.ts" ]
+
+  deps = [
+    "//ios/web/public/js_messaging:frame_tree_utils",
+    "//ios/web/public/js_messaging:gcrweb",
+  ]
+}
+
 source_set("unittests") {
   testonly = true
   deps = [
+    ":frame_tree_utils_test_api",
     ":java_script_content_world_util",
     ":java_script_feature",
     ":java_script_feature_util",
@@ -244,6 +257,7 @@ source_set("unittests") {
     "//ios/web/public/test",
     "//ios/web/public/test:javascript_test",
     "//ios/web/public/test:test_fixture",
+    "//ios/web/public/test:util",
     "//ios/web/public/test/fakes",
     "//ios/web/test:js_test_util_internal",
     "//ios/web/test/fakes",
@@ -256,6 +270,7 @@ source_set("unittests") {
   ]
 
   sources = [
+    "frame_tree_utils_javascript_test.mm",
     "java_script_content_world_unittest.mm",
     "java_script_content_world_util_unittest.mm",
     "java_script_feature_manager_unittest.mm",

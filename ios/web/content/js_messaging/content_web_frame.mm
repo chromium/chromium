@@ -87,6 +87,10 @@ BrowserState* ContentWebFrame::GetBrowserState() {
   return content_web_state_->GetBrowserState();
 }
 
+WebFrame* ContentWebFrame::GetChildFrameWithToken(const std::string& token) {
+  return nullptr;
+}
+
 base::WeakPtr<WebFrame> ContentWebFrame::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
