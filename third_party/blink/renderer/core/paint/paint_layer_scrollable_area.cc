@@ -207,8 +207,12 @@ void PaintLayerScrollableArea::DisposeImpl() {
     scroll_marker_group->SetNeedsScrollersMapUpdate();
   }
   if (InResizeMode()) {
-    if (LocalFrame* frame = GetLayoutBox()->GetFrame())
-      frame->GetEventHandler().ResizeScrollableAreaDestroyed();
+    if (LocalFrame* frame = GetLayoutBox()->GetFrame()) {
+      frame->GetEventHandler().ResizeScrollableAreaDestroyed(this);
+    }
+    if (RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled()) {
+      SetInResizeMode(false);
+    }
   }
 
   if (LocalFrameView* frame_view = GetLayoutBox()->GetFrameView()) {
@@ -2444,6 +2448,9 @@ void PaintLayerScrollableArea::Resize(
   auto* element = To<Element>(GetLayoutBox()->GetNode());
 
   Document& document = element->GetDocument();
+  if (!document.View()) {
+    return;
+  }
 
   float zoom_factor = GetLayoutBox()->Style().EffectiveZoom();
 

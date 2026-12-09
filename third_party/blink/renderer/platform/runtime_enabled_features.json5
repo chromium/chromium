@@ -7700,6 +7700,14 @@
       status: "stable",
       base_feature: "none",
     },
+    {
+      // Kill switch for https://crbug.com/593906043. Scopes touch/stylus CSS
+      // resizer drags to the initiating pointer, handles active drags before
+      // hit-testing/discard, and clears resizer drag state on cancel,
+      // interruption, or scrollable-area disposal.
+      name: "TouchResizerDragScopedToPointer",
+      status: "stable",
+    },
     // Set to reflect the kTouchTextEditingRedesign feature.
     {
       name: "TouchTextEditingRedesign",

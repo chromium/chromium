@@ -356,6 +356,14 @@ void ScrollManager::ClearResizeScrollableArea(bool should_not_be_null) {
   resize_scrollable_area_ = nullptr;
 }
 
+void ScrollManager::ClearResizeScrollableAreaIfMatching(
+    PaintLayerScrollableArea* scrollable_area) {
+  if (scrollable_area && resize_scrollable_area_ == scrollable_area) {
+    ClearResizeScrollableArea(false);
+    resize_position_to_size_transform_ = {};
+  }
+}
+
 void ScrollManager::SetResizeScrollableArea(PaintLayer* layer, gfx::Point p) {
   resize_scrollable_area_ = layer->GetScrollableArea();
   resize_scrollable_area_->SetInResizeMode(true);

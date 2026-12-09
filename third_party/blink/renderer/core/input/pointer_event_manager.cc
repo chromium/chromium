@@ -23,9 +23,11 @@
 #include "third_party/blink/renderer/core/input/event_handling_util.h"
 #include "third_party/blink/renderer/core/input/mouse_event_manager.h"
 #include "third_party/blink/renderer/core/input/touch_action_util.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/loader/anchor_element_interaction_tracker.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
+#include "third_party/blink/renderer/core/page/frame_tree.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/pointer_lock_controller.h"
 #include "third_party/blink/renderer/core/page/touch_adjustment.h"
@@ -49,6 +51,34 @@ const char kSkipTouchEventFilterTrialTypeParamName[] = "type";
 
 size_t ToPointerTypeIndex(WebPointerProperties::PointerType t) {
   return static_cast<size_t>(t);
+}
+
+bool IsTouchOrStylusPointer(WebPointerProperties::PointerType pointer_type) {
+  return pointer_type == WebPointerProperties::PointerType::kTouch ||
+         pointer_type == WebPointerProperties::PointerType::kPen ||
+         pointer_type == WebPointerProperties::PointerType::kEraser;
+}
+
+bool IsBoxInAttachedFrame(const LayoutBox& box, const LocalFrame& root_frame) {
+  const Document& document = box.GetDocument();
+  const LocalFrame* current = document.GetFrame();
+  if (!current || document.View() != current->View()) {
+    return false;
+  }
+  while (current) {
+    const LocalFrameView* view = current->View();
+    if (!view) {
+      return false;
+    }
+    if (current == &root_frame) {
+      return true;
+    }
+    if (!view->IsAttached()) {
+      return false;
+    }
+    current = DynamicTo<LocalFrame>(current->Tree().Parent());
+  }
+  return false;
 }
 
 bool HasPointerEventListener(const EventHandlerRegistry& registry) {
@@ -107,8 +137,13 @@ void PointerEventManager::Clear() {
   original_element_under_pointer_removed_.clear();
   pointer_capture_target_.clear();
   pending_pointer_capture_target_.clear();
-  resize_scrollable_area_.Clear();
-  resize_position_to_size_transform_ = {};
+  if (RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled()) {
+    ClearResizeState();
+  } else {
+    resize_scrollable_area_ = nullptr;
+    resize_position_to_size_transform_ = {};
+    resize_pointer_.reset();
+  }
   skip_touch_filter_discrete_ = false;
   skip_touch_filter_all_ = false;
   discarded_event_.target = DOMNodeIdType();
@@ -408,6 +443,12 @@ void PointerEventManager::HandlePointerInterruption(
       }
 
       non_hovering_pointers_canceled_ = true;
+    }
+
+    if (RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled()) {
+      // All non-hovering pointers are being canceled, including any pointer
+      // currently driving a touch/stylus resize.
+      ClearResizeState();
     }
   }
 
@@ -784,6 +825,9 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
   // The rest of this function doesn't handle hovering (i.e. mouse like) events.
 
   WebPointerEvent pointer_event = event.WebPointerEventInRootFrame();
+  if (HandleActiveResizerDrag(pointer_event)) {
+    return WebInputEventResult::kHandledSuppressed;
+  }
   if (ShouldAdjustPointerEvent(event))
     AdjustPointerEvent(pointer_event);
   event_handling_util::PointerEventTarget pointer_event_target =
@@ -909,31 +953,104 @@ bool PointerEventManager::HandleScrollbarTouchDrag(const WebPointerEvent& event,
   return handled;
 }
 
+// static
+PointerEventManager::ActiveDragPointer
+PointerEventManager::ActiveDragPointer::FromEvent(
+    const WebPointerEvent& event) {
+  // Match PointerEventFactory::PointerTypeNameForWebPointPointerType:
+  // treat kEraser and kPen as the same stylus pointer stream.
+  WebPointerProperties::PointerType normalized_type =
+      event.pointer_type == WebPointerProperties::PointerType::kEraser
+          ? WebPointerProperties::PointerType::kPen
+          : event.pointer_type;
+  return ActiveDragPointer{normalized_type, event.id};
+}
+
+bool PointerEventManager::HandleActiveResizerDrag(
+    const WebPointerEvent& event) {
+  if (resize_pointer_ != ActiveDragPointer::FromEvent(event) ||
+      !RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled()) {
+    return false;
+  }
+
+  switch (event.GetType()) {
+    case WebInputEvent::Type::kPointerDown:
+      // Prior up/cancel for this pointer stream was not received; clear stale
+      // state and let the new pointerdown be processed normally.
+      ClearResizeState();
+      return false;
+    case WebInputEvent::Type::kPointerMove:
+      if (!IsResizerDragValid()) {
+        ClearResizeState();
+        return false;
+      }
+      resize_scrollable_area_->Resize(
+          gfx::ToRoundedPoint(event.PositionInWidget()),
+          resize_position_to_size_transform_);
+      return true;
+    case WebInputEvent::Type::kPointerUp:
+    case WebInputEvent::Type::kPointerCancel:
+      ClearResizeState();
+      return true;
+    default:
+      return false;
+  }
+}
+
 bool PointerEventManager::HandleResizerDrag(
     const WebPointerEvent& event,
     const event_handling_util::PointerEventTarget& pointer_event_target) {
+  const bool is_scoped_to_pointer =
+      RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled();
+  if (is_scoped_to_pointer &&
+      event.GetType() != WebPointerEvent::Type::kPointerDown) {
+    return false;
+  }
+
   switch (event.GetType()) {
     case WebPointerEvent::Type::kPointerDown: {
+      if (is_scoped_to_pointer) {
+        if (!IsTouchOrStylusPointer(event.pointer_type)) {
+          return false;
+        }
+        if (resize_pointer_.has_value()) {
+          if (IsResizerDragValid()) {
+            return false;
+          }
+          ClearResizeState();
+        }
+      }
+
       Node* node = pointer_event_target.target_element;
       if (!node || !node->GetLayoutObject() ||
-          !node->GetLayoutObject()->EnclosingLayer())
+          !node->GetLayoutObject()->EnclosingLayer() ||
+          !pointer_event_target.target_frame ||
+          !pointer_event_target.target_frame->View()) {
         return false;
+      }
 
       PaintLayer* layer = node->GetLayoutObject()->EnclosingLayer();
-      if (!layer->GetScrollableArea())
+      PaintLayerScrollableArea* scrollable_area = layer->GetScrollableArea();
+      if (!scrollable_area ||
+          (is_scoped_to_pointer && scrollable_area->InResizeMode())) {
         return false;
+      }
 
       gfx::Point p =
           pointer_event_target.target_frame->View()->ConvertFromRootFrame(
               gfx::ToFlooredPoint(event.PositionInWidget()));
-      if (layer->GetScrollableArea()->IsAbsolutePointInResizeControl(
-              p, kResizerForTouch)) {
-        resize_scrollable_area_ = layer->GetScrollableArea();
+      if (scrollable_area->IsAbsolutePointInResizeControl(p,
+                                                          kResizerForTouch)) {
+        resize_scrollable_area_ = scrollable_area;
         resize_scrollable_area_->SetInResizeMode(true);
-        frame_->GetPage()->GetChromeClient().SetTouchAction(frame_,
-                                                            TouchAction::kNone);
+        if (Page* page = frame_->GetPage()) {
+          page->GetChromeClient().SetTouchAction(frame_, TouchAction::kNone);
+        }
         resize_position_to_size_transform_ =
             resize_scrollable_area_->InitializeResizeTransform(p);
+        if (is_scoped_to_pointer) {
+          resize_pointer_ = ActiveDragPointer::FromEvent(event);
+        }
         return true;
       }
       break;
@@ -951,9 +1068,7 @@ bool PointerEventManager::HandleResizerDrag(
     }
     case WebInputEvent::Type::kPointerUp: {
       if (resize_scrollable_area_ && resize_scrollable_area_->InResizeMode()) {
-        resize_scrollable_area_->SetInResizeMode(false);
-        resize_scrollable_area_.Clear();
-        resize_position_to_size_transform_ = {};
+        ClearResizeState();
         return true;
       }
       break;
@@ -962,6 +1077,39 @@ bool PointerEventManager::HandleResizerDrag(
       return false;
   }
   return false;
+}
+
+bool PointerEventManager::IsResizerDragValid() const {
+  if (!resize_scrollable_area_ || !resize_scrollable_area_->InResizeMode()) {
+    return false;
+  }
+  PaintLayer* layer = resize_scrollable_area_->Layer();
+  LayoutBox* layout_box = layer ? layer->GetLayoutBox() : nullptr;
+  if (!layout_box || !layout_box->CanResize()) {
+    return false;
+  }
+  Node* node = layout_box->GetNode();
+  if (!node || !node->IsElementNode() || !node->isConnected()) {
+    return false;
+  }
+  return IsBoxInAttachedFrame(*layout_box, *frame_);
+}
+
+void PointerEventManager::ClearResizeState() {
+  PaintLayerScrollableArea* scrollable_area = resize_scrollable_area_;
+  resize_scrollable_area_ = nullptr;
+  resize_position_to_size_transform_ = {};
+  resize_pointer_.reset();
+  if (scrollable_area) {
+    scrollable_area->SetInResizeMode(false);
+  }
+}
+
+void PointerEventManager::ClearResizerDragIfMatching(
+    PaintLayerScrollableArea* scrollable_area) {
+  if (scrollable_area && resize_scrollable_area_ == scrollable_area) {
+    ClearResizeState();
+  }
 }
 
 WebInputEventResult PointerEventManager::CreateAndDispatchPointerEvent(

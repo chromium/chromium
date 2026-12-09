@@ -91,6 +91,8 @@ class CORE_EXPORT ScrollManager : public GarbageCollected<ScrollManager> {
   // Clears |m_resizeScrollableArea|. if |shouldNotBeNull| is true this
   // function DCHECKs to make sure that variable is indeed not null.
   void ClearResizeScrollableArea(bool should_not_be_null);
+  void ClearResizeScrollableAreaIfMatching(
+      PaintLayerScrollableArea* scrollable_area);
   void SetResizeScrollableArea(PaintLayer*, gfx::Point);
 
   // Determines whether the scroll-chain should be propagated upwards given a

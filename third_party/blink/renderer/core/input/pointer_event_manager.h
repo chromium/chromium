@@ -6,8 +6,10 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_INPUT_POINTER_EVENT_MANAGER_H_
 
 #include <array>
+#include <optional>
 
 #include "third_party/blink/public/common/dom/dom_node_id.h"
+#include "third_party/blink/public/common/input/web_pointer_properties.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/input/boundary_event_dispatcher.h"
 #include "third_party/blink/renderer/core/input/touch_event_manager.h"
@@ -21,7 +23,6 @@ namespace blink {
 
 class LocalFrame;
 class MouseEventManager;
-class WebPointerProperties;
 
 // Width and height of area of rectangle to hit test for potentially important
 // input fields to write into. This improves the chances of writing into the
@@ -136,6 +137,10 @@ class CORE_EXPORT PointerEventManager final
   PointerEventFactory::PointerTarget* GetPointerUpTarget(
       PointerId pointer_id) const;
   void RemovePointerTargets(PointerId pointer_id);
+
+  // Clears active touch/stylus resizer drag state if it references
+  // `scrollable_area`.
+  void ClearResizerDragIfMatching(PaintLayerScrollableArea* scrollable_area);
 
  private:
   // We use int64_t to cover the whole range for PointerId with no
@@ -256,10 +261,22 @@ class CORE_EXPORT PointerEventManager final
   // filtering on the given event.
   bool ShouldFilterEvent(PointerEvent* pointer_event);
 
+  struct ActiveDragPointer {
+    static ActiveDragPointer FromEvent(const WebPointerEvent& event);
+
+    WebPointerProperties::PointerType pointer_type;
+    PointerId id;
+
+    bool operator==(const ActiveDragPointer&) const = default;
+  };
+
   bool HandleScrollbarTouchDrag(const WebPointerEvent&, Scrollbar*);
 
+  bool HandleActiveResizerDrag(const WebPointerEvent&);
   bool HandleResizerDrag(const WebPointerEvent&,
                          const event_handling_util::PointerEventTarget&);
+  bool IsResizerDragValid() const;
+  void ClearResizeState();
 
   // NOTE: If adding a new field to this class please ensure that it is
   // cleared in |PointerEventManager::clear()|.
@@ -268,6 +285,7 @@ class CORE_EXPORT PointerEventManager final
 
   WeakMember<PaintLayerScrollableArea> resize_scrollable_area_;
   gfx::Transform resize_position_to_size_transform_;
+  std::optional<ActiveDragPointer> resize_pointer_;
 
   // Prevents firing mousedown, mousemove & mouseup in-between a canceled
   // pointerdown and next pointerup/pointercancel.

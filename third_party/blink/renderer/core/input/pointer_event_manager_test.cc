@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/pointer_type_names.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
@@ -1059,6 +1060,231 @@ TEST_F(PointerEventManagerTest,
       1u, child_perf->eventCounts()->Map().at(event_type_names::kPointerdown));
   EXPECT_EQ(1u,
             child_perf->eventCounts()->Map().at(event_type_names::kPointerup));
+}
+
+class TouchResizerPointerEventManagerTest : public PointerEventManagerTest {
+ protected:
+  void TearDown() override {
+    pad_move_ = nullptr;
+    PointerEventManagerTest::TearDown();
+  }
+
+  void LoadCrossOriginResizerPage() {
+    WebView().MainFrameViewWidget()->Resize(gfx::Size(500, 500));
+    SimRequest main_resource("https://example.com/test.html", "text/html");
+    SimRequest child_resource("https://sub.example.com/child.html",
+                              "text/html");
+    LoadURL("https://example.com/test.html");
+    main_resource.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        #child {
+          position: absolute; left: 0; top: 0;
+          width: 200px; height: 200px; border: none;
+        }
+        #pad {
+          position: absolute; left: 250px; top: 0;
+          width: 220px; height: 220px;
+        }
+      </style>
+      <iframe id="child" src="https://sub.example.com/child.html"></iframe>
+      <div id="pad"></div>
+    )HTML");
+    child_resource.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        #box {
+          width: 100px; height: 100px; overflow: hidden; resize: both;
+        }
+      </style>
+      <div id="box"></div>
+      <script>
+        new IntersectionObserver(() => {}, {trackVisibility: true, delay: 100})
+            .observe(document.documentElement);
+      </script>
+    )HTML");
+    Compositor().BeginFrame();
+
+    // Past the IOv2 frame-stability threshold so initial pointerdowns on the
+    // newly loaded cross-origin iframe are not discarded.
+    event_timestamp_ = base::TimeTicks::Now() + base::Seconds(2);
+
+    Element* pad = GetElementById("pad");
+    ASSERT_TRUE(pad);
+    pad_move_ = MakeGarbageCollected<CheckPointerEventListenerCallback>();
+    pad->addEventListener(event_type_names::kPointermove, pad_move_);
+  }
+
+  Element* ChildBox() {
+    auto* iframe = To<HTMLIFrameElement>(GetElementById("child"));
+    return iframe && iframe->contentDocument()
+               ? iframe->contentDocument()->getElementById(AtomicString("box"))
+               : nullptr;
+  }
+
+  WebInputEventResult DispatchTouch(
+      WebInputEvent::Type type,
+      PointerId id,
+      const gfx::PointF& pos,
+      int modifiers = WebInputEvent::kNoModifiers) {
+    WebPointerEvent event(
+        type,
+        WebPointerProperties(id, WebPointerProperties::PointerType::kTouch,
+                             WebPointerProperties::Button::kLeft, pos, pos, 0,
+                             0),
+        /*width_param=*/1.0f, /*height_param=*/1.0f);
+    event.SetModifiers(modifiers);
+    event.SetTimeStamp(event_timestamp_);
+    event.SetFrameScale(1.0f);
+    event.hovering = false;
+    WebInputEventResult result =
+        GetEventHandler().HandlePointerEvent(event, {}, {});
+    GetEventHandler().DispatchBufferedTouchEvents();
+    return result;
+  }
+
+  void DispatchPadDrag(PointerId id) {
+    DispatchTouch(WebInputEvent::Type::kPointerDown, id, gfx::PointF(300, 100));
+    DispatchTouch(WebInputEvent::Type::kPointerMove, id, gfx::PointF(350, 150));
+    DispatchTouch(WebInputEvent::Type::kPointerUp, id, gfx::PointF(350, 150));
+    if (Compositor().NeedsBeginFrame()) {
+      Compositor().BeginFrame();
+    }
+  }
+
+  base::TimeTicks event_timestamp_;
+  Persistent<CheckPointerEventListenerCallback> pad_move_;
+};
+
+TEST_F(TouchResizerPointerEventManagerTest,
+       TouchResizerDragScopedToInitiatingPointer) {
+  LoadCrossOriginResizerPage();
+  Element* box = ChildBox();
+  ASSERT_TRUE(box);
+  PaintLayerScrollableArea* box_area = box->GetLayoutBox()->GetScrollableArea();
+  ASSERT_TRUE(box_area);
+  ASSERT_FALSE(box_area->InResizeMode());
+  ASSERT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+  ASSERT_EQ(pad_move_->numEventsReceived(), 0);
+
+  // Pointer 1 starts a touch resize on #box in the cross-origin subframe.
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 1, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+
+  // Pointer 2 dragging #pad in the top-level document must not be hijacked.
+  DispatchPadDrag(2);
+  EXPECT_TRUE(box_area->InResizeMode());
+  EXPECT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+  EXPECT_EQ(pad_move_->numEventsReceived(), 1);
+
+  // Pointer 1 still resizes #box and ends the drag on pointerup.
+  EXPECT_EQ(DispatchTouch(WebInputEvent::Type::kPointerMove, 1,
+                          gfx::PointF(135, 125)),
+            WebInputEventResult::kHandledSuppressed);
+  Compositor().BeginFrame();
+  EXPECT_GT(box->GetLayoutBox()->StitchedSize().width, LayoutUnit(100));
+  EXPECT_GT(box->GetLayoutBox()->StitchedSize().height, LayoutUnit(100));
+
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerUp, 1, gfx::PointF(135, 125)),
+      WebInputEventResult::kHandledSuppressed);
+  EXPECT_FALSE(box_area->InResizeMode());
+}
+
+TEST_F(TouchResizerPointerEventManagerTest,
+       TouchResizerDragClearedOnAbortInvalidationAndRemoval) {
+  LoadCrossOriginResizerPage();
+  Element* box = ChildBox();
+  ASSERT_TRUE(box);
+  ASSERT_TRUE(box->GetDocument().GetFrame()->NeedsOcclusionTracking());
+  ASSERT_TRUE(box->GetDocument().GetFrame()->HasCrossOriginAncestorFrame());
+  Persistent<PaintLayerScrollableArea> box_area =
+      box->GetLayoutBox()->GetScrollableArea();
+  ASSERT_TRUE(box_area);
+  ASSERT_FALSE(box_area->InResizeMode());
+  ASSERT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+  ASSERT_EQ(pad_move_->numEventsReceived(), 0);
+
+  // 1. kPointerCancel clears resize state.
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 1, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+  EXPECT_EQ(DispatchTouch(WebInputEvent::Type::kPointerCancel, 1,
+                          gfx::PointF(95, 95)),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_FALSE(box_area->InResizeMode());
+  DispatchPadDrag(1);
+  EXPECT_EQ(pad_move_->numEventsReceived(), 1);
+  EXPECT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+
+  // 2. kPointerCausedUaAction interruption clears resize state.
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 2, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+  GetEventHandler().HandlePointerEvent(
+      WebPointerEvent::CreatePointerCausesUaActionEvent(
+          WebPointerProperties::PointerType::kTouch, event_timestamp_),
+      {}, {});
+  EXPECT_FALSE(box_area->InResizeMode());
+  DispatchTouch(WebInputEvent::Type::kPointerUp, 2, gfx::PointF(95, 95));
+  DispatchPadDrag(3);
+  EXPECT_EQ(pad_move_->numEventsReceived(), 2);
+  EXPECT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+
+  // 3. kPointerUp targeting a recently moved IOv2 frame still ends the resize.
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 4, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerUp, 4, gfx::PointF(95, 95),
+                    WebInputEvent::kTargetFrameMovedRecentlyForIOv2),
+      WebInputEventResult::kHandledSuppressed);
+  EXPECT_FALSE(box_area->InResizeMode());
+  DispatchPadDrag(5);
+  EXPECT_EQ(pad_move_->numEventsReceived(), 3);
+  EXPECT_EQ(box->GetLayoutBox()->StitchedSize(),
+            PhysicalSize(LayoutUnit(100), LayoutUnit(100)));
+
+  // 4. Changing `resize` to `none` mid-drag clears state on the next move.
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 6, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+  box->SetInlineStyleProperty(CSSPropertyID::kResize, "none");
+  Compositor().BeginFrame();
+  DispatchTouch(WebInputEvent::Type::kPointerMove, 6, gfx::PointF(300, 100));
+  EXPECT_FALSE(box_area->InResizeMode());
+  EXPECT_EQ(pad_move_->numEventsReceived(), 4);
+  DispatchTouch(WebInputEvent::Type::kPointerUp, 6, gfx::PointF(300, 100));
+
+  // 5. Removing the resized element mid-drag clears LocalFrameRoot state via
+  // DisposeImpl() without hitting ScrollManager DCHECKs.
+  box->SetInlineStyleProperty(CSSPropertyID::kResize, "both");
+  Compositor().BeginFrame();
+  box_area = box->GetLayoutBox()->GetScrollableArea();
+  ASSERT_TRUE(box_area);
+  EXPECT_EQ(
+      DispatchTouch(WebInputEvent::Type::kPointerDown, 7, gfx::PointF(95, 95)),
+      WebInputEventResult::kHandledSuppressed);
+  ASSERT_TRUE(box_area->InResizeMode());
+  box->remove();
+  Compositor().BeginFrame();
+  EXPECT_FALSE(box_area->InResizeMode());
+  EXPECT_NE(
+      DispatchTouch(WebInputEvent::Type::kPointerUp, 7, gfx::PointF(300, 100)),
+      WebInputEventResult::kHandledSuppressed);
 }
 
 }  // namespace blink

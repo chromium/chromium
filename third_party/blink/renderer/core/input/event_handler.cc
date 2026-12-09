@@ -2463,8 +2463,20 @@ void EventHandler::SetResizingFrameSet(HTMLFrameSetElement* frame_set) {
   frame_set_being_resized_ = frame_set;
 }
 
-void EventHandler::ResizeScrollableAreaDestroyed() {
-  scroll_manager_->ClearResizeScrollableArea(true);
+void EventHandler::ResizeScrollableAreaDestroyed(
+    PaintLayerScrollableArea* scrollable_area) {
+  if (!RuntimeEnabledFeatures::TouchResizerDragScopedToPointerEnabled()) {
+    scroll_manager_->ClearResizeScrollableArea(true);
+    return;
+  }
+
+  scroll_manager_->ClearResizeScrollableAreaIfMatching(scrollable_area);
+  pointer_event_manager_->ClearResizerDragIfMatching(scrollable_area);
+  LocalFrame& local_root = frame_->LocalFrameRoot();
+  if (&local_root != frame_) {
+    local_root.GetEventHandler()
+        .pointer_event_manager_->ClearResizerDragIfMatching(scrollable_area);
+  }
 }
 
 void EventHandler::HoverTimerFired(TimerBase*) {

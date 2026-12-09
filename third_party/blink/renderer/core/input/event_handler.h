@@ -69,6 +69,7 @@ class HitTestResult;
 class LayoutObject;
 class LocalFrame;
 class Node;
+class PaintLayerScrollableArea;
 class ScrollableArea;
 class Scrollbar;
 class SelectionController;
@@ -162,7 +163,7 @@ class CORE_EXPORT EventHandler final : public GarbageCollected<EventHandler> {
 
   void SetResizingFrameSet(HTMLFrameSetElement*);
 
-  void ResizeScrollableAreaDestroyed();
+  void ResizeScrollableAreaDestroyed(PaintLayerScrollableArea* scrollable_area);
 
   gfx::PointF LastKnownMousePositionInRootFrame() const;
   gfx::PointF LastKnownMouseScreenPosition() const;
