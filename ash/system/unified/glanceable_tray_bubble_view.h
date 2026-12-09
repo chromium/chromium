@@ -68,7 +68,7 @@ class ASH_EXPORT GlanceableTrayBubbleView
 
   // TrayBubbleView:
   void AddedToWidget() override;
-  void OnWidgetClosing(views::Widget* widget) override;
+  void OnBubbleWidgetClosing() override;
 
   // ScreenLayoutObserver:
   void OnDidApplyDisplayChanges() override;

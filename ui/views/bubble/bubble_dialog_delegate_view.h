@@ -682,12 +682,15 @@ class VIEWS_EXPORT BubbleDialogDelegate
   // deliberately unspecified.
   //
   // TODO(ellyjones): Get rid of these.
-  virtual void OnWidgetClosing(Widget* widget) {}
   virtual void OnWidgetDestroying(Widget* widget) {}
   virtual void OnWidgetActivationChanged(Widget* widget, bool active) {}
   virtual void OnWidgetDestroyed(Widget* widget) {}
   virtual void OnWidgetBoundsChanged(Widget* widget, const gfx::Rect& bounds) {}
   virtual void OnWidgetVisibilityChanged(Widget* widget, bool visible) {}
+
+  // Called once when the bubble widget begins closing. Subclasses that override
+  // this must call the base implementation.
+  virtual void OnBubbleWidgetClosing();
 
  private:
   static Widget* CreateBubbleInternal(
@@ -731,7 +734,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
 
   // Notify the BubbleDialogDelegate about changes in the bubble Widget. You do
   // not need to call these yourself.
-  void OnBubbleWidgetClosing();
+  void HandleBubbleWidgetClosing();
   void OnBubbleWidgetVisibilityChanged(bool visible);
   void OnBubbleWidgetActivationChanged(bool active);
 
@@ -778,6 +781,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
   std::unique_ptr<AnchorViewObserver> anchor_view_observer_;
   std::unique_ptr<AnchorWidgetObserver> anchor_widget_observer_;
   std::unique_ptr<BubbleWidgetObserver> bubble_widget_observer_;
+  bool bubble_widget_closing_handled_ = false;
   bool adjust_if_offscreen_ = true;
   bool adjust_if_offscreen_explicitly_set_ = false;
   bool focus_traversable_from_anchor_view_ = true;

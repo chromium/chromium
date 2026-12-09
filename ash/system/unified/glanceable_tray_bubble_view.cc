@@ -307,7 +307,7 @@ void GlanceableTrayBubbleView::AddedToWidget() {
   TrayBubbleView::AddedToWidget();
 }
 
-void GlanceableTrayBubbleView::OnWidgetClosing(views::Widget* widget) {
+void GlanceableTrayBubbleView::OnBubbleWidgetClosing() {
   if (tasks_bubble_view_) {
     tasks_bubble_view_->CancelUpdates();
   }
@@ -315,7 +315,7 @@ void GlanceableTrayBubbleView::OnWidgetClosing(views::Widget* widget) {
     classroom_bubble_student_view_->CancelUpdates();
   }
 
-  TrayBubbleView::OnWidgetClosing(widget);
+  TrayBubbleView::OnBubbleWidgetClosing();
 }
 
 void GlanceableTrayBubbleView::OnDidApplyDisplayChanges() {

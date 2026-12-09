@@ -406,11 +406,6 @@ class BubbleDialogDelegate::BubbleWidgetObserver : public WidgetObserver {
   }
   ~BubbleWidgetObserver() override = default;
 
-  void OnWidgetClosing(Widget* widget) override {
-    owner_->OnBubbleWidgetClosing();
-    owner_->OnWidgetClosing(widget);
-  }
-
   void OnWidgetDestroying(Widget* widget) override {
     owner_->OnWidgetDestroying(widget);
   }
@@ -418,6 +413,8 @@ class BubbleDialogDelegate::BubbleWidgetObserver : public WidgetObserver {
   void OnWidgetDestroyed(Widget* widget) override {
     CHECK(observation_.IsObservingSource(widget), base::NotFatalUntil::M163);
     observation_.Reset();
+    // Backstop if a subclass skips `WidgetDelegate::WindowClosing()`.
+    owner_->HandleBubbleWidgetClosing();
     owner_->OnWidgetDestroyed(widget);
   }
 
@@ -535,6 +532,16 @@ BubbleDialogDelegate::BubbleDialogDelegate(BubbleAnchor anchor,
                 bubble_created_time));
       },
       base::Unretained(this), *bubble_created_time_));
+  // Run close cleanup synchronously on `Widget::Close()`, or during
+  // `WindowClosing()` on `Widget::CloseNow()` and native teardown.
+  // SAFETY: `WidgetDelegate` owns both callbacks.
+  RegisterWindowWillCloseCallback(
+      RegisterWillCloseCallbackPassKey(),
+      base::BindOnce(&BubbleDialogDelegate::HandleBubbleWidgetClosing,
+                     base::Unretained(this)));
+  RegisterWindowClosingCallback(
+      base::BindOnce(&BubbleDialogDelegate::HandleBubbleWidgetClosing,
+                     base::Unretained(this)));
 }
 
 BubbleDialogDelegate::BubbleDialogDelegate(View* anchor_view,
@@ -733,6 +740,15 @@ View* BubbleDialogDelegateView::GetContentsView() {
 
 const View* BubbleDialogDelegateView::AsView(AsViewPassKey) const {
   return this;
+}
+
+void BubbleDialogDelegate::HandleBubbleWidgetClosing() {
+  if (bubble_widget_closing_handled_) {
+    return;
+  }
+
+  bubble_widget_closing_handled_ = true;
+  OnBubbleWidgetClosing();
 }
 
 void BubbleDialogDelegate::OnBubbleWidgetClosing() {

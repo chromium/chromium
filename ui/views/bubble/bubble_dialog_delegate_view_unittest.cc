@@ -270,6 +270,21 @@ class BubbleUmaLoggerTest : public ViewsTestBase {
   base::test::ScopedFeatureList feature_list_;
 };
 
+class SwallowsWindowClosingBubbleDelegate
+    : public TestBubbleDialogDelegateView {
+  METADATA_HEADER(SwallowsWindowClosingBubbleDelegate,
+                  TestBubbleDialogDelegateView)
+
+ public:
+  explicit SwallowsWindowClosingBubbleDelegate(View* anchor_view)
+      : TestBubbleDialogDelegateView(anchor_view) {}
+
+  void WindowClosing() override {}
+};
+
+BEGIN_METADATA(SwallowsWindowClosingBubbleDelegate)
+END_METADATA
+
 }  // namespace
 
 TEST_F(BubbleDialogDelegateViewTest, CreateDelegate) {
@@ -2283,6 +2298,83 @@ TEST_F(BubbleDialogDelegateViewTest, BubbleMetrics) {
   histogram.ExpectTotalCount("Bubble.All.CloseReason", 1);
   histogram.ExpectTotalCount("Bubble.All.CreateToPresentationTime", 1);
   histogram.ExpectTotalCount("Bubble.All.CreateToVisibleTime", 1);
+  histogram.ExpectTotalCount("Bubble.All.TimeVisible", 1);
+}
+
+TEST_F(BubbleDialogDelegateViewTest, CloseHandlesAnchorAndMetricsOnceOnClose) {
+  base::HistogramTester histogram;
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  View* anchor_view = anchor_widget->GetContentsView();
+  auto bubble_delegate_unique =
+      std::make_unique<TestBubbleDialogDelegateView>(anchor_view);
+  TestBubbleDialogDelegateView* bubble_delegate = bubble_delegate_unique.get();
+  Widget* bubble_widget =
+      BubbleDialogDelegateView::CreateBubble(std::move(bubble_delegate_unique));
+  bubble_widget->Show();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            bubble_delegate);
+
+  test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  bubble_widget->Close();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            nullptr);
+  histogram.ExpectTotalCount("Bubble.All.CloseReason", 1);
+  histogram.ExpectTotalCount("Bubble.All.TimeVisible", 1);
+
+  destroyed_waiter.Wait();
+
+  histogram.ExpectTotalCount("Bubble.All.CloseReason", 1);
+  histogram.ExpectTotalCount("Bubble.All.TimeVisible", 1);
+}
+
+TEST_F(BubbleDialogDelegateViewTest, CloseNowHandlesAnchorAndMetricsOnce) {
+  base::HistogramTester histogram;
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  View* anchor_view = anchor_widget->GetContentsView();
+  auto bubble_delegate_unique =
+      std::make_unique<TestBubbleDialogDelegateView>(anchor_view);
+  TestBubbleDialogDelegateView* bubble_delegate = bubble_delegate_unique.get();
+  Widget* bubble_widget =
+      BubbleDialogDelegateView::CreateBubble(std::move(bubble_delegate_unique));
+  bubble_widget->Show();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            bubble_delegate);
+
+  bubble_widget->CloseNow();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            nullptr);
+  histogram.ExpectTotalCount("Bubble.All.CloseReason", 1);
+  histogram.ExpectTotalCount("Bubble.All.TimeVisible", 1);
+}
+
+TEST_F(BubbleDialogDelegateViewTest,
+       CloseNowBackstopRunsWhenSubclassSwallowsWindowClosing) {
+  base::HistogramTester histogram;
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  View* anchor_view = anchor_widget->GetContentsView();
+  auto bubble_delegate_unique =
+      std::make_unique<SwallowsWindowClosingBubbleDelegate>(anchor_view);
+  SwallowsWindowClosingBubbleDelegate* bubble_delegate =
+      bubble_delegate_unique.get();
+  Widget* bubble_widget =
+      BubbleDialogDelegateView::CreateBubble(std::move(bubble_delegate_unique));
+  bubble_widget->Show();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            bubble_delegate);
+
+  bubble_widget->CloseNow();
+
+  EXPECT_EQ(BubbleDialogDelegate::GetAnchoredDialog(BubbleAnchor(anchor_view)),
+            nullptr);
+  histogram.ExpectTotalCount("Bubble.All.CloseReason", 1);
   histogram.ExpectTotalCount("Bubble.All.TimeVisible", 1);
 }
 

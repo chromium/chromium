@@ -512,7 +512,7 @@ TrayBubbleView::TrayBubbleType TrayBubbleView::GetBubbleType() const {
   return params_.type;
 }
 
-void TrayBubbleView::OnWidgetClosing(Widget* widget) {
+void TrayBubbleView::OnBubbleWidgetClosing() {
   // We no longer need to watch key events for activation if the widget is
   // closing.
   reroute_event_handler_.reset();
@@ -521,7 +521,7 @@ void TrayBubbleView::OnWidgetClosing(Widget* widget) {
     NotifyTrayBubbleClosed();
   }
 
-  BubbleDialogDelegateView::OnWidgetClosing(widget);
+  BubbleDialogDelegateView::OnBubbleWidgetClosing();
 }
 
 void TrayBubbleView::OnWidgetActivationChanged(Widget* widget, bool active) {
