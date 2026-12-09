@@ -29,6 +29,8 @@ class MediaSessionItemProducerObserver : public base::CheckedObserver {
   virtual void OnMediaSessionPositionChanged(
       const std::string& id,
       const std::optional<media_session::MediaPosition>& position) {}
+  virtual void OnMediaSessionFocusLost(const std::string& id) {}
+  virtual void OnMediaSessionRemoved(const std::string& id) {}
 
  protected:
   ~MediaSessionItemProducerObserver() override = default;

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -24,9 +25,7 @@
 #include "chrome/browser/ui/media_router/cast_dialog_controller.h"
 #include "chrome/browser/ui/media_router/media_router_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/buildflags.h"
-#include "components/feature_engagement/public/feature_constants.h"
 #include "components/feature_engagement/public/tracker.h"
 #include "components/global_media_controls/public/media_dialog_delegate.h"
 #include "components/global_media_controls/public/media_item_manager.h"
@@ -60,6 +59,15 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/base/window_state_type.h"
 #include "ui/aura/window.h"
+#else
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/user_education/tutorial_identifiers.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/tabs/public/tab_interface.h"
+#include "components/user_education/common/tutorial/tutorial_service.h"
+#include "ui/base/base_window.h"
 #endif
 
 namespace mojom {
@@ -72,12 +80,14 @@ namespace {
 // The maximum number of actions we will record to UKM for a specific source.
 constexpr int kMaxActionsRecordedToUKM = 100;
 
+#if !BUILDFLAG(IS_CHROMEOS)
 // The minimum video duration required to show the Save Video Frame IPH.
 constexpr base::TimeDelta kSaveVideoFrameIphMinDuration = base::Minutes(5);
 
 // The minimum continuous playback time before the Save Video Frame IPH can be
 // shown.
 constexpr base::TimeDelta kSaveVideoFrameIphPlaybackTime = base::Seconds(10);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 void CancelRequest(
     std::unique_ptr<media_router::StartPresentationContext> context,
@@ -327,6 +337,11 @@ MediaNotificationService::~MediaNotificationService() {
 
 void MediaNotificationService::Shutdown() {
   shutdown_has_started_ = true;
+#if !BUILDFLAG(IS_CHROMEOS)
+  save_video_frame_iph_states_.clear();
+  active_iph_session_id_.clear();
+  active_iph_browser_.reset();
+#endif
   // `cast_notification_producer_`,
   // `presentation_request_notification_producer_` and `host_receivers_`
   // depend on MediaRouter, which is another keyed service. So they must be
@@ -390,7 +405,7 @@ void MediaNotificationService::OnSinksDiscovered(const std::string& item_id) {
       content::MediaSession::GetWebContentsFromRequestId(item_id);
 
   if (web_contents) {
-    iph_state_.should_show_cast_local_media =
+    should_show_cast_local_media_iph_ =
         web_contents->GetLastCommittedURL().SchemeIsFile();
   }
 }
@@ -417,91 +432,166 @@ void MediaNotificationService::OnMediaSessionActionButtonPressed(
       .Record(recorder);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 void MediaNotificationService::OnMediaSessionInfoChanged(
     const std::string& id,
     const media_session::mojom::MediaSessionInfoPtr& session_info) {
-  iph_state_.is_playing =
-      session_info && session_info->playback_state ==
-                          media_session::mojom::MediaPlaybackState::kPlaying;
-  EvaluateSaveVideoFrameIphConditions(id);
+  if (shutdown_has_started_ || !media_session_item_producer_ ||
+      !media_session_item_producer_->HasSession(id)) {
+    return;
+  }
+  using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+  if (!session_info || session_info->state == SessionState::kInactive) {
+    ClearSaveVideoFrameIphState(id);
+    return;
+  }
+  SaveVideoFrameIphState& state = save_video_frame_iph_states_[id];
+  state.is_controllable =
+      session_info->is_controllable && !session_info->has_presentation;
+  state.session_state = session_info->state;
+  state.playback_state = session_info->playback_state;
+  EvaluateSaveVideoFrameIph(id);
 }
 
 void MediaNotificationService::OnMediaSessionActionsChanged(
     const std::string& id,
     const std::vector<media_session::mojom::MediaSessionAction>& actions) {
-  iph_state_.is_video_frame_available =
-      std::ranges::find(
-          actions, media_session::mojom::MediaSessionAction::kSaveVideoFrame) !=
-      actions.end();
-  iph_state_.is_ad =
-      std::ranges::find(actions,
-                        media_session::mojom::MediaSessionAction::kSkipAd) !=
-      actions.end();
-  EvaluateSaveVideoFrameIphConditions(id);
+  if (shutdown_has_started_ || !media_session_item_producer_ ||
+      !media_session_item_producer_->HasSession(id)) {
+    return;
+  }
+  using media_session::mojom::MediaSessionAction;
+  SaveVideoFrameIphState& state = save_video_frame_iph_states_[id];
+  state.is_video_frame_available =
+      std::ranges::contains(actions, MediaSessionAction::kSaveVideoFrame);
+  state.is_ad = std::ranges::contains(actions, MediaSessionAction::kSkipAd);
+  EvaluateSaveVideoFrameIph(id);
 }
 
 void MediaNotificationService::OnMediaSessionPositionChanged(
     const std::string& id,
     const std::optional<media_session::MediaPosition>& position) {
-  iph_state_.is_duration_sufficient =
+  if (shutdown_has_started_ || !media_session_item_producer_ ||
+      !media_session_item_producer_->HasSession(id)) {
+    return;
+  }
+  SaveVideoFrameIphState& state = save_video_frame_iph_states_[id];
+  state.is_duration_sufficient =
       position && position->duration() >= kSaveVideoFrameIphMinDuration;
-  EvaluateSaveVideoFrameIphConditions(id);
+  EvaluateSaveVideoFrameIph(id);
 }
 
-void MediaNotificationService::EvaluateSaveVideoFrameIphConditions(
+void MediaNotificationService::OnMediaSessionFocusLost(const std::string& id) {
+  if (shutdown_has_started_) {
+    return;
+  }
+  ClearSaveVideoFrameIphState(id);
+}
+
+void MediaNotificationService::OnMediaSessionRemoved(const std::string& id) {
+  if (shutdown_has_started_) {
+    return;
+  }
+  ClearSaveVideoFrameIphState(id);
+}
+
+void MediaNotificationService::EvaluateSaveVideoFrameIph(
     const std::string& id) {
+  using media_session::mojom::MediaPlaybackState;
+  using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+
+  auto it = save_video_frame_iph_states_.find(id);
+  if (it == save_video_frame_iph_states_.end()) {
+    return;
+  }
+  SaveVideoFrameIphState& state = it->second;
+
   auto* web_contents = content::MediaSession::GetWebContentsFromRequestId(id);
-  iph_state_.is_fullscreen = web_contents && web_contents->IsFullscreen();
-
-  bool valid_video_state =
-      iph_state_.is_video_frame_available && !iph_state_.is_ad &&
-      iph_state_.is_duration_sufficient && !iph_state_.is_fullscreen;
-
-  if (!valid_video_state) {
-    iph_state_.has_played_sufficient_time = false;
-    save_video_frame_iph_timer_.Stop();
+  const bool is_eligible =
+      web_contents && web_contents->GetBrowserContext() == profile_ &&
+      !web_contents->IsFullscreen() && state.is_controllable &&
+      state.is_video_frame_available && !state.is_ad &&
+      state.is_duration_sufficient;
+  if (is_eligible && state.session_state == SessionState::kSuspended &&
+      state.playback_state == MediaPlaybackState::kPaused) {
+    const base::TimeTicks start =
+        std::exchange(state.eligible_playback_start_time, base::TimeTicks());
+    if (start.is_null() ||
+        base::TimeTicks::Now() - start < kSaveVideoFrameIphPlaybackTime ||
+        !media_session_item_producer_ ||
+        !media_session_item_producer_->GetActiveControllableItemIds().contains(
+            id)) {
+      return;
+    }
+    auto* tab = tabs::TabInterface::MaybeGetFromContents(web_contents);
+    auto* browser = tab ? tab->GetBrowserWindowInterface() : nullptr;
+    auto* window = browser ? browser->GetWindow() : nullptr;
+    if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+        !tab->IsActivated() || !window || !window->IsActive() ||
+        window->IsFullscreen()) {
+      return;
+    }
+    const base::Feature& feature =
+        feature_engagement::kIPHGMCSaveVideoFrameFeature;
+    auto* user_ed = BrowserUserEducationInterface::From(browser);
+    if (!user_ed || user_ed->IsFeaturePromoQueued(feature) ||
+        user_ed->IsFeaturePromoActive(feature)) {
+      return;
+    }
+    if (user_ed->MaybeShowFeaturePromo(feature)) {
+      active_iph_session_id_ = id;
+      active_iph_browser_ = browser->GetWeakPtr();
+    }
     return;
   }
 
-  if (iph_state_.is_playing) {
-    if (!iph_state_.has_played_sufficient_time &&
-        !save_video_frame_iph_timer_.IsRunning()) {
-      save_video_frame_iph_timer_.Start(
-          FROM_HERE, kSaveVideoFrameIphPlaybackTime,
-          base::BindOnce(
-              &MediaNotificationService::OnSaveVideoFrameIphTimerFired,
-              weak_ptr_factory_.GetWeakPtr(), id));
+  MaybeAbortSaveVideoFrameIph(id);
+
+  if (is_eligible && state.session_state == SessionState::kActive &&
+      state.playback_state == MediaPlaybackState::kPlaying) {
+    if (state.eligible_playback_start_time.is_null()) {
+      state.eligible_playback_start_time = base::TimeTicks::Now();
     }
-  } else {
-    save_video_frame_iph_timer_.Stop();
-    if (iph_state_.has_played_sufficient_time) {
-      iph_state_.has_played_sufficient_time = false;
-      MaybeShowSaveVideoFrameIph(id);
-    }
+  } else if (!is_eligible || state.session_state != SessionState::kSuspended ||
+             state.playback_state != MediaPlaybackState::kPlaying) {
+    // Keep the playback timer across (kSuspended, kPlaying) because Media
+    // Session API sites (e.g. YouTube) move to kSuspended before updating
+    // playbackState to kPaused. Reset for all other non-playing states.
+    state.eligible_playback_start_time = base::TimeTicks();
   }
 }
 
-void MediaNotificationService::OnSaveVideoFrameIphTimerFired(
+void MediaNotificationService::ClearSaveVideoFrameIphState(
     const std::string& id) {
-  iph_state_.has_played_sufficient_time = true;
+  save_video_frame_iph_states_.erase(id);
+  MaybeAbortSaveVideoFrameIph(id);
 }
 
-void MediaNotificationService::MaybeShowSaveVideoFrameIph(
+void MediaNotificationService::MaybeAbortSaveVideoFrameIph(
     const std::string& id) {
-  auto* web_contents = content::MediaSession::GetWebContentsFromRequestId(id);
-  if (!web_contents) {
+  if (active_iph_session_id_ != id) {
     return;
   }
-  BrowserWindowInterface* browser =
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
+  active_iph_session_id_.clear();
+  base::WeakPtr<BrowserWindowInterface> browser =
+      std::exchange(active_iph_browser_, nullptr);
   if (!browser) {
     return;
   }
-  if (auto* user_ed = BrowserUserEducationInterface::From(browser)) {
-    user_ed->MaybeShowFeaturePromo(
+  auto* user_ed_service =
+      UserEducationServiceFactory::GetForBrowserContext(profile_);
+  if (const auto* tutorial_service =
+          user_ed_service ? user_ed_service->tutorial_service() : nullptr;
+      tutorial_service &&
+      tutorial_service->IsRunningTutorial(kSaveVideoFrameTutorialId)) {
+    return;
+  }
+  if (auto* user_ed = BrowserUserEducationInterface::From(browser.get())) {
+    user_ed->AbortFeaturePromo(
         feature_engagement::kIPHGMCSaveVideoFrameFeature);
   }
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 void MediaNotificationService::SetDialogDelegateForWebContents(
     global_media_controls::MediaDialogDelegate* delegate,

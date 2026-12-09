@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/unguessable_token.h"
+#include "components/global_media_controls/public/media_session_item_producer_observer.h"
 #include "components/global_media_controls/public/media_session_notification_item.h"
 #include "components/global_media_controls/public/test/mock_media_item_manager.h"
 #include "components/media_message_center/media_notification_item.h"
@@ -247,6 +248,8 @@ class MediaSessionItemProducerTest : public testing::Test {
       base::RepeatingCallback<bool(const std::string&)> callback) {
     producer_->SetIsIdBlockedCallback(std::move(callback));
   }
+
+  MediaSessionItemProducer* producer() { return producer_.get(); }
 
   test::MockMediaItemManager& item_manager() { return item_manager_; }
 
@@ -757,6 +760,49 @@ TEST_F(MediaSessionItemProducerTest, SetIdBlockedCallback) {
 
   // Ensure that the item manager was notified of the new item.
   testing::Mock::VerifyAndClearExpectations(&item_manager());
+}
+
+TEST_F(MediaSessionItemProducerTest, NotifiesObserversOnFocusLostAndRemoval) {
+  class MockObserver : public MediaSessionItemProducerObserver {
+   public:
+    void OnMediaSessionActionButtonPressed(const std::string&,
+                                           MediaSessionAction) override {}
+    MOCK_METHOD(void,
+                OnMediaSessionFocusLost,
+                (const std::string&),
+                (override));
+    MOCK_METHOD(void, OnMediaSessionRemoved, (const std::string&), (override));
+  };
+
+  MockObserver observer;
+  producer()->AddObserver(&observer);
+
+  // Active item: focus loss freezes it, freeze timer expiry removes it.
+  base::UnguessableToken frozen_id = SimulatePlayingControllableMedia();
+  EXPECT_CALL(observer, OnMediaSessionFocusLost(frozen_id.ToString()));
+  EXPECT_CALL(observer, OnMediaSessionRemoved(frozen_id.ToString())).Times(0);
+  SimulateFocusLost(frozen_id);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnMediaSessionRemoved(frozen_id.ToString()));
+  AdvanceClockMilliseconds(2600);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Tab close notifies both focus lost and immediate removal.
+  base::UnguessableToken closed_id = SimulatePlayingControllableMedia();
+  EXPECT_CALL(observer, OnMediaSessionFocusLost(closed_id.ToString()));
+  EXPECT_CALL(observer, OnMediaSessionRemoved(closed_id.ToString()));
+  SimulateTabClosed(closed_id);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Unshown session: focus loss removes directly without freezing.
+  base::UnguessableToken unshown_id = base::UnguessableToken::Create();
+  SimulateFocusGained(unshown_id, /*controllable=*/false);
+  EXPECT_CALL(observer, OnMediaSessionFocusLost(_)).Times(0);
+  EXPECT_CALL(observer, OnMediaSessionRemoved(unshown_id.ToString()));
+  SimulateFocusLost(unshown_id);
+
+  producer()->RemoveObserver(&observer);
 }
 
 }  // namespace global_media_controls

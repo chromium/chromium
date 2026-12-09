@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/timer/timer.h"
 #include "chrome/browser/ui/global_media_controls/cast_media_notification_producer.h"
 #include "chrome/browser/ui/global_media_controls/media_item_ui_device_selector_delegate.h"
 #include "chrome/browser/ui/global_media_controls/media_notification_device_provider.h"
@@ -34,6 +33,11 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/system/media/media_notification_provider.h"
 #include "ash/system/media/media_notification_provider_observer.h"
+#else
+#include "base/containers/flat_map.h"
+#include "base/time/time.h"
+
+class BrowserWindowInterface;
 #endif
 
 namespace ash {
@@ -96,6 +100,7 @@ class MediaNotificationService
   void OnMediaSessionActionButtonPressed(
       const std::string& id,
       media_session::mojom::MediaSessionAction action) override;
+#if !BUILDFLAG(IS_CHROMEOS)
   void OnMediaSessionInfoChanged(
       const std::string& id,
       const media_session::mojom::MediaSessionInfoPtr& session_info) override;
@@ -106,6 +111,9 @@ class MediaNotificationService
   void OnMediaSessionPositionChanged(
       const std::string& id,
       const std::optional<media_session::MediaPosition>& position) override;
+  void OnMediaSessionFocusLost(const std::string& id) override;
+  void OnMediaSessionRemoved(const std::string& id) override;
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   void SetDialogDelegateForWebContents(
       global_media_controls::MediaDialogDelegate* delegate,
@@ -145,7 +153,7 @@ class MediaNotificationService
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   bool should_show_cast_local_media_iph() const {
-    return iph_state_.should_show_cast_local_media;
+    return should_show_cast_local_media_iph_;
   }
   void set_device_provider_for_testing(
       std::unique_ptr<MediaNotificationDeviceProvider> device_provider);
@@ -164,6 +172,20 @@ class MediaNotificationService
   friend class MediaNotificationServiceCastTest;
   friend class MediaToolbarButtonControllerTest;
   friend class ash::GlobalMediaControlsCastStartTest;
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  struct SaveVideoFrameIphState {
+    bool is_controllable = false;
+    bool is_video_frame_available = false;
+    bool is_ad = false;
+    bool is_duration_sufficient = false;
+    media_session::mojom::MediaSessionInfo::SessionState session_state =
+        media_session::mojom::MediaSessionInfo::SessionState::kInactive;
+    media_session::mojom::MediaPlaybackState playback_state =
+        media_session::mojom::MediaPlaybackState::kPaused;
+    base::TimeTicks eligible_playback_start_time;
+  };
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // Instantiates a MediaRouterViewsUI object associated with the Session with
   // the given |session_id|.
@@ -210,9 +232,11 @@ class MediaNotificationService
   // notification hidden). Mainly used for glic.
   bool IsIdBlocked(const std::string& request_id) const;
 
-  void EvaluateSaveVideoFrameIphConditions(const std::string& id);
-  void OnSaveVideoFrameIphTimerFired(const std::string& id);
-  void MaybeShowSaveVideoFrameIph(const std::string& id);
+#if !BUILDFLAG(IS_CHROMEOS)
+  void EvaluateSaveVideoFrameIph(const std::string& id);
+  void ClearSaveVideoFrameIphState(const std::string& id);
+  void MaybeAbortSaveVideoFrameIph(const std::string& id);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   global_media_controls::MediaItemManager*
   GetMediaItemManagerForSupplementalDevicePickerProducer();
@@ -252,26 +276,21 @@ class MediaNotificationService
 
   bool shutdown_has_started_ = false;
 
-  struct IphState {
-    // Set to true when MediaNotificationService receives sink updates for local
-    // media.
-    bool should_show_cast_local_media = false;
-
-    // Save Video Frame IPH state.
-    bool is_video_frame_available = false;
-    bool is_playing = false;
-    bool is_ad = false;
-    bool is_duration_sufficient = false;
-    bool is_fullscreen = false;
-    bool has_played_sufficient_time = false;
-  };
-  IphState iph_state_;
-  base::OneShotTimer save_video_frame_iph_timer_;
+  // Set to true when MediaNotificationService receives sink updates for local
+  // media.
+  bool should_show_cast_local_media_iph_ = false;
 
 #if BUILDFLAG(IS_CHROMEOS)
   base::ScopedObservation<ash::MediaNotificationProvider,
                           ash::MediaNotificationProviderObserver>
       provider_observation_{this};
+#else
+  // Per-session Save Video Frame IPH eligibility state. ChromeOS uses Ash's
+  // MediaTray instead of kToolbarMediaButtonElementId.
+  base::flat_map<std::string, SaveVideoFrameIphState>
+      save_video_frame_iph_states_;
+  std::string active_iph_session_id_;
+  base::WeakPtr<BrowserWindowInterface> active_iph_browser_;
 #endif
 
   base::WeakPtrFactory<MediaNotificationService> weak_ptr_factory_{this};

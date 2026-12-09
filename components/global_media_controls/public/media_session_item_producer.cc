@@ -307,6 +307,9 @@ void MediaSessionItemProducer::OnFocusLost(
   active_controllable_session_ids_.erase(id);
   frozen_session_ids_.insert(id);
   item_manager_->OnItemsChanged();
+  for (auto& observer : observers_) {
+    observer.OnMediaSessionFocusLost(id);
+  }
 }
 
 void MediaSessionItemProducer::OnRequestIdReleased(
@@ -386,11 +389,17 @@ void MediaSessionItemProducer::HideItem(const std::string& id) {
 }
 
 void MediaSessionItemProducer::RemoveItem(const std::string& id) {
-  active_controllable_session_ids_.erase(id);
-  frozen_session_ids_.erase(id);
-  inactive_session_ids_.erase(id);
-  item_manager_->HideItem(id);
-  sessions_.erase(id);
+  // Copy `id` because `sessions_.erase()` may destroy the caller's string
+  // (e.g. `MediaSessionNotificationItem::request_id_`).
+  const std::string removed_id = id;
+  active_controllable_session_ids_.erase(removed_id);
+  frozen_session_ids_.erase(removed_id);
+  inactive_session_ids_.erase(removed_id);
+  item_manager_->HideItem(removed_id);
+  sessions_.erase(removed_id);
+  for (auto& observer : observers_) {
+    observer.OnMediaSessionRemoved(removed_id);
+  }
 }
 
 void MediaSessionItemProducer::RefreshItem(const std::string& id) {

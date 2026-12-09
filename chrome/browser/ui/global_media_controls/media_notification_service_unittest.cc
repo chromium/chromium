@@ -47,6 +47,24 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "base/time/time.h"
+#include "build/branding_buildflags.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/user_education/tutorial_identifiers.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
+#include "chrome/test/user_education/mock_browser_user_education_interface.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
+#include "components/user_education/common/tutorial/tutorial_service.h"
+#include "components/user_education/test/mock_feature_promo_controller.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/web_contents_tester.h"
+#include "ui/base/test/mock_base_window.h"
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 namespace mojom {
 using global_media_controls::mojom::DeviceListClient;
 using global_media_controls::mojom::DeviceListHost;
@@ -66,7 +84,96 @@ using testing::Expectation;
 using testing::NiceMock;
 using testing::Return;
 
-namespace {}  // namespace
+#if !BUILDFLAG(IS_CHROMEOS)
+using feature_engagement::kIPHGMCSaveVideoFrameFeature;
+using media_session::mojom::MediaPlaybackState;
+using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+using user_education::test::MatchFeaturePromoParams;
+
+namespace {
+
+struct IphSessionInfoOptions {
+  SessionState state = SessionState::kSuspended;
+  MediaPlaybackState playback_state = MediaPlaybackState::kPaused;
+  bool is_controllable = true;
+  bool has_presentation = false;
+};
+
+class IphTestBrowserContext : public content::WebContentsDelegate {
+ public:
+  explicit IphTestBrowserContext(ChromeRenderViewHostTestHarness* harness)
+      : harness_(harness), user_education_(&browser_) {
+    ON_CALL(window_, IsActive()).WillByDefault(Return(true));
+    ON_CALL(window_, IsFullscreen()).WillByDefault(Return(false));
+    ON_CALL(browser_, GetType())
+        .WillByDefault(Return(BrowserWindowInterface::TYPE_NORMAL));
+    ON_CALL(browser_, GetWindow()).WillByDefault(Return(&window_));
+    ON_CALL(browser_, GetWeakPtr()).WillByDefault([this]() {
+      return browser_weak_factory_.GetWeakPtr();
+    });
+    ON_CALL(tab_, GetBrowserWindowInterface()).WillByDefault(Return(&browser_));
+    ON_CALL(tab_, IsActivated()).WillByDefault(Return(true));
+    ResetUserEducation();
+    harness_->web_contents()->SetDelegate(this);
+    tabs::TabLookupFromWebContents::CreateForWebContents(
+        harness_->web_contents(), &tab_);
+  }
+
+  ~IphTestBrowserContext() override {
+    // Destroy WebContents before `this` (WebContentsDelegate) and `tab_`.
+    if (auto* wc = harness_->web_contents()) {
+      wc->SetDelegate(nullptr);
+      harness_->DeleteContents();
+    }
+  }
+
+  bool IsFullscreenForTabOrPending(
+      const content::WebContents* web_contents) override {
+    return is_fullscreen_;
+  }
+
+  void ExpectShow() {
+    EXPECT_CALL(user_education_, MaybeShowFeaturePromo(MatchFeaturePromoParams(
+                                     kIPHGMCSaveVideoFrameFeature)))
+        .WillOnce(Return(true));
+  }
+
+  void ExpectAbort() {
+    EXPECT_CALL(user_education_,
+                AbortFeaturePromo(testing::Ref(kIPHGMCSaveVideoFrameFeature)))
+        .WillOnce(Return(true));
+  }
+
+  void ResetUserEducation() {
+    testing::Mock::VerifyAndClearExpectations(&user_education_);
+    EXPECT_CALL(user_education_, IsFeaturePromoQueued(_))
+        .Times(testing::AnyNumber())
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(user_education_, IsFeaturePromoActive(_))
+        .Times(testing::AnyNumber())
+        .WillRepeatedly(Return(false));
+  }
+
+  NiceMock<ui::MockBaseWindow>& window() { return window_; }
+  NiceMock<MockBrowserWindowInterface>& browser() { return browser_; }
+  MockBrowserUserEducationInterface& user_education() {
+    return user_education_;
+  }
+  tabs::MockTabInterface& tab() { return tab_; }
+  void set_is_fullscreen(bool is_fullscreen) { is_fullscreen_ = is_fullscreen; }
+
+ private:
+  raw_ptr<ChromeRenderViewHostTestHarness> harness_;
+  NiceMock<ui::MockBaseWindow> window_;
+  NiceMock<MockBrowserWindowInterface> browser_;
+  testing::StrictMock<MockBrowserUserEducationInterface> user_education_;
+  tabs::MockTabInterface tab_;
+  bool is_fullscreen_ = false;
+  base::WeakPtrFactory<BrowserWindowInterface> browser_weak_factory_{&browser_};
+};
+
+}  // namespace
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class MediaNotificationServiceTest : public ChromeRenderViewHostTestHarness {
  public:
@@ -129,6 +236,10 @@ class MediaNotificationServiceTest : public ChromeRenderViewHostTestHarness {
     service_->media_session_item_producer_->OnFocusLost(std::move(focus));
   }
 
+  void SimulateRequestIdReleased(const base::UnguessableToken& id) {
+    service_->media_session_item_producer_->OnRequestIdReleased(id);
+  }
+
   void SimulateNecessaryMetadata(const base::UnguessableToken& id) {
     // In order for the MediaNotificationItem to tell the
     // MediaNotificationService to show a media session, that session needs
@@ -172,6 +283,40 @@ class MediaNotificationServiceTest : public ChromeRenderViewHostTestHarness {
     return static_cast<global_media_controls::MediaSessionNotificationItem*>(
         service_->media_session_item_producer_->GetMediaItem(id.ToString())
             .get());
+  }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Sends a MediaSessionInfo update; defaults to a controllable paused state.
+  void SendIphSessionInfo(const std::string& id_str,
+                          IphSessionInfoOptions options = {}) {
+    auto session_info = MediaSessionInfo::New();
+    session_info->state = options.state;
+    session_info->playback_state = options.playback_state;
+    session_info->is_controllable = options.is_controllable;
+    session_info->has_presentation = options.has_presentation;
+    service()->OnMediaSessionInfoChanged(id_str, std::move(session_info));
+  }
+
+  void SimulateEligiblePlayingVideo(
+      const std::string& id_str,
+      base::TimeDelta playback_time = base::Seconds(10)) {
+    SendIphSessionInfo(id_str,
+                       {.state = SessionState::kActive,
+                        .playback_state = MediaPlaybackState::kPlaying});
+    service()->OnMediaSessionActionsChanged(
+        id_str, {media_session::mojom::MediaSessionAction::kSaveVideoFrame});
+    service()->OnMediaSessionPositionChanged(
+        id_str,
+        media_session::MediaPosition(1.0, base::Seconds(600), base::Seconds(5),
+                                     /*end_of_media=*/false));
+    task_environment()->FastForwardBy(playback_time);
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  void ResetServiceForAllProfiles() {
+    service_->Shutdown();
+    service_ = std::make_unique<MediaNotificationService>(
+        profile(), /*show_from_all_profiles=*/true);
   }
 
   MediaNotificationService* service() { return service_.get(); }
@@ -997,45 +1142,258 @@ TEST_F(MediaNotificationServiceCastTest,
   EXPECT_FALSE(HasPresentationContextForSession(id.ToString()));
 }
 
-TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphTimer) {
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(MediaNotificationServiceTest,
+       SaveVideoFrameIphShownOnControllablePause) {
+  IphTestBrowserContext ctx(this);
+  std::string id_str =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+
+  // Pausing before 10s of playback does not trigger IPH.
+  SimulateEligiblePlayingVideo(id_str, base::Seconds(5));
+  SendIphSessionInfo(id_str);
+
+  // Pausing after 10s shows IPH once; a duplicate pause does not re-trigger.
+  SimulateEligiblePlayingVideo(id_str);
+  ctx.ExpectShow();
+  SendIphSessionInfo(id_str);
+  SendIphSessionInfo(id_str);
+  ctx.ResetUserEducation();
+
+  // Media Session API sites (e.g. YouTube) move to kSuspended while
+  // playback_state is still kPlaying, then update playback_state to kPaused.
+  ctx.ExpectAbort();
+  SimulateEligiblePlayingVideo(id_str);
+  SendIphSessionInfo(id_str, {.state = SessionState::kSuspended,
+                              .playback_state = MediaPlaybackState::kPlaying});
+  ctx.ExpectShow();
+  SendIphSessionInfo(id_str);
+  ctx.ResetUserEducation();
+
+  // Entering (kSuspended, kPlaying) without prior active playback must not
+  // start the timer or show IPH when kPaused arrives.
+  ctx.ExpectAbort();
+  SendIphSessionInfo(id_str, {.state = SessionState::kSuspended,
+                              .playback_state = MediaPlaybackState::kPlaying});
+  task_environment()->FastForwardBy(base::Seconds(10));
+  SendIphSessionInfo(id_str);
+}
+
+TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphNotShownWhenIneligible) {
+  IphTestBrowserContext ctx(this);
+  auto id = SimulatePlayingControllableMediaForWebContents(web_contents());
+  std::string id_str = id.ToString();
+  auto check_blocked = [&](auto make_ineligible, auto restore) {
+    SimulateEligiblePlayingVideo(id_str);
+    make_ineligible();
+    SendIphSessionInfo(id_str);
+    restore();
+  };
+
+  // Video end, non-controllable pause, presentation, ad, and short videos.
+  SimulateEligiblePlayingVideo(id_str);
+  SendIphSessionInfo(id_str, {.state = SessionState::kInactive});
+  SimulateEligiblePlayingVideo(id_str);
+  SendIphSessionInfo(id_str, {.is_controllable = false});
+  SimulateEligiblePlayingVideo(id_str);
+  SendIphSessionInfo(id_str, {.has_presentation = true});
+  SimulateEligiblePlayingVideo(id_str);
+  service()->OnMediaSessionActionsChanged(
+      id_str, {media_session::mojom::MediaSessionAction::kSaveVideoFrame,
+               media_session::mojom::MediaSessionAction::kSkipAd});
+  SendIphSessionInfo(id_str);
+  SimulateEligiblePlayingVideo(id_str);
+  service()->OnMediaSessionPositionChanged(
+      id_str, media_session::MediaPosition(1.0, base::Seconds(299),
+                                           base::Seconds(10), false));
+  SendIphSessionInfo(id_str);
+
+  // Inactive tab/window, fullscreen window/WebContents, and popup windows.
+  check_blocked(
+      [&] { ON_CALL(ctx.tab(), IsActivated()).WillByDefault(Return(false)); },
+      [&] { ON_CALL(ctx.tab(), IsActivated()).WillByDefault(Return(true)); });
+  check_blocked(
+      [&] { ON_CALL(ctx.window(), IsActive()).WillByDefault(Return(false)); },
+      [&] { ON_CALL(ctx.window(), IsActive()).WillByDefault(Return(true)); });
+  check_blocked(
+      [&] {
+        ON_CALL(ctx.window(), IsFullscreen()).WillByDefault(Return(true));
+      },
+      [&] {
+        ON_CALL(ctx.window(), IsFullscreen()).WillByDefault(Return(false));
+      });
+  check_blocked([&] { ctx.set_is_fullscreen(true); },
+                [&] { ctx.set_is_fullscreen(false); });
+  check_blocked(
+      [&] {
+        ON_CALL(ctx.browser(), GetType())
+            .WillByDefault(Return(BrowserWindowInterface::TYPE_POPUP));
+      },
+      [&] {
+        ON_CALL(ctx.browser(), GetType())
+            .WillByDefault(Return(BrowserWindowInterface::TYPE_NORMAL));
+      });
+
+  // Focus lost, non-tab WebContents, non-WebContents session, and shutdown.
+  SimulateEligiblePlayingVideo(id_str);
+  SimulateFocusLost(id);
+  SendIphSessionInfo(id_str);
+
+  auto non_tab_contents = CreateTestWebContents();
+  std::string non_tab_id =
+      SimulatePlayingControllableMediaForWebContents(non_tab_contents.get())
+          .ToString();
+  SimulateEligiblePlayingVideo(non_tab_id);
+  SendIphSessionInfo(non_tab_id);
+
+  std::string non_web_id =
+      SimulatePlayingControllableMedia(base::UnguessableToken::Create())
+          .ToString();
+  SimulateEligiblePlayingVideo(non_web_id);
+  SendIphSessionInfo(non_web_id);
+
+  SimulatePlayingControllableMediaForWebContents(web_contents());
+  SimulateEligiblePlayingVideo(id_str);
+  service()->Shutdown();
+  task_environment()->FastForwardBy(base::Seconds(10));
+  SendIphSessionInfo(id_str);
+}
+
+TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphNotShownForOtherProfile) {
+  ResetServiceForAllProfiles();
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  SetContents(
+      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr));
+  IphTestBrowserContext otr_ctx(this);
+  std::string otr_id =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+  SimulateEligiblePlayingVideo(otr_id);
+  SendIphSessionInfo(otr_id);
+}
+
+TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphIsolatedAcrossSessions) {
+  IphTestBrowserContext ctx(this);
+  auto other_contents = CreateTestWebContents();
+  tabs::TabLookupFromWebContents::CreateForWebContents(other_contents.get(),
+                                                       &ctx.tab());
+  std::string id_str =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+  auto other_token =
+      SimulatePlayingControllableMediaForWebContents(other_contents.get());
+  std::string other_id = other_token.ToString();
+  auto play_ineligible_other = [&]() {
+    SendIphSessionInfo(other_id,
+                       {.state = SessionState::kActive,
+                        .playback_state = MediaPlaybackState::kPlaying});
+    service()->OnMediaSessionActionsChanged(other_id, {});
+    service()->OnMediaSessionPositionChanged(
+        other_id, media_session::MediaPosition(1.0, base::Seconds(30),
+                                               base::Seconds(5), false));
+  };
+
+  // Another session neither shows IPH nor disrupts `id_str`'s timer.
+  SimulateEligiblePlayingVideo(id_str, base::Seconds(5));
+  play_ineligible_other();
+  SendIphSessionInfo(other_id);
+  SendIphSessionInfo(other_id, {.state = SessionState::kInactive});
+  task_environment()->FastForwardBy(base::Seconds(5));
+  ctx.ExpectShow();
+  SendIphSessionInfo(id_str);
+  ctx.ResetUserEducation();
+
+  // Another eligible session pausing while `id_str`'s promo is already queued
+  // must not call `MaybeShowFeaturePromo()` or take over promo ownership.
+  SimulateEligiblePlayingVideo(other_id);
+  EXPECT_CALL(ctx.user_education(),
+              IsFeaturePromoQueued(testing::Ref(kIPHGMCSaveVideoFrameFeature)))
+      .WillOnce(Return(true));
+  SendIphSessionInfo(other_id);
+  ctx.ResetUserEducation();
+
+  // Another session updating or losing focus does not abort `id_str`'s promo.
+  play_ineligible_other();
+  SimulateFocusLost(other_token);
+  SimulateRequestIdReleased(other_token);
+
+  // `id_str` resuming still aborts its own promo, and a new ineligible session
+  // does not block `id_str` from showing again.
+  ctx.ExpectAbort();
+  SimulateEligiblePlayingVideo(id_str);
+  ctx.ResetUserEducation();
+
+  other_token =
+      SimulatePlayingControllableMediaForWebContents(other_contents.get());
+  other_id = other_token.ToString();
+  play_ineligible_other();
+  ctx.ExpectShow();
+  SendIphSessionInfo(id_str);
+}
+
+TEST_F(MediaNotificationServiceTest,
+       SaveVideoFrameIphAbortsOnResumeStopAndTabClose) {
+  IphTestBrowserContext ctx(this);
   auto id = SimulatePlayingControllableMediaForWebContents(web_contents());
   std::string id_str = id.ToString();
 
-  media_session::mojom::MediaSessionInfoPtr session_info =
-      media_session::mojom::MediaSessionInfo::New();
-  session_info->playback_state =
-      media_session::mojom::MediaPlaybackState::kPlaying;
+  auto show_then_expect_abort = [&](auto trigger) {
+    SimulateEligiblePlayingVideo(id_str);
+    ctx.ExpectShow();
+    SendIphSessionInfo(id_str);
+    ctx.ExpectAbort();
+    trigger();
+    ctx.ResetUserEducation();
+  };
 
-  std::vector<media_session::mojom::MediaSessionAction> actions = {
-      media_session::mojom::MediaSessionAction::kSaveVideoFrame};
+  show_then_expect_abort([&] {
+    SendIphSessionInfo(id_str,
+                       {.state = SessionState::kActive,
+                        .playback_state = MediaPlaybackState::kPlaying});
+  });
+  show_then_expect_abort(
+      [&] { SendIphSessionInfo(id_str, {.state = SessionState::kInactive}); });
+  show_then_expect_abort(
+      [&] { service()->OnMediaSessionActionsChanged(id_str, {}); });
+  show_then_expect_abort(
+      [&] { SendIphSessionInfo(id_str, {.is_controllable = false}); });
+  show_then_expect_abort([&] { SimulateFocusLost(id); });
 
-  media_session::MediaPosition position(
-      /*playback_rate=*/1.0, /*duration=*/base::Seconds(600),
-      /*position=*/base::Seconds(5), /*end_of_media=*/false);
-
-  service()->OnMediaSessionInfoChanged(id_str, session_info->Clone());
-  service()->OnMediaSessionActionsChanged(id_str, actions);
-  service()->OnMediaSessionPositionChanged(id_str, position);
-
-  // Advance time by 5 seconds (timer is 10 seconds).
-  task_environment()->FastForwardBy(base::Seconds(5));
-
-  // If playback pauses before 10 seconds, the timer should stop.
-  session_info->playback_state =
-      media_session::mojom::MediaPlaybackState::kPaused;
-  service()->OnMediaSessionInfoChanged(id_str, session_info->Clone());
-
-  // Resume playback.
-  session_info->playback_state =
-      media_session::mojom::MediaPlaybackState::kPlaying;
-  service()->OnMediaSessionInfoChanged(id_str, session_info->Clone());
-
-  // Advance time by 10 seconds; timer completes.
-  task_environment()->FastForwardBy(base::Seconds(10));
-
-  // Pausing after 10 seconds of uninterrupted playback should evaluate/show IPH
-  // without crashing.
-  session_info->playback_state =
-      media_session::mojom::MediaPlaybackState::kPaused;
-  service()->OnMediaSessionInfoChanged(id_str, session_info->Clone());
+  // Closing the tab destroys WebContents before focus loss and request ID
+  // release arrive; the promo is still aborted via the browser weak pointer.
+  SimulatePlayingControllableMediaForWebContents(web_contents());
+  show_then_expect_abort([&] {
+    web_contents()->SetDelegate(nullptr);
+    DeleteContents();
+    SimulateFocusLost(id);
+    SimulateRequestIdReleased(id);
+  });
 }
+
+#if !BUILDFLAG(CHROME_FOR_TESTING)
+TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphKeepsActiveTutorial) {
+  IphTestBrowserContext ctx(this);
+  std::string id_str =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+  SimulateEligiblePlayingVideo(id_str);
+  ctx.ExpectShow();
+  SendIphSessionInfo(id_str);
+  ctx.ResetUserEducation();
+
+  auto* user_ed_service =
+      UserEducationServiceFactory::GetForBrowserContext(profile());
+  ASSERT_TRUE(user_ed_service);
+  auto* tutorial_service = user_ed_service->tutorial_service();
+  ASSERT_TRUE(tutorial_service);
+  tutorial_service->StartTutorial(
+      kSaveVideoFrameTutorialId,
+      ui::ElementContext::CreateFakeContextForTesting(1));
+  ASSERT_TRUE(tutorial_service->IsRunningTutorial(kSaveVideoFrameTutorialId));
+
+  // StrictMock verifies AbortFeaturePromo() is not called while the tutorial
+  // is actively running.
+  SendIphSessionInfo(id_str, {.state = SessionState::kActive,
+                              .playback_state = MediaPlaybackState::kPlaying});
+  tutorial_service->CancelTutorialIfRunning(kSaveVideoFrameTutorialId);
+}
+#endif  // !BUILDFLAG(CHROME_FOR_TESTING)
+#endif  // !BUILDFLAG(IS_CHROMEOS)
