@@ -109,20 +109,9 @@ message ChromeUserPopulation {
   // sources.
   repeated PageLoadToken page_load_tokens = 14;
 
-  // The current state of account-level enhanced safe browsing (A-ESB) as is
-  // known by the client. This is an optional field and represents the state of
-  // A-ESB as the client has observed it to be. This value will be set for sync
-  // users as well as signed-in users. The state on the server may be
-  // different from the value that the client has when setting this field.
-  // See: go/esb-mms-integration-dd.
-  optional bool is_aesb_enabled = 15;
-
-  // The time when the account-level enhanced safe browsing (A-ESB) bit state
-  // was last sent updated on the client. This is an optional field.
-  optional int64 aesb_last_update_time_windows_epoch_micros = 16;
-
-  // Server-side only field.
-  reserved 17;
+  // Fields 15-16 deprecated; field 17 is server-side only.
+  reserved 15 to 17;
+  reserved "is_aesb_enabled", "aesb_last_update_time_windows_epoch_micros";
 
   // If user has signed in. The user may or may not have sync enabled. For sync
   // status, check is_history_sync_enabled instead.
@@ -227,14 +216,6 @@ message ClientPhishingRequest {
   // client.
   optional string url = 1;
 
-  // A 5-byte SHA-256 hash prefix of the URL.  Before hashing the URL is
-  // canonicalized, converted to a suffix-prefix expression and broadened
-  // (www prefix is removed and everything past the last '/' is stripped).
-  //
-  // Marked OBSOLETE because the URL is sent for all users, making the hash
-  // prefix unnecessary.
-  optional bytes OBSOLETE_hash_prefix = 10;
-
   // Score that was computed on the client.  Value is between 0.0 and 1.0.
   // The larger the value the more likely the url is phishing.
   required float client_score = 2;
@@ -266,42 +247,17 @@ message ClientPhishingRequest {
   // Copied from ClientSideModel.version().
   optional int32 model_version = 6;
 
-  // Field 7 is only used on the server.
-  reserved 7;
-
-  // List of features that are extracted in the client but are not used in the
-  // machine learning model.
-  repeated Feature non_model_feature_map = 8;
-
-  // The referrer URL.  This field might not be set, for example, in the case
-  // where the referrer uses HTTPs.
-  // OBSOLETE: Use feature 'Referrer=<referrer>' instead.
-  optional string OBSOLETE_referrer_url = 9;
-
-  // Field 11 is only used on the server.
-  reserved 11;
-
-  // List of shingle hashes we extracted.
-  repeated uint32 shingle_hashes = 12 [packed = true];
-
-  // The model filename (basename) that was used by the client. Deprecated.
-  optional string DEPRECATED_model_filename = 13 [deprecated = true];
+  // Fields 7 and 11 are server-side only; fields 8-10 and 12-13 are deprecated.
+  reserved 7 to 13;
+  reserved "non_model_feature_map", "OBSOLETE_referrer_url",
+      "OBSOLETE_hash_prefix", "shingle_hashes", "DEPRECATED_model_filename";
 
   // Population that the reporting user is part of.
   optional ChromeUserPopulation population = 14;
 
-  // Server-side only fields.
-  reserved 15;
-  reserved 16;
-
-  // Deprecated fields
-  reserved 17;
-  reserved 18;
-  reserved 19;
-  reserved 20;
-
-  // Indicates whether the request is due to a match on the DOM features.
-  optional bool is_dom_match = 21;
+  // Fields 15-16 are server-side only; fields 17-21 are deprecated.
+  reserved 15 to 21;
+  reserved "is_dom_match";
 
   // If we can find the complete referrer chain, this field will contains URLs
   // transitions from landing referrer to event in reverse chronological
@@ -407,18 +363,8 @@ enum IntelligentScanVerdict {
 message ClientPhishingResponse {
   required bool phishy = 1;
 
-  // A list of SafeBrowsing host-suffix / path-prefix expressions that
-  // are allowlisted.  The client must match the current top-level URL
-  // against these alllowlisted expressions and only apply a positive
-  // phishing verdict above if the URL does not match any expression
-  // on this allowlist.  The client must not cache these allowlisted
-  // expressions.  This allowlist will be empty for the vast majority
-  // of the responses but might contain up to 100 entries in emergency
-  // situations.
-  //
-  // Marked OBSOLETE because the URL is sent for all users, so the server
-  // can do allowlist matching.
-  repeated string OBSOLETE_allowlist_expression = 2;
+  reserved 2;
+  reserved "OBSOLETE_allowlist_expression";
 
   optional IntelligentScanVerdict intelligent_scan_verdict = 3;
 }
@@ -529,8 +475,8 @@ message LoginReputationClientRequest {
     // Id of a frame. The frame whose index = 0 is the top level web page.
     optional int32 frame_index = 1;
 
-    // Id of the parent frame.
-    optional int32 parent_frame_index = 2;
+    reserved 2;
+    reserved "parent_frame_index";
 
     // Url of the frame. If could be top level url (from web page) or url of
     // the iframe.
@@ -656,8 +602,8 @@ message LoginReputationClientRequest {
   // extended reporting users.
   optional VisualFeatures visual_features = 11;
 
-  // DOM features of the current page.
-  optional DomFeatures dom_features = 12;
+  reserved 12;
+  reserved "dom_features";
 
   enum ReportType {
     UNKNOWN = 0;
@@ -738,8 +684,8 @@ message LoginReputationClientResponse {
   // a substring of page_url.
   optional string cache_expression = 3;
 
-  // Deprecated.
-  optional bool DEPRECATED_cache_expression_exact_match = 4 [deprecated = true];
+  reserved 4;
+  reserved "DEPRECATED_cache_expression_exact_match";
 
   // A token unique to each request which correlates response and post-warning
   // actions.
@@ -782,29 +728,6 @@ message VisualFeatures {
   }
 
   optional Screenshot high_res_screenshot = 3;
-}
-
-// This message encapsulates all the DOM features of the current page.
-message DomFeatures {
-  message Feature {
-    // Feature name. E.g., 'PageHasForms'
-    optional string name = 1;
-
-    // Feature value is always in the range [0.0, 1.0].  Boolean features
-    // have value 1.0.
-    optional double value = 2;
-  }
-
-  // List of features extracted.
-  repeated Feature feature_map = 1;
-
-  // List of shingle hashes we extracted.
-  repeated uint32 shingle_hashes = 2 [packed = true];
-
-  // The model version used to generate these hashes. This is copied from
-  // ClientSideModel.version(). The model sets the term list, which affects
-  // the feature extraction.
-  optional int32 model_version = 3;
 }
 
 message ClientDownloadRequest {
@@ -1048,9 +971,8 @@ message ClientDownloadRequest {
   // Population that the reporting user is part of.
   optional ChromeUserPopulation population = 24;
 
-  // This field has been deprecated and replaced with
-  // `archive_summary.parser_status`.
-  optional bool DEPRECATED_archive_valid = 26 [deprecated = true];
+  reserved 26;
+  reserved "DEPRECATED_archive_valid";
 
   // True if this ClientDownloadRequest is from a allowlisted domain.
   optional bool skipped_url_allowlist = 28;
@@ -1058,10 +980,8 @@ message ClientDownloadRequest {
   // True if this ClientDownloadRequest contains a allowlist certificate.
   optional bool skipped_certificate_allowlist = 31;
 
-  // PPAPI_SAVE_REQUEST type messages may have more than one suggested filetype.
-  // Each element in this collection indicates an alternate extension including
-  // the leading extension separator.
-  repeated string alternate_extensions = 35 [deprecated = true];
+  reserved 35;
+  reserved "alternate_extensions";
 
   // If we can find the complete referrer chain, this field will contains URLs
   // transitions from landing referrer to event in reverse chronological
@@ -1075,9 +995,8 @@ message ClientDownloadRequest {
   // Options and metadata about the above referrer chain.
   optional ReferrerChainOptions referrer_chain_options = 50;
 
-  // Deprecated.
-  optional bool DEPRECATED_download_attribution_finch_enabled = 39
-      [deprecated = true];
+  reserved 39;
+  reserved "DEPRECATED_download_attribution_finch_enabled";
 
   // The Mac disk image code signature.
   // The underlying structure of code signature is defined at
@@ -1097,10 +1016,9 @@ message ClientDownloadRequest {
   // protection for Advanced Protection users.
   optional bool request_ap_verdicts = 67;
 
-  // These fields have been deprecated and replaced with
-  // `archive_summary.file_count` or `archive_summary.directory_count`.
-  optional int32 DEPRECATED_archive_file_count = 68 [deprecated = true];
-  optional int32 DEPRECATED_archive_directory_count = 69 [deprecated = true];
+  reserved 68, 69;
+  reserved "DEPRECATED_archive_file_count",
+      "DEPRECATED_archive_directory_count";
 
   // This data must not be sent to the server in ClientDownloadRequest.
   // This field was only used for display on chrome://safe-browsing. The token
@@ -1447,15 +1365,8 @@ message ClientDownloadResponse {
   }
   optional Verdict verdict = 1 [default = SAFE];
 
-  message MoreInfo {
-    // A human-readable string describing the nature of the warning.
-    // Only if verdict != SAFE. Localized based on request.locale.
-    optional string description = 1;
-
-    // A URL to get more information about this warning, if available.
-    optional string url = 2;
-  }
-  optional MoreInfo more_info = 2;
+  reserved 2;
+  reserved "more_info";
 
   // An arbitrary token that should be sent along for further server requests.
   optional bytes token = 3;
@@ -1674,13 +1585,11 @@ message ClientIncidentReport {
     optional Machine machine = 2;
     message Process {
       optional string version = 1;
-      repeated string OBSOLETE_dlls = 2;
       message Patch {
         optional string function = 1;
         optional string target_dll = 2;
       }
       repeated Patch patches = 3;
-      reserved 4;
       enum Channel {
         CHANNEL_UNKNOWN = 0;
         CHANNEL_CANARY = 1;
@@ -1691,8 +1600,6 @@ message ClientIncidentReport {
       optional Channel chrome_update_channel = 5;
       optional int64 uptime_msec = 6;
       optional bool metrics_consent = 7;
-      // Obsolete: extended consent is now required for incident reporting.
-      optional bool OBSOLETE_extended_consent = 8;
       message Dll {
         enum Feature {
           UNKNOWN = 0;
@@ -1715,7 +1622,8 @@ message ClientIncidentReport {
         }
         optional string name = 1;
         optional ModifiedState modified_state = 2;
-        repeated string OBSOLETE_modified_export = 3;
+        reserved 3;
+        reserved "OBSOLETE_modified_export";
 
         message Modification {
           optional uint32 file_offset = 1;
@@ -1726,8 +1634,9 @@ message ClientIncidentReport {
         repeated Modification modification = 4;
       }
       repeated ModuleState module_state = 11;
-      // Obsolete: field trials no longer enable incident reporting.
-      optional bool OBSOLETE_field_trial_participant = 12;
+      reserved 2, 4, 8, 12;
+      reserved "OBSOLETE_dlls", "OBSOLETE_extended_consent",
+          "OBSOLETE_field_trial_participant";
     }
     optional Process process = 3;
   }
@@ -1928,10 +1837,9 @@ message ClientSafeBrowsingReportRequest {
   // Whether the report is complete.
   optional bool complete = 5;
 
-  // The ASN and country of the client IP. These fields are filled up by
-  // csd_frontend
-  repeated string client_asn = 6;
-  optional string client_country = 7;
+  // Server-side only fields.
+  reserved 6, 7;
+  reserved "client_asn", "client_country";
 
   // Whether user chose to proceed.
   optional bool did_proceed = 8;
@@ -1975,11 +1883,11 @@ message ClientSafeBrowsingReportRequest {
   }
 
   // The information propagated from the client about various environment
-  // variables including SDK version, Google Play Services version and so on.
+  // variables.
   message SafeBrowsingClientProperties {
     optional string client_version = 1;
-    optional int64 google_play_services_version = 2;
-    optional bool is_instant_apps = 3;
+    reserved 2, 3;
+    reserved "google_play_services_version", "is_instant_apps";
     optional SafeBrowsingUrlApiType url_api_type = 4;
     // Server-side only fields.
     reserved 5;
@@ -2025,9 +1933,8 @@ message ClientSafeBrowsingReportRequest {
 
   optional DownloadItemInfo download_item_info = 24;
 
-  // The SafetyNet ID of the Android device.
-  // Deprecated, not launched.
-  optional string safety_net_id = 25 [deprecated = true];
+  reserved 25;
+  reserved "safety_net_id";
 
   optional ChromeUserPopulation population = 26;
 
@@ -2101,40 +2008,8 @@ message ClientSafeBrowsingReportRequest {
   }
   repeated DownloadWarningAction download_warning_actions = 27;
 
-  message HashRealTimeExperimentDetails {
-    option deprecated = true;
-
-    enum ExperimentThreatType {
-      SAFE_OR_OTHER = 0;  // This differs from the SafeBrowsing ThreatType.
-      MALWARE = 1;
-      PHISHING = 2;
-      UNWANTED = 3;
-      BILLING = 4;
-    }
-    message RealTimeDetails {
-      // The threat type determined by the mechanism.
-      optional ExperimentThreatType threat_type = 1;
-      // Whether the global cache / high-confidence allowlist was matched, which
-      // results in the mechanism falling back to a hash database lookup.
-      optional bool matched_global_cache = 2;
-      // The threat type determined by the mechanism using only the local cache
-      // results. This may differ from the threat_type. Only populated if the
-      // local real-time cache was checked. It should never be populated if
-      // matched_global_cache = true. It is possible for this field to be safe
-      // while threat_type is not if it's for the URL real-time check.
-      optional ExperimentThreatType locally_cached_results_threat_type = 3;
-    }
-    // The threat type determined by the hash database mechanism.
-    optional ExperimentThreatType hash_database_threat_type = 1;
-    // Details associated with the URL real-time lookup mechanism.
-    optional RealTimeDetails url_realtime_details = 2;
-    // Details associated with the hash real-time lookup mechanism.
-    optional RealTimeDetails hash_realtime_details = 3;
-  }
-
-  // Only populated for type = HASH_PREFIX_REAL_TIME_EXPERIMENT.
-  optional HashRealTimeExperimentDetails hash_real_time_experiment_details = 28
-      [deprecated = true];
+  reserved 28;
+  reserved "hash_real_time_experiment_details";
 
   // The request destination of the |url| fetched. Added to better understand
   // the protection of cross-site warnings (i.e. warnings triggered when url and
@@ -2673,16 +2548,6 @@ message ExtensionTelemetryReportRequest {
 
     // Potential Password Theft signal info.
     message PotentialPasswordTheftInfo {
-      message RemoteHostInfo {
-        option deprecated = true;
-
-        // This information represents a host that an extension contacted within
-        // a specific time window (currently 1 second) after a password-reuse
-        // event was detected on one of that extension's pages.
-        optional string remote_host_url = 1;
-        // Number of times the remote host was contacted.
-        optional uint32 count = 2;
-      }
       message PasswordReuseInfo {
         // Domains from the Chrome password manager DB that are associated with
         // the same password as the one triggering this event.
@@ -2729,8 +2594,8 @@ message ExtensionTelemetryReportRequest {
         // Number of times the remote host was contacted.
         optional uint32 count = 2;
       }
-      // Deprecated.
-      repeated RemoteHostInfo remote_hosts = 1 [deprecated = true];
+      reserved 1;
+      reserved "remote_hosts";
       repeated PasswordReuseInfo reused_password_infos = 2;
       // The remote host(s) contacted within 1 second of at least one (but not
       // all) of the password reuse event(s) listed below.
@@ -2827,8 +2692,8 @@ message ExtensionTelemetryReportRequest {
         optional string url = 2;
         // The type of access that was performed.
         optional AccessType access_type = 3;
-        // Deprecated: use timestamp_ms instead.
-        optional int64 timestamp_us = 4 [deprecated = true];
+        reserved 4;
+        reserved "timestamp_us";
         // The number of times this DOM access was performed.
         optional uint32 count = 5;
         // The timestamp of the latest API call (in milliseconds from the Unix
@@ -2846,12 +2711,10 @@ message ExtensionTelemetryReportRequest {
       message ScriptInjection {
         // The name of the API used to inject the script.
         optional string api_name = 1;
-        // The arguments passed to the API.
-        optional string args = 2 [deprecated = true];
+        reserved 2, 4;
+        reserved "args", "timestamp_us";
         // The URL of the page where the script was injected.
         optional string url = 3;
-        // Deprecated: use timestamp_ms instead.
-        optional int64 timestamp_us = 4 [deprecated = true];
         // The arguments passed to the API.
         repeated string args_list = 5;
         // The URL extracted from the arguments, if any.
