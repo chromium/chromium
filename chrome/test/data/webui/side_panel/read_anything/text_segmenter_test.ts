@@ -8,7 +8,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import {TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
@@ -29,46 +29,6 @@ suite('TextSegmenter', () => {
     assertEquals(4, segmenter.getWordCount(', heels, nails, blade , mascara'));
     assertEquals(5, segmenter.getWordCount('ready for my napalm era'));
     assertEquals(8, segmenter.getWordCount('do-re-mi-fa-so-la-ti-do'));
-  });
-
-  test('getAccessibleBoundary when max length cuts off sentence', () => {
-    const firstSentence = 'This is a normal sentence. ';
-    const secondSentence = 'This is a second sentence.';
-    const combinedSentence = firstSentence + secondSentence;
-    const index = TextSegmenter.getInstance().getAccessibleBoundary(
-        combinedSentence, firstSentence.length - 3);
-    assertTrue(index < firstSentence.length);
-    assertEquals('This is a normal ', combinedSentence.slice(0, index));
-  });
-
-  test('getAccessibleBoundary when text longer than max length', () => {
-    const firstSentence = 'This is a normal sentence. ';
-    const secondSentence = 'This is a second sentence.';
-
-    const combinedSentence = firstSentence + secondSentence;
-    const index = TextSegmenter.getInstance().getAccessibleBoundary(
-        combinedSentence, firstSentence.length + secondSentence.length - 5);
-    assertEquals(index, firstSentence.length);
-    assertEquals(firstSentence, combinedSentence.slice(0, index));
-  });
-
-  test(
-      'getAccessibleBoundary with one sentence when max length cuts off sentence',
-      () => {
-        const sentence = 'Hello, this is a normal sentence.';
-
-        const index =
-            TextSegmenter.getInstance().getAccessibleBoundary(sentence, 12);
-        assertTrue(index < sentence.length);
-        assertEquals('Hello, ', sentence.slice(0, index));
-      });
-
-  test('getAccessibleBoundary for word', () => {
-    const text = 'Hello there.This/is\ntesting.';
-    const newLineLocation = text.indexOf('\n');
-    const index = TextSegmenter.getInstance().getAccessibleBoundary(text, 1000);
-    assertEquals(newLineLocation + 1, index);
-    assertEquals('Hello there.This/is\n', text.slice(0, index));
   });
 
   // The purpose of this test is intended to verify that
@@ -178,44 +138,61 @@ suite('TextSegmenter', () => {
     assertEquals(text, text.slice(0, endIndex));
   });
 
-  test(
-      'getSentences groups trailing opening punctuation with next sentence',
-      () => {
-        const textSegmenter = TextSegmenter.getInstance();
-        const text = 'hello.[2]';
-        const sentences = textSegmenter.getSentences(text);
-        assertEquals(2, sentences.length);
-        assertEquals('hello.', sentences[0]!.text);
-        assertEquals('[2]', sentences[1]!.text);
-      });
-
-  test(
-      'getSentences groups trailing duplicate opening punctuation with next sentence',
-      () => {
-        const textSegmenter = TextSegmenter.getInstance();
-        const text = 'hello.[[[2]';
-        const sentences = textSegmenter.getSentences(text);
-        assertEquals(2, sentences.length);
-        assertEquals('hello.', sentences[0]!.text);
-        assertEquals('[[[2]', sentences[1]!.text);
-      });
-
-  test('getSentences does not adjust mid-sentence punctuation', () => {
+  test('getSentenceEnd', () => {
     const textSegmenter = TextSegmenter.getInstance();
-    const text = 'hello, (goodbye)- how are you?';
-    const sentences = textSegmenter.getSentences(text);
-    assertEquals(1, sentences.length);
-    assertEquals('hello, (goodbye)- how are you?', sentences[0]!.text);
+    const sentence1 = 'First sentence. ';
+    const sentence2 = 'Second sentence. ';
+    const sentence3 = 'Third sentence.';
+    const text = sentence1 + sentence2 + sentence3;
+    const endIndex = textSegmenter.getSentenceEnd(text);
+    assertEquals(sentence1.length, endIndex);
+    assertEquals(sentence1, text.slice(0, endIndex));
   });
 
-  test(
-      'getSentences does not adjust mid-sentence punctuation with ending opening punctuation',
-      () => {
-        const textSegmenter = TextSegmenter.getInstance();
-        const text = 'hello, [goodbye]- what\'s up?[2]';
-        const sentences = textSegmenter.getSentences(text);
-        assertEquals(2, sentences.length);
-        assertEquals('hello, [goodbye]- what\'s up?', sentences[0]!.text);
-        assertEquals('[2]', sentences[1]!.text);
-      });
+  test('getSentenceEnd only one sentence', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    const text = 'Only one sentence.';
+    const endIndex = textSegmenter.getSentenceEnd(text);
+    assertEquals(text.length, endIndex);
+    assertEquals(text, text.slice(0, endIndex));
+  });
+
+  test('getSentenceEnd empty string', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    assertEquals(0, textSegmenter.getSentenceEnd(''));
+  });
+
+  test('getSentenceEnd without ending punctuation', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    const text = 'just some words without punctuation';
+    assertEquals(text.length, textSegmenter.getSentenceEnd(text));
+  });
+
+  test('getSentenceEnd with newline', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    const line1 = 'First line\n';
+    const line2 = 'Second line';
+    const text = line1 + line2;
+    const endIndex = textSegmenter.getSentenceEnd(text);
+    assertEquals(line1.length, endIndex);
+    assertEquals(line1, text.slice(0, endIndex));
+  });
+
+  test('getLastWordStart', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    const text = 'Hello there wor';
+    assertEquals(text.indexOf('wor'), textSegmenter.getLastWordStart(text));
+  });
+
+  test('getLastWordStart with trailing punctuation and whitespace', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    const text = 'Hello there world. ';
+    assertEquals(text.indexOf('world'), textSegmenter.getLastWordStart(text));
+  });
+
+  test('getLastWordStart without words', () => {
+    const textSegmenter = TextSegmenter.getInstance();
+    assertEquals(0, textSegmenter.getLastWordStart(''));
+    assertEquals(0, textSegmenter.getLastWordStart('... !'));
+  });
 });

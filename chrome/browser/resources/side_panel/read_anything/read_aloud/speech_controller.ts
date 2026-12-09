@@ -1243,20 +1243,20 @@ export class SpeechController {
   private getAccessibleUtterance_(text: string): string {
     // Splicing on commas won't work for all locales, but since this is a
     // simple strategy for splicing text in languages that do use commas
-    // that reduces the need for calling getAccessibleBoundary.
+    // that reduces the need for calling getAccessibleText.
     // TODO(crbug.com/40927698): Investigate if we can utilize comma splices
-    // directly in the utils methods called by #getAccessibleBoundary.
+    // directly in the utils methods called by #getAccessibleText.
     const lastCommaIndex =
         text.substring(0, MAX_SPEECH_LENGTH).lastIndexOf(', ');
 
     // To prevent infinite looping, only use the lastCommaIndex if it's not the
-    // first character. Otherwise, use getAccessibleBoundary to prevent
+    // first character. Otherwise, use getAccessibleText to prevent
     // repeatedly splicing on the first comma of the same substring.
     if (lastCommaIndex > 0) {
       return text.substring(0, lastCommaIndex);
     }
 
-    // TODO: crbug.com/40927698 - getAccessibleBoundary breaks on the nearest
+    // TODO: crbug.com/40927698 - getAccessibleText breaks on the nearest
     // word boundary, but if there's some type of punctuation (such as a comma),
     // it would be preferable to break on the punctuation so the pause in
     // speech sounds more natural.

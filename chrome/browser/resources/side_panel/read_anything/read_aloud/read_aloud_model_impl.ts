@@ -11,6 +11,7 @@ import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
 import type {ReadAloudModel} from './read_aloud_model.js';
 import type {OffsetByNode, Segment, SegmentedSentence, Sentence} from './read_aloud_types.js';
 import {ReadAloudNode} from './read_aloud_types.js';
+import {textEndsWithOpeningPunctuation} from './speech_presentation_rules.js';
 import {TextSegmenter} from './text_segmenter.js';
 
 // The number of sentences, starting with the current sentence, that phrase
@@ -21,6 +22,44 @@ import {TextSegmenter} from './text_segmenter.js';
 // content changes. This value may be adjusted in the future based on
 // realistic phrase highlighting usage.
 const PHRASE_PREFETCH_WINDOW_SIZE = 5;
+
+// Adjusts sentences where the rules for Intl.Segmenter don't quite match
+// what is needed for read aloud.
+// e.g. Intl.Segmenter will segment "Hello(Goodbye)" into "Hello("
+// and "goodbye)" but for read aloud (especially sentence highlighting), it
+// makes more sense for the trailing parenthesis to be grouped later such
+// that the sentences are "Hello" and "(goodbye)".
+function groupOpeningPunctuationWithNextSentence(initialSentences: Sentence[]):
+    Sentence[] {
+  const finalSentences: Sentence[] = [];
+
+  for (let i = 0; i < initialSentences.length; i++) {
+    const sentence = initialSentences[i];
+    if (!sentence) {
+      continue;
+    }
+
+    // If there's a sentence that ends with opening punctuation and there's
+    // another sentence after it, group the opening punctuation with the
+    // next sentence instead.
+    const match = textEndsWithOpeningPunctuation(sentence.text);
+    if (match) {
+      const openingPunctuation = match[0];
+      const openingPunctuationLength = openingPunctuation.length;
+      sentence.text = sentence.text.slice(0, -openingPunctuationLength);
+      if (i + 1 < initialSentences.length && initialSentences[i + 1]) {
+        initialSentences[i + 1]!.text =
+            `${openingPunctuation}${initialSentences[i + 1]!.text}`;
+        initialSentences[i + 1]!.index -= openingPunctuationLength;
+      }
+    }
+    finalSentences.push({text: sentence.text, index: sentence.index});
+  }
+
+  // TODO: crbug.com/440400392- Filter out "sentences" that are just
+  // punctuation.
+  return finalSentences;
+}
 
 // Read aloud model implementation that segments the DOM content of the
 // Reading mode panel into sentences, words, and phrases for Read Aloud.
@@ -75,10 +114,25 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   }
 
   getAccessibleText(text: string, maxSpeechLength: number): string {
-    return text.slice(
-        0,
-        TextSegmenter.getInstance().getAccessibleBoundary(
-            text, maxSpeechLength));
+    // If there's a viable sentence boundary within maxSpeechLength, use that.
+    const shorterString = text.slice(0, maxSpeechLength);
+    const sentenceEndsShort = this.textSegmenter_.getSentenceEnd(shorterString);
+    const sentenceEndsLong = this.textSegmenter_.getSentenceEnd(text);
+
+    // Compare the index result for the sentence of maximum text length and of
+    // the longer text string. If the two values are the same, the index is
+    // correct. If they are different, the maximum text length may have
+    // incorrectly spliced a word (e.g. returned "this is a sen" instead of
+    // "this is a" or "this is a sentence"), so if this is the case, we'll want
+    // to use the last word boundary instead.
+    if (sentenceEndsShort === sentenceEndsLong) {
+      return text.slice(0, sentenceEndsShort);
+    }
+
+    // Fall back to word boundaries if there's no viable sentence boundary
+    // within maxSpeechLength. This may result in choppy speech but this is
+    // preferable to cutting off speech in the middle of a word.
+    return text.slice(0, this.textSegmenter_.getLastWordStart(shorterString));
   }
 
   resetSpeechToBeginning(): void {
@@ -133,7 +187,8 @@ export class ReadAloudModelImpl implements ReadAloudModel {
     const {fullText, nodeOffsets} = this.buildTextAndOffsets_(textNodes);
 
     // Use TextSegmenter to get the list of sentences making up the text.
-    const sentences = this.textSegmenter_.getSentences(fullText);
+    const sentences = groupOpeningPunctuationWithNextSentence(
+        this.textSegmenter_.getSentences(fullText));
 
     // Now map the list of sentences to an array of an array of text segments.
     // Each list of segments represents a sentence that should be spoken.
