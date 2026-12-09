@@ -331,6 +331,10 @@ void SetShouldShowSuggestionChips(bool should_show);
 // until a floaty view has been created in this session.
 void SetShouldShowInputPlate(bool should_show);
 
+// Sets whether the built-in header should be shown on the floaty. Defaults to
+// true; this is a no-op until a floaty view has been created in this session.
+void SetShouldShowHeader(bool should_show);
+
 // Sets whether query submission should be blocked while page context is
 // loading.
 void SetBlockQuerySubmissionWhileLoading(bool block_submission);

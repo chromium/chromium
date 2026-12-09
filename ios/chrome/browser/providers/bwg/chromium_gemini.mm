@@ -109,6 +109,8 @@ void SetShouldShowSuggestionChips(bool should_show) {}
 
 void SetShouldShowInputPlate(bool should_show) {}
 
+void SetShouldShowHeader(bool should_show) {}
+
 void SetBlockQuerySubmissionWhileLoading(bool block_submission) {}
 
 void SetShowPageLoadingSnackbarOnOpeningInvocation(bool show_snackbar) {}

@@ -281,6 +281,8 @@ std::optional<bool> GetLastShouldShowInputPlate() {
   return g_last_should_show_input_plate;
 }
 
+void SetShouldShowHeader(bool should_show) {}
+
 void SetBlockQuerySubmissionWhileLoading(bool block_submission) {
   g_last_block_query_submission_while_loading = block_submission;
 }
