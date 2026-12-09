@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.app.tabmodel;
 
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -32,7 +34,8 @@ import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 /** Unit tests for {@link CombinedTabRestorer}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CombinedTabRestorerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private CombinedTabRestorer.CombinedTabRestorerDelegate mDelegate;
     @Mock private TabCreatorManager mTabCreatorManager;
@@ -44,7 +47,8 @@ public class CombinedTabRestorerUnitTest {
     @Before
     public void setUp() {
         NotificationProxyUtils.setNotificationEnabledForTest(false);
-        when(mStorageLoadedData.getLoadedTabStates())
+        lenient()
+                .when(mStorageLoadedData.getLoadedTabStates())
                 .thenReturn(new StorageLoadedData.LoadedTabState[0]);
     }
 

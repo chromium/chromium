@@ -16,6 +16,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -32,7 +33,8 @@ import org.chromium.chrome.browser.tabmodel.TabPersistentStore.TabPersistentStor
 /** Unit tests for {@link ShadowTabStoreValidator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ShadowTabStoreValidatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private TabPersistentStore mAuthoritativeStore;
@@ -47,7 +49,6 @@ public class ShadowTabStoreValidatorUnitTest {
 
     @Before
     public void setUp() {
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mAuthoritativeStore.getStoreType()).thenReturn(StoreType.LEGACY);
         when(mShadowStore.getStoreType()).thenReturn(StoreType.TAB_STATE_STORE);
 
@@ -131,6 +132,7 @@ public class ShadowTabStoreValidatorUnitTest {
 
     @Test
     public void testRecordDiffMetrics_RecordsMetrics_WhenShadowStoreCaughtUp() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mPersistentStoreMigrationManager.isShadowStoreCaughtUp()).thenReturn(true);
         when(mShadowStore.hasLoadWarnings()).thenReturn(false);
 

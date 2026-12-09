@@ -225,7 +225,8 @@ public class TabTestUtils {
     public static void mockTabJni() {
         TabImpl.Natives tabImplJni = Mockito.mock(TabImpl.Natives.class);
         LongSparseArray<TabImpl> tabsByNativePtr = new LongSparseArray<>();
-        Mockito.doAnswer(
+        Mockito.lenient()
+                .doAnswer(
                         invocation -> {
                             TabImpl tab = invocation.getArgument(/* index= */ 0);
                             long nativePtr = sNextNativePtr.getAndIncrement();
@@ -235,7 +236,8 @@ public class TabTestUtils {
                         })
                 .when(tabImplJni)
                 .init(Mockito.any(), Mockito.any(), Mockito.anyInt());
-        Mockito.doAnswer(
+        Mockito.lenient()
+                .doAnswer(
                         invocation -> {
                             long nativePtr = invocation.getArgument(/* index= */ 0);
                             TabImpl tab = tabsByNativePtr.get(nativePtr);
