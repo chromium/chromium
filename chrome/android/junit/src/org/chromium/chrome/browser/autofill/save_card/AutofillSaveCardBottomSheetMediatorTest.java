@@ -7,7 +7,11 @@ package org.chromium.chrome.browser.autofill.save_card;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -16,6 +20,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -24,6 +29,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.chrome.browser.autofill.save_card.AutofillSaveCardBottomSheetMediator.SaveCardPromptResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -54,27 +60,46 @@ public final class AutofillSaveCardBottomSheetMediatorTest {
 
     @Test
     public void testRequestShowContent() {
-        when(mUiController.requestShowContent(
-                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
-                .thenReturn(true);
+        when(mUiController.requestShowContentWithResult(mBottomSheetContent, /* animate= */ true))
+                .thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent();
 
         verify(mUiController)
-                .requestShowContent(
-                        any(AutofillSaveCardBottomSheetContent.class), /* animate= */ eq(true));
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mLifeCycle).begin(mMediator);
         verify(mDelegate).onUiShown();
+        verify(mDelegate, never()).onUiIgnored();
     }
 
     @Test
-    public void testRequestShowContent_whenBottomSheetReturnsFalse() {
-        when(mUiController.requestShowContent(
-                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
-                .thenReturn(false);
+    public void testRequestShowContent_whenQueued() {
+        when(mUiController.requestShowContentWithResult(mBottomSheetContent, /* animate= */ true))
+                .thenReturn(ShowContentResult.QUEUED);
         mMediator.requestShowContent();
 
+        InOrder inOrder = inOrder(mUiController, mDelegate);
+        inOrder.verify(mUiController)
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mUiController)
+                .hideContent(mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
+        inOrder.verify(mDelegate).onUiIgnored();
+        verifyNoInteractions(mLifeCycle);
+        verify(mDelegate, never()).onUiShown();
+    }
+
+    @Test
+    public void testRequestShowContent_whenFailed() {
+        when(mUiController.requestShowContentWithResult(mBottomSheetContent, /* animate= */ true))
+                .thenReturn(ShowContentResult.FAILED);
+        mMediator.requestShowContent();
+
+        verify(mUiController)
+                .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
         verifyNoInteractions(mLifeCycle);
         verify(mDelegate).onUiIgnored();
+        verify(mDelegate, never()).onUiShown();
     }
 
     @Test

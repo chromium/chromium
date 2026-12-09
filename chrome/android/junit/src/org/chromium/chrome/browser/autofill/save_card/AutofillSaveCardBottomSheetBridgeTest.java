@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 
@@ -33,6 +34,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.autofill.payments.AutofillSaveCardUiInfo;
 import org.chromium.components.autofill.payments.CardDetail;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -69,6 +71,9 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
         mBridge =
                 new AutofillSaveCardBottomSheetBridge(
                         mNativeAutofillSaveCardBottomSheetBridge, mWindow, tabModel);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
     }
 
     @After
@@ -100,8 +105,9 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
         requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillSaveCardBottomSheetContent.class), /* animate= */ eq(true));
+        verify(mBridgeNatives).onUiShown(eq(mNativeAutofillSaveCardBottomSheetBridge));
     }
 
     @Test

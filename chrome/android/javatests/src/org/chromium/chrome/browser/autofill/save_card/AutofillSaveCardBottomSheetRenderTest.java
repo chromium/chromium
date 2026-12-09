@@ -152,7 +152,7 @@ public class AutofillSaveCardBottomSheetRenderTest {
                         .build());
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(
+                    mBottomSheetController.requestShowContentWithResult(
                             mSaveCardBottomSheetContent, /* animate= */ false);
                 });
         ViewGroup activityContentView =
@@ -196,7 +196,7 @@ public class AutofillSaveCardBottomSheetRenderTest {
                         .build());
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(
+                    mBottomSheetController.requestShowContentWithResult(
                             mSaveCardBottomSheetContent, /* animate= */ false);
                 });
         ViewGroup activityContentView =
@@ -205,7 +205,8 @@ public class AutofillSaveCardBottomSheetRenderTest {
 
         // Render the activity to show the content sheet and its contents.
         mRenderTestRule.render(
-                activityContentView, "save_card_bottom_sheet_content_upload_gradient_logo_disabled");
+                activityContentView,
+                "save_card_bottom_sheet_content_upload_gradient_logo_disabled");
     }
 
     @Test
@@ -240,7 +241,7 @@ public class AutofillSaveCardBottomSheetRenderTest {
                         .build());
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(
+                    mBottomSheetController.requestShowContentWithResult(
                             mSaveCardBottomSheetContent, /* animate= */ false);
                 });
         ViewGroup activityContentView =
@@ -275,7 +276,7 @@ public class AutofillSaveCardBottomSheetRenderTest {
                         .build());
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(
+                    mBottomSheetController.requestShowContentWithResult(
                             mSaveCardBottomSheetContent, /* animate= */ false);
                 });
         ViewGroup activityContentView =

@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -42,6 +43,7 @@ import org.chromium.components.autofill.payments.AutofillSaveCardUiInfo;
 import org.chromium.components.autofill.payments.CardDetail;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 
 import java.util.Collections;
 import java.util.List;
@@ -75,6 +77,9 @@ public final class AutofillSaveCardBottomSheetCoordinatorTest {
                         mLayoutStateProvider,
                         mTabModel,
                         mDelegate);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
     }
 
     @Test
@@ -163,8 +168,37 @@ public final class AutofillSaveCardBottomSheetCoordinatorTest {
         mCoordinator.requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillSaveCardBottomSheetContent.class), /* animate= */ eq(true));
+        verify(mDelegate).onUiShown();
+    }
+
+    @Test
+    public void testRequestShowContent_whenQueued() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        mCoordinator.requestShowContent();
+
+        verify(mBottomSheetController)
+                .hideContent(
+                        any(AutofillSaveCardBottomSheetContent.class),
+                        /* animate= */ eq(false),
+                        eq(BottomSheetController.StateChangeReason.NONE));
+        verify(mDelegate).onUiIgnored();
+    }
+
+    @Test
+    public void testRequestShowContent_whenFailed() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mCoordinator.requestShowContent();
+
+        verify(mBottomSheetController, times(0)).hideContent(any(), anyBoolean(), anyInt());
+        verify(mDelegate).onUiIgnored();
     }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -99,12 +100,19 @@ import java.lang.annotation.RetentionPolicy;
 
     /** Requests to show the bottom sheet content. */
     void requestShowContent() {
-        if (mUiController.requestShowContent(mContent, /* animate= */ true)) {
+        @ShowContentResult
+        int result = mUiController.requestShowContentWithResult(mContent, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
             mLifecycle.begin(this);
             mDelegate.onUiShown();
-        } else {
-            mDelegate.onUiIgnored();
+            return;
         }
+        if (result == ShowContentResult.QUEUED) {
+            // Retract the queued sheet before reporting ignored so it is not left in the queue
+            // without a lifecycle observer.
+            mUiController.hideContent(mContent, /* animate= */ false, StateChangeReason.NONE);
+        }
+        mDelegate.onUiIgnored();
     }
 
     public void onAccepted() {
