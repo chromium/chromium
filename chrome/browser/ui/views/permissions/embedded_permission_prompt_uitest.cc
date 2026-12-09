@@ -4,13 +4,9 @@
 
 #include <memory>
 #include <string>
-#include <variant>
 #include <vector>
 
-#include "base/run_loop.h"
-#include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -19,7 +15,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/permissions/features.h"
-#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/tabs/public/tab_interface.h"
@@ -29,34 +24,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/features_generated.h"
-#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
-
-namespace {
-
-class TestPermissionPromptObserver
-    : public permissions::PermissionPromptObserver::Observer {
- public:
-  TestPermissionPromptObserver() = default;
-  ~TestPermissionPromptObserver() override = default;
-
-  void OnPermissionPromptChanged(bool is_showing,
-                                 const gfx::Size& prompt_size) override {
-    is_showing_history_.push_back(is_showing);
-    sizes_.push_back(prompt_size);
-  }
-
-  const std::vector<bool>& is_showing_history() const {
-    return is_showing_history_;
-  }
-  const std::vector<gfx::Size>& sizes() const { return sizes_; }
-
- private:
-  std::vector<bool> is_showing_history_;
-  std::vector<gfx::Size> sizes_;
-};
-
-}  // namespace
 
 class EmbeddedPermissionPromptUiTest : public DialogBrowserTest {
  public:
@@ -146,48 +114,6 @@ IN_PROC_BROWSER_TEST_F(DefaultParamEmbeddedPermissionPromptUiTest,
 
   EXPECT_FALSE(observer.request_shown());
   EXPECT_TRUE(observer.is_view_recreate_failed());
-}
-
-// Regression test for b/593013936: Verify accepting an embedded permission
-// prompt (which closes the view via PrepareToClose()) notifies
-// PermissionPromptObserver with is_showing = false exactly once.
-IN_PROC_BROWSER_TEST_F(DefaultParamEmbeddedPermissionPromptUiTest,
-                       NotifiesPermissionPromptObserverOnAccept) {
-  content::WebContents* web_contents =
-      browser()->GetTabStripModel()->GetActiveWebContents();
-  permissions::PermissionPromptObserver::CreateForWebContents(web_contents);
-  permissions::PermissionPromptObserver* prompt_observer =
-      permissions::PermissionPromptObserver::FromWebContents(web_contents);
-
-  TestPermissionPromptObserver test_observer;
-  base::ScopedObservation<permissions::PermissionPromptObserver,
-                          permissions::PermissionPromptObserver::Observer>
-      observation{&test_observer};
-  observation.Observe(prompt_observer);
-
-  ShowUi("microphone");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !test_observer.is_showing_history().empty() &&
-           test_observer.is_showing_history().back();
-  }));
-  EXPECT_FALSE(test_observer.sizes().back().IsEmpty());
-
-  const size_t showing_notifications =
-      test_observer.is_showing_history().size();
-  permissions::PermissionRequestManager::FromWebContents(web_contents)
-      ->Accept(/*prompt_options=*/std::monostate());
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_observer.is_showing_history().size() > showing_notifications &&
-           !test_observer.is_showing_history().back();
-  }));
-
-  // Flush pending widget close/destroy tasks and ensure is_showing=false was
-  // only sent once and no spurious is_showing=true followed.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(showing_notifications + 1,
-            test_observer.is_showing_history().size());
-  EXPECT_FALSE(test_observer.is_showing_history().back());
-  EXPECT_EQ(gfx::Size(), test_observer.sizes().back());
 }
 
 class WindowMiddleEmbeddedPermissionPromptUiTest

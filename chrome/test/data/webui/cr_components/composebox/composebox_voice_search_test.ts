@@ -2087,41 +2087,4 @@ suite('ComposeboxVoiceSearch', () => {
         assertFalse(voiceSearchElement.isPermissionPromptOpen);
         AudioProcessor.setSimulate(false);
       });
-
-  test(
-      'delayed permission prompt close does not arm idle timer when inactive ' +
-          'or in error state',
-      async () => {
-        await createComposeboxElement();
-        const callbackRouterRemote =
-            ComposeboxProxyImpl.getInstance()
-                .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
-        const voiceSearchElement = await openVoiceSearchUI();
-
-        // End voice search (returns to State.UNINITIALIZED), then deliver a
-        // delayed onPermissionPromptChanged(false).
-        voiceSearchElement.voiceModeEndCleanupForTesting();
-        await microtasksFinished();
-        windowProxy.getArgs('setTimeout').length = 0;
-
-        callbackRouterRemote.onPermissionPromptChanged(
-            false, {width: 0, height: 0});
-        await callbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-        assertEquals(0, windowProxy.getArgs('setTimeout').length);
-
-        // Start again, enter State.ERROR_RECEIVED via 'not-allowed', then
-        // deliver onPermissionPromptChanged(false).
-        await openVoiceSearchUI();
-        mockSpeechRecognition.onerror!
-            ({error: 'not-allowed'} as SpeechRecognitionErrorEvent);
-        await microtasksFinished();
-        windowProxy.getArgs('setTimeout').length = 0;
-
-        callbackRouterRemote.onPermissionPromptChanged(
-            false, {width: 0, height: 0});
-        await callbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-        assertEquals(0, windowProxy.getArgs('setTimeout').length);
-      });
 });

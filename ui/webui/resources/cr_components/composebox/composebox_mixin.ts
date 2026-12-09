@@ -847,46 +847,18 @@ export const ComposeboxEmbedderMixin =
             }
           } else {
             this.fire('voice-permission-prompt-changed', e.detail);
-            this.clearVoicePermissionPromptDom_();
-          }
-        }
 
-        private clearVoicePermissionPromptDom_() {
-          const voiceSearchElement =
-              this.shadowRoot?.querySelector<ComposeboxVoiceSearchElement>(
-                  '#voiceSearch');
-          const audioAnimation =
-              this.shadowRoot?.querySelector<SearchAnimatedGlowElement>(
-                  '#animatedSearchElement');
+            if (audioAnimation) {
+              audioAnimation.classList.remove(PERMISSION_PROMPT_CSS_CLASS);
+            }
 
-          if (audioAnimation) {
-            audioAnimation.classList.remove(PERMISSION_PROMPT_CSS_CLASS);
-          }
-
-          if (voiceSearchElement) {
-            voiceSearchElement.classList.remove(PERMISSION_PROMPT_CSS_CLASS);
-            voiceSearchElement.style.removeProperty(
-                '--cr_composebox_minimum_height');
-            voiceSearchElement.style.removeProperty(
-                '--cr_composebox_minimum_width');
-          }
-        }
-
-        private clearVoicePermissionPromptState_() {
-          this.clearVoicePermissionPromptDom_();
-          const voiceSearchElement =
-              this.shadowRoot?.querySelector<ComposeboxVoiceSearchElement>(
-                  '#voiceSearch');
-          if (voiceSearchElement) {
-            voiceSearchElement.isPermissionPromptOpen = false;
-          }
-          if (this.isVoicePermissionPromptOpen) {
-            this.isVoicePermissionPromptOpen = false;
-            this.fire('voice-permission-prompt-changed', {
-              isOpened: false,
-              height: 0,
-              width: 0,
-            });
+            if (voiceSearchElement) {
+              voiceSearchElement.classList.remove(PERMISSION_PROMPT_CSS_CLASS);
+              voiceSearchElement.style.removeProperty(
+                  '--cr_composebox_minimum_height');
+              voiceSearchElement.style.removeProperty(
+                  '--cr_composebox_minimum_width');
+            }
           }
         }
 
@@ -2777,7 +2749,6 @@ export const ComposeboxEmbedderMixin =
               /* shouldBlockAutoSuggestedTabs= */ false);
           this.clearAutocompleteMatches();
           this.resetToolsAndModels();
-          this.clearVoicePermissionPromptState_();
           // <if expr="not is_android">
           // Smart tab sharing choices are per session, but the browser-side
           // state outlives the page's session (e.g. a warm popup), so ask the
@@ -3336,9 +3307,9 @@ export const ComposeboxEmbedderMixin =
         voiceSearchEndCleanup() {
           this.inVoiceSearchMode = false;
           this.hasVoiceSearchError = false;
+          this.isVoicePermissionPromptOpen = false;
           this.animationState = GlowAnimationState.VOICE_EXITED;
           this.transcript = '';
-          this.clearVoicePermissionPromptState_();
         }
 
         onVoiceSearchFinalResult(e: CustomEvent<string>) {

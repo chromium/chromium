@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/views/permissions/embedded_permission_prompt_view_delegate.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_base_view.h"
@@ -21,14 +20,9 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/flex_layout_view.h"
-#include "ui/views/widget/widget_observer.h"
 
 namespace content {
 class WebContents;
-}
-
-namespace gfx {
-class Size;
 }
 
 // Base view used for embedded permission prompts dialogs.
@@ -55,7 +49,8 @@ class Size;
 // GetWindowTitle/GetAccessibleWindowTitle - inherited from
 // views::BubbleDialogDelegateView.
 
-class EmbeddedPermissionPromptBaseView : public PermissionPromptBaseView {
+class EmbeddedPermissionPromptBaseView : public PermissionPromptBaseView,
+                                         public views::WidgetObserver {
   METADATA_HEADER(EmbeddedPermissionPromptBaseView, PermissionPromptBaseView)
 
  public:
@@ -86,6 +81,11 @@ class EmbeddedPermissionPromptBaseView : public PermissionPromptBaseView {
   bool ShouldShowCloseButton() const override;
   void Init() override;
   void AddedToWidget() override;
+
+  // views::WidgetObserver:
+  void OnWidgetBoundsChanged(views::Widget* widget,
+                             const gfx::Rect& new_bounds) override;
+  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
 
  protected:
   enum class ButtonType {
@@ -132,30 +132,6 @@ class EmbeddedPermissionPromptBaseView : public PermissionPromptBaseView {
   }
 
  private:
-  class PromptWidgetObserver : public views::WidgetObserver {
-   public:
-    explicit PromptWidgetObserver(EmbeddedPermissionPromptBaseView& owner);
-    PromptWidgetObserver(const PromptWidgetObserver&) = delete;
-    PromptWidgetObserver& operator=(const PromptWidgetObserver&) = delete;
-    ~PromptWidgetObserver() override;
-
-    void Observe(views::Widget* widget);
-    void Reset();
-
-    // views::WidgetObserver:
-    void OnWidgetBoundsChanged(views::Widget* widget,
-                               const gfx::Rect& new_bounds) override;
-    void OnWidgetVisibilityChanged(views::Widget* widget,
-                                   bool visible) override;
-    void OnWidgetClosing(views::Widget* widget) override;
-    void OnWidgetDestroying(views::Widget* widget) override;
-
-   private:
-    const raw_ref<EmbeddedPermissionPromptBaseView> owner_;
-    base::ScopedObservation<views::Widget, views::WidgetObserver>
-        widget_observation_{this};
-  };
-
   void CreateWidget();
   void ShowWidget();
   void AddRequestLine(const RequestLineConfiguration& line, std::size_t index);
@@ -163,14 +139,12 @@ class EmbeddedPermissionPromptBaseView : public PermissionPromptBaseView {
                  const ButtonConfiguration& button);
   std::unique_ptr<views::FlexLayoutView> CreateLoadingIcon();
   gfx::Rect GetBubbleBounds() override;
-  void NotifyPermissionPromptShowing(const gfx::Size& size);
-  void NotifyPermissionPromptHidden();
 
   gfx::Rect element_rect_;
   base::WeakPtr<EmbeddedPermissionPromptViewDelegate> delegate_;
   base::WeakPtr<content::WebContents> web_contents_;
-  bool notified_showing_ = false;
-  PromptWidgetObserver widget_observer_{*this};
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      widget_observation_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_PERMISSIONS_EMBEDDED_PERMISSION_PROMPT_BASE_VIEW_H_
