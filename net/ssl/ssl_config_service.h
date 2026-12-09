@@ -51,12 +51,13 @@ struct NET_EXPORT SSLContextConfig {
 
   bool operator==(const SSLContextConfig&) const;
 
-  // Returns a copy of the list of group IDs given by `supported_named_groups`.
-  // If `key_shares_only` is false, the returned vector is the list of groups to
-  // include in the supported_groups extension. If `key_shares_only` is true,
-  // only the groups that have `send_key_share == true` are included in the
-  // returned vector, which will be the list of groups to include in the
-  // key_share extension.
+  // Returns a copy of the list of group IDs given by `supported_named_groups`,
+  // or the default list (determined by base::Feature state) if
+  // `supported_named_groups` is `std::nullopt`. If `key_shares_only` is false,
+  // the returned vector is the list of groups to include in the
+  // supported_groups extension. If `key_shares_only` is true, only the groups
+  // that have `send_key_share == true` are included in the returned vector,
+  // which will be the list of groups to include in the key_share extension.
   std::vector<uint16_t> GetSupportedGroups(bool key_shares_only = false) const;
 
   // Returns true if Trust Anchor IDs should be advertised in the TLS
@@ -96,9 +97,10 @@ struct NET_EXPORT SSLContextConfig {
   bool tls13_cipher_prefer_aes_256 = false;
 
   // Ordered list of NamedGroups that are supported, used to configure
-  // supported_groups and key_share. Set to `kDefaultSSLSupportedGroups` by
-  // default.
-  std::vector<SSLNamedGroupInfo> supported_named_groups;
+  // supported_groups and key_share. `std::nullopt` means to use the default
+  // list, which is selected in `GetSupportedGroups()` based on enabled
+  // base::Features.
+  std::optional<std::vector<SSLNamedGroupInfo>> supported_named_groups;
 
   // An optional, preferred, set of trusted TLS Trust Anchor IDs which should be
   // used if the system time is not after the `max_usable_time`.

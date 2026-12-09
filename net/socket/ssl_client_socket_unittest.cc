@@ -99,6 +99,7 @@
 #include "testing/platform_test.h"
 #include "third_party/boringssl/src/include/openssl/base.h"
 #include "third_party/boringssl/src/include/openssl/bio.h"
+#include "third_party/boringssl/src/include/openssl/bytestring.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
 #include "third_party/boringssl/src/include/openssl/hpke.h"
 #include "third_party/boringssl/src/include/openssl/pem.h"
@@ -6894,6 +6895,107 @@ TEST_F(SSLClientSocketTest, PostQuantumKeyExchange) {
   int rv;
   ASSERT_TRUE(CreateAndConnectSSLClientSocket(SSLConfig(), &rv));
   EXPECT_THAT(rv, IsOk());
+}
+
+class SSLClientSocketSupportedGroupsTest
+    : public SSLClientSocketTest,
+      public ::testing::WithParamInterface<std::tuple<uint16_t, bool>> {
+ protected:
+  SSLClientSocketSupportedGroupsTest() {
+    AddScopedFeatureList().InitWithFeatureState(
+        features::kTLSKeyExchangeECCPreferP384, PreferP384());
+  }
+
+  uint16_t TLSVersion() const { return std::get<0>(GetParam()); }
+  bool PreferP384() const { return std::get<1>(GetParam()); }
+
+  // Extracts non-GREASE group IDs from a `supported_groups` or `key_share`
+  // ClientHello extension. Returns `std::nullopt` if the extension is absent.
+  std::optional<std::vector<uint16_t>> ParseGroupsFromExtension(
+      const SSL_CLIENT_HELLO* client_hello,
+      uint16_t extension_type) {
+    const uint8_t* data = nullptr;
+    size_t len = 0;
+    if (!SSL_early_callback_ctx_extension_get(client_hello, extension_type,
+                                              &data, &len)) {
+      return std::nullopt;
+    }
+    CBS cbs, list;
+    CBS_init(&cbs, data, len);
+    if (!CBS_get_u16_length_prefixed(&cbs, &list) || CBS_len(&cbs) != 0) {
+      ADD_FAILURE() << "Malformed extension " << extension_type;
+      return std::nullopt;
+    }
+
+    std::vector<uint16_t> groups;
+    while (CBS_len(&list) != 0) {
+      uint16_t group_id;
+      if (!CBS_get_u16(&list, &group_id)) {
+        ADD_FAILURE() << "Malformed group list in extension " << extension_type;
+        return std::nullopt;
+      }
+      if (extension_type == TLSEXT_TYPE_key_share) {
+        CBS key_exchange;
+        if (!CBS_get_u16_length_prefixed(&list, &key_exchange)) {
+          ADD_FAILURE() << "Malformed key_share entry";
+          return std::nullopt;
+        }
+      }
+      if (SSL_get_group_name(group_id) != nullptr) {
+        groups.push_back(group_id);
+      }
+    }
+    return groups;
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SSLClientSocketSupportedGroupsTest,
+                         Combine(ValuesIn(GetTLSVersions()), Bool()));
+
+TEST_P(SSLClientSocketSupportedGroupsTest, DefaultGroupsAndKeyShares) {
+  std::optional<std::vector<uint16_t>> supported_groups;
+  std::optional<std::vector<uint16_t>> key_shares;
+
+  SSLServerConfig server_config;
+  server_config.version_min = TLSVersion();
+  server_config.version_max = TLSVersion();
+  server_config.client_hello_callback_for_testing =
+      base::BindLambdaForTesting([&](const SSL_CLIENT_HELLO* client_hello) {
+        supported_groups = ParseGroupsFromExtension(
+            client_hello, TLSEXT_TYPE_supported_groups);
+        key_shares =
+            ParseGroupsFromExtension(client_hello, TLSEXT_TYPE_key_share);
+        return true;
+      });
+  ASSERT_TRUE(
+      StartEmbeddedTestServer(EmbeddedTestServer::CERT_OK, server_config));
+
+  SSLConfig client_config;
+  client_config.version_max_override = TLSVersion();
+  int rv;
+  ASSERT_TRUE(CreateAndConnectSSLClientSocket(client_config, &rv));
+  EXPECT_THAT(rv, IsOk());
+
+  std::vector<uint16_t> expected_groups =
+      PreferP384()
+          ? std::vector<uint16_t>{SSL_GROUP_SECP384R1, SSL_GROUP_X25519,
+                                  SSL_GROUP_SECP256R1}
+          : std::vector<uint16_t>{SSL_GROUP_X25519, SSL_GROUP_SECP256R1,
+                                  SSL_GROUP_SECP384R1};
+  if (TLSVersion() == SSL_PROTOCOL_VERSION_TLS1_3) {
+    expected_groups.insert(expected_groups.begin(), SSL_GROUP_X25519_MLKEM768);
+    std::vector<uint16_t> expected_key_shares =
+        PreferP384()
+            ? std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                    SSL_GROUP_SECP384R1, SSL_GROUP_X25519}
+            : std::vector<uint16_t>{SSL_GROUP_X25519_MLKEM768,
+                                    SSL_GROUP_X25519};
+    EXPECT_EQ(key_shares, expected_key_shares);
+  } else {
+    EXPECT_EQ(key_shares, std::nullopt);
+  }
+  EXPECT_EQ(supported_groups, expected_groups);
 }
 
 // Test that the compliance policy that reorders the cipher preference for TLS

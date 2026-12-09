@@ -1249,6 +1249,11 @@ NET_EXPORT BASE_DECLARE_FEATURE(kQuicDefaultPragueCubic);
 // verified safe.
 NET_EXPORT BASE_DECLARE_FEATURE(kBlockCredentialsInPacFileFetcher);
 
+// When enabled, P-384 is preferred above other elliptic curve cryptography
+// (ECC) groups for key exchange in TLS, and a P-384 key share is sent in the
+// initial TLS 1.3 ClientHello.
+NET_EXPORT BASE_DECLARE_FEATURE(kTLSKeyExchangeECCPreferP384);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

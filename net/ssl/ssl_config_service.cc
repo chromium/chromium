@@ -6,6 +6,7 @@
 
 #include <tuple>
 
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/observer_list.h"
@@ -27,12 +28,18 @@ const SSLNamedGroupInfo kDefaultSSLSupportedGroups[] = {
     {.group_id = SSL_GROUP_SECP384R1, .send_key_share = false},
 };
 
+// This is the default list above, but with P-384 listed as the most-preferred
+// elliptic curve cryptography (ECC) group and included in initial key shares.
+const SSLNamedGroupInfo kECCPreferP384SSLSupportedGroups[] = {
+    {.group_id = SSL_GROUP_X25519_MLKEM768, .send_key_share = true},
+    {.group_id = SSL_GROUP_SECP384R1, .send_key_share = true},
+    {.group_id = SSL_GROUP_X25519, .send_key_share = true},
+    {.group_id = SSL_GROUP_SECP256R1, .send_key_share = false},
+};
+
 }  // namespace
 
-SSLContextConfig::SSLContextConfig() {
-  supported_named_groups.assign(std::begin(kDefaultSSLSupportedGroups),
-                                std::end(kDefaultSSLSupportedGroups));
-}
+SSLContextConfig::SSLContextConfig() = default;
 
 SSLContextConfig::SSLContextConfig(const SSLContextConfig&) = default;
 SSLContextConfig::SSLContextConfig(SSLContextConfig&&) = default;
@@ -44,8 +51,19 @@ bool SSLContextConfig::operator==(const SSLContextConfig&) const = default;
 
 std::vector<uint16_t> SSLContextConfig::GetSupportedGroups(
     bool key_shares_only) const {
+  base::span<const SSLNamedGroupInfo> supported_groups;
+  if (supported_named_groups.has_value()) {
+    // Use explicitly configured groups if any.
+    supported_groups = *supported_named_groups;
+  } else if (base::FeatureList::IsEnabled(
+                 features::kTLSKeyExchangeECCPreferP384)) {
+    supported_groups = kECCPreferP384SSLSupportedGroups;
+  } else {
+    supported_groups = kDefaultSSLSupportedGroups;
+  }
+
   std::vector<uint16_t> groups_out;
-  for (const SSLNamedGroupInfo& group : supported_named_groups) {
+  for (const SSLNamedGroupInfo& group : supported_groups) {
     if (!key_shares_only || group.send_key_share) {
       groups_out.push_back(group.group_id);
     }
