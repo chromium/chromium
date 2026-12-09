@@ -160,6 +160,47 @@ TEST_F(AgentServiceTest, PopulatesFromEnabledAgentExtensions) {
                       testing::Field(&Agent::website_url, GURL()))));
 }
 
+TEST_F(AgentServiceTest, WebsiteUrlUsesAgentHomepageUrl) {
+  scoped_refptr<const extensions::Extension> relative_agent_homepage =
+      extensions::ExtensionBuilder("Relative Agent Homepage")
+          .SetManifestKey("agent",
+                          base::DictValue().Set("homepage_url", "newtab.html"))
+          .Build();
+  scoped_refptr<const extensions::Extension> web_agent_homepage =
+      extensions::ExtensionBuilder("Web Agent Homepage")
+          .SetManifestKey(
+              "agent",
+              base::DictValue().Set("homepage_url", "https://agent.example/"))
+          .Build();
+  scoped_refptr<const extensions::Extension> takes_precedence_over_all =
+      extensions::ExtensionBuilder("All Homepage Fields")
+          .SetManifestKey("agent",
+                          base::DictValue().Set("homepage_url", "agent.html"))
+          .SetManifestKey("homepage_url", "https://example.com/")
+          .SetManifestKey("options_page", "options.html")
+          .Build();
+  LoadExtension(relative_agent_homepage);
+  LoadExtension(web_agent_homepage);
+  LoadExtension(takes_precedence_over_all);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  const Agent* agent = service->GetAgent(relative_agent_homepage->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(relative_agent_homepage->GetResourceURL("newtab.html"),
+            agent->website_url);
+
+  agent = service->GetAgent(web_agent_homepage->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(GURL("https://agent.example/"), agent->website_url);
+
+  agent = service->GetAgent(takes_precedence_over_all->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(takes_precedence_over_all->GetResourceURL("agent.html"),
+            agent->website_url);
+}
+
 TEST_F(AgentServiceTest, WebsiteUrlFallsBackToOptionsPage) {
   scoped_refptr<const extensions::Extension> options_only =
       extensions::ExtensionBuilder("Options Agent")

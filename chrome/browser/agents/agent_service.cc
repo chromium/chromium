@@ -32,9 +32,13 @@ constexpr int kAgentIconSizeDip = extension_misc::EXTENSION_ICON_BITTY;
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
   agent.title = base::UTF8ToUTF16(extension.short_name());
-  agent.website_url =
-      extensions::ManifestURL::GetManifestHomePageURL(&extension);
-  // Agents without a homepage open their options page instead.
+  // Resolve the website URL in order: agent.homepage_url, then top-level
+  // homepage_url, then options_page.
+  agent.website_url = extensions::AgentInfo::GetHomepageURL(extension);
+  if (!agent.website_url.is_valid()) {
+    agent.website_url =
+        extensions::ManifestURL::GetManifestHomePageURL(&extension);
+  }
   if (!agent.website_url.is_valid()) {
     agent.website_url = extensions::OptionsPageInfo::GetOptionsPage(&extension);
   }
