@@ -9918,6 +9918,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
           <message name="IDS_VERTICAL_TABS_COLLAPSE_BUTTON_TOGGLE_EXPAND_ON_HOVER" desc="In Title Case: The right click context menu opened by the collapse button that toggles expand on hover behavior.">
             Expand Collapsed Tabs by Hovering
           </message>
+          <message name="IDS_VERTICAL_TABS_IPH_TRY_IT_NOW_BUTTON" desc="In Title Case: The primary CTA button on the vertical tabs in-product help bubble that immediately switches to vertical tabs.">
+            Try It Now
+          </message>
         </then>
         <else>
           <message name="IDS_COLLAPSE_VERTICAL_TABS" desc="The text for the menu item that collapses the vertical tab strip.">
@@ -9953,13 +9956,28 @@ Keep your key file in a safe place. You will need it to create new versions of y
           <message name="IDS_VERTICAL_TABS_COLLAPSE_BUTTON_TOGGLE_EXPAND_ON_HOVER" desc="The right click context menu opened by the collapse button that toggles expand on hover behavior.">
             Expand collapsed tabs by hovering
           </message>
+          <message name="IDS_VERTICAL_TABS_IPH_TRY_IT_NOW_BUTTON" desc="The primary CTA button on the vertical tabs in-product help bubble that immediately switches to vertical tabs.">
+            Try it now
+          </message>
         </else>
       </if>
       <message name="IDS_VERTICAL_TABS_IPH_TITLE" desc="The title for the vertical tabs IPH tutorial.">
         Move your tabs to the side
       </message>
+      <message name="IDS_VERTICAL_TABS_IPH_TRY_MOVING_TITLE" desc="The title for the vertical tabs in-product help bubble encouraging users to try moving tabs to the side.">
+        Try moving your tabs to the side
+      </message>
+      <message name="IDS_VERTICAL_TABS_IPH_SEE_MORE_TITLES_TITLE" desc="The title for the vertical tabs in-product help bubble highlighting seeing more of page titles.">
+        See more of your page titles
+      </message>
+      <message name="IDS_VERTICAL_TABS_IPH_CROWDED_TABS_TITLE" desc="The title for the vertical tabs in-product help bubble when tabs are crowded. 'Crowded' here means compressed in a small space; can replace with any term meaning UI being compressed, crowded, or overloaded.">
+        Crowded tabs?
+      </message>
       <message name="IDS_VERTICAL_TABS_IPH_BODY" desc="The body for the vertical tabs IPH tutorial.">
         See entire tab titles, easily manage tab groups, and free up vertical space by moving your tabs to the side.
+      </message>
+      <message name="IDS_VERTICAL_TABS_IPH_SWITCH_BODY" desc="The body for the vertical tabs in-product help bubble explaining the benefits of switching to vertical tabs.">
+        Keep page titles visible and easily manage tab groups by switching to vertical tabs
       </message>
       <message name="IDS_VERTICAL_TABS_EXPAND_ON_HOVER_DEFAULT_ENABLED_IPH_BODY" desc="The body for the vertical tabs expand on hover IPH, when expand on hover is default enabled.">
         You can now expand your tabs by hovering over them. To turn this off, right-click here.

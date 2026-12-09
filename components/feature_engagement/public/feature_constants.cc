@@ -304,6 +304,18 @@ BASE_FEATURE(kIPHVerticalTabstripTutorialFeature,
 constinit const base::FeatureParam<int>
     kIPHVerticalTabstripTutorialMinTabsParam{
         &kIPHVerticalTabstripTutorialFeature, "x_min_tabs_for_promo", 20};
+constexpr base::FeatureParam<IPHVerticalTabstripTutorialVariant>::Option
+    kIPHVerticalTabstripTutorialVariantOptions[] = {
+        {IPHVerticalTabstripTutorialVariant::kControl, "control"},
+        {IPHVerticalTabstripTutorialVariant::kTryMoving, "try_moving"},
+        {IPHVerticalTabstripTutorialVariant::kSeeMoreTitles, "see_more_titles"},
+        {IPHVerticalTabstripTutorialVariant::kCrowdedTabs, "crowded_tabs"},
+};
+constinit const base::FeatureParam<IPHVerticalTabstripTutorialVariant>
+    kIPHVerticalTabstripTutorialVariantParam{
+        &kIPHVerticalTabstripTutorialFeature, "x_iph_variant",
+        IPHVerticalTabstripTutorialVariant::kControl,
+        &kIPHVerticalTabstripTutorialVariantOptions};
 BASE_FEATURE(kIPHTabGroupsFocusingFeature,
              "IPH_TabGroupsFocusingFeature",
              base::FEATURE_DISABLED_BY_DEFAULT);

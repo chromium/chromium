@@ -54,6 +54,8 @@
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toasts/toast_view.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/toolbar/bookmark_sub_menu_model.h"
@@ -2252,19 +2254,70 @@ void MaybeRegisterChromeFeaturePromos(
 #endif  // BUILDFLAG(ENABLE_COMPOSE)
 
   // kIPHVerticalTabstripTutorialFeature:
-  registry.RegisterFeature(std::move(
-      FeaturePromoSpecification::CreateForTutorialPromo(
-          feature_engagement::kIPHVerticalTabstripTutorialFeature,
-          kBrowserDialogAnchorElementId, IDS_VERTICAL_TABS_IPH_BODY,
-          kVerticalTabsTutorialId)
-          .SetBubbleArrow(HelpBubbleArrow::kNone)
-          .SetBubbleIcon(kLightbulbOutlineIcon)
-          .SetBubbleTitleText(IDS_VERTICAL_TABS_IPH_TITLE)
-          .SetMetadata(
-              147, "charlesmeng@google.com",
-              "Triggered when there are enough tabs in the tabstrip and"
-              "the size of the tabs are shrunk significantly compared to their "
-              "ideal width.")));
+  if (feature_engagement::kIPHVerticalTabstripTutorialVariantParam.Get() ==
+      feature_engagement::IPHVerticalTabstripTutorialVariant::kControl) {
+    registry.RegisterFeature(std::move(
+        FeaturePromoSpecification::CreateForTutorialPromo(
+            feature_engagement::kIPHVerticalTabstripTutorialFeature,
+            kBrowserDialogAnchorElementId, IDS_VERTICAL_TABS_IPH_BODY,
+            kVerticalTabsTutorialId)
+            .SetBubbleArrow(HelpBubbleArrow::kNone)
+            .SetBubbleIcon(kLightbulbOutlineIcon)
+            .SetBubbleTitleText(IDS_VERTICAL_TABS_IPH_TITLE)
+            .SetMetadata(
+                147, "charlesmeng@google.com",
+                "Triggered when there are enough tabs in the tabstrip and "
+                "the size of the tabs are shrunk significantly compared to "
+                "their ideal width.")));
+  } else {
+    int direct_entry_title_id = 0;
+    switch (
+        feature_engagement::kIPHVerticalTabstripTutorialVariantParam.Get()) {
+      case feature_engagement::IPHVerticalTabstripTutorialVariant::kControl:
+        NOTREACHED();
+      case feature_engagement::IPHVerticalTabstripTutorialVariant::kTryMoving:
+        direct_entry_title_id = IDS_VERTICAL_TABS_IPH_TRY_MOVING_TITLE;
+        break;
+      case feature_engagement::IPHVerticalTabstripTutorialVariant::
+          kSeeMoreTitles:
+        direct_entry_title_id = IDS_VERTICAL_TABS_IPH_SEE_MORE_TITLES_TITLE;
+        break;
+      case feature_engagement::IPHVerticalTabstripTutorialVariant::kCrowdedTabs:
+        direct_entry_title_id = IDS_VERTICAL_TABS_IPH_CROWDED_TABS_TITLE;
+        break;
+    }
+
+    registry.RegisterFeature(std::move(
+        FeaturePromoSpecification::CreateForCustomAction(
+            feature_engagement::kIPHVerticalTabstripTutorialFeature,
+            kBrowserDialogAnchorElementId, IDS_VERTICAL_TABS_IPH_SWITCH_BODY,
+            IDS_VERTICAL_TABS_IPH_TRY_IT_NOW_BUTTON,
+            base::BindRepeating(
+                [](ContextPtr ctx,
+                   user_education::FeaturePromoHandle promo_handle) {
+                  BrowserWindowInterface* const browser = GetBrowser(ctx);
+                  if (!browser) {
+                    return;
+                  }
+                  auto* const controller =
+                      tabs::VerticalTabStripStateController::From(browser);
+                  if (controller && !controller->ShouldDisplayVerticalTabs()) {
+                    controller->SetVerticalTabsEnabled(true);
+                    tabs::RecordVerticalTabStripModeChanged(
+                        true, tabs::VerticalTabStripEntryPoint::kIph);
+                  }
+                }))
+            .SetBubbleArrow(HelpBubbleArrow::kNone)
+            .SetBubbleIcon(kLightbulbOutlineIcon)
+            .SetBubbleTitleText(direct_entry_title_id)
+            .SetCustomActionDismissText(IDS_NO_THANKS)
+            .SetCustomActionIsDefault(true)
+            .SetMetadata(
+                161, "agale@chromium.org",
+                "Triggered when there are enough tabs in the tabstrip and "
+                "the size of the tabs are shrunk significantly compared to "
+                "their ideal width.")));
+  }
 
   // kIPHTabGroupsFocusingFeature:
   registry.RegisterFeature(std::move(

@@ -159,6 +159,20 @@ FEATURE_CONSTANTS_DECLARE_FEATURE(kIPH_VerticalTabsTabGroupsInOrganizerFeature);
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHVerticalTabstripTutorialFeature);
 COMPONENT_EXPORT(FEATURE_ENGAGEMENT_FEATURE_CONSTANTS)
 BASE_DECLARE_FEATURE_PARAM(int, kIPHVerticalTabstripTutorialMinTabsParam);
+// Experiment arms for the Vertical Tabs IPH.
+enum class IPHVerticalTabstripTutorialVariant {
+  // Control: existing 2-step right-click tutorial and copy.
+  kControl = 0,
+  // 1-click entry with "Try moving your tabs to the side" headline.
+  kTryMoving = 1,
+  // 1-click entry with "See more of your page titles" headline.
+  kSeeMoreTitles = 2,
+  // 1-click entry with "Crowded tabs?" headline.
+  kCrowdedTabs = 3,
+};
+COMPONENT_EXPORT(FEATURE_ENGAGEMENT_FEATURE_CONSTANTS)
+BASE_DECLARE_FEATURE_PARAM(IPHVerticalTabstripTutorialVariant,
+                           kIPHVerticalTabstripTutorialVariantParam);
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHSidePanelGenericPinnableFeature);
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHSidePanelLensOverlayPinnableFeature);
 FEATURE_CONSTANTS_DECLARE_FEATURE(

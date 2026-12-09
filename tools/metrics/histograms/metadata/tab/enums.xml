@@ -730,6 +730,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="TabContextMenu"/>
   <int value="4" label="MacViewMenu"/>
   <int value="5" label="WhatsNew"/>
+  <int value="6" label="IPH"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/tabs/vertical_tab_strip_metrics.h:VerticalTabStripEntryPoint) -->
