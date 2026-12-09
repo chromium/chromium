@@ -7,7 +7,6 @@
 #import <memory>
 
 #import "base/memory/raw_ptr.h"
-#import "base/memory/weak_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/scoped_observation.h"
@@ -30,6 +29,7 @@
 #import "ios/chrome/browser/share_kit/model/sharing_state.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
@@ -96,7 +96,8 @@ NSString* CreationText(base::Time creation_date) {
 @interface TabGroupsPanelMediator () <DataSharingServiceObserverDelegate,
                                       MessagingBackendServiceObserving,
                                       TabGridToolbarsGridDelegate,
-                                      TabGroupSyncServiceObserverDelegate>
+                                      TabGroupSyncServiceObserverDelegate,
+                                      WebStateListObserving>
 @end
 
 @implementation TabGroupsPanelMediator {
@@ -128,7 +129,13 @@ NSString* CreationText(base::Time creation_date) {
   bool _tabGroupSyncServiceInitialized;
   // The regular WebStateList, to check if there are tabs to go back to when
   // pressing the Done button.
-  base::WeakPtr<WebStateList> _regularWebStateList;
+  raw_ptr<WebStateList> _regularWebStateList;
+  // Observes `_regularWebStateList`, so that the Done button and the tab count
+  // it shows follow the Regular tabs while this page is selected, e.g. when
+  // deleting a group closes its tabs.
+  std::unique_ptr<WebStateListObserverBridge> _webStateListObserver;
+  std::unique_ptr<base::ScopedObservation<WebStateList, WebStateListObserver>>
+      _scopedWebStateListObservation;
   // Whether this screen is disabled by policy.
   BOOL _isDisabled;
   // Whether this screen is selected in the TabGrid.
@@ -183,7 +190,12 @@ NSString* CreationText(base::Time creation_date) {
               _dataSharingServiceObserver.get());
       _scopedDataSharingServiceObservation->Observe(_dataSharingService);
     }
-    _regularWebStateList = regularWebStateList->AsWeakPtr();
+    _regularWebStateList = regularWebStateList;
+    _webStateListObserver = std::make_unique<WebStateListObserverBridge>(self);
+    _scopedWebStateListObservation = std::make_unique<
+        base::ScopedObservation<WebStateList, WebStateListObserver>>(
+        _webStateListObserver.get());
+    _scopedWebStateListObservation->Observe(regularWebStateList);
     _isDisabled = disabled;
     _browserList = browserList;
     _faviconsGridConfigurator =
@@ -217,6 +229,8 @@ NSString* CreationText(base::Time creation_date) {
   _collaborationService = nullptr;
   _dataSharingService = nullptr;
   _versioningMessageController = nullptr;
+  _scopedWebStateListObservation.reset();
+  _webStateListObserver.reset();
   _regularWebStateList = nullptr;
   _browserList = nullptr;
   _faviconsGridConfigurator = nullptr;
@@ -472,6 +486,29 @@ NSString* CreationText(base::Time creation_date) {
   [self populateItemsFromServices];
 }
 
+#pragma mark - WebStateListObserving
+
+- (void)didChangeWebStateList:(WebStateList*)webStateList
+                       change:(const WebStateListChange&)change
+                       status:(const WebStateListStatus&)status {
+  // Only insertions and detachments change the number of tabs.
+  if ((change.type() != WebStateListChange::Type::kInsert &&
+       change.type() != WebStateListChange::Type::kDetach) ||
+      webStateList->IsBatchInProgress()) {
+    return;
+  }
+  [self configureToolbarsButtons];
+}
+
+- (void)webStateListBatchOperationEnded:(WebStateList*)webStateList {
+  [self configureToolbarsButtons];
+}
+
+- (void)webStateListDestroyed:(WebStateList*)webStateList {
+  _scopedWebStateListObservation.reset();
+  _regularWebStateList = nullptr;
+}
+
 #pragma mark Private
 
 // Creates and send a tab grid toolbar configuration with button that should be
@@ -494,9 +531,12 @@ NSString* CreationText(base::Time creation_date) {
 
   TabGridToolbarsConfiguration* toolbarsConfiguration =
       [[TabGridToolbarsConfiguration alloc] initWithPage:TabGridPageTabGroups];
-  // Done button is enabled if there is at least one Regular tab.
+  // Done button is enabled if there is at least one Regular tab, and returns
+  // to them.
   toolbarsConfiguration.exitTabGridButton =
       _regularWebStateList && !_regularWebStateList->empty();
+  toolbarsConfiguration.tabCount =
+      _regularWebStateList ? _regularWebStateList->count() : 0;
 
   toolbarsConfiguration.newTabButton = YES;
 

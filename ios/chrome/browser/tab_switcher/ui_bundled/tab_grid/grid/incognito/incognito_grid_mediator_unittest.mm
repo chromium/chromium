@@ -138,3 +138,11 @@ TEST_F(IncognitoGridMediatorTest, TestToolbarsNormalModeWithoutWebstates) {
   EXPECT_FALSE(fake_toolbars_mediator_.configuration.shareButton);
   EXPECT_FALSE(fake_toolbars_mediator_.configuration.cancelSearchButton);
 }
+
+// Tests that the toolbar configuration carries the number of incognito tabs.
+TEST_F(IncognitoGridMediatorTest, TestToolbarsTabCount) {
+  [mediator_ configureToolbarsButtons];
+  EXPECT_EQ(3u, fake_toolbars_mediator_.configuration.tabCount);
+  [mediator_ closeAllItems];
+  EXPECT_EQ(0u, fake_toolbars_mediator_.configuration.tabCount);
+}

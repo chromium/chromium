@@ -378,8 +378,9 @@ TEST_F(TabGroupsPanelMediatorTest,
   EXPECT_NE(toolbars_mutator.configuration, nil);
   EXPECT_EQ(TabGridPageTabGroups, toolbars_mutator.configuration.page);
 
-  // Done button is enabled.
+  // Done button is enabled, and counts the Regular tabs it returns to.
   EXPECT_TRUE(toolbars_mutator.configuration.exitTabGridButton);
+  EXPECT_EQ(1u, toolbars_mutator.configuration.tabCount);
 
   // All other buttons are disabled.
   EXPECT_FALSE(toolbars_mutator.configuration.selectAllButton);
@@ -394,6 +395,31 @@ TEST_F(TabGroupsPanelMediatorTest,
   EXPECT_FALSE(toolbars_mutator.configuration.selectTabsButton);
   EXPECT_FALSE(toolbars_mutator.configuration.deselectAllButton);
   EXPECT_FALSE(toolbars_mutator.configuration.cancelSearchButton);
+}
+
+// Tests that while the panel is selected, the Done button and its tab count
+// follow the Regular tabs, e.g. when deleting a group closes its tabs.
+TEST_F(TabGroupsPanelMediatorTest, SelectedPanelFollowsRegularTabCount) {
+  TabGroupsPanelMediator* mediator = CreateMediator(&tab_group_sync_service_);
+  FakeTabGridToolbarsMediator* toolbars_mutator =
+      [[FakeTabGridToolbarsMediator alloc] init];
+  mediator.toolbarsMutator = toolbars_mutator;
+  [mediator currentlySelectedGrid:YES];
+  ASSERT_FALSE(toolbars_mutator.configuration.exitTabGridButton);
+  ASSERT_EQ(0u, toolbars_mutator.configuration.tabCount);
+
+  web_state_list_.InsertWebState(std::make_unique<web::FakeWebState>());
+  web_state_list_.InsertWebState(std::make_unique<web::FakeWebState>());
+  EXPECT_TRUE(toolbars_mutator.configuration.exitTabGridButton);
+  EXPECT_EQ(2u, toolbars_mutator.configuration.tabCount);
+
+  web_state_list_.CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
+  EXPECT_EQ(1u, toolbars_mutator.configuration.tabCount);
+
+  // Deleting a group closes its tabs in a batch.
+  CloseAllWebStates(web_state_list_, WebStateList::ClosingReason::kUserAction);
+  EXPECT_FALSE(toolbars_mutator.configuration.exitTabGridButton);
+  EXPECT_EQ(0u, toolbars_mutator.configuration.tabCount);
 }
 
 // Tests that setting a consumer before the service initialization doesn't

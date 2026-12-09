@@ -174,19 +174,20 @@
   TabGridToolbarsConfiguration* toolbarsConfiguration =
       [[TabGridToolbarsConfiguration alloc]
           initWithPage:TabGridPageIncognitoTabs];
+  WebStateList* webStateList = self.webStateList;
   toolbarsConfiguration.overflowMenuButton = YES;
+  toolbarsConfiguration.tabCount = webStateList->count();
 
   if (self.modeHolder.mode == TabGridMode::kSelection) {
     [self configureButtonsInSelectionMode:toolbarsConfiguration];
   } else {
-    toolbarsConfiguration.closeAllButton = !self.webStateList->empty();
+    toolbarsConfiguration.closeAllButton = !webStateList->empty();
     toolbarsConfiguration.exitTabGridButton =
-        !self.webStateList->empty() &&
-        self.modeHolder.mode == TabGridMode::kNormal;
+        !webStateList->empty() && self.modeHolder.mode == TabGridMode::kNormal;
     toolbarsConfiguration.newTabButton = YES;
-    toolbarsConfiguration.searchButtonHidden = self.webStateList->empty();
-    toolbarsConfiguration.searchButton = !self.webStateList->empty();
-    toolbarsConfiguration.selectTabsButton = !self.webStateList->empty();
+    toolbarsConfiguration.searchButtonHidden = webStateList->empty();
+    toolbarsConfiguration.searchButton = !webStateList->empty();
+    toolbarsConfiguration.selectTabsButton = !webStateList->empty();
     toolbarsConfiguration.closeOtherTabsButton = [self canCloseOtherTabs];
   }
 

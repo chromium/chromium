@@ -28,6 +28,9 @@
 // YES if the button should be enabled. If NO, the button is grayed out.
 @property(nonatomic) BOOL exitTabGridButton;
 @property(nonatomic) BOOL newTabButton;
+// Number of tabs in the browser the Done button returns to, shown by the Tab
+// Count button replacing Done in the vertical sidebar (iPhone Duo folded).
+@property(nonatomic) NSUInteger tabCount;
 
 // YES if the button should be displayed.
 @property(nonatomic) BOOL pageActionMenuButtonVisible;

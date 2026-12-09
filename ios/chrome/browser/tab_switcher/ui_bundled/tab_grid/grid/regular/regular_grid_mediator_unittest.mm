@@ -443,3 +443,11 @@ TEST_F(RegularGridMediatorTest, ActivityLabelDataForTab) {
   label_data = [mediator_ activityLabelDataForItem:item];
   EXPECT_NSEQ(nil, label_data);
 }
+
+// Tests that the toolbar configuration carries the number of regular tabs.
+TEST_F(RegularGridMediatorTest, TestToolbarsTabCount) {
+  [mediator_ configureToolbarsButtons];
+  EXPECT_EQ(3u, fake_toolbars_mediator_.configuration.tabCount);
+  [mediator_ closeAllItems];
+  EXPECT_EQ(0u, fake_toolbars_mediator_.configuration.tabCount);
+}

@@ -276,15 +276,16 @@ using ScopedTabGroupSyncObservation =
   TabGridToolbarsConfiguration* toolbarsConfiguration =
       [[TabGridToolbarsConfiguration alloc]
           initWithPage:TabGridPageRegularTabs];
+  WebStateList* webStateList = self.webStateList;
   toolbarsConfiguration.overflowMenuButton = YES;
+  toolbarsConfiguration.tabCount = webStateList->count();
 
   if (self.modeHolder.mode == TabGridMode::kSelection) {
     [self configureButtonsInSelectionMode:toolbarsConfiguration];
   } else {
     toolbarsConfiguration.closeAllButton = [self canCloseRegularOrInactiveTabs];
     toolbarsConfiguration.exitTabGridButton =
-        !self.webStateList->empty() &&
-        self.modeHolder.mode == TabGridMode::kNormal;
+        !webStateList->empty() && self.modeHolder.mode == TabGridMode::kNormal;
     toolbarsConfiguration.newTabButton = YES;
     toolbarsConfiguration.searchButtonHidden = NO;
     toolbarsConfiguration.searchButton = YES;
