@@ -5,7 +5,9 @@
 #include "components/download/internal/common/download_db_cache.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/check.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -14,13 +16,15 @@
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "base/test/test_mock_time_task_runner.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
+#include "components/download/database/download_db.h"
 #include "components/download/database/download_db_conversions.h"
 #include "components/download/database/download_db_entry.h"
 #include "components/download/database/download_db_impl.h"
 #include "components/download/database/in_progress/download_entry.h"
+#include "components/download/database/in_progress/in_progress_info.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item_impl.h"
@@ -28,6 +32,7 @@
 #include "components/download/public/common/download_utils.h"
 #include "components/download/public/common/in_progress_download_manager.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/leveldb_proto/public/proto_database.h"
 #include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/leveldb_proto/testing/fake_db.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -69,12 +74,59 @@ void CleanUpInProgressEntry(DownloadDBEntry* entry) {
   entry->download_info->in_progress_info->hash = std::string();
 }
 
+// Unlike FakeDB, a failed write does not change the stored entries. Operations
+// are applied in submission order, including removals queued during a write.
+class FailingDownloadDB : public DownloadDB {
+ public:
+  void Initialize(DownloadDBCallback callback) override {
+    std::move(callback).Run(true);
+  }
+  void LoadEntries(LoadEntriesCallback callback) override {
+    std::move(callback).Run(true,
+                            std::make_unique<std::vector<DownloadDBEntry>>());
+  }
+  void AddOrReplaceEntries(const std::vector<DownloadDBEntry>& entries,
+                           DownloadDBCallback callback) override {
+    CHECK(!pending_callback);
+    ++write_count;
+    pending_entries = entries;
+    pending_callback = std::move(callback);
+  }
+  void Remove(const std::string& guid) override {
+    if (pending_callback) {
+      pending_removals.push_back(guid);
+    } else {
+      stored_entries.erase(guid);
+    }
+  }
+  void CompleteWrite(bool success) {
+    CHECK(pending_callback);
+    if (success) {
+      for (const auto& entry : pending_entries) {
+        stored_entries[entry.GetGuid()] = entry;
+      }
+    }
+    for (const auto& guid : pending_removals) {
+      stored_entries.erase(guid);
+    }
+    pending_entries.clear();
+    pending_removals.clear();
+    auto callback = std::move(pending_callback);
+    std::move(callback).Run(success);
+  }
+
+  int write_count = 0;
+  std::map<std::string, DownloadDBEntry> stored_entries;
+  std::vector<DownloadDBEntry> pending_entries;
+  std::vector<std::string> pending_removals;
+  DownloadDBCallback pending_callback;
+};
+
 }  // namespace
 
 class DownloadDBCacheTest : public testing::Test {
  public:
-  DownloadDBCacheTest()
-      : db_(nullptr), task_runner_(new base::TestMockTimeTaskRunner) {}
+  DownloadDBCacheTest() = default;
 
   DownloadDBCacheTest(const DownloadDBCacheTest&) = delete;
   DownloadDBCacheTest& operator=(const DownloadDBCacheTest&) = delete;
@@ -89,7 +141,18 @@ class DownloadDBCacheTest : public testing::Test {
     auto download_db = std::make_unique<DownloadDBImpl>(
         DownloadNamespace::NAMESPACE_BROWSER_DOWNLOAD, std::move(db));
     db_cache_ = std::make_unique<DownloadDBCache>(std::move(download_db));
-    db_cache_->SetTimerTaskRunnerForTesting(task_runner_);
+  }
+
+  FailingDownloadDB* CreateFailingDBCache() {
+    auto db = std::make_unique<FailingDownloadDB>();
+    auto* db_ptr = db.get();
+    db_cache_ = std::make_unique<DownloadDBCache>(std::move(db));
+    db_cache_->Initialize(base::BindLambdaForTesting(
+        [](bool success,
+           std::unique_ptr<std::vector<DownloadDBEntry>> entries) {
+          EXPECT_TRUE(success);
+        }));
+    return db_ptr;
   }
 
   void InitCallback(std::vector<DownloadDBEntry>* loaded_entries,
@@ -120,22 +183,22 @@ class DownloadDBCacheTest : public testing::Test {
   }
 
  protected:
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::map<std::string, download_pb::DownloadDBEntry> db_entries_;
   raw_ptr<leveldb_proto::test::FakeDB<download_pb::DownloadDBEntry>,
           DanglingUntriaged>
       db_;
   std::unique_ptr<DownloadDBCache> db_cache_;
-  scoped_refptr<base::TestMockTimeTaskRunner> task_runner_;
-  base::test::TaskEnvironment task_environment_;
 };
 
 TEST_F(DownloadDBCacheTest, InitializeAndRetrieve) {
   PrepopulateSampleEntries();
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 2u);
@@ -150,14 +213,57 @@ TEST_F(DownloadDBCacheTest, InitializeAndRetrieve) {
   }
 }
 
+TEST_F(DownloadDBCacheTest, FlushesBufferedUpdateAfterLoad) {
+  CreateDBCache();
+  base::test::TestFuture<bool, std::unique_ptr<std::vector<DownloadDBEntry>>>
+      initialized;
+  db_cache_->Initialize(initialized.GetCallback());
+  DownloadDBEntry entry = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(entry);
+  db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
+  EXPECT_TRUE(db_entries_.empty());
+  db_->LoadCallback(true);
+  ASSERT_TRUE(initialized.Get<0>());
+  db_->UpdateCallback(true);
+  EXPECT_EQ(entry, DownloadDBConversions::DownloadDBEntryFromProto(
+                       db_entries_.at(GetKey(entry.GetGuid()))));
+}
+
+TEST_F(DownloadDBCacheTest, DiscardsUpdatesWhenOpenOrLoadFails) {
+  for (bool fail_open : {true, false}) {
+    SCOPED_TRACE(fail_open ? "open failure" : "load failure");
+    CreateDBCache();
+    base::test::TestFuture<bool, std::unique_ptr<std::vector<DownloadDBEntry>>>
+        initialized;
+    db_cache_->Initialize(initialized.GetCallback());
+    DownloadDBEntry entry = CreateDownloadDBEntry();
+    db_cache_->AddOrReplaceEntry(entry);
+    if (fail_open) {
+      db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kError);
+      db_->DestroyCallback(false);
+    } else {
+      db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
+      db_->LoadCallback(false);
+    }
+    ASSERT_FALSE(initialized.Get<0>());
+    EXPECT_TRUE(initialized.Get<1>()->empty());
+    EXPECT_FALSE(db_cache_->RetrieveEntry(entry.GetGuid()));
+    DownloadDBEntry later = CreateDownloadDBEntry();
+    db_cache_->AddOrReplaceEntry(later);
+    task_environment_.FastForwardBy(base::Minutes(1));
+    EXPECT_FALSE(db_cache_->RetrieveEntry(later.GetGuid()));
+    EXPECT_TRUE(db_entries_.empty());
+  }
+}
+
 // Test that new entry is added immediately to the database
 TEST_F(DownloadDBCacheTest, AddNewEntry) {
   PrepopulateSampleEntries();
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 2u);
@@ -180,14 +286,15 @@ TEST_F(DownloadDBCacheTest, ModifyExistingEntry) {
   PrepopulateSampleEntries();
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 2u);
 
-  // Let the DBCache to cache the entries first.
+  // Cache the in-progress entry and write both entries to the database.
+  loaded_entries[0].download_info->id = 99;
   loaded_entries[0].download_info->in_progress_info->state =
       DownloadItem::IN_PROGRESS;
   loaded_entries[1].download_info->id = 101;
@@ -202,9 +309,14 @@ TEST_F(DownloadDBCacheTest, ModifyExistingEntry) {
   loaded_entries[0].download_info->id = 100;
   db_cache_->AddOrReplaceEntry(loaded_entries[0]);
 
-  ASSERT_EQ(task_runner_->GetPendingTaskCount(), 1u);
-  ASSERT_GT(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
-  task_runner_->FastForwardUntilNoTasksRemain();
+  task_environment_.FastForwardBy(base::Seconds(10) - base::Milliseconds(1));
+  const DownloadDBEntry persisted =
+      DownloadDBConversions::DownloadDBEntryFromProto(
+          db_entries_.at(GetKey(loaded_entries[0].GetGuid())));
+  ASSERT_TRUE(persisted.download_info);
+  EXPECT_EQ(99, persisted.download_info->id);
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
   db_->UpdateCallback(true);
 
   loaded_entries.clear();
@@ -230,9 +342,9 @@ TEST_F(DownloadDBCacheTest, FilePathChange) {
                      DownloadDBConversions::DownloadDBEntryToProto(entry)));
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 1u);
@@ -278,7 +390,6 @@ TEST_F(DownloadDBCacheTest, DangerTypeChangeUpdatesImmediately) {
   loaded_entries[0].download_info->in_progress_info->danger_type =
       DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT;
   db_cache_->AddOrReplaceEntry(loaded_entries[0]);
-  EXPECT_EQ(task_runner_->GetPendingTaskCount(), 0u);
   db_->UpdateCallback(true);
 
   loaded_entries.clear();
@@ -296,9 +407,9 @@ TEST_F(DownloadDBCacheTest, RemoveEntry) {
   PrepopulateSampleEntries();
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 2u);
@@ -322,27 +433,30 @@ TEST_F(DownloadDBCacheTest, RemoveWhileModifyExistingEntry) {
   PrepopulateSampleEntries();
   CreateDBCache();
   std::vector<DownloadDBEntry> loaded_entries;
-  db_cache_->Initialize(
-      base::BindOnce(&DownloadDBCacheTest::InitCallback, base::Unretained(this),
-                     &loaded_entries));
+  db_cache_->Initialize(base::BindOnce(&DownloadDBCacheTest::InitCallback,
+                                       base::Unretained(this),
+                                       &loaded_entries));
   db_->InitStatusCallback(leveldb_proto::Enums::InitStatus::kOK);
   db_->LoadCallback(true);
   ASSERT_EQ(loaded_entries.size(), 2u);
-  // Let the DBCache to cache the entry first.
+  // Write the in-progress entry before scheduling a second update.
+  loaded_entries[0].download_info->id = 99;
   loaded_entries[0].download_info->in_progress_info->state =
       DownloadItem::IN_PROGRESS;
   db_cache_->AddOrReplaceEntry(loaded_entries[0]);
-  ASSERT_EQ(task_runner_->GetPendingTaskCount(), 0u);
   db_->UpdateCallback(true);
 
-  // Update the cached entry. A task will be posted to update the DB.
   loaded_entries[0].download_info->id = 100;
   db_cache_->AddOrReplaceEntry(loaded_entries[0]);
 
-  ASSERT_EQ(task_runner_->GetPendingTaskCount(), 1u);
-  ASSERT_GT(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
+  const DownloadDBEntry persisted =
+      DownloadDBConversions::DownloadDBEntryFromProto(
+          db_entries_.at(GetKey(loaded_entries[0].GetGuid())));
+  ASSERT_TRUE(persisted.download_info);
+  ASSERT_EQ(99, persisted.download_info->id);
   db_cache_->RemoveEntry(loaded_entries[0].GetGuid());
-  task_runner_->FastForwardUntilNoTasksRemain();
+  db_->UpdateCallback(true);
+  task_environment_.FastForwardBy(base::Seconds(10));
 
   DownloadDBEntry remaining = loaded_entries[1];
   loaded_entries.clear();
@@ -575,6 +689,180 @@ TEST_F(DownloadDBCacheTest,
   EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
             target_future.Get().interrupt_reason);
 #endif
+}
+
+TEST_F(DownloadDBCacheTest, FailedProgressWriteWaitsForNextUpdate) {
+  FailingDownloadDB* db = CreateFailingDBCache();
+  DownloadDBEntry entry = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(entry);
+  db->CompleteWrite(true);
+
+  entry.download_info->in_progress_info->received_bytes = 100;
+  db_cache_->AddOrReplaceEntry(entry);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(2, db->write_count);
+  EXPECT_EQ(entry, db_cache_->RetrieveEntry(entry.GetGuid()));
+
+  entry.download_info->in_progress_info->received_bytes = 200;
+  db_cache_->AddOrReplaceEntry(entry);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(entry));
+  db->CompleteWrite(true);
+  EXPECT_EQ(entry, db->stored_entries.at(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, OnlyTerminalInterruptionIsRetriedInFailedBatch) {
+  FailingDownloadDB* db = CreateFailingDBCache();
+  DownloadDBEntry resumable = CreateDownloadDBEntry();
+  resumable.download_info->in_progress_info->url_chain.emplace_back(
+      "https://example.test/file");
+  db_cache_->AddOrReplaceEntry(resumable);
+  db->CompleteWrite(true);
+
+  resumable.download_info->in_progress_info->state = DownloadItem::INTERRUPTED;
+  resumable.download_info->in_progress_info->interrupt_reason =
+      DOWNLOAD_INTERRUPT_REASON_NETWORK_DISCONNECTED;
+  db_cache_->AddOrReplaceEntry(resumable);
+
+  DownloadDBEntry terminal = CreateDownloadDBEntry();
+  terminal.download_info->in_progress_info->url_chain =
+      resumable.download_info->in_progress_info->url_chain;
+  terminal.download_info->in_progress_info->state = DownloadItem::INTERRUPTED;
+  terminal.download_info->in_progress_info->interrupt_reason =
+      DOWNLOAD_INTERRUPT_REASON_FILE_BLOCKED;
+  db_cache_->AddOrReplaceEntry(terminal);
+  ASSERT_THAT(db->pending_entries,
+              testing::UnorderedElementsAre(resumable, terminal));
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(terminal));
+  db->CompleteWrite(true);
+  EXPECT_EQ(terminal, db->stored_entries.at(terminal.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, PersistentFailuresReleaseFinishedEntry) {
+  FailingDownloadDB* db = CreateFailingDBCache();
+  DownloadDBEntry finished = CreateDownloadDBEntry();
+  const DownloadDBEntry last_persisted = finished;
+  db_cache_->AddOrReplaceEntry(finished);
+  db->CompleteWrite(true);
+  finished.download_info->in_progress_info->state = DownloadItem::COMPLETE;
+  db_cache_->AddOrReplaceEntry(finished);
+  db->CompleteWrite(false);
+
+  // A different download can be written during the first download's backoff.
+  DownloadDBEntry other = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(other);
+  EXPECT_THAT(db->pending_entries, testing::ElementsAre(other));
+  db->CompleteWrite(true);
+
+  task_environment_.FastForwardBy(base::Seconds(9));
+  EXPECT_TRUE(db->pending_entries.empty());
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(finished));
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(19));
+  EXPECT_TRUE(db->pending_entries.empty());
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(finished));
+  db->CompleteWrite(false);
+  EXPECT_FALSE(db_cache_->RetrieveEntry(finished.GetGuid()));
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(5, db->write_count);
+  EXPECT_EQ(last_persisted, db->stored_entries.at(finished.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, NewValueSurvivesLastFailedAttempt) {
+  FailingDownloadDB* db = CreateFailingDBCache();
+  DownloadDBEntry entry = CreateDownloadDBEntry();
+  entry.download_info->in_progress_info->state = DownloadItem::COMPLETE;
+  db_cache_->AddOrReplaceEntry(entry);
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(entry));
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(20));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(entry));
+  entry.download_info->in_progress_info->danger_type =
+      DOWNLOAD_DANGER_TYPE_USER_VALIDATED;
+  db_cache_->AddOrReplaceEntry(entry);
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(entry));
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_THAT(db->pending_entries, testing::ElementsAre(entry));
+  db->CompleteWrite(true);
+  EXPECT_EQ(entry, db->stored_entries.at(entry.GetGuid()));
+  EXPECT_FALSE(db_cache_->RetrieveEntry(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, RetainsFinishedEntryUntilWriteSucceeds) {
+  auto* db = CreateFailingDBCache();
+  auto entry = CreateDownloadDBEntry();
+  entry.download_info->in_progress_info->state = DownloadItem::COMPLETE;
+  db_cache_->AddOrReplaceEntry(entry);
+  EXPECT_EQ(entry, db_cache_->RetrieveEntry(entry.GetGuid()));
+  db->CompleteWrite(false);
+  EXPECT_EQ(entry, db_cache_->RetrieveEntry(entry.GetGuid()));
+  task_environment_.FastForwardBy(base::Seconds(10));
+  db->CompleteWrite(true);
+  EXPECT_EQ(entry, db->stored_entries.at(entry.GetGuid()));
+  EXPECT_FALSE(db_cache_->RetrieveEntry(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, WritesNewerProgressAfterInFlightFailure) {
+  auto* db = CreateFailingDBCache();
+  auto entry = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(entry);
+  entry.download_info->in_progress_info->paused = true;
+  db_cache_->AddOrReplaceEntry(entry);
+  EXPECT_EQ(1, db->write_count);
+  db->CompleteWrite(false);
+  EXPECT_EQ(1, db->write_count);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_EQ(1u, db->pending_entries.size());
+  EXPECT_EQ(entry, db->pending_entries[0]);
+  db->CompleteWrite(true);
+  EXPECT_EQ(entry, db->stored_entries.at(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, FlushesImmediateUpdateAfterInFlightWrite) {
+  auto* db = CreateFailingDBCache();
+  auto entry = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(entry);
+  entry.download_info->in_progress_info->state = DownloadItem::COMPLETE;
+  db_cache_->AddOrReplaceEntry(entry);
+  EXPECT_EQ(1, db->write_count);
+  db->CompleteWrite(true);
+  EXPECT_EQ(2, db->write_count);
+  EXPECT_EQ(entry, db_cache_->RetrieveEntry(entry.GetGuid()));
+  db->CompleteWrite(true);
+  EXPECT_EQ(entry, db->stored_entries.at(entry.GetGuid()));
+  EXPECT_FALSE(db_cache_->RetrieveEntry(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, RemovalDuringFailedWriteIsNotRetried) {
+  auto* db = CreateFailingDBCache();
+  auto entry = CreateDownloadDBEntry();
+  db_cache_->AddOrReplaceEntry(entry);
+  db_cache_->RemoveEntry(entry.GetGuid());
+  db->CompleteWrite(false);
+  task_environment_.FastForwardBy(base::Seconds(20));
+  EXPECT_EQ(1, db->write_count);
+  EXPECT_TRUE(db->stored_entries.empty());
+  EXPECT_FALSE(db_cache_->RetrieveEntry(entry.GetGuid()));
+}
+
+TEST_F(DownloadDBCacheTest, CompletionAfterDestructionIsSafe) {
+  auto* db = CreateFailingDBCache();
+  db_cache_->AddOrReplaceEntry(CreateDownloadDBEntry());
+  auto callback = std::move(db->pending_callback);
+  db_cache_.reset();
+  std::move(callback).Run(false);
+  task_environment_.FastForwardUntilNoTasksRemain();
 }
 
 }  // namespace download

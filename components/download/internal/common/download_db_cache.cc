@@ -4,15 +4,23 @@
 
 #include "components/download/internal/common/download_db_cache.h"
 
+#include <algorithm>
+#include <utility>
+
+#include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "components/download/database/download_db.h"
 #include "components/download/database/download_db_conversions.h"
 #include "components/download/database/download_db_entry.h"
+#include "components/download/database/in_progress/in_progress_info.h"
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/download/public/common/download_stats.h"
 #include "components/download/public/common/download_utils.h"
+#include "url/gurl.h"
 
 namespace download {
 
@@ -20,13 +28,23 @@ namespace {
 
 // Interval between download DB updates.
 // TODO(qinmin): make this finch configurable.
-const int kUpdateDBIntervalMs = 10000;
+constexpr base::TimeDelta kUpdateDBInterval = base::Seconds(10);
+constexpr int kMaxWriteRetries = 2;
 
 enum class ShouldUpdateDownloadDBResult {
   NO_UPDATE,
   UPDATE,
   UPDATE_IMMEDIATELY,
 };
+
+bool IsTerminalDownload(const std::optional<InProgressInfo>& info) {
+  if (!info) {
+    return false;
+  }
+  const GURL& url =
+      info->url_chain.empty() ? GURL::EmptyGURL() : info->url_chain.back();
+  return IsDownloadDone(url, info->state, info->interrupt_reason);
+}
 
 ShouldUpdateDownloadDBResult ShouldUpdateDownloadDB(
     std::optional<DownloadDBEntry> previous,
@@ -52,17 +70,10 @@ ShouldUpdateDownloadDBResult ShouldUpdateDownloadDB(
   base::FilePath current_path;
   bool paused = false;
   DownloadDangerType danger_type = DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
-  GURL url;
-  DownloadItem::DownloadState state = DownloadItem::DownloadState::IN_PROGRESS;
-  DownloadInterruptReason interrupt_reason = DOWNLOAD_INTERRUPT_REASON_NONE;
   if (current_info) {
     current_path = current_info->current_path;
     paused = current_info->paused;
     danger_type = current_info->danger_type;
-    if (!current_info->url_chain.empty())
-      url = current_info->url_chain.back();
-    state = current_info->state;
-    interrupt_reason = current_info->interrupt_reason;
   }
 
   // When download path is determined, paused state changes, or the danger
@@ -76,8 +87,9 @@ ShouldUpdateDownloadDBResult ShouldUpdateDownloadDB(
   if (previous.value() == current)
     return ShouldUpdateDownloadDBResult::NO_UPDATE;
 
-  if (IsDownloadDone(url, state, interrupt_reason))
+  if (IsTerminalDownload(current_info)) {
     return ShouldUpdateDownloadDBResult::UPDATE_IMMEDIATELY;
+  }
 
   return ShouldUpdateDownloadDBResult::UPDATE;
 }
@@ -101,33 +113,17 @@ void CleanUpInProgressEntry(DownloadDBEntry* entry) {
   }
 }
 
-void OnDownloadDBUpdated(bool success) {
-  // TODO(qinmin): handle the case that update fails.
-  if (!success)
-    LOG(ERROR) << "Unable to update DB entries";
-}
-
-// Check if a DownloadDBEntry represents an in progress download.
-bool IsInProgressEntry(std::optional<DownloadDBEntry> entry) {
-  if (!entry || !entry->download_info ||
-      !entry->download_info->in_progress_info)
-    return false;
-
-  return entry->download_info->in_progress_info->state ==
-         DownloadItem::DownloadState::IN_PROGRESS;
-}
-
 }  // namespace
 
 DownloadDBCache::DownloadDBCache(std::unique_ptr<DownloadDB> download_db)
-    : initialized_(false), download_db_(std::move(download_db)) {
+    : download_db_(std::move(download_db)) {
   DCHECK(download_db_);
 }
 
 DownloadDBCache::~DownloadDBCache() = default;
 
 void DownloadDBCache::Initialize(InitializeCallback callback) {
-  DCHECK(!initialized_);
+  DCHECK_EQ(state_, InitializationState::kInitializing);
   download_db_->Initialize(
       base::BindOnce(&DownloadDBCache::OnDownloadDBInitialized,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
@@ -142,53 +138,117 @@ std::optional<DownloadDBEntry> DownloadDBCache::RetrieveEntry(
 }
 
 void DownloadDBCache::AddOrReplaceEntry(const DownloadDBEntry& entry) {
-  if (!entry.download_info)
+  if (!entry.download_info || state_ == InitializationState::kUnavailable) {
     return;
+  }
   const std::string& guid = entry.download_info->guid;
   ShouldUpdateDownloadDBResult result =
       ShouldUpdateDownloadDB(RetrieveEntry(guid), entry);
-  if (result == ShouldUpdateDownloadDBResult::NO_UPDATE)
+  if (result == ShouldUpdateDownloadDBResult::NO_UPDATE) {
     return;
-  if (!update_timer_.IsRunning() &&
-      result == ShouldUpdateDownloadDBResult::UPDATE) {
-    update_timer_.Start(FROM_HERE, base::Milliseconds(kUpdateDBIntervalMs),
-                        this, &DownloadDBCache::UpdateDownloadDB);
   }
-
   cached_entries_[guid] = entry;
-  updated_guids_.emplace(guid);
+  pending_writes_[guid] = {};
+  if (state_ == InitializationState::kInitializing) {
+    return;
+  }
   if (result == ShouldUpdateDownloadDBResult::UPDATE_IMMEDIATELY) {
     UpdateDownloadDB();
-    update_timer_.Stop();
+  } else {
+    ScheduleUpdateAt(base::TimeTicks::Now() + kUpdateDBInterval);
   }
 }
 
 void DownloadDBCache::RemoveEntry(const std::string& guid) {
   cached_entries_.erase(guid);
-  updated_guids_.erase(guid);
-  if (initialized_)
+  pending_writes_.erase(guid);
+  if (state_ == InitializationState::kReady) {
     download_db_->Remove(guid);
+  }
+}
+
+void DownloadDBCache::ScheduleUpdateAt(base::TimeTicks when) {
+  if (!update_timer_.IsRunning() || when < update_timer_.desired_run_time()) {
+    update_timer_.Start(
+        FROM_HERE, std::max(when - base::TimeTicks::Now(), base::TimeDelta()),
+        this, &DownloadDBCache::UpdateDownloadDB);
+  }
 }
 
 void DownloadDBCache::UpdateDownloadDB() {
-  if (updated_guids_.empty())
+  if (write_in_progress_) {
+    write_requested_ = true;
     return;
+  }
 
+  update_timer_.Stop();
+  const base::TimeTicks now = base::TimeTicks::Now();
   std::vector<DownloadDBEntry> entries;
-  for (const auto& guid : updated_guids_) {
-    std::optional<DownloadDBEntry> entry = RetrieveEntry(guid);
-    DCHECK(entry);
-    entries.emplace_back(entry.value());
-    // If the entry is no longer in-progress, remove it from the cache as it may
-    // not update again soon.
-    if (!IsInProgressEntry(entry))
-      cached_entries_.erase(guid);
+  PendingWrites writes;
+  base::TimeTicks next_retry = base::TimeTicks::Max();
+  for (auto it = pending_writes_.begin(); it != pending_writes_.end();) {
+    if (it->second.retry_after > now) {
+      next_retry = std::min(next_retry, it->second.retry_after);
+      ++it;
+    } else {
+      entries.push_back(cached_entries_.at(it->first));
+      writes.emplace(it->first, it->second);
+      it = pending_writes_.erase(it);
+    }
   }
-  updated_guids_.clear();
-  if (initialized_) {
-    download_db_->AddOrReplaceEntries(entries,
-                                      base::BindOnce(&OnDownloadDBUpdated));
+  if (entries.empty()) {
+    if (!pending_writes_.empty()) {
+      ScheduleUpdateAt(next_retry);
+    }
+    return;
   }
+  write_in_progress_ = true;
+  download_db_->AddOrReplaceEntries(
+      entries, base::BindOnce(&DownloadDBCache::OnDownloadDBUpdated,
+                              weak_factory_.GetWeakPtr(), std::move(writes)));
+}
+
+void DownloadDBCache::OnDownloadDBUpdated(PendingWrites writes, bool success) {
+  write_in_progress_ = false;
+  const bool write_requested = std::exchange(write_requested_, false);
+  if (!success) {
+    LOG(ERROR) << "Unable to update DB entries";
+  }
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  for (const auto& [guid, write] : writes) {
+    auto entry = cached_entries_.find(guid);
+    // A removal or a newer update takes precedence over this completion.
+    if (entry == cached_entries_.end() || pending_writes_.contains(guid)) {
+      continue;
+    }
+    const std::optional<InProgressInfo>& info =
+        entry->second.download_info->in_progress_info;
+    if (!success && write.failures < kMaxWriteRetries &&
+        IsTerminalDownload(info)) {
+      const int failures = write.failures + 1;
+      pending_writes_.emplace(
+          guid, PendingWrite{failures, now + kUpdateDBInterval * failures});
+    } else if (!info || info->state != DownloadItem::IN_PROGRESS) {
+      // Only the download manager can remove the last persisted record.
+      cached_entries_.erase(entry);
+    }
+  }
+
+  if (pending_writes_.empty()) {
+    return;
+  }
+  if (write_requested && success) {
+    UpdateDownloadDB();
+    return;
+  }
+  base::TimeTicks next_update = base::TimeTicks::Max();
+  for (const auto& [guid, write] : pending_writes_) {
+    next_update = std::min(next_update, write.retry_after.is_null()
+                                            ? now + kUpdateDBInterval
+                                            : write.retry_after);
+  }
+  ScheduleUpdateAt(next_update);
 }
 
 void DownloadDBCache::OnDownloadUpdated(DownloadItem* download) {
@@ -201,16 +261,15 @@ void DownloadDBCache::OnDownloadRemoved(DownloadItem* download) {
   RemoveEntry(download->GetGuid());
 }
 
-void DownloadDBCache::OnDownloadDBInitialized(
-    InitializeCallback callback,
-    bool success) {
+void DownloadDBCache::OnDownloadDBInitialized(InitializeCallback callback,
+                                              bool success) {
   if (success) {
     download_db_->LoadEntries(
         base::BindOnce(&DownloadDBCache::OnDownloadDBEntriesLoaded,
                        weak_factory_.GetWeakPtr(), std::move(callback)));
   } else {
-    std::move(callback).Run(false,
-                            std::make_unique<std::vector<DownloadDBEntry>>());
+    OnDownloadDBEntriesLoaded(std::move(callback), false,
+                              std::make_unique<std::vector<DownloadDBEntry>>());
   }
 }
 
@@ -218,16 +277,25 @@ void DownloadDBCache::OnDownloadDBEntriesLoaded(
     InitializeCallback callback,
     bool success,
     std::unique_ptr<std::vector<DownloadDBEntry>> entries) {
-  initialized_ = success;
+  if (!success) {
+    state_ = InitializationState::kUnavailable;
+    pending_writes_.clear();
+    cached_entries_.clear();
+    std::move(callback).Run(false, std::move(entries));
+    return;
+  }
+  state_ = InitializationState::kReady;
   for (auto& entry : *entries) {
     // If the entry is from the metadata cache migration, just remove it from
     // DB as the data is not being cleaned up properly.
-    if (entry.download_info->id < 0)
+    if (entry.download_info->id < 0) {
       RemoveEntry(entry.download_info->guid);
-    else
+    } else {
       CleanUpInProgressEntry(&entry);
+    }
   }
-  std::move(callback).Run(success, std::move(entries));
+  UpdateDownloadDB();
+  std::move(callback).Run(true, std::move(entries));
 }
 
 void DownloadDBCache::SetTimerTaskRunnerForTesting(

@@ -8,11 +8,12 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
+#include <string>
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/download/public/common/download_export.h"
 #include "components/download/public/common/download_item.h"
@@ -48,8 +49,18 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadDBCache
   friend class DownloadDBCacheTest;
   friend class InProgressDownloadManager;
 
-  // Update all the entries in |download_db_|.
+  enum class InitializationState { kInitializing, kReady, kUnavailable };
+
+  struct PendingWrite {
+    int failures = 0;
+    // New updates may be batched immediately. Failed writes must wait.
+    base::TimeTicks retry_after;
+  };
+  using PendingWrites = std::map<std::string, PendingWrite>;
+
+  void ScheduleUpdateAt(base::TimeTicks when);
   void UpdateDownloadDB();
+  void OnDownloadDBUpdated(PendingWrites writes, bool success);
 
   // DownloadItem::Observer
   void OnDownloadUpdated(DownloadItem* download) override;
@@ -67,8 +78,7 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadDBCache
   void SetTimerTaskRunnerForTesting(
       scoped_refptr<base::SequencedTaskRunner> task_runner);
 
-  // Whether this object has already been initialized.
-  bool initialized_;
+  InitializationState state_ = InitializationState::kInitializing;
 
   // Database for storing in-progress metadata.
   std::unique_ptr<DownloadDB> download_db_;
@@ -78,8 +88,13 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadDBCache
   // writing.
   DownloadDBEntryMap cached_entries_;
 
-  // GUIDs of updated entries.
-  std::set<std::string> updated_guids_;
+  // Maps download GUIDs awaiting a database write to their retry state.
+  PendingWrites pending_writes_;
+
+  // Keep one write in flight so an older completion cannot acknowledge newer
+  // changes. A flush requested during that write runs after it succeeds.
+  bool write_in_progress_ = false;
+  bool write_requested_ = false;
 
   // Used to trigger db updates.
   base::OneShotTimer update_timer_;
