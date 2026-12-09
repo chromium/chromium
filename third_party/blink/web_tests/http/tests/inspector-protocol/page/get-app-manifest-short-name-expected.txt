@@ -1,0 +1,14 @@
+Tests that Page.getAppManifest includes the short name.
+
+With short_name:
+Manifest errors: [
+]
+Name: name
+Short name: short name
+
+Without short_name:
+Manifest errors: [
+]
+Name: name
+"shortName" in manifest: false
+

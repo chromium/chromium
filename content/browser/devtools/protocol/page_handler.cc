@@ -478,6 +478,10 @@ void GotManifest(std::optional<std::string> manifest_id,
     manifest.SetRelatedApplications(std::move(related_apps));
   }
   manifest.SetScope(input_manifest->scope().possibly_invalid_spec());
+  if (input_manifest->short_name()) {
+    manifest.SetShortName(
+        base::UTF16ToUTF8(input_manifest->short_name().value()));
+  }
   if (!input_manifest->shortcuts().empty()) {
     auto shortcuts = std::make_unique<protocol::Array<Page::Shortcut>>();
     for (const auto& input_shortcut : input_manifest->shortcuts()) {
