@@ -24,8 +24,11 @@ class AwContentsIoThreadClient;
 int UpdateLoadFlags(int load_flags, AwContentsIoThreadClient* client);
 
 // Returns true if the given URL should be aborted with
-// net::ERR_ACCESS_DENIED.
-bool ShouldBlockURL(const GURL& url, AwContentsIoThreadClient* client);
+// net::ERR_ACCESS_DENIED. If |block_content_urls| is true, all content:// URLs
+// are blocked.
+bool ShouldBlockURL(const GURL& url,
+                    AwContentsIoThreadClient* client,
+                    bool block_content_urls);
 
 // Determines a reasonable default desired size for WebView's on-disk HttpCache,
 // measured in Bytes.

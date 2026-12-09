@@ -100,7 +100,15 @@ int UpdateLoadFlags(int load_flags, AwContentsIoThreadClient* client) {
   return UpdateCacheControlFlags(load_flags, cache_mode);
 }
 
-bool ShouldBlockURL(const GURL& url, AwContentsIoThreadClient* client) {
+bool ShouldBlockURL(const GURL& url,
+                    AwContentsIoThreadClient* client,
+                    bool block_content_urls) {
+  // Only renderers permitted by ChildProcessSecurityPolicy may load content://
+  // subresources.
+  if (block_content_urls && url.SchemeIs(url::kContentScheme)) {
+    return true;
+  }
+
   if (!client)
     return false;
 

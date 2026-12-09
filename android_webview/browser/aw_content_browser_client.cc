@@ -206,6 +206,13 @@ base::WeakPtr<AsyncCheckTracker> GetAsyncCheckTracker(
              AwBrowserProcess::GetInstance()->GetSafeBrowsingUIManager())
       ->GetWeakPtr();
 }
+
+// ChildProcessSecurityPolicy can only be asked about a URL, so this asks about
+// a content:// URL that has no grant of its own.
+bool CanRequestContentScheme(int render_process_id) {
+  return content::ChildProcessSecurityPolicy::GetInstance()->CanRequestURL(
+      render_process_id, GURL("content://placeholder/"));
+}
 }  // anonymous namespace
 
 std::string GetProduct() {
@@ -1096,6 +1103,7 @@ bool AwContentBrowserClient::HandleExternalProtocol(
                 /* is_for_profile_initiated_prefetch=*/false,
                 /* security_options=*/std::nullopt,
                 /* is_for_network_service=*/false,
+                /* block_content_urls=*/false,
                 /* origin_matched_headers=*/{},
                 /* profile_header_interceptors=*/{},
                 /* web_contents_header_interceptors=*/{},
@@ -1265,6 +1273,14 @@ void AwContentBrowserClient::WillCreateURLLoaderFactory(
   std::vector<InterceptorEntryPtr> profile_header_interceptors =
       aw_browser_context->GetHeaderInterceptorStore().GetInterceptors();
 
+  // Only renderers that ChildProcessSecurityPolicy allows to request
+  // content:// URLs may load content:// subresources.
+  const bool block_content_urls =
+      base::FeatureList::IsEnabled(
+          features::kWebViewRestrictContentUrlSubresources) &&
+      type != URLLoaderFactoryType::kNavigation &&
+      !CanRequestContentScheme(render_process_id);
+
   // The default security options block CORS-enabled requests, but when the
   // frame is set we consider the special settings and may override this.
   auto security_options =
@@ -1307,17 +1323,17 @@ void AwContentBrowserClient::WillCreateURLLoaderFactory(
 
     content::GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
-        base::BindOnce(&AwProxyingURLLoaderFactory::CreateProxy,
-                       std::move(cookie_manager), cookie_access_policy,
-                       isolation_info, web_contents_key,
-                       frame->GetFrameTreeNodeId(), std::move(proxied_receiver),
-                       std::move(target_factory_remote),
-                       /*is_for_profile_initiated_prefetch=*/false,
-                       security_options, is_for_network_service,
-                       aw_browser_context->GetOriginMatchedHeaders(),
-                       std::move(profile_header_interceptors),
-                       std::move(web_contents_header_interceptors),
-                       std::move(browser_context_handle), navigation_id));
+        base::BindOnce(
+            &AwProxyingURLLoaderFactory::CreateProxy, std::move(cookie_manager),
+            cookie_access_policy, isolation_info, web_contents_key,
+            frame->GetFrameTreeNodeId(), std::move(proxied_receiver),
+            std::move(target_factory_remote),
+            /*is_for_profile_initiated_prefetch=*/false, security_options,
+            is_for_network_service, block_content_urls,
+            aw_browser_context->GetOriginMatchedHeaders(),
+            std::move(profile_header_interceptors),
+            std::move(web_contents_header_interceptors),
+            std::move(browser_context_handle), navigation_id));
   } else {
     // A service worker and worker subresources set nullptr to |frame|, and
     // work without seeing the AllowUniversalAccessFromFileURLs setting.
@@ -1330,7 +1346,7 @@ void AwContentBrowserClient::WillCreateURLLoaderFactory(
             std::move(proxied_receiver), std::move(target_factory_remote),
             /*is_for_profile_initiated_prefetch=*/type ==
                 URLLoaderFactoryType::kPrefetch,
-            security_options, is_for_network_service,
+            security_options, is_for_network_service, block_content_urls,
             aw_browser_context->GetOriginMatchedHeaders(),
             std::move(profile_header_interceptors),
             /*web_contents_header_interceptors=*/
