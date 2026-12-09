@@ -38,6 +38,13 @@ window.addEventListener('securitypolicyviolation', e => {
     return;
   }
   const script = document.getElementById('test-script');
+  // In preload.sub.html, the <script> element is only created once the
+  // preload is done, so a violation before is of the preload. It would look
+  // like one of the <script>, so it isn't posted, and preload.sub.html posts
+  // "PRELOAD_FAILED" instead.
+  if (!script && params.has('link_rel')) {
+    return;
+  }
   top.postMessage({
     directive: e.effectiveDirective,
     blockedURI: e.blockedURI,

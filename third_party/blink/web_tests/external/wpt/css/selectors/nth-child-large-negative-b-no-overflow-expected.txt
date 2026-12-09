@@ -1,0 +1,17 @@
+This is a testharness.js-based test.
+[FAIL] :nth-child(3n-2147483647) matches the second child
+  assert_true: expected true got false
+[FAIL] :nth-child(3n-2147483648) matches the first child
+  assert_true: expected true got false
+[FAIL] :nth-last-child(3n-2147483647) matches the second-to-last child
+  assert_true: expected true got false
+[FAIL] :nth-of-type(3n-2147483647) matches the second li
+  assert_true: expected true got false
+[FAIL] querySelectorAll() with a large negative b term
+  assert_array_equals: lengths differ, expected array [Element node <li id="second"></li>] length 1, got object "[object NodeList]" length 0
+[FAIL] :nth-child(-2147483648n+2) matches the second child
+  assert_true: expected true got false
+[FAIL] whitespace and of S forms match the second child
+  assert_true: expected true got false
+Harness: the test ran to completion.
+

@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] violation report should contain the url hash of the relative URL string of a blocked script
+  assert_equals: expected "url-sha256-idUt1lkA7P9ehz7Yz1P5USBar6neNbzkUPH+WQoM52A=" but got "url-sha256-hOlvipY/qK8Puc281QY42oB6axmuBT1vLVSKMpnp5bw="
+[FAIL] violation report should contain the url hash of the URL string of a script blocked after a redirect
+  assert_equals: expected "url-sha256-/+w+AVLmMmJWUPkGfM5SPXwwFuMz1sTs4Su7pLNiDDY=" but got "url-sha256-J0hQk9av/KSZDEIRwzCxoKNVehIBBNSfrIRbo/y0khk="
+[FAIL] violation report should contain the url hash of the module specifier of a blocked import
+  assert_equals: expected "url-sha256-QnZp9i3UgG8gpQ1BGtWTJ013xuYf1puslpqA//6vwMA=" but got "url-sha256-hOlvipY/qK8Puc281QY42oB6axmuBT1vLVSKMpnp5bw="
+[FAIL] violation report should contain the url hash of the bare specifier of a blocked import
+  assert_equals: expected "url-sha256-I7DRKrEwJaRwMxGwBHSft7jfguBfxUaW+2Br0UoN940=" but got "url-sha256-hOlvipY/qK8Puc281QY42oB6axmuBT1vLVSKMpnp5bw="
+Harness: the test ran to completion.
+

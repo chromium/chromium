@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] url hashes should allow script preloaded by <link rel=preload> with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "PRELOAD_FAILED"
+[FAIL] url hashes should allow module script preloaded by <link rel=modulepreload> with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "PRELOAD_FAILED"
+[FAIL] url hashes should not allow script preloaded with another URL string by the URL string of the preload
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "PRELOAD_FAILED"
+Harness: the test ran to completion.
+
