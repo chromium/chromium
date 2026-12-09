@@ -423,6 +423,7 @@ where
     // Go through all the fields and either write them to the vector, or
     // (for nested data) prepare for them to be written later, in order.
     for packed_field in packed_fields {
+        pad_to_alignment(data, packed_field.alignment());
         match packed_field {
             StructuredBodyElement::Bitfield(ref ordinals) => {
                 let mut iter = ordinals.borrow().iter().enumerate();
@@ -479,7 +480,6 @@ where
                             num_bytes,
                             none_indicator_byte
                         );
-                        pad_to_alignment(data, packed_field.alignment());
                         deparse_leaf_value(data, leaf_value, leaf_type)?
                     }
 
@@ -524,7 +524,6 @@ where
                         nested_data_list.push(NestedDataInfo { nested_data, ptr_loc: data.len() });
                         // Allocate space for the pointer, we'll write to it
                         // later.
-                        pad_to_alignment(data, 8);
                         data.extend([0; 8]);
                     }
                     MojomWireType::Union { variants, is_nullable } => {
@@ -537,7 +536,6 @@ where
                                 wrong_type!(&packed_field, union_value);
                             }
                         };
-                        pad_to_alignment(data, 8);
                         deparse_union(
                             data,
                             Some(nested_data_list),

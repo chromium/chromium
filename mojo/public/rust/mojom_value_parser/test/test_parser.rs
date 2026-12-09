@@ -1030,6 +1030,16 @@ fn test_string_parsing() -> anyhow::Result<()> {
     // Extremely UTF-8 string, courtesy of the rust docs
     validate_parsing("💖".to_string(), "[u4]12 [u4]4 [u1]240 [u1]159 [u1]146 [u1]150 [u4]0")?;
 
+    validate_parsing(
+        IntAndString { a: 42, s: "hi".to_string() },
+        &format!("[u4]24 [u4]0 [s4]42 [u4]0 [dist8]s_ptr [anchr]s_ptr {}", str_wire_format("hi")),
+    )?;
+
+    validate_parsing(
+        IntAndNullableString { a: 42, s: Some("hi".to_string()) },
+        &format!("[u4]24 [u4]0 [s4]42 [u4]0 [dist8]s_ptr [anchr]s_ptr {}", str_wire_format("hi")),
+    )?;
+
     Ok(())
 }
 
@@ -1365,6 +1375,12 @@ fn test_handle_parsing() -> anyhow::Result<()> {
     // Fails because remote needs 8 bytes but we only provide 4 after the
     // receiver
     validate_parsing_failure_with_handles::<WithPendingTypes>("[u4]20 [u4]0 [u4]0 [u4]1", 2)?;
+
+    validate_parsing_with_handles(
+        ByteAndNullableHandle { a: 7, h: None },
+        "[u4]16 [u4]0 [u1]7 [u1]0 [u2]0 [s4]-1",
+        0,
+    )?;
 
     Ok(())
 }

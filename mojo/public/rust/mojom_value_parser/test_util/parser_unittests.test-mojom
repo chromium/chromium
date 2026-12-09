@@ -188,6 +188,16 @@ struct Strings {
   map<string, int16> from_str;
 };
 
+struct IntAndString {
+  int32 a;
+  string s;
+};
+
+struct IntAndNullableString {
+  int32 a;
+  string? s;
+};
+
 // Now that we have arrays, maps, and strings, we should
 // make sure a union can hold all of them properly.
 union HoldsComplexTypes {
@@ -259,6 +269,11 @@ struct Handles {
   handle? h2;
   handle<message_pipe> h3;
   handle<message_pipe>? h4;
+};
+
+struct ByteAndNullableHandle {
+  uint8 a;
+  handle<message_pipe>? h;
 };
 
 union WithHandles {
