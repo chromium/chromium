@@ -35,6 +35,8 @@
 #include "third_party/blink/renderer/core/speculation_rules/document_rule_predicate.h"
 #include "third_party/blink/renderer/core/speculation_rules/speculation_candidate.h"
 #include "third_party/blink/renderer/core/speculation_rules/speculation_rules_metrics.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/weborigin/referrer.h"
@@ -431,7 +433,8 @@ void DocumentSpeculationRules::RemoveRuleSet(SpeculationRuleSet* rule_set) {
   //
   // Since style doesn't necessarily become clean promptly enough for that (a
   // scheduled microtask is what we have in mind), we want style to be forced
-  // clean by the deadline, if necessary.
+  // clean by the deadline, if necessary. This is best-effort; see
+  // `UpdateSpeculationCandidatesMicrotask()` for when it can be deferred.
   QueueUpdateSpeculationCandidates(/*force_style_update=*/true);
 
   probe::DidRemoveSpeculationRuleSet(*GetSupplementable(), *rule_set);
@@ -818,7 +821,25 @@ void DocumentSpeculationRules::UpdateSpeculationCandidatesMicrotask() {
     if (pending_update_state_ ==
         PendingUpdateState::kMicrotaskQueuedWithForcedStyleUpdate) {
       document.UpdateStyleAndLayoutTree();
-    } else {
+    }
+
+    // `UpdateStyleAndLayoutTree()` can return early without cleaning style if
+    // rendering is throttled or the lifecycle is postponed. Running the update
+    // on a dirty tree is unsafe, so wait for the next style update in that
+    // case as well.
+    //
+    // Trade-off: even a forced update (e.g. from `RemoveRuleSet()`) is then
+    // no longer guaranteed to reach the browser promptly.
+    // `DocumentStyleUpdated()` is called only when this document actually
+    // recalcs style, so the update stays pending until that happens (or until
+    // another forced update is queued) if
+    //
+    // - this document stays throttled, or
+    // - only an ancestor frame was dirty, as `NeedsLayoutTreeUpdate()` also
+    //   accounts for ancestor frames.
+    //
+    // Non-forced updates already behave this way.
+    if (document.NeedsLayoutTreeUpdate()) {
       SetPendingUpdateState(PendingUpdateState::kOnNextStyleUpdate);
       return;
     }
@@ -830,7 +851,7 @@ void DocumentSpeculationRules::UpdateSpeculationCandidatesMicrotask() {
 void DocumentSpeculationRules::UpdateSpeculationCandidates() {
   Document& document = *GetSupplementable();
   DCHECK_NE(pending_update_state_, PendingUpdateState::kNoUpdate);
-  DCHECK(!document.NeedsLayoutTreeUpdate());
+  CHECK(!document.NeedsLayoutTreeUpdate());
 
   // We are actually performing the update below, so mark as no update pending.
   SetPendingUpdateState(PendingUpdateState::kNoUpdate);
@@ -1000,131 +1021,143 @@ void DocumentSpeculationRules::UpdateSpeculationCandidates() {
 
 void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
     HeapVector<Member<SpeculationCandidate>>& candidates) {
+  Document& document = *GetSupplementable();
+  CHECK(!document.NeedsLayoutTreeUpdate());
+  ScriptForbiddenScope forbid_script;
+
   // Match all the unmatched
-  while (!pending_links_.empty()) {
-    auto it = pending_links_.begin();
-    HTMLAnchorElementBase* link = *it;
-    GCedHeapVector<Member<SpeculationCandidate>>* link_candidates =
-        MakeGarbageCollected<GCedHeapVector<Member<SpeculationCandidate>>>();
-    Document& document = *GetSupplementable();
+  if (!pending_links_.empty()) {
     ExecutionContext* execution_context = document.GetExecutionContext();
     CHECK(execution_context);
 
-    const auto push_link_candidates =
-        [&link, &link_candidates, &document, this](
-            mojom::blink::SpeculationAction action,
-            SpeculationRuleSet* rule_set,
-            const HeapVector<Member<SpeculationRule>>& speculation_rules) {
-          if (!link->HrefURL().ProtocolIsInHttpFamily()) {
-            return;
-          }
+    HeapHashSet<Member<HTMLAnchorElementBase>> pending_links;
+    pending_links_.swap(pending_links);
 
-          // We exclude links that don't have a ComputedStyle stored (or have
-          // a ComputedStyle only because EnsureComputedStyle was called, and
-          // otherwise wouldn't). This corresponds to links that are not in
-          // the flat tree or links with a "display: none" inclusive-ancestor.
-          if (ComputedStyle::IsNullOrEnsured(link->GetComputedStyle())) {
-            return;
-          }
+    for (HTMLAnchorElementBase* link : pending_links) {
+      GCedHeapVector<Member<SpeculationCandidate>>* link_candidates =
+          MakeGarbageCollected<GCedHeapVector<Member<SpeculationCandidate>>>();
 
-          // A default-styled <area> has no box of its own. Judge it by the
-          // <img> that uses its <map> instead.
-          if (const auto* area = DynamicTo<HTMLAreaElement>(link);
-              area && !area->GetLayoutObject() &&
-              RuntimeEnabledFeatures::HTMLAreaElementDisplayNoneEnabled()) {
-            const HTMLImageElement* image = area->ImageElement();
-            if (!image ||
-                ComputedStyle::IsNullOrEnsured(image->GetComputedStyle())) {
+      const auto push_link_candidates =
+          [&link, &link_candidates, &document, this](
+              mojom::blink::SpeculationAction action,
+              SpeculationRuleSet* rule_set,
+              const HeapVector<Member<SpeculationRule>>& speculation_rules) {
+            if (!link->HrefURL().ProtocolIsInHttpFamily()) {
               return;
             }
-          }
 
-          // Links with display locked ancestors can have a stale
-          // ComputedStyle, i.e. a ComputedStyle that wasn't updated during a
-          // style update because the element isn't currently being rendered,
-          // but is not discarded either. We ignore these links as well.
-          // We also check LockedAncestorPreventingStyle here
-          // because stale_links_ may not be populated for newly inserted links
-          // (AddLink doesn't check for locked ancestors to avoid triggering
-          // slot assignment during node insertion).
-          if (stale_links_.Contains(link) ||
-              DisplayLockUtilities::LockedAncestorPreventingStyle(*link)) {
-            return;
-          }
+            // We exclude links that don't have a ComputedStyle stored (or have
+            // a ComputedStyle only because EnsureComputedStyle was called, and
+            // otherwise wouldn't). This corresponds to links that are not in
+            // the flat tree or links with a "display: none" inclusive-ancestor.
+            if (ComputedStyle::IsNullOrEnsured(link->GetComputedStyle())) {
+              return;
+            }
 
-          for (SpeculationRule* rule : speculation_rules) {
-            if (!rule->predicate())
-              continue;
-            if (!rule->predicate()->Matches(*link))
-              continue;
-
-            std::optional<Referrer> referrer =
-                GetReferrer(rule, *rule_set, document, action, link,
-                            /*opt_url=*/std::nullopt);
-            if (!referrer)
-              continue;
-
-            mojom::blink::SpeculationTargetHint target_hint =
-                mojom::blink::SpeculationTargetHint::kNoHint;
-            if (action == mojom::blink::SpeculationAction::kPrerender ||
-                action ==
-                    mojom::blink::SpeculationAction::kPrerenderUntilScript) {
-              if (rule->target_browsing_context_name_hint()) {
-                target_hint = rule->target_browsing_context_name_hint().value();
-              } else {
-                // Obtain target hint from the link's target (if specified).
-                target_hint =
-                    SpeculationRuleSet::SpeculationTargetHintFromString(
-                        link->GetEffectiveTarget());
+            // A default-styled <area> has no box of its own. Judge it by the
+            // <img> that uses its <map> instead.
+            if (const auto* area = DynamicTo<HTMLAreaElement>(link);
+                area && !area->GetLayoutObject() &&
+                RuntimeEnabledFeatures::HTMLAreaElementDisplayNoneEnabled()) {
+              const HTMLImageElement* image = area->ImageElement();
+              if (!image ||
+                  ComputedStyle::IsNullOrEnsured(image->GetComputedStyle())) {
+                return;
               }
             }
 
-            Vector<String> tags;
-            if (rule->rule_tag()) {
-              tags.push_back(rule->rule_tag());
+            // Links with display locked ancestors can have a stale
+            // ComputedStyle, i.e. a ComputedStyle that wasn't updated during a
+            // style update because the element isn't currently being rendered,
+            // but is not discarded either. We ignore these links as well.
+            // We also check LockedAncestorPreventingStyle here
+            // because stale_links_ may not be populated for newly inserted
+            // links (AddLink doesn't check for locked ancestors to avoid
+            // triggering slot assignment during node insertion).
+            if (stale_links_.Contains(link) ||
+                DisplayLockUtilities::LockedAncestorPreventingStyle(*link)) {
+              return;
             }
-            if (rule->ruleset_tag()) {
-              tags.push_back(rule->ruleset_tag());
+
+            for (SpeculationRule* rule : speculation_rules) {
+              if (!rule->predicate()) {
+                continue;
+              }
+
+              if (!rule->predicate()->Matches(*link)) {
+                continue;
+              }
+
+              std::optional<Referrer> referrer =
+                  GetReferrer(rule, *rule_set, document, action, link,
+                              /*opt_url=*/std::nullopt);
+              if (!referrer) {
+                continue;
+              }
+
+              mojom::blink::SpeculationTargetHint target_hint =
+                  mojom::blink::SpeculationTargetHint::kNoHint;
+              if (action == mojom::blink::SpeculationAction::kPrerender ||
+                  action ==
+                      mojom::blink::SpeculationAction::kPrerenderUntilScript) {
+                if (rule->target_browsing_context_name_hint()) {
+                  target_hint =
+                      rule->target_browsing_context_name_hint().value();
+                } else {
+                  // Obtain target hint from the link's target (if specified).
+                  target_hint =
+                      SpeculationRuleSet::SpeculationTargetHintFromString(
+                          link->GetEffectiveTarget());
+                }
+              }
+
+              Vector<String> tags;
+              if (rule->rule_tag()) {
+                tags.push_back(rule->rule_tag());
+              }
+
+              if (rule->ruleset_tag()) {
+                tags.push_back(rule->ruleset_tag());
+              }
+
+              // Put the default value.
+              if (tags.empty()) {
+                tags.push_back(g_null_atom);
+              }
+
+              SpeculationCandidate* candidate =
+                  MakeGarbageCollected<SpeculationCandidate>(
+                      link->HrefURL(), action, referrer.value(),
+                      rule->requires_anonymous_client_ip_when_cross_origin(),
+                      target_hint, rule->eagerness(),
+                      rule->no_vary_search_hint().Clone(),
+                      rule->injection_type(), std::move(tags), rule_set, link,
+                      rule->form_submission());
+              link_candidates->push_back(std::move(candidate));
             }
+          };
 
-            // Put the default value.
-            if (tags.empty()) {
-              tags.push_back(g_null_atom);
-            }
+      for (SpeculationRuleSet* rule_set : rule_sets_) {
+        push_link_candidates(mojom::blink::SpeculationAction::kPrefetch,
+                             rule_set, rule_set->prefetch_rules());
 
-            SpeculationCandidate* candidate =
-                MakeGarbageCollected<SpeculationCandidate>(
-                    link->HrefURL(), action, referrer.value(),
-                    rule->requires_anonymous_client_ip_when_cross_origin(),
-                    target_hint, rule->eagerness(),
-                    rule->no_vary_search_hint().Clone(), rule->injection_type(),
-                    std::move(tags), rule_set, link, rule->form_submission());
-            link_candidates->push_back(std::move(candidate));
-          }
-        };
+        push_link_candidates(mojom::blink::SpeculationAction::kPrerender,
+                             rule_set, rule_set->prerender_rules());
 
-    for (SpeculationRuleSet* rule_set : rule_sets_) {
-      push_link_candidates(mojom::blink::SpeculationAction::kPrefetch, rule_set,
-                           rule_set->prefetch_rules());
+        if (RuntimeEnabledFeatures::PrerenderUntilScriptEnabled(
+                document.domWindow())) {
+          push_link_candidates(
+              mojom::blink::SpeculationAction::kPrerenderUntilScript, rule_set,
+              rule_set->prerender_until_script_rules());
+        }
+      }
 
-      push_link_candidates(mojom::blink::SpeculationAction::kPrerender,
-                           rule_set, rule_set->prerender_rules());
-
-      if (RuntimeEnabledFeatures::PrerenderUntilScriptEnabled(
-              document.domWindow())) {
-        push_link_candidates(
-            mojom::blink::SpeculationAction::kPrerenderUntilScript, rule_set,
-            rule_set->prerender_until_script_rules());
+      if (!link_candidates->empty()) {
+        matched_links_.Set(link, link_candidates);
+      } else {
+        unmatched_links_.insert(link);
       }
     }
-
-    if (!link_candidates->empty()) {
-      matched_links_.Set(link, link_candidates);
-    } else {
-      unmatched_links_.insert(link);
-    }
-
-    pending_links_.erase(it);
   }
 
   for (auto& it : matched_links_) {
@@ -1260,9 +1293,12 @@ void DocumentSpeculationRules::SetPendingUpdateState(
           // forcing style, by a predictable moment.
           {S::kOnNextStyleUpdate,
            {S::kNoUpdate, S::kMicrotaskQueuedWithForcedStyleUpdate}},
-          // When a microtask with forced style has been queued, all it can do
-          // is complete.
-          {S::kMicrotaskQueuedWithForcedStyleUpdate, {S::kNoUpdate}},
+          // When a microtask with forced style has been queued, it either
+          // completes immediately or falls back to waiting for the next style
+          // update if forcing style could not clean the tree (e.g. when
+          // rendering is throttled).
+          {S::kMicrotaskQueuedWithForcedStyleUpdate,
+           {S::kNoUpdate, S::kOnNextStyleUpdate}},
       }));
   if (pending_update_state_ != new_state) {
     DCHECK_STATE_TRANSITION(&transitions, pending_update_state_, new_state);
