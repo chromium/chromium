@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/containers/to_vector.h"
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/readaloud/read_aloud_service_factory.h"
@@ -445,11 +444,14 @@ bool ReadAloudBridge::SendAiPlaybackFeedback(
   if (!service_) {
     return false;
   }
+  ReadAloudService::NegativeFeedbackReasons service_reasons;
+  for (int32_t reason : reasons) {
+    service_reasons.Put(FromJavaNegativeFeedbackReason(reason));
+  }
   return service_->SendAiPlaybackFeedback(
       web_contents,
       ReadAloudService::AiPlaybackFeedbackSurface::kAndroidReadAloud,
-      FromJavaAiPlaybackFeedbackType(feedback_type),
-      base::ToVector(reasons, &FromJavaNegativeFeedbackReason));
+      FromJavaAiPlaybackFeedbackType(feedback_type), service_reasons);
 }
 
 void ReadAloudBridge::CheckReadability(JNIEnv* env, const GURL& url) {

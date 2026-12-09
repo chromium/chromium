@@ -3677,40 +3677,6 @@ TEST_F(ReadAloudServiceTest, SendFeedbackNegativeWithReasons) {
             "not-factually-correct,bad-voice,other");
 }
 
-TEST_F(ReadAloudServiceTest, SendFeedbackDeduplicatesReasons) {
-  base::HistogramTester histograms;
-  RunOverviewSession();
-
-  std::vector<ReadAloudService::NegativeFeedbackReason> reasons(
-      10, ReadAloudService::NegativeFeedbackReason::kTechnicalIssue);
-  reasons.push_back(ReadAloudService::NegativeFeedbackReason::kBadVoice);
-  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
-      web_contents(),
-      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      ReadAloudService::FeedbackType::kNegative, reasons));
-
-  EXPECT_THAT(
-      histograms.GetAllSamples(
-          "Accessibility.ReadAnything.AiPlayback.NegativeFeedbackReason"),
-      base::BucketsAre(
-          base::Bucket(ReadAloudService::NegativeFeedbackReason::kBadVoice, 1),
-          base::Bucket(
-              ReadAloudService::NegativeFeedbackReason::kTechnicalIssue, 1)));
-  ASSERT_EQ(report_count(), 1u);
-  EXPECT_EQ(GetLastReportAiMetadata("reasons"), "bad-voice,technical-issue");
-
-  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
-      web_contents(),
-      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      ReadAloudService::FeedbackType::kPositive,
-      {ReadAloudService::NegativeFeedbackReason::kOther}));
-  EXPECT_EQ(report_count(), 2u);
-  histograms.ExpectTotalCount(
-      "Accessibility.ReadAnything.AiPlayback.NegativeFeedbackReason", 2);
-  EXPECT_EQ(GetLastReportAiMetadata("sentiment"), "positive");
-  EXPECT_EQ(GetLastReportAiMetadata("reasons"), "");
-}
-
 TEST_F(ReadAloudServiceTest, SendFeedbackCapsReportsPerPlayback) {
   base::HistogramTester histograms;
   RunOverviewSession();

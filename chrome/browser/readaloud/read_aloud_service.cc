@@ -9,7 +9,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/json/json_writer.h"
@@ -363,8 +362,9 @@ bool ReadAloudService::SendAiPlaybackFeedback(
     content::WebContents* web_contents,
     AiPlaybackFeedbackSurface surface,
     FeedbackType feedback_type,
-    const std::vector<NegativeFeedbackReason>& reasons) {
+    NegativeFeedbackReasons reasons) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  CHECK(feedback_type != FeedbackType::kPositive || reasons.empty());
   const bool is_valid_feedback_type =
       feedback_type == FeedbackType::kPositive ||
       feedback_type == FeedbackType::kNegative;
@@ -393,22 +393,9 @@ bool ReadAloudService::SendAiPlaybackFeedback(
       GetAiPlaybackFeedbackSurfaceInfo(surface);
 
   base::UmaHistogramEnumeration(kFeedbackSentimentHistogram, feedback_type);
-  using NegativeFeedbackReasons =
-      base::EnumSet<NegativeFeedbackReason,
-                    NegativeFeedbackReason::kNotFactuallyCorrect,
-                    NegativeFeedbackReason::kMaxValue>;
-  NegativeFeedbackReasons distinct_reasons;
-  if (feedback_type == FeedbackType::kNegative) {
-    for (NegativeFeedbackReason reason : reasons) {
-      if (static_cast<int>(reason) >= 0 &&
-          reason <= NegativeFeedbackReason::kMaxValue) {
-        distinct_reasons.Put(reason);
-      }
-    }
-  }
   std::vector<std::string_view> reason_names;
-  reason_names.reserve(distinct_reasons.size());
-  for (NegativeFeedbackReason reason : distinct_reasons) {
+  reason_names.reserve(reasons.size());
+  for (NegativeFeedbackReason reason : reasons) {
     base::UmaHistogramEnumeration(kNegativeFeedbackReasonHistogram, reason);
     reason_names.push_back(NegativeFeedbackReasonToString(reason));
   }

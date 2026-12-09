@@ -5512,7 +5512,7 @@ class MockReadAloudService : public readaloud::ReadAloudService {
               (content::WebContents*,
                AiPlaybackFeedbackSurface,
                FeedbackType,
-               const std::vector<NegativeFeedbackReason>&),
+               NegativeFeedbackReasons),
               (override));
 };
 
@@ -5604,11 +5604,12 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
   testing::Mock::VerifyAndClearExpectations(service);
 
   // Positive feedback consumes activation so a replay is ignored.
-  EXPECT_CALL(*service,
-              SendAiPlaybackFeedback(
-                  GetReadAnythingWebContents(),
-                  Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-                  Service::FeedbackType::kPositive, testing::IsEmpty()))
+  EXPECT_CALL(
+      *service,
+      SendAiPlaybackFeedback(
+          GetReadAnythingWebContents(),
+          Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+          Service::FeedbackType::kPositive, Service::NegativeFeedbackReasons()))
       .Times(1);
   GrantUserActivation(rfh);
   SendPositiveFeedback();
@@ -5621,12 +5622,12 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
                   GetReadAnythingWebContents(),
                   Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
                   Service::FeedbackType::kNegative,
-                  testing::ElementsAre(
-                      Service::NegativeFeedbackReason::kNotFactuallyCorrect,
-                      Service::NegativeFeedbackReason::kBadVoice,
-                      Service::NegativeFeedbackReason::kNotEngaging,
-                      Service::NegativeFeedbackReason::kOffensiveContent,
-                      Service::NegativeFeedbackReason::kTechnicalIssue)))
+                  Service::NegativeFeedbackReasons(
+                      {Service::NegativeFeedbackReason::kNotFactuallyCorrect,
+                       Service::NegativeFeedbackReason::kBadVoice,
+                       Service::NegativeFeedbackReason::kNotEngaging,
+                       Service::NegativeFeedbackReason::kOffensiveContent,
+                       Service::NegativeFeedbackReason::kTechnicalIssue})))
       .Times(1);
   GrantUserActivation(rfh);
   SendNegativeFeedback(

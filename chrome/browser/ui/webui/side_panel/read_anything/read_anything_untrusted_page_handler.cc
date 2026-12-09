@@ -1203,7 +1203,7 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
     read_anything::mojom::AiPlaybackFeedbackPtr feedback) {
   using Service = readaloud::ReadAloudService;
   Service::FeedbackType feedback_type = Service::FeedbackType::kPositive;
-  std::vector<Service::NegativeFeedbackReason> service_reasons;
+  Service::NegativeFeedbackReasons service_reasons;
   switch (feedback->which()) {
     case read_anything::mojom::AiPlaybackFeedback::Tag::kPositive:
       feedback_type = Service::FeedbackType::kPositive;
@@ -1212,25 +1212,15 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
       feedback_type = Service::FeedbackType::kNegative;
       const auto& reasons = feedback->get_negative();
       // LINT.IfChange(AiPlaybackNegativeFeedbackReasons)
-      if (reasons->not_factually_correct) {
-        service_reasons.push_back(
-            Service::NegativeFeedbackReason::kNotFactuallyCorrect);
-      }
-      if (reasons->bad_voice) {
-        service_reasons.push_back(Service::NegativeFeedbackReason::kBadVoice);
-      }
-      if (reasons->not_engaging) {
-        service_reasons.push_back(
-            Service::NegativeFeedbackReason::kNotEngaging);
-      }
-      if (reasons->offensive_content) {
-        service_reasons.push_back(
-            Service::NegativeFeedbackReason::kOffensiveContent);
-      }
-      if (reasons->technical_issue) {
-        service_reasons.push_back(
-            Service::NegativeFeedbackReason::kTechnicalIssue);
-      }
+      using Reason = Service::NegativeFeedbackReason;
+      service_reasons.PutOrRemove(Reason::kNotFactuallyCorrect,
+                                  reasons->not_factually_correct);
+      service_reasons.PutOrRemove(Reason::kBadVoice, reasons->bad_voice);
+      service_reasons.PutOrRemove(Reason::kNotEngaging, reasons->not_engaging);
+      service_reasons.PutOrRemove(Reason::kOffensiveContent,
+                                  reasons->offensive_content);
+      service_reasons.PutOrRemove(Reason::kTechnicalIssue,
+                                  reasons->technical_issue);
       // LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons)
       if (service_reasons.empty()) {
         receiver_.ReportBadMessage("AI Playback feedback has no reasons");

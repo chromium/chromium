@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -104,6 +105,11 @@ class ReadAloudService
     kMaxValue = kOther,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingAiPlaybackNegativeFeedbackReason,//chrome/browser/readaloud/android/read_aloud_bridge.cc:FromJavaNegativeFeedbackReason)
+
+  using NegativeFeedbackReasons =
+      base::EnumSet<NegativeFeedbackReason,
+                    NegativeFeedbackReason::kNotFactuallyCorrect,
+                    NegativeFeedbackReason::kMaxValue>;
 
   static constexpr int kMaxFeedbackReportsPerPlayback = 20;
 
@@ -267,13 +273,11 @@ class ReadAloudService
   // overview script, policy allows feedback, an uploader is available, and the
   // playback is under cap. Returns `true` if accepted and queued, or `false` if
   // dropped. Only `FeedbackType::kPositive` and `FeedbackType::kNegative` are
-  // accepted; `reasons` are deduplicated for negative feedback and ignored for
-  // positive feedback.
-  virtual bool SendAiPlaybackFeedback(
-      content::WebContents* web_contents,
-      AiPlaybackFeedbackSurface surface,
-      FeedbackType feedback_type,
-      const std::vector<NegativeFeedbackReason>& reasons);
+  // accepted; `reasons` must be empty for positive feedback.
+  virtual bool SendAiPlaybackFeedback(content::WebContents* web_contents,
+                                      AiPlaybackFeedbackSurface surface,
+                                      FeedbackType feedback_type,
+                                      NegativeFeedbackReasons reasons);
 
   // Initiates an asynchronous check to determine if the URL is readable.
   void CheckReadability(const GURL& url);
