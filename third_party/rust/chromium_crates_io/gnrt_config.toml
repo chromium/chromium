@@ -147,8 +147,12 @@ extra_kv = { allow_unsafe = true }
 [crate.anstyle.extra_kv]
 allow_unsafe = true
 
-[crate.antlr4rust]
-extra_kv = { allow_unsafe = true }
+# TODO(crbug.com/593508250): Remove multiple versions of the `antlr4rust` crate
+# once optimization_guide internal third_party/odml is rolled from upstream:
+# antlr4rust@0.5.2, antlr4rust@0.6.0
+[crate.antlr4rust.extra_kv]
+allow_unsafe = true
+multiversion_cleanup_bug = "https://crbug.com/593508250"
 
 [crate.anyhow.extra_kv]
 allow_unsafe = true
@@ -182,11 +186,19 @@ extra_kv = { allow_unsafe = true }
 [crate.bincode_derive]
 extra_kv = { allow_unsafe = false }
 
-[crate.bit-set]
-extra_kv = { allow_unsafe = true }
+# TODO(crbug.com/593508250): Remove multiple versions of the `bit-set` crate
+# once antlr4rust 0.5.2 is removed:
+# bit-set@0.8.0, bit-set@0.11.1
+[crate.bit-set.extra_kv]
+allow_unsafe = true
+multiversion_cleanup_bug = "https://crbug.com/593508250"
 
-[crate.bit-vec]
-extra_kv = { allow_unsafe = true }
+# TODO(crbug.com/593508250): Remove multiple versions of the `bit-vec` crate
+# once antlr4rust 0.5.2 is removed:
+# bit-vec@0.8.0, bit-vec@0.10.2
+[crate.bit-vec.extra_kv]
+allow_unsafe = true
+multiversion_cleanup_bug = "https://crbug.com/593508250"
 
 [crate.bitbybit]
 extra_kv = { allow_unsafe = false }

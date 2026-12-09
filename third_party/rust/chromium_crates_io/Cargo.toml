@@ -16,7 +16,6 @@ version = "0.1.0"
 [workspace]
 
 [dependencies]
-antlr4rust = "0.5.2"
 anyhow = "1.0.98"
 base64 = "0.23"
 bitflags = "2"
@@ -51,6 +50,15 @@ small_ctor = "0.1"
 smallvec = "1"
 static_assertions = "1"
 xml = "1.4.0"
+
+# TODO(crbug.com/593508250): Remove direct dependency on antlr4rust-v0_5 once
+# optimization_guide internal third_party/odml is rolled from upstream.
+[dependencies.antlr4rust]
+version = "0.6"
+
+[dependencies.antlr4rust_v0_5]
+package = "antlr4rust"
+version = "0.5.2"
 
 [dependencies.bytemuck]
 version = "1"

@@ -1,0 +1,39 @@
+# Copyright 2023 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# @generated from `tools/crates/gnrt/removed_Cargo.toml.hbs`
+# by `tools/crates/run_gnrt.py vendor`. Do not edit!
+#
+# This is an empty placeholder that has replaced the
+# `borsh-derive-1.8.1` crate.
+#
+# See `//tools/crates/gnrt/removed_crate.md` to learn more.
+
+[package]
+name = "borsh-derive"
+version = "1.8.1"
+
+[package.metadata.gnrt]
+is_placeholder = true
+
+[features]
+"default" = []
+"force_exhaustive_checks" = []
+"schema" = []
+
+[dependencies.once_cell]
+version = "^1.18.0"
+default_features = false
+[dependencies.proc-macro-crate]
+version = "^3"
+default_features = false
+[dependencies.proc-macro2]
+version = "^1"
+default_features = false
+[dependencies.quote]
+version = "^1"
+default_features = false
+[dependencies.syn]
+version = "^3.0"
+default_features = false

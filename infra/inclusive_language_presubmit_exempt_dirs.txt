@@ -614,10 +614,13 @@ third_party/rust/chromium_crates_io/vendor/android_system_properties-v0_1
 third_party/rust/chromium_crates_io/vendor/anstyle-v1
 third_party/rust/chromium_crates_io/vendor/antlr4rust-v0_5
 third_party/rust/chromium_crates_io/vendor/antlr4rust-v0_5/src
+third_party/rust/chromium_crates_io/vendor/antlr4rust-v0_6
+third_party/rust/chromium_crates_io/vendor/antlr4rust-v0_6/src
 third_party/rust/chromium_crates_io/vendor/anyhow-v1
 third_party/rust/chromium_crates_io/vendor/anyhow-v1/.github/workflows
 third_party/rust/chromium_crates_io/vendor/array-init-v2/.github/workflows
 third_party/rust/chromium_crates_io/vendor/base64-v0_23
+third_party/rust/chromium_crates_io/vendor/bit-set-v0_11
 third_party/rust/chromium_crates_io/vendor/bit-set-v0_8
 third_party/rust/chromium_crates_io/vendor/bit-set-v0_8/.github/workflows
 third_party/rust/chromium_crates_io/vendor/bit-vec-v0_8

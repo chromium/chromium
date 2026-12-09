@@ -1,0 +1,11 @@
+Name: antlr4rust
+URL: https://crates.io/crates/antlr4rust
+Version: 0.6.0
+Revision: 9b5bd1ef379c2fe293edf70196389ac01832df72
+Update Mechanism: Manual (https://crbug.com/449898466)
+License: BSD-3-Clause
+License File: //third_party/rust/chromium_crates_io/vendor/antlr4rust-v0_6/LICENSE.txt
+Shipped: yes
+Security Critical: yes
+
+Description: ANTLR4 runtime for Rust
