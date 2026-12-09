@@ -240,6 +240,102 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
   EXPECT_FALSE(tab_strip_model->GetTabGroupForTab(1).has_value());
 }
 
+// Moving a multi-tab selection whose order in `selected_tabs()` differs from
+// its tabstrip order into another window's group should preserve tabstrip order
+// without hitting the sorted-index CHECK in GetTabsAtIndices().
+IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
+                       AddReorderedSelectionToExistingGroupInOtherWindow) {
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  TabStripModel* const target_model = browser()->GetTabStripModel();
+  const tab_groups::TabGroupId target_group = target_model->AddToNewGroup({0});
+
+  BrowserWindowInterface* const source_browser = CreateBrowser(profile());
+  chrome::NewTab(source_browser, NewTabTypes::kNoUserAction);
+  chrome::NewTab(source_browser, NewTabTypes::kNoUserAction);
+  TabStripModel* const source_model = source_browser->GetTabStripModel();
+  ASSERT_EQ(source_model->count(), 3);
+
+  tabs::TabInterface* const tab_a = source_model->GetTabAtIndex(0);
+  tabs::TabInterface* const tab_b = source_model->GetTabAtIndex(1);
+  tabs::TabInterface* const tab_c = source_model->GetTabAtIndex(2);
+  ASSERT_LT(tab_a->GetHandle().raw_value(), tab_b->GetHandle().raw_value());
+
+  // Move `tab_a` to the end so tabstrip order is [B, C, A], while handle order
+  // remains A before B.
+  source_model->MoveWebContentsAt(0, 2, /*select_after_move=*/false);
+  source_model->ActivateTabAt(2);
+  source_model->SelectTabAt(0);
+  ASSERT_TRUE(source_model->IsTabSelected(0));
+  ASSERT_FALSE(source_model->IsTabSelected(1));
+  ASSERT_TRUE(source_model->IsTabSelected(2));
+
+  TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source_browser),
+                    source_model, 2);
+  const size_t submenu_index =
+      menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
+          .value();
+  ui::MenuModel* const submenu = menu.GetSubmenuModelAt(submenu_index);
+  // "New group", a separator, then `target_group`.
+  ASSERT_EQ(submenu->GetItemCount(), 3u);
+  submenu->ActivatedAt(2);
+
+  EXPECT_EQ(source_model->count(), 1);
+  EXPECT_EQ(source_model->GetTabAtIndex(0), tab_c);
+  ASSERT_EQ(target_model->count(), 4);
+  EXPECT_EQ(target_model->GetIndexOfTab(tab_b), 1);
+  EXPECT_EQ(target_model->GetIndexOfTab(tab_a), 2);
+  EXPECT_EQ(tab_b->GetGroup(), std::make_optional(target_group));
+  EXPECT_EQ(tab_a->GetGroup(), std::make_optional(target_group));
+}
+
+// Adding an unselected tab that belongs to a split into another window's group
+// should move both tabs of the split into that group.
+IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
+                       AddUnselectedSplitTabToExistingGroupInOtherWindow) {
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  TabStripModel* const target_model = browser()->GetTabStripModel();
+  const tab_groups::TabGroupId target_group = target_model->AddToNewGroup({0});
+
+  BrowserWindowInterface* const source_browser = CreateBrowser(profile());
+  chrome::NewTab(source_browser, NewTabTypes::kNoUserAction);
+  chrome::NewTab(source_browser, NewTabTypes::kNoUserAction);
+  TabStripModel* const source_model = source_browser->GetTabStripModel();
+  ASSERT_EQ(source_model->count(), 3);
+
+  source_model->ActivateTabAt(0);
+  const split_tabs::SplitTabId split_id = source_model->AddToNewSplit(
+      {1},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  tabs::TabInterface* const split_tab_0 = source_model->GetTabAtIndex(0);
+  tabs::TabInterface* const split_tab_1 = source_model->GetTabAtIndex(1);
+  tabs::TabInterface* const remaining_tab = source_model->GetTabAtIndex(2);
+  ASSERT_EQ(split_tab_0->GetSplit(), std::make_optional(split_id));
+  ASSERT_EQ(split_tab_1->GetSplit(), std::make_optional(split_id));
+
+  // Activate the unsplit tab so neither split tab is selected.
+  source_model->ActivateTabAt(2);
+  ASSERT_FALSE(source_model->IsTabSelected(0));
+  ASSERT_FALSE(source_model->IsTabSelected(1));
+
+  TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source_browser),
+                    source_model, 0);
+  const size_t submenu_index =
+      menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
+          .value();
+  ui::MenuModel* const submenu = menu.GetSubmenuModelAt(submenu_index);
+  ASSERT_EQ(submenu->GetItemCount(), 3u);
+  submenu->ActivatedAt(2);
+
+  EXPECT_EQ(source_model->count(), 1);
+  EXPECT_EQ(source_model->GetTabAtIndex(0), remaining_tab);
+  ASSERT_EQ(target_model->count(), 4);
+  EXPECT_EQ(split_tab_0->GetGroup(), std::make_optional(target_group));
+  EXPECT_EQ(split_tab_1->GetGroup(), std::make_optional(target_group));
+  EXPECT_EQ(split_tab_0->GetSplit(), std::make_optional(split_id));
+  EXPECT_EQ(split_tab_1->GetSplit(), std::make_optional(split_id));
+}
+
 class TabMenuModelFocusModeBrowserTest : public TabMenuModelBrowserTest {
  public:
   TabMenuModelFocusModeBrowserTest() {

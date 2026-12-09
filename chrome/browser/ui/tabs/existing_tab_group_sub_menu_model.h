@@ -72,12 +72,8 @@ class ExistingTabGroupSubMenuModel : public ExistingBaseSubMenuModel {
                               tabs::TabHandle context_tab,
                               tab_groups::TabGroupId group);
 
-  // Returns a container of selected tabs for specifying which tabs get added to
-  // a group. Returns {GetContextTab()} if the context tab is not selected.
-  std::vector<tabs::TabHandle> GetSelectedTabs();
-
-  // Takes the tabs at indices specified by |GetSelectedIndices()| and
-  // adds them to the open tab group with the given local tab group id.
+  // Takes the tabs returned by `TabStripModel::GetTabsForCommand()` and adds
+  // them to the open tab group with the given local tab group id.
   void AddSelectedTabsToOpenGroup(const tab_groups::TabGroupId&);
 
   // Mapping of the initial tab group to index in the menu model. this must

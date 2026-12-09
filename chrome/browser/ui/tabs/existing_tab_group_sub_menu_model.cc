@@ -281,19 +281,6 @@ bool ExistingTabGroupSubMenuModel::ShouldShowGroup(
   return false;
 }
 
-std::vector<tabs::TabHandle> ExistingTabGroupSubMenuModel::GetSelectedTabs() {
-  tabs::TabInterface* context_tab = GetContextTab().Get();
-  if (!context_tab || !model()->selection_model().IsSelected(context_tab)) {
-    return context_tab ? std::vector<tabs::TabHandle>{GetContextTab()}
-                       : std::vector<tabs::TabHandle>{};
-  }
-  std::vector<tabs::TabHandle> handles;
-  for (tabs::TabInterface* tab : model()->selection_model().selected_tabs()) {
-    handles.push_back(tab->GetHandle());
-  }
-  return handles;
-}
-
 void ExistingTabGroupSubMenuModel::AddSelectedTabsToOpenGroup(
     const tab_groups::TabGroupId& group) {
   // If the group exists in this model, move the tab into it.
@@ -321,8 +308,9 @@ void ExistingTabGroupSubMenuModel::AddSelectedTabsToOpenGroup(
     return;
   }
 
-  // Collect the selected tabs from the source model into a list.
-  std::vector<tabs::TabHandle> tabs = GetSelectedTabs();
+  // Collect the selected tabs from the source model in tabstrip order.
+  std::vector<tabs::TabHandle> tabs =
+      model()->GetTabsForCommand(GetContextTab());
   if (tabs.empty()) {
     return;
   }
