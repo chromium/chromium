@@ -1030,7 +1030,8 @@ void LayoutSelection::InvalidateStyleAndPaintForSelection() {
   // up-to-date slot assignments. Page activation or focus changes can invoke
   // this before Document::UpdateStyleAndLayoutTree(), so flush any dirty slot
   // assignments first.
-  if (document.IsSlotAssignmentDirty()) {
+  if (RuntimeEnabledFeatures::LayoutSelectionRecalcSlotAssignmentEnabled() &&
+      document.IsSlotAssignmentDirty()) {
     document.GetSlotAssignmentEngine().RecalcSlotAssignments();
   }
 

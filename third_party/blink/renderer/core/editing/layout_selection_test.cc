@@ -4,12 +4,15 @@
 
 #include "third_party/blink/renderer/core/editing/layout_selection.h"
 
+#include "base/test/gtest_util.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_shadow_root_init.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/editing/set_selection_options.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/html/html_style_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
@@ -146,6 +149,25 @@ class LayoutSelectionTestBase : public EditingTestBase {
 class LayoutSelectionTest : public LayoutSelectionTestBase {
  protected:
   LayoutSelectionTest() = default;
+
+  // Sets up a committed selection spanning a slotted `<span>` inside `#host`
+  // and returns the `LayoutObject` for the slotted text node, or `nullptr` if
+  // setup fails.
+  LayoutObject* SetUpSelectedSlottedText() {
+    Selection().SetSelection(
+        SetSelectionTextToBody(
+            "^foo<div id='host'><template data-mode=open><slot></slot>"
+            "</template><span id='slotted'>bar</span></div>|"),
+        SetSelectionOptions());
+    Selection().CommitAppearanceIfNeeded();
+    UpdateAllLifecyclePhasesForTest();
+
+    Element* slotted = GetElementById("slotted");
+    if (!slotted || !slotted->firstChild()) {
+      return nullptr;
+    }
+    return slotted->firstChild()->GetLayoutObject();
+  }
 };
 
 TEST_F(LayoutSelectionTest, TraverseLayoutObject) {
@@ -1336,29 +1358,60 @@ TEST_F(LayoutSelectionTest, ComputeSelectionStatusNullOptOffsetsDoNotCrash) {
 }
 
 // Verifies that page activation changes flush dirty slot assignments before
-// traversing the flat tree (guarded by DCHECK(IsFlatTreeClean(node))).
+// traversing the flat tree (guarded by `DCHECK(IsFlatTreeClean(node))`).
 TEST_F(LayoutSelectionTest,
        InvalidateStyleAndPaintForSelectionWithDirtySlotAssignment) {
-  Selection().SetSelection(
-      SetSelectionTextToBody(
-          "^foo<div id='host'><template data-mode=open><slot></slot>"
-          "</template><span id='slotted'>bar</span></div>|"),
-      SetSelectionOptions());
-  Selection().CommitAppearanceIfNeeded();
-  UpdateAllLifecyclePhasesForTest();
+  ScopedLayoutSelectionRecalcSlotAssignmentForTest scoped_feature(
+      /*enabled=*/true);
 
-  Element* slotted = GetElementById("slotted");
-  ASSERT_TRUE(slotted);
-  LayoutObject* slotted_text = slotted->firstChild()->GetLayoutObject();
+  LayoutObject* slotted_text = SetUpSelectedSlottedText();
   ASSERT_TRUE(slotted_text);
   EXPECT_FALSE(slotted_text->ShouldInvalidateSelection());
 
   Element* host = GetElementById("host");
+  ASSERT_TRUE(host);
   host->appendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
   ASSERT_TRUE(GetDocument().IsSlotAssignmentDirty());
 
   Selection().PageActivationChanged();
   EXPECT_TRUE(slotted_text->ShouldInvalidateSelection());
+}
+
+// Verifies that disabling `LayoutSelectionRecalcSlotAssignment` leaves page
+// activation selection invalidation working when slot assignments are clean.
+TEST_F(LayoutSelectionTest,
+       InvalidateStyleAndPaintForSelectionKillswitchDisabledCleanSlots) {
+  ScopedLayoutSelectionRecalcSlotAssignmentForTest scoped_feature(
+      /*enabled=*/false);
+
+  LayoutObject* slotted_text = SetUpSelectedSlottedText();
+  ASSERT_TRUE(slotted_text);
+  EXPECT_FALSE(slotted_text->ShouldInvalidateSelection());
+  ASSERT_FALSE(GetDocument().IsSlotAssignmentDirty());
+
+  Selection().PageActivationChanged();
+  EXPECT_TRUE(slotted_text->ShouldInvalidateSelection());
+}
+
+// Verifies that disabling `LayoutSelectionRecalcSlotAssignment` skips flushing
+// dirty slot assignments before flat tree traversal in
+// `LayoutSelection::InvalidateStyleAndPaintForSelection()`.
+TEST_F(LayoutSelectionTest,
+       InvalidateStyleAndPaintForSelectionKillswitchDisabledDirtySlots) {
+  ScopedLayoutSelectionRecalcSlotAssignmentForTest scoped_feature(
+      /*enabled=*/false);
+
+  LayoutObject* slotted_text = SetUpSelectedSlottedText();
+  ASSERT_TRUE(slotted_text);
+  EXPECT_FALSE(slotted_text->ShouldInvalidateSelection());
+
+  Element* host = GetElementById("host");
+  ASSERT_TRUE(host);
+  host->appendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+  ASSERT_TRUE(GetDocument().IsSlotAssignmentDirty());
+
+  EXPECT_DCHECK_DEATH_WITH(Selection().PageActivationChanged(),
+                           "IsFlatTreeClean");
 }
 
 }  // namespace blink

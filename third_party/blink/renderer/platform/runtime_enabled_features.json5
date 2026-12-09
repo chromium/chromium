@@ -4481,6 +4481,13 @@
       status: "stable",
     },
     {
+      // Kill switch for flushing dirty slot assignments before flat tree
+      // traversal in `LayoutSelection::InvalidateStyleAndPaintForSelection()`.
+      // See https://crbug.com/568823649
+      name: "LayoutSelectionRecalcSlotAssignment",
+      status: "stable",
+    },
+    {
       // https://crbug.com/592258114
       name: "LayoutTextGetTextBoxInfoFirstLineOffsetMap",
       status: "stable",
