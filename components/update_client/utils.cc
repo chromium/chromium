@@ -73,6 +73,10 @@ bool IsHttpServerError(int status_code) {
   return 500 <= status_code && status_code < 600;
 }
 
+bool IsHttpClientError(int status_code) {
+  return 400 <= status_code && status_code < 500;
+}
+
 uint64_t ElapsedMillisecondsSince(base::TimeTicks start) {
   return base::saturated_cast<uint64_t>(
       (base::TimeTicks::Now() - start).InMilliseconds());

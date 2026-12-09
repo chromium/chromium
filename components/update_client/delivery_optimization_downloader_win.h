@@ -78,6 +78,26 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
                                    int64_t* downloaded_bytes,
                                    int64_t* total_bytes);
 
+  // Returns true if `error` comes from an HTTP response whose status
+  // `DODownloadProperty_HttpStatusCode` may reflect.
+  static bool IsHttpRelatedError(HRESULT error);
+
+  // Returns true if a download paused with `error` and `extended_error` must
+  // not be resumed (`http_status` is 0 if unknown). Returns false if neither
+  // `error` nor `extended_error` is a failure.
+  static bool IsNonRetryablePausedError(HRESULT error,
+                                        HRESULT extended_error,
+                                        int http_status);
+
+  // Returns true if the url should be marked handled and not retried by
+  // successors (download succeeded, or the server failed or rate-limited the
+  // request). `error` is the overall download result (`SUCCEEDED(error)`
+  // counts as handled regardless of `extended_error`); `http_status` is 0 if
+  // unknown.
+  static bool IsDownloadHandled(HRESULT error,
+                                HRESULT extended_error,
+                                int http_status);
+
  private:
   friend class DeliveryOptimizationDownloaderWinTest;
   FRIEND_TEST_ALL_PREFIXES(DeliveryOptimizationDownloaderWinTest,

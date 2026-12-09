@@ -92,6 +92,26 @@ TEST(UpdateClientUtils, VerifyFileHash256) {
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")));
 }
 
+TEST(UpdateClientUtils, IsHttpServerError) {
+  EXPECT_FALSE(IsHttpServerError(0));
+  EXPECT_FALSE(IsHttpServerError(200));
+  EXPECT_FALSE(IsHttpServerError(499));
+  EXPECT_TRUE(IsHttpServerError(500));
+  EXPECT_TRUE(IsHttpServerError(599));
+  EXPECT_FALSE(IsHttpServerError(600));
+}
+
+TEST(UpdateClientUtils, IsHttpClientError) {
+  EXPECT_FALSE(IsHttpClientError(0));
+  EXPECT_FALSE(IsHttpClientError(200));
+  EXPECT_FALSE(IsHttpClientError(399));
+  EXPECT_TRUE(IsHttpClientError(400));
+  EXPECT_TRUE(IsHttpClientError(403));
+  EXPECT_TRUE(IsHttpClientError(416));
+  EXPECT_TRUE(IsHttpClientError(499));
+  EXPECT_FALSE(IsHttpClientError(500));
+}
+
 // Tests that the brand matches ^[a-zA-Z]{4}?$
 TEST(UpdateClientUtils, IsValidBrand) {
   // The valid brand code must be empty or exactly 4 chars long.

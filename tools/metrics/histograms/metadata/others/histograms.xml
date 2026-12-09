@@ -5689,7 +5689,8 @@ should be kept until we use this API.  -->
   <summary>
     The time taken by the {CrxDownloaderType} downloader to download a CRX file.
     Recorded once per successful download attempt made by that downloader.
-    Failed attempts are not recorded.
+    Failed attempts are recorded in the corresponding FailureTime histogram
+    instead.
   </summary>
   <token key="CrxDownloaderType" variants="CrxDownloaderType"/>
 </histogram>
@@ -5716,6 +5717,25 @@ should be kept until we use this API.  -->
     <variant name="DeliveryOptimization"
         summary="Delivery Optimization (Windows)"/>
   </token>
+</histogram>
+
+<histogram name="UpdateClient.CrxDownloader.{CrxDownloaderType}.FailureTime"
+    units="ms" expires_after="2027-07-21">
+  <owner>ganesh@chromium.org</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/update_client/OWNERS</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    The time taken by a failed {CrxDownloaderType} CRX download attempt,
+    measured from the start of the attempt to the error being reported. This
+    includes post-transfer hash verification failures (BAD_HASH), which report
+    their transfer time. For Delivery Optimization and BITS, timing starts on
+    the COM sequence and excludes waiting for the BEST_EFFORT task that begins
+    the attempt. Recorded once per failed download attempt made by that
+    downloader during a non-cancelled download operation; successful attempts
+    are recorded in the corresponding DownloadTime histogram instead.
+  </summary>
+  <token key="CrxDownloaderType" variants="CrxDownloaderType"/>
 </histogram>
 
 <histogram name="UpdateClient.CrxDownloader.{CrxDownloaderType}.Result"
