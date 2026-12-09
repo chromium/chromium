@@ -28,6 +28,7 @@
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card_test_api.h"
 #include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/filling/field_filling_util.h"
 #include "components/autofill/core/browser/form_parsing/credit_card_field_parser.h"
 #include "components/autofill/core/browser/form_structure_test_api.h"
 #include "components/autofill/core/browser/heuristic_source.h"
@@ -1071,6 +1072,48 @@ TEST_F(FieldFillingPaymentsUtilTest, FillMonthControl) {
                                          mojom::ActionPersistence::kFill, field,
                                          /*is_cvc_filling_supported=*/true),
             u"2050-03");
+}
+
+// Tests that `<input type="month">` returns an empty value and `UNKNOWN_TYPE`
+// for non-expiration credit card types, and `<input type="date">` does the same
+// for any credit card type, on both fill and preview.
+TEST_F(FieldFillingPaymentsUtilTest,
+       FillIncompatibleControlTypes_ReturnsEmpty) {
+  CreditCard credit_card = test::WithCvc(test::GetCreditCard());
+  credit_card.SetExpirationDateFromString(u"12/2050");
+  CreditCard virtual_card = test::WithCvc(test::GetVirtualCard());
+  virtual_card.SetExpirationDateFromString(u"12/2050");
+
+  auto expect_empty_unknown = [&](FormControlType control_type,
+                                  FieldType field_type) {
+    AutofillField field;
+    field.set_form_control_type(control_type);
+    field.set_heuristic_type(GetActiveHeuristicSource(), field_type);
+
+    for (const mojom::ActionPersistence persistence :
+         {mojom::ActionPersistence::kFill,
+          mojom::ActionPersistence::kPreview}) {
+      for (const CreditCard* card : {&credit_card, &virtual_card}) {
+        const FillingValueAndType result = GetFillingValueAndTypeForCreditCard(
+            *card, kAppLocale, persistence, field,
+            /*is_cvc_filling_supported=*/true);
+        EXPECT_TRUE(result.value.empty());
+        EXPECT_EQ(result.filling_type, UNKNOWN_TYPE);
+      }
+    }
+  };
+
+  for (const FieldType field_type :
+       {CREDIT_CARD_NUMBER, CREDIT_CARD_VERIFICATION_CODE,
+        CREDIT_CARD_STANDALONE_VERIFICATION_CODE, CREDIT_CARD_NAME_FULL}) {
+    expect_empty_unknown(FormControlType::kInputMonth, field_type);
+  }
+  for (const FieldType field_type :
+       {CREDIT_CARD_NUMBER, CREDIT_CARD_VERIFICATION_CODE,
+        CREDIT_CARD_STANDALONE_VERIFICATION_CODE,
+        CREDIT_CARD_EXP_DATE_4_DIGIT_YEAR}) {
+    expect_empty_unknown(FormControlType::kInputDate, field_type);
+  }
 }
 
 TEST_F(FieldFillingPaymentsUtilTest, FillCreditCardNumberWithoutSplits) {

@@ -510,7 +510,20 @@ FillingValueAndType GetFillingValueAndTypeForCreditCard(
     const AutofillField& field,
     bool is_cvc_filling_supported,
     std::string* failure_to_fill) {
-  if (field.Type().GetCreditCardType() == UNKNOWN_TYPE) {
+  const FieldType field_type = field.Type().GetCreditCardType();
+  if (field_type == UNKNOWN_TYPE) {
+    return {};
+  }
+  // `<input type="date">` requires a full YYYY-MM-DD date, which credit cards
+  // do not have. `<input type="month">` only accepts YYYY-MM expiration dates
+  // and must not be filled with or attributed to non-expiration types.
+  if (field.form_control_type() == FormControlType::kInputDate ||
+      (field.form_control_type() == FormControlType::kInputMonth &&
+       !data_util::IsCreditCardExpirationType(field_type))) {
+    if (failure_to_fill) {
+      *failure_to_fill +=
+          "Form control type is incompatible with credit card field type. ";
+    }
     return {};
   }
 
@@ -522,7 +535,7 @@ FillingValueAndType GetFillingValueAndTypeForCreditCard(
           : GetFillingValueForCreditCardForInput(
                 credit_card, app_locale, action_persistence, field,
                 is_cvc_filling_supported, failure_to_fill),
-      field.Type().GetCreditCardType());
+      field_type);
 
   if (field.IsSelectElement() && !filling_value_and_type.value.empty()) {
     std::optional<SelectOption> select_control_option =
