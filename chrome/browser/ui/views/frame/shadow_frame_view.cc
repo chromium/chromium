@@ -11,6 +11,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/decoration/decoration.h"
 #include "ui/decoration/shadow.h"
 #include "ui/gfx/color_utils.h"
@@ -23,13 +24,14 @@ END_METADATA
 ShadowFrameView::ShadowFrameView(int elevation, ShadowAlpha alpha)
     : shadow_elevation_(elevation), shadow_alpha_(alpha) {
   SetCanProcessEventsWithinSubtree(false);
+  SetPaintToLayer(ui::LAYER_NOT_DRAWN);
 }
 
 ShadowFrameView::~ShadowFrameView() = default;
 
 void ShadowFrameView::SetShadowVisible(bool visible) {
   // No-op if visible set is the same as current state.
-  if (visible == !!layer()) {
+  if (visible == !!view_decoration_) {
     return;
   }
 
@@ -41,9 +43,7 @@ void ShadowFrameView::SetShadowVisible(bool visible) {
     UpdateShadowColors();
   } else {
     view_decoration_.reset();
-    DestroyLayer();
     was_dark_.reset();
-    SchedulePaint();
   }
 }
 
@@ -55,21 +55,11 @@ void ShadowFrameView::SetShadowOpacity(double opacity) {
 
   if (view_decoration_) {
     view_decoration_->decoration()->layer()->SetOpacity(opacity);
-    SchedulePaint();
   }
 }
 
 void ShadowFrameView::SetShadowCornerRadius(int corner_radius) {
-  gfx::RoundedCornersF corners(corner_radius);
-  if (corners_ == corners) {
-    return;
-  }
-  corners_ = corners;
-
-  if (view_decoration_) {
-    view_decoration_->SetRoundedCornerRadius(corner_radius);
-    SchedulePaint();
-  }
+  SetShadowCornerRadii(gfx::RoundedCornersF(corner_radius));
 }
 
 void ShadowFrameView::SetShadowCornerRadii(
@@ -82,26 +72,20 @@ void ShadowFrameView::SetShadowCornerRadii(
 
   if (view_decoration_) {
     view_decoration_->SetRoundedCorners(corners);
-    SchedulePaint();
   }
 }
 
 void ShadowFrameView::OnThemeChanged() {
   View::OnThemeChanged();
-  if (view_decoration_) {
-    UpdateShadowColors();
-  }
+  UpdateShadowColors();
 }
 
 void ShadowFrameView::AddedToWidget() {
-  if (view_decoration_) {
-    UpdateShadowColors();
-  }
+  UpdateShadowColors();
 }
 
 void ShadowFrameView::UpdateShadowColors() {
-  CHECK(view_decoration_);
-  if (!view_decoration_->shadow()) {
+  if (!view_decoration_ || !view_decoration_->shadow()) {
     return;
   }
 
@@ -130,5 +114,4 @@ void ShadowFrameView::UpdateShadowColors() {
   const ui::decoration::Shadow::ElevationToColorsMap map{
       {shadow_elevation_, shadow_colors}};
   view_decoration_->shadow()->SetColorMap(map);
-  SchedulePaint();
 }
