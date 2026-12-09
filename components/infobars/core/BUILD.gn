@@ -55,7 +55,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base/mojom",
-    "//ui/gfx:test_support",
     "//ui/gfx/animation",
     "//url",
   ]

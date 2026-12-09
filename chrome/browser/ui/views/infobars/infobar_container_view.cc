@@ -185,9 +185,6 @@ void InfoBarContainerView::PlatformSpecificAddInfoBar(
     size_t position) {
   AddChildViewAt(static_cast<InfoBarView*>(infobar),
                  static_cast<int>(position));
-  // The browser's next layout corrects this, but the infobar can take focus
-  // before then, which needs the container to be drawn.
-  SetVisible(true);
   if (!defer_indicator_updates_) {
     UpdateQueuedIndicator();
   }
