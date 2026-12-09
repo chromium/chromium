@@ -610,6 +610,7 @@ if (!is_android) {
       }
 
       deps += [
+        "//chrome/browser:chained_back_navigation_tracker",
         "//chrome/browser/agents",
         "//chrome/browser/profiles:profile_util",
         "//chrome/browser/ui:toolbar_controller_util",

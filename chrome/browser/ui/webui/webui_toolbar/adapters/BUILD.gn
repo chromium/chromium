@@ -27,6 +27,7 @@ source_set("impl") {
   deps = [
     ":adapters",
     "//chrome/app:command_ids",
+    "//chrome/browser:chained_back_navigation_tracker",
     "//chrome/browser:primitives",
     "//chrome/browser/preloading",
     "//chrome/browser/ui:browser_commands",

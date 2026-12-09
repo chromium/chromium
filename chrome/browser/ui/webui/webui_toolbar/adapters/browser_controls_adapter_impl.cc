@@ -5,7 +5,10 @@
 #include "chrome/browser/ui/webui/webui_toolbar/adapters/browser_controls_adapter_impl.h"
 
 #include "base/check_deref.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/chained_back_navigation_tracker.h"
 #include "chrome/browser/command_updater.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -19,6 +22,20 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace browser_controls_api {
+
+namespace {
+
+void RecordBackButtonClickForChainedBackNavigation(
+    BrowserWindowInterface& browser) {
+  if (tabs::TabInterface* active_tab = browser.GetActiveTabInterface()) {
+    ChainedBackNavigationTracker* tracker =
+        ChainedBackNavigationTracker::From(active_tab);
+    CHECK(tracker);
+    tracker->RecordBackButtonClickForChainedBackNavigation();
+  }
+}
+
+}  // namespace
 
 BrowserControlsAdapterImpl::BrowserControlsAdapterImpl(
     BrowserWindowInterface* browser_interface,
@@ -42,11 +59,14 @@ void BrowserControlsAdapterImpl::Stop() {
 
 void BrowserControlsAdapterImpl::Back(
     ui::mojom::WindowOpenDisposition disposition) {
+  RecordBackButtonClickForChainedBackNavigation(browser_.get());
+  base::RecordAction(base::UserMetricsAction("Toolbar_BackButton_Clicked"));
   command_updater_->ExecuteCommandWithDisposition(IDC_BACK, disposition);
 }
 
 void BrowserControlsAdapterImpl::Forward(
     ui::mojom::WindowOpenDisposition disposition) {
+  RecordBackButtonClickForChainedBackNavigation(browser_.get());
   command_updater_->ExecuteCommandWithDisposition(IDC_FORWARD, disposition);
 }
 

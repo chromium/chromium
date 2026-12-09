@@ -35,6 +35,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
@@ -47,6 +48,7 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/chained_back_navigation_tracker.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -1057,6 +1059,59 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
                           ->GetLastCommittedURL());
     }
   }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    WebUIToolbarWebViewPixelBrowserTest,
+    BackForwardButtonsRecordUserActionsAndChainedNavigation) {
+  ui::TrackedElement* element = nullptr;
+  WebUIToolbarWebView* webui_toolbar_view = nullptr;
+  views::WebView* web_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpWebUI(kWebUIToolbarElementIdentifier, &element,
+                                     &webui_toolbar_view, &web_view,
+                                     browser()));
+  PinButton(browser(), web_view, prefs::kShowForwardButton);
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+
+  ChainedBackNavigationTracker* tracker =
+      ChainedBackNavigationTracker::From(browser()->GetActiveTabInterface());
+  ASSERT_TRUE(tracker);
+  base::UserActionTester user_action_tester;
+  EXPECT_FALSE(tracker->IsBackButtonChainedBackNavigationRecentlyPerformed());
+
+  auto click_and_wait = [&](const std::string& selector,
+                            const std::string& script,
+                            const GURL& expected_url) {
+    ASSERT_TRUE(WaitForButtonEnabled(web_view->GetWebContents(), selector));
+    content::TestNavigationObserver nav_observer(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    EXPECT_TRUE(content::ExecJs(web_view->GetWebContents(), script));
+    nav_observer.Wait();
+    EXPECT_EQ(expected_url, browser()
+                                ->GetTabStripModel()
+                                ->GetActiveWebContents()
+                                ->GetLastCommittedURL());
+  };
+
+  // Two Back clicks record Toolbar_BackButton_Clicked twice, but are below the
+  // chained navigation threshold (3).
+  click_and_wait(kBackSelector, DispatchPointerDownAndUp(kBackSelector), url1);
+  click_and_wait(kBackSelector, DispatchPointerDownAndUp(kBackSelector), url2);
+  EXPECT_EQ(2, user_action_tester.GetActionCount("Toolbar_BackButton_Clicked"));
+  EXPECT_FALSE(tracker->IsBackButtonChainedBackNavigationRecentlyPerformed());
+
+  // Forward does not record Toolbar_BackButton_Clicked, and completes the
+  // 3-navigation chain for ChainedBackNavigationTracker.
+  click_and_wait(kForwardSelector, DispatchPointerDownAndUp(kForwardSelector),
+                 url1);
+  EXPECT_EQ(2, user_action_tester.GetActionCount("Toolbar_BackButton_Clicked"));
+  EXPECT_TRUE(tracker->IsBackButtonChainedBackNavigationRecentlyPerformed());
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
@@ -7876,6 +7931,21 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledBrowserTest,
                    kToolbarHomeButtonElementId},
       /*hidden=*/{kToolbarSplitTabsToolbarButtonElementId,
                   kToolbarOverflowButtonElementId}));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledBrowserTest,
+                       OverflowButtonRecordsUserAction) {
+  const int spacer_width = browser()->GetWindow()->GetBounds().width();
+  ASSERT_EQ(SetSpacerWidth(spacer_width), true);
+  ASSERT_TRUE(WaitForTrackedElements({kToolbarOverflowButtonElementId}, {}));
+
+  base::UserActionTester user_action_tester;
+  ASSERT_TRUE(content::ExecJs(GetWebUIWebContents(),
+                              DispatchPointerDownAndUp("#overflow")));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return user_action_tester.GetActionCount(
+               "ResponsiveToolbar.OverflowButtonActivated") == 1;
+  }));
 }
 
 // Tests that changing pin state of buttons triggers a full priority-based
