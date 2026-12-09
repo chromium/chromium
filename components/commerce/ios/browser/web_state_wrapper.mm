@@ -9,6 +9,7 @@
 #include "base/values.h"
 #include "components/ukm/ios/ukm_url_recorder.h"
 #include "ios/web/public/browser_state.h"
+#include "ios/web/public/js_messaging/content_world.h"
 #include "ios/web/public/js_messaging/web_frame.h"
 #include "ios/web/public/js_messaging/web_frames_manager.h"
 #include "ios/web/public/web_state.h"
@@ -49,24 +50,26 @@ bool WebStateWrapper::IsOffTheRecord() {
 void WebStateWrapper::RunJavascript(
     const std::u16string& script,
     base::OnceCallback<void(const base::Value)> callback) {
-  // GetPageWorldWebFramesManager() never returns null, but the main frame mght
-  // be.
-  if (!web_state_ ||
-      !web_state_->GetPageWorldWebFramesManager()->GetMainWebFrame()) {
+  // `GetWebFramesManager()` never returns null in production, but the main
+  // frame might be.
+  web::WebFrame* main_frame =
+      web_state_
+          ? web_state_->GetWebFramesManager(web::ContentWorld::kIsolatedWorld)
+                ->GetMainWebFrame()
+          : nullptr;
+  if (!main_frame) {
     std::move(callback).Run(base::Value());
     return;
   }
 
-  web_state_->GetPageWorldWebFramesManager()
-      ->GetMainWebFrame()
-      ->ExecuteJavaScript(
-          script, base::BindOnce(
-                      [](base::OnceCallback<void(const base::Value)> callback,
-                         const base::Value* response) {
-                        std::move(callback).Run(response ? response->Clone()
-                                                         : base::Value());
-                      },
-                      std::move(callback)));
+  main_frame->ExecuteJavaScript(
+      script, base::BindOnce(
+                  [](base::OnceCallback<void(const base::Value)> callback,
+                     const base::Value* response) {
+                    std::move(callback).Run(response ? response->Clone()
+                                                     : base::Value());
+                  },
+                  std::move(callback)));
 }
 
 ukm::SourceId WebStateWrapper::GetPageUkmSourceId() {
