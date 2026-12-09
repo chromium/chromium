@@ -314,8 +314,7 @@ void IndigoPageActionController::ContinueInvoke(
     }
     // TODO(b/505743640): Show a toast for the other reasons we can't generate
     // an image.
-    LOG(WARNING)
-        << "Indigo not eligible for generation and not ready to onboard";
+    DVLOG(1) << "Indigo not eligible for generation and not ready to onboard";
     return;
   }
 
