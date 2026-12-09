@@ -2514,8 +2514,17 @@ bool WebGPUDecoderImpl::ClearSharedImageWithSkia(const Mailbox& mailbox) {
     DLOG(ERROR) << "ClearSharedImage: SharedContextState submit failed";
     return false;
   }
+  // Check both GL errors and gr_context()->abandoned(): on Ganesh-GL, Skia can
+  // drain GL_OUT_OF_MEMORY out of the GL error queue during Flush() (e.g.
+  // GL_ALLOC_CALL) or SubmitIfNecessary() (e.g. under DrDC or when signaling
+  // end semaphores, where GrGLGpu::onSubmitToGpu() calls
+  // clearErrorsAndCheckForOOM() and still returns true). Checking abandoned()
+  // rather than oomed() observes Skia's OOM flag without resetting it, and also
+  // catches non-OOM abandonments.
   if (check_gl_errors &&
-      DrainGLErrors(gl::g_current_gl_context) != GL_NO_ERROR) {
+      (DrainGLErrors(gl::g_current_gl_context) != GL_NO_ERROR ||
+       (shared_context_state_->gr_context() &&
+        shared_context_state_->gr_context()->abandoned()))) {
     return false;
   }
   representation->SetCleared();
