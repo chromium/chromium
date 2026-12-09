@@ -3681,35 +3681,22 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void onTopResumedActivityChanged_ignoredOnXiaomiDevices() {
-        ShadowBuild.setManufacturer("Xiaomi");
-        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, true);
+        verifyOnTopResumedActivityChangedIgnored("Xiaomi");
+    }
 
-        var session = createEmptySession();
-        mMediator.beginInput(session);
-        verify(mAutocompleteController).addOnSuggestionsReceivedListener(mMediator);
-
-        clearInvocations(mAutocompleteController);
-        mMediator.onTopResumedActivityChanged(/* isTopResumedActivity= */ false);
-
-        verify(mAutocompleteController, never()).stop(anyInt());
-        verify(mAutocompleteController, never()).removeOnSuggestionsReceivedListener(any());
-        assertTrue(mListModel.get(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED));
+    @Test
+    public void onTopResumedActivityChanged_ignoredOnVivoDevices() {
+        verifyOnTopResumedActivityChangedIgnored("vivo");
     }
 
     @Test
     public void installAutocompleteObservers_xiaomiDeviceInstallsWhenWindowUnfocusedAtCreation() {
-        ShadowBuild.setManufacturer("Xiaomi");
-        var controller = Robolectric.buildActivity(Activity.class).setup();
-        controller.windowFocusChanged(false);
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        doReturn(new WeakReference<>(controller.get())).when(mWindowAndroid).getActivity();
+        verifyInstallsWhenWindowUnfocusedAtCreation("Xiaomi");
+    }
 
-        AutocompleteMediator mediator = createMediator();
-        var session = createEmptySession();
-        mediator.beginInput(session);
-
-        verify(mAutocompleteController).addOnSuggestionsReceivedListener(mediator);
-        mediator.destroy();
+    @Test
+    public void installAutocompleteObservers_vivoDeviceInstallsWhenWindowUnfocusedAtCreation() {
+        verifyInstallsWhenWindowUnfocusedAtCreation("vivo");
     }
 
     @Test
@@ -4116,6 +4103,37 @@ public class AutocompleteMediatorUnitTest {
         registerDialerActivity();
         AutocompleteMediator mediator = createMediator();
         assertTrue(OmniboxActionFactory.isDialerAvailable());
+        mediator.destroy();
+    }
+
+    private void verifyOnTopResumedActivityChangedIgnored(String manufacturer) {
+        ShadowBuild.setManufacturer(manufacturer);
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, true);
+
+        var session = createEmptySession();
+        mMediator.beginInput(session);
+        verify(mAutocompleteController).addOnSuggestionsReceivedListener(mMediator);
+
+        clearInvocations(mAutocompleteController);
+        mMediator.onTopResumedActivityChanged(/* isTopResumedActivity= */ false);
+
+        verify(mAutocompleteController, never()).stop(anyInt());
+        verify(mAutocompleteController, never()).removeOnSuggestionsReceivedListener(any());
+        assertTrue(mListModel.get(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED));
+    }
+
+    private void verifyInstallsWhenWindowUnfocusedAtCreation(String manufacturer) {
+        ShadowBuild.setManufacturer(manufacturer);
+        var controller = Robolectric.buildActivity(Activity.class).setup();
+        controller.windowFocusChanged(false);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        doReturn(new WeakReference<>(controller.get())).when(mWindowAndroid).getActivity();
+
+        AutocompleteMediator mediator = createMediator();
+        var session = createEmptySession();
+        mediator.beginInput(session);
+
+        verify(mAutocompleteController).addOnSuggestionsReceivedListener(mediator);
         mediator.destroy();
     }
 

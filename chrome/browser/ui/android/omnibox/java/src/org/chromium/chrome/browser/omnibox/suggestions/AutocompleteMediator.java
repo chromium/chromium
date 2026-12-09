@@ -297,7 +297,7 @@ class AutocompleteMediator
         mLifecycleDispatcher.register(this);
         Activity activity = windowAndroid.getActivity().get();
         mActivityWindowFocused =
-                isXiaomiDevice() || (activity != null && activity.hasWindowFocus());
+                hasUnreliableTopResumedSignal() || (activity != null && activity.hasWindowFocus());
         mDeferredIMEWindowInsetApplicationCallback = deferredIMEWindowInsetApplicationCallback;
         mUiOverrides = uiOverrides;
         mUiOverrides
@@ -2460,7 +2460,7 @@ class AutocompleteMediator
 
     @Override
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
-        if (isXiaomiDevice()) return;
+        if (hasUnreliableTopResumedSignal()) return;
 
         mActivityWindowFocused = isTopResumedActivity;
         boolean showSuggestionsContainer = isTopResumedActivity;
@@ -2518,12 +2518,14 @@ class AutocompleteMediator
     }
 
     /**
-     * Returns whether the current device is manufactured by Xiaomi, where {@link
-     * Activity#onTopResumedActivityChanged(boolean)} is unreliable and can prevent the Omnibox
-     * suggestions list from showing up (https://crbug.com/553658291).
+     * Returns whether the current device is known to have unreliable {@link
+     * Activity#onTopResumedActivityChanged(boolean)} signaling (Xiaomi and vivo devices), which can
+     * prevent the Omnibox suggestions list from showing up (https://crbug.com/553658291,
+     * https://crbug.com/590200905).
      */
-    private static boolean isXiaomiDevice() {
-        return "xiaomi".equalsIgnoreCase(Build.MANUFACTURER);
+    private static boolean hasUnreliableTopResumedSignal() {
+        return "xiaomi".equalsIgnoreCase(Build.MANUFACTURER)
+                || "vivo".equalsIgnoreCase(Build.MANUFACTURER);
     }
 
     private boolean hasAttachments() {
