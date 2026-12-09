@@ -4,16 +4,13 @@
 
 #include "chrome/browser/ash/system/device_disabling_manager.h"
 
-#include <optional>
 #include <string>
 
-#include "ash/constants/ash_policy_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "base/values.h"
 #include "chrome/browser/ash/login/existing_user_controller.h"
 #include "chrome/browser/ash/policy/server_backed_state/server_backed_device_state.h"
 #include "chrome/browser/browser_process.h"
@@ -24,7 +21,6 @@
 #include "chromeos/ash/components/settings/cros_settings_provider.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
-#include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session_manager.h"
 
 namespace ash {
@@ -126,30 +122,20 @@ void DeviceDisablingManager::CheckWhetherDeviceDisabledDuringOOBE(
   // local state and consider the device disabled.
 
   // Update the enrollment domain.
-  enrollment_domain_.clear();
   enrollment_domain_ =
-      local_state_->GetDict(ash::prefs::kServerBackedDeviceState)
-          .FindStr(policy::kDeviceStateManagementDomain)
-          .value_or("");
+      policy::GetDeviceStateManagementDomain(local_state_.get());
 
   // Update the serial number.
   serial_number_ = std::string(
       StatisticsProvider::GetInstance()->GetMachineID().value_or(""));
 
   // Update the disabled message.
-  std::string disabled_message(
-      local_state_->GetDict(ash::prefs::kServerBackedDeviceState)
-          .FindStr(policy::kDeviceStateDisabledMessage)
-          .value_or(""));
-  CacheDisabledMessageAndNotify(disabled_message);
+  CacheDisabledMessageAndNotify(
+      policy::GetDeviceStateDisabledMessage(local_state_.get()));
 
   // Update the location tracking enabled state.
-  std::optional<bool> maybe_location_tracking_enabled =
-      local_state_->GetDict(ash::prefs::kServerBackedDeviceState)
-          .FindBool(policy::kDeviceStateLocationTrackingEnabled);
-  bool location_tracking_enabled =
-      maybe_location_tracking_enabled.value_or(false);
-  CacheLocationTrackingEnabledAndNotify(location_tracking_enabled);
+  CacheLocationTrackingEnabledAndNotify(
+      policy::GetDeviceStateLocationTrackingEnabled(local_state_.get()));
 
   // Indicate that the device is disabled.
   std::move(callback).Run(true);

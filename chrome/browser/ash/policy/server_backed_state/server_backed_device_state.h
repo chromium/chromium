@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_ASH_POLICY_SERVER_BACKED_STATE_SERVER_BACKED_DEVICE_STATE_H_
 #define CHROME_BROWSER_ASH_POLICY_SERVER_BACKED_STATE_SERVER_BACKED_DEVICE_STATE_H_
 
+#include <string>
+
 class PrefService;
 
 namespace policy {
@@ -68,6 +70,18 @@ enum DeviceStateMode {
 // Parses the contents of the kDeviceStateMode dictionary entry and
 // returns it as a DeviceStateMode.
 DeviceStateMode GetDeviceStateMode(const PrefService& local_state);
+
+// Returns the management domain stored in kServerBackedDeviceState, or an empty
+// string if absent.
+std::string GetDeviceStateManagementDomain(const PrefService& local_state);
+
+// Returns the disabled message stored in kServerBackedDeviceState, or an empty
+// string if absent.
+std::string GetDeviceStateDisabledMessage(const PrefService& local_state);
+
+// Returns whether location tracking is enabled in kServerBackedDeviceState
+// (defaults to false if absent).
+bool GetDeviceStateLocationTrackingEnabled(const PrefService& local_state);
 
 }  // namespace policy
 
