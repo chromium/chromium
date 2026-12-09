@@ -2661,4 +2661,204 @@ TEST_P(PaintPropertyTreeUpdateTest, SVGTransformAnimationVectorEffectChange) {
   EXPECT_EQ(gfx::Point3F(50, 50, 0), rect_transform->Origin());
 }
 
+namespace {
+
+bool HasReferenceFilterAncestor(const EffectPaintPropertyNodeOrAlias& node) {
+  for (const auto* effect = &node.Unalias(); effect;
+       effect = effect->UnaliasedParent()) {
+    if (effect->HasReferenceFilter()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_P(PaintPropertyTreeUpdateTest,
+       MulticolSpannerDespanReparentsEffectIsolationUnderReferenceFilter) {
+  SetBodyInnerHTML(R"HTML(
+    <svg width="0" height="0">
+      <filter id="f">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </svg>
+    <div id="multicol" style="columns: 2; width: 400px;">
+      <span id="filter_inline" style="position: relative; filter: url(#f);">x
+        <div id="spanner"
+             style="column-span: all; contain: layout paint; width: 200px; height: 200px;">
+          <div id="stacked" style="position: relative; z-index: 0;">
+            <iframe id="child_frame" sandbox width="100" height="100"></iframe>
+          </div>
+        </div>
+      </span>
+    </div>
+  )HTML");
+  SetChildFrameHTML(
+      "<div style='width:50px;height:50px;background:red'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* filter_inline_props = PaintPropertiesForElement("filter_inline");
+  ASSERT_TRUE(filter_inline_props);
+  ASSERT_TRUE(filter_inline_props->Filter());
+  ASSERT_TRUE(filter_inline_props->Filter()->HasReferenceFilter());
+
+  const auto* spanner_props = PaintPropertiesForElement("spanner");
+  ASSERT_TRUE(spanner_props);
+  ASSERT_TRUE(spanner_props->EffectIsolationNode());
+  EXPECT_FALSE(
+      HasReferenceFilterAncestor(*spanner_props->EffectIsolationNode()));
+
+  GetElementById("multicol")
+      ->setAttribute(html_names::kStyleAttr,
+                     AtomicString("columns: auto; width: 400px;"));
+  UpdateAllLifecyclePhasesForTest();
+
+  spanner_props = PaintPropertiesForElement("spanner");
+  ASSERT_TRUE(spanner_props);
+  ASSERT_TRUE(spanner_props->EffectIsolationNode());
+  EXPECT_TRUE(
+      HasReferenceFilterAncestor(*spanner_props->EffectIsolationNode()));
+
+  const auto* child_layout_view = ChildDocument().GetLayoutView();
+  ASSERT_TRUE(child_layout_view);
+  const auto& child_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FALSE(HasReferenceFilterAncestor(child_effect));
+}
+
+TEST_P(PaintPropertyTreeUpdateTest,
+       MulticolSpannerDespanReparentsOpacityEffectUnderReferenceFilter) {
+  SetBodyInnerHTML(R"HTML(
+    <svg width="0" height="0">
+      <filter id="f">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </svg>
+    <div id="multicol" style="columns: 2; width: 400px;">
+      <span id="filter_inline" style="position: relative; filter: url(#f);">x
+        <div id="spanner"
+             style="column-span: all; opacity: 0.99; width: 200px; height: 200px;">
+          <div id="isolated" style="contain: layout paint; width: 200px; height: 200px;">
+            <iframe id="child_frame" sandbox width="100" height="100"></iframe>
+          </div>
+        </div>
+      </span>
+    </div>
+  )HTML");
+  SetChildFrameHTML(
+      "<div style='width:50px;height:50px;background:red'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* isolated_props = PaintPropertiesForElement("isolated");
+  ASSERT_TRUE(isolated_props);
+  ASSERT_TRUE(isolated_props->EffectIsolationNode());
+  EXPECT_FALSE(
+      HasReferenceFilterAncestor(*isolated_props->EffectIsolationNode()));
+
+  GetElementById("multicol")
+      ->setAttribute(html_names::kStyleAttr,
+                     AtomicString("columns: auto; width: 400px;"));
+  UpdateAllLifecyclePhasesForTest();
+
+  isolated_props = PaintPropertiesForElement("isolated");
+  ASSERT_TRUE(isolated_props);
+  ASSERT_TRUE(isolated_props->EffectIsolationNode());
+  EXPECT_TRUE(
+      HasReferenceFilterAncestor(*isolated_props->EffectIsolationNode()));
+
+  const auto* child_layout_view = ChildDocument().GetLayoutView();
+  ASSERT_TRUE(child_layout_view);
+  const auto& child_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FALSE(HasReferenceFilterAncestor(child_effect));
+}
+
+TEST_P(PaintPropertyTreeUpdateTest,
+       EffectAddedAboveReferenceFilterUpdatesIsolatedChildFrame) {
+  SetBodyInnerHTML(R"HTML(
+    <svg width="0" height="0">
+      <filter id="f">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </svg>
+    <div id="outer">
+      <div id="filtered" style="filter: url(#f);">
+        <div id="isolated" style="contain: layout paint; width: 200px; height: 200px;">
+          <iframe id="child_frame" sandbox width="100" height="100"></iframe>
+        </div>
+      </div>
+    </div>
+  )HTML");
+  SetChildFrameHTML(
+      "<div style='width:50px;height:50px;background:red'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* child_layout_view = ChildDocument().GetLayoutView();
+  ASSERT_TRUE(child_layout_view);
+  const auto& initial_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FLOAT_EQ(initial_effect.Unalias().Opacity(), 1.0f);
+
+  GetElementById("outer")->setAttribute(html_names::kStyleAttr,
+                                        AtomicString("opacity: 0.5;"));
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* outer_props = PaintPropertiesForElement("outer");
+  ASSERT_TRUE(outer_props);
+  const auto* outer_effect = outer_props->Effect();
+  ASSERT_TRUE(outer_effect);
+  const auto& updated_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_EQ(&updated_effect.Unalias(), outer_effect);
+  EXPECT_FLOAT_EQ(updated_effect.Unalias().Opacity(), 0.5f);
+
+  GetElementById("outer")->removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(PaintPropertiesForElement("outer"));
+  const auto& restored_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FLOAT_EQ(restored_effect.Unalias().Opacity(), 1.0f);
+}
+
+TEST_P(PaintPropertyTreeUpdateTest,
+       ReferenceFilterRemovalClearingPaintPropertiesUpdatesIsolatedChildFrame) {
+  SetBodyInnerHTML(R"HTML(
+    <svg width="0" height="0">
+      <filter id="f">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </svg>
+    <div id="filtered" style="filter: url(#f);">
+      <div id="mid" style="opacity: 0.5;">
+        <div id="isolated" style="contain: layout paint; width: 200px; height: 200px;">
+          <iframe id="child_frame" sandbox width="100" height="100"></iframe>
+        </div>
+      </div>
+    </div>
+  )HTML");
+  SetChildFrameHTML(
+      "<div style='width:50px;height:50px;background:red'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  const auto* child_layout_view = ChildDocument().GetLayoutView();
+  ASSERT_TRUE(child_layout_view);
+  const auto& initial_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_FLOAT_EQ(initial_effect.Unalias().Opacity(), 1.0f);
+
+  GetElementById("filtered")->removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(PaintPropertiesForElement("filtered"));
+  const auto* mid_props = PaintPropertiesForElement("mid");
+  ASSERT_TRUE(mid_props);
+  ASSERT_TRUE(mid_props->Effect());
+  const auto& updated_effect =
+      child_layout_view->FirstFragment().LocalBorderBoxProperties().Effect();
+  EXPECT_EQ(&updated_effect.Unalias(), mid_props->Effect());
+  EXPECT_FLOAT_EQ(updated_effect.Unalias().Opacity(), 0.5f);
+}
+
 }  // namespace blink

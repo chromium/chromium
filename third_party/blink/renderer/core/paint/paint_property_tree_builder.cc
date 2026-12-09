@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/paint/paint_property_tree_builder.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -4397,44 +4398,6 @@ static bool IsLayoutShiftRoot(const LayoutObject& object,
   return false;
 }
 
-namespace {
-
-// Bits identifying which effect nodes in ObjectPaintProperties have a
-// reference filter.
-enum ReferenceFilterNode : unsigned {
-  kReferenceFilterNone = 0,
-  kReferenceFilterOnFilter = 1 << 0,
-  kReferenceFilterOnEffect = 1 << 1,
-  kReferenceFilterOnViewTransitionEffect = 1 << 2,
-  kReferenceFilterOnViewTransitionScopeRootEffect = 1 << 3,
-};
-using ReferenceFilterNodes = unsigned;
-
-}  // namespace
-
-static ReferenceFilterNodes GetReferenceFilterNodes(
-    const ObjectPaintProperties* properties) {
-  if (!properties) {
-    return kReferenceFilterNone;
-  }
-  ReferenceFilterNodes nodes = kReferenceFilterNone;
-  if (properties->Filter() && properties->Filter()->HasReferenceFilter()) {
-    nodes |= kReferenceFilterOnFilter;
-  }
-  if (properties->Effect() && properties->Effect()->HasReferenceFilter()) {
-    nodes |= kReferenceFilterOnEffect;
-  }
-  if (properties->ViewTransitionEffect() &&
-      properties->ViewTransitionEffect()->HasReferenceFilter()) {
-    nodes |= kReferenceFilterOnViewTransitionEffect;
-  }
-  if (properties->ViewTransitionScopeRootEffect() &&
-      properties->ViewTransitionScopeRootEffect()->HasReferenceFilter()) {
-    nodes |= kReferenceFilterOnViewTransitionScopeRootEffect;
-  }
-  return nodes;
-}
-
 void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
 #if DCHECK_IS_ON()
   bool should_check_paint_under_invalidation =
@@ -4477,6 +4440,24 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
   if (&fragment_data_ == &object_.FirstFragment())
     SetNeedsPaintPropertyUpdateIfNeeded();
 
+  const bool check_reference_filter_change =
+      NeedsPaintPropertyUpdate() &&
+      (properties_ || fragment_data_.HasLocalBorderBoxProperties());
+  const EffectPaintPropertyNodeOrAlias* old_effect = nullptr;
+  std::optional<const EffectPaintPropertyNode*> old_unfiltered_ancestor;
+  if (check_reference_filter_change) {
+    old_effect = fragment_data_.HasLocalBorderBoxProperties()
+                     ? &fragment_data_.LocalBorderBoxProperties().Effect()
+                     : context_.current_effect;
+    // Snapshot before UpdateForSelf() can mutate this object's effect nodes in
+    // place; otherwise defer until we see whether the effect pointer changed.
+    if (properties_ && properties_->HasNode<EffectPaintPropertyNode>()) {
+      old_unfiltered_ancestor =
+          PaintPropertyTreeBuilder::GetFirstParentEffectWithoutReferenceFilter(
+              old_effect);
+    }
+  }
+
   if (properties_) {
     // Update of PaintOffsetTranslation is checked by
     // FindPaintOffsetNeedingUpdateScope.
@@ -4494,8 +4475,6 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
 #endif
 
   if (properties_) {
-    const ReferenceFilterNodes old_reference_filter_nodes =
-        GetReferenceFilterNodes(properties_);
     if (full_context_.direct_compositing_reasons.Has(
             CompositingReason::kCanvasDrawableElement)) {
       context_.is_in_drawable_canvas_subtree = true;
@@ -4527,8 +4506,24 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
     UpdateLineClampFloatClip();
     UpdateOverflowControlEffects();
     UpdateBackgroundClip();
+  } else if (!object_.IsAnonymous()) {
+    // 3D rendering contexts follow the DOM ancestor chain, so
+    // flattening should apply regardless of presence of transform.
+    context_.rendering_context_id = 0;
+    context_.should_flatten_inherited_transform = true;
+  }
 
-    if (old_reference_filter_nodes != GetReferenceFilterNodes(properties_)) {
+  if (check_reference_filter_change &&
+      (old_unfiltered_ancestor.has_value() ||
+       old_effect != context_.current_effect)) {
+    const EffectPaintPropertyNode* old_unfiltered =
+        old_unfiltered_ancestor.has_value()
+            ? *old_unfiltered_ancestor
+            : PaintPropertyTreeBuilder::
+                  GetFirstParentEffectWithoutReferenceFilter(old_effect);
+    if (old_unfiltered !=
+        PaintPropertyTreeBuilder::GetFirstParentEffectWithoutReferenceFilter(
+            context_.current_effect)) {
       // Cross-origin frames, plugins, and view-transition content layers strip
       // ancestor SVG reference filters in PrePaint (`SetupContextForFrame`) or
       // when recording foreign layers in Paint (`EmbeddedContentPainter`).
@@ -4541,11 +4536,6 @@ void FragmentPaintPropertyTreeBuilder::UpdateForSelf() {
             .SetSubtreeShouldDoFullPaintInvalidation();
       }
     }
-  } else if (!object_.IsAnonymous()) {
-    // 3D rendering contexts follow the DOM ancestor chain, so
-    // flattening should apply regardless of presence of transform.
-    context_.rendering_context_id = 0;
-    context_.should_flatten_inherited_transform = true;
   }
   UpdateLocalBorderBoxContext();
   UpdateLayoutShiftRootChanged(IsLayoutShiftRoot(object_, fragment_data_));
@@ -4778,8 +4768,6 @@ void PaintPropertyTreeBuilder::InitPaintProperties() {
                            PaintPropertyChangeType::kNodeAddedOrRemoved);
     }
     if (properties->HasNode<EffectPaintPropertyNodeOrAlias>()) {
-      const ReferenceFilterNodes reference_filter_nodes =
-          GetReferenceFilterNodes(properties);
       if ((properties->Effect() &&
            properties->Effect()->HasCanvasDrawableState()) ||
           (properties->Filter() && properties->Filter()->Filter() &&
@@ -4787,15 +4775,9 @@ void PaintPropertyTreeBuilder::InitPaintProperties() {
           (properties->ViewTransitionEffect() &&
            properties->ViewTransitionEffect()
                ->SelfOrAncestorParticipatesInViewTransition()) ||
-          properties->ViewTransitionScopeRootEffect() ||
-          reference_filter_nodes != kReferenceFilterNone) {
+          properties->ViewTransitionScopeRootEffect()) {
         context_.force_subtree_update_reasons |=
             PaintPropertyTreeBuilderContext::kSubtreeUpdateIsolationPiercing;
-      }
-      if (reference_filter_nodes != kReferenceFilterNone &&
-          !PrePaintDisableSideEffectsScope::IsDisabled()) {
-        object_.GetMutableForPainting()
-            .SetSubtreeShouldDoFullPaintInvalidation();
       }
       UpdatePropertyChange(properties_changed_.effect_changed,
                            PaintPropertyChangeType::kNodeAddedOrRemoved);
