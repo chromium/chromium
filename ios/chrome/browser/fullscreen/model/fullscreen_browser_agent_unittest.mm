@@ -886,6 +886,106 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenMultipleFeatures) {
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
 }
 
+// Tests that releasing forced fullscreen keeps toolbars collapsed if they were
+// already collapsed before forced fullscreen began, including across
+// overlapping forced features, without recording spurious transition triggers.
+TEST_F(FullscreenBrowserAgentTest, ForceFullscreenRestoresCollapsedState) {
+  base::test::ScopedFeatureList feature_list(kChromeNextIa);
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  base::HistogramTester histogram_tester;
+
+  // Single forcing feature.
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  // Overlapping forcing features stay collapsed until all are released.
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kFindInPage);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_TRUE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kFindInPage);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  histogram_tester.ExpectTotalCount(
+      kEnterFullscreenModeTransitionTriggerHistogram, 0);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 0);
+}
+
+// Tests that explicit exits (`ExitFullscreen()` while forced,
+// `ExitForceFullscreen()`) and entering forced fullscreen from partial scroll
+// (`kInProgress`) expand toolbars instead of staying collapsed.
+TEST_F(FullscreenBrowserAgentTest,
+       ExitFullscreenWhileForcedClearsSavedCollapsedState) {
+  base::test::ScopedFeatureList feature_list(kChromeNextIa);
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+
+  // Partial scroll (`kInProgress`) expands on release.
+  RangeTestFullscreenBrowserAgentObserver observer(UIRectEdgeTop, 0.0, 100.0);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      observation(&observer);
+  observation.Observe(agent);
+  agent->InvalidateInsetRange();
+  agent->IncrementalScroll(50.0, 0.0, PassKey());
+  ASSERT_EQ(FullscreenState::kInProgress, agent->State());
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  observation.Reset();
+
+  // `ExitFullscreen()` while forced clears saved state so release expands.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/false);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+
+  // `ExitForceFullscreen()` always expands immediately.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->ExitForceFullscreen(PassKey(),
+                             FullscreenModeTransitionTrigger::kForcedByUser);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+}
+
 // Tests exiting forced fullscreen mode for all features as well as exiting
 // non-forced fullscreen, verifying that the passed transition trigger is
 // recorded.

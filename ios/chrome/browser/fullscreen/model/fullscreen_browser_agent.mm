@@ -221,6 +221,10 @@ void FullscreenBrowserAgent::ExitFullscreen(
     FullscreenModeTransitionTrigger trigger,
     bool animated,
     ProceduralBlock animate_alongside) {
+  // An explicit exit request (e.g. cross-document navigation, tab switch, or
+  // app backgrounding) invalidates any saved collapsed state so toolbars expand
+  // once forced fullscreen ends.
+  was_collapsed_before_force_ = false;
   // While forced fullscreen is active, non-disabler callers cannot exit
   // fullscreen; callers must clear forcing features (`ExitForceFullscreen()`,
   // `ForceFullscreen()`, or `ClearForceFullscreen()`).
@@ -573,16 +577,26 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
   } else {
     forced_features_.Remove(feature);
   }
-  if (was_forced == IsForceFullscreen() || !IsEnabled()) {
+  if (was_forced == IsForceFullscreen()) {
     return;
   }
   if (IsForceFullscreen()) {
+    was_collapsed_before_force_ =
+        IsChromeNextIaEnabled() && State() == FullscreenState::kUICollapsed;
+    if (!IsEnabled()) {
+      return;
+    }
     FullscreenModeTransitionTrigger trigger =
         feature == ForceFullscreenFeature::kHideToolbars
             ? FullscreenModeTransitionTrigger::kForcedByUser
             : FullscreenModeTransitionTrigger::kForcedByCode;
     EnterFullscreen(pass_key, trigger, /*animated=*/true);
   } else {
+    const bool was_collapsed =
+        std::exchange(was_collapsed_before_force_, false);
+    if (!IsEnabled() || was_collapsed) {
+      return;
+    }
     ExitFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
                    /*animated=*/true);
   }
@@ -592,6 +606,7 @@ void FullscreenBrowserAgent::ExitForceFullscreen(
     PassKey pass_key,
     FullscreenModeTransitionTrigger trigger) {
   forced_features_.Clear();
+  was_collapsed_before_force_ = false;
   if (IsEnabled()) {
     ExitFullscreen(pass_key, trigger, /*animated=*/true);
   }
@@ -601,6 +616,9 @@ void FullscreenBrowserAgent::ClearForceFullscreen(
     PassKey pass_key,
     ForceFullscreenFeature feature) {
   forced_features_.Remove(feature);
+  if (!IsForceFullscreen()) {
+    was_collapsed_before_force_ = false;
+  }
 }
 
 void FullscreenBrowserAgent::InvalidateInsetRange() {

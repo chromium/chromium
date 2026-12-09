@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_view_controller.h"
 
+#import <optional>
+
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
 #import "base/ios/ios_util.h"
@@ -2480,7 +2482,7 @@ bool IsFullscreenNextIAEnabled() {
   // `collapsedSecondaryToolbarHeight` returns only the toolbar height above
   // the safe area. Include the bottom safe area inset for legacy fullscreen
   // (`!IsChromeNextIaEnabled()`) and for the view-height constraint
-  // calculation in `updateNextIASecondaryToolbarForFullscreenProgress:` when
+  // calculation in `nextIASecondaryToolbarHeightForFullscreenProgress:` when
   // `AppBarPosition::kBottom`, or when the bottom toolbar is at the bottom of
   // the screen, with no App Bar below it.
   if (!IsChromeNextIaEnabled() ||
@@ -2599,6 +2601,29 @@ bool IsFullscreenNextIAEnabled() {
   [self setFramesForHeaders:[self headerViews] atOffset:offset];
 }
 
+// Returns the Next IA secondary toolbar height for fullscreen `progress`, where
+// 1.0 is fully expanded and 0.0 is fully collapsed, or `std::nullopt` if the
+// secondary toolbar is hidden.
+- (std::optional<CGFloat>)nextIASecondaryToolbarHeightForFullscreenProgress:
+    (CGFloat)progress {
+  const CGFloat expandedHeight = [self secondaryToolbarHeightWithInset];
+  if (expandedHeight <= 0.0) {
+    return std::nullopt;
+  }
+
+  if (self.layoutState.appBarPosition == AppBarPosition::kBottom) {
+    const CGFloat collapsedHeight = [self collapsedBottomToolbarHeight];
+    return AlignValueToLowerPixel(
+        collapsedHeight + progress * (expandedHeight - collapsedHeight));
+  }
+
+  const CGFloat isolatedDelta =
+      std::max(0.0, expandedHeight - [self collapsedBottomToolbarHeight]);
+  const CGFloat offset =
+      AlignValueToLowerPixel((1.0 - progress) * isolatedDelta);
+  return expandedHeight - offset;
+}
+
 // Resizes the secondary toolbar according to `progress`, where a progress of
 // 1.0 fully expands the toolbar and a progress of 0.0 collapses it.
 - (void)updateNextIASecondaryToolbarForFullscreenProgress:(CGFloat)progress {
@@ -2607,27 +2632,11 @@ bool IsFullscreenNextIAEnabled() {
     return;
   }
 
-  const CGFloat expandedHeight = [self secondaryToolbarHeightWithInset];
-  if (expandedHeight <= 0.0) {
-    return;
+  std::optional<CGFloat> height =
+      [self nextIASecondaryToolbarHeightForFullscreenProgress:progress];
+  if (height && self.secondaryToolbarHeightConstraint.constant != *height) {
+    self.secondaryToolbarHeightConstraint.constant = *height;
   }
-
-  CGFloat height = expandedHeight;
-  if (self.layoutState.appBarPosition == AppBarPosition::kBottom) {
-    CGFloat collapsedHeightWithSafeArea = [self collapsedBottomToolbarHeight];
-    CGFloat targetHeight =
-        collapsedHeightWithSafeArea +
-        progress * (expandedHeight - collapsedHeightWithSafeArea);
-    height = AlignValueToLowerPixel(targetHeight);
-  } else {
-    const CGFloat isolatedDelta =
-        std::max(0.0, expandedHeight - [self collapsedBottomToolbarHeight]);
-    const CGFloat offset =
-        AlignValueToLowerPixel((1.0 - progress) * isolatedDelta);
-    height = expandedHeight - offset;
-  }
-
-  self.secondaryToolbarHeightConstraint.constant = height;
 }
 
 // Translates the footer view up and down according to `progress`, where a
@@ -3430,7 +3439,12 @@ bool IsFullscreenNextIAEnabled() {
                                           curve:(UIViewAnimationCurve)curve {
   CHECK(ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET);
   _isSecondaryToolbarAboveKeyboard = (keyboardHeight > 0);
-  CGFloat baseHeight = [self secondaryToolbarHeightWithInset];
+  CGFloat baseHeight =
+      IsChromeNextIaEnabled()
+          ? [self nextIASecondaryToolbarHeightForFullscreenProgress:
+                      self.footerFullscreenProgress]
+                .value_or(0.0)
+          : [self secondaryToolbarHeightWithInset];
   CGFloat offsetRequired =
       isCollapsed ? keyboardHeight : MAX(keyboardHeight, baseHeight);
 

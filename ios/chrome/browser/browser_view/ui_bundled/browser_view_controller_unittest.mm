@@ -1288,6 +1288,22 @@ class BrowserViewControllerChromeNextIaTest : public BrowserViewControllerTest {
     scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
   }
 
+  // Returns the height constraint managed by `BrowserViewController` on the
+  // secondary toolbar view.
+  NSLayoutConstraint* SecondaryToolbarHeightConstraint() {
+    UIView* secondary_toolbar_view =
+        toolbar_coordinator_.secondaryToolbarViewController.view;
+    for (NSLayoutConstraint* constraint in secondary_toolbar_view.constraints) {
+      if (constraint.firstItem == secondary_toolbar_view &&
+          constraint.firstAttribute == NSLayoutAttributeHeight &&
+          constraint.secondItem == nil &&
+          constraint.priority == UILayoutPriorityRequired - 1) {
+        return constraint;
+      }
+    }
+    return nil;
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -1344,19 +1360,7 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
         [invocation setReturnValue:&stubbed_collapsed_height];
       });
 
-  UIView* secondary_toolbar_view =
-      toolbar_coordinator_.secondaryToolbarViewController.view;
-  ASSERT_TRUE(secondary_toolbar_view);
-  NSLayoutConstraint* height_constraint = nil;
-  for (NSLayoutConstraint* constraint in secondary_toolbar_view.constraints) {
-    if (constraint.firstItem == secondary_toolbar_view &&
-        constraint.firstAttribute == NSLayoutAttributeHeight &&
-        constraint.secondItem == nil &&
-        constraint.priority == UILayoutPriorityRequired - 1) {
-      height_constraint = constraint;
-      break;
-    }
-  }
+  NSLayoutConstraint* height_constraint = SecondaryToolbarHeightConstraint();
   ASSERT_TRUE(height_constraint);
 
   id<FullscreenUIElement> fullscreen_element =
@@ -1407,6 +1411,71 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
   EXPECT_EQ(fullscreen_agent->max_insets().bottom, kExpandedToolbarHeight);
   [fullscreen_element updateForFullscreenProgress:0.0];
   EXPECT_EQ(height_constraint.constant, kCollapsedToolbarHeight);
+
+  [toolbar_coordinator_mock stopMocking];
+}
+
+// Tests that detaching the Next IA secondary toolbar from the keyboard restores
+// the collapsed or expanded height for the current fullscreen progress.
+TEST_F(BrowserViewControllerChromeNextIaTest,
+       KeyboardDetachRestoresHeightForFullscreenProgress) {
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
+    GTEST_SKIP() << "Keyboard toolbar avoidance is not supported on iPad.";
+  }
+
+  static constexpr CGFloat kCollapsedToolbarHeight = 25.0;
+  static constexpr CGFloat kKeyboardHeight = 300.0;
+
+  safe_area_provider_.fakeSafeArea =
+      UIEdgeInsetsMake(0.0, 0.0, kSafeAreaBottom, 0.0);
+
+  // The Next IA BVC lays out the bottom toolbar against the App Bar, which the
+  // scene owns, so a stand-in view takes its guide.
+  UIView* app_bar = [[UIView alloc] init];
+  [bvc_.view addSubview:app_bar];
+  [LayoutGuideCenterForBrowser(browser_.get()) referenceView:app_bar
+                                                   underName:kAppBarGuide];
+
+  id toolbar_coordinator_mock = OCMPartialMock(toolbar_coordinator_);
+  OCMStub([toolbar_coordinator_mock expandedSecondaryToolbarHeight])
+      .andReturn(kExpandedToolbarHeight);
+  OCMStub([toolbar_coordinator_mock collapsedSecondaryToolbarHeight])
+      .andReturn(kCollapsedToolbarHeight);
+
+  [scene_state_.layoutState
+      setAppBarPosition:AppBarPosition::kBottom
+                passKey:layout_state::LayoutStateTestPassKeyFactory::
+                            CreateSceneKey()];
+  NSLayoutConstraint* height_constraint = SecondaryToolbarHeightConstraint();
+  ASSERT_TRUE(height_constraint);
+
+  id<FullscreenUIElement> fullscreen_element =
+      static_cast<id<FullscreenUIElement>>(bvc_);
+  const struct {
+    CGFloat progress;
+    CGFloat expected_height;
+  } kCases[] = {
+      {0.0, kSafeAreaBottom + kCollapsedToolbarHeight},
+      // Expanded above the bottom App Bar, the App Bar owns `kSafeAreaBottom`.
+      {1.0, kExpandedToolbarHeight},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(testing::Message() << "progress=" << test_case.progress);
+    [fullscreen_element updateForFullscreenProgress:test_case.progress];
+
+    [bvc_ adjustSecondaryToolbarForKeyboardHeight:kKeyboardHeight
+                                      isCollapsed:YES
+                                         duration:0.0
+                                            curve:UIViewAnimationCurveLinear];
+    EXPECT_EQ(height_constraint.constant, kKeyboardHeight);
+
+    [bvc_ adjustSecondaryToolbarForKeyboardHeight:0.0
+                                      isCollapsed:NO
+                                         duration:0.0
+                                            curve:UIViewAnimationCurveLinear];
+    EXPECT_EQ(height_constraint.constant, test_case.expected_height);
+  }
 
   [toolbar_coordinator_mock stopMocking];
 }

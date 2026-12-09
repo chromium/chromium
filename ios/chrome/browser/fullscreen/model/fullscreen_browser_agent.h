@@ -142,7 +142,9 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // Returns whether fullscreen is enabled.
   bool IsEnabled() const;
 
-  // Enables or disables forced fullscreen mode for `feature`.
+  // Enables or disables forced fullscreen mode for `feature`. Releasing the
+  // last forcing feature expands toolbars unless they were already collapsed
+  // before forcing began (and no explicit exit occurred in the meantime).
   void ForceFullscreen(PassKey, bool enable, ForceFullscreenFeature feature);
 
   // Clears all forced fullscreen features and exits fullscreen mode immediately
@@ -246,6 +248,11 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
                     ForceFullscreenFeature::kMaxValue>;
   // The set of features currently forcing fullscreen mode.
   ForceFullscreenFeatureSet forced_features_;
+
+  // True if toolbars were already collapsed when forced fullscreen started, so
+  // releasing the last forcing feature keeps them collapsed unless an explicit
+  // exit occurred in the meantime.
+  bool was_collapsed_before_force_ = false;
 
   // The insets.
   UIEdgeInsets insets_ = UIEdgeInsetsZero;
