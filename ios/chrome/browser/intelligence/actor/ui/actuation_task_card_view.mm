@@ -38,6 +38,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   UIView* _titleContainerView;
   UIButton* _chevronButton;
   UILabel* _subtitleLabel;
+  UILabel* _footnoteLabel;
   ChromeButton* _actionButton;
   UIStackView* _mainStack;
 
@@ -133,6 +134,15 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
 
 - (NSAttributedString*)attributedSubtitle {
   return _subtitleLabel.attributedText;
+}
+
+- (void)setAttributedFootnote:(NSAttributedString*)attributedFootnote {
+  _footnoteLabel.attributedText = attributedFootnote;
+  _footnoteLabel.hidden = (attributedFootnote.length == 0);
+}
+
+- (NSAttributedString*)attributedFootnote {
+  return _footnoteLabel.attributedText;
 }
 
 - (void)setCollapsed:(BOOL)collapsed {
@@ -299,6 +309,15 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   _subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
   _subtitleLabel.hidden = YES;
 
+  _footnoteLabel = [[UILabel alloc] init];
+  _footnoteLabel.numberOfLines = 0;
+  _footnoteLabel.font =
+      [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+  _footnoteLabel.adjustsFontForContentSizeCategory = YES;
+  _footnoteLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
+  _footnoteLabel.translatesAutoresizingMaskIntoConstraints = NO;
+  _footnoteLabel.hidden = YES;
+
   _actionButton = [[ChromeButton alloc] initWithStyle:ChromeButtonStylePrimary];
   _actionButton.accessibilityIdentifier =
       kActuationTaskCardActionButtonAccessibilityIdentifier;
@@ -307,10 +326,16 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
                     action:@selector(didTapActionButton)
           forControlEvents:UIControlEventTouchUpInside];
 
+  UIStackView* contentStack = [[UIStackView alloc] initWithArrangedSubviews:@[
+    headerStack, _subtitleLabel, _footnoteLabel
+  ]];
+  contentStack.axis = UILayoutConstraintAxisVertical;
+  contentStack.spacing = kSpacingMedium;
+
   _mainStack = [[UIStackView alloc]
-      initWithArrangedSubviews:@[ headerStack, _subtitleLabel, _actionButton ]];
+      initWithArrangedSubviews:@[ contentStack, _actionButton ]];
   _mainStack.axis = UILayoutConstraintAxisVertical;
-  _mainStack.spacing = kSpacingMedium;
+  _mainStack.spacing = kSpacingLarge;
   _mainStack.translatesAutoresizingMaskIntoConstraints = NO;
   [self addSubview:_mainStack];
 }

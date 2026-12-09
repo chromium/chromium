@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -132,6 +133,35 @@ TEST_F(GeminiConfirmationCardViewProviderTest, ShowsMarkdownTaskAsText) {
               [subtitle attribute:NSForegroundColorAttributeName
                           atIndex:0
                    effectiveRange:nullptr]);
+}
+
+// Tests that the warning appears on the reused view when the sites arrive after
+// the task, and is removed with them.
+TEST_F(GeminiConfirmationCardViewProviderTest, UpdatesWarningInPlace) {
+  context_.responseState = GeminiResponseState::kStreaming;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  EXPECT_EQ(nil, card_view.attributedFootnote);
+
+  block_.browserActuationConfirmationCard.sensitiveSites = @[ @"chase.com" ];
+  EXPECT_EQ(card_view, RequestCardView(card_view));
+  UILabel* warning_label = chrome_test_util::FindLabelWithText(
+      card_view, l10n_util::GetNSString(
+                     IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING));
+  ASSERT_NE(nil, warning_label);
+  EXPECT_FALSE(warning_label.hidden);
+  EXPECT_NSEQ(l10n_util::GetNSString(
+                  IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING),
+              card_view.attributedFootnote.string);
+  EXPECT_NSEQ(
+      PreferredFontForTextStyle(UIFontTextStyleFootnote, UIFontWeightSemibold),
+      [card_view.attributedFootnote attribute:NSFontAttributeName
+                                      atIndex:0
+                               effectiveRange:nullptr]);
+
+  block_.browserActuationConfirmationCard.sensitiveSites = @[];
+  EXPECT_EQ(card_view, RequestCardView(card_view));
+  EXPECT_EQ(nil, card_view.attributedFootnote);
+  EXPECT_TRUE(warning_label.hidden);
 }
 
 // Tests that the reusable view is updated in place across streaming,

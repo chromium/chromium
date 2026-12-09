@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -60,11 +61,23 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
     cardView.accessibilityIdentifier =
         kGeminiConfirmationCardAccessibilityIdentifier;
   }
+  id<GeminiBrowserActuationConfirmationCard> card = CardForBlock(block);
   cardView.delegate = self;
   cardView.attributedSubtitle = AttributedStringFromMarkdown(
-      CardForBlock(block).task ?: @"",
+      card.task ?: @"",
       [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline],
       [UIColor colorNamed:kTextPrimaryColor]);
+  cardView.attributedFootnote =
+      card.sensitiveSites.count
+          ? [[NSAttributedString alloc]
+                initWithString:
+                    l10n_util::GetNSString(
+                        IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING)
+                    attributes:@{
+                      NSFontAttributeName : PreferredFontForTextStyle(
+                          UIFontTextStyleFootnote, UIFontWeightSemibold)
+                    }]
+          : nil;
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;
   return cardView;

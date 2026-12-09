@@ -51,6 +51,11 @@ inline constexpr NSString* const
 // Optional subtitle as attributed text, replacing `subtitle`.
 @property(nonatomic, copy) NSAttributedString* attributedSubtitle;
 
+// Optional small print below the subtitle, as attributed text. Ranges without
+// a font or color use the footnote font and secondary text color. Hidden when
+// nil or empty.
+@property(nonatomic, copy) NSAttributedString* attributedFootnote;
+
 // Enables or disables the top-right collapsible chevron button.
 @property(nonatomic, assign, readonly, getter=isCollapsible) BOOL collapsible;
 
