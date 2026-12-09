@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/adapters.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -799,6 +800,12 @@ void BubbleDialogDelegate::OnAnchorWidgetBoundsChanged() {
   if (GetBubbleFrameView()) {
     SizeToContents();
   }
+}
+
+void BubbleDialogDelegate::SetAutosize(bool autosize) {
+  CHECK(!GetWidget())
+      << "SetAutosize() must be called before the bubble's widget is created.";
+  autosize_ = autosize;
 }
 
 BubbleBorder::Shadow BubbleDialogDelegate::GetShadow() const {

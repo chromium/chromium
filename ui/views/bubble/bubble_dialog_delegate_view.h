@@ -450,8 +450,11 @@ class VIEWS_EXPORT BubbleDialogDelegate
   bool GetSubtitleAllowCharacterBreak() const;
   void SetSubtitleAllowCharacterBreak(bool allow);
 
-  // No setter: autosize_ should not be changed after construction.
   bool is_autosized() const { return autosize_; }
+  // Sets whether the bubble's widget resizes itself to fit its contents. Must
+  // be called before the bubble's widget is created (i.e. before
+  // CreateBubble()).
+  void SetAutosize(bool autosize);
 
   //////////////////////////////////////////////////////////////////////////////
   // Miscellaneous bubble behaviors:
@@ -602,8 +605,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
   // should be called only if you need to force update the bounds of the widget
   // and/or position of the bubble, for example if the size of the bubble's
   // content view changed.
-  // TODO(crbug.com/41493925) Not recommended; Use autosize in the constructor
-  // instead.
+  // TODO(crbug.com/41493925) Not recommended; Use SetAutosize() instead.
   void SizeToContents();
 
   // Override this method if you want to position the bubble regardless of its

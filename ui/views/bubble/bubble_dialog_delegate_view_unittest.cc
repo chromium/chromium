@@ -19,6 +19,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -274,6 +275,24 @@ BEGIN_METADATA(SwallowsWindowClosingBubbleDelegate)
 END_METADATA
 
 }  // namespace
+
+TEST_F(BubbleDialogDelegateViewTest, SetAutosize) {
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  TestBubbleDialogDelegateView* bubble_delegate =
+      new TestBubbleDialogDelegateView(anchor_widget->GetContentsView());
+  // TestBubbleDialogDelegateView is created with autosize enabled.
+  EXPECT_TRUE(bubble_delegate->is_autosized());
+  bubble_delegate->SetAutosize(false);
+  EXPECT_FALSE(bubble_delegate->is_autosized());
+
+  Widget* const bubble_widget =
+      BubbleDialogDelegateView::CreateBubble(bubble_delegate);
+  EXPECT_FALSE(bubble_delegate->is_autosized());
+  // Autosize can't be changed once the widget exists.
+  EXPECT_CHECK_DEATH(bubble_delegate->SetAutosize(true));
+  bubble_widget->CloseNow();
+}
 
 TEST_F(BubbleDialogDelegateViewTest, CreateDelegate) {
   std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
