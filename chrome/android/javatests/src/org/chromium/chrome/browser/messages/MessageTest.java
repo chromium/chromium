@@ -13,6 +13,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import android.graphics.Rect;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.test.espresso.PerformException;
 import androidx.test.filters.SmallTest;
 
 import org.junit.Assert;
@@ -27,6 +28,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -185,6 +187,27 @@ public class MessageTest {
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
+    private void clickPrimaryButton() {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        onView(withId(R.id.message_primary_button)).perform(click());
+                    } catch (PerformException e) {
+                        // On cold Activity start, Espresso's RootViewPicker can observe
+                        // hasWindowFocus() == true before WindowManager finishes the launch
+                        // transition, causing InputDispatcher to drop injected MotionEvents with
+                        // "click (after 3 attempts)" until the window becomes touchable.
+                        Throwable cause = e.getCause();
+                        if (cause instanceof PerformException
+                                && cause.getMessage() != null
+                                && cause.getMessage().contains("click (after 3 attempts)")) {
+                            throw new CriteriaNotSatisfiedException(e);
+                        }
+                        throw e;
+                    }
+                });
+    }
+
     /**
      * Test that message is not clickable within tap protection period and becomes clickable once it
      * ends.
@@ -216,10 +239,10 @@ public class MessageTest {
                     mMessageDispatcher.enqueueWindowScopedMessage(model, true);
                 });
         onView(withId(R.id.message_primary_button)).check(matches(isDisplayed()));
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         Assert.assertEquals("Not clickable with tap protection period", 0, helper.getCallCount());
         mFakeTimeTestRule.advanceMillis(1500);
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         helper.waitForNext("Should be able to click when tap protection period ends");
     }
 
@@ -254,20 +277,20 @@ public class MessageTest {
 
         // Wait for initial tap protection period to end.
         mFakeTimeTestRule.advanceMillis(1500);
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         helper.waitForNext("Should be able to click when initial tap protection period ends");
         Assert.assertEquals(1, helper.getCallCount());
 
         // Mutating property should reset tap protection.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> model.set(MessageBannerProperties.PRIMARY_BUTTON_TEXT, "New Action"));
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         Assert.assertEquals(
                 "Not clickable immediately after property mutation", 1, helper.getCallCount());
 
         // Still within tap protection period.
         mFakeTimeTestRule.advanceMillis(450);
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         Assert.assertEquals(
                 "Not clickable within tap protection period after property mutation",
                 1,
@@ -275,7 +298,7 @@ public class MessageTest {
 
         // Advance time past tap protection.
         mFakeTimeTestRule.advanceMillis(1500);
-        onView(withId(R.id.message_primary_button)).perform(click());
+        clickPrimaryButton();
         helper.waitForNext("Should be able to click after post-mutation tap protection ends");
         Assert.assertEquals(2, helper.getCallCount());
     }
