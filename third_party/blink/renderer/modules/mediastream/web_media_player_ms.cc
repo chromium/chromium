@@ -598,6 +598,8 @@ WebMediaPlayer::LoadTiming WebMediaPlayerMS::Load(
     web_stream_.AddObserver(weak_this_);
   }
 
+  DidMediaMetadataChange();
+
   // When associated with an <audio> element, we don't want to wait for the
   // first video frame to become available as we do for <video> elements
   // (<audio> elements can also be assigned video tracks).
@@ -612,13 +614,6 @@ WebMediaPlayer::LoadTiming WebMediaPlayerMS::Load(
     }
     MaybeCreateWatchTimeReporter();
   }
-
-  client_->DidMediaMetadataChange(
-      HasAudio(), HasVideo(), media::AudioCodec::kUnknown,
-      media::VideoCodec::kUnknown, media::MediaContentType::kOneShot,
-      /* is_encrypted_media */ false);
-  delegate_->DidMediaMetadataChange(delegate_id_, HasAudio(), HasVideo(),
-                                    media::MediaContentType::kOneShot);
 
   client_->DidPlayerMediaPositionStateChange(
       /*playback_rate=*/1.0, base::Seconds(Duration()),
@@ -784,12 +779,7 @@ void WebMediaPlayerMS::ReloadVideo() {
   // TODO(perkj, magjed): We use OneShot focus type here so that it takes
   // audio focus once it starts, and then will not respond to further audio
   // focus changes. See https://crbug.com/596516 for more details.
-  client_->DidMediaMetadataChange(
-      HasAudio(), HasVideo(), media::AudioCodec::kUnknown,
-      media::VideoCodec::kUnknown, media::MediaContentType::kOneShot,
-      /* is_encrypted_media */ false);
-  delegate_->DidMediaMetadataChange(delegate_id_, HasAudio(), HasVideo(),
-                                    media::MediaContentType::kOneShot);
+  DidMediaMetadataChange();
 }
 
 void WebMediaPlayerMS::ReloadAudio() {
@@ -852,12 +842,7 @@ void WebMediaPlayerMS::ReloadAudio() {
   // TODO(perkj, magjed): We use OneShot focus type here so that it takes
   // audio focus once it starts, and then will not respond to further audio
   // focus changes. See https://crbug.com/596516 for more details.
-  client_->DidMediaMetadataChange(
-      HasAudio(), HasVideo(), media::AudioCodec::kUnknown,
-      media::VideoCodec::kUnknown, media::MediaContentType::kOneShot,
-      /* is_encrypted_media */ false);
-  delegate_->DidMediaMetadataChange(delegate_id_, HasAudio(), HasVideo(),
-                                    media::MediaContentType::kOneShot);
+  DidMediaMetadataChange();
 }
 
 void WebMediaPlayerMS::Play() {
@@ -887,6 +872,10 @@ void WebMediaPlayerMS::Play() {
     client_->DidPlayerSizeChange(NaturalSize());
     if (watch_time_reporter_)
       UpdateWatchTimeReporterSecondaryProperties();
+  }
+
+  if (delegate_has_audio_ != HasUnmutedAudio()) {
+    DidMediaMetadataChange();
   }
 
   client_->DidPlayerStartPlaying();
@@ -966,6 +955,10 @@ void WebMediaPlayerMS::SetVolume(double volume) {
   if (watch_time_reporter_)
     watch_time_reporter_->OnVolumeChange(volume);
   client_->DidPlayerMutedStatusChange(volume == 0.0);
+
+  if (delegate_has_audio_ != HasUnmutedAudio()) {
+    DidMediaMetadataChange();
+  }
 }
 
 void WebMediaPlayerMS::SetLatencyHint(double seconds) {
@@ -1038,6 +1031,23 @@ bool WebMediaPlayerMS::HasVideo() const {
 bool WebMediaPlayerMS::HasAudio() const {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return !!audio_renderer_;
+}
+
+bool WebMediaPlayerMS::HasUnmutedAudio() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return HasAudio() && !client_->WasAlwaysMuted();
+}
+
+void WebMediaPlayerMS::DidMediaMetadataChange() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  delegate_has_audio_ = HasUnmutedAudio();
+  client_->DidMediaMetadataChange(
+      delegate_has_audio_, HasVideo(), media::AudioCodec::kUnknown,
+      media::VideoCodec::kUnknown, media::MediaContentType::kOneShot,
+      /*is_encrypted_media=*/false);
+  delegate_->DidMediaMetadataChange(delegate_id_, delegate_has_audio_,
+                                    HasVideo(),
+                                    media::MediaContentType::kOneShot);
 }
 
 bool WebMediaPlayerMS::IsVideoBeingCaptured() const {

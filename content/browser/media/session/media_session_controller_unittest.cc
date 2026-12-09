@@ -781,6 +781,16 @@ TEST_F(MediaSessionControllerTest,
   ASSERT_TRUE(subframe_controller->OnPlaybackStarted());
   EXPECT_FALSE(media_session()->ShouldRouteAction(
       media_session::mojom::MediaSessionAction::kToggleMicrophone));
+
+  // Even if the cross-origin subframe player has audio (e.g. a one-shot
+  // stream), its MediaSessionService must not be routed while the main frame
+  // player is active in the session.
+  subframe_controller->SetMetadata(
+      /*has_audio=*/true, /*has_video=*/true,
+      media::MediaContentType::kOneShot);
+  ASSERT_TRUE(subframe_controller->OnPlaybackStarted());
+  EXPECT_FALSE(media_session()->ShouldRouteAction(
+      media_session::mojom::MediaSessionAction::kToggleMicrophone));
 }
 
 TEST_F(MediaSessionControllerTest,

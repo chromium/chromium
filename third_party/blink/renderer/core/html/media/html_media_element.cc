@@ -4466,7 +4466,7 @@ void HTMLMediaElement::UpdatePlayState(
            << ") - shouldBePlaying = " << base::ToString(should_be_playing)
            << ", isPlaying = " << base::ToString(is_playing);
 
-  if (should_be_playing && !muted()) {
+  if (should_be_playing && EffectiveMediaVolume()) {
     was_always_muted_ = false;
   }
 

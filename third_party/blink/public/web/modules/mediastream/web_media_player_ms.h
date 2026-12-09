@@ -253,6 +253,9 @@ class BLINK_MODULES_EXPORT WebMediaPlayerMS
   void ReloadVideo();
   void ReloadAudio();
 
+  bool HasUnmutedAudio() const;
+  void DidMediaMetadataChange();
+
   // Helper method used for testing.
   void SetMappableSharedImagePoolForTesting(
       media::MappableSharedImageVideoFramePool* mappable_shared_image_pool);
@@ -357,6 +360,7 @@ class BLINK_MODULES_EXPORT WebMediaPlayerMS
   double volume_before_muted_;
   double volume_multiplier_;
   bool enabled_ = true;
+  bool delegate_has_audio_ = false;
 
   // True if playback should be started upon the next call to OnShown(). Only
   // used on Android.

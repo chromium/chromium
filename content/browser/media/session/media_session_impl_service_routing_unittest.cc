@@ -423,6 +423,49 @@ TEST_F(MediaSessionImplServiceRoutingTest,
   ASSERT_EQ(services_[sub_frame_].get(), ComputeServiceForRouting());
 }
 
+TEST_F(MediaSessionImplServiceRoutingTest,
+       BothFramesProduceAudio_CrossOriginSubFrameHasService_NotRouted) {
+  auto* cross_origin_sub_frame = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("http://www.cross-origin.com"),
+          main_frame_->AppendChild("cross_origin_sub_frame")));
+
+  StartPlayerForFrame(main_frame_);
+  StartPlayerForFrame(cross_origin_sub_frame,
+                      media::MediaContentType::kOneShot);
+  CreateServiceForFrame(cross_origin_sub_frame);
+  services_[cross_origin_sub_frame]->EnableAction(
+      MediaSessionAction::kToggleMicrophone);
+
+  EXPECT_EQ(nullptr, ComputeServiceForRouting());
+  EXPECT_FALSE(GetMediaSession()->ShouldRouteAction(
+      MediaSessionAction::kToggleMicrophone));
+
+  ClearPlayersForFrame(main_frame_);
+  EXPECT_EQ(services_[cross_origin_sub_frame].get(),
+            ComputeServiceForRouting());
+}
+
+TEST_F(
+    MediaSessionImplServiceRoutingTest,
+    SubFrameAndCrossOriginChildProduceAudio_MainFrameHasService_MainFrameRouted) {
+  auto* cross_origin_sub_frame = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("http://www.cross-origin-1.com"),
+          main_frame_->AppendChild("cross_origin_sub_frame")));
+  auto* cross_origin_grandchild = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("http://www.cross-origin-2.com"),
+          cross_origin_sub_frame->AppendChild("cross_origin_grandchild")));
+
+  StartPlayerForFrame(cross_origin_sub_frame);
+  StartPlayerForFrame(cross_origin_grandchild);
+  CreateServiceForFrame(cross_origin_grandchild);
+  CreateServiceForFrame(main_frame_);
+
+  EXPECT_EQ(services_[main_frame_].get(), ComputeServiceForRouting());
+}
+
 TEST_F(MediaSessionImplServiceRoutingTest, PreferTopMostFrame) {
   StartPlayerForFrame(main_frame_);
   StartPlayerForFrame(sub_frame_);

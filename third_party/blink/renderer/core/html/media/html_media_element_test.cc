@@ -623,6 +623,8 @@ class HTMLMediaElementTestBase : public testing::Test {
 
   bool WasAutoplayInitiated() { return Media()->WasAutoplayInitiated(); }
 
+  bool WasAlwaysMuted() { return Media()->WasAlwaysMuted(); }
+
   bool HasAutoplayIntersectionObserver() const {
     return !!Media()->autoplay_policy_->autoplay_intersection_observer_;
   }
@@ -4806,6 +4808,26 @@ TEST_P(HTMLMediaElementTest, MseMediaPreservesErrorMessageAfterHaveMetadata) {
   ASSERT_TRUE(Media()->error());
   EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrDecode);
   EXPECT_EQ(Media()->error()->message(), "MSE decode details");
+}
+
+TEST_P(HTMLMediaElementTest, WasAlwaysMutedWithZeroVolume) {
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  test::RunPendingTasks();
+
+  Media()->setMuted(false);
+  Media()->setVolume(0.0);
+  EXPECT_FALSE(Media()->muted());
+  EXPECT_EQ(0.0, Media()->EffectiveMediaVolume());
+  EXPECT_TRUE(WasAlwaysMuted());
+
+  Media()->Play();
+  SetReadyState(HTMLMediaElement::kHaveEnoughData);
+  test::RunPendingTasks();
+  EXPECT_FALSE(Media()->paused());
+  EXPECT_TRUE(WasAlwaysMuted());
+
+  Media()->setVolume(0.5);
+  EXPECT_FALSE(WasAlwaysMuted());
 }
 
 }  // namespace blink

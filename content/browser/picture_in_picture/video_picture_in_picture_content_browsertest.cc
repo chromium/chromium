@@ -72,12 +72,20 @@ class TestVideoOverlayWindow : public VideoOverlayWindow {
   }
   void SetPreviousTrackButtonVisibility(bool is_visible) override {}
   void SetHidePictureInPictureButtonVisibility(bool is_visible) override {}
-  void SetMicrophoneMuted(bool muted) override {}
-  void SetCameraState(bool turned_on) override {}
+  void SetMicrophoneMuted(bool muted) override { microphone_muted_ = muted; }
+  void SetCameraState(bool turned_on) override {
+    camera_turned_on_ = turned_on;
+  }
   void SetMediaMuted(bool muted) override {}
-  void SetToggleMicrophoneButtonVisibility(bool is_visible) override {}
-  void SetToggleCameraButtonVisibility(bool is_visible) override {}
-  void SetHangUpButtonVisibility(bool is_visible) override {}
+  void SetToggleMicrophoneButtonVisibility(bool is_visible) override {
+    toggle_microphone_button_visible_ = is_visible;
+  }
+  void SetToggleCameraButtonVisibility(bool is_visible) override {
+    toggle_camera_button_visible_ = is_visible;
+  }
+  void SetHangUpButtonVisibility(bool is_visible) override {
+    hang_up_button_visible_ = is_visible;
+  }
   void SetNextSlideButtonVisibility(bool is_visible) override {}
   void SetPreviousSlideButtonVisibility(bool is_visible) override {}
   MOCK_METHOD(void, SetMediaPosition, (const media_session::MediaPosition&));
@@ -121,6 +129,16 @@ class TestVideoOverlayWindow : public VideoOverlayWindow {
     return next_track_button_visible_;
   }
 
+  bool toggle_microphone_button_visible() const {
+    return toggle_microphone_button_visible_;
+  }
+  bool toggle_camera_button_visible() const {
+    return toggle_camera_button_visible_;
+  }
+  bool hang_up_button_visible() const { return hang_up_button_visible_; }
+  bool microphone_muted() const { return microphone_muted_; }
+  bool camera_turned_on() const { return camera_turned_on_; }
+
   const std::vector<media_session::MediaImage>& favicon_images() const {
     return favicon_images_;
   }
@@ -141,6 +159,11 @@ class TestVideoOverlayWindow : public VideoOverlayWindow {
 
   std::optional<bool> play_pause_button_visible_;
   std::optional<bool> next_track_button_visible_;
+  bool toggle_microphone_button_visible_ = false;
+  bool toggle_camera_button_visible_ = false;
+  bool hang_up_button_visible_ = false;
+  bool microphone_muted_ = false;
+  bool camera_turned_on_ = false;
   bool playback_controls_visible_ = true;
 
   std::vector<media_session::MediaImage> favicon_images_;
@@ -595,6 +618,106 @@ IN_PROC_BROWSER_TEST_F(MediaSessionPictureInPictureContentBrowserTest,
   WaitForTitle(u"play");
   ASSERT_EQ(overlay_window()->playback_state(),
             VideoOverlayWindow::PlaybackState::kPlaying);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    MediaSessionPictureInPictureContentBrowserTest,
+    CrossOriginSubframeMediaSessionIgnoredForMainFramePictureInPicture) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL main_url = embedded_test_server()->GetURL(
+      "a.com", "/media/picture_in_picture/one-video.html");
+  const GURL cross_origin_url = embedded_test_server()->GetURL(
+      "b.com", "/media/picture_in_picture/one-video.html");
+
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  ASSERT_EQ(true, EvalJs(shell(), "play();"));
+
+  // Embed a cross-origin iframe that plays a muted MediaStream video and
+  // registers video conferencing MediaSession handlers and states without user
+  // activation.
+  ASSERT_TRUE(ExecJs(shell(), content::JsReplace(
+                                  R"(
+                           new Promise(resolve => {
+                             const f = document.createElement('iframe');
+                             f.src = $1;
+                             f.onload = resolve;
+                             document.body.appendChild(f);
+                           });
+                         )",
+                                  cross_origin_url)));
+  RenderFrameHost* subframe =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(subframe);
+
+  ASSERT_TRUE(ExecJs(subframe,
+                     R"(
+        (async () => {
+          const ac = new AudioContext();
+          const dst = ac.createMediaStreamDestination();
+          const v = document.createElement('video');
+          v.muted = true;
+          v.srcObject = dst.stream;
+          document.body.appendChild(v);
+          await v.play();
+          v.pause();
+          await v.play();
+          const v2 = document.createElement('video');
+          v2.muted = false;
+          v2.volume = 0;
+          v2.srcObject = dst.stream;
+          document.body.appendChild(v2);
+          await v2.play();
+          window.subframeActionReceived = false;
+          for (const a of ['togglemicrophone', 'togglecamera', 'hangup']) {
+            navigator.mediaSession.setActionHandler(a, () => {
+              window.subframeActionReceived = true;
+            });
+          }
+          navigator.mediaSession.setMicrophoneActive(false);
+          navigator.mediaSession.setCameraActive(true);
+        })();
+      )",
+                     EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  // Enter Picture-in-Picture on the main frame's video.
+  ASSERT_EQ(true, EvalJs(shell(), "enterPictureInPicture();"));
+  ASSERT_TRUE(overlay_window());
+
+  // The cross-origin subframe's VC controls and states must not be shown or
+  // routed.
+  EXPECT_FALSE(overlay_window()->toggle_microphone_button_visible());
+  EXPECT_FALSE(overlay_window()->toggle_camera_button_visible());
+  EXPECT_FALSE(overlay_window()->hang_up_button_visible());
+  EXPECT_FALSE(overlay_window()->microphone_muted());
+  EXPECT_FALSE(overlay_window()->camera_turned_on());
+
+  window_controller()->ToggleMicrophone();
+  window_controller()->ToggleCamera();
+  window_controller()->HangUp();
+  EXPECT_EQ(false, EvalJs(subframe, "window.subframeActionReceived;",
+                          EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  // Conversely, when the main frame registers its own MediaSession VC handlers
+  // and state, the Picture-in-Picture window displays and routes them.
+  ASSERT_TRUE(ExecJs(shell(),
+                     R"(
+        window.mainFrameMicToggled = false;
+        navigator.mediaSession.setActionHandler('togglemicrophone', () => {
+          window.mainFrameMicToggled = true;
+          document.title = 'mic_toggled';
+        });
+        navigator.mediaSession.setMicrophoneActive(false);
+        navigator.mediaSession.setCameraActive(true);
+      )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_window()->toggle_microphone_button_visible() &&
+           overlay_window()->microphone_muted() &&
+           overlay_window()->camera_turned_on();
+  }));
+
+  window_controller()->ToggleMicrophone();
+  WaitForTitle(u"mic_toggled");
+  EXPECT_EQ(true, EvalJs(shell(), "window.mainFrameMicToggled;"));
 }
 
 // Tests Media Session action availability upon reaching the end of stream by

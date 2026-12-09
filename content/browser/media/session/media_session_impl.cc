@@ -1832,7 +1832,15 @@ RenderFrameHost* MediaSessionImpl::ComputeFrameForRouting(bool ensure_service) {
         highest_player_ancestors.insert(ancestor);
       }
     }
+  }
+
+  for (RenderFrameHost* frame : frames) {
+    size_t depth = ComputeFrameDepth(frame, &map_rfh_to_depth);
     if (depth >= min_depth) {
+      continue;
+    }
+    if (!highest_player_origins.contains(frame->GetLastCommittedOrigin()) &&
+        !highest_player_ancestors.contains(frame)) {
       continue;
     }
     if (ensure_service && !IsServiceActiveForRenderFrameHost(frame)) {

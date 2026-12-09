@@ -138,7 +138,12 @@ class FakeWebMediaPlayerDelegate : public WebMediaPlayerDelegate {
                               bool has_video,
                               media::MediaContentType type) override {
     EXPECT_EQ(delegate_id_, delegate_id);
+    has_audio_ = has_audio;
+    ++metadata_change_count_;
   }
+
+  bool has_audio() const { return has_audio_; }
+  int metadata_change_count() const { return metadata_change_count_; }
 
   void DidPlay(int delegate_id) override {
     EXPECT_EQ(delegate_id_, delegate_id);
@@ -189,6 +194,8 @@ class FakeWebMediaPlayerDelegate : public WebMediaPlayerDelegate {
   bool is_page_hidden_ = false;
   bool is_gone_ = true;
   bool is_idle_ = false;
+  bool has_audio_ = false;
+  int metadata_change_count_ = 0;
 };
 
 class ReusableMessageLoopEvent {
@@ -589,7 +596,10 @@ class TestMediaPlayerClient final
   void MediaSourceOpened(std::unique_ptr<WebMediaSource>) override {}
   void RemotePlaybackCompatibilityChanged(const KURL& url,
                                           bool is_compatible) override {}
-  bool WasAlwaysMuted() override { return false; }
+  bool WasAlwaysMuted() override { return was_always_muted_; }
+  void set_was_always_muted(bool was_always_muted) {
+    was_always_muted_ = was_always_muted;
+  }
   bool HasSelectedVideoTrack() override { return false; }
   WebMediaPlayer::TrackId GetSelectedVideoTrackId() override {
     return WebMediaPlayer::TrackId();
@@ -610,7 +620,10 @@ class TestMediaPlayerClient final
                               media::AudioCodec audio_codec,
                               media::VideoCodec video_codec,
                               media::MediaContentType media_content_type,
-                              bool is_encrypted_media) override {}
+                              bool is_encrypted_media) override {
+    has_audio_ = has_audio;
+  }
+  bool has_audio() const { return has_audio_; }
   void DidPlayerMediaPositionStateChange(double playback_rate,
                                          base::TimeDelta duration,
                                          base::TimeDelta position,
@@ -629,6 +642,8 @@ class TestMediaPlayerClient final
 
  private:
   raw_ptr<WebMediaPlayerMSTest> test_;
+  bool was_always_muted_ = false;
+  bool has_audio_ = false;
 };
 
 class WebMediaPlayerMSTest
@@ -2297,6 +2312,47 @@ TEST_P(WebMediaPlayerMSTest, AddTrackAfterEmptyStreamLoadError) {
   EXPECT_EQ(1, render_factory_->video_renderer_creation_count());
   ASSERT_TRUE(render_factory_->provider());
   EXPECT_TRUE(render_factory_->provider()->Started());
+}
+
+TEST_P(WebMediaPlayerMSTest, AutoplayMuted) {
+  InitializeWebMediaPlayerMS();
+  is_audio_element_ = true;
+  auto audio_renderer = base::MakeRefCounted<MockMediaStreamAudioRenderer>();
+  render_factory_->set_audio_renderer(audio_renderer);
+  client_->set_was_always_muted(true);
+
+  EXPECT_CALL(*this,
+              DoReadyStateChanged(WebMediaPlayer::kReadyStateHaveNothing));
+  EXPECT_CALL(*this,
+              DoReadyStateChanged(WebMediaPlayer::kReadyStateHaveMetadata));
+  EXPECT_CALL(*this,
+              DoReadyStateChanged(WebMediaPlayer::kReadyStateHaveEnoughData))
+      .WillOnce([&](WebMediaPlayer::ReadyState) {
+        // Metadata must already be reported before reaching HaveEnoughData so
+        // synchronous Play() calls on ready-state transition see the metadata.
+        EXPECT_EQ(1, delegate_.metadata_change_count());
+        EXPECT_FALSE(delegate_.has_audio());
+        player_->Play();
+        EXPECT_TRUE(audio_renderer->Playing());
+      });
+
+  player_->Load(WebMediaPlayer::kLoadTypeURL, WebMediaPlayerSource(),
+                WebMediaPlayer::kCorsModeUnspecified,
+                /*is_cache_disabled=*/false);
+  message_loop_controller_.RunAndWaitForStatus(media::PIPELINE_OK);
+
+  EXPECT_EQ(1, delegate_.metadata_change_count());
+  EXPECT_TRUE(player_->HasAudio());
+  EXPECT_FALSE(client_->has_audio());
+  EXPECT_FALSE(delegate_.has_audio());
+
+  client_->set_was_always_muted(false);
+  EXPECT_CALL(*audio_renderer, SetVolume(1.0));
+  player_->SetVolume(1.0);
+
+  EXPECT_EQ(2, delegate_.metadata_change_count());
+  EXPECT_TRUE(client_->has_audio());
+  EXPECT_TRUE(delegate_.has_audio());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -7928,11 +7928,14 @@ IN_PROC_BROWSER_TEST_F(PrerenderAudioOutputBrowserTest,
 
   // Unlike HTMLMediaElement URL loads and WebAudio, playing a live audio
   // MediaStream via srcObject is not deferred by Blink during prerendering and
-  // attempts to acquire an audio output stream immediately.
+  // attempts to acquire an audio output stream immediately. Mute the element so
+  // MediaSessionController does not pause playback for the inactive
+  // prerendering frame before TrackAudioRenderer starts its output sink.
   constexpr std::string_view kPlayMediaStreamAudioScript = R"(
     (async () => {
       const generator = new MediaStreamTrackGenerator({kind: 'audio'});
       window.audio = new Audio();
+      window.audio.muted = true;
       window.audio.srcObject = new MediaStream([generator]);
       await window.audio.play();
       const writer = generator.writable.getWriter();
