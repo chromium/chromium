@@ -78,7 +78,7 @@ class VirtualCardEnrollBubbleViewsInteractiveUiTest
         TestLegalMessageLine("issuer_test_legal_message")};
 
     upstream_virtual_card_enrollment_fields_.credit_card = credit_card;
-    upstream_virtual_card_enrollment_fields_.card_art_image = &card_art_image_;
+    upstream_virtual_card_enrollment_fields_.card_art_image = card_art_image_;
     upstream_virtual_card_enrollment_fields_.google_legal_message =
         google_legal_message;
     upstream_virtual_card_enrollment_fields_.issuer_legal_message =
@@ -535,7 +535,7 @@ IN_PROC_BROWSER_TEST_P(
   base::HistogramTester histogram_tester;
   VirtualCardEnrollmentFields fields =
       GetFieldsForSource(virtual_card_enrollment_source);
-  fields.card_art_image = nullptr;
+  fields.card_art_image = gfx::ImageSkia();
   ShowBubbleAndWaitUntilShown(fields, base::DoNothing(), base::DoNothing());
 
   ASSERT_TRUE(GetBubbleViews());

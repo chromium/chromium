@@ -19,6 +19,7 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/extend.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -2312,8 +2313,9 @@ void PaymentsDataManager::ProcessCardArtUrlChanges() {
   }
   if (!updated_urls.empty()) {
     image_fetcher_->FetchCreditCardArtImagesForURLs(
-        updated_urls, {AutofillImageFetcherBase::ImageSize::kSmall,
-                       AutofillImageFetcherBase::ImageSize::kLarge});
+        base::flat_set<GURL>(std::move(updated_urls)).extract(),
+        {AutofillImageFetcherBase::ImageSize::kSmall,
+         AutofillImageFetcherBase::ImageSize::kLarge});
   }
 }
 
@@ -2354,7 +2356,8 @@ void PaymentsDataManager::OnMaskedBankAccountsRefreshed() {
     updated_urls.emplace_back(display_icon_url);
   }
   if (!updated_urls.empty() && image_fetcher_) {
-    image_fetcher_->FetchPixAccountImagesForURLs(updated_urls);
+    image_fetcher_->FetchPixAccountImagesForURLs(
+        base::flat_set<GURL>(std::move(updated_urls)).extract());
   }
 }
 
@@ -2379,7 +2382,7 @@ void PaymentsDataManager::OnPaymentInstrumentsRefreshed(
   }
   if (!updated_urls.empty()) {
     image_fetcher_->FetchCreditCardArtImagesForURLs(
-        updated_urls,
+        base::flat_set<GURL>(std::move(updated_urls)).extract(),
         base::span_from_ref(AutofillImageFetcherBase::ImageSize::kLarge));
   }
 }

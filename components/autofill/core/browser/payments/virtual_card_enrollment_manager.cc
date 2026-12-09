@@ -53,7 +53,16 @@ VirtualCardEnrollmentFields& VirtualCardEnrollmentFields::operator=(
     const VirtualCardEnrollmentFields&) = default;
 VirtualCardEnrollmentFields::~VirtualCardEnrollmentFields() = default;
 bool VirtualCardEnrollmentFields::operator==(
-    const VirtualCardEnrollmentFields&) const = default;
+    const VirtualCardEnrollmentFields& other) const {
+  return credit_card == other.credit_card &&
+         card_art_image.BackedBySameObjectAs(other.card_art_image) &&
+         google_legal_message == other.google_legal_message &&
+         issuer_legal_message == other.issuer_legal_message &&
+         virtual_card_enrollment_source ==
+             other.virtual_card_enrollment_source &&
+         last_show == other.last_show &&
+         previously_declined == other.previously_declined;
+}
 
 VirtualCardEnrollmentProcessState::VirtualCardEnrollmentProcessState() =
     default;
@@ -552,8 +561,9 @@ void VirtualCardEnrollmentManager::SetGetDetailsForEnrollmentResponseDetails(
 }
 
 void VirtualCardEnrollmentManager::EnsureCardArtImageIsSetBeforeShowingUI() {
-  if (state_.virtual_card_enrollment_fields.card_art_image)
+  if (!state_.virtual_card_enrollment_fields.card_art_image.isNull()) {
     return;
+  }
 
   // Tries to get the card art image from the local cache. If the card art
   // image is not available, then we fall back to the network image instead.
@@ -567,15 +577,16 @@ void VirtualCardEnrollmentManager::EnsureCardArtImageIsSetBeforeShowingUI() {
     // We found a card art image in the cache, so set |state_|'s
     // |virtual_card_enrollment_fields|'s |card_art_image| to it.
     state_.virtual_card_enrollment_fields.card_art_image =
-        cached_card_art_image->ToImageSkia();
+        cached_card_art_image->AsImageSkia();
   } else {
     // We did not find a card art image in the cache, so set |state_|'s
     // |virtual_card_enrollment_fields|'s |card_art_image| to the network
     // image instead.
     state_.virtual_card_enrollment_fields.card_art_image =
-        ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
-            CreditCard::IconResourceId(
-                state_.virtual_card_enrollment_fields.credit_card.network()));
+        ui::ResourceBundle::GetSharedInstance()
+            .GetImageNamed(CreditCard::IconResourceId(
+                state_.virtual_card_enrollment_fields.credit_card.network()))
+            .AsImageSkia();
   }
 }
 
@@ -604,7 +615,7 @@ void VirtualCardEnrollmentManager::SetInitialVirtualCardEnrollFields(
           credit_card.card_art_url());
   if (card_art_image && !card_art_image->IsEmpty()) {
     state_.virtual_card_enrollment_fields.card_art_image =
-        card_art_image->ToImageSkia();
+        card_art_image->AsImageSkia();
   }
 
   state_.virtual_card_enrollment_fields.virtual_card_enrollment_source =

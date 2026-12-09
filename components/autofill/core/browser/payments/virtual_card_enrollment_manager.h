@@ -25,7 +25,7 @@
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_flow.h"
 #include "components/autofill/core/browser/strike_databases/payments/virtual_card_enrollment_strike_database.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace content {
 class WebContents;
@@ -51,12 +51,10 @@ struct VirtualCardEnrollmentFields {
 
   // The credit card to enroll.
   CreditCard credit_card;
-  // Raw pointer to the image skia for the card art. If the card art is not yet
-  // available, this pointer will be set to the network image after we receive a
-  // GetDetailsForEnrollResponse. The |card_art_image| object is owned by
-  // PersonalDataManager if it is the card art, or by the resource bundle if it
-  // is the network icon.
-  raw_ptr<const gfx::ImageSkia> card_art_image = nullptr;
+  // Image skia for the card art. If the card art is not yet available, this
+  // will be set to the network image after we receive a
+  // GetDetailsForEnrollResponse.
+  gfx::ImageSkia card_art_image;
   // The Google-specific legal messages that the user must accept before
   // opting-in to virtual card enrollment.
   LegalMessageLines google_legal_message;

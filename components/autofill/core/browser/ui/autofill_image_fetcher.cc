@@ -138,54 +138,75 @@ AutofillImageFetcher::AutofillImageFetcher() = default;
 
 void AutofillImageFetcher::OnImageFetched(
     const GURL& image_url,
+    const GURL& resolved_url,
     ImageType image_type,
     const gfx::Image& image,
     const image_fetcher::RequestMetadata& metadata) {
   AutofillMetrics::LogImageFetchResult(image_type,
                                        /* succeeded= */ !image.IsEmpty());
 
-  // Images are cached by the resolved URLs. This allows caching the same image
-  // at different scales which is useful e.g. to show images of different scales
-  // on different surfaces.
-  GURL resolved_url = ResolveImageURL(image_url, image_type);
   // Allow subclasses to specialize the card art image if desired.
   gfx::Image resolved_image = ResolveImage(image_url, image, image_type);
 
   // Unlike the `CachedImageFetcher`, the `AutofillImageFetcher` stores the
   // post-processed image in the in-memory cache.
   if (!resolved_image.IsEmpty()) {
-    AutofillMetrics::LogImageFetchOverallResult(image_type,
-                                                /* succeeded= */ true);
-    cached_images_[resolved_url] = std::make_unique<gfx::Image>(resolved_image);
+    in_flight_fetches_.erase(resolved_url);
+    // Preserve an existing cached entry so pointers returned by
+    // `GetCachedImageForUrl()` remain valid.
+    if (cached_images_
+            .try_emplace(resolved_url,
+                         std::make_unique<gfx::Image>(resolved_image))
+            .second) {
+      AutofillMetrics::LogImageFetchOverallResult(image_type,
+                                                  /* succeeded= */ true);
+    }
     return;
   }
 
   // Image fetching failed, and max retry attempts reached.
   if (fetch_attempt_counter_[resolved_url] >= kMaxFetchAttempts) {
+    in_flight_fetches_.erase(resolved_url);
     AutofillMetrics::LogImageFetchOverallResult(image_type,
                                                 /* succeeded= */ false);
     return;
   }
 
-  // Post a delayed task to retry the fetch.
+  // Keep `resolved_url` in `in_flight_fetches_` during backoff so overlapping
+  // callers do not bypass the retry delay; `RetryFetchImageForURL()` clears it
+  // before issuing the retry.
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
-      base::BindOnce(&AutofillImageFetcher::FetchImageForURL, GetWeakPtr(),
-                     image_url, image_type),
+      base::BindOnce(&AutofillImageFetcher::RetryFetchImageForURL, GetWeakPtr(),
+                     image_url, resolved_url, image_type),
       kRefetchDelay);
+}
+
+void AutofillImageFetcher::RetryFetchImageForURL(
+    const GURL& image_url,
+    const GURL& previous_resolved_url,
+    ImageType image_type) {
+  in_flight_fetches_.erase(previous_resolved_url);
+  FetchImageForURL(image_url, image_type);
 }
 
 void AutofillImageFetcher::FetchImageForURL(const GURL& image_url,
                                             ImageType image_type) {
   CHECK(image_url.is_valid());
 
+  // Allow subclasses to specialize the URL if desired. Images are cached by
+  // resolved URL so different scales can be cached independently.
+  GURL resolved_url = ResolveImageURL(image_url, image_type);
+
   // Don't fetch the image if the in-memory cache already contains it.
-  if (GetCachedImageForUrl(image_url, image_type)) {
+  if (cached_images_.contains(resolved_url)) {
     return;
   }
 
-  // Allow subclasses to specialize the URL if desired.
-  GURL resolved_url = ResolveImageURL(image_url, image_type);
+  // Avoid issuing duplicate concurrent fetches for the same URL.
+  if (!in_flight_fetches_.insert(resolved_url).second) {
+    return;
+  }
 
   // Update attempt counter for the URL.
   // Note: std::map::operator[] default-constructs the value (to 0) if
@@ -197,7 +218,7 @@ void AutofillImageFetcher::FetchImageForURL(const GURL& image_url,
   GetImageFetcher()->FetchImage(
       resolved_url,
       base::BindOnce(&AutofillImageFetcher::OnImageFetched, GetWeakPtr(),
-                     image_url, image_type),
+                     image_url, resolved_url, image_type),
       std::move(params));
 }
 

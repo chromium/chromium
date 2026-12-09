@@ -194,7 +194,7 @@ TEST_F(VirtualCardEnrollmentManagerTest,
   // CreditCard class overloads equality operator to check that GUIDs,
   // origins, and the contents of the two cards are equal.
   EXPECT_EQ(*card_, state->virtual_card_enrollment_fields.credit_card);
-  EXPECT_TRUE(state->virtual_card_enrollment_fields.card_art_image != nullptr);
+  EXPECT_FALSE(state->virtual_card_enrollment_fields.card_art_image.isNull());
   EXPECT_TRUE(state->risk_data.has_value());
   EXPECT_EQ(google_test_legal_message_line.text(),
             get_details_for_enrollment_response_details.google_legal_message[0]
@@ -275,7 +275,7 @@ TEST_F(VirtualCardEnrollmentManagerTest,
               google_legal_message.text());
   EXPECT_TRUE(virtual_card_enrollment_fields.issuer_legal_message[0].text() ==
               issuer_legal_message.text());
-  EXPECT_TRUE(virtual_card_enrollment_fields.card_art_image != nullptr);
+  EXPECT_FALSE(virtual_card_enrollment_fields.card_art_image.isNull());
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.VirtualCard.GetDetailsForEnrollment.Result.SettingsPage",
@@ -778,7 +778,7 @@ TEST_P(VirtualCardEnrollmentManagerParamTest, InitVirtualCardEnroll) {
     auto* state = virtual_card_enrollment_manager_
                       ->GetVirtualCardEnrollmentProcessState();
     state->risk_data.reset();
-    state->virtual_card_enrollment_fields.card_art_image = nullptr;
+    state->virtual_card_enrollment_fields.card_art_image = gfx::ImageSkia();
     if (make_image_present) {
       SetValidCardArtImageForCard(*card_);
     }
@@ -797,7 +797,7 @@ TEST_P(VirtualCardEnrollmentManagerParamTest, InitVirtualCardEnroll) {
     // origins, and the contents of the two cards are equal.
     EXPECT_EQ(*card_, state->virtual_card_enrollment_fields.credit_card);
     EXPECT_EQ(make_image_present,
-              state->virtual_card_enrollment_fields.card_art_image != nullptr);
+              !state->virtual_card_enrollment_fields.card_art_image.isNull());
     EXPECT_TRUE(state->risk_data.has_value());
 
     // Reset to avoid that state keeps track of card art images that will be
@@ -942,10 +942,10 @@ TEST_P(VirtualCardEnrollmentManagerParamTest,
 
     // The |card_art_image| should always be present. If there is no card art
     // image available, it should be set to the network image.
-    EXPECT_TRUE(virtual_card_enrollment_fields.card_art_image != nullptr);
+    EXPECT_FALSE(virtual_card_enrollment_fields.card_art_image.isNull());
     if (!make_image_present) {
       EXPECT_TRUE(
-          virtual_card_enrollment_fields.card_art_image->BackedBySameObjectAs(
+          virtual_card_enrollment_fields.card_art_image.BackedBySameObjectAs(
               network_image.AsImageSkia()));
     }
     histogram_tester.ExpectUniqueSample(

@@ -71,7 +71,7 @@ void VirtualCardEnrollBubbleControllerImpl::SetupAndShowBubble(
   QueueOrShowBubble();
 
   VirtualCardEnrollMetricsLogger::OnCardArtAvailable(
-      ui_model_->enrollment_fields().card_art_image,
+      !ui_model_->enrollment_fields().card_art_image.isNull(),
       ui_model_->enrollment_fields().virtual_card_enrollment_source);
 }
 

@@ -4,6 +4,9 @@
 
 #include "components/autofill/core/browser/ui/autofill_image_fetcher.h"
 
+#include <string>
+#include <utility>
+
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -42,10 +45,15 @@ class AutofillImageFetcherForTest : public AutofillImageFetcher {
     card_art_image_override_ = card_art_image_override;
   }
 
+  void set_resolved_url_suffix(std::string suffix) {
+    resolved_url_suffix_ = std::move(suffix);
+  }
+
   void SimulateOnImageFetched(const GURL& url,
                               const gfx::Image& image,
                               ImageType image_type) {
-    OnImageFetched(url, image_type, image, image_fetcher::RequestMetadata());
+    OnImageFetched(url, ResolveImageURL(url, image_type), image_type, image,
+                   image_fetcher::RequestMetadata());
   }
 
   // AutofillImageFetcher:
@@ -65,7 +73,7 @@ class AutofillImageFetcherForTest : public AutofillImageFetcher {
 
     // A FIFE image fetching param suffix is appended to the URL. The image
     // should be center cropped and of Size(32, 20).
-    return GURL(image_url.spec() + "=w32-h20-n");
+    return GURL(image_url.spec() + resolved_url_suffix_);
   }
 
   gfx::Image ResolveCardArtImage(const GURL& card_art_url,
@@ -79,6 +87,7 @@ class AutofillImageFetcherForTest : public AutofillImageFetcher {
   }
 
  private:
+  std::string resolved_url_suffix_ = "=w32-h20-n";
   gfx::Image card_art_image_override_;
 
   std::unique_ptr<image_fetcher::MockImageFetcher> mock_image_fetcher_;
@@ -366,5 +375,186 @@ TEST_F(AutofillImageFetcherTest,
 
   // Check that no more retries are conducted.
   task_environment().FastForwardBy(base::Minutes(2));
+}
+
+// Verifies that overlapping requests for the same URL are deduplicated while a
+// fetch is in flight and during the retry backoff window, and that the
+// scheduled retry still runs once the backoff elapses.
+TEST_F(AutofillImageFetcherTest,
+       FetchCreditCardArtImagesForURLs_DeduplicatesInFlightFetches) {
+  GURL fake_url = GURL("https://www.example.com/fake_image1");
+  gfx::Image fake_image = GetTestImage(IDR_DEFAULT_FAVICON);
+
+  // Duplicate URLs within a single call and across overlapping calls should
+  // only issue one fetch while the first request is in flight.
+  EXPECT_CALL(*mock_image_fetcher(), FetchImageAndData_).Times(1);
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url, fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+
+  // If the first attempt fails, overlapping callers during the retry backoff
+  // should still be deduplicated, and the scheduled retry should proceed once
+  // the delay elapses.
+  autofill_image_fetcher()->SimulateOnImageFetched(
+      fake_url, gfx::Image(),
+      AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+
+  EXPECT_CALL(*mock_image_fetcher(), FetchImageAndData_).Times(0);
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+
+  EXPECT_CALL(*mock_image_fetcher(), FetchImageAndData_).Times(1);
+  task_environment().FastForwardBy(base::Minutes(2));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+
+  autofill_image_fetcher()->SimulateOnImageFetched(
+      fake_url, fake_image,
+      AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  EXPECT_TRUE(gfx::test::AreImagesEqual(
+      fake_image,
+      *autofill_image_fetcher()->GetCachedImageForUrl(
+          fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage)));
+}
+
+// Verifies that if `ResolveImageURL()` changes while a fetch is in flight
+// (e.g., due to a display scale change), callbacks cache and clear in-flight
+// state using the resolved URL that was originally requested.
+TEST_F(AutofillImageFetcherTest,
+       FetchCreditCardArtImagesForURLs_ResolvedUrlChangesMidFetch) {
+  GURL fake_url = GURL("https://www.example.com/fake_image1");
+  gfx::Image image_1x = gfx::test::CreateImage(1, 2);
+  gfx::Image image_2x = gfx::test::CreateImage(3, 4);
+
+  image_fetcher::ImageFetcherCallback callback_1x;
+  EXPECT_CALL(*mock_image_fetcher(),
+              FetchImageAndData_(GURL(fake_url.spec() + "=w32-h20-n"), _, _, _))
+      .WillOnce([&](const GURL&, image_fetcher::ImageDataFetcherCallback*,
+                    image_fetcher::ImageFetcherCallback* callback,
+                    image_fetcher::ImageFetcherParams) {
+        callback_1x = std::move(*callback);
+      });
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+  ASSERT_TRUE(callback_1x);
+
+  // Simulate a display scale change while the 1x fetch is still in flight.
+  autofill_image_fetcher()->set_resolved_url_suffix("=w64-h40-n");
+  image_fetcher::ImageFetcherCallback callback_2x;
+  EXPECT_CALL(*mock_image_fetcher(),
+              FetchImageAndData_(GURL(fake_url.spec() + "=w64-h40-n"), _, _, _))
+      .WillOnce([&](const GURL&, image_fetcher::ImageDataFetcherCallback*,
+                    image_fetcher::ImageFetcherCallback* callback,
+                    image_fetcher::ImageFetcherParams) {
+        callback_2x = std::move(*callback);
+      });
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+  ASSERT_TRUE(callback_2x);
+
+  // Completing the 1x fetch must cache under the 1x resolved URL and must not
+  // clear the in-flight entry for the 2x fetch.
+  std::move(callback_1x).Run(image_1x, image_fetcher::RequestMetadata());
+  EXPECT_EQ(
+      autofill_image_fetcher()->GetCachedImageForUrl(
+          fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage),
+      nullptr);
+  EXPECT_CALL(*mock_image_fetcher(), FetchImageAndData_).Times(0);
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {fake_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+
+  // Completing the 2x fetch caches the 2x image under the 2x resolved URL.
+  std::move(callback_2x).Run(image_2x, image_fetcher::RequestMetadata());
+  const gfx::Image* cached_2x = autofill_image_fetcher()->GetCachedImageForUrl(
+      fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  ASSERT_NE(cached_2x, nullptr);
+  EXPECT_TRUE(gfx::test::AreImagesEqual(image_2x, *cached_2x));
+
+  // Switching back to 1x finds the 1x image intact.
+  autofill_image_fetcher()->set_resolved_url_suffix("=w32-h20-n");
+  const gfx::Image* cached_1x = autofill_image_fetcher()->GetCachedImageForUrl(
+      fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  ASSERT_NE(cached_1x, nullptr);
+  EXPECT_TRUE(gfx::test::AreImagesEqual(image_1x, *cached_1x));
+
+  // Verify a failed fetch whose resolved URL changes mid-fetch does not leave
+  // the original resolved URL stuck in-flight after retry.
+  GURL failing_url = GURL("https://www.example.com/failing_image");
+  image_fetcher::ImageFetcherCallback fail_callback_1x;
+  EXPECT_CALL(
+      *mock_image_fetcher(),
+      FetchImageAndData_(GURL(failing_url.spec() + "=w32-h20-n"), _, _, _))
+      .WillOnce([&](const GURL&, image_fetcher::ImageDataFetcherCallback*,
+                    image_fetcher::ImageFetcherCallback* callback,
+                    image_fetcher::ImageFetcherParams) {
+        fail_callback_1x = std::move(*callback);
+      });
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {failing_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+  ASSERT_TRUE(fail_callback_1x);
+
+  autofill_image_fetcher()->set_resolved_url_suffix("=w64-h40-n");
+  std::move(fail_callback_1x)
+      .Run(gfx::Image(), image_fetcher::RequestMetadata());
+
+  EXPECT_CALL(
+      *mock_image_fetcher(),
+      FetchImageAndData_(GURL(failing_url.spec() + "=w64-h40-n"), _, _, _))
+      .Times(1);
+  task_environment().FastForwardBy(base::Minutes(2));
+  testing::Mock::VerifyAndClearExpectations(mock_image_fetcher());
+
+  // Returning to 1x must be able to initiate a fresh 1x fetch.
+  autofill_image_fetcher()->set_resolved_url_suffix("=w32-h20-n");
+  EXPECT_CALL(
+      *mock_image_fetcher(),
+      FetchImageAndData_(GURL(failing_url.spec() + "=w32-h20-n"), _, _, _))
+      .Times(1);
+  autofill_image_fetcher()->FetchCreditCardArtImagesForURLs(
+      {failing_url},
+      base::span_from_ref(AutofillImageFetcherBase::ImageSize::kSmall));
+}
+
+// Verifies that subsequent `OnImageFetched()` calls for an already-cached URL
+// preserve the existing cached `gfx::Image` instance and its address, and do
+// not double-log the overall result metric.
+TEST_F(AutofillImageFetcherTest, OnImageFetched_DoesNotOverwriteCachedImage) {
+  GURL fake_url = GURL("https://www.example.com/fake_image1");
+  gfx::Image first_image = gfx::test::CreateImage(1, 2);
+  gfx::Image second_image = gfx::test::CreateImage(3, 4);
+  base::HistogramTester histogram_tester;
+
+  autofill_image_fetcher()->SimulateOnImageFetched(
+      fake_url, first_image,
+      AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  const gfx::Image* cached_before =
+      autofill_image_fetcher()->GetCachedImageForUrl(
+          fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  ASSERT_NE(cached_before, nullptr);
+
+  autofill_image_fetcher()->SimulateOnImageFetched(
+      fake_url, second_image,
+      AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  const gfx::Image* cached_after =
+      autofill_image_fetcher()->GetCachedImageForUrl(
+          fake_url, AutofillImageFetcherBase::ImageType::kCreditCardArtImage);
+  EXPECT_EQ(cached_before, cached_after);
+  EXPECT_TRUE(gfx::test::AreImagesEqual(first_image, *cached_after));
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.ImageFetcher.CreditCardArt.OverallResultOnBrowserStart", true,
+      1);
 }
 }  // namespace autofill

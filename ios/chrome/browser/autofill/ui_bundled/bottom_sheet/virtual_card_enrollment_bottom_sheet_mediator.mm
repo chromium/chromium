@@ -72,9 +72,9 @@ class UiModelObserverBridge
   self = [super init];
   if (self) {
     UIImage* icon = nil;
-    bool cardArtAvailable = model->enrollment_fields().card_art_image;
+    bool cardArtAvailable = !model->enrollment_fields().card_art_image.isNull();
     if (cardArtAvailable) {
-      icon = UIImageFromImageSkia(*model->enrollment_fields().card_art_image);
+      icon = UIImageFromImageSkia(model->enrollment_fields().card_art_image);
     }
     autofill::VirtualCardEnrollMetricsLogger::OnCardArtAvailable(
         cardArtAvailable,

@@ -8,12 +8,12 @@
 #include <map>
 #include <memory>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/ui/autofill_image_fetcher_base.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
-
-class GURL;
+#include "url/gurl.h"
 
 namespace gfx {
 class Image;
@@ -76,9 +76,11 @@ class AutofillImageFetcher : public AutofillImageFetcherBase {
  protected:
   AutofillImageFetcher();
 
-  // Called when an image is fetched. If the fetch was unsuccessful,
-  // `image` will be an empty gfx::Image().
+  // Called when an image is fetched for `resolved_url` (the result of
+  // `ResolveImageURL(image_url, image_type)`). If the fetch was unsuccessful,
+  // `image` will be an empty `gfx::Image()`.
   void OnImageFetched(const GURL& image_url,
+                      const GURL& resolved_url,
                       ImageType image_type,
                       const gfx::Image& image,
                       const image_fetcher::RequestMetadata& metadata);
@@ -94,9 +96,15 @@ class AutofillImageFetcher : public AutofillImageFetcherBase {
 
  private:
   void FetchImageForURL(const GURL& image_url, ImageType image_type);
+  void RetryFetchImageForURL(const GURL& image_url,
+                             const GURL& previous_resolved_url,
+                             ImageType image_type);
 
   // Keeps track of the number of fetch attempts for a given URL.
   std::map<GURL, int> fetch_attempt_counter_;
+  // Tracks resolved URLs with an in-flight fetch (including during retry
+  // backoff) to avoid duplicate concurrent requests for the same URL.
+  base::flat_set<GURL> in_flight_fetches_;
   // An in-memory image cache which stores post-processed images.
   std::map<GURL, std::unique_ptr<gfx::Image>> cached_images_;
 };

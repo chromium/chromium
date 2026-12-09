@@ -18,7 +18,7 @@ namespace autofill {
 namespace {
 
 VirtualCardEnrollmentFields CreateVirtualCardEnrollmentFields(
-    gfx::ImageSkia* card_art_image) {
+    const gfx::ImageSkia& card_art_image) {
   VirtualCardEnrollmentFields virtual_card_enrollment_fields;
   virtual_card_enrollment_fields.credit_card = test::GetFullServerCard();
   virtual_card_enrollment_fields.card_art_image = card_art_image;
@@ -39,7 +39,7 @@ class ControllerTestSupport {
         controller_(static_cast<VirtualCardEnrollBubbleControllerImpl*>(
             VirtualCardEnrollBubbleControllerImpl::GetOrCreate(web_contents))) {
     virtual_card_enrollment_fields_ =
-        CreateVirtualCardEnrollmentFields(&card_art_image_);
+        CreateVirtualCardEnrollmentFields(card_art_image_);
   }
 
   VirtualCardEnrollBubbleControllerImpl* controller() const {

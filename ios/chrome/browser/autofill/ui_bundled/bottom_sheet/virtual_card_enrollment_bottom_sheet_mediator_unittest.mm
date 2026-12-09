@@ -165,7 +165,7 @@ TEST_F(VirtualCardEnrollmentBottomSheetMediatorTest, LogsShownMetric) {
 TEST_F(VirtualCardEnrollmentBottomSheetMediatorTest,
        LogsCardArtAvailableMetric) {
   std::unique_ptr<autofill::VirtualCardEnrollUiModel> model(MakeModel());
-  test_api(*model).enrollment_fields().card_art_image = &fake_card_art_;
+  test_api(*model).enrollment_fields().card_art_image = fake_card_art_;
   VirtualCardEnrollmentBottomSheetMediator* mediator =
       MakeMediator(std::move(model));
 

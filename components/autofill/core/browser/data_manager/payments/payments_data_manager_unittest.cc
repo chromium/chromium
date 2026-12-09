@@ -3434,6 +3434,30 @@ TEST_F(PaymentsDataManagerTest, ProcessCardArtUrlChanges) {
   wait_for_fetch_images_for_url();
 }
 
+// Verifies that `ProcessCardArtUrlChanges()` deduplicates card art URLs shared
+// across multiple server credit cards before requesting fetches.
+TEST_F(PaymentsDataManagerTest, ProcessCardArtUrlChanges_DeduplicatesUrls) {
+  MockAutofillImageFetcher mock_image_fetcher;
+  test_api(payments_data_manager()).SetImageFetcher(&mock_image_fetcher);
+
+  const GURL shared_url("https://www.example.com/shared_art");
+  CreditCard card1 = test::GetMaskedServerCardVisa();
+  card1.set_server_id("card_server_id_1");
+  card1.set_card_art_url(shared_url);
+  CreditCard card2 = test::GetMaskedServerCardAmex();
+  card2.set_server_id("card_server_id_2");
+  card2.set_card_art_url(shared_url);
+
+  GetServerDataTable()->SetServerCreditCards({card1, card2});
+
+  EXPECT_CALL(mock_image_fetcher,
+              FetchCreditCardArtImagesForURLs(testing::ElementsAre(shared_url),
+                                              testing::_));
+  payments_data_manager().Refresh();
+  WaitForOnPaymentsDataChanged();
+  test_api(payments_data_manager()).SetImageFetcher(nullptr);
+}
+
 // Params:
 // 1. Whether the benefits toggle is turned on or off.
 class PaymentsDataManagerStartupBenefitsTest
