@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_ACTION_CONTAINER_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_TAB_STRIP_ACTION_CONTAINER_H_
 
+#include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
@@ -49,6 +50,10 @@ class TabStripActionContainer : public views::View,
 
   views::LabelButton* GetGlicButtonForTesting() { return glic_button_; }
   views::Separator* GetSeparatorForTesting() { return separator_; }
+
+  // Disables mouse-hover expansion locking for testing while the returned
+  // object is alive.
+  [[nodiscard]] static base::AutoReset<bool> DisableHoverLockForTesting();
 
   glic::TabStripGlicActorTaskIcon* glic_secondary_button() {
     return glic_secondary_button_;

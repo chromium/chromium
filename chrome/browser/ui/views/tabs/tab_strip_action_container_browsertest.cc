@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
 
+#include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -188,6 +189,13 @@ class TabStripActionContainerBrowserTest : public InProcessBrowserTest {
  protected:
   glic::GlicTestEnvironment glic_test_environment_;
   base::test::ScopedFeatureList feature_list_;
+
+ private:
+  // Prevent the ambient OS cursor on shared desktops from hover-locking nudge
+  // show, hide, or secondary nudge label updates. Hover-lock behavior is
+  // covered in `TabStripActionContainerActivityHubTest`.
+  base::AutoReset<bool> disable_hover_lock_ =
+      TabStripActionContainer::DisableHoverLockForTesting();
 };
 
 IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
