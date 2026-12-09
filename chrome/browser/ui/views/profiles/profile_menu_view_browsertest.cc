@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <array>
+#include <optional>
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
@@ -74,6 +75,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
+#include "chrome/browser/ui/views/controls/hover_button.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_view_base.h"
@@ -117,6 +119,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
@@ -174,6 +177,7 @@
 #include "ui/views/widget/any_widget_observer.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/ui/webui/signin/signout_confirmation/signout_confirmation_ui.h"
 #include "chrome/browser/ui/webui/signin/signout_confirmation/test_signout_confirmation_handler_waiter.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -3148,3 +3152,242 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewTriggerTimeBrowserTest,
   ASSERT_TRUE(new_browser);
   ExpectLaunchTriggerTime(new_browser, base::TimeTicks());
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+namespace {
+
+HoverButton* FindHoverButtonWithTitle(views::View* root,
+                                      const std::u16string& title) {
+  if (auto* hover_button = views::AsViewClass<HoverButton>(root)) {
+    if (hover_button->title() && hover_button->title()->GetText() == title) {
+      return hover_button;
+    }
+  }
+  for (views::View* child : root->children()) {
+    if (HoverButton* found = FindHoverButtonWithTitle(child, title)) {
+      return found;
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+constexpr std::array kActionableItems_SingleProfileWithSwitchAccountRow = {
+    ProfileMenuViewBase::ActionableItem::kHistorySyncButton,
+    ProfileMenuViewBase::ActionableItem::kAutofillSettingsButton,
+    ProfileMenuViewBase::ActionableItem::kManageGoogleAccountButton,
+    ProfileMenuViewBase::ActionableItem::kEditProfileButton,
+    ProfileMenuViewBase::ActionableItem::kAccountSettingsButton,
+    ProfileMenuViewBase::ActionableItem::kSignoutButton,
+    ProfileMenuViewBase::ActionableItem::kAddNewProfileButton,
+    ProfileMenuViewBase::ActionableItem::kGuestProfileButton,
+    ProfileMenuViewBase::ActionableItem::kManageProfilesButton,
+    ProfileMenuViewBase::ActionableItem::kSwitchAccountButton,
+    ProfileMenuViewBase::ActionableItem::kHistorySyncButton};
+
+class ProfileMenuClickTestWithAccountSwitching : public ProfileMenuClickTest {
+ public:
+  ProfileMenuClickTestWithAccountSwitching() {
+    feature_list_.InitWithFeatures(
+        {switches::kEnableAccountPreviewData,
+         switches::kEnableAccountPreviewSwitchingAccount},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+PROFILE_MENU_CLICK_TEST_F(
+    ProfileMenuClickTestWithAccountSwitching,
+    kActionableItems_SingleProfileWithSwitchAccountRow,
+    ProfileMenuClickTest_SingleProfileWithSwitchAccountRow) {
+  profiles::UpdateProfileName(browser()->GetProfile(), u"Custom name");
+  Signin();
+  AccountInfo primary_account =
+      identity_manager()->FindExtendedAccountInfoByAccountId(
+          identity_manager()->GetPrimaryAccountId(
+              signin::ConsentLevel::kSignin));
+  AccountInfo secondary_account = signin::MakeAccountAvailable(
+      identity_manager(),
+      signin::AccountAvailabilityOptionsBuilder(test_url_loader_factory())
+          .Build("secondary@gmail.com"));
+
+  SigninPrefs(*browser()->GetProfile()->GetPrefs())
+      .SetAccountSwitchingSwitchBackWindowStartTime(
+          secondary_account.GetGaiaId(), primary_account.GetGaiaId(),
+          base::Time::Now());
+  RunTest();
+}
+
+class ProfileMenuViewSwitchAccountBrowserTest : public ProfileMenuViewTestBase,
+                                                public SigninBrowserTestBase {
+ public:
+  ProfileMenuViewSwitchAccountBrowserTest()
+      : ProfileMenuViewTestBase(/*override_testing_factories=*/false) {
+    feature_list_.InitWithFeatures(
+        {switches::kEnableAccountPreviewData,
+         switches::kEnableAccountPreviewSwitchingAccount},
+        {});
+  }
+
+  void SetUpOnMainThread() override {
+    SigninBrowserTestBase::SetUpOnMainThread();
+    SetTargetBrowser(browser());
+  }
+
+  void SetSwitchBackWindow(const AccountInfo& account_a,
+                           const AccountInfo& account_b,
+                           base::Time start_time = base::Time::Now()) {
+    SigninPrefs(*browser()->GetProfile()->GetPrefs())
+        .SetAccountSwitchingSwitchBackWindowStartTime(
+            account_a.GetGaiaId(), account_b.GetGaiaId(), start_time);
+  }
+
+  void CloseProfileMenu() {
+    if (!profile_menu_view()) {
+      return;
+    }
+    views::test::WidgetDestroyedWaiter waiter(profile_menu_view()->GetWidget());
+    profile_menu_view()->GetWidget()->CloseWithReason(
+        views::Widget::ClosedReason::kUnspecified);
+    waiter.Wait();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
+                       TogglesBetweenAccountsFromProfileMenu) {
+  AccountInfo account_a =
+      identity_test_env()->MakeAccountAvailable("account.a@gmail.com");
+  AccountInfo account_b = identity_test_env()->MakePrimaryAccountAvailable(
+      "account.b@gmail.com", signin::ConsentLevel::kSignin);
+  SetSwitchBackWindow(account_a, account_b);
+
+  const std::u16string label_a =
+      signin::GetAccountSwitchingProfileMenuButtonLabel("account.a@gmail.com");
+  const std::u16string label_b =
+      signin::GetAccountSwitchingProfileMenuButtonLabel("account.b@gmail.com");
+
+  base::HistogramTester histogram_tester;
+
+  // Clicking the row switches B -> A and closes the menu.
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  HoverButton* switch_button =
+      FindHoverButtonWithTitle(profile_menu_view(), label_a);
+  ASSERT_NE(switch_button, nullptr);
+  {
+    views::test::WidgetDestroyedWaiter waiter(profile_menu_view()->GetWidget());
+    Click(switch_button);
+    waiter.Wait();
+  }
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                signin::ConsentLevel::kSignin),
+            account_a.GetAccountId());
+  histogram_tester.ExpectUniqueSample(
+      "Profile.Menu.ClickedActionableItem",
+      ProfileMenuViewBase::ActionableItem::kSwitchAccountButton, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Completed",
+      signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 1);
+
+  // Reopening shows the flipped row for B; clicking toggles A -> B.
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
+  switch_button = FindHoverButtonWithTitle(profile_menu_view(), label_b);
+  ASSERT_NE(switch_button, nullptr);
+  {
+    views::test::WidgetDestroyedWaiter waiter(profile_menu_view()->GetWidget());
+    Click(switch_button);
+    waiter.Wait();
+  }
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                signin::ConsentLevel::kSignin),
+            account_b.GetAccountId());
+  histogram_tester.ExpectUniqueSample(
+      "Profile.Menu.ClickedActionableItem",
+      ProfileMenuViewBase::ActionableItem::kSwitchAccountButton, 2);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Completed",
+      signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
+                       LongEmailElidesWithinMenuWidth) {
+  constexpr char kLongEmail[] =
+      "very.long.account.switching.user.name.for.elision@gmail.com";
+  AccountInfo account_a = identity_test_env()->MakeAccountAvailable(kLongEmail);
+  AccountInfo account_b = identity_test_env()->MakePrimaryAccountAvailable(
+      "account.b@gmail.com", signin::ConsentLevel::kSignin);
+  SetSwitchBackWindow(account_a, account_b);
+
+  const std::u16string expected_label =
+      signin::GetAccountSwitchingProfileMenuButtonLabel(kLongEmail);
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  HoverButton* switch_button =
+      FindHoverButtonWithTitle(profile_menu_view(), expected_label);
+  ASSERT_NE(switch_button, nullptr);
+  EXPECT_EQ(switch_button->title()->GetElideBehavior(), gfx::ELIDE_TAIL);
+  EXPECT_LE(switch_button->width(), profile_menu_view()->width());
+  CloseProfileMenu();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ProfileMenuViewSwitchAccountBrowserTest,
+    HiddenWhenExpiredOrAccountRemovedOrOtherProfileSignedIn) {
+  AccountInfo account_a =
+      identity_test_env()->MakeAccountAvailable("account.a@gmail.com");
+  AccountInfo account_b = identity_test_env()->MakePrimaryAccountAvailable(
+      "account.b@gmail.com", signin::ConsentLevel::kSignin);
+  const std::u16string label_a =
+      signin::GetAccountSwitchingProfileMenuButtonLabel("account.a@gmail.com");
+
+  // 1. Expired timestamp hides the row and clears the pref.
+  SetSwitchBackWindow(
+      account_a, account_b,
+      base::Time::Now() -
+          signin::AccountSwitchingManager::kSwitchBackWindowDuration -
+          base::Seconds(1));
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    account_a.GetGaiaId(), account_b.GetGaiaId()),
+            std::nullopt);
+  CloseProfileMenu();
+
+  // 2. Signing another profile into account A removes the row permanently.
+  SetSwitchBackWindow(account_a, account_b);
+  Profile* other_profile = CreateAdditionalProfile();
+  ProfileAttributesEntry* other_entry =
+      g_browser_process->profile_manager()
+          ->GetProfileAttributesStorage()
+          .GetProfileAttributesWithPath(other_profile->GetPath());
+  ASSERT_NE(other_entry, nullptr);
+  other_entry->SetAuthInfo(account_a.GetGaiaId(), u"account.a@gmail.com",
+                           /*is_consented_primary_account=*/false);
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    account_a.GetGaiaId(), account_b.GetGaiaId()),
+            std::nullopt);
+  CloseProfileMenu();
+  other_entry->SetAuthInfo(GaiaId(), u"",
+                           /*is_consented_primary_account=*/false);
+
+  // 3. Removing account A from the profile removes the row permanently.
+  SetSwitchBackWindow(account_a, account_b);
+  identity_test_env()->RemoveRefreshTokenForAccount(account_a.GetAccountId());
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    account_a.GetGaiaId(), account_b.GetGaiaId()),
+            std::nullopt);
+  CloseProfileMenu();
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)

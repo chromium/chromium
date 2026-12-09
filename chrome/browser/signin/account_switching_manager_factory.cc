@@ -56,11 +56,14 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   Profile* profile = Profile::FromBrowserContext(context);
   if (!signin::AccountSwitchingManager::IsFeatureEnabled()) {
-    // Clear any persisted switching tags when the feature is disabled or
-    // rolled back so stale tags do not keep emitting metrics without an
-    // active manager (no-op if no tags are set).
+    // Clear any persisted switching tags and switch-back window when the
+    // feature is disabled or rolled back so stale tags do not keep emitting
+    // metrics without an active manager and a stale switch-back row cannot
+    // reappear without tags if re-enabled (no-op if absent).
     if (PrefService* prefs = profile->GetPrefs()) {
-      SigninPrefs(*prefs).ClearAllAccountSwitchingTags();
+      SigninPrefs signin_prefs(*prefs);
+      signin_prefs.ClearAllAccountSwitchingTags();
+      signin_prefs.ClearAllAccountSwitchingSwitchBackWindows();
     }
     return nullptr;
   }

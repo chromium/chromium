@@ -484,26 +484,18 @@ std::vector<net::SchemefulSite> GetDeviceBoundSessionRestrictedSites() {
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
+SwitchPrimaryAccountWithinProfileResult CanSwitchPrimaryAccountWithinProfile(
     const PrefService* profile_prefs,
     const PrefService* local_state,
     SigninClient* signin_client,
-    signin::IdentityManager* identity_manager,
-    AccountReconcilor* account_reconcilor,
-    metrics::ProfileMetricsService* profile_metrics_service,
-    const CoreAccountId& target_account_id,
-    signin_metrics::AccessPoint access_point) {
+    const signin::IdentityManager* identity_manager,
+    const CoreAccountId& target_account_id) {
   // TODO(crbug.com/587799673): Extract and reuse a shared non-UI sign-in
   // eligibility helper (shared with `CanOfferSignin()`) for the generic profile
   // and account eligibility checks below.
   CHECK(profile_prefs);
   CHECK(signin_client);
   CHECK(identity_manager);
-  CHECK(account_reconcilor);
-  CHECK(profile_metrics_service);
-  signin::PrimaryAccountMutator* primary_account_mutator =
-      identity_manager->GetPrimaryAccountMutator();
-  CHECK(primary_account_mutator);
 
   if (!profile_prefs->GetBoolean(prefs::kSigninAllowed)) {
     return SwitchPrimaryAccountWithinProfileResult::kSigninNotAllowed;
@@ -597,6 +589,33 @@ SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
           target_account_info.GetGaiaId())) {
     return SwitchPrimaryAccountWithinProfileResult::
         kAccountSignedInOnOtherProfile;
+  }
+
+  return SwitchPrimaryAccountWithinProfileResult::kSuccess;
+}
+
+SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
+    const PrefService* profile_prefs,
+    const PrefService* local_state,
+    SigninClient* signin_client,
+    signin::IdentityManager* identity_manager,
+    AccountReconcilor* account_reconcilor,
+    metrics::ProfileMetricsService* profile_metrics_service,
+    const CoreAccountId& target_account_id,
+    signin_metrics::AccessPoint access_point) {
+  CHECK(identity_manager);
+  CHECK(account_reconcilor);
+  CHECK(profile_metrics_service);
+  signin::PrimaryAccountMutator* primary_account_mutator =
+      identity_manager->GetPrimaryAccountMutator();
+  CHECK(primary_account_mutator);
+
+  if (const SwitchPrimaryAccountWithinProfileResult result =
+          CanSwitchPrimaryAccountWithinProfile(profile_prefs, local_state,
+                                               signin_client, identity_manager,
+                                               target_account_id);
+      result != SwitchPrimaryAccountWithinProfileResult::kSuccess) {
+    return result;
   }
 
   // Lock `AccountReconcilor` across the two-step switch so that it does not

@@ -197,6 +197,17 @@ class SigninPrefsAccessor {
                                       bool value);
   bool GetMultipleAccountsBooleanPref(const base::flat_set<GaiaId>& gaia_ids,
                                       std::string_view key) const;
+  void SetMultipleAccountsTimePref(const base::flat_set<GaiaId>& gaia_ids,
+                                   std::string_view key,
+                                   base::Time value);
+  std::optional<base::Time> GetMultipleAccountsTimePref(
+      const base::flat_set<GaiaId>& gaia_ids,
+      std::string_view key) const;
+  // Removes `key` from all entries in `signin.multiple_accounts_metadata_list`
+  // in a single pref update without dirtying prefs if absent. Entries whose
+  // `prefs` dictionary becomes empty are also removed from the list. Returns
+  // the number of entries from which `key` was removed.
+  size_t ClearMultipleAccountsPrefForAllEntries(std::string_view key);
 
   void SetDeprecatedPrefForTesting(const GaiaId& gaia_id);
   std::optional<int> GetDeprecatedPrefForTesting(const GaiaId& gaia_id) const;

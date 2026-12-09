@@ -91,8 +91,9 @@ class ProfileMenuViewBase : public content::WebContentsDelegate,
     kBatchUploadWindows10DepreciationAsPrimaryButton = 30,
     kPasskeyUnlockButton = 31,
     kSigninOnPhoneButton = 32,
+    kSwitchAccountButton = 33,
 
-    kMaxValue = kSigninOnPhoneButton,
+    kMaxValue = kSwitchAccountButton,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/enums.xml:ProfileMenuActionableItem)
 

@@ -101,6 +101,7 @@ class ProfileMenuView : public ProfileMenuViewBase {
   void OnBatchUploadButtonClicked(ActionableItem button_type);
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   void OnCrossDeviceSigninButtonClicked();
+  void OnSwitchAccountButtonClicked();
 #endif
 
   // We normally close the bubble any time it becomes inactive but this can lead
@@ -126,6 +127,7 @@ class ProfileMenuView : public ProfileMenuViewBase {
   void MaybeBuildCloseBrowsersButton();
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   void MaybeBuildCrossDeviceSigninButton();
+  void MaybeBuildSwitchAccountButton();
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   void MaybeBuildSignoutButton();
   void BuildFeatureButtons();

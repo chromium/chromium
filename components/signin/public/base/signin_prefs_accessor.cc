@@ -686,6 +686,83 @@ bool SigninPrefsAccessor::GetMultipleAccountsBooleanPref(
   return dict ? dict->FindBool(key).value_or(false) : false;
 }
 
+void SigninPrefsAccessor::SetMultipleAccountsTimePref(
+    const base::flat_set<GaiaId>& gaia_ids,
+    std::string_view key,
+    base::Time value) {
+  ValidateMultipleAccountsKey(gaia_ids);
+  CheckRegisteredPrefType(base::PassKey<SigninPrefsAccessor>(), {}, key,
+                          base::Value::Type::STRING,
+                          /*expected_is_timestamp=*/true,
+                          /*expected_is_multiple_accounts=*/true);
+  ScopedListPrefUpdate scoped_update(&pref_service_.get(),
+                                     kMultipleAccountsMetadataList);
+  base::DictValue* dict =
+      EnsureMultipleAccountsPrefsDict(*scoped_update, gaia_ids);
+  dict->Set(key, base::TimeToValue(value));
+}
+
+std::optional<base::Time> SigninPrefsAccessor::GetMultipleAccountsTimePref(
+    const base::flat_set<GaiaId>& gaia_ids,
+    std::string_view key) const {
+  ValidateMultipleAccountsKey(gaia_ids);
+  CheckRegisteredPrefType(base::PassKey<SigninPrefsAccessor>(), {}, key,
+                          base::Value::Type::STRING,
+                          /*expected_is_timestamp=*/true,
+                          /*expected_is_multiple_accounts=*/true);
+  const base::DictValue* dict =
+      FindMultipleAccountsPrefsDict(*pref_service_, gaia_ids);
+  if (!dict) {
+    return std::nullopt;
+  }
+  const base::Value* value = dict->Find(key);
+  return value ? base::ValueToTime(value) : std::nullopt;
+}
+
+size_t SigninPrefsAccessor::ClearMultipleAccountsPrefForAllEntries(
+    std::string_view key) {
+  RequireRegisteredPref(base::PassKey<SigninPrefsAccessor>(), {}, key,
+                        /*expected_is_multiple_accounts=*/true);
+  if (!pref_service_->FindPreference(kMultipleAccountsMetadataList)
+           ->IsUserControlled()) {
+    return 0;
+  }
+
+  bool has_match = false;
+  for (const base::Value& entry_value :
+       pref_service_->GetList(kMultipleAccountsMetadataList)) {
+    const base::DictValue* entry_dict = entry_value.GetIfDict();
+    const base::DictValue* prefs_dict =
+        entry_dict ? entry_dict->FindDict(kMultiAccountPrefsKey) : nullptr;
+    if (prefs_dict && prefs_dict->contains(key)) {
+      has_match = true;
+      break;
+    }
+  }
+  if (!has_match) {
+    return 0;
+  }
+
+  size_t removed_count = 0;
+  ScopedListPrefUpdate scoped_update(&pref_service_.get(),
+                                     kMultipleAccountsMetadataList);
+  for (base::Value& entry_value : *scoped_update) {
+    base::DictValue* entry_dict = entry_value.GetIfDict();
+    base::DictValue* prefs_dict =
+        entry_dict ? entry_dict->FindDict(kMultiAccountPrefsKey) : nullptr;
+    if (prefs_dict && prefs_dict->Remove(key)) {
+      ++removed_count;
+    }
+  }
+  scoped_update->EraseIf([](const base::Value& entry_value) {
+    const base::DictValue* entry_dict = entry_value.GetIfDict();
+    const base::DictValue* prefs_dict =
+        entry_dict ? entry_dict->FindDict(kMultiAccountPrefsKey) : nullptr;
+    return prefs_dict && prefs_dict->empty();
+  });
+  return removed_count;
+}
+
 void SigninPrefsAccessor::SetDeprecatedPrefForTesting(const GaiaId& gaia_id) {
   CHECK(!gaia_id.empty());
   ScopedDictPrefUpdate scoped_update(&pref_service_.get(), kSigninAccountPrefs);

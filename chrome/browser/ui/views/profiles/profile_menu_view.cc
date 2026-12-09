@@ -105,6 +105,8 @@
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -1262,6 +1264,43 @@ void ProfileMenuView::OnCrossDeviceSigninButtonClicked() {
                                 CrossDeviceSigninPromoEntryPoint::kProfileMenu,
                                 base::DoNothing());
 }
+
+void ProfileMenuView::MaybeBuildSwitchAccountButton() {
+  CHECK(!profile().IsGuestSession());
+  signin::AccountSwitchingManager* account_switching_manager =
+      AccountSwitchingManagerFactory::GetForProfile(&profile());
+  if (!account_switching_manager) {
+    return;
+  }
+
+  std::optional<AccountInfo> target_account =
+      account_switching_manager->GetSwitchBackTargetAccount();
+  if (!target_account.has_value()) {
+    return;
+  }
+
+  AddProfileManagementFeatureButton(
+      features::IsRoundedIconsEnabled() ? vector_icons::kUndoIcon
+                                        : vector_icons::kUndoOldIcon,
+      signin::GetAccountSwitchingProfileMenuButtonLabel(
+          target_account->GetEmail()),
+      base::BindRepeating(&ProfileMenuView::OnSwitchAccountButtonClicked,
+                          base::Unretained(this)));
+}
+
+void ProfileMenuView::OnSwitchAccountButtonClicked() {
+  OnActionableItemClicked(ActionableItem::kSwitchAccountButton);
+  if (!perform_menu_actions()) {
+    return;
+  }
+  // Closing the menu may delete `this`.
+  Profile* profile_ptr = &profile();
+  GetWidget()->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+  if (signin::AccountSwitchingManager* account_switching_manager =
+          AccountSwitchingManagerFactory::GetForProfile(profile_ptr)) {
+    account_switching_manager->SwitchBackAccount();
+  }
+}
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 void ProfileMenuView::GetProfilesForOtherProfilesSection(
@@ -1373,4 +1412,8 @@ void ProfileMenuView::BuildProfileManagementFeatureButtons() {
       l10n_util::GetStringUTF16(IDS_PROFILE_MENU_MANAGE_PROFILES),
       base::BindRepeating(&ProfileMenuView::OnManageProfilesButtonClicked,
                           base::Unretained(this)));
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  MaybeBuildSwitchAccountButton();
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }

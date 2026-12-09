@@ -87,6 +87,7 @@ class AccountSwitchingManager : public KeyedService,
   static constexpr base::TimeDelta kGlobalExplicitDismissalCooldown =
       base::Days(28);
   static constexpr base::TimeDelta kPostSwitchCooldown = base::Days(7);
+  static constexpr base::TimeDelta kSwitchBackWindowDuration = base::Days(7);
   static constexpr int kMaxPairExplicitDismissals = 2;
 
   static bool IsFeatureEnabled();
@@ -129,8 +130,17 @@ class AccountSwitchingManager : public KeyedService,
   // KeyedService:
   void Shutdown() override;
 
-  // IdentityManager::Observer:
-  void OnPrimaryAccountChanged(const PrimaryAccountChangeEvent& event) override;
+  // Returns the target account for the active 7-day Arm 1 Profile Menu
+  // switch-back row, or `std::nullopt` if no valid window is active or the
+  // target account cannot currently be switched to. Permanently clears expired
+  // or invalidated switch-back state from `SigninPrefs`.
+  std::optional<AccountInfo> GetSwitchBackTargetAccount();
+  // Executes an in-profile primary-account switch to the other account in the
+  // active 7-day Arm 1 switch-back pair using
+  // `signin_metrics::AccessPoint::kProfileMenuSwitchAccount`, keeping the
+  // original 7-day window start timestamp so the user can toggle `A <-> B`
+  // until expiration. Returns true if the switch succeeded.
+  bool SwitchBackAccount();
 
   bool CanShowPromoForTesting() const;
   void TriggerStartupEvaluationForTesting();
@@ -139,6 +149,7 @@ class AccountSwitchingManager : public KeyedService,
   void CompleteSwitchForTesting(bool success);
   bool IsPromoActiveForTesting() const;
   bool IsSwitchInProgressForTesting() const;
+  bool IsSwitchBackWindowActiveForTesting() const;
   bool HasCompletedStartupEvaluationForTesting() const;
 
  private:
@@ -148,6 +159,18 @@ class AccountSwitchingManager : public KeyedService,
 
     bool operator==(const AccountPair&) const = default;
   };
+
+  struct SwitchBackWindow {
+    AccountPair pair;
+    base::Time start_time;
+  };
+
+  // IdentityManager::Observer:
+  void OnPrimaryAccountChanged(const PrimaryAccountChangeEvent& event) override;
+  void OnRefreshTokensLoaded() override;
+  void OnRefreshTokenRemovedForAccount(
+      const CoreAccountId& account_id) override;
+  void OnExtendedAccountInfoRemoved(const AccountInfo& info) override;
 
   // Promo eligibility checks.
   std::optional<AccountPair> GetEligiblePromoPair(
@@ -165,7 +188,11 @@ class AccountSwitchingManager : public KeyedService,
 
   // Account switching checks and execution.
   bool IsProfileEligibleForSwitching() const;
+  std::optional<SwitchBackWindow> FindSwitchBackWindow() const;
   bool IsSwitchBackWindowActive() const;
+  void ActivateSwitchBackWindow(const AccountPair& pair, base::Time start_time);
+  void ValidateOrClearSwitchBackWindow();
+  void ClearSwitchBackWindow();
   bool StartSwitching(AccountPair pair);
   void OnNewProfileCreated(AccountSwitchingProfileCreationResult result);
   void OnSwitchFinished(bool success);
@@ -195,6 +222,13 @@ class AccountSwitchingManager : public KeyedService,
 
   std::optional<AccountPair> active_promo_;
   std::optional<AccountPair> active_switch_;
+  // True while `SwitchBackAccount()` is executing
+  // `SwitchPrimaryAccountWithinProfile()`. Prevents re-entrancy and stops our
+  // `IdentityManager::Observer` callbacks from clearing the switch-back window
+  // during the transient signed-out step (`RemovePrimaryAccountButKeepTokens`
+  // before `SetPrimaryAccount`). `OnAccountSwitchingPrimaryAccountSet()` still
+  // runs on `kSet` so `kSwitchedBack` tagging and switch-back metrics record.
+  bool is_switching_back_ = false;
   base::ScopedClosureRunner close_promo_bubble_;
 
   // Declared last so pending promo callbacks are invalidated before

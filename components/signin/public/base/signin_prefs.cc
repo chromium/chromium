@@ -773,6 +773,29 @@ bool SigninPrefs::IsAccountSwitchingPromoSuppressedBySwitch(
       signin::internal::kAccountSwitchingPromoSuppressedBySwitch);
 }
 
+void SigninPrefs::SetAccountSwitchingSwitchBackWindowStartTime(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2,
+    base::Time start_time) {
+  accessor_.SetMultipleAccountsTimePref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingSwitchBackWindowStartTime, start_time);
+}
+
+std::optional<base::Time>
+SigninPrefs::GetAccountSwitchingSwitchBackWindowStartTime(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) const {
+  return accessor_.GetMultipleAccountsTimePref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingSwitchBackWindowStartTime);
+}
+
+void SigninPrefs::ClearAllAccountSwitchingSwitchBackWindows() {
+  accessor_.ClearMultipleAccountsPrefForAllEntries(
+      signin::internal::kAccountSwitchingSwitchBackWindowStartTime);
+}
+
 void SigninPrefs::SetDeprecatedPrefForTesting(const GaiaId& gaia_id) {
   accessor_.SetDeprecatedPrefForTesting(gaia_id);  // IN-TEST
 }

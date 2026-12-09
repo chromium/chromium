@@ -83,16 +83,21 @@ constexpr char kLastIgnoredTimeKey[] = "last_ignored_time";
 constexpr char kLastExplicitDismissalTimeKey[] = "last_explicit_dismissal_time";
 constexpr char kLastSwitchTimeKey[] = "last_switch_time";
 
+bool IsTimeWithinDuration(std::optional<base::Time> start_time,
+                          base::Time now,
+                          base::TimeDelta duration) {
+  // Ignore null timestamps and timestamps in the future (e.g. after backward
+  // wall-clock adjustment) so cooldowns and windows do not wedge indefinitely.
+  return start_time.has_value() && !start_time->is_null() &&
+         *start_time <= now && now - *start_time < duration;
+}
+
 bool IsCooldownActive(const base::DictValue& state_dict,
                       std::string_view timestamp_key,
                       base::Time now,
                       base::TimeDelta cooldown) {
-  std::optional<base::Time> timestamp =
-      base::ValueToTime(state_dict.Find(timestamp_key));
-  // Ignore null timestamps and timestamps in the future (e.g. after backward
-  // wall-clock adjustment) so promos do not wedge indefinitely.
-  return timestamp.has_value() && !timestamp->is_null() && *timestamp <= now &&
-         now - *timestamp < cooldown;
+  return IsTimeWithinDuration(base::ValueToTime(state_dict.Find(timestamp_key)),
+                              now, cooldown);
 }
 
 bool IsEligibleBrowserWindow(BrowserWindowInterface* browser) {
@@ -172,6 +177,8 @@ AccountSwitchingManager::AccountSwitchingManager(
       browser_collection_(browser_collection),
       profile_(profile) {
   identity_manager_observation_.Observe(&identity_manager_.get());
+  ValidateOrClearSwitchBackWindow();
+
   if (IsFeatureEnabled() && browser_collection_) {
     // Wait for the startup avatar greeting delay to finish, which assumes most
     // startup dependencies (refresh tokens loaded and a normal browser window
@@ -187,8 +194,8 @@ AccountSwitchingManager::AccountSwitchingManager(
 AccountSwitchingManager::~AccountSwitchingManager() = default;
 
 void AccountSwitchingManager::Shutdown() {
-  identity_manager_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
+  identity_manager_observation_.Reset();
   startup_delay_timer_.Stop();
   browser_collection_ = nullptr;
   profile_ = nullptr;
@@ -197,15 +204,104 @@ void AccountSwitchingManager::Shutdown() {
   close_promo_bubble_.RunAndReset();
 }
 
+std::optional<AccountInfo>
+AccountSwitchingManager::GetSwitchBackTargetAccount() {
+  if (!IsFeatureEnabled() ||
+      switches::kAccountPreviewSwitchingAccountDesktopArm.Get() !=
+          switches::AccountPreviewSwitchingAccountDesktopArm::
+              kInProfileSwitch ||
+      active_switch_.has_value() || is_switching_back_ ||
+      !identity_manager_->AreRefreshTokensLoaded()) {
+    return std::nullopt;
+  }
+
+  ValidateOrClearSwitchBackWindow();
+  std::optional<SwitchBackWindow> window = FindSwitchBackWindow();
+  if (!window.has_value() ||
+      signin_util::IsSigninPending(&identity_manager_.get())) {
+    return std::nullopt;
+  }
+
+  AccountInfo target_account =
+      identity_manager_->FindExtendedAccountInfoByGaiaId(
+          window->pair.target_gaia_id);
+  if (target_account.IsChildAccount() == Tribool::kTrue ||
+      signin_util::CanSwitchPrimaryAccountWithinProfile(
+          &prefs_.get(), local_state_, &signin_client_.get(),
+          &identity_manager_.get(), target_account.GetAccountId()) !=
+          signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess) {
+    return std::nullopt;
+  }
+
+  return target_account;
+}
+
+bool AccountSwitchingManager::SwitchBackAccount() {
+  std::optional<AccountInfo> target_account = GetSwitchBackTargetAccount();
+  if (!target_account.has_value()) {
+    return false;
+  }
+
+  bool success = false;
+  {
+    base::AutoReset<bool> switching_back(&is_switching_back_, true);
+    success =
+        signin_util::SwitchPrimaryAccountWithinProfile(
+            &prefs_.get(), local_state_, &signin_client_.get(),
+            &identity_manager_.get(), &account_reconcilor_.get(),
+            &profile_metrics_service_.get(), target_account->GetAccountId(),
+            signin_metrics::AccessPoint::kProfileMenuSwitchAccount) ==
+        signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
+  }
+
+  // Re-validate immediately after toggling (e.g. if `SetPrimaryAccount` failed
+  // after clearing the previous primary account).
+  ValidateOrClearSwitchBackWindow();
+  return success;
+}
+
 void AccountSwitchingManager::OnPrimaryAccountChanged(
     const PrimaryAccountChangeEvent& event) {
-  if (event.GetEventTypeFor(ConsentLevel::kSignin) !=
-      PrimaryAccountChangeEvent::Type::kSet) {
+  switch (event.GetEventTypeFor(ConsentLevel::kSignin)) {
+    case PrimaryAccountChangeEvent::Type::kNone:
+      return;
+    case PrimaryAccountChangeEvent::Type::kCleared:
+      if (!is_switching_back_) {
+        ClearSwitchBackWindow();
+      }
+      return;
+    case PrimaryAccountChangeEvent::Type::kSet:
+      OnAccountSwitchingPrimaryAccountSet(
+          *prefs_, event.GetCurrentState().primary_account.gaia,
+          event.GetSetPrimaryAccountAccessPoint());
+      if (!is_switching_back_) {
+        ValidateOrClearSwitchBackWindow();
+      }
+      return;
+  }
+}
+
+void AccountSwitchingManager::OnRefreshTokensLoaded() {
+  if (is_switching_back_) {
     return;
   }
-  OnAccountSwitchingPrimaryAccountSet(
-      *prefs_, event.GetCurrentState().primary_account.gaia,
-      event.GetSetPrimaryAccountAccessPoint());
+  ValidateOrClearSwitchBackWindow();
+}
+
+void AccountSwitchingManager::OnRefreshTokenRemovedForAccount(
+    const CoreAccountId& account_id) {
+  if (is_switching_back_) {
+    return;
+  }
+  ValidateOrClearSwitchBackWindow();
+}
+
+void AccountSwitchingManager::OnExtendedAccountInfoRemoved(
+    const AccountInfo& info) {
+  if (is_switching_back_) {
+    return;
+  }
+  ValidateOrClearSwitchBackWindow();
 }
 
 bool AccountSwitchingManager::CanShowPromoForTesting() const {
@@ -301,6 +397,10 @@ bool AccountSwitchingManager::IsPromoActiveForTesting() const {
 
 bool AccountSwitchingManager::IsSwitchInProgressForTesting() const {
   return active_switch_.has_value();
+}
+
+bool AccountSwitchingManager::IsSwitchBackWindowActiveForTesting() const {
+  return IsSwitchBackWindowActive();
 }
 
 bool AccountSwitchingManager::HasCompletedStartupEvaluationForTesting() const {
@@ -480,10 +580,89 @@ bool AccountSwitchingManager::IsProfileEligibleForSwitching() const {
   return !active_switch_.has_value() && !IsSwitchBackWindowActive();
 }
 
+std::optional<AccountSwitchingManager::SwitchBackWindow>
+AccountSwitchingManager::FindSwitchBackWindow() const {
+  if (!identity_manager_->AreRefreshTokensLoaded()) {
+    return std::nullopt;
+  }
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  if (primary_account.IsEmpty() || primary_account.gaia.empty()) {
+    return std::nullopt;
+  }
+
+  const SigninPrefs signin_prefs(*prefs_);
+  std::optional<SwitchBackWindow> match;
+  for (const CoreAccountInfo& account :
+       identity_manager_->GetAccountsWithRefreshTokens()) {
+    if (account.gaia.empty() || account.gaia == primary_account.gaia) {
+      continue;
+    }
+    std::optional<base::Time> start_time =
+        signin_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
+            primary_account.gaia, account.gaia);
+    if (!start_time.has_value()) {
+      continue;
+    }
+    if (match.has_value()) {
+      // At most one switch-back window should exist per profile; fail closed
+      // on duplicate entries.
+      return std::nullopt;
+    }
+    match = SwitchBackWindow{
+        .pair = {.primary_gaia_id = primary_account.gaia,
+                 .target_gaia_id = account.gaia},
+        .start_time = *start_time,
+    };
+  }
+  return match;
+}
+
 bool AccountSwitchingManager::IsSwitchBackWindowActive() const {
-  // TODO(crbug.com/585132769): Query the 7-day Profile Menu switch-back row
-  // pref state in `prefs_` once implemented.
-  return false;
+  std::optional<SwitchBackWindow> window = FindSwitchBackWindow();
+  return window.has_value() &&
+         IsTimeWithinDuration(window->start_time, base::Time::Now(),
+                              kSwitchBackWindowDuration) &&
+         !signin_client_->IsAccountSignedInOnOtherProfile(
+             window->pair.primary_gaia_id) &&
+         !signin_client_->IsAccountSignedInOnOtherProfile(
+             window->pair.target_gaia_id);
+}
+
+void AccountSwitchingManager::ActivateSwitchBackWindow(const AccountPair& pair,
+                                                       base::Time start_time) {
+  CHECK(!pair.primary_gaia_id.empty());
+  CHECK(!pair.target_gaia_id.empty());
+  CHECK_NE(pair.primary_gaia_id, pair.target_gaia_id);
+
+  SigninPrefs signin_prefs(*prefs_);
+  signin_prefs.ClearAllAccountSwitchingSwitchBackWindows();
+  signin_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
+      pair.primary_gaia_id, pair.target_gaia_id, start_time);
+}
+
+void AccountSwitchingManager::ValidateOrClearSwitchBackWindow() {
+  // Expiration and other-profile sign-in are intentionally checked only on
+  // startup / `OnRefreshTokensLoaded()` and on demand (no background session
+  // timer or `ProfileAttributesStorage` observer), so a window that expires or
+  // is invalidated by another profile mid-session may remain stored until the
+  // next validation or session restart.
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  if (primary_account.IsEmpty() || primary_account.gaia.empty()) {
+    ClearSwitchBackWindow();
+    return;
+  }
+  if (!identity_manager_->AreRefreshTokensLoaded()) {
+    return;
+  }
+  if (!IsSwitchBackWindowActive()) {
+    ClearSwitchBackWindow();
+  }
+}
+
+void AccountSwitchingManager::ClearSwitchBackWindow() {
+  SigninPrefs(*prefs_).ClearAllAccountSwitchingSwitchBackWindows();
 }
 
 bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
@@ -510,12 +689,11 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
               signin_metrics::AccessPoint::kAccountSwitchingPromo) ==
           signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
       if (success) {
+        const base::Time now = base::Time::Now();
         MarkInProfileAccountSwitch(*prefs_, active_switch_->primary_gaia_id,
-                                   active_switch_->target_gaia_id,
-                                   base::Time::Now());
+                                   active_switch_->target_gaia_id, now);
+        ActivateSwitchBackWindow(*active_switch_, now);
       }
-      // TODO(crbug.com/585132769): Activate the 7-day Profile Menu switch-back
-      // window when `success` is true.
       OnSwitchFinished(success);
       return success;
     }

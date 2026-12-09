@@ -251,6 +251,22 @@ enum class SwitchPrimaryAccountWithinProfileResult {
   kSigninFailed,
 };
 
+// Validates all preconditions checked by `SwitchPrimaryAccountWithinProfile()`
+// without mutating account state. Returns `kSuccess` if switching to
+// `target_account_id` is currently allowed, or the specific failure reason
+// otherwise.
+//
+// `profile_prefs`, `signin_client`, and `identity_manager` must be non-null.
+// `local_state` is checked for `prefs::kGoogleServicesUsernamePattern` and may
+// be null (in which case username pattern restrictions are skipped).
+[[nodiscard]] SwitchPrimaryAccountWithinProfileResult
+CanSwitchPrimaryAccountWithinProfile(
+    const PrefService* profile_prefs,
+    const PrefService* local_state,
+    SigninClient* signin_client,
+    const signin::IdentityManager* identity_manager,
+    const CoreAccountId& target_account_id);
+
 // Switches the primary account within a profile to `target_account_id` at
 // `ConsentLevel::kSignin`, leaving the previous primary account signed in as a
 // web account (preserving its refresh token, cookies, and `SigninPrefs`

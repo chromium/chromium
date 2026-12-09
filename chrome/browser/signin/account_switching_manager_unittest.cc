@@ -1054,12 +1054,20 @@ TEST_F(AccountSwitchingManagerTest,
         MarkInProfileAccountSwitch(*prefs, original_gaia_id, target_gaia_id,
                                    switch_time);
         {
-          const SigninPrefs pre_build_prefs(*prefs);
+          SigninPrefs pre_build_prefs(*prefs);
+          pre_build_prefs.SetAccountSwitchingPromoSuppressedBySwitch(
+              original_gaia_id, target_gaia_id);
+          pre_build_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
+              original_gaia_id, target_gaia_id, switch_time);
           ASSERT_EQ(pre_build_prefs.GetAccountSwitchingTag(target_gaia_id),
                     SigninPrefs::AccountSwitchingTag::kSwitchedTo);
           ASSERT_EQ(pre_build_prefs.FindAccountSwitchedFrom(
                         GaiaIdHash::FromGaiaId(original_gaia_id)),
                     target_gaia_id);
+          ASSERT_EQ(
+              pre_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
+                  original_gaia_id, target_gaia_id),
+              switch_time);
         }
 
         TestingProfile::Builder builder;
@@ -1077,6 +1085,11 @@ TEST_F(AccountSwitchingManagerTest,
         EXPECT_EQ(post_build_prefs.FindAccountSwitchedFrom(
                       GaiaIdHash::FromGaiaId(original_gaia_id)),
                   std::nullopt);
+        EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
+                      original_gaia_id, target_gaia_id),
+                  std::nullopt);
+        EXPECT_TRUE(post_build_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+            original_gaia_id, target_gaia_id));
       };
 
   // Disabling `kEnableAccountPreviewSwitchingAccount` clears persisted tags.
@@ -1089,10 +1102,409 @@ TEST_F(AccountSwitchingManagerTest,
                     {switches::kEnableAccountPreviewData});
 }
 
-TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPlaceholder) {
-  // Currently inactive pending b/585132769; must not prematurely block
-  // eligibility.
+TEST_F(AccountSwitchingManagerTest, SwitchBackWindowInactiveByDefault) {
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       Arm1SwitchBackWindowActivatesPersistsTogglesAndExpires) {
+  const base::Time switch_time = base::Time::Now();
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  // Switch-back window is active and persisted in `SigninPrefs` for 7 days
+  // alongside pair switch suppression.
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      switch_time);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+
+  std::optional<AccountInfo> target = manager_->GetSwitchBackTargetAccount();
+  ASSERT_TRUE(target.has_value());
+  EXPECT_EQ(target->GetGaiaId(), primary_account_.GetGaiaId());
+
+  // Active switch-back window blocks new promos even when `SkipCooldown` is
+  // enabled.
+  {
+    base::test::ScopedFeatureList skip_cooldown_list;
+    skip_cooldown_list.InitWithFeaturesAndParameters(
+        {{switches::kEnableAccountPreviewData, {}},
+         {switches::kEnableAccountPreviewSwitchingAccount,
+          {{"AccountPreviewSwitchingAccountDesktopArm", "in_profile_switch"},
+           {"SkipCooldown", "true"}}}},
+        {});
+    SetCandidate(third_account_.GetGaiaId());
+    EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    EXPECT_FALSE(TriggerPromo());
+  }
+
+  // Advance 3 days and toggle B -> A via `SwitchBackAccount()`.
+  task_environment_.AdvanceClock(base::Days(3));
+  {
+    base::HistogramTester histogram_tester;
+    base::UserActionTester user_action_tester;
+    EXPECT_TRUE(manager_->SwitchBackAccount());
+
+    EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                  ConsentLevel::kSignin),
+              primary_account_.GetAccountId());
+    histogram_tester.ExpectUniqueSample(
+        "Signin.SignoutProfile",
+        signin_metrics::ProfileSignout::kSignoutForAccountSwitching, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.SignIn.Started",
+        signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.SignIn.Completed",
+        signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 3, 1);
+    EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
+                  .GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+              SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+    EXPECT_EQ(user_action_tester.GetActionCount(
+                  "Signin_Signin_FromProfileMenuSwitchAccount"),
+              1);
+  }
+
+  // Start timestamp is preserved (not reset) after toggling, and target flips
+  // to B.
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      switch_time);
+  target = manager_->GetSwitchBackTargetAccount();
+  ASSERT_TRUE(target.has_value());
+  EXPECT_EQ(target->GetGaiaId(), secondary_account_.GetGaiaId());
+
+  // Toggle A -> B within the same 7-day window (does not re-emit
+  // `DaysBeforeSwitchBack`).
+  task_environment_.AdvanceClock(base::Days(3));
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(manager_->SwitchBackAccount());
+    histogram_tester.ExpectTotalCount(
+        "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 0);
+  }
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                ConsentLevel::kSignin),
+            secondary_account_.GetAccountId());
+  target = manager_->GetSwitchBackTargetAccount();
+  ASSERT_TRUE(target.has_value());
+  EXPECT_EQ(target->GetGaiaId(), primary_account_.GetGaiaId());
+
+  // Still active just before 7 days.
+  task_environment_.AdvanceClock(base::Days(1) - base::Seconds(1));
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  // Expires at exactly 7 days and permanently clears the switch-back pref while
+  // keeping `SuppressedBySwitch` intact.
+  task_environment_.AdvanceClock(base::Seconds(1));
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+}
+
+TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPersistsAcrossRestart) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  // Simulate profile restart while refresh tokens are not loaded yet.
+  manager_->Shutdown();
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+
+  auto restarted_manager = CreateStandaloneManager(profile_);
+  // Pref must not be cleared prematurely before refresh tokens finish loading,
+  // while `GetSwitchBackTargetAccount()` waits until tokens are loaded.
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId())
+          .has_value());
+  EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
+
+  identity_test_env()->ReloadAccountsFromDisk();
+  EXPECT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+  std::optional<AccountInfo> target =
+      restarted_manager->GetSwitchBackTargetAccount();
+  ASSERT_TRUE(target.has_value());
+  EXPECT_EQ(target->GetGaiaId(), primary_account_.GetGaiaId());
+
+  restarted_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowClearedOnAccountRemovalFromProfile) {
+  // Removing secondary (account A) clears the window permanently.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  identity_test_env()->RemoveRefreshTokenForAccount(
+      primary_account_.GetAccountId());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+
+  // Re-adding account A does not revive the cleared window.
+  identity_test_env()->MakeAccountAvailable("primary@gmail.com");
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowClearedOnSignoutOrManualPrimaryChange) {
+  // 1. User signs out of Chrome.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  identity_test_env()->ClearPrimaryAccount();
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  // Pair switch suppression stays intact across sign-out.
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+
+  // 2. Primary account manually switched to a third account C.
+  primary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  secondary_account_ =
+      identity_test_env()->MakeAccountAvailable("secondary@gmail.com");
+  third_account_ = identity_test_env()->MakeAccountAvailable("third@gmail.com");
+  SetCandidate(third_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  identity_test_env()->SetPrimaryAccount(secondary_account_.GetEmail(),
+                                         ConsentLevel::kSignin);
+  EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            std::nullopt);
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowClearedWhenAccountSignedInOnOtherProfile) {
+  ProfileAttributesEntry* other_entry = GetProfileEntry(other_profile_);
+  ASSERT_NE(other_entry, nullptr);
+
+  // Test for account A (switched-from account).
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  // Omitted ephemeral profiles are ignored until finalized.
+  other_entry->SetIsEphemeral(true);
+  other_entry->SetIsOmitted(true);
+  other_entry->SetAuthInfo(primary_account_.GetGaiaId(), u"primary@gmail.com",
+                           /*is_consented_primary_account=*/false);
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  other_entry->SetIsOmitted(false);
+  other_entry->SetIsEphemeral(false);
+  // Even before `GetSwitchBackTargetAccount()` clears the pref, the on-demand
+  // check treats the window as inactive so new promos are not blocked.
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+
+  // Signing the other profile out does not restore the cleared window.
+  other_entry->SetAuthInfo(GaiaId(), u"",
+                           /*is_consented_primary_account=*/false);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  // Test for account B (current primary account).
+  SwitchPrimaryAccountInProfile(primary_account_);
+  SetCandidate(third_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  other_entry->SetAuthInfo(third_account_.GetGaiaId(), u"third@gmail.com",
+                           /*is_consented_primary_account=*/false);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowHiddenOnAuthErrorAndClearedOnClockJumpOrMalformed) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  // Persistent auth error on the target account hides the button without
+  // deleting the window.
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_account_.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+
+  // Recovering from the error restores the row within the 7-day window.
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_account_.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+  EXPECT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  // Sign-in pending state on the current primary account hides the button
+  // without deleting the window, and resolving it restores the option.
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  ASSERT_TRUE(
+      signin_util::IsSigninPending(identity_test_env()->identity_manager()));
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+  ASSERT_FALSE(
+      signin_util::IsSigninPending(identity_test_env()->identity_manager()));
+  EXPECT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
+
+  // Arm 2 hides the Arm 1 switch-back target without clearing the pref.
+  {
+    base::test::ScopedFeatureList arm2_list;
+    InitNewProfileArm(arm2_list);
+    EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  }
+
+  // Signing out while in sign-in pending permanently clears the window.
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  ASSERT_TRUE(
+      signin_util::IsSigninPending(identity_test_env()->identity_manager()));
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  identity_test_env()->ClearPrimaryAccount();
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+
+  // A start timestamp in the future (e.g. after a backward wall-clock jump) is
+  // treated as invalid/inactive and cleared on validation so promos and the
+  // Profile Menu row do not wedge past 7 days.
+  primary_account_ =
+      identity_test_env()->MakeAccountAvailable("primary@gmail.com");
+  secondary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
+      "secondary@gmail.com", ConsentLevel::kSignin);
+  third_account_ = identity_test_env()->MakeAccountAvailable("third@gmail.com");
+  SigninPrefs(*profile_->GetPrefs())
+      .SetAccountSwitchingSwitchBackWindowStartTime(
+          primary_account_.GetGaiaId(), secondary_account_.GetGaiaId(),
+          base::Time::Now() + base::Seconds(1));
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+
+  // Duplicate switch-back windows on disk fail closed and are cleared on
+  // validation.
+  const base::Time now = base::Time::Now();
+  SigninPrefs(*profile_->GetPrefs())
+      .SetAccountSwitchingSwitchBackWindowStartTime(
+          primary_account_.GetGaiaId(), secondary_account_.GetGaiaId(), now);
+  SigninPrefs(*profile_->GetPrefs())
+      .SetAccountSwitchingSwitchBackWindowStartTime(
+          secondary_account_.GetGaiaId(), third_account_.GetGaiaId(), now);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    secondary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            std::nullopt);
+
+  // Malformed switch-back entry in `signin.multiple_accounts_metadata_list` is
+  // cleared on validation without disturbing other valid entries.
+  {
+    ScopedListPrefUpdate update(profile_->GetPrefs(),
+                                "signin.multiple_accounts_metadata_list");
+    base::DictValue malformed;
+    base::ListValue ids;
+    ids.Append(primary_account_.GetGaiaId().ToString());
+    ids.Append(secondary_account_.GetGaiaId().ToString());
+    malformed.Set("gaia_ids", std::move(ids));
+    base::DictValue prefs_dict;
+    prefs_dict.Set("AccountSwitchingSwitchBackWindowStartTime",
+                   "not_a_timestamp");
+    malformed.Set("prefs", std::move(prefs_dict));
+    update->Append(std::move(malformed));
+  }
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowNotActivatedOnFailureOrArm2) {
+  {
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
+    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  }
+
+  base::test::ScopedFeatureList arm2_list;
+  InitNewProfileArm(arm2_list);
+  manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
+  ShowAcceptAndCompleteSwitch(/*success=*/true);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
 }
 
 TEST_F(AccountSwitchingManagerTest,

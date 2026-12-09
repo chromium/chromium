@@ -355,6 +355,21 @@ class SigninPrefs {
                                                   const GaiaId& gaia_id_2);
   bool IsAccountSwitchingPromoSuppressedBySwitch(const GaiaId& gaia_id_1,
                                                  const GaiaId& gaia_id_2) const;
+  // Start time of the Arm 1 Smart Account Switching 7-day switch-back window
+  // for `{gaia_id_1, gaia_id_2}`. At most one pair per profile should have an
+  // active window; callers starting a new one should call
+  // `ClearAllAccountSwitchingSwitchBackWindows()` first.
+  void SetAccountSwitchingSwitchBackWindowStartTime(const GaiaId& gaia_id_1,
+                                                    const GaiaId& gaia_id_2,
+                                                    base::Time start_time);
+  std::optional<base::Time> GetAccountSwitchingSwitchBackWindowStartTime(
+      const GaiaId& gaia_id_1,
+      const GaiaId& gaia_id_2) const;
+  // Clears the switch-back window start time across all pairs because at most
+  // one window exists per profile and callers (e.g. sign-out, account removal,
+  // or feature rollback) may not know both `GaiaId`s of the active pair. No-op
+  // (no pref write) if none is set.
+  void ClearAllAccountSwitchingSwitchBackWindows();
 
   // Note: `callback` will be notified on every change in the single-account
   // dictionary and multi-account metadata list.
