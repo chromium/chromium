@@ -4,10 +4,14 @@
 
 #include "media/base/mac/videotoolbox_helpers.h"
 
+#include <CoreMedia/CoreMedia.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/containers/span_writer.h"
 #include "base/logging.h"
-#include "base/memory/raw_span.h"
 #include "base/notreached.h"
 #include "base/numerics/byte_conversions.h"
 #include "media/base/video_codecs.h"
@@ -17,42 +21,15 @@ namespace media::video_toolbox {
 
 namespace {
 
-static constexpr char kAnnexBHeaderBytes[4] = {0, 0, 0, 1};
-
-// Wrapper class for writing AnnexBBuffer output into.
-class AnnexBBuffer {
- public:
-  explicit AnnexBBuffer(base::span<char> annexb_buffer)
-      : annexb_buffer_(annexb_buffer) {}
-  AnnexBBuffer() = delete;
-  AnnexBBuffer(const AnnexBBuffer&) = delete;
-  AnnexBBuffer& operator=(const AnnexBBuffer&) = delete;
-
-  bool Reserve(size_t size) {
-    reserved_size_ = size;
-    return size <= annexb_buffer_.size();
-  }
-  void Append(base::span<const char> data) {
-    annexb_buffer_.subspan(annexb_buffer_offset_, data.size()).copy_from(data);
-    annexb_buffer_offset_ += data.size();
-    DCHECK_GE(reserved_size_, annexb_buffer_offset_);
-  }
-  size_t GetReservedSize() const { return reserved_size_; }
-
- private:
-  const base::raw_span<char> annexb_buffer_;
-  size_t annexb_buffer_offset_ = 0;
-  size_t reserved_size_ = 0;
-};
+constexpr uint8_t kAnnexBHeaderBytes[4] = {0, 0, 0, 1};
 
 template <typename NalSizeType>
   requires(std::is_integral_v<NalSizeType> && std::is_unsigned_v<NalSizeType> &&
            sizeof(NalSizeType) <= 4)
-void CopyNalsToAnnexB(base::span<const char> buffer,
-                      AnnexBBuffer* annexb_buffer) {
+bool CopyNalsToAnnexB(base::span<const uint8_t> buffer,
+                      base::SpanWriter<uint8_t>& annexb_buffer) {
   while (!buffer.empty()) {
-    const auto nal_size_be =
-        base::as_bytes(buffer.take_first<sizeof(NalSizeType)>());
+    const auto nal_size_be = buffer.take_first<sizeof(NalSizeType)>();
     NalSizeType nal_size;
     if constexpr (sizeof(NalSizeType) == 1u) {
       nal_size = base::U8FromBigEndian(nal_size_be);
@@ -63,9 +40,13 @@ void CopyNalsToAnnexB(base::span<const char> buffer,
     }
     auto nals_buf = buffer.take_first(nal_size);
 
-    annexb_buffer->Append(kAnnexBHeaderBytes);
-    annexb_buffer->Append(nals_buf);
+    if (!annexb_buffer.Write(kAnnexBHeaderBytes) ||
+        !annexb_buffer.Write(nals_buf)) {
+      DLOG(ERROR) << "Cannot fit NAL units into bitstream buffer.";
+      return false;
+    }
   }
+  return true;
 }
 
 OSStatus GetParameterSetAtIndex(VideoCodec codec,
@@ -91,15 +72,15 @@ OSStatus GetParameterSetAtIndex(VideoCodec codec,
   }
 }
 
+}  // namespace
+
 bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
                                     CMSampleBufferRef sbuf,
-                                    AnnexBBuffer* annexb_buffer,
                                     bool keyframe,
-                                    base::span<const uint8_t> sei_nalu) {
-  // Perform two pass, one to figure out the total output size, and another to
-  // copy the data after having performed a single output allocation. Note that
-  // we'll allocate a bit more because we'll count 4 bytes instead of 3 for
-  // video NALs.
+                                    base::span<const uint8_t> sei_nalu,
+                                    base::span<char> annexb_buffer,
+                                    size_t* used_buffer_size) {
+  *used_buffer_size = 0;
   OSStatus status;
 
   // Get the sample buffer's block buffer and format description.
@@ -107,9 +88,6 @@ bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
   DCHECK(bb);
   auto* fdesc = CMSampleBufferGetFormatDescription(sbuf);
   DCHECK(fdesc);
-
-  const size_t bb_size = CMBlockBufferGetDataLength(bb);
-  size_t total_bytes = bb_size + sei_nalu.size();
 
   size_t pset_count;
   int nal_size_field_bytes;
@@ -125,25 +103,7 @@ bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
     return false;
   }
 
-  if (keyframe) {
-    const uint8_t* pset;
-    size_t pset_size;
-    for (size_t pset_i = 0; pset_i < pset_count; ++pset_i) {
-      status = GetParameterSetAtIndex(codec, fdesc, pset_i, &pset, &pset_size,
-                                      nullptr, nullptr);
-      if (status != noErr) {
-        DLOG(ERROR) << " GetParameterSetAtIndex failed: " << status;
-        return false;
-      }
-      total_bytes += pset_size + nal_size_field_bytes;
-    }
-  }
-
-  if (!annexb_buffer->Reserve(total_bytes)) {
-    DLOG(ERROR) << "Cannot fit encode output into bitstream buffer. Requested:"
-                << total_bytes;
-    return false;
-  }
+  base::SpanWriter<uint8_t> writer(base::as_writable_bytes(annexb_buffer));
 
   // Copy all parameter sets before keyframes.
   if (keyframe) {
@@ -158,16 +118,19 @@ bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
       }
       // SAFETY: On success, GetParameterSetAtIndex() returns a pointer to
       // `pset_size` bytes owned by `fdesc`. The sample buffer keeps `fdesc`
-      // alive while Append() copies the parameter set.
-      auto pset_span =
+      // alive while `Write()` copies the parameter set.
+      const auto pset_span =
           UNSAFE_BUFFERS(base::span<const uint8_t>(pset, pset_size));
-      annexb_buffer->Append(kAnnexBHeaderBytes);
-      annexb_buffer->Append(base::as_chars(pset_span));
+      if (!writer.Write(kAnnexBHeaderBytes) || !writer.Write(pset_span)) {
+        DLOG(ERROR) << "Cannot fit parameter sets into bitstream buffer.";
+        return false;
+      }
     }
   }
 
-  if (!sei_nalu.empty()) {
-    annexb_buffer->Append(base::as_chars(sei_nalu));
+  if (!writer.Write(sei_nalu)) {
+    DLOG(ERROR) << "Cannot fit SEI NAL unit into bitstream buffer.";
+    return false;
   }
 
   // Block buffers can be composed of non-contiguous chunks. For the sake of
@@ -194,39 +157,36 @@ bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
     DLOG(ERROR) << " CMBlockBufferGetDataPointer failed: " << status;
     return false;
   }
-  auto contiguous_bb_span =
+  const size_t bb_size = CMBlockBufferGetDataLength(bb);
+  const auto contiguous_bb_span = base::as_bytes(
       // SAFETY: `bb` is a block buffer of size `bb_size`, queried above through
       // CMBlockBufferGetDataLength(). The `contiguous_bb` is a contiguous
       // buffer created from `bb`, so it has the same size. Thus the
       // `contiguous_bb_data` pointer, which points to the `contiguous_bb`
       // buffer, will point to an array of size `bb_size`.
-      UNSAFE_BUFFERS(base::span<const char>(contiguous_bb_data, bb_size));
+      UNSAFE_BUFFERS(base::span<const char>(contiguous_bb_data, bb_size)));
 
-  if (nal_size_field_bytes == 1) {
-    CopyNalsToAnnexB<uint8_t>(contiguous_bb_span, annexb_buffer);
-  } else if (nal_size_field_bytes == 2) {
-    CopyNalsToAnnexB<uint16_t>(contiguous_bb_span, annexb_buffer);
-  } else if (nal_size_field_bytes == 4) {
-    CopyNalsToAnnexB<uint32_t>(contiguous_bb_span, annexb_buffer);
-  } else {
-    NOTREACHED();
+  switch (nal_size_field_bytes) {
+    case 1:
+      if (!CopyNalsToAnnexB<uint8_t>(contiguous_bb_span, writer)) {
+        return false;
+      }
+      break;
+    case 2:
+      if (!CopyNalsToAnnexB<uint16_t>(contiguous_bb_span, writer)) {
+        return false;
+      }
+      break;
+    case 4:
+      if (!CopyNalsToAnnexB<uint32_t>(contiguous_bb_span, writer)) {
+        return false;
+      }
+      break;
+    default:
+      NOTREACHED();
   }
+  *used_buffer_size = writer.num_written();
   return true;
-}
-
-}  // anonymous namespace
-
-bool CopySampleBufferToAnnexBBuffer(VideoCodec codec,
-                                    CMSampleBufferRef sbuf,
-                                    bool keyframe,
-                                    base::span<const uint8_t> sei_nalu,
-                                    base::span<char> annexb_buffer,
-                                    size_t* used_buffer_size) {
-  AnnexBBuffer buffer(annexb_buffer);
-  const bool copy_rv =
-      CopySampleBufferToAnnexBBuffer(codec, sbuf, &buffer, keyframe, sei_nalu);
-  *used_buffer_size = buffer.GetReservedSize();
-  return copy_rv;
 }
 
 SessionPropertySetter::SessionPropertySetter(

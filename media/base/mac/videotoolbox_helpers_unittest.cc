@@ -5,6 +5,7 @@
 #include "media/base/mac/videotoolbox_helpers.h"
 
 #include <CoreMedia/CoreMedia.h>
+#include <stddef.h>
 
 #include <algorithm>
 #include <array>
@@ -14,6 +15,7 @@
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
+#include "media/base/video_codecs.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace media::video_toolbox {
@@ -108,6 +110,37 @@ TEST(VideoToolboxHelpersTest, InsertsSeiNaluAfterParameterSets) {
   EXPECT_TRUE(std::ranges::equal(
       base::as_bytes(base::span(output).first(used_buffer_size)),
       expected_access_unit));
+}
+
+TEST(VideoToolboxHelpersTest, FailsWhenAnnexBBufferIsTooSmall) {
+  base::apple::ScopedCFTypeRef<CMSampleBufferRef> sample_buffer =
+      MakeH264SampleBuffer();
+
+  // One byte too small for the start code and the SPS.
+  std::array<char, kAnnexBStartCode.size() + kH264Sps.size() - 1>
+      parameter_sets_output{};
+  size_t used_buffer_size = 1;
+  EXPECT_FALSE(CopySampleBufferToAnnexBBuffer(
+      VideoCodec::kH264, sample_buffer.get(), /*keyframe=*/true,
+      /*sei_nalu=*/{}, parameter_sets_output, &used_buffer_size));
+  EXPECT_EQ(used_buffer_size, 0u);
+
+  // One byte too small for the SEI NAL unit.
+  std::array<char, kAnnexBSeiNalu.size() - 1> sei_output{};
+  used_buffer_size = 1;
+  EXPECT_FALSE(CopySampleBufferToAnnexBBuffer(
+      VideoCodec::kH264, sample_buffer.get(), /*keyframe=*/false,
+      kAnnexBSeiNalu, sei_output, &used_buffer_size));
+  EXPECT_EQ(used_buffer_size, 0u);
+
+  // One byte too small for the IDR NAL unit, whose 4-byte length prefix is
+  // replaced by a 4-byte start code.
+  std::array<char, kLengthPrefixedH264Idr.size() - 1> sample_output{};
+  used_buffer_size = 1;
+  EXPECT_FALSE(CopySampleBufferToAnnexBBuffer(
+      VideoCodec::kH264, sample_buffer.get(), /*keyframe=*/false,
+      /*sei_nalu=*/{}, sample_output, &used_buffer_size));
+  EXPECT_EQ(used_buffer_size, 0u);
 }
 
 }  // namespace media::video_toolbox
