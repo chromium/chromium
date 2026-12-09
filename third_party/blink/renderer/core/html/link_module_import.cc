@@ -81,13 +81,7 @@ LinkModuleImport::LinkModuleImport(HTMLLinkElement* owner)
 LinkModuleImport::~LinkModuleImport() = default;
 
 void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
-  // If this link is no longer a module stylesheet (e.g. rel or import changed),
-  // clear the association when reprocessed.
-  // TODO(448174611): Switch the resource type when needed.
-  if (!owner_->IsModuleStyleSheetLink()) {
-    Reset();
-    return;
-  }
+  CHECK(owner_->IsModuleStyleSheetLink());
 
   UpdateMediaQueries();
   if (reason == LinkLoadParameters::Reason::kMediaChange) {

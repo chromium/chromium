@@ -417,6 +417,16 @@ void LinkStyle::UnblockRenderingForPendingSheet() {
   }
 }
 
+void LinkStyle::Reset() {
+  loading_ = false;
+  ClearResource();
+  RemovePendingSheet();
+  if (sheet_) {
+    ClearSheet();
+    GetDocument().GetStyleEngine().ModifiedStyleSheetCandidateNode(*owner_);
+  }
+}
+
 void LinkStyle::Trace(Visitor* visitor) const {
   visitor->Trace(sheet_);
   LinkResource::Trace(visitor);

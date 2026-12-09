@@ -330,9 +330,19 @@ LinkResource* HTMLLinkElement::LinkResourceToProcess() {
     return nullptr;
   }
 
-  // Replace an idle classic resource when this link becomes a module link.
-  if (IsModuleStyleSheetLink() && GetLinkStyle() &&
-      !GetLinkStyle()->HasSheet() && !GetLinkStyle()->StyleSheetIsLoading()) {
+  if (IsModuleStyleSheetLink()) {
+    if (link_ && !GetLinkModuleImport()) {
+      if (LinkStyle* style = GetLinkStyle()) {
+        style->Reset();
+        link_loader_->Abort();
+        load_initiator_task_state_ = nullptr;
+      } else if (link_->GetType() == LinkResource::kManifest) {
+        link_->OwnerRemoved();
+      }
+      link_ = nullptr;
+    }
+  } else if (auto* module_import = GetLinkModuleImport()) {
+    module_import->Reset();
     link_ = nullptr;
   }
   if (!link_) {

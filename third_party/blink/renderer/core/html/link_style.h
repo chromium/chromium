@@ -48,6 +48,7 @@ class LinkStyle final : public LinkResource, ResourceClient {
   CSSStyleSheet* Sheet() const override { return sheet_.Get(); }
 
   void UnblockRenderingForPendingSheet();
+  void Reset();
 
  private:
   // From ResourceClient
