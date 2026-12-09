@@ -13,9 +13,7 @@
 #include "base/check_deref.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/chromeos/arc/arc_web_contents_data.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
@@ -64,19 +62,8 @@ BrowserWindowInterface* GetLastActiveBrowser() {
 
 using ArcOpenUrlDelegateImplBrowserTest = InProcessBrowserTest;
 
-class ArcOpenUrlDelegateImplWebAppBrowserTest
-    : public web_app::WebAppNavigationBrowserTest {
- public:
-  ArcOpenUrlDelegateImplWebAppBrowserTest() {
-    features_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-        {});
-  }
-
- private:
-  base::test::ScopedFeatureList features_list_;
-};
+using ArcOpenUrlDelegateImplWebAppBrowserTest =
+    web_app::WebAppNavigationBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(ArcOpenUrlDelegateImplWebAppBrowserTest, OpenWebApp) {
   InstallTestWebApp();

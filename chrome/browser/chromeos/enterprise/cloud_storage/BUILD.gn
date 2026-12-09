@@ -61,7 +61,6 @@ source_set("browser_tests") {
     ":cloud_storage",
     "//chrome/browser:test_support",
     "//chrome/browser/apps/app_service",
-    "//chrome/browser/apps/link_capturing:test_support",
     "//chrome/browser/extensions",
     "//chrome/browser/policy:test_support",
     "//chrome/browser/profiles:profile",

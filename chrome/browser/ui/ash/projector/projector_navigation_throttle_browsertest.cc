@@ -11,13 +11,11 @@
 #include "base/i18n/tag_converters.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "chrome/browser/apps/app_service/metrics/app_service_metrics.h"
 #include "chrome/browser/apps/link_capturing/chromeos_reimpl_navigation_capturing_throttle.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
@@ -96,23 +94,13 @@ class ProjectorNavigationThrottleTest : public InProcessBrowserTest {
   base::OnceClosure on_browser_removed_callback_;
 };
 
-using LinkCapturingFeatureVersion = apps::test::LinkCapturingFeatureVersion;
-
-using ProjectorAppNavigationParams = std::
-    tuple<LinkCapturingFeatureVersion, ProjectorAppNavigationType, std::string>;
+using ProjectorAppNavigationParams =
+    std::tuple<ProjectorAppNavigationType, std::string>;
 
 class ProjectorNavigationCapturingParameterizedTest
     : public ProjectorNavigationThrottleTest,
       public testing::WithParamInterface<ProjectorAppNavigationParams> {
  public:
-  ProjectorNavigationCapturingParameterizedTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(feature_version()), {});
-  }
-
-  LinkCapturingFeatureVersion feature_version() const {
-    return std::get<LinkCapturingFeatureVersion>(GetParam());
-  }
   bool navigate_from_link() const {
     return std::get<ProjectorAppNavigationType>(GetParam()) !=
            ProjectorAppNavigationType::kFromOmnibox;
@@ -122,9 +110,6 @@ class ProjectorNavigationCapturingParameterizedTest
            ProjectorAppNavigationType::kTargetBlankLink;
   }
   std::string url_params() const { return std::get<std::string>(GetParam()); }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Verifies that navigating to
@@ -211,10 +196,7 @@ INSTANTIATE_TEST_SUITE_P(
     ,
     ProjectorNavigationCapturingParameterizedTest,
     ::testing::Combine(
-        /*link_capturing_feature_version=*/::testing::Values(
-            LinkCapturingFeatureVersion::kV2DefaultOff,
-            LinkCapturingFeatureVersion::kV2DefaultOn),
-        /*navigate_from_link=*/
+        /*navigation_type=*/
         testing::Values(ProjectorAppNavigationType::kFromOmnibox,
                         ProjectorAppNavigationType::kTargetSelfLink,
                         ProjectorAppNavigationType::kTargetBlankLink),
@@ -222,9 +204,6 @@ INSTANTIATE_TEST_SUITE_P(
         ::testing::Values("resourceKey=abc", "resourceKey=abc&xyz=123", "")),
     [](const testing::TestParamInfo<ProjectorAppNavigationParams>& info) {
       std::string test_name;
-      test_name.append(apps::test::ToString(
-          std::get<LinkCapturingFeatureVersion>(info.param)));
-      test_name.append("_");
       switch (std::get<ProjectorAppNavigationType>(info.param)) {
         case ProjectorAppNavigationType::kFromOmnibox:
           test_name.append("navigate_from_omnibox");
@@ -253,21 +232,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 // Verifies that opening a redirect link from an app such as gchat does not
 // leave a blank tab behind. Prevents a regression to b/211788287.
-class ProjectorNavigationThrottleRedirectionParameterized
-    : public ProjectorNavigationThrottleTest,
-      public testing::WithParamInterface<LinkCapturingFeatureVersion> {
- public:
-  ProjectorNavigationThrottleRedirectionParameterized() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam()), {});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(ProjectorNavigationThrottleRedirectionParameterized,
-                       NoBlankTab) {
+IN_PROC_BROWSER_TEST_F(ProjectorNavigationThrottleTest, NoBlankTab) {
   SetUpMockClock();
   // Prior to navigation, there is only one browser available.
   EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1u);
@@ -316,8 +281,7 @@ IN_PROC_BROWSER_TEST_P(ProjectorNavigationThrottleRedirectionParameterized,
 
 // Verifies that navigating to chrome-untrusted://projector/app/ does not
 // redirect but launches the SWA.
-IN_PROC_BROWSER_TEST_P(ProjectorNavigationThrottleRedirectionParameterized,
-                       TrustedNoRedirect) {
+IN_PROC_BROWSER_TEST_F(ProjectorNavigationThrottleTest, TrustedNoRedirect) {
   GURL untrusted_url(kChromeUIUntrustedProjectorUrl);
 
   ui_test_utils::NavigateToURLWithDisposition(
@@ -336,15 +300,6 @@ IN_PROC_BROWSER_TEST_P(ProjectorNavigationThrottleRedirectionParameterized,
   // URL remains unchanged.
   EXPECT_EQ(tab->GetVisibleURL(), untrusted_url);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    ProjectorNavigationThrottleRedirectionParameterized,
-    ::testing::Values(LinkCapturingFeatureVersion::kV2DefaultOff,
-                      LinkCapturingFeatureVersion::kV2DefaultOn),
-    [](const testing::TestParamInfo<LinkCapturingFeatureVersion>& info) {
-      return apps::test::ToString(info.param);
-    });
 
 // Verifies that navigating to chrome-untrusted://projector-annotator does not
 // lead to a crash. Prevents a regression to b/229124074.

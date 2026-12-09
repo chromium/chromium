@@ -12,10 +12,10 @@
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/web_app_id_constants.h"
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/intent_helper/preferred_apps_test_util.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
@@ -30,6 +30,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/test_utils.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/browser/extension_registry.h"
@@ -50,16 +51,9 @@ constexpr char kMicrosoft365PWAStartUrl[] =
 
 namespace chromeos::cloud_storage {
 
-class OneDrivePrefObserverBrowserTest
-    : public policy::PolicyTest,
-      public testing::WithParamInterface<
-          apps::test::LinkCapturingFeatureVersion> {
+class OneDrivePrefObserverBrowserTest : public policy::PolicyTest {
  public:
-  OneDrivePrefObserverBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> features_to_enable =
-        apps::test::GetFeaturesToEnableLinkCapturingUX(GetParam());
-    feature_list_.InitWithFeaturesAndParameters(features_to_enable, {});
-  }
+  OneDrivePrefObserverBrowserTest() = default;
   ~OneDrivePrefObserverBrowserTest() override = default;
 
  protected:
@@ -164,17 +158,14 @@ class OneDrivePrefObserverBrowserTest
   policy::ProfilePolicyConnector* profile_policy_connector() {
     return browser()->GetProfile()->GetProfilePolicyConnector();
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        KeyedServiceRegistered) {
   ASSERT_TRUE(OneDrivePrefObserverServiceExists());
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        OneDriveModeChangedEventTriggered) {
   extensions::EventRouter* event_router =
       extensions::EventRouter::Get(profile());
@@ -204,7 +195,7 @@ IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
   observer.ClearEvents();
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        OneDriveAccountRestrictionsChangedEventTriggered) {
   extensions::EventRouter* event_router =
       extensions::EventRouter::Get(profile());
@@ -239,7 +230,7 @@ IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
   observer.ClearEvents();
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        OdfsExtensionUninstalledOnDisallowed) {
   profile_policy_connector()->OverrideIsManagedForTesting(true);
   SetOneDriveMount(ToString(Mount::kAutomated));
@@ -257,7 +248,7 @@ IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
       extensions::ExtensionRegistry::IncludeFlag::EVERYTHING));
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        UnmanagedOdfsExtensionNotUninstalledOnDisallowed) {
   profile_policy_connector()->OverrideIsManagedForTesting(false);
   SetOneDriveMount(ToString(Mount::kAutomated));
@@ -275,7 +266,7 @@ IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
       extensions::ExtensionRegistry::IncludeFlag::EVERYTHING));
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        SetSupportedLinksPreferenceForM365SuccessOnInstall) {
   profile_policy_connector()->OverrideIsManagedForTesting(true);
   SetOneDriveMount(ToString(Mount::kAutomated));
@@ -285,36 +276,42 @@ IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
   CheckM365SupportedLinkDefaultPrefSet(true);
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     OneDrivePrefObserverBrowserTest,
     PRE_SetSupportedLinksPreferenceForM365SuccessOnAppReadiness) {
-  // Install Microsoft365 while Clippy is deactivated, so that the supported
-  // link preference is not set.
+  // Install Microsoft365 while Clippy is deactivated, then clear the
+  // default-on supported link preference so the main test exercises
+  // OneDrivePrefObserver restoring it on startup.
   profile_policy_connector()->OverrideIsManagedForTesting(true);
   SetOneDriveMount(ToString(Mount::kDisallowed));
   InstallMicrosoft365();
 
-  bool expected_link_capturing =
-      GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  WaitForSupportedLinksPreference(ash::kMicrosoft365AppId,
-                                  expected_link_capturing);
+  WaitForSupportedLinksPreference(ash::kMicrosoft365AppId, true);
+  // TODO(crbug.com/537369804): Replace with a targeted waiter.
+  base::RunLoop().RunUntilIdle();
   CheckM365SupportedLinkDefaultPrefSet(false);
+
+  apps_util::RemoveSupportedLinksPreferenceAndWait(profile(),
+                                                   ash::kMicrosoft365AppId);
 
   // Let the main test start with Clippy set to automated.
   SetOneDriveMount(ToString(Mount::kAutomated));
+
+  // TODO(crbug.com/537369804): Replace with a targeted waiter for disk writes.
+  content::RunAllTasksUntilIdle();
 }
 
-// The Microsoft 365 PWA was installed in the pre-test without properly setting
-// the supported link preference to simulate the scenario of an existing user
-// with the Microsoft 365 already installed before enabling Clippy.
-IN_PROC_BROWSER_TEST_P(
+// The Microsoft 365 PWA was installed in the pre-test and its supported link
+// preference was cleared to simulate an existing user with Microsoft 365
+// already installed before enabling Clippy.
+IN_PROC_BROWSER_TEST_F(
     OneDrivePrefObserverBrowserTest,
     SetSupportedLinksPreferenceForM365SuccessOnAppReadiness) {
   WaitForSupportedLinksPreference(ash::kMicrosoft365AppId, true);
   CheckM365SupportedLinkDefaultPrefSet(true);
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     OneDrivePrefObserverBrowserTest,
     PRE_SetSupportedLinksPreferenceForM365DontResetUserActions) {
   auto* proxy = apps::AppServiceProxyFactory::GetForProfile(profile());
@@ -333,29 +330,21 @@ IN_PROC_BROWSER_TEST_P(
 
 // Since the supported links preference was already set once by default in the
 // pre test, it should not be set again on session start.
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        SetSupportedLinksPreferenceForM365DontResetUserActions) {
   WaitForSupportedLinksPreference(ash::kMicrosoft365AppId, false);
   CheckM365SupportedLinkDefaultPrefSet(true);
 }
 
-IN_PROC_BROWSER_TEST_P(OneDrivePrefObserverBrowserTest,
+IN_PROC_BROWSER_TEST_F(OneDrivePrefObserverBrowserTest,
                        SetSupportedLinksPreferenceForM365NoDefaultOnAllowed) {
   profile_policy_connector()->OverrideIsManagedForTesting(true);
   SetOneDriveMount(ToString(Mount::kAllowed));
   InstallMicrosoft365();
-  bool expected_link_capturing =
-      GetParam() == apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  WaitForSupportedLinksPreference(ash::kMicrosoft365AppId,
-                                  expected_link_capturing);
+  // Default-on PWA link capturing sets M365 as preferred while
+  // OneDrivePrefObserver leaves kM365SupportedLinkDefaultSet false.
+  WaitForSupportedLinksPreference(ash::kMicrosoft365AppId, true);
   CheckM365SupportedLinkDefaultPrefSet(false);
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    OneDrivePrefObserverBrowserTest,
-    testing::Values(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-                    apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-    apps::test::LinkCapturingVersionToString);
 
 }  // namespace chromeos::cloud_storage
