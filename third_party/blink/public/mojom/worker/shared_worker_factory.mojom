@@ -4,7 +4,6 @@
 
 module blink.mojom;
 
-import "mojo/public/mojom/base/unguessable_token.mojom";
 import "services/network/public/mojom/storage_access_api.mojom";
 import "third_party/blink/public/mojom/user_agent/user_agent_metadata.mojom";
 import "third_party/blink/public/mojom/browser_interface_broker.mojom";
@@ -66,7 +65,10 @@ interface SharedWorkerFactory {
       string user_agent,
       UserAgentMetadata ua_metadata,
       bool pause_on_start,
-      mojo_base.mojom.UnguessableToken devtools_worker_token,
+      // Identifies the worker to DevTools. The browser creates it, and it is
+      // the ID of the DevTools agent host of the worker in the browser. It has
+      // no relation to `token`.
+      DevToolsWorkerToken devtools_worker_token,
       RendererPreferences renderer_preferences,
       pending_receiver<RendererPreferenceWatcher> preference_watcher_receiver,
       pending_remote<WorkerContentSettingsProxy> content_settings,

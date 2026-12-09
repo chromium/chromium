@@ -106,7 +106,7 @@ void DedicatedWorkerHostFactoryClient::OnWorkerHostCreated(
     mojo::PendingRemote<blink::mojom::DedicatedWorkerHost>
         dedicated_worker_host,
     const url::Origin& origin,
-    const base::UnguessableToken& devtools_worker_token) {
+    const blink::DevToolsWorkerToken& devtools_worker_token) {
   worker_->OnWorkerHostCreated(std::move(browser_interface_broker),
                                std::move(dedicated_worker_host), origin,
                                devtools_worker_token);

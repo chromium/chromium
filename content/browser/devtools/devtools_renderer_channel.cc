@@ -185,7 +185,7 @@ void DevToolsRendererChannel::ChildTargetCreated(
     mojo::PendingReceiver<blink::mojom::DevToolsAgentHost> host_receiver,
     const GURL& url,
     const std::string& name,
-    const base::UnguessableToken& devtools_worker_token,
+    const blink::DevToolsWorkerToken& devtools_worker_token,
     bool waiting_for_debugger,
     blink::mojom::DevToolsExecutionContextType context_type) {
   RenderProcessHost* process = RenderProcessHost::FromID(process_id_);
@@ -203,7 +203,7 @@ void DevToolsRendererChannel::ChildTargetCreated(
       // browser process.
       DedicatedWorkerDevToolsAgentHost* dedicated_worker_agent_host =
           WorkerDevToolsManager::GetInstance().GetDevToolsHostFromToken(
-              devtools_worker_token);
+              devtools_worker_token.value());
       if (!dedicated_worker_agent_host ||
           dedicated_worker_agent_host->state_terminating()) {
         // If `dedicated_worker_agent_host` is nullptr or terminating, we can
@@ -245,8 +245,8 @@ void DevToolsRendererChannel::ChildTargetCreated(
       }
 
       agent_host = base::MakeRefCounted<WorkletDevToolsAgentHost>(
-          process_id_, filtered_url, std::move(name), devtools_worker_token,
-          owner_->GetId(),
+          process_id_, filtered_url, std::move(name),
+          devtools_worker_token.value(), owner_->GetId(),
           base::BindOnce(&DevToolsRendererChannel::ChildTargetDestroyed,
                          weak_factory_.GetWeakPtr()));
       break;

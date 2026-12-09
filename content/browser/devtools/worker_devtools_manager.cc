@@ -75,7 +75,7 @@ void WorkerDevToolsManager::WorkerCreated(
   }
   auto agent_host = base::MakeRefCounted<DedicatedWorkerDevToolsAgentHost>(
       host, process_id,
-      /*url=*/GURL(), /*name=*/"", host->GetDevToolsToken(), parent_id,
+      /*url=*/GURL(), /*name=*/"", host->GetDevToolsToken().value(), parent_id,
       parent_frame_id,
       /*destroyed_callback=*/base::DoNothing());
   hosts_[host] = agent_host;

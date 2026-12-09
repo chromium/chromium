@@ -31,7 +31,7 @@ void SharedWorkerFactoryImpl::CreateSharedWorker(
     const std::string& user_agent,
     const blink::UserAgentMetadata& ua_metadata,
     bool pause_on_start,
-    const base::UnguessableToken& devtools_worker_token,
+    const blink::DevToolsWorkerToken& devtools_worker_token,
     const blink::RendererPreferences& renderer_preferences,
     mojo::PendingReceiver<blink::mojom::RendererPreferenceWatcher>
         preference_watcher_receiver,
@@ -60,7 +60,7 @@ void SharedWorkerFactoryImpl::CreateSharedWorker(
   new EmbeddedSharedWorkerStub(
       std::move(info), token, constructor_key, origin,
       is_constructor_secure_context, user_agent, ua_metadata, pause_on_start,
-      devtools_worker_token, renderer_preferences,
+      devtools_worker_token.value(), renderer_preferences,
       std::move(preference_watcher_receiver), std::move(content_settings),
       std::move(service_worker_container_info),
       std::move(main_script_load_params),

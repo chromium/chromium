@@ -448,14 +448,14 @@ void DevToolsAgent::ReportChildTarget(std::unique_ptr<WorkerData> data) {
     host_remote_->ChildTargetCreated(
         std::move(data->agent_remote), std::move(data->host_receiver),
         std::move(data->url), std::move(data->name),
-        data->devtools_worker_token, data->waiting_for_debugger,
-        data->context_type);
+        DevToolsWorkerToken(data->devtools_worker_token),
+        data->waiting_for_debugger, data->context_type);
   } else if (associated_host_remote_.is_bound()) {
     associated_host_remote_->ChildTargetCreated(
         std::move(data->agent_remote), std::move(data->host_receiver),
         std::move(data->url), std::move(data->name),
-        data->devtools_worker_token, data->waiting_for_debugger,
-        data->context_type);
+        DevToolsWorkerToken(data->devtools_worker_token),
+        data->waiting_for_debugger, data->context_type);
   }
 }
 

@@ -16,6 +16,7 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom.h"
 
 namespace gfx {
@@ -83,7 +84,7 @@ class DevToolsRendererChannel : public blink::mojom::DevToolsAgentHost {
       mojo::PendingReceiver<blink::mojom::DevToolsAgentHost> host_receiver,
       const GURL& url,
       const std::string& name,
-      const base::UnguessableToken& devtools_worker_token,
+      const blink::DevToolsWorkerToken& devtools_worker_token,
       bool waiting_for_debugger,
       blink::mojom::DevToolsExecutionContextType context_type) override;
   void ChildTargetDestroyed(DevToolsAgentHostImpl*);

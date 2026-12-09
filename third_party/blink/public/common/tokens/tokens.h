@@ -144,6 +144,30 @@ inline bool IsValidContinuationToken(const ContinuationToken& token) {
           lowercase[19] == 'a' || lowercase[19] == 'b');
 }
 
+// Identifies a worker or a worklet to DevTools. The string form of this token
+// is the ID of the content::DevToolsAgentHost of the worker or worklet. A
+// DevTools client sees that ID as the target ID.
+//
+// The process that creates the token depends on the type of the target:
+//  - Dedicated worker, shared worker and service worker: the browser creates
+//    the token and sends it to the renderer that runs the worker. The renderer
+//    cannot choose the value.
+//  - Worklet: the renderer creates the token and sends it to the browser in
+//    blink.mojom.DevToolsAgentHost.ChildTargetCreated(). The browser must not
+//    assume that the value is unique.
+//
+// A worker or a worklet has two identifiers that are not related:
+//  - Its WorkerToken or WorkletToken (see above) identifies the global scope
+//    for all uses that are not DevTools. For example, the browser finds a
+//    DedicatedWorkerHost from a DedicatedWorkerToken. The renderer creates the
+//    DedicatedWorkerToken.
+//  - Its DevToolsWorkerToken identifies it only to DevTools.
+// The two tokens of one worker have different values. Do not create a
+// DevToolsWorkerToken from the value of a WorkerToken or a WorkletToken, and
+// do not use a WorkerToken or a WorkletToken to find a DevTools agent host.
+using DevToolsWorkerToken =
+    base::TokenType<class DevToolsWorkerTokenTypeMarker>;
+
 // Identifies an arbitrary ExecutionContext. Each concrete implementation of an
 // ExecutionContext has a distinct token type that can be represented here.
 using ExecutionContextToken = MultiToken<LocalFrameToken,

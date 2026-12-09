@@ -256,6 +256,13 @@ struct StructTraits<blink::mojom::ContinuationTokenDataView,
 };
 
 template <>
+struct StructTraits<blink::mojom::DevToolsWorkerTokenDataView,
+                    blink::DevToolsWorkerToken>
+    : public blink::TokenMojomTraitsHelper<
+          blink::mojom::DevToolsWorkerTokenDataView,
+          blink::DevToolsWorkerToken> {};
+
+template <>
 struct BLINK_COMMON_EXPORT
     UnionTraits<blink::mojom::ExecutionContextTokenDataView,
                 blink::ExecutionContextToken> {

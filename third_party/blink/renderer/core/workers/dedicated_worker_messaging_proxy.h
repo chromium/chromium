@@ -9,7 +9,6 @@
 #include <memory>
 
 #include "base/functional/function_ref.h"
-#include "base/unguessable_token.h"
 #include "services/network/public/mojom/referrer_policy.mojom-blink-forward.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/frame/back_forward_cache_controller.mojom-blink-forward.h"
@@ -67,7 +66,7 @@ class CORE_EXPORT DedicatedWorkerMessagingProxy
       const FetchClientSettingsObjectSnapshot& outside_settings_object,
       const v8_inspector::V8StackTraceId&,
       // The DevTools token that the browser process sent for the worker.
-      const base::UnguessableToken& devtools_worker_token,
+      const DevToolsWorkerToken& devtools_worker_token,
       mojo::PendingRemote<mojom::blink::DedicatedWorkerHost>
           dedicated_worker_host,
       mojo::PendingRemote<mojom::blink::BackForwardCacheControllerHost>

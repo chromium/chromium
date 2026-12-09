@@ -6,7 +6,7 @@ module blink.mojom;
 
 import "mojo/public/mojom/base/big_buffer.mojom";
 import "mojo/public/mojom/base/read_only_buffer.mojom";
-import "mojo/public/mojom/base/unguessable_token.mojom";
+import "third_party/blink/public/mojom/tokens/tokens.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "url/mojom/url.mojom";
 
@@ -125,7 +125,14 @@ interface DevToolsAgent {
 interface DevToolsAgentHost {
   // Informs the host about the new child worker and gives its DevToolsAgent
   // for debugging.
-  // |devtools_worker_token| is a unique token identifying this worker.
+  // |devtools_worker_token| identifies the child target to DevTools.
+  // For a dedicated worker, it is the token that the browser sent to the
+  // renderer in DedicatedWorkerHostFactoryClient.OnWorkerHostCreated(). The
+  // browser uses it to find the DevTools agent host that it created for the
+  // worker.
+  // For a worklet, the renderer creates the token. The browser creates a
+  // DevTools agent host with this token as its ID, and rejects a token that is
+  // the ID of an agent host that exists.
   // |waiting_for_debugger| is true if worker was paused on startup and
   // should be resumed by debugger to actually start.
   ChildTargetCreated(
@@ -133,7 +140,7 @@ interface DevToolsAgentHost {
       pending_receiver<DevToolsAgentHost> worker_devtools_agent_host,
       url.mojom.Url url,
       string name,
-      mojo_base.mojom.UnguessableToken devtools_worker_token,
+      DevToolsWorkerToken devtools_worker_token,
       bool waiting_for_debugger,
       DevToolsExecutionContextType context_type);
 

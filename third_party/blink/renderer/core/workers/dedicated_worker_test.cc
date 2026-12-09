@@ -2659,7 +2659,7 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest,
   worker->OnWorkerHostCreated(
       mojo::NullRemote(), mojo::NullRemote(),
       WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()),
-      base::UnguessableToken::Create());
+      DevToolsWorkerToken());
   auto params = CreateGlobalScopeCreationParams(worker, data_url);
   ASSERT_TRUE(params->worker_permissions_policy);
   EXPECT_FALSE(params->worker_permissions_policy->IsFeatureEnabled(
@@ -2744,7 +2744,7 @@ TEST_F(DedicatedWorkerPermissionsPolicyTest,
   worker->OnWorkerHostCreated(
       mojo::NullRemote(), mojo::NullRemote(),
       WebSecurityOrigin(SecurityOrigin::CreateUniqueOpaque()),
-      base::UnguessableToken::Create());
+      DevToolsWorkerToken());
   auto params = CreateGlobalScopeCreationParams(worker, data_url);
   ASSERT_TRUE(params->worker_permissions_policy);
   EXPECT_TRUE(params->worker_permissions_policy->IsFeatureEnabled(

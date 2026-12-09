@@ -356,18 +356,21 @@ void EmbeddedWorkerInstance::Start(
 
     // Register to DevTools and update params accordingly.
     const int routing_id = rph->GetNextRoutingID();
+    base::UnguessableToken devtools_worker_token;
     ServiceWorkerDevToolsManager::GetInstance()->WorkerStarting(
         process_id, routing_id, context_->wrapper(),
         params->service_worker_version_id, params->script_url, params->scope,
         params->is_installed, client_security_state.Clone(),
         std::move(coep_reporter_for_devtools),
-        std::move(dip_reporter_for_devtools), &params->devtools_worker_token,
+        std::move(dip_reporter_for_devtools), &devtools_worker_token,
         &params->wait_for_debugger);
+    params->devtools_worker_token =
+        blink::DevToolsWorkerToken(devtools_worker_token);
     params->service_worker_route_id = routing_id;
     // Create DevToolsProxy here to ensure that the WorkerCreated() call is
     // balanced by DevToolsProxy's destructor calling WorkerStopped().
     devtools_proxy = std::make_unique<EmbeddedWorkerInstance::DevToolsProxy>(
-        process_id, routing_id, params->devtools_worker_token);
+        process_id, routing_id, devtools_worker_token);
 
     // Create factory bundles for this worker to do loading. These bundles don't
     // support reconnection to the network service, see below comments.

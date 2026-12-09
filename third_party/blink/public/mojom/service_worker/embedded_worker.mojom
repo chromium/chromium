@@ -6,7 +6,6 @@ module blink.mojom;
 
 import "mojo/public/mojom/base/string16.mojom";
 import "mojo/public/mojom/base/time.mojom";
-import "mojo/public/mojom/base/unguessable_token.mojom";
 import "services/network/public/mojom/url_loader_factory.mojom";
 import "services/service_manager/public/mojom/interface_provider.mojom";
 import "third_party/blink/public/mojom/devtools/console_message.mojom";
@@ -68,8 +67,10 @@ struct EmbeddedWorkerStartParams {
   // network::ResourceRequests it makes.
   int32 service_worker_route_id;
 
-  // Unique token identifying this worker for DevTools.
-  mojo_base.mojom.UnguessableToken devtools_worker_token;
+  // Identifies this worker to DevTools. The browser creates it, and it is the
+  // ID of the DevTools agent host of the worker in the browser. It has no
+  // relation to `service_worker_token`.
+  DevToolsWorkerToken devtools_worker_token;
 
   // The URL of the service worker script that should skip throttles when
   // loaded, because the browser process has already started loading it and

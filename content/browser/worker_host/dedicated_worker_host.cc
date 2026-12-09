@@ -507,7 +507,7 @@ void DedicatedWorkerHost::StartScriptLoad(
       network::mojom::RequestDestination::kWorker, file_url_support_,
       storage_partition_impl->GetServiceWorkerContext(),
       service_worker_handle_.get(), std::move(blob_url_loader_factory), nullptr,
-      storage_partition_impl, partition_domain, GetDevToolsToken(),
+      storage_partition_impl, partition_domain, GetDevToolsToken().value(),
       /*require_cross_site_request_for_cookies=*/false,
       storage_access_api_status, network_restrictions_id_,
       creator_network_restrictions_id_, creator_policies_.Clone(),
@@ -933,7 +933,7 @@ DedicatedWorkerHost::CreateNetworkFactoryForSubresources(
   factory_params->is_outermost_main_frame = false;
   // The DevTools target of this worker owns the network conditions that
   // DevTools emulates for the worker's requests.
-  factory_params->devtools_throttling_profile_id = GetDevToolsToken();
+  factory_params->devtools_throttling_profile_id = GetDevToolsToken().value();
   if (is_opaque_worker) {
     factory_params->require_cross_site_request_for_cookies = true;
     if (policy_container_host_ &&
@@ -1104,7 +1104,7 @@ void DedicatedWorkerHost::CreateWebSocketConnector(
               ? isolation_info_
               : ancestor_render_frame_host->GetIsolationInfoForSubresources(),
           worker_client_security_state_->Clone(), storage_access_api_status_,
-          network_restrictions_id_, GetDevToolsToken()),
+          network_restrictions_id_, GetDevToolsToken().value()),
       std::move(receiver));
 }
 
@@ -1125,7 +1125,7 @@ void DedicatedWorkerHost::CreateWebTransportConnector(
   }
   // The DevTools target of this worker owns the network conditions of
   // its requests, as for the subresource factory of the worker.
-  const base::UnguessableToken devtools_token = GetDevToolsToken();
+  const base::UnguessableToken devtools_token = GetDevToolsToken().value();
   mojo::MakeSelfOwnedReceiver(
       std::make_unique<WebTransportConnectorImpl>(
           worker_process_host_->GetDeprecatedID(),

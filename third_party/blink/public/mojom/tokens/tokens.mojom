@@ -112,6 +112,10 @@ struct ContinuationToken {
   mojo_base.mojom.Uuid value;
 };
 
+struct DevToolsWorkerToken {
+  mojo_base.mojom.UnguessableToken value;
+};
+
 union ExecutionContextToken {
   LocalFrameToken local_frame_token;
   DedicatedWorkerToken dedicated_worker_token;

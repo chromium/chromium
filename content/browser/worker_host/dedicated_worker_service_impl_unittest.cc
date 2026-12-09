@@ -222,14 +222,15 @@ class MockDedicatedWorker
           browser_interface_broker,
       mojo::PendingRemote<blink::mojom::DedicatedWorkerHost> host,
       const url::Origin&,
-      const base::UnguessableToken& devtools_worker_token) override {
+      const blink::DevToolsWorkerToken& devtools_worker_token) override {
     browser_interface_broker_.Bind(std::move(browser_interface_broker));
     remote_host_.Bind(std::move(host));
     devtools_worker_token_ = devtools_worker_token;
   }
 
   // The DevTools token that the browser sent in OnWorkerHostCreated().
-  const base::UnguessableToken& devtools_worker_token() const {
+  const std::optional<blink::DevToolsWorkerToken>& devtools_worker_token()
+      const {
     return devtools_worker_token_;
   }
 
@@ -280,7 +281,7 @@ class MockDedicatedWorker
       policy_container_host_;
   std::optional<url::Origin> updated_origin_;
   bool script_load_failed_ = false;
-  base::UnguessableToken devtools_worker_token_;
+  std::optional<blink::DevToolsWorkerToken> devtools_worker_token_;
 };
 
 class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
@@ -493,9 +494,9 @@ DedicatedWorkerServiceImplTest::CreateWorkerAndHost(
 // That token is the ID of the DevTools agent host of the worker.
 TEST_F(DedicatedWorkerServiceImplTest, DevToolsTokenSentToWorker) {
   WorkerAndHost worker_and_host = CreateWorkerAndHost();
-  const base::UnguessableToken devtools_token =
+  const blink::DevToolsWorkerToken devtools_token =
       worker_and_host.host->GetDevToolsToken();
-  EXPECT_FALSE(devtools_token.is_empty());
+  EXPECT_FALSE(devtools_token.value().is_empty());
   EXPECT_EQ(devtools_token, worker_and_host.worker->devtools_worker_token());
 
   scoped_refptr<DevToolsAgentHost> agent_host =
@@ -2010,7 +2011,7 @@ TEST_F(DedicatedWorkerServiceImplTest, WorkerTokenIsNotDevToolsId) {
             worker_agent_host->GetType());
 
   // The browser made the DevTools token and sent it to the worker.
-  EXPECT_NE(frame_token, host->GetDevToolsToken());
+  EXPECT_NE(frame_token, host->GetDevToolsToken().value());
   EXPECT_EQ(host->GetDevToolsToken(), worker->devtools_worker_token());
   EXPECT_FALSE(DevToolsAgentHost::GetForId(frame_token.ToString()));
 

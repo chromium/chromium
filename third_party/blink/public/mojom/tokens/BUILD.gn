@@ -94,6 +94,10 @@ mojom_component("tokens") {
       cpp = "::blink::ContinuationToken"
     },
     {
+      mojom = "blink.mojom.DevToolsWorkerToken"
+      cpp = "::blink::DevToolsWorkerToken"
+    },
+    {
       mojom = "blink.mojom.ExecutionContextToken"
       cpp = "::blink::ExecutionContextToken"
     },
