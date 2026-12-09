@@ -145,13 +145,11 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   const blink::DedicatedWorkerToken& GetToken() const { return token_; }
   // Returns the token that identifies this worker to DevTools. It is the ID of
-  // the DevTools agent host of this worker. The browser sends it to the
-  // renderer in OnWorkerHostCreated(). Use this token, and not GetToken(), for
-  // DevTools.
-  // TODO(crbug.com/574921026): Make this token in the browser. It is equal to
-  // GetToken() now, and the renderer chooses that token.
+  // the DevTools agent host of this worker. The browser makes this token and
+  // sends it to the renderer in OnWorkerHostCreated(). Use this token, and not
+  // GetToken(), for DevTools, because the renderer chooses GetToken().
   const base::UnguessableToken& GetDevToolsToken() const {
-    return token_.value();
+    return devtools_token_;
   }
   RenderProcessHost* GetProcessHost() const { return worker_process_host_; }
   const blink::StorageKey& GetWorkerStorageKey() const {
@@ -423,6 +421,10 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   // The renderer generated ID of this worker, unique across all processes.
   const blink::DedicatedWorkerToken token_;
+
+  // The browser generated token that identifies this worker to DevTools.
+  const base::UnguessableToken devtools_token_ =
+      base::UnguessableToken::Create();
 
   // The RenderProcessHost that hosts this worker. This outlives `this`.
   const raw_ptr<RenderProcessHost> worker_process_host_;

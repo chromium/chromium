@@ -3029,10 +3029,9 @@ std::string GetAppliedWebSocketHeaders(
 }  // namespace
 
 // The arguments of a WebSocket must select only the agent hosts of the frame
-// or worker that makes the connection. The renderer chooses the token of a
-// dedicated worker, so that token can be equal to the ID of a different agent
-// host. This is a C++ test because a protocol client cannot set the worker
-// token of a WebSocket.
+// or worker that makes the connection, also when the token is equal to the ID
+// of a different agent host. This is a C++ test because a protocol client
+// cannot set the worker token of a WebSocket.
 IN_PROC_BROWSER_TEST_F(DevToolsNetworkOverridesPolicyTest,
                        ExtraHeadersForWebSocketSelectTargetByWorkerType) {
   ASSERT_TRUE(NavigateToURL(

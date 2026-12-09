@@ -18,6 +18,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/services/storage/privileged/cpp/bucket_client_info.h"
+#include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_impl.h"
@@ -106,7 +107,9 @@ class MockDedicatedWorker
       network::mojom::ClientSecurityStatePtr creator_client_security_state =
           network::mojom::ClientSecurityState::New(),
       std::optional<GURL> script_url_override = std::nullopt,
-      const network::ParsedPermissionsPolicy& allow_parameter = {}) {
+      const network::ParsedPermissionsPolicy& allow_parameter = {},
+      const blink::DedicatedWorkerToken& token =
+          blink::DedicatedWorkerToken()) {
     // The COEP reporter is replaced by a placeholder connection. Reports are
     // ignored.
     auto* ancestor_rfh =
@@ -139,8 +142,7 @@ class MockDedicatedWorker
     }
 
     factory_->CreateWorkerHostAndStartScriptLoad(
-        blink::DedicatedWorkerToken(), script_url,
-        network::mojom::CredentialsMode::kSameOrigin,
+        token, script_url, network::mojom::CredentialsMode::kSameOrigin,
         std::move(fetch_client_settings_object), std::move(blob_url_token),
         receiver_.BindNewPipeAndPassRemote(), allow_parameter);
   }
@@ -1957,6 +1959,119 @@ void CreateWorkerWithPermissionsPolicy(
 }
 
 }  // namespace
+
+// The renderer chooses the DedicatedWorkerToken. The browser makes a different
+// token that identifies the worker to DevTools, and that token is the ID of the
+// DevTools agent host of the worker. A DedicatedWorkerToken that is equal to
+// the ID of a frame agent host must have no effect on the map of agent hosts.
+TEST_F(DedicatedWorkerServiceImplTest, WorkerTokenIsNotDevToolsId) {
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+  const base::UnguessableToken frame_token =
+      render_frame_host->GetDevToolsFrameToken();
+
+  // Create a worker whose token is equal to the DevTools token of the frame,
+  // before the frame has an agent host.
+  const blink::DedicatedWorkerToken worker_token(frame_token);
+  mojo::test::BadMessageObserver bad_message_observer;
+  auto worker = std::make_unique<MockDedicatedWorker>(
+      render_frame_host->GetProcess()->GetID(),
+      render_frame_host->GetGlobalId(),
+      DedicatedWorkerCreator(render_frame_host->GetGlobalId()), kOrigin,
+      network::mojom::ClientSecurityState::New(),
+      /*script_url_override=*/std::nullopt,
+      /*allow_parameter=*/network::ParsedPermissionsPolicy(), worker_token);
+  observer.RunUntilWorkerEvent();
+  worker->FlushForTesting();
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+
+  DedicatedWorkerHost* host =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(
+          worker_token);
+  ASSERT_TRUE(host);
+  // The ID of the agent host of the worker is the DevTools token that the
+  // browser made.
+  scoped_refptr<DevToolsAgentHost> worker_agent_host =
+      DevToolsAgentHost::GetForId(host->GetDevToolsToken().ToString());
+  ASSERT_TRUE(worker_agent_host);
+  EXPECT_EQ(DevToolsAgentHost::kTypeDedicatedWorker,
+            worker_agent_host->GetType());
+
+  // The browser made the DevTools token and sent it to the worker.
+  EXPECT_NE(frame_token, host->GetDevToolsToken());
+  EXPECT_EQ(host->GetDevToolsToken(), worker->devtools_worker_token());
+  EXPECT_FALSE(DevToolsAgentHost::GetForId(frame_token.ToString()));
+
+  // The frame gets its agent host with its own ID.
+  scoped_refptr<DevToolsAgentHost> frame_agent_host =
+      RenderFrameDevToolsAgentHost::GetOrCreateFor(
+          render_frame_host->frame_tree_node());
+  EXPECT_EQ(frame_token.ToString(), frame_agent_host->GetId());
+  EXPECT_EQ(frame_agent_host,
+            DevToolsAgentHost::GetForId(frame_token.ToString()));
+  EXPECT_EQ(worker_agent_host,
+            DevToolsAgentHost::GetForId(worker_agent_host->GetId()));
+}
+
+// The parent ID of the agent host of a nested worker is the ID of the agent
+// host of the parent worker. It is not the DedicatedWorkerToken of the parent
+// worker, which the renderer chooses.
+TEST_F(DedicatedWorkerServiceImplTest, NestedWorkerDevToolsParentId) {
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+
+  auto worker1 = std::make_unique<MockDedicatedWorker>(
+      render_frame_host->GetProcess()->GetID(),
+      render_frame_host->GetGlobalId(), kOrigin);
+  observer.RunUntilWorkerEvent();
+  ASSERT_EQ(observer.dedicated_worker_infos().size(), 1u);
+  const blink::DedicatedWorkerToken token1 =
+      observer.dedicated_worker_infos().begin()->first;
+  DedicatedWorkerHost* host1 =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token1);
+  ASSERT_TRUE(host1);
+  DidStartScriptLoad(host1, GURL("https://example.com/worker1.js"), nullptr);
+
+  mojo::Remote<blink::mojom::DedicatedWorkerHostFactory> factory2;
+  host1->CreateNestedDedicatedWorker(factory2.BindNewPipeAndPassReceiver());
+  auto worker2 =
+      std::make_unique<MockDedicatedWorker>(std::move(factory2), kOrigin);
+  observer.RunUntilWorkerEvent();
+  ASSERT_EQ(observer.dedicated_worker_infos().size(), 2u);
+  const blink::DedicatedWorkerToken token2 =
+      std::ranges::find_if(
+          observer.dedicated_worker_infos(),
+          [&](const auto& pair) { return pair.first != token1; })
+          ->first;
+  DedicatedWorkerHost* host2 =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token2);
+  ASSERT_TRUE(host2);
+
+  scoped_refptr<DevToolsAgentHost> agent_host1 =
+      DevToolsAgentHost::GetForId(host1->GetDevToolsToken().ToString());
+  scoped_refptr<DevToolsAgentHost> agent_host2 =
+      DevToolsAgentHost::GetForId(host2->GetDevToolsToken().ToString());
+  ASSERT_TRUE(agent_host1);
+  ASSERT_TRUE(agent_host2);
+  EXPECT_EQ(agent_host1->GetId(), agent_host2->GetParentId());
+  EXPECT_NE(token1.value().ToString(), agent_host2->GetParentId());
+}
 
 TEST_F(DedicatedWorkerServiceImplTest,
        InvalidPermissionsPolicyTriggersBadMessage) {

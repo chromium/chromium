@@ -57,6 +57,8 @@ void WorkerDevToolsManager::WorkerCreated(
   auto* rfh = RenderFrameHostImpl::FromID(ancestor_render_frame_host_id);
   std::string parent_frame_id =
       rfh ? rfh->GetDevToolsFrameToken().ToString() : std::string();
+  // The ID of the agent host of a dedicated worker is the DevTools token that
+  // the browser makes for the worker. The renderer does not choose it.
   std::string parent_id;
   DedicatedWorkerDevToolsAgentHost* parent_worker_agent_host =
       parent_worker_host ? GetDevToolsHost(parent_worker_host) : nullptr;

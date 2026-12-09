@@ -1895,9 +1895,8 @@ void ApplyExtraHeadersForWebSocket(
     return;
   }
   // `frame_id` identifies the type of the worker. See the declaration. Find a
-  // worker only among the workers of its type. The renderer chooses the token
-  // of a dedicated worker, so that token can be equal to the token of a shared
-  // worker or of a service worker, and to the ID of another agent host.
+  // worker only among the workers of its type. The browser makes the DevTools
+  // token of each worker.
   if (frame_id.frame_routing_id != IPC::mojom::kRoutingIdNone) {
     // A dedicated worker. Find it in the browser-owned WorkerDevToolsManager
     // and not in the global agent host map.

@@ -238,6 +238,12 @@ void DevToolsRendererChannel::ChildTargetCreated(
       break;
     }
     case blink::mojom::DevToolsExecutionContextType::kWorklet:
+      // TODO(crbug.com/574921026): The renderer chooses the token of a worklet,
+      // and the token is the ID of the agent host of the worklet. This check
+      // finds only the agent hosts that exist now. An agent host that the
+      // browser creates later (for example, for a frame) can have the same ID.
+      // Make the DevTools token of a worklet in the browser, as for a
+      // dedicated worker.
       if (content::DevToolsAgentHost::GetForId(
               devtools_worker_token.ToString())) {
         mojo::ReportBadMessage("Workers should have unique tokens.");
