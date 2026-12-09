@@ -264,12 +264,12 @@ class NET_EXPORT GrowableIOBuffer : public IOBuffer {
   //
   // The `span()` method in the base class only gives the part of the buffer
   // after `offset()`.
-  base::span<uint8_t> everything();
-  base::span<const uint8_t> everything() const;
+  base::span<uint8_t> everything() LIFETIME_BOUND;
+  base::span<const uint8_t> everything() const LIFETIME_BOUND;
 
   // Return a span before the `offset()`.
-  base::span<uint8_t> span_before_offset();
-  base::span<const uint8_t> span_before_offset() const;
+  base::span<uint8_t> span_before_offset() LIFETIME_BOUND;
+  base::span<const uint8_t> span_before_offset() const LIFETIME_BOUND;
 
  private:
   ~GrowableIOBuffer() override;
