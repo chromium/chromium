@@ -198,6 +198,12 @@ content::WebContents* TabContentsSyncedTabDelegate::web_contents() {
   return web_contents_;
 }
 
+Profile* TabContentsSyncedTabDelegate::GetProfile() const {
+  return web_contents_
+             ? Profile::FromBrowserContext(web_contents_->GetBrowserContext())
+             : nullptr;
+}
+
 void TabContentsSyncedTabDelegate::SetWebContents(
     content::WebContents* web_contents,
     tasks::TaskTabHelper* task_tab_helper,

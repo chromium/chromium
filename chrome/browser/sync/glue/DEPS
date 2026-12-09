@@ -2,3 +2,9 @@ include_rules = [
   "-components/sync/engine",
   "-components/sync/sessions",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/saved_tab_groups/test_support",
+  ],
+}

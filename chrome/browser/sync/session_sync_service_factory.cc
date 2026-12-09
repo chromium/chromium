@@ -33,6 +33,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/sync/glue/synced_window_delegates_getter_android.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
@@ -173,6 +174,9 @@ SessionSyncServiceFactory::SessionSyncServiceFactory()
   DependsOn(FaviconServiceFactory::GetInstance());
   DependsOn(HistoryServiceFactory::GetInstance());
   DependsOn(sync_sessions::SyncSessionsWebContentsRouterFactory::GetInstance());
+#if BUILDFLAG(IS_ANDROID)
+  DependsOn(tab_groups::TabGroupSyncServiceFactory::GetInstance());
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 SessionSyncServiceFactory::~SessionSyncServiceFactory() = default;

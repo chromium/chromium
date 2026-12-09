@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_SYNC_GLUE_SYNCED_TAB_DELEGATE_ANDROID_H_
 #define CHROME_BROWSER_SYNC_GLUE_SYNCED_TAB_DELEGATE_ANDROID_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
+#include "base/uuid.h"
 #include "chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h"
 #include "components/sync_sessions/synced_tab_delegate.h"
 
@@ -13,6 +16,7 @@ namespace content {
 class WebContents;
 }
 
+class Profile;
 class SupervisedUserNavigationObserver;
 class TabAndroidDataProvider;
 
@@ -38,6 +42,7 @@ class SyncedTabDelegateAndroid : public TabContentsSyncedTabDelegate {
   // SyncedTabDelegate:
   SessionID GetWindowId() const override;
   SessionID GetSessionId() const override;
+  std::optional<base::Uuid> GetSavedTabGuid() const override;
   bool IsPlaceholderTab() const override;
   std::unique_ptr<SyncedTabDelegate> ReadPlaceholderTabSnapshotIfItShouldSync(
       sync_sessions::SyncSessionsClient* sessions_client) override;
@@ -52,6 +57,12 @@ class SyncedTabDelegateAndroid : public TabContentsSyncedTabDelegate {
   void ResetWebContents();
 
   static SessionID SessionIdFromAndroidId(int android_tab_id);
+
+  // Returns the saved tab GUID for `android_tab_id` when it belongs to an open,
+  // non-shared, non-archived saved tab group in `profile`, or `std::nullopt`
+  // otherwise.
+  static std::optional<base::Uuid> GetSavedTabGuidForTab(Profile* profile,
+                                                         int android_tab_id);
 
  private:
   const raw_ptr<TabAndroidDataProvider> tab_android_data_provider_;

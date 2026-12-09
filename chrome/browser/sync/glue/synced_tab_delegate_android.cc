@@ -4,15 +4,22 @@
 
 #include "chrome/browser/sync/glue/synced_tab_delegate_android.h"
 
+#include <optional>
+
 #include "base/feature_list.h"
 #include "base/memory/ref_counted.h"
+#include "base/uuid.h"
 #include "chrome/browser/android/tab_android_data_provider.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/glue/synced_window_delegates_getter_android.h"
 #include "chrome/browser/sync/glue/web_contents_state_synced_tab_delegate.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h"
+#include "components/saved_tab_groups/public/saved_tab_group.h"
+#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_sessions/features.h"
 #include "components/sync_sessions/sync_sessions_client.h"
@@ -47,6 +54,21 @@ SessionID SyncedTabDelegateAndroid::GetWindowId() const {
 
 SessionID SyncedTabDelegateAndroid::GetSessionId() const {
   return SessionIdFromAndroidId(tab_android_data_provider_->GetAndroidId());
+}
+
+std::optional<base::Uuid> SyncedTabDelegateAndroid::GetSavedTabGuid() const {
+  Profile* profile = GetProfile();
+  if (!profile) {
+    const SessionID window_id = tab_android_data_provider_->GetWindowId();
+    if (window_id.is_valid()) {
+      if (TabModel* tab_model =
+              TabModelList::FindTabModelWithWindowSessionId(window_id)) {
+        profile = tab_model->GetProfile();
+      }
+    }
+  }
+  return GetSavedTabGuidForTab(profile,
+                               tab_android_data_provider_->GetAndroidId());
 }
 
 bool SyncedTabDelegateAndroid::IsPlaceholderTab() const {
@@ -116,4 +138,33 @@ SessionID SyncedTabDelegateAndroid::SessionIdFromAndroidId(int android_tab_id) {
   // whole class hierarchy away from type SessionID, or alternative unify the ID
   // generation between Android and SessionIDs.
   return SessionID::FromSerializedValue(1 + android_tab_id);
+}
+
+// static
+std::optional<base::Uuid> SyncedTabDelegateAndroid::GetSavedTabGuidForTab(
+    Profile* profile,
+    int android_tab_id) {
+  if (!profile || profile->IsOffTheRecord() || android_tab_id < 0) {
+    return std::nullopt;
+  }
+
+  tab_groups::TabGroupSyncService* tab_group_sync_service =
+      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
+  if (!tab_group_sync_service) {
+    return std::nullopt;
+  }
+
+  for (const tab_groups::SavedTabGroup* group :
+       tab_group_sync_service->ReadAllGroups()) {
+    if (group->is_shared_tab_group() || !group->local_group_id().has_value() ||
+        group->archival_time().has_value()) {
+      continue;
+    }
+    const tab_groups::SavedTabGroupTab* saved_tab =
+        group->GetTab(android_tab_id);
+    if (saved_tab && saved_tab->saved_tab_guid().is_valid()) {
+      return saved_tab->saved_tab_guid();
+    }
+  }
+  return std::nullopt;
 }

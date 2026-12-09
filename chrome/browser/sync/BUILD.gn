@@ -374,8 +374,11 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/flags:flags_android",
+      "//chrome/browser/tab_group_sync:factories",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:test_support",
+      "//components/saved_tab_groups/public",
+      "//components/saved_tab_groups/test_support",
       "//components/sync_sessions:test_support",
     ]
   } else {

@@ -18,6 +18,7 @@ namespace content {
 class WebContents;
 }
 
+class Profile;
 class SupervisedUserNavigationObserver;
 
 namespace tasks {
@@ -62,6 +63,7 @@ class TabContentsSyncedTabDelegate : public sync_sessions::SyncedTabDelegate {
  protected:
   const content::WebContents* web_contents() const;
   content::WebContents* web_contents();
+  Profile* GetProfile() const;
   void SetWebContents(
       content::WebContents* web_contents,
       tasks::TaskTabHelper* task_tab_helper,

@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_SYNC_GLUE_WEB_CONTENTS_STATE_SYNCED_TAB_DELEGATE_H_
 #define CHROME_BROWSER_SYNC_GLUE_WEB_CONTENTS_STATE_SYNCED_TAB_DELEGATE_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
+#include "base/uuid.h"
 #include "chrome/browser/android/tab_android_data_provider.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab/web_contents_state.h"
@@ -44,6 +47,7 @@ class WebContentsStateSyncedTabDelegate : public TabContentsSyncedTabDelegate {
   // SyncedTabDelegate android specific overrides:
   SessionID GetWindowId() const override;
   SessionID GetSessionId() const override;
+  std::optional<base::Uuid> GetSavedTabGuid() const override;
   bool IsPlaceholderTab() const override;
   std::unique_ptr<sync_sessions::SyncedTabDelegate>
   ReadPlaceholderTabSnapshotIfItShouldSync(

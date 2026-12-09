@@ -4,6 +4,9 @@
 
 #include "chrome/browser/sync/glue/web_contents_state_synced_tab_delegate.h"
 
+#include <optional>
+
+#include "base/uuid.h"
 #include "chrome/browser/sync/glue/synced_tab_delegate_android.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_context.h"
@@ -52,6 +55,12 @@ SessionID WebContentsStateSyncedTabDelegate::GetWindowId() const {
 SessionID WebContentsStateSyncedTabDelegate::GetSessionId() const {
   return SyncedTabDelegateAndroid::SessionIdFromAndroidId(
       tab_android_data_provider_->GetAndroidId());
+}
+
+std::optional<base::Uuid> WebContentsStateSyncedTabDelegate::GetSavedTabGuid()
+    const {
+  return SyncedTabDelegateAndroid::GetSavedTabGuidForTab(
+      GetProfile(), tab_android_data_provider_->GetAndroidId());
 }
 
 bool WebContentsStateSyncedTabDelegate::IsPlaceholderTab() const {
