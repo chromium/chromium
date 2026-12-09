@@ -3034,7 +3034,9 @@
   {
     "name": "devtools-instrumentation-breakpoints",
     "owners": [ "kimanh@chromium.org" ],
-    "expiry_milestone": 160
+    // Long expiry because developers who debug WebAssembly use this flag
+    // heavily, and it cannot easily be enabled by default.
+    "expiry_milestone": 200
   },
   {
     "name": "devtools-mobile-safe-area-emulation",
