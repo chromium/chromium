@@ -554,6 +554,16 @@ public class UrlBarMediatorUnitTest {
     }
 
     @Test
+    public void setAccessibilityHintText() {
+        mMediator.setAccessibilityHintText("Search DuckDuckGo or type URL");
+        assertEquals(
+                "Search DuckDuckGo or type URL",
+                mModel.get(UrlBarProperties.ACCESSIBILITY_HINT_TEXT));
+        mMediator.setAccessibilityHintText(null);
+        assertNull(mModel.get(UrlBarProperties.ACCESSIBILITY_HINT_TEXT));
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.NTP_AURORA)
     public void setUrlBarHintTextColorForNtp_auroraDisabled() {
         mMediator.setUrlBarHintTextColorForNtp();

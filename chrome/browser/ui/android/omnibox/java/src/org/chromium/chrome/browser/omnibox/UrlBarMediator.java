@@ -598,6 +598,11 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
         mModel.set(UrlBarProperties.USE_SMALL_TEXT, useSmallText);
     }
 
+    /** Sets the fallback hint text for accessibility services when the visual hint is hidden. */
+    void setAccessibilityHintText(@Nullable CharSequence accessibilityHintText) {
+        mModel.set(UrlBarProperties.ACCESSIBILITY_HINT_TEXT, accessibilityHintText);
+    }
+
     /** Sets the accessibility warning text. */
     public void setAccessibilityWarning(@Nullable String warning) {
         mModel.set(UrlBarProperties.ACCESSIBILITY_WARNING, warning);

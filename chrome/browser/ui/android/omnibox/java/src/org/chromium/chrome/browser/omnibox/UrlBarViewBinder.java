@@ -31,7 +31,9 @@ class UrlBarViewBinder {
      * @see PropertyModelChangeProcessor.ViewBinder#bind(Object, Object, Object)
      */
     public static void bind(PropertyModel model, UrlBar view, PropertyKey propertyKey) {
-        if (propertyKey == UrlBarProperties.ACCESSIBILITY_WARNING) {
+        if (propertyKey == UrlBarProperties.ACCESSIBILITY_HINT_TEXT) {
+            view.setAccessibilityHintText(model.get(UrlBarProperties.ACCESSIBILITY_HINT_TEXT));
+        } else if (propertyKey == UrlBarProperties.ACCESSIBILITY_WARNING) {
             view.setAccessibilityWarning(model.get(UrlBarProperties.ACCESSIBILITY_WARNING));
         } else if (propertyKey == UrlBarProperties.ACTION_MODE_CALLBACK) {
             ActionMode.Callback callback = model.get(UrlBarProperties.ACTION_MODE_CALLBACK);

@@ -218,6 +218,11 @@ public class UrlBarCoordinator
         mUrlBar.setBoundsEllipsisEnabled(enabled);
     }
 
+    /** Sets the fallback hint text for accessibility services when the visual hint is hidden. */
+    public void setAccessibilityHintText(@Nullable CharSequence accessibilityHintText) {
+        mMediator.setAccessibilityHintText(accessibilityHintText);
+    }
+
     /** Sets the accessibility warning text. */
     public void setAccessibilityWarning(@Nullable String warning) {
         mMediator.setAccessibilityWarning(warning);

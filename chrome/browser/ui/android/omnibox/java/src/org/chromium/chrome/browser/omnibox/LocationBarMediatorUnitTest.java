@@ -3857,12 +3857,14 @@ public class LocationBarMediatorUnitTest {
 
         // Case 1: Google
         verify(mUrlCoordinator).setUrlBarHintText(eq("Search Google or type URL"));
+        verify(mUrlCoordinator).setAccessibilityHintText(eq("Search Google or type URL"));
 
         // Case 2: Yahoo (Non-Google)
         clearInvocations(mUrlCoordinator);
         doReturn("Yahoo").when(mSearchEngineService).getSearchEngineName();
         observer.onSearchEngineNameChanged();
         verify(mUrlCoordinator).setUrlBarHintText(eq("Search Yahoo or type URL"));
+        verify(mUrlCoordinator).setAccessibilityHintText(eq("Search Yahoo or type URL"));
     }
 
     @Test
@@ -3879,6 +3881,7 @@ public class LocationBarMediatorUnitTest {
         observer.onSearchEngineNameChanged();
 
         verify(mUrlCoordinator, never()).setUrlBarHintText(any());
+        verify(mUrlCoordinator, never()).setAccessibilityHintText(any());
     }
 
     @Test
@@ -3896,6 +3899,7 @@ public class LocationBarMediatorUnitTest {
 
         // Verify hint text is set to empty.
         verify(mUrlCoordinator).setUrlBarHintText(eq(""));
+        verify(mUrlCoordinator).setAccessibilityHintText(eq(null));
     }
 
     @Test

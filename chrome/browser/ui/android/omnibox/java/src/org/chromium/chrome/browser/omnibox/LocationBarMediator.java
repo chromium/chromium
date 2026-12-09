@@ -508,7 +508,8 @@ public class LocationBarMediator
                         mActivationChipVisibilitySupplier,
                         mActivationChipSelectedSupplier,
                         mProfileSupplier,
-                        (hint) -> mUrlCoordinator.setUrlBarHintText(hint));
+                        (hint) -> mUrlCoordinator.setUrlBarHintText(hint),
+                        (a11yHint) -> mUrlCoordinator.setAccessibilityHintText(a11yHint));
         mActivationChipSelectedSupplier.addSyncObserver(mActivationChipSelectedObserver);
 
         @PageClassification

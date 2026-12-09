@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.omnibox;
 
 import android.view.ActionMode;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
@@ -88,6 +89,13 @@ class UrlBarProperties {
             this.siteSearchLabel = siteSearchLabel;
         }
     }
+
+    /**
+     * Fallback hint text exposed to accessibility services via {@link
+     * AccessibilityNodeInfo#setHintText} when the visual hint is hidden.
+     */
+    public static final WritableObjectPropertyKey<@Nullable CharSequence> ACCESSIBILITY_HINT_TEXT =
+            new WritableObjectPropertyKey<>();
 
     /** The string to append to the end of the URL bar text during TalkBack readout. */
     public static final WritableObjectPropertyKey<String> ACCESSIBILITY_WARNING =
@@ -204,6 +212,7 @@ class UrlBarProperties {
     public static final PropertyKey[] ALL_KEYS =
             new PropertyKey[] {
                 // go/keep-sorted start
+                ACCESSIBILITY_HINT_TEXT,
                 ACCESSIBILITY_WARNING,
                 ACTION_MODE_CALLBACK,
                 AI_MODE_PREF_ENABLED,

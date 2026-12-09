@@ -25,6 +25,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.View.OnLongClickListener;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintLayout.LayoutParams;
@@ -132,6 +133,31 @@ public class UrlBarViewBinderUnitTest {
 
         mModel.set(UrlBarProperties.SHOW_HINT_TEXT, false);
         assertNull(mUrlBar.getHint());
+    }
+
+    @Test
+    public void testSetAccessibilityHintText() {
+        mModel.set(HINT_TEXT, "");
+        mModel.set(UrlBarProperties.ACCESSIBILITY_HINT_TEXT, "Search DuckDuckGo or type URL");
+
+        AccessibilityNodeInfo info = mUrlBar.createAccessibilityNodeInfo();
+        assertEquals("Search DuckDuckGo or type URL", info.getHintText());
+
+        mModel.set(UrlBarProperties.SHOW_HINT_TEXT, false);
+        assertNull(mUrlBar.getHint());
+        assertEquals(
+                "Search DuckDuckGo or type URL",
+                mUrlBar.createAccessibilityNodeInfo().getHintText());
+
+        mModel.set(UrlBarProperties.SHOW_HINT_TEXT, true);
+        mModel.set(UrlBarProperties.USE_SMALL_TEXT, true);
+        assertNull(mUrlBar.getHint());
+        assertEquals(
+                "Search DuckDuckGo or type URL",
+                mUrlBar.createAccessibilityNodeInfo().getHintText());
+
+        mModel.set(UrlBarProperties.ACCESSIBILITY_HINT_TEXT, null);
+        assertNull(mUrlBar.createAccessibilityNodeInfo().getHintText());
     }
 
     @Test

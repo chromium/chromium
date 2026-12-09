@@ -40,8 +40,8 @@ import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
 
 /**
- * Handles tracking updates and calculating what should be used for the omnibox hint text. Accepts a
- * callback to push updated text back to client.
+ * Handles tracking updates and calculating the visual and accessibility hint text for the omnibox.
+ * Accepts callbacks to push updated text back to the client.
  */
 @NullMarked
 public class HintTextUpdater implements LocationBarDataProvider.Observer {
@@ -49,6 +49,7 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
     private final LocationBarDataProvider mLocationBarDataProvider;
     private final LocationBarEmbedderUiOverrides mEmbedderUiOverrides;
     private final Callback<CharSequence> mUpdateHintTextCallback;
+    private final Callback<@Nullable CharSequence> mUpdateAccessibilityHintTextCallback;
     private final MonotonicObservableSupplier<SearchEngineService> mSearchEngineServiceSupplier;
     private final FuseboxCoordinator mFuseboxCoordinator;
     private final NonNullObservableSupplier<Boolean> mActivationChipVisibilitySupplier;
@@ -87,7 +88,8 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
             NonNullObservableSupplier<Boolean> activationChipVisibilitySupplier,
             NonNullObservableSupplier<Boolean> activationChipSelectedSupplier,
             MonotonicObservableSupplier<Profile> profileSupplier,
-            Callback<CharSequence> updateHintTextCallback) {
+            Callback<CharSequence> updateHintTextCallback,
+            Callback<@Nullable CharSequence> updateAccessibilityHintTextCallback) {
         mResourceProvider = resourceProvider;
         mLocationBarDataProvider = locationBarDataProvider;
         mEmbedderUiOverrides = embedderUiOverrides;
@@ -97,6 +99,7 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
         mActivationChipSelectedSupplier = activationChipSelectedSupplier;
         mProfileSupplier = profileSupplier;
         mUpdateHintTextCallback = updateHintTextCallback;
+        mUpdateAccessibilityHintTextCallback = updateAccessibilityHintTextCallback;
         mLocationBarDataProvider.addObserver(this);
 
         mSearchEngineServiceSupplier.addSyncObserver(mSearchEngineServiceObserver);
@@ -221,7 +224,7 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
         if (mEmbedderUiOverrides.isEmbedderControlledHint()) return;
 
         if (mCurrentInput != null && mCurrentInput.getSiteSearchData() != null) {
-            mUpdateHintTextCallback.onResult("");
+            applyHintText("", /* accessibilityHint= */ null);
             return;
         }
 
@@ -234,7 +237,8 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
                     mCurrentInput != null
                             && mCurrentInput.getDisplayState() != DisplayState.SUGGESTIONS
                             && TextUtils.isEmpty(mCurrentInput.getUserText());
-            mUpdateHintTextCallback.onResult(showDefaultHint ? getOmniboxHintText() : "");
+            String defaultHint = getOmniboxHintText();
+            applyHintText(showDefaultHint ? defaultHint : "", defaultHint);
             return;
         }
 
@@ -244,20 +248,27 @@ public class HintTextUpdater implements LocationBarDataProvider.Observer {
             if (config != null
                     && !TextUtils.isEmpty(config.placeholderText)
                     && triggerOrAlreadyShowingActivationHint()) {
-                mUpdateHintTextCallback.onResult(
-                        getAimActivationHintWithSpan(config.placeholderText));
+                applyHintText(
+                        getAimActivationHintWithSpan(config.placeholderText),
+                        config.placeholderText);
             } else {
-                mUpdateHintTextCallback.onResult("");
+                applyHintText("", getOmniboxHintText());
             }
             return;
         }
 
+        String defaultHint = getOmniboxHintText();
         if (isSuggestionsPopover() && isConventionalSearchFocused()) {
-            mUpdateHintTextCallback.onResult("");
+            applyHintText("", defaultHint);
             return;
         }
 
-        mUpdateHintTextCallback.onResult(getOmniboxHintText());
+        applyHintText(defaultHint, defaultHint);
+    }
+
+    private void applyHintText(CharSequence visualHint, @Nullable CharSequence accessibilityHint) {
+        mUpdateHintTextCallback.onResult(visualHint);
+        mUpdateAccessibilityHintTextCallback.onResult(accessibilityHint);
     }
 
     private String getOmniboxHintText() {

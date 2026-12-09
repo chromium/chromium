@@ -222,6 +222,12 @@ public class UrlBar extends AutocompleteEditText {
     private @Nullable CharSequence mTextForAutofillServices;
 
     /**
+     * An optional fallback hint text exposed to accessibility services when the visual hint is
+     * hidden (e.g. while focused on desktop or when text is present).
+     */
+    private @Nullable CharSequence mAccessibilityHintText;
+
+    /**
      * An optional accessibility warning message that is appended to the UrlBar's content
      * description when TalkBack is active (e.g., a warning for non-secure connections).
      */
@@ -1119,6 +1125,16 @@ public class UrlBar extends AutocompleteEditText {
         mTextForAutofillServices = text;
     }
 
+    /**
+     * Sets the fallback hint text exposed via {@link AccessibilityNodeInfo#setHintText} when the
+     * visual hint is hidden.
+     */
+    void setAccessibilityHintText(@Nullable CharSequence accessibilityHintText) {
+        if (TextUtils.equals(mAccessibilityHintText, accessibilityHintText)) return;
+        mAccessibilityHintText = accessibilityHintText;
+        sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    }
+
     /** Sets the accessibility warning text to append to the TalkBack description. */
     public void setAccessibilityWarning(@Nullable String warning) {
         if (TextUtils.equals(mAccessibilityWarning, warning)) return;
@@ -1129,6 +1145,11 @@ public class UrlBar extends AutocompleteEditText {
     @Override
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
+        if (TextUtils.isEmpty(info.getHintText()) && !TextUtils.isEmpty(mAccessibilityHintText)) {
+            // Do not call setShowingHintText(true): TalkBack suppresses hintText on ROLE_EDIT_TEXT
+            // when isShowingHintText() is true (expecting the hint to be in info.getText()).
+            info.setHintText(mAccessibilityHintText);
+        }
         if (!TextUtils.isEmpty(mAccessibilityWarning)) {
             CharSequence text = info.getText();
             if (text != null) {

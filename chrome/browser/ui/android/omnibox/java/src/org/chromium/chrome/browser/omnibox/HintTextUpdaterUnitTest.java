@@ -82,6 +82,7 @@ public class HintTextUpdaterUnitTest {
     private final AutocompleteInput mAutocompleteInput = new AutocompleteInput();
     @Mock private LocationBarEmbedderUiOverrides mEmbedderUiOverrides;
     @Mock private Callback<CharSequence> mUpdateHintTextCallback;
+    @Mock private Callback<CharSequence> mUpdateAccessibilityHintTextCallback;
     @Mock private FuseboxSessionState mFuseboxSessionState;
     @Mock private ComposeboxQueryControllerBridge mComposeboxQueryControllerBridge;
     @Mock private FuseboxCoordinator mFuseboxCoordinator;
@@ -150,7 +151,8 @@ public class HintTextUpdaterUnitTest {
                         mActivationChipVisibilitySupplier,
                         mActivationChipSelectedSupplier,
                         mProfileSupplier,
-                        mUpdateHintTextCallback);
+                        mUpdateHintTextCallback,
+                        mUpdateAccessibilityHintTextCallback);
 
         mAiModeButtonUiConfigSupplier.set(createTestAiModeButtonUiConfig(AIM_ACTIVATION_HINT_TEXT));
         lenient()
@@ -166,7 +168,7 @@ public class HintTextUpdaterUnitTest {
         mSearchEngineNameObserver = mSearchEngineNameObserverCaptor.getValue();
 
         mUpdater.beginInput(mAutocompleteInput);
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
     }
 
     private static AiModeButtonUiConfig createTestAiModeButtonUiConfig(String placeholderText) {
@@ -233,6 +235,7 @@ public class HintTextUpdaterUnitTest {
         mSearchEngineNameObserver.onSearchEngineNameChanged();
 
         verify(mUpdateHintTextCallback, never()).onResult(any());
+        verify(mUpdateAccessibilityHintTextCallback, never()).onResult(any());
     }
 
     @Test
@@ -240,6 +243,7 @@ public class HintTextUpdaterUnitTest {
         mAutocompleteInput.setSiteSearchData(new SiteSearchData("keyword", "Search keyword"));
 
         verify(mUpdateHintTextCallback).onResult(eq(""));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq(null));
     }
 
     @Test
@@ -531,10 +535,11 @@ public class HintTextUpdaterUnitTest {
         mAutocompleteInput.setRequestType(AutocompleteRequestType.SEARCH);
         mAutocompleteInput.setUserText("");
 
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
         mUpdater.onTitleChanged();
 
         verify(mUpdateHintTextCallback).onResult(mHintTextCaptor.capture());
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq(AIM_ACTIVATION_HINT_TEXT));
         CharSequence hintText = mHintTextCaptor.getValue();
         assertTrue(hintText.toString().contains("Press tab then enter to ask AI Mode"));
 
@@ -560,16 +565,18 @@ public class HintTextUpdaterUnitTest {
     @Test
     public void testAimActivationHint_ShowEmptyHintWhenTrackerSaysNo() {
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.AIM_ACTIVATION_HINT)).thenReturn(false);
+        when(mSearchEngineService.getSearchEngineName()).thenReturn("DuckDuckGo");
         mFuseboxStateSupplier.set(FuseboxState.COMPACT);
         mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         mActivationChipVisibilitySupplier.set(true);
         mAutocompleteInput.setRequestType(AutocompleteRequestType.SEARCH);
         mAutocompleteInput.setUserText("");
 
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
         mUpdater.onTitleChanged();
 
         verify(mUpdateHintTextCallback).onResult(eq(""));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Search DuckDuckGo or type URL"));
     }
 
     @Test
@@ -634,10 +641,12 @@ public class HintTextUpdaterUnitTest {
         setupAimActivationHintShowing();
         verify(mTracker).shouldTriggerHelpUi(FeatureConstants.AIM_ACTIVATION_HINT);
 
-        // Selecting the activation chip clears the hint text.
-        clearInvocations(mUpdateHintTextCallback, mTracker);
+        // Selecting the activation chip clears the visual hint but keeps the accessibility hint.
+        when(mSearchEngineService.getSearchEngineName()).thenReturn(SEARCH_ENGINE_NAME);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback, mTracker);
         mActivationChipSelectedSupplier.set(true);
         assertHintText("");
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq(SEARCH_ENGINE_HINT));
         verify(mTracker, never()).dismissed(any());
 
         // Deselecting the activation chip restores the hint without re-querying the tracker.
@@ -709,14 +718,16 @@ public class HintTextUpdaterUnitTest {
 
         mActivationChipSelectedSupplier.set(true);
         mAutocompleteInput.setDisplayState(DisplayState.DRAFTING);
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
 
         mAutocompleteInput.setUserText("query");
         assertHintText("");
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq(SEARCH_ENGINE_HINT));
 
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
         mAutocompleteInput.setUserText("");
         assertHintText(SEARCH_ENGINE_HINT);
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq(SEARCH_ENGINE_HINT));
     }
 
     @Test
@@ -736,13 +747,32 @@ public class HintTextUpdaterUnitTest {
 
     @Test
     public void testSuggestionsPopover_ConventionalSearchFocused_RemovesHintText() {
+        when(mSearchEngineService.getSearchEngineName()).thenReturn("DuckDuckGo");
         mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         mAutocompleteInput.setRequestType(AutocompleteRequestType.SEARCH);
 
-        clearInvocations(mUpdateHintTextCallback);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
         mUpdater.onTitleChanged();
 
         verify(mUpdateHintTextCallback).onResult(eq(""));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Search DuckDuckGo or type URL"));
+    }
+
+    @Test
+    public void testAimActivationHint_StandbyOnTabFocus_KeepsAccessibilityHint() {
+        when(mSearchEngineService.getSearchEngineName()).thenReturn("DuckDuckGo");
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.SEARCH);
+        mAutocompleteInput.setUserText("");
+        mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        mActivationChipVisibilitySupplier.set(true);
+
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
+        mUpdater.onTitleChanged();
+
+        verify(mTracker, never()).shouldTriggerHelpUi(any());
+        verify(mUpdateHintTextCallback).onResult(eq(""));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Search DuckDuckGo or type URL"));
     }
 
     @Test

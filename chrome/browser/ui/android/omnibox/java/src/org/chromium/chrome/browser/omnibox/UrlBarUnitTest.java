@@ -54,6 +54,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewStructure;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
@@ -3217,6 +3218,57 @@ public class UrlBarUnitTest {
         assertEquals(TextUtils.TruncateAt.END, mUrlBar.getEllipsize());
         mUrlBar.setEllipsize(null);
         assertNull(mUrlBar.getEllipsize());
+    }
+
+    @Test
+    public void testAccessibilityNodeInfo_usesFallbackHintWhenVisualHintEmpty() {
+        mUrlBar.setText("");
+        mUrlBar.setHint("");
+        mUrlBar.setAccessibilityHintText("Search DuckDuckGo or type URL");
+
+        AccessibilityNodeInfo info = mUrlBar.createAccessibilityNodeInfo();
+
+        assertEquals("", mUrlBar.getHint());
+        assertTrue(TextUtils.isEmpty(info.getText()));
+        assertEquals("Search DuckDuckGo or type URL", info.getHintText());
+        assertFalse(info.isShowingHintText());
+    }
+
+    @Test
+    public void testAccessibilityNodeInfo_usesFallbackHintWhenVisualHintNullWithText() {
+        mUrlBar.setText("https://example.com");
+        mUrlBar.setHint(null);
+        mUrlBar.setAccessibilityHintText("Search DuckDuckGo or type URL");
+
+        AccessibilityNodeInfo info = mUrlBar.createAccessibilityNodeInfo();
+
+        assertEquals("https://example.com", info.getText().toString());
+        assertEquals("Search DuckDuckGo or type URL", info.getHintText());
+        assertFalse(info.isShowingHintText());
+    }
+
+    @Test
+    public void testAccessibilityNodeInfo_preservesNonEmptyVisualHint() {
+        mUrlBar.setText("");
+        mUrlBar.setHint("Visual hint");
+        mUrlBar.setAccessibilityHintText("Fallback hint");
+
+        AccessibilityNodeInfo info = mUrlBar.createAccessibilityNodeInfo();
+
+        assertEquals("Visual hint", info.getHintText());
+        assertTrue(info.isShowingHintText());
+    }
+
+    @Test
+    public void testAccessibilityNodeInfo_clearsFallbackHintWhenNull() {
+        mUrlBar.setText("");
+        mUrlBar.setHint("");
+        mUrlBar.setAccessibilityHintText("Search DuckDuckGo or type URL");
+        mUrlBar.setAccessibilityHintText(null);
+
+        AccessibilityNodeInfo info = mUrlBar.createAccessibilityNodeInfo();
+
+        assertTrue(TextUtils.isEmpty(info.getHintText()));
     }
 
     private InputConnection createInputConnection(EditorInfo info) {
