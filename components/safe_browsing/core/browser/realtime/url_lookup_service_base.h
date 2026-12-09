@@ -281,10 +281,10 @@ class RealTimeUrlLookupServiceBase : public KeyedService {
   using PendingRTLookupRequests =
       base::flat_map<GURL, PendingRTLookupRequestData>;
 
-  // Removes URLs that were recorded before |min_allowed_timestamp|. If
-  // |should_remove_subresource_url| is true, also removes subresource URLs.
-  // If `should_remove_ip_addresses` is true, clears `ip_addresses` on all
-  // entries.
+  // Removes URLs and IP addresses that were recorded before
+  // |min_allowed_timestamp|. If |should_remove_subresource_url| is true, also
+  // removes subresource URLs. If `should_remove_ip_addresses` is true, clears
+  // `ip_addresses` on all entries.
   static void SanitizeReferrerChainEntries(
       ReferrerChain* referrer_chain,
       std::optional<base::Time> min_allowed_timestamp,

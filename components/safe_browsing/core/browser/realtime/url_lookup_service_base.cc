@@ -280,8 +280,8 @@ void RealTimeUrlLookupServiceBase::SanitizeReferrerChainEntries(
     if (should_remove_ip_addresses) {
       entry.clear_ip_addresses();
     }
-    // Remove URLs in the entry if the referrer chain is collected
-    // before the min_timestamp.
+    // Remove URLs and IP addresses in the entry if the referrer chain is
+    // collected before the min_timestamp.
     if (min_allowed_timestamp.has_value() &&
         entry.navigation_time_msec() <
             min_allowed_timestamp->InMillisecondsSinceUnixEpoch()) {
@@ -289,6 +289,7 @@ void RealTimeUrlLookupServiceBase::SanitizeReferrerChainEntries(
       entry.clear_main_frame_url();
       entry.clear_referrer_url();
       entry.clear_referrer_main_frame_url();
+      entry.clear_ip_addresses();
       for (ReferrerChainEntry::ServerRedirect& server_redirect_entry :
            *entry.mutable_server_redirect_chain()) {
         server_redirect_entry.clear_url();

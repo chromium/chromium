@@ -1755,13 +1755,16 @@ TEST_F(RealTimeUrlLookupServiceTest,
        TestReferrerChain_SanitizedIfMinAllowedTimestampIsMaxTime) {
   // Test edge case of max time set for referrer chains timestamp.
   SetMinAllowedTimestampForReferrerChains(base::Time::Max());
-  EnableMbb();
+  EnableRealTimeUrlLookup({kSafeBrowsingWaitForDnsForRealTimeLookup}, {});
+  SetSafeBrowsingState(&test_pref_service_,
+                       SafeBrowsingState::ENHANCED_PROTECTION);
   ReferrerChain returned_referrer_chain;
   returned_referrer_chain.Add()->Swap(
       CreateReferrerChainEntry(kTestSubframeUrl, kTestUrl,
                                kTestSubframeReferrerUrl, kTestReferrerUrl,
                                base::Time::Now().InMillisecondsSinceUnixEpoch())
           .get());
+  returned_referrer_chain.Mutable(0)->add_ip_addresses("1.2.3.4");
   GURL url(kTestUrl);
   SetUpRTLookupResponse(RTLookupResponse::ThreatInfo::DANGEROUS,
                         RTLookupResponse::ThreatInfo::SOCIAL_ENGINEERING, 60,
@@ -1773,6 +1776,7 @@ TEST_F(RealTimeUrlLookupServiceTest,
                                /*referrer_main_frame_url=*/"",
                                base::Time::Now().InMillisecondsSinceUnixEpoch())
           .get());
+  returned_referrer_chain.Mutable(1)->add_ip_addresses("5.6.7.8");
   EXPECT_CALL(*referrer_chain_provider_,
               IdentifyReferrerChainByPendingEventURL(
                   url, /*user_gesture_count_limit=*/2, _))
@@ -1809,6 +1813,7 @@ TEST_F(RealTimeUrlLookupServiceTest,
                          .is_subframe_referrer_url_removed());
         EXPECT_TRUE(
             request_proto.referrer_chain().Get(0).is_url_removed_by_policy());
+        EXPECT_EQ(0, request_proto.referrer_chain().Get(0).ip_addresses_size());
 
         // The second referrer chain is sanitized too.
         EXPECT_EQ("", request_proto.referrer_chain().Get(1).url());
@@ -1824,6 +1829,7 @@ TEST_F(RealTimeUrlLookupServiceTest,
                          .is_subframe_referrer_url_removed());
         EXPECT_TRUE(
             request_proto.referrer_chain().Get(1).is_url_removed_by_policy());
+        EXPECT_EQ(0, request_proto.referrer_chain().Get(1).ip_addresses_size());
 
         request_validated = true;
       }));
@@ -1836,6 +1842,7 @@ TEST_F(RealTimeUrlLookupServiceTest,
 
   response_callback.Wait();
   EXPECT_TRUE(request_validated);
+  EXPECT_EQ(0, mock_network_context_.resolve_host_called_count());
 }
 
 TEST_F(RealTimeUrlLookupServiceTest,
