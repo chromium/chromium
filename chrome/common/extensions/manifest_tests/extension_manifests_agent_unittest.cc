@@ -250,31 +250,19 @@ TEST_F(AgentManifestTest, ValidateHomepageUrlOmitted) {
   EXPECT_TRUE(warnings.empty());
 }
 
-// Tests that the "agent" key is restricted to the canary channel or newer.
-TEST_F(AgentManifestTest, ChannelRestriction) {
+// Tests that the "agent" key is available on the stable channel when
+// `kApiAgent` is enabled.
+TEST_F(AgentManifestTest, AvailableOnStableChannel) {
+  ScopedCurrentChannel stable(version_info::Channel::STABLE);
   ManifestData manifest = ManifestData::FromJSON(
       GetAgentHomepageManifestJson(R"("https://example.com/")"));
-  {
-    ScopedCurrentChannel canary(version_info::Channel::CANARY);
-    scoped_refptr<Extension> extension =
-        LoadAndExpectSuccess(manifest, mojom::ManifestLocation::kUnpacked);
-    ASSERT_TRUE(extension);
-    EXPECT_TRUE(extension->install_warnings().empty());
-    EXPECT_TRUE(AgentInfo::IsAgent(*extension));
-    EXPECT_EQ(GURL("https://example.com/"),
-              AgentInfo::GetHomepageURL(*extension));
-  }
-  {
-    ScopedCurrentChannel dev(version_info::Channel::DEV);
-    scoped_refptr<Extension> extension = LoadAndExpectWarning(
-        manifest,
-        "'agent' requires canary channel or newer, but this is the dev "
-        "channel.",
-        mojom::ManifestLocation::kUnpacked);
-    ASSERT_TRUE(extension);
-    EXPECT_FALSE(AgentInfo::IsAgent(*extension));
-    EXPECT_TRUE(AgentInfo::GetHomepageURL(*extension).is_empty());
-  }
+  scoped_refptr<Extension> extension =
+      LoadAndExpectSuccess(manifest, mojom::ManifestLocation::kUnpacked);
+  ASSERT_TRUE(extension);
+  EXPECT_TRUE(extension->install_warnings().empty());
+  EXPECT_TRUE(AgentInfo::IsAgent(*extension));
+  EXPECT_EQ(GURL("https://example.com/"),
+            AgentInfo::GetHomepageURL(*extension));
 }
 
 // Tests that the "agent" key is restricted to unpacked extensions.
@@ -319,6 +307,7 @@ class AgentManifestFeatureTest : public base::test::WithFeatureOverride,
 // - With the feature off, Chrome warns and loads the extension without agent
 //   info.
 TEST_P(AgentManifestFeatureTest, FeatureGating) {
+  ScopedCurrentChannel stable(version_info::Channel::STABLE);
   ManifestData manifest = ManifestData::FromJSON(
       GetAgentHomepageManifestJson(R"("https://example.com/")"));
   if (IsParamFeatureEnabled()) {

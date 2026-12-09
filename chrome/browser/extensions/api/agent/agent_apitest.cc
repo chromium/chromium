@@ -63,7 +63,8 @@ auto EqualsShortcut(std::string id, std::u16string title) {
 }  // namespace
 
 // Runs each test with `extensions_features::kApiAgent` enabled and disabled,
-// on the canary channel that the `agent` manifest key requires.
+// on the stable channel to verify `kApiAgent` gates availability across
+// channels.
 class AgentAvailabilityApiTest : public base::test::WithFeatureOverride,
                                  public ExtensionApiTest {
  public:
@@ -71,7 +72,7 @@ class AgentAvailabilityApiTest : public base::test::WithFeatureOverride,
       : base::test::WithFeatureOverride(extensions_features::kApiAgent) {}
 
  private:
-  ScopedCurrentChannel current_channel_{version_info::Channel::CANARY};
+  ScopedCurrentChannel current_channel_{version_info::Channel::STABLE};
 };
 
 // Tests that `chrome.agent` is available only to extensions declaring the
@@ -125,7 +126,7 @@ IN_PROC_BROWSER_TEST_P(AgentAvailabilityApiTest, NamespaceAvailability) {
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(AgentAvailabilityApiTest);
 
 // Runs `chrome.agent` function tests with both `features::kAgents` and
-// `extensions_features::kApiAgent` enabled on the canary channel.
+// `extensions_features::kApiAgent` enabled on the stable channel.
 class AgentApiTest : public ExtensionApiTest {
  public:
   AgentApiTest() {
@@ -168,7 +169,7 @@ class AgentApiTest : public ExtensionApiTest {
   }
 
  private:
-  ScopedCurrentChannel current_channel_{version_info::Channel::CANARY};
+  ScopedCurrentChannel current_channel_{version_info::Channel::STABLE};
   base::test::ScopedFeatureList feature_list_;
   TestExtensionDir test_dir_;
 };

@@ -736,8 +736,7 @@ agents::AgentToolbarButtonsContainer* GetAgentButtons(
 class ToolbarViewAgentsTest : public InProcessBrowserTest {
  public:
   ToolbarViewAgentsTest() {
-    feature_list_.InitWithFeatures({features::kAgents},
-                                   {features::kWebUILocationBar});
+    feature_list_.InitAndEnableFeature(features::kAgents);
     ToolbarControllerUtil::SetPreventOverflowForTesting(false);
   }
   ~ToolbarViewAgentsTest() override {
@@ -943,10 +942,12 @@ class ToolbarViewAgentsWebUILocationBarTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
-// The agent buttons don't support the WebUI location bar yet.
-IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsWebUILocationBarTest, NoAgentButtons) {
-  if (!features::IsWebUILocationBarEnabled()) {
-    GTEST_SKIP() << "The WebUI location bar isn't available.";
-  }
-  EXPECT_FALSE(GetAgentButtons(browser()));
+// Agent toolbar buttons do not support the WebUI location bar yet, so enabling
+// `features::kAgents` disables the WebUI location bar and shows the Views
+// location bar and agent buttons.
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsWebUILocationBarTest,
+                       DisablesWebUILocationBarAndShowsAgentButtons) {
+  EXPECT_FALSE(features::IsWebUILocationBarEnabled());
+  EXPECT_TRUE(GetToolbar(browser())->location_bar_view());
+  EXPECT_TRUE(GetAgentButtons(browser()));
 }

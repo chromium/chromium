@@ -13769,7 +13769,10 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"agents", flag_descriptions::kAgentsName,
      flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
-     FEATURE_VALUE_TYPE(features::kAgents)},
+     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(switches::kEnableFeatures,
+                                         "Agents,ApiAgent",
+                                         switches::kDisableFeatures,
+                                         "Agents,ApiAgent")},
 
 #if BUILDFLAG(IS_ANDROID)
     {"android-account-profile-mapper",

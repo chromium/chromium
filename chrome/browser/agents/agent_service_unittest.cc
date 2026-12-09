@@ -127,9 +127,9 @@ class AgentServiceTest : public testing::Test {
   }
 
   base::test::ScopedFeatureList feature_list_;
-  // The `agent` manifest key is restricted to canary.
+  // Verify the `agent` manifest key works on the stable channel.
   extensions::ScopedCurrentChannel current_channel_{
-      version_info::Channel::CANARY};
+      version_info::Channel::STABLE};
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
 };

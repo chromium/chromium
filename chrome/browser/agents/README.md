@@ -17,11 +17,12 @@ Browser-side scaffolding for agents in Chrome, gated behind
 
 ## Trying it out
 
-Agents come from extensions. Run Chrome with
-`--enable-features=Agents,ApiAgent` and load an unpacked Manifest V3 extension
-whose manifest declares `"agent": {}` (or
+Agents come from extensions. Enable `chrome://flags/#agents` (which enables
+both `Agents` and `ApiAgent` and works on any channel without needing
+`--enable-experimental-extension-apis` or
+`--enable-features=Agents,ApiAgent`), restart Chrome, and load an unpacked
+Manifest V3 extension whose manifest declares `"agent": {}` (or
 `"agent": {"homepage_url": "..."}`). The optional `"homepage_url"` field
 accepts either an `http(s)` URL or an extension-relative page path, and takes
 precedence over top-level `"homepage_url"` and `"options_page"` for the agent's
-website URL. The `agent` key is limited to Canary and to unbranded Chromium
-builds. Other channels also need `--enable-experimental-extension-apis`.
+website URL.

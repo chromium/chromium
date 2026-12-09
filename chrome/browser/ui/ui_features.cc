@@ -512,6 +512,11 @@ bool IsWebUIPerformanceInterventionButtonEnabled() {
 }
 
 bool IsWebUILocationBarEnabled() {
+  // TODO(crbug.com/593046030): Agent toolbar buttons do not support the WebUI
+  // location bar yet.
+  if (base::FeatureList::IsEnabled(features::kAgents)) {
+    return false;
+  }
   return base::FeatureList::IsEnabled(features::kInitialWebUI) &&
          (base::FeatureList::IsEnabled(features::kWebUIToolbar) ||
           base::FeatureList::IsEnabled(features::kWebUILocationBar));
@@ -535,7 +540,7 @@ bool IsWebUIToolbarEnabled() {
 bool IsWebUIToolbarFullyEnabled() {
   // The first block is an optimization, and is not needed for correctness.
   return (base::FeatureList::IsEnabled(features::kWebUIToolbar) &&
-          base::FeatureList::IsEnabled(features::kInitialWebUI)) ||
+          IsWebUILocationBarEnabled()) ||
          (IsWebUIReloadButtonEnabled() && IsWebUISplitTabsButtonEnabled() &&
           IsWebUIHomeButtonEnabled() && IsWebUILocationBarEnabled() &&
           IsWebUIBackForwardButtonEnabled() &&

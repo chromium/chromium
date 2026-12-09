@@ -8,7 +8,9 @@
 
 {
   "agent": {
-    "channel": "canary",
+    // Not restricted by channel: gated by the default-off `ApiAgent` feature
+    // flag.
+    "channel": "stable",
     "extension_types": ["extension"],
     "feature_flag": "ApiAgent",
     "location": "unpacked",
