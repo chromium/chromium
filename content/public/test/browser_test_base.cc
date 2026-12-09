@@ -1073,8 +1073,7 @@ void BrowserTestBase::ProxyRunTestOnMainThreadLoop() {
   }
   if (get_ghost_count() > 0u) {
     base::RepeatingTimer pump_timer;
-    pump_timer.Start(FROM_HERE, TestTimeouts::tiny_timeout(),
-                     base::DoNothing());
+    pump_timer.Start(FROM_HERE, base::Milliseconds(10), base::DoNothing());
     EXPECT_TRUE(base::test::RunUntil([&] { return get_ghost_count() == 0u; }))
         << "Timed out waiting for Windows accessibility test teardown; "
         << get_ghost_count()
