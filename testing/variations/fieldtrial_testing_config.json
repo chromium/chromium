@@ -16144,6 +16144,22 @@
             ]
         }
     ],
+    "PasswordManagerOnDeviceEncryptionMetricsReporter": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "PasswordManagerOnDeviceEncryptionMetricsReporter"
+                    ]
+                }
+            ]
+        }
+    ],
     "PasswordSaveInContextErrorResolution": [
         {
             "platforms": [
