@@ -38,7 +38,10 @@ void SensorDeviceManager::MaybeStartEnumeration() {
     return;
   }
 
-  udev_watcher_ = UdevWatcher::StartWatching(this);
+  // Limit udev enumeration and monitoring to IIO devices (any devtype) to avoid
+  // scanning all devices in /sys.
+  udev_watcher_ =
+      UdevWatcher::StartWatching(this, {UdevWatcher::Filter("iio", "")});
   if (!udev_watcher_) {
     return;
   }
@@ -69,10 +72,6 @@ std::string SensorDeviceManager::GetUdevDeviceGetDevnode(udev_device* dev) {
 
 void SensorDeviceManager::OnDeviceAdded(ScopedUdevDevicePtr dev) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  const std::string subsystem = GetUdevDeviceGetSubsystem(dev.get());
-  if (subsystem.empty() || subsystem.compare("iio") != 0)
-    return;
 
   const std::string sysfs_path = GetUdevDeviceGetSyspath(dev.get());
   if (sysfs_path.empty())
@@ -162,10 +161,6 @@ void SensorDeviceManager::OnDeviceAdded(ScopedUdevDevicePtr dev) {
 
 void SensorDeviceManager::OnDeviceRemoved(ScopedUdevDevicePtr dev) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  const std::string subsystem = GetUdevDeviceGetSubsystem(dev.get());
-  if (subsystem.empty() || subsystem.compare("iio") != 0)
-    return;
 
   const std::string device_node = GetUdevDeviceGetDevnode(dev.get());
   if (device_node.empty())

@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check_op.h"
-#include "base/compiler_specific.h"
 #include "base/files/file_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -95,7 +94,9 @@ SerialDeviceEnumeratorLinux::SerialDeviceEnumeratorLinux(
     : tty_driver_info_path_(tty_driver_info_path) {
   DETACH_FROM_SEQUENCE(sequence_checker_);
 
-  watcher_ = UdevWatcher::StartWatching(this);
+  // Limit udev enumeration and monitoring to TTY devices (any devtype) to avoid
+  // scanning all devices in /sys.
+  watcher_ = UdevWatcher::StartWatching(this, {UdevWatcher::Filter("tty", "")});
   if (watcher_)
     watcher_->EnumerateExistingDevices();
 }
@@ -108,11 +109,6 @@ void SerialDeviceEnumeratorLinux::OnDeviceAdded(ScopedUdevDevicePtr device) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-
-  const char* subsystem = udev_device_get_subsystem(device.get());
-  if (!subsystem || UNSAFE_TODO(strcmp(subsystem, "tty")) != 0) {
-    return;
-  }
 
   const char* syspath_str = udev_device_get_syspath(device.get());
   if (!syspath_str)

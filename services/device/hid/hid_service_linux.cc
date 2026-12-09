@@ -223,7 +223,10 @@ class HidServiceLinux::BlockingTaskRunnerHelper : public UdevWatcher::Observer {
   BlockingTaskRunnerHelper(base::WeakPtr<HidServiceLinux> service,
                            scoped_refptr<base::SequencedTaskRunner> task_runner)
       : service_(std::move(service)), task_runner_(std::move(task_runner)) {
-    watcher_ = UdevWatcher::StartWatching(this);
+    // Limit udev enumeration and monitoring to hidraw devices (any devtype) to
+    // avoid scanning all devices in /sys and handling unrelated removals.
+    watcher_ = UdevWatcher::StartWatching(
+        this, {UdevWatcher::Filter(kSubsystemHidraw, "")});
     if (!watcher_) {
       return;
     }
@@ -251,11 +254,6 @@ class HidServiceLinux::BlockingTaskRunnerHelper : public UdevWatcher::Observer {
     if (!device_path)
       return;
     HidPlatformDeviceId platform_device_id = device_path;
-
-    const char* subsystem = udev_device_get_subsystem(device.get());
-    if (!subsystem || UNSAFE_TODO(strcmp(subsystem, kSubsystemHidraw)) != 0) {
-      return;
-    }
 
     const char* str_property = udev_device_get_devnode(device.get());
     if (!str_property)
