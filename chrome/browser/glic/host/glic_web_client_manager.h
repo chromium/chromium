@@ -12,7 +12,6 @@
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/process/kill.h"
 #include "chrome/browser/glic/glic_enums.h"
@@ -23,7 +22,6 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "net/base/net_errors.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
 namespace blink {
@@ -39,29 +37,9 @@ namespace glic {
 
 BASE_DECLARE_FEATURE(kGlicShowSecurityInterstitials);
 
+class GlicGuestPresentationTracker;
 class Host;
 enum class WebClientDisconnectReason;
-
-// Normalized keyboard event metadata used to decide whether a key press counts
-// as direct user interaction with the Glic panel.
-struct PanelKeyEventInfo {
-  ui::KeyboardCode key_code = ui::VKEY_UNKNOWN;
-  bool is_browser_shortcut = false;
-  bool has_ctrl = false;
-  bool has_alt = false;
-  bool has_meta = false;
-  bool has_shift = false;
-  bool has_altgr = false;
-};
-
-// Returns true when `key_event` represents direct user interaction with the
-// Glic panel rather than a bare modifier key, focus/dismissal key, or browser
-// keyboard shortcut (such as Ctrl/Cmd+T while an auto-opened panel has focus).
-bool IsDirectPanelKeyInteraction(const PanelKeyEventInfo& key_event);
-
-// Returns true when `event` represents direct user interaction with a Glic
-// WebContents (guest or overlay).
-bool IsDirectPanelInteractionEvent(const blink::WebInputEvent& event);
 
 // LINT.IfChange(GlicWebClientLifecycleEvent)
 enum class GlicWebClientLifecycleEvent {
@@ -211,7 +189,6 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
  private:
-  class GuestPresentationTracker;
   class Metrics;
 
   enum class GuestLoadStage {
@@ -236,7 +213,7 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   void MaybeMarkGuestMainPageLoaded();
 
   std::unique_ptr<Metrics> metrics_;
-  std::unique_ptr<GuestPresentationTracker> guest_presentation_tracker_;
+  std::unique_ptr<GlicGuestPresentationTracker> guest_presentation_tracker_;
 
   raw_ptr<Host> host_ = nullptr;
   raw_ptr<Delegate> delegate_ = nullptr;

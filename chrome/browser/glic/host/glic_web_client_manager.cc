@@ -4,8 +4,6 @@
 
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 
-#include <array>
-#include <cstddef>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -15,7 +13,6 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -27,7 +24,8 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
-#include "chrome/browser/glic/host/glic_guest_page_load_metrics_observer.h"
+#include "chrome/browser/glic/host/glic_guest_presentation_tracker.h"
+#include "chrome/browser/glic/host/glic_panel_interaction_util.h"
 #include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
 #include "chrome/browser/glic/host/guest_util.h"
@@ -36,7 +34,6 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
-#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
@@ -49,9 +46,6 @@
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
-#include "third_party/blink/public/common/input/web_input_event.h"
-#include "third_party/blink/public/common/input/web_keyboard_event.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -295,202 +289,6 @@ class GlicWebClientManager::Metrics {
   std::optional<bool> pending_disconnect_had_web_client_;
 };
 
-// Tracks guest presentation state for `Glic.Instance.TimeToActionable` and
-// `Glic.Instance.TimeToSubmittable`.
-//
-// The guest page emits `performance.mark("gemini.interactive")` when its input
-// UI is rendered and `performance.mark("gemini.submittable")` when prompt
-// submission is wired up. Once the guest is attached to a `Host`, shown in the
-// panel (`guest_mounted_`), and has emitted a mark, this class waits for the
-// renderer to submit an independent compositor frame
-// (`InsertVisualStateCallback`) for each milestone and notifies
-// `GlicInstanceMetrics`.
-class GlicWebClientManager::GuestPresentationTracker {
- public:
-  explicit GuestPresentationTracker(GlicWebClientManager& manager)
-      : manager_(manager) {}
-  ~GuestPresentationTracker() = default;
-
-  GuestPresentationTracker(const GuestPresentationTracker&) = delete;
-  GuestPresentationTracker& operator=(const GuestPresentationTracker&) = delete;
-
-  void OnAttachedToHost(GlicInstanceMetrics& instance_metrics) {
-    CHECK(!instance_metrics_);
-    instance_metrics_ = &instance_metrics;
-    InvalidateVisualStateCallbacks();
-    instance_metrics_->OnGuestReset();
-    for (const MilestoneSpec& spec : kMilestoneSpecs) {
-      if (const auto& mark_time =
-              milestones_[ToIndex(spec.milestone)].mark_time) {
-        // Replay any mark that fired while warming before `AttachToHost()`.
-        instance_metrics_->OnGuestMilestoneMarkObserved(spec.milestone,
-                                                        *mark_time);
-      }
-    }
-    MaybeRequestVisualStateCallbacks();
-  }
-
-  void ObserveGuestContents(content::WebContents& guest_contents) {
-    // Drop any mark callbacks bound to a previous `guest_contents` (in
-    // `<webview>` mode, the old guest WebContents can stay alive until GC after
-    // a new `<webview>` is attached). This is intentionally not invalidated in
-    // `Reset()` on navigation, because `ObserveGlicGuestPageLoadMetrics`
-    // attaches a WebContents-scoped observer once per `guest_contents` and
-    // reuses this callback across navigations of that WebContents.
-    guest_mark_weak_ptr_factory_.InvalidateWeakPtrs();
-    Reset();
-    ObserveGlicGuestPageLoadMetrics(
-        guest_contents,
-        base::BindRepeating(&GuestPresentationTracker::OnMarkObserved,
-                            guest_mark_weak_ptr_factory_.GetWeakPtr()));
-  }
-
-  void SetGuestMounted(bool mounted) {
-    guest_mounted_ = mounted;
-    if (!guest_mounted_) {
-      InvalidateVisualStateCallbacks();
-      return;
-    }
-    MaybeRequestVisualStateCallbacks();
-  }
-
-  void Reset() {
-    for (MilestoneState& state : milestones_) {
-      state.mark_time.reset();
-    }
-    InvalidateVisualStateCallbacks();
-    if (instance_metrics_) {
-      instance_metrics_->OnGuestReset();
-    }
-  }
-
- private:
-  using GuestMilestone = GlicInstanceMetrics::GuestMilestone;
-  static constexpr size_t kMilestoneCount =
-      GlicInstanceMetrics::kGuestMilestoneCount;
-
-  struct MilestoneSpec {
-    GuestMilestone milestone;
-    std::string_view mark_name;
-  };
-
-  static constexpr auto kMilestoneSpecs = std::to_array<MilestoneSpec>({
-      {GuestMilestone::kActionable, "gemini.interactive"},
-      {GuestMilestone::kSubmittable, "gemini.submittable"},
-  });
-
-  static_assert(kMilestoneSpecs.size() == kMilestoneCount);
-  static_assert([] {
-    for (size_t i = 0; i < kMilestoneCount; ++i) {
-      if (static_cast<size_t>(kMilestoneSpecs[i].milestone) != i ||
-          kMilestoneSpecs[i].mark_name.empty()) {
-        return false;
-      }
-      for (size_t j = 0; j < i; ++j) {
-        if (kMilestoneSpecs[i].mark_name == kMilestoneSpecs[j].mark_name) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }());
-
-  struct MilestoneState {
-    std::optional<base::TimeTicks> mark_time;
-    bool visual_state_pending = false;
-  };
-
-  static constexpr size_t ToIndex(GuestMilestone milestone) {
-    return static_cast<size_t>(milestone);
-  }
-
-  void InvalidateVisualStateCallbacks() {
-    visual_state_weak_ptr_factory_.InvalidateWeakPtrs();
-    for (MilestoneState& state : milestones_) {
-      state.visual_state_pending = false;
-    }
-  }
-
-  void MaybeRequestVisualStateCallbacks() {
-    for (const MilestoneSpec& spec : kMilestoneSpecs) {
-      MaybeRequestVisualStateCallback(spec.milestone);
-    }
-  }
-
-  void OnMarkObserved(std::string_view mark_name, base::TimeTicks mark_time) {
-    for (const MilestoneSpec& spec : kMilestoneSpecs) {
-      if (spec.mark_name != mark_name) {
-        continue;
-      }
-      MilestoneState& state = milestones_[ToIndex(spec.milestone)];
-      // Only the first mark per guest document counts.
-      if (state.mark_time) {
-        return;
-      }
-      state.mark_time = mark_time;
-      if (instance_metrics_) {
-        instance_metrics_->OnGuestMilestoneMarkObserved(spec.milestone,
-                                                        mark_time);
-      }
-      MaybeRequestVisualStateCallback(spec.milestone);
-      return;
-    }
-  }
-
-  void MaybeRequestVisualStateCallback(GuestMilestone milestone) {
-    MilestoneState& state = milestones_[ToIndex(milestone)];
-    if (!instance_metrics_ || !guest_mounted_ || !state.mark_time ||
-        !instance_metrics_->IsWaitingForGuestMilestone(milestone) ||
-        state.visual_state_pending) {
-      return;
-    }
-    content::RenderFrameHost* rfh = manager_->GetGuestMainFrame();
-    if (!rfh || !rfh->IsRenderFrameLive()) {
-      return;
-    }
-    // Set `visual_state_pending` before `InsertVisualStateCallback` because the
-    // callback can run synchronously (with `updated = false`) when the frame
-    // widget is unavailable. Each milestone tracks its own pending flag so an
-    // earlier milestone's frame cannot satisfy a mark that arrived later.
-    state.visual_state_pending = true;
-    rfh->InsertVisualStateCallback(
-        base::BindOnce(&GuestPresentationTracker::OnVisualStateCallback,
-                       visual_state_weak_ptr_factory_.GetWeakPtr(), milestone));
-  }
-
-  void OnVisualStateCallback(GuestMilestone milestone, bool updated) {
-    MilestoneState& state = milestones_[ToIndex(milestone)];
-    state.visual_state_pending = false;
-    // `InsertVisualStateCallback` only passes `updated = false` when the
-    // renderer widget is missing or destroyed before completing the request
-    // (including synchronously when `!blink_frame_widget_`), so do not
-    // immediately re-request here.
-    if (!updated || !instance_metrics_ || !guest_mounted_ || !state.mark_time ||
-        !instance_metrics_->IsWaitingForGuestMilestone(milestone)) {
-      return;
-    }
-    instance_metrics_->OnGuestMilestoneFrameSubmitted(milestone);
-  }
-
-  const raw_ref<GlicWebClientManager> manager_;
-  // Null while warming in `GlicWebContentsWarmingPool`; set once in
-  // `OnAttachedToHost()`. Must outlive `this` (guaranteed because
-  // `GlicInstanceImpl::~GlicInstanceImpl()` hibernates `host_` before
-  // `instance_metrics_` is destroyed).
-  raw_ptr<GlicInstanceMetrics> instance_metrics_ = nullptr;
-  // True when the guest WebContents is shown in the panel (not hidden or
-  // covered by a loading/error overlay).
-  bool guest_mounted_ = false;
-  std::array<MilestoneState, kMilestoneCount> milestones_{};
-
-  base::WeakPtrFactory<GuestPresentationTracker> guest_mark_weak_ptr_factory_{
-      this};
-  // Invalidated when unmounting or resetting to cancel all in-flight
-  // `InsertVisualStateCallback` requests.
-  base::WeakPtrFactory<GuestPresentationTracker> visual_state_weak_ptr_factory_{
-      this};
-};
-
 PrimaryMainFrameNavigationTracker::PrimaryMainFrameNavigationTracker() =
     default;
 
@@ -537,7 +335,7 @@ void PrimaryMainFrameNavigationTracker::PrimaryMainFrameRenderProcessGone(
 GlicWebClientManager::GlicWebClientManager()
     : metrics_(std::make_unique<Metrics>()),
       guest_presentation_tracker_(
-          std::make_unique<GuestPresentationTracker>(*this)) {}
+          std::make_unique<GlicGuestPresentationTracker>()) {}
 
 GlicWebClientManager::~GlicWebClientManager() {
   pending_disconnect_weak_ptr_factory_.InvalidateWeakPtrs();
@@ -941,87 +739,6 @@ void GlicWebClientManager::DocumentOnLoadCompletedInPrimaryMainFrame() {
     return;
   }
   MaybeMarkGuestMainPageLoaded();
-}
-
-bool IsDirectPanelKeyInteraction(const PanelKeyEventInfo& key_event) {
-  // Allow keyboard paste into the panel (Ctrl+V / Cmd+V, plain-text paste
-  // chords, or a dedicated Paste key) even when the platform marks it as a
-  // browser shortcut (such as Cmd+V / IDC_PASTE on macOS).
-  if (key_event.key_code == ui::VKEY_PASTE) {
-    return true;
-  }
-  if (key_event.key_code == ui::VKEY_V) {
-#if BUILDFLAG(IS_MAC)
-    const bool is_paste_chord = key_event.has_meta && !key_event.has_ctrl &&
-                                (!key_event.has_alt || key_event.has_shift);
-#else
-    const bool is_paste_chord =
-        key_event.has_ctrl && !key_event.has_meta && !key_event.has_alt;
-#endif
-    if (is_paste_chord) {
-      return true;
-    }
-  }
-
-  if (key_event.is_browser_shortcut) {
-    return false;
-  }
-  switch (key_event.key_code) {
-    case ui::VKEY_SHIFT:
-    case ui::VKEY_LSHIFT:
-    case ui::VKEY_RSHIFT:
-    case ui::VKEY_CONTROL:
-    case ui::VKEY_LCONTROL:
-    case ui::VKEY_RCONTROL:
-    case ui::VKEY_MENU:
-    case ui::VKEY_LMENU:
-    case ui::VKEY_RMENU:
-    case ui::VKEY_LWIN:
-    case ui::VKEY_RWIN:
-    case ui::VKEY_ALTGR:
-    case ui::VKEY_CAPITAL:
-    case ui::VKEY_NUMLOCK:
-    case ui::VKEY_SCROLL:
-    case ui::VKEY_ESCAPE:
-    case ui::VKEY_TAB:
-    case ui::VKEY_F6:
-      return false;
-    default:
-      break;
-  }
-#if BUILDFLAG(IS_MAC)
-  // On macOS, Option maps strictly to kAltKey (never kAltGrKey) and is used
-  // for composed characters (e.g. Option+3, Option+e) and word editing (e.g.
-  // Option+Backspace). Registered accelerators are already filtered above via
-  // `is_browser_shortcut`.
-  const bool has_shortcut_modifier = key_event.has_ctrl || key_event.has_meta;
-#else
-  const bool has_shortcut_modifier =
-      (key_event.has_ctrl || key_event.has_alt || key_event.has_meta) &&
-      !key_event.has_altgr;
-#endif
-  if (has_shortcut_modifier) {
-    return false;
-  }
-  return true;
-}
-
-bool IsDirectPanelInteractionEvent(const blink::WebInputEvent& event) {
-  if (!blink::WebInputEvent::IsKeyboardEventType(event.GetType())) {
-    return true;
-  }
-
-  const auto& key_event = static_cast<const blink::WebKeyboardEvent&>(event);
-  const int modifiers = key_event.GetModifiers();
-  return IsDirectPanelKeyInteraction({
-      .key_code = static_cast<ui::KeyboardCode>(key_event.windows_key_code),
-      .is_browser_shortcut = key_event.is_browser_shortcut,
-      .has_ctrl = (modifiers & blink::WebInputEvent::kControlKey) != 0,
-      .has_alt = (modifiers & blink::WebInputEvent::kAltKey) != 0,
-      .has_meta = (modifiers & blink::WebInputEvent::kMetaKey) != 0,
-      .has_shift = (modifiers & blink::WebInputEvent::kShiftKey) != 0,
-      .has_altgr = (modifiers & blink::WebInputEvent::kAltGrKey) != 0,
-  });
 }
 
 void GlicWebClientManager::DidGetUserInteraction(
