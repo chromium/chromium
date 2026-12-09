@@ -303,7 +303,7 @@ class FormFiller {
       const base::flat_set<FieldGlobalId>& blocked_fields,
       FillId fill_id,
       const std::vector<FormFieldData>& result_fields,
-      const absl::flat_hash_map<FieldGlobalId, FieldType>& filled_field_types,
+      FieldTypeSet types_originally_filled,
       RefillOptions refill_options);
 
   struct ValueAndTypeAndOverride : public FillingValueAndType {

@@ -2566,6 +2566,105 @@ TEST_F(FormFillerTest, RefillSkipsSensitiveFieldsIfNotFilledInitially) {
   FormsSeen({form});
 }
 
+// Tests that filling a cardholder name and CVC does not allow refilling a
+// dynamically added credit card number field.
+TEST_F(FormFillerTest, RefillCreditCard_CvcDoesNotAllowCardNumber) {
+  CreditCard credit_card = test::GetCreditCard();
+  credit_card.set_cvc(u"123");
+  FormData form =
+      test::GetFormData({.fields = {{.role = CREDIT_CARD_NAME_FULL,
+                                     .autocomplete_attribute = "cc-name"},
+                                    {.role = CREDIT_CARD_VERIFICATION_CODE,
+                                     .autocomplete_attribute = "cc-csc"},
+                                    {.role = CREDIT_CARD_NUMBER,
+                                     .autocomplete_attribute = "cc-number"}}});
+  FormFieldData number_field = form.fields().back();
+  test_api(form).fields().pop_back();
+  FormsSeen({form});
+
+  form = AutofillForm(form, form.fields().front(), &credit_card);
+  ASSERT_THAT(form.fields()[1], AutofilledWith(u"123"));
+
+  test_api(form).fields().push_back(std::move(number_field));
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(_, _, testing::IsEmpty(), _, _, _, _))
+      .WillOnce(Return(std::vector<FieldGlobalId>{}));
+
+  FormsSeen({form});
+}
+
+// Tests that filling a credit card number allows refilling a dynamically added
+// CVC field.
+TEST_F(FormFillerTest, RefillCreditCard_CardNumberAllowsCvc) {
+  CreditCard credit_card = test::GetCreditCard();
+  credit_card.set_cvc(u"123");
+  FormData form = test::GetFormData(
+      {.fields = {
+           {.role = CREDIT_CARD_NAME_FULL, .autocomplete_attribute = "cc-name"},
+           {.role = CREDIT_CARD_NUMBER, .autocomplete_attribute = "cc-number"},
+           {.role = CREDIT_CARD_VERIFICATION_CODE,
+            .autocomplete_attribute = "cc-csc"}}});
+  FormFieldData cvc_field = form.fields().back();
+  const FieldGlobalId cvc_field_id = cvc_field.global_id();
+  test_api(form).fields().pop_back();
+  FormsSeen({form});
+
+  form = AutofillForm(form, form.fields().front(), &credit_card);
+
+  test_api(form).fields().push_back(std::move(cvc_field));
+  EXPECT_CALL(
+      autofill_driver(),
+      ApplyFormAction(_, _, ElementsAre(HasFieldId(cvc_field_id)), _, _, _, _))
+      .WillOnce(Return(std::vector<FieldGlobalId>{cvc_field_id}));
+
+  FormsSeen({form});
+}
+
+// Tests that a sensitive field cleared (set to empty) during payments field
+// swapping is not recorded as initially filled in the refill context and
+// therefore does not allow refilling sensitive credit card fields.
+TEST_F(FormFillerTest,
+       RefillCreditCard_ClearedFieldFromSwappingDoesNotAllowSensitiveRefill) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      features::kAutofillPaymentsFieldSwapping};
+
+  CreditCard card_with_number;
+  test::SetCreditCardInfo(&card_with_number, "Elvis Presley",
+                          "4234 5678 9012 3456", "04", "2999", "1");
+
+  CreditCard card_without_number;
+  test::SetCreditCardInfo(&card_without_number, "Jane Smith", "", "06", "2998",
+                          "1");
+  card_without_number.set_cvc(u"123");
+
+  FormData form = test::GetFormData(
+      {.fields = {
+           {.role = CREDIT_CARD_NAME_FULL, .autocomplete_attribute = "cc-name"},
+           {.role = CREDIT_CARD_NUMBER, .autocomplete_attribute = "cc-number"},
+           {.role = CREDIT_CARD_VERIFICATION_CODE,
+            .autocomplete_attribute = "cc-csc"}}});
+  FormFieldData cvc_field = form.fields().back();
+  test_api(form).fields().pop_back();
+  FormsSeen({form});
+
+  // Initial fill populates both name and card number.
+  form = AutofillForm(form, form.fields().front(), &card_with_number);
+  ASSERT_THAT(form.fields()[1], AutofilledWith(u"4234567890123456"));
+
+  // Swapping to a card without a number fills the name and clears the number
+  // field. The cleared number field must not satisfy sensitive refill checks.
+  form = AutofillForm(form, form.fields().front(), &card_without_number);
+  ASSERT_THAT(form.fields()[0], AutofilledWith(u"Jane Smith"));
+  ASSERT_EQ(form.fields()[1].value(), u"");
+
+  test_api(form).fields().push_back(std::move(cvc_field));
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(_, _, testing::IsEmpty(), _, _, _, _))
+      .WillOnce(Return(std::vector<FieldGlobalId>{}));
+
+  FormsSeen({form});
+}
+
 // Tests that filling only a broad geographic address field (e.g. country)
 // allows refilling other broad geographic fields (city, state), but skips
 // specific address fields (street address, zip).
@@ -2641,9 +2740,9 @@ class RefillOptionsMayRefillTest
     : public testing::TestWithParam<RefillOptionsMayRefillTestCase> {};
 
 // Tests `FormFiller::RefillOptions::may_refill()` per-group sensitivity rules
-// for address, phone, and name fields, cross-group isolation, multi-type
-// fields, empty type sets, and the `kAutofillRestrictRefillFieldTypes` kill
-// switch.
+// for credit card, address, phone, and name fields, cross-group isolation,
+// multi-type fields, empty type sets, and the
+// `kAutofillRestrictRefillFieldTypes` kill switch.
 TEST_P(RefillOptionsMayRefillTest, MayRefill) {
   const RefillOptionsMayRefillTestCase& test_case = GetParam();
   base::test::ScopedFeatureList feature_list;
@@ -2738,12 +2837,47 @@ INSTANTIATE_TEST_SUITE_P(
                      {ALTERNATIVE_GIVEN_NAME},
                      {ALTERNATIVE_FAMILY_NAME},
                      {ALTERNATIVE_FULL_NAME}}},
+        {.name = "GenericCreditCard",
+         .originally_filled = {CREDIT_CARD_NAME_FULL},
+         .allowed = {{CREDIT_CARD_NAME_FULL},
+                     {CREDIT_CARD_EXP_MONTH},
+                     {CREDIT_CARD_EXP_DATE_4_DIGIT_YEAR},
+                     {CREDIT_CARD_TYPE}},
+         .disallowed = {{CREDIT_CARD_NUMBER},
+                        {CREDIT_CARD_VERIFICATION_CODE},
+                        {CREDIT_CARD_STANDALONE_VERIFICATION_CODE}}},
+        {.name = "CreditCardCvc",
+         .originally_filled = {CREDIT_CARD_NAME_FULL,
+                               CREDIT_CARD_VERIFICATION_CODE},
+         .allowed = {{CREDIT_CARD_NAME_FULL},
+                     {CREDIT_CARD_EXP_MONTH},
+                     {CREDIT_CARD_VERIFICATION_CODE}},
+         .disallowed = {{CREDIT_CARD_NUMBER},
+                        {CREDIT_CARD_STANDALONE_VERIFICATION_CODE}}},
+        {.name = "CreditCardNumber",
+         .originally_filled = {CREDIT_CARD_NUMBER},
+         .allowed = {{CREDIT_CARD_NAME_FULL},
+                     {CREDIT_CARD_EXP_MONTH},
+                     {CREDIT_CARD_NUMBER},
+                     {CREDIT_CARD_VERIFICATION_CODE}},
+         .disallowed = {{CREDIT_CARD_STANDALONE_VERIFICATION_CODE}}},
+        {.name = "StandaloneCvc",
+         .originally_filled = {CREDIT_CARD_NAME_FULL,
+                               CREDIT_CARD_STANDALONE_VERIFICATION_CODE},
+         .allowed = {{CREDIT_CARD_NAME_FULL},
+                     {CREDIT_CARD_STANDALONE_VERIFICATION_CODE}},
+         .disallowed = {{CREDIT_CARD_NUMBER}, {CREDIT_CARD_VERIFICATION_CODE}}},
         {.name = "KillSwitchDisabled",
          .originally_filled = {ADDRESS_HOME_COUNTRY, PHONE_HOME_COUNTRY_CODE,
                                NAME_FIRST, CREDIT_CARD_NAME_FULL},
          .allowed = {{ADDRESS_HOME_LINE1},
                      {PHONE_HOME_WHOLE_NUMBER},
                      {NAME_FULL}},
+         .disallowed = {{CREDIT_CARD_NUMBER}},
+         .restrict_profile_refills = false},
+        {.name = "KillSwitchDisabled_CreditCardCvc",
+         .originally_filled = {CREDIT_CARD_VERIFICATION_CODE},
+         .allowed = {{CREDIT_CARD_NAME_FULL}, {CREDIT_CARD_VERIFICATION_CODE}},
          .disallowed = {{CREDIT_CARD_NUMBER}},
          .restrict_profile_refills = false},
     }),

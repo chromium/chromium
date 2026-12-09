@@ -131,6 +131,16 @@ constexpr bool SupportsRefills(FillingProduct filling_product) {
 // number revealing CVC). Allowing any type in the same `FieldTypeGroup` to
 // refill would let filling a broad field (like country or cardholder name)
 // silently fill much more specific data (like a street address or card number).
+//
+// Credit card rules are directional:
+// - `CREDIT_CARD_NUMBER` may only be refilled if `CREDIT_CARD_NUMBER` itself
+//   was filled initially (filling a CVC does not allow refilling the card
+//   number).
+// - `CREDIT_CARD_VERIFICATION_CODE` may be refilled if either
+//   `CREDIT_CARD_NUMBER` or `CREDIT_CARD_VERIFICATION_CODE` was filled
+//   initially.
+// - Non-sensitive credit card fields (name, expiration date, card type) may be
+//   refilled whenever any credit card field was filled initially.
 constexpr FieldTypeSet GetRequiredInitialTypesForRefill(FieldType field_type) {
   // Returns which fields must have been filled in order to fill `field_type` in
   // a refill (just like `GetRequiredInitialTypesForRefill`). But to improve
@@ -148,16 +158,18 @@ constexpr FieldTypeSet GetRequiredInitialTypesForRefill(FieldType field_type) {
   };
   switch (GroupTypeOfFieldType(field_type)) {
     case FieldTypeGroup::kCreditCard:
-    case FieldTypeGroup::kStandaloneCvcField: {
-      // Credit card number and CVC (including standalone CVC) are sensitive;
-      // cardholder name, expiration date, and card type are not.
-      constexpr FieldTypeSet kSensitiveCreditCardTypes = {
-          CREDIT_CARD_NUMBER, CREDIT_CARD_VERIFICATION_CODE,
-          CREDIT_CARD_STANDALONE_VERIFICATION_CODE};
-      return kSensitiveCreditCardTypes.contains(field_type)
-                 ? kSensitiveCreditCardTypes
-                 : FieldTypeSet{};
-    }
+      if (field_type == CREDIT_CARD_NUMBER) {
+        return {CREDIT_CARD_NUMBER};
+      }
+      if (field_type == CREDIT_CARD_VERIFICATION_CODE) {
+        return {CREDIT_CARD_NUMBER, CREDIT_CARD_VERIFICATION_CODE};
+      }
+      return {};
+    case FieldTypeGroup::kStandaloneCvcField:
+      // `CREDIT_CARD_STANDALONE_VERIFICATION_CODE` is the sole type in this
+      // group, so group membership already requires it to have been filled
+      // initially.
+      return {CREDIT_CARD_STANDALONE_VERIFICATION_CODE};
     case FieldTypeGroup::kAddress: {
       // Broad geographic areas are non-sensitive; anything more specific
       // (street address, postal code, apartment, etc.) is sensitive.
@@ -565,7 +577,7 @@ struct FormFiller::RefillContext {
       refill_state;
   // Whether refills caused by DOM changes are allowed.
   bool allows_automatic_refill = true;
-  // The field types that were initially filled.
+  // The field types that were initially filled with a non-empty value.
   const FieldTypeSet types_originally_filled;
   // If populated, this map determines which values will be filled into a
   // field (it does not matter whether the field already contains a value).
@@ -1066,6 +1078,7 @@ void FormFiller::FillOrPreviewForm(
         return FormFieldData(*field);
       });
   absl::flat_hash_map<FieldGlobalId, FieldType> filled_field_types;
+  FieldTypeSet types_originally_filled;
 
   for (auto [result_field, field] :
        std::views::zip(result_fields, form.fields())) {
@@ -1083,12 +1096,18 @@ void FormFiller::FillOrPreviewForm(
                   AllowPaymentsSwappingOnField(*field));
     filled_field_types.emplace(field->global_id(),
                                expected_content->filling_type);
+    // Only record fields filled with a non-empty value for refill eligibility.
+    // Fields cleared during payments field swapping do not carry the new card's
+    // data and must not satisfy sensitive refill requirements.
+    if (!expected_content->value.empty()) {
+      types_originally_filled.insert(expected_content->filling_type);
+    }
   }
 
   const bool may_refill_in_future = MaybeInitializeRefillContext(
       action_persistence, form, trigger_field, filling_product,
       augmented_filling_payload, blocked_fields, fill_id, result_fields,
-      filled_field_types, refill_options);
+      types_originally_filled, refill_options);
 
   // Fields with at least one skip reason must not be filled.
   std::erase_if(result_fields, [&skip_reasons](const FormFieldData& field) {
@@ -1579,7 +1598,7 @@ bool FormFiller::MaybeInitializeRefillContext(
     const base::flat_set<FieldGlobalId>& blocked_fields,
     FillId fill_id,
     const std::vector<FormFieldData>& result_fields,
-    const absl::flat_hash_map<FieldGlobalId, FieldType>& filled_field_types,
+    FieldTypeSet types_originally_filled,
     RefillOptions refill_options) {
   if (action_persistence != mojom::ActionPersistence::kFill ||
       !SupportsRefills(filling_product) || refill_options.is_refill()) {
@@ -1593,10 +1612,7 @@ bool FormFiller::MaybeInitializeRefillContext(
       form.global_id(),
       std::make_unique<RefillContext>(
           fill_id, std::move(refill_form), autofill_trigger_field,
-          augmented_filling_payload,
-          FieldTypeSet(filled_field_types,
-                       &std::pair<const FieldGlobalId, FieldType>::second),
-          blocked_fields));
+          augmented_filling_payload, types_originally_filled, blocked_fields));
 
   return true;
 }
