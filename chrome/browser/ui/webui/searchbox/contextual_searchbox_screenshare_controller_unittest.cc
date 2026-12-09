@@ -61,7 +61,7 @@ namespace {
 class FakeDesktopCapturer : public webrtc::DesktopCapturer {
  public:
   explicit FakeDesktopCapturer(
-      webrtc::DesktopSize size = webrtc::DesktopSize(1, 1),
+      webrtc::DesktopSize size = webrtc::DesktopSize(100, 100),
       Result result = Result::SUCCESS)
       : size_(size), result_(result) {}
   ~FakeDesktopCapturer() override = default;
@@ -729,6 +729,73 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
   EXPECT_FALSE(future.Get().has_value());
 }
 
+TEST_F(ContextualSearchboxScreenshareControllerTest, CaptureWindow_Success) {
+  SetupScreenshotUploadConfig();
+  EXPECT_CALL(delegate(), OnScreensharePickerOpened()).Times(0);
+  EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(0);
+
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>());
+
+  base::UnguessableToken expected_token = base::UnguessableToken::Create();
+  EXPECT_CALL(host(), UploadScreenshot)
+      .WillOnce([&](std::string file_name, std::string mime_type,
+                    mojo_base::BigBuffer file_bytes,
+                    std::optional<lens::ImageEncodingOptions> image_options,
+                    MockScreenshareHost::AddFileContextCallback callback) {
+        std::move(callback).Run(expected_token);
+      });
+  EXPECT_CALL(host(), AddFileContextToPage(expected_token, testing::_));
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureWindow(
+      content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW, 42),
+      future.GetCallback());
+
+  EXPECT_EQ(future.Get(), expected_token);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerTest,
+       CaptureWindow_FailsWhileCapturing) {
+  SetupScreenshotUploadConfig();
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>());
+  const content::DesktopMediaID window(content::DesktopMediaID::TYPE_WINDOW,
+                                       42);
+  base::UnguessableToken expected_token = base::UnguessableToken::Create();
+  EXPECT_CALL(host(), UploadScreenshot)
+      .WillOnce([&](std::string file_name, std::string mime_type,
+                    mojo_base::BigBuffer file_bytes,
+                    std::optional<lens::ImageEncodingOptions> image_options,
+                    MockScreenshareHost::AddFileContextCallback callback) {
+        std::move(callback).Run(expected_token);
+      });
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> first;
+  controller().CaptureWindow(window, first.GetCallback());
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> second;
+  controller().CaptureWindow(window, second.GetCallback());
+
+  ASSERT_TRUE(second.IsReady());
+  EXPECT_FALSE(second.Get().has_value());
+  EXPECT_EQ(first.Get(), expected_token);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerTest,
+       CaptureWindow_TinyFrameFails) {
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>(webrtc::DesktopSize(1, 1)));
+  EXPECT_CALL(host(), UploadScreenshot).Times(0);
+  EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(0);
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureWindow(
+      content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW, 42),
+      future.GetCallback());
+
+  EXPECT_FALSE(future.Get().has_value());
+}
+
 #if BUILDFLAG(IS_WIN)
 TEST_F(ContextualSearchboxScreenshareControllerTest,
        CaptureRegionScreenshot_NoPickerDelayOnWindows) {
@@ -757,6 +824,32 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
   EXPECT_TRUE(overlay_shown);
   // Under TimeSource::MOCK_TIME, `future.Get()` only advances mock time if a
   // delayed task was posted. Verify that no 500ms picker close delay elapsed.
+  EXPECT_EQ(base::TimeTicks::Now() - start_time, base::TimeDelta());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerTest,
+       CaptureWindow_NoPickerDelayOnWindows) {
+  // Restore production delay behavior (no testing override).
+  controller().set_screen_capture_delay_for_testing(std::nullopt);
+  SetupScreenshotUploadConfig();
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>());
+  EXPECT_CALL(host(), UploadScreenshot)
+      .WillOnce([](std::string file_name, std::string mime_type,
+                   mojo_base::BigBuffer file_bytes,
+                   std::optional<lens::ImageEncodingOptions> image_options,
+                   MockScreenshareHost::AddFileContextCallback callback) {
+        std::move(callback).Run(base::UnguessableToken::Create());
+      });
+
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureWindow(
+      content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW, 42),
+      future.GetCallback());
+
+  EXPECT_TRUE(future.Get().has_value());
+  // No picker was shown, so no picker close delay should elapse.
   EXPECT_EQ(base::TimeTicks::Now() - start_time, base::TimeDelta());
 }
 #endif
@@ -816,7 +909,7 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
   controller().StartScreenshare(/*prefer_entire_screen=*/false,
                                 future.GetCallback());
   EXPECT_TRUE(picker_opened_synchronously);
-  EXPECT_TRUE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_TRUE(controller().IsScreenshareInProgress());
 
   EXPECT_TRUE(future.Get().has_value());
   EXPECT_EQ(*future.Get(), expected_token);
@@ -925,11 +1018,11 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
   controller().StartScreenshare(/*prefer_entire_screen=*/false,
                                 future.GetCallback());
   EXPECT_TRUE(controller().screenshare_picker_controller_for_testing());
-  EXPECT_TRUE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_TRUE(controller().IsScreenshareInProgress());
 
   EXPECT_TRUE(controller().CancelChromeDefaultPicker());
   EXPECT_FALSE(controller().screenshare_picker_controller_for_testing());
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
   EXPECT_FALSE(future.Get().has_value());
 }
 
@@ -938,9 +1031,9 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
   CreateController();
   EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(0);
 
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
   EXPECT_FALSE(controller().CancelChromeDefaultPicker());
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerTest,
@@ -1548,7 +1641,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
 
   std::move(overlay_callback).Run({});
   EXPECT_FALSE(future.Get().has_value());
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1714,7 +1807,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
               testing::ElementsAre(kPickedDisplayId));
   EXPECT_EQ(uploaded_screenshot_.width(), 70);
   EXPECT_EQ(uploaded_screenshot_.height(), 45);
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1737,7 +1830,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_THAT(session_factory_.released_session_ids(),
               testing::ElementsAre(kPickedSessionId));
   EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1766,7 +1859,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_THAT(session_factory_.released_session_ids(),
               testing::ElementsAre(kPickedSessionId, kOtherPickedSessionId));
   EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1804,7 +1897,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_TRUE(CaptureRegion().has_value());
   EXPECT_EQ(uploaded_screenshot_.width(), 80);
   EXPECT_EQ(uploaded_screenshot_.height(), 60);
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1908,7 +2001,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
       testing::UnorderedElementsAre(kPickedDisplayId, kOtherPickedDisplayId));
   EXPECT_EQ(uploaded_screenshot_.width(), 25);
   EXPECT_EQ(uploaded_screenshot_.height(), 20);
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1924,7 +2017,7 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_TRUE(session_factory_.released_session_ids().empty());
   EXPECT_THAT(store()->GetCachedDisplayIds(),
               testing::ElementsAre(kPickedDisplayId));
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 
 TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
@@ -1955,6 +2048,6 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_TRUE(CaptureRegion().has_value());
   EXPECT_EQ(uploaded_screenshot_.width(), 80);
   EXPECT_EQ(uploaded_screenshot_.height(), 60);
-  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+  EXPECT_FALSE(controller().IsScreenshareInProgress());
 }
 #endif

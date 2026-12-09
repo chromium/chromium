@@ -69,6 +69,7 @@ class ComposeboxDriveSignInPromoController;
 #endif
 
 namespace content {
+struct DesktopMediaID;
 class NavigationHandle;
 }
 
@@ -231,6 +232,10 @@ class ContextualSearchboxHandler
       CaptureRegionScreenshotCallback callback) override;
   void ShowScreenshotMenu(const gfx::Rect& anchor_rect) override;
   bool CancelChromeDefaultPicker();
+  // See `ContextualSearchboxScreenshareController`.
+  void CaptureWindow(const content::DesktopMediaID& window,
+                     StartScreenshareCallback callback);
+  bool IsScreenshareInProgress() const;
 
   // ContextualSearchboxScreenshareController::Host:
   void UploadScreenshot(
