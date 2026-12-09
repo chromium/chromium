@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ContextUtils;
@@ -43,6 +44,11 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.url.GURL;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
@@ -55,6 +61,28 @@ import java.util.function.Supplier;
 @NullMarked
 public class TabModelSelectorImpl extends TabModelSelectorBase {
     public static final int CUSTOM_TABS_SELECTOR_INDEX = -1;
+
+    /** How to capture a thumbnail for a tab. */
+    @IntDef({
+        ThumbnailCaptureMode.NONE,
+        ThumbnailCaptureMode.IMMEDIATE,
+        ThumbnailCaptureMode.DEFERRED
+    })
+    @Target(ElementType.TYPE_USE)
+    @Retention(RetentionPolicy.SOURCE)
+    private @interface ThumbnailCaptureMode {
+        /** Do not capture a thumbnail. */
+        int NONE = 0;
+
+        /** Start thumbnail capture immediately. */
+        int IMMEDIATE = 1;
+
+        /**
+         * Defer starting thumbnail readback until the browser compositor presents the next frame
+         * (with a fallback timeout in {@link TabContentManager}).
+         */
+        int DEFERRED = 2;
+    }
 
     // Type of the Activity for this tab model. Used by sync to determine how to handle restore
     // on cold start.
@@ -69,11 +97,11 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     private final @Nullable ModalDialogManager mModalDialogManager;
     private final boolean mIsUndoSupported;
     private final NextTabPolicySupplier mNextTabPolicySupplier;
+    private final List<Tab> mVisibleTabs = new ArrayList<>();
 
     private @MonotonicNonNull TabContentManager mTabContentManager;
     private @MonotonicNonNull TabModelSelectorTabObserver mTabModelSelectorTabObserver;
     private @MonotonicNonNull TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
-    private @Nullable Tab mVisibleTab;
 
     /**
      * Builds a {@link TabModelSelectorImpl} instance.
@@ -313,6 +341,7 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     public @TabDestroyStatus int destroy() {
         if (mTabModelSelectorTabObserver != null) mTabModelSelectorTabObserver.destroy();
         if (mTabModelSelectorTabModelObserver != null) mTabModelSelectorTabModelObserver.destroy();
+        mVisibleTabs.clear();
         return super.destroy();
     }
 
@@ -395,53 +424,56 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
     @Override
     public void requestToShowTab(@Nullable Tab tab, @TabSelectionType int type) {
-        boolean isFromExternalApp =
-                tab != null && tab.getLaunchType() == TabLaunchType.FROM_EXTERNAL_APP;
-        if (mVisibleTab != null && mVisibleTab != tab && !mVisibleTab.needsReload()) {
-            boolean attached =
-                    mVisibleTab.getWebContents() != null
-                            && mVisibleTab.getWebContents().getTopLevelNativeWindow() != null;
-            if (mVisibleTab.isInitialized() && attached) {
-                // TODO(dtrainor): Once we figure out why we can't grab a snapshot from the current
-                // tab when we have other tabs loading from external apps remove the checks for
-                // FROM_EXTERNAL_APP/FROM_NEW.
-                if (!mVisibleTab.isClosing()
-                        && (!isFromExternalApp || type != TabSelectionType.FROM_NEW)) {
-                    assumeNonNull(mTabContentManager);
-                    mTabContentManager.cacheTabThumbnail(
-                            mVisibleTab,
-                            /* deferUntilNextFrame= */ tab != null
-                                    && type != TabSelectionType.FROM_EXIT);
-                }
-                mVisibleTab.hide(TabHidingType.CHANGED_TABS);
+        // Determine how to capture thumbnails for tabs that will be hidden below.
+        //
+        // TODO(dtrainor): Once we figure out why we can't grab a snapshot from the current
+        // tab when we have other tabs loading from external apps remove the checks for
+        // FROM_EXTERNAL_APP/FROM_NEW.
+        @ThumbnailCaptureMode int thumbnailCaptureMode;
+        if (tab != null
+                && tab.getLaunchType() == TabLaunchType.FROM_EXTERNAL_APP
+                && type == TabSelectionType.FROM_NEW) {
+            thumbnailCaptureMode = ThumbnailCaptureMode.NONE;
+        } else if (tab == null || type == TabSelectionType.FROM_EXIT) {
+            thumbnailCaptureMode = ThumbnailCaptureMode.IMMEDIATE;
+        } else {
+            thumbnailCaptureMode = ThumbnailCaptureMode.DEFERRED;
+        }
+
+        // Hide tabs that shouldn't be shown.
+        List<Tab> tabsToShow = tab == null ? Collections.emptyList() : List.of(tab);
+        for (Tab visibleTab : new ArrayList<>(mVisibleTabs)) {
+            if (!tabsToShow.contains(visibleTab)) {
+                mVisibleTabs.remove(visibleTab);
+                hideTab(visibleTab, thumbnailCaptureMode);
             }
-            mVisibleTab = null;
         }
 
-        if (tab == null) {
+        if (tabsToShow.isEmpty()) {
             return;
         }
 
-        // We hit this case when the user enters tab switcher and comes back to the current tab
-        // without actual tab switch.
-        if (mVisibleTab == tab && !mVisibleTab.isHidden()) {
-            // The current tab might have been killed by the os while in tab switcher.
-            tab.loadIfNeeded(/* forceBackingSize= */ false);
-            // |tabToDropImportance| must be null, so no need to drop importance.
-            return;
-        }
-        mVisibleTab = tab;
+        // Show the requested tabs.
+        for (Tab tabToShow : tabsToShow) {
+            // We hit this case when the user enters tab switcher and comes back to the current tab
+            // without actual tab switch.
+            if (mVisibleTabs.contains(tabToShow) && !tabToShow.isHidden()) {
+                // The current tab might have been killed by the os while in tab switcher.
+                tabToShow.loadIfNeeded(/* forceBackingSize= */ false);
+                continue;
+            }
 
-        // Don't execute the tab display part if Chrome has just been sent to background. This
-        // avoids unnecessary work (tab restore) and prevents pollution of tab display metrics - see
-        // http://crbug.com/41071624. Also avoid showing an Incognito tab while Incognito
-        // re-authentication is pending.
-        boolean isIncognitoReauthPending =
-                tab.isIncognitoBranded()
-                        && mIncognitoReauthDialogDelegate != null
-                        && mIncognitoReauthDialogDelegate.isIncognitoReauthPending();
-        if (type != TabSelectionType.FROM_EXIT && !isIncognitoReauthPending) {
-            tab.show(type);
+            if (!mVisibleTabs.contains(tabToShow)) {
+                mVisibleTabs.add(tabToShow);
+            }
+
+            // Don't execute the tab display part if Chrome has just been sent to background. This
+            // avoids unnecessary work (tab restore) and prevents pollution of tab display metrics -
+            // see http://crbug.com/41071624. Also avoid showing an Incognito tab while Incognito
+            // re-authentication is pending.
+            if (type != TabSelectionType.FROM_EXIT && !isIncognitoReauthPending(tabToShow)) {
+                tabToShow.show(type);
+            }
         }
     }
 
@@ -452,5 +484,37 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
         return offTheRecord
                 ? profileProvider.getOffTheRecordProfile()
                 : profileProvider.getOriginalProfile();
+    }
+
+    private void hideTab(Tab tab, @ThumbnailCaptureMode int thumbnailCaptureMode) {
+        if (!tab.isInitialized()) {
+            return;
+        }
+
+        if (tab.needsReload()) {
+            return;
+        }
+
+        boolean attached =
+                tab.getWebContents() != null
+                        && tab.getWebContents().getTopLevelNativeWindow() != null;
+        if (!attached) {
+            return;
+        }
+
+        if (!tab.isClosing() && thumbnailCaptureMode != ThumbnailCaptureMode.NONE) {
+            assumeNonNull(mTabContentManager)
+                    .cacheTabThumbnail(
+                            tab,
+                            /* deferUntilNextFrame= */ thumbnailCaptureMode
+                                    == ThumbnailCaptureMode.DEFERRED);
+        }
+        tab.hide(TabHidingType.CHANGED_TABS);
+    }
+
+    private boolean isIncognitoReauthPending(Tab tab) {
+        return tab.isIncognitoBranded()
+                && mIncognitoReauthDialogDelegate != null
+                && mIncognitoReauthDialogDelegate.isIncognitoReauthPending();
     }
 }
