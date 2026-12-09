@@ -121,23 +121,6 @@ struct Config {
   // `omnibox_history_cluster_provider` is disabled.
   bool omnibox_history_cluster_provider_on_navigation_intents = false;
 
-  // The `kOnDeviceClusteringKeywordFiltering` feature and child params.
-
-  // If enabled, adds the keywords of aliases for detected entity names to a
-  // cluster.
-  bool keyword_filter_on_entity_aliases = false;
-
-  // If greater than 0, the max number of aliases to include in keywords. If <=
-  // 0, all aliases will be included.
-  size_t max_entity_aliases_in_keywords = 0;
-
-  // If enabled, adds the keywords of detected entities from noisy visits to a
-  // cluster.
-  bool keyword_filter_on_noisy_visits = false;
-
-  // Maximum number of keywords to keep per cluster.
-  size_t max_num_keywords_per_cluster = 20;
-
   // On-device clustering params.
 
   // Returns the maximum duration between navigations that

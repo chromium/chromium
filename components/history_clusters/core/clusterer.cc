@@ -9,7 +9,6 @@
 
 #include "components/history/core/browser/history_types.h"
 #include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
 #include "components/history_clusters/core/similar_visit.h"
 
 namespace history_clusters {

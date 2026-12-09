@@ -60,8 +60,6 @@ static_library("core") {
     "noisy_cluster_finalizer.h",
     "on_device_clustering_backend.cc",
     "on_device_clustering_backend.h",
-    "on_device_clustering_features.cc",
-    "on_device_clustering_features.h",
     "on_device_clustering_util.cc",
     "on_device_clustering_util.h",
     "query_clusters_state.cc",

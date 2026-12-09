@@ -121,7 +121,6 @@
 #include "components/heavy_ad_intervention/heavy_ad_features.h"
 #include "components/history/core/browser/features.h"
 #include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
 #include "components/input/features.h"
 #include "components/lens/buildflags.h"
 #include "components/lens/lens_features.h"

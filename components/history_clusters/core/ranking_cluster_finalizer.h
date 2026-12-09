@@ -8,7 +8,6 @@
 #include "components/history_clusters/core/cluster_finalizer.h"
 #include "components/history_clusters/core/config.h"
 #include "components/history_clusters/core/history_clusters_types.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
 
 namespace history_clusters {
 

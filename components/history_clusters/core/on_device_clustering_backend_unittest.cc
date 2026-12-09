@@ -8,13 +8,11 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history_clusters/core/clustering_test_utils.h"
 #include "components/history_clusters/core/config.h"
 #include "components/history_clusters/core/history_clusters_util.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
 #include "components/optimization_guide/core/hints/test_optimization_guide_decider.h"
 #include "components/site_engagement/core/site_engagement_score_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -76,8 +74,7 @@ class TestOptimizationGuideDecider
 class OnDeviceClusteringWithoutContentBackendTest : public ::testing::Test {
  public:
   OnDeviceClusteringWithoutContentBackendTest() {
-    config_.keyword_filter_on_noisy_visits = true;
-    SetConfigForTesting(config_);
+    SetConfigForTesting(Config());
   }
 
   void SetUp() override {
@@ -165,7 +162,6 @@ class OnDeviceClusteringWithoutContentBackendTest : public ::testing::Test {
   base::test::TaskEnvironment task_environment_;
 
  private:
-  Config config_;
   TestSiteEngagementScoreProvider test_site_engagement_provider_;
 };
 

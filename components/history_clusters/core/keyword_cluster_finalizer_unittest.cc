@@ -4,11 +4,8 @@
 
 #include "components/history_clusters/core/keyword_cluster_finalizer.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/history_clusters/core/clustering_test_utils.h"
-#include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -21,9 +18,6 @@ class KeywordClusterFinalizerTest : public ::testing::Test {
  public:
   void SetUp() override {
     cluster_finalizer_ = std::make_unique<KeywordClusterFinalizer>();
-
-    config_.keyword_filter_on_noisy_visits = false;
-    SetConfigForTesting(config_);
   }
 
   void TearDown() override { cluster_finalizer_.reset(); }
@@ -34,11 +28,10 @@ class KeywordClusterFinalizerTest : public ::testing::Test {
 
  private:
   base::test::TaskEnvironment task_environment_;
-  Config config_;
   std::unique_ptr<KeywordClusterFinalizer> cluster_finalizer_;
 };
 
-TEST_F(KeywordClusterFinalizerTest, IncludesKeywordsBasedOnFeatureParameters) {
+TEST_F(KeywordClusterFinalizerTest, IncludesKeywords) {
   history::ClusterVisit visit = testing::CreateClusterVisit(
       testing::CreateDefaultAnnotatedVisit(1, GURL("https://foo.com/")));
   visit.engagement_score = 1.0;

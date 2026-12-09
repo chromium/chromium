@@ -4,15 +4,17 @@
 
 #include "components/history_clusters/core/keyword_cluster_finalizer.h"
 
+#include <cmath>
+#include <cstddef>
 #include <queue>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "base/strings/string_split.h"
-#include "base/strings/string_util.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "components/history/core/browser/history_types.h"
-#include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/on_device_clustering_features.h"
-#include "components/history_clusters/core/on_device_clustering_util.h"
 
 namespace history_clusters {
 
@@ -20,12 +22,12 @@ namespace {
 
 static constexpr float kSearchTermsScore = 100.0;
 static constexpr float kScoreEpsilon = 1e-8;
+static constexpr size_t kMaxNumKeywordsPerCluster = 20;
 
 void KeepTopKeywords(
     base::flat_map<std::u16string, history::ClusterKeywordData>&
-        keyword_to_data_map,
-    size_t max_num_keywords_per_cluster) {
-  if (keyword_to_data_map.size() <= max_num_keywords_per_cluster) {
+        keyword_to_data_map) {
+  if (keyword_to_data_map.size() <= kMaxNumKeywordsPerCluster) {
     return;
   }
 
@@ -50,7 +52,7 @@ void KeepTopKeywords(
       pq(cmp_keywords);
   for (const auto& keyword_data_p : keyword_to_data_map) {
     bool should_insert = false;
-    if (pq.size() < max_num_keywords_per_cluster) {
+    if (pq.size() < kMaxNumKeywordsPerCluster) {
       should_insert = true;
     } else {
       if (pq.top().second->score < keyword_data_p.second.score) {
@@ -77,7 +79,7 @@ void KeepTopKeywords(
       it++;
     }
   }
-  DCHECK_EQ(keyword_to_data_map.size(), max_num_keywords_per_cluster);
+  DCHECK_EQ(keyword_to_data_map.size(), kMaxNumKeywordsPerCluster);
 }
 
 }  // namespace
@@ -89,12 +91,6 @@ void KeywordClusterFinalizer::FinalizeCluster(history::Cluster& cluster) {
   base::flat_map<std::u16string, history::ClusterKeywordData>
       keyword_to_data_map;
   for (const auto& visit : cluster.visits) {
-    if (!GetConfig().keyword_filter_on_noisy_visits && IsNoisyVisit(visit)) {
-      // Do not put keywords if user visits the page a lot and it's not a
-      // search-like visit.
-      continue;
-    }
-
     if (!visit.annotated_visit.content_annotations.search_terms.empty()) {
       const auto& search_terms =
           visit.annotated_visit.content_annotations.search_terms;
@@ -111,8 +107,7 @@ void KeywordClusterFinalizer::FinalizeCluster(history::Cluster& cluster) {
     }
   }
 
-  KeepTopKeywords(keyword_to_data_map,
-                  GetConfig().max_num_keywords_per_cluster);
+  KeepTopKeywords(keyword_to_data_map);
 
   cluster.keyword_to_data_map = std::move(keyword_to_data_map);
 }
