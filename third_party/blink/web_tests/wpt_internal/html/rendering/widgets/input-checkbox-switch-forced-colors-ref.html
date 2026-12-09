@@ -1,0 +1,58 @@
+<!doctype html>
+<title>Switch controls in forced colors mode reference</title>
+<style>
+.switch {
+  display: inline-block;
+  vertical-align: top;
+  inline-size: 40px;
+  block-size: 20px;
+  box-sizing: border-box;
+  border: 1px solid CanvasText;
+  border-radius: 9999px;
+  background-color: Canvas;
+  forced-color-adjust: none;
+  position: relative;
+}
+
+.thumb {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  inset-inline-start: 2px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background-color: CanvasText;
+}
+
+.checked {
+  border-color: Highlight;
+  background-color: Highlight;
+}
+
+.checked .thumb {
+  inset-inline-start: 22px;
+  background-color: HighlightText;
+}
+
+.disabled {
+  border-color: GrayText;
+  background-color: Canvas;
+}
+
+.disabled .thumb {
+  background-color: GrayText;
+}
+
+.checked.disabled {
+  background-color: GrayText;
+}
+
+.checked.disabled .thumb {
+  background-color: Canvas;
+}
+</style>
+<span class=switch><span class=thumb></span></span>
+<span class="switch checked"><span class=thumb></span></span>
+<span class="switch disabled"><span class=thumb></span></span>
+<span class="switch checked disabled"><span class=thumb></span></span>

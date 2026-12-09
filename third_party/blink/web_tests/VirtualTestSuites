@@ -1490,10 +1490,12 @@
     "bases": [
       "external/wpt/forced-colors-mode",
       "html/details_summary/color-scheme-validation",
-      "wpt_internal/css/css-pseudo/spelling-error-007-crash.html"
+      "wpt_internal/css/css-pseudo/spelling-error-007-crash.html",
+      "wpt_internal/html/rendering/widgets/input-checkbox-switch-forced-colors.tentative.html"
     ],
     "exclusive_tests": [
-      "external/wpt/forced-colors-mode"
+      "external/wpt/forced-colors-mode",
+      "wpt_internal/html/rendering/widgets/input-checkbox-switch-forced-colors.tentative.html"
     ],
     "args": [
       "--force-high-contrast",
