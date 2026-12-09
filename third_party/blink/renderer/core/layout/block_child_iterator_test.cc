@@ -198,4 +198,32 @@ TEST_F(BlockChildIteratorTest, DeleteNodeWhileIteration) {
   EXPECT_EQ(Entry(nullptr, nullptr), iterator.NextChild());
 }
 
+// Simulates a stale BlockBreakToken referencing a removed LayoutBox (e.g., due
+// to a layout invalidation bug) and verifies that BlockChildIterator::NextChild
+// fails fast with a CHECK instead of resuming from a detached node.
+// See crbug.com/591885428.
+TEST_F(BlockChildIteratorTest, RemovedBreakTokenChildDeathTest) {
+  SetBodyInnerHTML(R"HTML(
+      <div id='container'>
+        <div id='child1'></div>
+        <div id='child2'></div>
+      </div>
+    )HTML");
+  BlockNode container(GetLayoutBoxByElementId("container"));
+  BlockNode node1 = To<BlockNode>(container.FirstChild());
+  BlockNode node2 = node1.NextBlockSibling();
+
+  const BlockBreakToken* child_token1 = CreateBreakToken(node1);
+  BreakTokenVector child_break_tokens;
+  child_break_tokens.push_back(child_token1);
+  const BlockBreakToken* parent_token =
+      CreateBreakToken(container, &child_break_tokens);
+
+  GetElementById("child1")->remove();
+  GetDocument().UpdateStyleAndLayoutTree();
+
+  BlockChildIterator iterator(node2, parent_token);
+  EXPECT_DEATH_IF_SUPPORTED(iterator.NextChild(), "");
+}
+
 }  // namespace blink

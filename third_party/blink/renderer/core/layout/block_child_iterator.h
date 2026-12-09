@@ -7,9 +7,11 @@
 
 #include <optional>
 
+#include "base/check.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/layout/block_node.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_break_token.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
 
 namespace blink {
 
@@ -70,7 +72,18 @@ struct BlockChildIterator::Entry {
   Entry(const BlockNode& block_node,
         const BreakToken* token,
         std::optional<wtf_size_t> index = std::nullopt)
-      : block_node(block_node), token(token), index(index) {}
+      : block_node(block_node), token(token), index(index) {
+    // Layout of a preceding sibling may have triggered removal of a later
+    // sibling (e.g. via container query evaluations), or stale cached fragments
+    // may hold a break token for a removed box. As long as we just walk live
+    // node siblings, we're fine, so keep this a DCHECK on the non-fragmented
+    // hot path and only release-CHECK when resuming from a break token.
+    if (token) {
+      CHECK(block_node.GetLayoutBox()->Parent());
+    } else if (block_node) {
+      DCHECK(block_node.GetLayoutBox()->Parent());
+    }
+  }
   explicit Entry(const InlineBreakToken* token, bool is_unstarted_ifc = false)
       : token(token), is_unstarted_ifc(is_unstarted_ifc) {}
 
