@@ -30,7 +30,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncher;
 import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherFactory;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
@@ -93,7 +92,7 @@ public class PreloadPagesSettingsFragmentTest {
                     @PreloadPagesState
                     int currentState =
                             PreloadPagesSettingsBridge.getState(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mPreloadPagesSettingsFragment.getProfile());
                     boolean extendedPreloadingChecked =
                             currentState == PreloadPagesState.EXTENDED_PRELOADING;
                     boolean standardPreloadingChecked =
@@ -139,7 +138,7 @@ public class PreloadPagesSettingsFragmentTest {
                             ASSERT_PRELOAD_PAGES_STATE_NATIVE,
                             PreloadPagesState.EXTENDED_PRELOADING,
                             PreloadPagesSettingsBridge.getState(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mPreloadPagesSettingsFragment.getProfile()));
 
                     // Click the Standard Preloading button.
                     getStandardPreloadingButton().onClick(null);
@@ -157,7 +156,7 @@ public class PreloadPagesSettingsFragmentTest {
                             ASSERT_PRELOAD_PAGES_STATE_NATIVE,
                             PreloadPagesState.STANDARD_PRELOADING,
                             PreloadPagesSettingsBridge.getState(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mPreloadPagesSettingsFragment.getProfile()));
 
                     // Click the No Preloading button.
                     getNoPreloadingButton().onClick(null);
@@ -175,7 +174,7 @@ public class PreloadPagesSettingsFragmentTest {
                             ASSERT_PRELOAD_PAGES_STATE_NATIVE,
                             PreloadPagesState.NO_PRELOADING,
                             PreloadPagesSettingsBridge.getState(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mPreloadPagesSettingsFragment.getProfile()));
                 });
     }
 
@@ -233,7 +232,7 @@ public class PreloadPagesSettingsFragmentTest {
                 () -> {
                     Assert.assertTrue(
                             PreloadPagesSettingsBridge.isNetworkPredictionManaged(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mPreloadPagesSettingsFragment.getProfile()));
                     Assert.assertTrue(mManagedDisclaimerText.isVisible());
                     Assert.assertFalse(getExtendedPreloadingButton().isEnabled());
                     Assert.assertFalse(getStandardPreloadingButton().isEnabled());
