@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
@@ -196,6 +197,34 @@ TEST_F(PermissionUtilGetLastCommittedOriginAsURLTest,
   ASSERT_FALSE(rfh->IsSandboxed(network::mojom::WebSandboxFlags::kOrigin));
 
   EXPECT_EQ(GURL(), PermissionUtil::GetLastCommittedOriginAsURL(rfh));
+}
+
+TEST(PermissionUtilTest, CanCapabilityElementsIgnoreSource) {
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::KILL_SWITCH));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::ACTOR_OVERRIDE));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::FEATURE_POLICY));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::FENCED_FRAME));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::INSECURE_ORIGIN));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::VIRTUAL_URL_DIFFERENT_ORIGIN));
+  EXPECT_FALSE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::HEURISTIC_GRANT));
+
+  EXPECT_TRUE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::MULTIPLE_DISMISSALS));
+  EXPECT_TRUE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::MULTIPLE_IGNORES));
+  EXPECT_TRUE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::RECENT_DISPLAY));
+  EXPECT_TRUE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::UNSPECIFIED));
+  EXPECT_TRUE(PermissionUtil::CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource::APP_LEVEL_SETTINGS));
 }
 
 }  // namespace permissions

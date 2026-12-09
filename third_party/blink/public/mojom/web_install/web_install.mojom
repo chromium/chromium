@@ -13,6 +13,7 @@ enum WebInstallServiceResult {
   kSuccess,
   kAbortError,
   kDataError,
+  kMissingActivationError,
 };
 
 // Mirrors install_params.idl.

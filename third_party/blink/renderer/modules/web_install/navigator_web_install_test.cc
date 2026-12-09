@@ -93,6 +93,13 @@ class MockWebInstallService : public mojom::blink::WebInstallService {
     manifest_called_.Clear();
   }
 
+  void RespondToManifestInstallWithMissingActivationError() {
+    ASSERT_TRUE(manifest_callback_);
+    std::move(manifest_callback_)
+        .Run(mojom::blink::WebInstallServiceResult::kMissingActivationError);
+    manifest_called_.Clear();
+  }
+
  private:
   mojo::ReceiverSet<mojom::blink::WebInstallService> receivers_;
   mojom::blink::ManifestInstallOptionsPtr manifest_options_;
@@ -676,6 +683,236 @@ TEST_F(NavigatorWebInstallTest, InstallFromManifest_BlockedInSandbox) {
   EXPECT_EQ(DOMExceptionCode::kSecurityError,
             exception_state.CodeAs<DOMExceptionCode>());
   EXPECT_TRUE(promise.IsEmpty());
+}
+
+TEST_F(NavigatorWebInstallTest, MissingActivationErrorFromService) {
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  auto promise = NavigatorWebInstall::install(GetScriptState(), *GetNavigator(),
+                                              ASSERT_NO_EXCEPTION);
+  ScriptPromiseTester tester(GetScriptState(), promise);
+
+  mock_service().WaitForManifestCall();
+  mock_service().RespondToManifestInstallWithMissingActivationError();
+
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsRejected());
+
+  auto* dom_exception = V8DOMException::ToWrappable(
+      GetScriptState()->GetIsolate(), tester.Value().V8Value());
+  ASSERT_TRUE(dom_exception);
+  EXPECT_EQ(dom_exception->name(), "NotAllowedError");
+  EXPECT_EQ(dom_exception->message(),
+            "Unable to install app. This API can only be called shortly after "
+            "a user activation.");
+}
+
+TEST_F(NavigatorWebInstallTest, ConsumesTransientUserActivationLocally) {
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  ASSERT_TRUE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+
+  // First call consumes transient user activation in this renderer.
+  auto first_promise = NavigatorWebInstall::install(
+      GetScriptState(), *GetNavigator(), ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+  ScriptPromiseTester first_tester(GetScriptState(), first_promise);
+
+  // Second call in the same turn is rejected locally without hitting Mojo.
+  DummyExceptionStateForTesting second_exception;
+  auto second_promise = NavigatorWebInstall::install(
+      GetScriptState(), *GetNavigator(), second_exception);
+  EXPECT_TRUE(second_exception.HadException());
+  EXPECT_EQ(DOMExceptionCode::kNotAllowedError,
+            second_exception.CodeAs<DOMExceptionCode>());
+  EXPECT_TRUE(second_promise.IsEmpty());
+
+  mock_service().WaitForManifestCall();
+  mock_service().RespondToManifestInstallWithSuccess();
+  first_tester.WaitUntilSettled();
+  EXPECT_TRUE(first_tester.IsFulfilled());
+
+  // Same behavior applies to the 1-arg `install(params)` signature.
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  auto* params = MakeGarbageCollected<InstallParams>();
+  params->setManifest("https://example.com/manifest.json");
+
+  auto params_first_promise = NavigatorWebInstall::install(
+      GetScriptState(), *GetNavigator(), params, ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+  ScriptPromiseTester params_tester(GetScriptState(), params_first_promise);
+
+  DummyExceptionStateForTesting params_second_exception;
+  auto params_second_promise = NavigatorWebInstall::install(
+      GetScriptState(), *GetNavigator(), params, params_second_exception);
+  EXPECT_TRUE(params_second_exception.HadException());
+  EXPECT_EQ(DOMExceptionCode::kNotAllowedError,
+            params_second_exception.CodeAs<DOMExceptionCode>());
+  EXPECT_TRUE(params_second_promise.IsEmpty());
+
+  mock_service().WaitForManifestCall();
+  mock_service().RespondToManifestInstallWithSuccess();
+  params_tester.WaitUntilSettled();
+  EXPECT_TRUE(params_tester.IsFulfilled());
+}
+
+TEST_F(NavigatorWebInstallTest,
+       InstallFromParams_InvalidManifestAndId_ConsumesUserActivation) {
+  // Invalid manifest URL rejects with `TypeError` and consumes activation.
+  {
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    ASSERT_TRUE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+
+    auto* params = MakeGarbageCollected<InstallParams>();
+    params->setManifest("https://[invalid");
+    auto promise = NavigatorWebInstall::install(
+        GetScriptState(), *GetNavigator(), params, ASSERT_NO_EXCEPTION);
+    EXPECT_FALSE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+
+    ScriptPromiseTester tester(GetScriptState(), promise);
+    tester.WaitUntilSettled();
+    EXPECT_TRUE(tester.IsRejected());
+    EXPECT_FALSE(mock_service().manifest_called());
+  }
+
+  // Invalid `manifestId` rejects with `TypeError` and consumes activation.
+  {
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    ASSERT_TRUE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+
+    auto* params = MakeGarbageCollected<InstallParams>();
+    params->setManifest("https://example.com/manifest.json");
+    params->setManifestId("   ");
+    auto promise = NavigatorWebInstall::install(
+        GetScriptState(), *GetNavigator(), params, ASSERT_NO_EXCEPTION);
+    EXPECT_FALSE(LocalFrame::HasTransientUserActivation(&GetFrame()));
+
+    ScriptPromiseTester tester(GetScriptState(), promise);
+    tester.WaitUntilSettled();
+    EXPECT_TRUE(tester.IsRejected());
+    EXPECT_FALSE(mock_service().manifest_called());
+  }
+}
+
+TEST_F(NavigatorWebInstallTest,
+       CrossWindow_ReceiverBlockedByPermissionsPolicy) {
+  auto popup_holder = std::make_unique<DummyPageHolder>();
+  popup_holder->GetFrame().Loader().CommitNavigation(
+      WebNavigationParams::CreateWithEmptyHTMLForTesting(
+          KURL("https://example.com")),
+      /*extra_data=*/nullptr);
+  test::RunPendingTasks();
+
+  // Caller window allows `web-app-installation`, while receiver popup disables
+  // it via Permissions Policy.
+  network::ParsedPermissionsPolicy parsed_policy;
+  DisallowFeature(network::mojom::PermissionsPolicyFeature::kWebAppInstallation,
+                  parsed_policy);
+  auto origin = SecurityOrigin::CreateFromString("https://example.com");
+  popup_holder->GetFrame()
+      .DomWindow()
+      ->GetSecurityContext()
+      .SetPermissionsPolicy(network::PermissionsPolicy::CreateFromParsedPolicy(
+          parsed_policy, origin->ToUrlOrigin()));
+
+  ASSERT_TRUE(GetFrame().DomWindow()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kWebAppInstallation));
+  ASSERT_FALSE(popup_holder->GetFrame().DomWindow()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kWebAppInstallation));
+
+  MockWebInstallService popup_service;
+  popup_holder->GetFrame().GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::WebInstallService::Name_,
+      BindRepeating(&MockWebInstallService::BindHandle,
+                    Unretained(&popup_service)));
+
+  LocalFrame::NotifyUserActivation(
+      &popup_holder->GetFrame(), mojom::UserActivationNotificationType::kTest);
+  Navigator* popup_navigator =
+      popup_holder->GetFrame().DomWindow()->navigator();
+
+  // 0-arg `install()`.
+  {
+    DummyExceptionStateForTesting exception_state;
+    auto promise = NavigatorWebInstall::install(
+        GetScriptState(), *popup_navigator, exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kSecurityError,
+              exception_state.CodeAs<DOMExceptionCode>());
+    EXPECT_TRUE(promise.IsEmpty());
+  }
+
+  // 1-arg `install(params)`.
+  {
+    auto* params = MakeGarbageCollected<InstallParams>();
+    params->setManifest("https://example.com/manifest.json");
+    DummyExceptionStateForTesting exception_state;
+    auto promise = NavigatorWebInstall::install(
+        GetScriptState(), *popup_navigator, params, exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kSecurityError,
+              exception_state.CodeAs<DOMExceptionCode>());
+    EXPECT_TRUE(promise.IsEmpty());
+  }
+
+  test::RunPendingTasks();
+  EXPECT_FALSE(popup_service.manifest_called());
+  EXPECT_FALSE(mock_service().manifest_called());
+
+  popup_holder->GetFrame().GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::WebInstallService::Name_, {});
+}
+
+TEST_F(NavigatorWebInstallTest, InvalidCallerScriptState_ThrowsInvalidState) {
+  auto caller_holder = std::make_unique<DummyPageHolder>();
+  caller_holder->GetFrame().Loader().CommitNavigation(
+      WebNavigationParams::CreateWithEmptyHTMLForTesting(
+          KURL("https://example.com")),
+      /*extra_data=*/nullptr);
+  test::RunPendingTasks();
+
+  ScriptState* caller_script_state =
+      ToScriptStateForMainWorld(&caller_holder->GetFrame());
+  ASSERT_TRUE(caller_script_state);
+  ASSERT_TRUE(caller_script_state->ContextIsValid());
+
+  // Detaching the caller frame invalidates `caller_script_state` while the
+  // target `Navigator` remains attached. Also sandbox the receiver frame to
+  // verify invalid caller state throws `InvalidStateError` before
+  // `SecurityError`.
+  GetFrame().DomWindow()->GetSecurityContext().SetSandboxFlags(
+      network::mojom::blink::WebSandboxFlags::kAll);
+  caller_holder->GetFrame().Detach(FrameDetachType::kRemove);
+  ASSERT_FALSE(caller_script_state->ContextIsValid());
+
+  // 0-arg `install()`.
+  {
+    DummyExceptionStateForTesting exception_state;
+    auto promise = NavigatorWebInstall::install(
+        caller_script_state, *GetNavigator(), exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kInvalidStateError,
+              exception_state.CodeAs<DOMExceptionCode>());
+    EXPECT_TRUE(promise.IsEmpty());
+  }
+
+  // 1-arg `install(params)`.
+  {
+    auto* params = MakeGarbageCollected<InstallParams>();
+    params->setManifest("https://example.com/manifest.json");
+    DummyExceptionStateForTesting exception_state;
+    auto promise = NavigatorWebInstall::install(
+        caller_script_state, *GetNavigator(), params, exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(DOMExceptionCode::kInvalidStateError,
+              exception_state.CodeAs<DOMExceptionCode>());
+    EXPECT_TRUE(promise.IsEmpty());
+  }
+
+  EXPECT_FALSE(mock_service().manifest_called());
 }
 
 }  // namespace blink

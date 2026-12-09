@@ -6,7 +6,9 @@
 
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/frame/user_activation_update_scope.h"
 #include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/mojom/web_install/web_install.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
@@ -17,6 +19,7 @@
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
@@ -27,6 +30,9 @@
 namespace {
 const char kInvalidManifestIdErrorDetails[] = "Invalid manifest id";
 const char kInvalidManifestUrlErrorDetails[] = "Invalid manifest url";
+constexpr char kMissingUserActivationErrorDetails[] =
+    "Unable to install app. This API can only be called shortly after a user "
+    "activation.";
 }  // namespace
 
 namespace blink {
@@ -43,6 +49,11 @@ void OnInstallFromManifestResponse(
     case mojom::blink::WebInstallServiceResult::kDataError:
       resolver->Reject(
           MakeGarbageCollected<DOMException>(DOMExceptionCode::kDataError));
+      return;
+    case mojom::blink::WebInstallServiceResult::kMissingActivationError:
+      resolver->Reject(MakeGarbageCollected<DOMException>(
+          DOMExceptionCode::kNotAllowedError,
+          kMissingUserActivationErrorDetails));
       return;
     // TODO(crbug.com/520052963): Evaluate how much information to expose to
     // the caller. For now, eliminate the manifest ID, but keep the success.
@@ -84,11 +95,13 @@ ScriptPromise<WebInstallResult> NavigatorWebInstall::InstallImpl(
   }
 
   auto* frame = GetSupplementable()->DomWindow()->GetFrame();
-  if (!LocalFrame::ConsumeTransientUserActivation(frame)) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kNotAllowedError,
-        "Unable to install app. This API can only be called shortly after a "
-        "user activation.");
+  // Consume transient user activation locally in this renderer to prevent
+  // multiple calls in the same turn, while letting the browser service perform
+  // the authoritative cross-frame verification and consumption.
+  if (!LocalFrame::ConsumeTransientUserActivation(
+          frame, UserActivationUpdateScope::kCurrentRenderer)) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotAllowedError,
+                                      kMissingUserActivationErrorDetails);
     return ScriptPromise<WebInstallResult>();
   }
 
@@ -114,13 +127,26 @@ ScriptPromise<WebInstallResult> NavigatorWebInstall::InstallFromParamsImpl(
   }
 
   LocalDOMWindow* window = GetSupplementable()->DomWindow();
-  if (!LocalFrame::ConsumeTransientUserActivation(window->GetFrame())) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kNotAllowedError,
-        "Unable to install app. This API can only be called shortly after a "
-        "user activation.");
+  LocalFrame* frame = window->GetFrame();
+  if (!LocalFrame::HasTransientUserActivation(frame)) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotAllowedError,
+                                      kMissingUserActivationErrorDetails);
     return ScriptPromise<WebInstallResult>();
   }
+
+  // Consume transient user activation on every exit after passing
+  // preconditions:
+  // - Early argument validation rejections (`TypeError`) consume with
+  //   `kDefault` so the browser frame activation state is also cleared.
+  // - Once we reach `GetService()->InstallFromManifest(...)`, switch to
+  //   `kCurrentRenderer` to suppress the redundant `LocalFrameHost` IPC while
+  //   preventing duplicate synchronous calls and letting the browser perform
+  //   the authoritative check and frame-tree consumption.
+  UserActivationUpdateScope activation_update_scope =
+      UserActivationUpdateScope::kDefault;
+  absl::Cleanup consume_activation = [&] {
+    LocalFrame::ConsumeTransientUserActivation(frame, activation_update_scope);
+  };
 
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<WebInstallResult>>(
@@ -163,6 +189,7 @@ ScriptPromise<WebInstallResult> NavigatorWebInstall::InstallFromParamsImpl(
   }
 
   CHECK(GetService());
+  activation_update_scope = UserActivationUpdateScope::kCurrentRenderer;
   GetService()->InstallFromManifest(
       std::move(options), BindOnce(&blink::OnInstallFromManifestResponse,
                                    WrapPersistent(resolver)));
@@ -209,45 +236,53 @@ bool NavigatorWebInstall::CheckPreconditionsMaybeThrow(
     ExceptionState& exception_state) {
   CHECK(base::FeatureList::IsEnabled(blink::features::kWebAppInstallation));
 
-  if (!ExecutionContext::From(script_state)
-           ->IsFeatureEnabled(
-               network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
+  ExecutionContext* const caller_context =
+      script_state->ContextIsValid() ? ExecutionContext::From(script_state)
+                                     : nullptr;
+  if (!caller_context) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      "Invalid script state.");
+    return false;
+  }
+  if (!caller_context->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
     exception_state.ThrowSecurityError(
         "Access to the feature \"web-app-installation\" is disallowed by "
         "Permissions Policy.");
     return false;
   }
 
-  Navigator* const navigator = GetSupplementable();
-
-  if (!navigator->DomWindow()) {
+  LocalDOMWindow* const window = GetSupplementable()->DomWindow();
+  if (!window) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kInvalidStateError,
         "The object is no longer associated with a document.");
     return false;
   }
 
+  if (!window->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
+    exception_state.ThrowSecurityError(
+        "Access to the feature \"web-app-installation\" is disallowed by "
+        "Permissions Policy.");
+    return false;
+  }
+
   // TODO(crbug.com/493534965): Evaluate sandbox restrictions. In the meantime,
   // disallow in all sandboxed contexts (iframes and top level documents).
-  if (navigator->DomWindow()->GetSandboxFlags() !=
+  if (window->GetSandboxFlags() !=
       network::mojom::blink::WebSandboxFlags::kNone) {
     exception_state.ThrowSecurityError(
         "API is not allowed in sandboxed contexts.");
     return false;
   }
 
-  if (!navigator->DomWindow()->GetFrame()->IsMainFrame() ||
-      navigator->DomWindow()->GetFrame()->GetPage()->IsPrerendering() ||
-      navigator->DomWindow()->GetFrame()->IsInFencedFrameTree()) {
+  LocalFrame* const frame = window->GetFrame();
+  if (!frame->IsMainFrame() || frame->GetPage()->IsPrerendering() ||
+      frame->IsInFencedFrameTree()) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kInvalidStateError,
         "API is only supported in primary top-level browsing contexts.");
-    return false;
-  }
-
-  if (!script_state->ContextIsValid()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
-                                      "Invalid script state.");
     return false;
   }
 

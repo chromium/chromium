@@ -773,6 +773,12 @@ bool PermissionUtil::CanPermissionRequestIgnoreStatus(
     return false;
   }
 
+  return CanCapabilityElementsIgnoreSource(source);
+}
+
+// static
+bool PermissionUtil::CanCapabilityElementsIgnoreSource(
+    content::PermissionStatusSource source) {
   switch (source) {
     case content::PermissionStatusSource::KILL_SWITCH:
     case content::PermissionStatusSource::ACTOR_OVERRIDE:

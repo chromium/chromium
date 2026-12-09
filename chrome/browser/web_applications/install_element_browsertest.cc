@@ -1026,4 +1026,57 @@ IN_PROC_BROWSER_TEST_F(InstallElementAndApiInteractionBrowserTest,
       api_app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
 
+class InstallElementRealSecurityBrowserTest : public WebAppBrowserTestBase {
+ public:
+  InstallElementRealSecurityBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {blink::features::kInstallElement},
+        {blink::features::kBypassPepcSecurityForTesting});
+  }
+
+  content::WebContents* web_contents() {
+    return browser()->tab_strip_model()->GetActiveWebContents();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// End-to-end test with `BypassPepcSecurityForTesting` disabled: verifies real
+// `PermissionService` PEPC registration, waiting for `isValid`, and a real
+// trusted input click installing via `ElementInstallFromManifest()`.
+IN_PROC_BROWSER_TEST_F(InstallElementRealSecurityBrowserTest,
+                       TrustedClickInstallsApp) {
+  content::WebContentsConsoleObserver console_observer(web_contents());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(),
+      embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
+
+  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(web_contents(),
+                           content::JsReplace(
+                               "document.getElementById($1).isValid === true",
+                               kInstallElementId),
+                           content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+        .ExtractBool();
+  }));
+  ASSERT_FALSE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+
+  base::AutoReset<web_app::InstallDialogTestResponse> auto_accept_pwa =
+      web_app::SetPwaInstallationAutoRespondForTesting(
+          web_app::InstallDialogTestResponse::kAcceptAndLaunch);
+
+  console_observer.SetPattern("install-app-installresult-success");
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  content::SimulateMouseClickOrTapElementWithId(web_contents(),
+                                                kInstallElementId);
+  BrowserWindowInterface* web_app_browser = browser_created_observer.Wait();
+  EXPECT_TRUE(web_app_browser);
+
+  EXPECT_TRUE(console_observer.Wait());
+}
+
 }  // namespace web_app

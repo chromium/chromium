@@ -919,8 +919,10 @@ IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
   }
 
   // Every call must settle (no hang) with a well-defined outcome: a success or
-  // a recognized DOMException. The check runs in JS so any unexpected outcome
-  // (signaling a crash or unhandled path) surfaces in the message.
+  // a recognized `DOMException`. Note that back-to-back `ExecJs()` calls can
+  // coalesce frame user activation before an earlier non-associated
+  // `WebInstallService` IPC consumes it, causing a subsequent queued call to
+  // hit `NotAllowedError`.
   EXPECT_EQ(
       "ok",
       content::EvalJs(
@@ -928,7 +930,8 @@ IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
           "Promise.all(all_install_calls).then(results => {"
           "  if (results.length !== 15)"
           "    return 'wrong count: ' + results.length;"
-          "  const known = new Set(['AbortError', 'DataError']);"
+          "  const known = new Set(['AbortError', 'DataError', "
+          "'NotAllowedError']);"
           "  for (const r of results) {"
           "    if (r.status === 'fulfilled') continue;"
           "    if (r.status === 'rejected' && known.has(r.name)) continue;"
@@ -1003,10 +1006,15 @@ IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
 
   base::HistogramTester histograms;
 
-  // Fire install #1; EXECUTE_SCRIPT_NO_RESOLVE_PROMISES returns immediately
-  // without awaiting the never-resolving promise.
+  // Fire install #1; `EXECUTE_SCRIPT_NO_RESOLVE_PROMISES` returns immediately
+  // without awaiting the never-resolving promise. Wait for install #1 to
+  // reach the browser and consume its user activation before issuing #2 so the
+  // two `ExecJs()` activations do not coalesce over separate Mojo pipes.
   ASSERT_TRUE(content::ExecJs(web_contents(), "navigator.install();",
                               content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation();
+  }));
 
   // Fire install #2 and wait for its rejection.
   ASSERT_TRUE(TryInstallApp());

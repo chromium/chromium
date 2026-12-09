@@ -200,6 +200,13 @@ class PermissionUtil {
       blink::mojom::PermissionStatus status,
       content::WebContents* web_contents);
 
+  // Returns `true` if a permission status from `source` may be ignored by
+  // embedded permission elements (soft/ignorable statuses such as embargo or
+  // unspecified settings, as opposed to hard blocks such as kill switches,
+  // actor overrides, or Permissions Policy).
+  static bool CanCapabilityElementsIgnoreSource(
+      content::PermissionStatusSource source);
+
   // Returns `true` if the current platform support permission chips.
   static bool DoesPlatformSupportChip();
 

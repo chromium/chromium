@@ -1137,8 +1137,12 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
 
   SetPermissionResponse(/*permission_granted=*/true);
 
-  // Do not wait for the promise to resolve.
+  // Do not wait for the promise to resolve. Wait for install #1 to reach the
+  // browser and consume its activation before firing install #2.
   ASSERT_TRUE(FireInstallFromManifestNoResolve(manifest_url));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation();
+  }));
 
   // Fire install #2 — should be rejected by the concurrent install guard.
   ASSERT_TRUE(TryInstallFromManifest(manifest_url));
@@ -1160,6 +1164,9 @@ IN_PROC_BROWSER_TEST_F(
                               ".then(result => { webInstallResult = result; })"
                               ".catch(error => { webInstallError = error; });",
                               content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation();
+  }));
   ASSERT_TRUE(TryInstallFromManifest(
       embedded_https_test_server().GetURL(kValidManifestWithId)));
 

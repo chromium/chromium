@@ -596,7 +596,7 @@
     {
       name: "WebAppInstallation",
       permissions_policy_name: "web-app-installation",
-      depends_on: ["WebAppInstallation"],
+      depends_on: ["WebAppInstallation", "InstallElement"],
     },
     {
       name: "Tools",

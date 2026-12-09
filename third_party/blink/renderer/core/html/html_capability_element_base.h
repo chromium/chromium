@@ -164,6 +164,10 @@ class CORE_EXPORT HTMLCapabilityElementBase
     return pending_request_created_.has_value();
   }
 
+  // Returns true if an in-flight or recently created request should block
+  // overlapping activations in `HandleActivation()`.
+  virtual bool HasBlockingPendingRequest() const;
+
  private:
   // TODO(crbug.com/1315595): remove this friend class once migration
   // to blink_unittests_v2 completes.

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/html/html_install_element.h"
 
 #include "base/notreached.h"
+#include "third_party/blink/public/common/frame/user_activation_update_scope.h"
 #include "third_party/blink/public/mojom/web_install/web_install.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/task_type.h"
@@ -14,6 +15,7 @@
 #include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/html_capability_element_base.h"
 #include "third_party/blink/renderer/core/html/html_permission_icon_element.h"
@@ -37,6 +39,7 @@ HTMLInstallElement::InstallResult ToInstallResult(
     mojom::blink::WebInstallServiceResult result) {
   switch (result) {
     case mojom::blink::WebInstallServiceResult::kAbortError:
+    case mojom::blink::WebInstallServiceResult::kMissingActivationError:
       return HTMLInstallElement::InstallResult::kAbortError;
     case mojom::blink::WebInstallServiceResult::kDataError:
       return HTMLInstallElement::InstallResult::kDataError;
@@ -233,6 +236,13 @@ HTMLInstallElement::WebInstallService() {
 
 void HTMLInstallElement::OnConnectionError() {
   service_.reset();
+  is_install_in_progress_ = false;
+}
+
+bool HTMLInstallElement::HasBlockingPendingRequest() const {
+  // `HeapMojoRemote` resets without invoking `OnConnectionError()` if the
+  // original execution context is destroyed after cross-document adoption.
+  return is_install_in_progress_ && service_.is_bound();
 }
 
 void HTMLInstallElement::OnActivated() {
@@ -246,37 +256,29 @@ void HTMLInstallElement::OnActivated() {
     return;
   }
 
-  // Only absent target attributes select the current-document flow. A present
-  // but empty manifest should instead reach attribute validation and fail.
-  if (!FastHasAttribute(html_names::kManifestidAttr) &&
-      !FastHasAttribute(html_names::kManifestAttr)) {
-    WebInstallService()->ElementInstallFromManifest(
-        /*options=*/nullptr,
-        BindOnce(&HTMLInstallElement::OnManifestInstallResult,
-                 WrapWeakPersistent(this)));
-    return;
-  }
-
-  // A manifest attribute was set (but may still be invalid). Initiate the
-  // browser's manifest install flow, which directly fetches the manifest file.
+  mojom::blink::ManifestInstallOptionsPtr options;
   if (FastHasAttribute(html_names::kManifestAttr)) {
-    mojom::blink::ManifestInstallOptionsPtr options =
-        GetCheckedManifestInstallOptions();
+    // A manifest attribute was set (but may still be invalid). Validate it
+    // before starting the browser's manifest install flow.
+    options = GetCheckedManifestInstallOptions();
     if (!options) {
       DispatchInstallResultEvent(InstallResult::kDataError);
       return;
     }
-
-    WebInstallService()->ElementInstallFromManifest(
-        std::move(options),
-        BindOnce(&HTMLInstallElement::OnManifestInstallResult,
-                 WrapWeakPersistent(this)));
+  } else if (FastHasAttribute(html_names::kManifestidAttr)) {
+    // Only the manifest ID was set, which is considered an error case.
+    DispatchInstallResultEvent(InstallResult::kDataError);
     return;
   }
 
-  // If we get here, only the manifest ID was set, which is considered an error
-  // case.
-  DispatchInstallResultEvent(InstallResult::kDataError);
+  // Only absent target attributes leave `options` null, selecting the
+  // current-document flow.
+  is_install_in_progress_ = true;
+  LocalFrame::ConsumeTransientUserActivation(
+      GetDocument().GetFrame(), UserActivationUpdateScope::kCurrentRenderer);
+  WebInstallService()->ElementInstallFromManifest(
+      std::move(options), BindOnce(&HTMLInstallElement::OnManifestInstallResult,
+                                   WrapWeakPersistent(this)));
 }
 
 mojom::blink::ManifestInstallOptionsPtr
@@ -323,6 +325,7 @@ void HTMLInstallElement::DispatchInstallResultEvent(
 
 void HTMLInstallElement::OnManifestInstallResult(
     mojom::blink::WebInstallServiceResult result) {
+  is_install_in_progress_ = false;
   DispatchInstallResultEvent(ToInstallResult(result));
 }
 

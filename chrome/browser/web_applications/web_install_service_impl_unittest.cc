@@ -5,11 +5,14 @@
 #include "chrome/browser/web_applications/web_install_service_impl.h"
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/self_deleting.h"
 #include "base/test/bind.h"
@@ -38,6 +41,9 @@
 #include "components/webapps/browser/installable/ml_install_operation_tracker.h"
 #include "components/webapps/browser/installable/ml_installability_promoter.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/permission_controller.h"
+#include "content/public/browser/permission_result.h"
+#include "content/public/test/mock_permission_controller.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_renderer_host.h"
@@ -46,8 +52,10 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/net_errors.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -55,6 +63,7 @@
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
+#include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/web_install/web_install.mojom.h"
 #include "url/gurl.h"
 
@@ -134,17 +143,35 @@ class WebInstallServiceImplTest : public WebAppTest {
     WebAppTest::TearDown();
   }
 
+  void SimulateUserActivation() {
+    content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+        ->SimulateUserActivation();
+  }
+
   // Creates a WebInstallServiceImpl bound to `service_remote_` via the
   // primary main frame's RenderFrameHost.
   void BindService() {
+    service_remote_.reset();
     WebInstallServiceImpl::CreateIfAllowed(
         web_contents()->GetPrimaryMainFrame(),
         service_remote_.BindNewPipeAndPassReceiver());
   }
 
+  // Binds the service under a `mojo::FakeMessageDispatchContext` and verifies
+  // that invoking `call` triggers `expected_message` via `BadMessageObserver`.
+  void ExpectBadMessage(base::OnceClosure call,
+                        std::string_view expected_message) {
+    BindService();
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    std::move(call).Run();
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(), expected_message);
+  }
+
   // Calls InstallFromManifest() with no options (current document install) and
   // waits for the mojo callback.
   blink::mojom::WebInstallServiceResult InstallFromApiCurrentDocument() {
+    SimulateUserActivation();
     base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
     service_remote_->InstallFromManifest(/*options=*/nullptr,
                                          future.GetCallback());
@@ -154,6 +181,7 @@ class WebInstallServiceImplTest : public WebAppTest {
   // Calls ElementInstallFromManifest() with no options (current document) and
   // waits for the mojo callback.
   blink::mojom::WebInstallServiceResult InstallFromElementCurrentDocument() {
+    SimulateUserActivation();
     base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
     service_remote_->ElementInstallFromManifest(/*options=*/nullptr,
                                                 future.GetCallback());
@@ -202,6 +230,8 @@ class WebInstallServiceImplTest : public WebAppTest {
       const GURL& manifest_url,
       const std::optional<GURL>& manifest_id = std::nullopt,
       bool from_element = false) {
+    SimulateUserActivation();
+
     auto options = blink::mojom::ManifestInstallOptions::New();
     options->manifest_url = manifest_url;
     options->manifest_id = manifest_id;
@@ -216,6 +246,16 @@ class WebInstallServiceImplTest : public WebAppTest {
     }
     EXPECT_TRUE(future.Wait());
     return future.Get();
+  }
+
+  void SetMockPermissionResult(blink::mojom::PermissionStatus status,
+                               content::PermissionStatusSource source) {
+    auto mock_controller = std::make_unique<
+        testing::NiceMock<content::MockPermissionController>>();
+    ON_CALL(*mock_controller, GetPermissionResultForCurrentDocument)
+        .WillByDefault(
+            testing::Return(content::PermissionResult(status, source)));
+    profile()->SetPermissionControllerForTesting(std::move(mock_controller));
   }
 
   mojo::Remote<blink::mojom::WebInstallService>& service_remote() {
@@ -1198,6 +1238,7 @@ TEST_F(WebInstallServiceImplTest,
   // Start a first install whose manifest fetch never completes (no response is
   // registered), holding the install-in-progress guard. Flush so the guard is
   // reserved before the second install below.
+  SimulateUserActivation();
   auto options = blink::mojom::ManifestInstallOptions::New();
   options->manifest_url = GURL(kManifestUrl);
   service_remote()->InstallFromManifest(std::move(options), base::DoNothing());
@@ -1321,6 +1362,336 @@ TEST_F(WebInstallServiceImplTest, CurrentDocument_PageNavigated_Aborts) {
                                WebInstallServiceResult::kUnexpectedFailure, 1);
   histograms.ExpectBucketCount(kVariantedInstallResultUma,
                                WebInstallServiceResult::kUnexpectedFailure, 1);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_MissingUserActivation_Rejected) {
+  BindService();
+
+  // Current document without user activation.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+    service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                          future.GetCallback());
+    EXPECT_EQ(future.Take(),
+              blink::mojom::WebInstallServiceResult::kMissingActivationError);
+    histograms.ExpectBucketCount(
+        kInstallApiResultUma, WebInstallServiceResult::kMissingUserActivation,
+        1);
+    histograms.ExpectBucketCount(
+        kVariantedInstallResultUma,
+        WebInstallServiceResult::kMissingUserActivation, 1);
+    histograms.ExpectTotalCount(kInstallApiTypeUma, 0);
+    histograms.ExpectTotalCount(kVariantedInstallTypeUma, 0);
+  }
+
+  // Manifest URL without user activation.
+  {
+    base::HistogramTester histograms;
+    auto options = blink::mojom::ManifestInstallOptions::New();
+    options->manifest_url = GURL(kManifestUrl);
+    base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+    service_remote()->InstallFromManifest(std::move(options),
+                                          future.GetCallback());
+    EXPECT_EQ(future.Take(),
+              blink::mojom::WebInstallServiceResult::kMissingActivationError);
+    histograms.ExpectBucketCount(
+        kInstallApiResultUma, WebInstallServiceResult::kMissingUserActivation,
+        1);
+    histograms.ExpectBucketCount(
+        kVariantedInstallResultUma,
+        WebInstallServiceResult::kMissingUserActivation, 1);
+    histograms.ExpectTotalCount(kInstallApiTypeUma, 0);
+    histograms.ExpectTotalCount(kVariantedInstallTypeUma, 0);
+  }
+}
+
+TEST_F(WebInstallServiceImplTest,
+       ElementInstallFromManifest_MissingUserActivation_Rejected) {
+  BindService();
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+  service_remote()->ElementInstallFromManifest(/*options=*/nullptr,
+                                               future.GetCallback());
+  EXPECT_EQ(future.Take(),
+            blink::mojom::WebInstallServiceResult::kMissingActivationError);
+  histograms.ExpectBucketCount(kInstallElementResultUma,
+                               WebInstallServiceResult::kMissingUserActivation,
+                               1);
+  histograms.ExpectBucketCount(kVariantedElementResultUma,
+                               WebInstallServiceResult::kMissingUserActivation,
+                               1);
+  histograms.ExpectTotalCount(kInstallElementTypeUma, 0);
+  histograms.ExpectTotalCount(kVariantedElementTypeUma, 0);
+}
+
+TEST_F(WebInstallServiceImplTest, InstallFromManifest_ConsumesUserActivation) {
+  BindService();
+  SimulateUserActivation();
+  ASSERT_TRUE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+
+  // First call consumes browser-side transient user activation and completes.
+  base::test::TestFuture<blink::mojom::WebInstallServiceResult> first_future;
+  service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                        first_future.GetCallback());
+  EXPECT_EQ(first_future.Take(),
+            blink::mojom::WebInstallServiceResult::kDataError);
+  EXPECT_FALSE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+
+  // Second call without new activation cannot replay activation and is rejected
+  // with `kMissingActivationError`.
+  base::test::TestFuture<blink::mojom::WebInstallServiceResult> second_future;
+  service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                        second_future.GetCallback());
+  EXPECT_EQ(second_future.Take(),
+            blink::mojom::WebInstallServiceResult::kMissingActivationError);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_ConcurrentInstall_DoesNotConsumeUserActivation) {
+  BindService();
+
+  SimulateUserActivation();
+  auto first_options = blink::mojom::ManifestInstallOptions::New();
+  first_options->manifest_url = GURL(kManifestUrl);
+  service_remote()->InstallFromManifest(std::move(first_options),
+                                        base::DoNothing());
+  service_remote().FlushForTesting();
+  EXPECT_FALSE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+
+  // Re-activate before the concurrent second request. Because
+  // `IsInstallInProgress()` is checked ahead of
+  // `ConsumeTransientUserActivation()`, the concurrent call rejects with
+  // `kAbortError` / `kInstallInProgress` without consuming this fresh transient
+  // user activation.
+  SimulateUserActivation();
+  ASSERT_TRUE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+  base::HistogramTester histograms;
+  base::test::TestFuture<blink::mojom::WebInstallServiceResult> second_future;
+  auto second_options = blink::mojom::ManifestInstallOptions::New();
+  second_options->manifest_url = GURL(kManifestUrl);
+  service_remote()->InstallFromManifest(std::move(second_options),
+                                        second_future.GetCallback());
+  EXPECT_EQ(second_future.Take(),
+            blink::mojom::WebInstallServiceResult::kAbortError);
+  EXPECT_TRUE(
+      web_contents()->GetPrimaryMainFrame()->HasTransientUserActivation());
+  histograms.ExpectBucketCount(kInstallApiResultUma,
+                               WebInstallServiceResult::kInstallInProgress, 1);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_FeatureDisabled_BadMessage) {
+  base::test::ScopedFeatureList feature_override;
+  feature_override.InitWithFeatures(
+      /*enabled_features=*/{blink::features::kInstallElement},
+      /*disabled_features=*/{blink::features::kWebAppInstallation});
+
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                                           base::DoNothing());
+                   }),
+                   "InstallFromManifest requires WebAppInstallation feature");
+}
+
+TEST_F(WebInstallServiceImplTest,
+       ElementInstallFromManifest_FeatureDisabled_BadMessage) {
+  base::test::ScopedFeatureList feature_override;
+  feature_override.InitWithFeatures(
+      /*enabled_features=*/{blink::features::kWebAppInstallation},
+      /*disabled_features=*/{blink::features::kInstallElement});
+
+  ExpectBadMessage(
+      base::BindLambdaForTesting([&]() {
+        service_remote()->ElementInstallFromManifest(/*options=*/nullptr,
+                                                     base::DoNothing());
+      }),
+      "ElementInstallFromManifest requires InstallElement feature");
+}
+
+TEST_F(WebInstallServiceImplTest, PermissionsPolicyDisabled_BadMessage) {
+  // Install an app first so `IsInstalled()` would return true if allowed.
+  const webapps::AppId app_id =
+      test::InstallDummyWebApp(profile(), "Installed App", GURL(kDocumentUrl));
+  ASSERT_FALSE(app_id.empty());
+
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kDocumentUrl), web_contents()->GetPrimaryMainFrame());
+  network::ParsedPermissionsPolicyDeclaration decl(
+      network::mojom::PermissionsPolicyFeature::kWebAppInstallation,
+      /*allowed_origins=*/{}, /*self_if_matches=*/std::nullopt,
+      /*matches_all_origins=*/false, /*matches_opaque_src=*/false);
+  navigation->SetPermissionsPolicyHeader({decl});
+  navigation->Commit();
+
+  ASSERT_FALSE(web_contents()->GetPrimaryMainFrame()->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kWebAppInstallation));
+
+  // 1. JS API current-document flow reports bad message.
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                                           base::DoNothing());
+                   }),
+                   "WebInstall not allowed by Permissions Policy");
+
+  // 2. JS API background-document flow reports bad message before fetch.
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     auto options = blink::mojom::ManifestInstallOptions::New();
+                     options->manifest_url = GURL(kManifestUrl);
+                     service_remote()->InstallFromManifest(std::move(options),
+                                                           base::DoNothing());
+                   }),
+                   "WebInstall not allowed by Permissions Policy");
+
+  // 3. `<install>` current-document flow reports bad message.
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     service_remote()->ElementInstallFromManifest(
+                         /*options=*/nullptr, base::DoNothing());
+                   }),
+                   "WebInstall not allowed by Permissions Policy");
+
+  // 4. `<install>` background-document flow reports bad message.
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     auto options = blink::mojom::ManifestInstallOptions::New();
+                     options->manifest_url = GURL(kManifestUrl);
+                     service_remote()->ElementInstallFromManifest(
+                         std::move(options), base::DoNothing());
+                   }),
+                   "WebInstall not allowed by Permissions Policy");
+
+  // 5. `IsInstalled()` reports bad message.
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     auto options = blink::mojom::ManifestInstallOptions::New();
+                     options->manifest_id = GURL(kDocumentUrl);
+                     options->manifest_url = GURL(kManifestUrl);
+                     service_remote()->IsInstalled(std::move(options),
+                                                   base::DoNothing());
+                   }),
+                   "WebInstall not allowed by Permissions Policy");
+}
+
+TEST_F(WebInstallServiceImplTest, IsInstalled_FeatureDisabled_BadMessage) {
+  base::test::ScopedFeatureList feature_override;
+  feature_override.InitWithFeatures(
+      /*enabled_features=*/{blink::features::kWebAppInstallation},
+      /*disabled_features=*/{blink::features::kInstallElement});
+
+  ExpectBadMessage(base::BindLambdaForTesting([&]() {
+                     auto options = blink::mojom::ManifestInstallOptions::New();
+                     options->manifest_id = GURL(kDocumentUrl);
+                     options->manifest_url = GURL(kManifestUrl);
+                     service_remote()->IsInstalled(std::move(options),
+                                                   base::DoNothing());
+                   }),
+                   "IsInstalled requires InstallElement feature");
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InactiveRenderFrameHost_RejectsWithoutActivation) {
+  test::InstallDummyWebApp(profile(), "Installed App", GURL(kDocumentUrl));
+  BindService();
+
+  const content::GlobalRenderFrameHostId old_rfh_id =
+      web_contents()->GetPrimaryMainFrame()->GetGlobalId();
+
+  // Navigate away so the bound `RenderFrameHost` is inactive.
+  NavigateAndCommit(GURL("https://different-site.com/"));
+
+  content::RenderFrameHost* old_rfh =
+      content::RenderFrameHost::FromID(old_rfh_id);
+  ASSERT_TRUE(old_rfh);
+  ASSERT_FALSE(old_rfh->IsActive());
+
+  // `InstallFromManifest()` rejects upfront with `kUnexpectedFailure` /
+  // `kAbortError`.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+    service_remote()->InstallFromManifest(/*options=*/nullptr,
+                                          future.GetCallback());
+    EXPECT_EQ(future.Take(),
+              blink::mojom::WebInstallServiceResult::kAbortError);
+    histograms.ExpectBucketCount(
+        kInstallApiResultUma, WebInstallServiceResult::kUnexpectedFailure, 1);
+  }
+
+  // `ElementInstallFromManifest()` rejects upfront with `kUnexpectedFailure` /
+  // `kAbortError`.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+    service_remote()->ElementInstallFromManifest(/*options=*/nullptr,
+                                                 future.GetCallback());
+    EXPECT_EQ(future.Take(),
+              blink::mojom::WebInstallServiceResult::kAbortError);
+    histograms.ExpectBucketCount(kInstallElementResultUma,
+                                 WebInstallServiceResult::kUnexpectedFailure,
+                                 1);
+  }
+
+  // `IsInstalled()` returns false for inactive `RenderFrameHost`.
+  {
+    auto options = blink::mojom::ManifestInstallOptions::New();
+    options->manifest_id = GURL(kDocumentUrl);
+    options->manifest_url = GURL(kManifestUrl);
+    base::test::TestFuture<bool> future;
+    service_remote()->IsInstalled(std::move(options), future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+}
+
+TEST_F(WebInstallServiceImplTest,
+       ElementInstallFromManifest_NonIgnorableDenial_Rejected) {
+  SetMockPermissionResult(blink::mojom::PermissionStatus::DENIED,
+                          content::PermissionStatusSource::KILL_SWITCH);
+  BindService();
+
+  base::HistogramTester histograms;
+  EXPECT_EQ(InstallFromElementCurrentDocument(),
+            blink::mojom::WebInstallServiceResult::kAbortError);
+  histograms.ExpectBucketCount(kInstallElementResultUma,
+                               WebInstallServiceResult::kPermissionDenied, 1);
+  histograms.ExpectBucketCount(kVariantedElementResultUma,
+                               WebInstallServiceResult::kPermissionDenied, 1);
+  histograms.ExpectTotalCount(kInstallElementTypeUma, 0);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       ElementInstallFromManifest_IgnorableDenial_NotRejectedUpfront) {
+  SetMockPermissionResult(blink::mojom::PermissionStatus::DENIED,
+                          content::PermissionStatusSource::UNSPECIFIED);
+  BindService();
+
+  base::HistogramTester histograms;
+  EXPECT_EQ(InstallFromElementCurrentDocument(),
+            blink::mojom::WebInstallServiceResult::kDataError);
+  histograms.ExpectBucketCount(kInstallElementResultUma,
+                               WebInstallServiceResult::kPermissionDenied, 0);
+  histograms.ExpectBucketCount(kInstallElementTypeUma,
+                               WebInstallServiceType::kCurrentDocument, 1);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_NonIgnorableDenial_Rejected) {
+  for (content::PermissionStatusSource source :
+       {content::PermissionStatusSource::KILL_SWITCH,
+        content::PermissionStatusSource::ACTOR_OVERRIDE}) {
+    SetMockPermissionResult(blink::mojom::PermissionStatus::DENIED, source);
+    BindService();
+
+    base::HistogramTester histograms;
+    EXPECT_EQ(InstallFromApiCurrentDocument(),
+              blink::mojom::WebInstallServiceResult::kAbortError);
+    histograms.ExpectBucketCount(kInstallApiResultUma,
+                                 WebInstallServiceResult::kPermissionDenied, 1);
+    histograms.ExpectTotalCount(kInstallApiTypeUma, 0);
+  }
 }
 
 }  // namespace

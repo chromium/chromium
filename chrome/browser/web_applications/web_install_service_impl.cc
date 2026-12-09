@@ -8,14 +8,17 @@
 #include <optional>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/commands/parse_manifest_from_manifest_url_command.h"
 #include "chrome/browser/web_applications/icons/icon_masker.h"
@@ -41,6 +44,7 @@
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "chrome/browser/web_applications/web_install_manifest_fetcher.h"
 #include "components/permissions/permission_request.h"
+#include "components/permissions/permission_util.h"
 #include "components/ukm/app_source_url_recorder.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_logging.h"
@@ -65,6 +69,7 @@
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -331,6 +336,24 @@ WebInstallServiceImpl::SetMinCrossOriginQueryIntervalForTesting(  // IN-TEST
 void WebInstallServiceImpl::IsInstalled(
     blink::mojom::ManifestInstallOptionsPtr options,
     IsInstalledCallback callback) {
+  if (!base::FeatureList::IsEnabled(blink::features::kInstallElement)) {
+    ReportBadMessageAndDeleteThis(
+        "IsInstalled requires InstallElement feature");
+    return;
+  }
+
+  if (!render_frame_host().IsActive()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  if (!render_frame_host().IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
+    ReportBadMessageAndDeleteThis(
+        "WebInstall not allowed by Permissions Policy");
+    return;
+  }
+
   // TODO(crbug.com/485281836): 10px difference between Install and Launch
   // element states. Once this is addressed, re-evaluate whether manifest_url
   // can/should be used for a fallback lookup.
@@ -414,58 +437,162 @@ void WebInstallServiceImpl::RunIsInstalledLookup(
 void WebInstallServiceImpl::InstallFromManifest(
     blink::mojom::ManifestInstallOptionsPtr options,
     InstallFromManifestCallback callback) {
-  if (options) {
-    InstallFromManifestInternal(std::move(options), std::move(callback),
-                                /*triggered_from_element=*/false);
-  } else {
-    InstallCurrentDocumentInternal(std::move(callback),
-                                   /*triggered_from_element=*/false);
+  if (!base::FeatureList::IsEnabled(blink::features::kWebAppInstallation)) {
+    ReportBadMessageAndDeleteThis(
+        "InstallFromManifest requires WebAppInstallation feature");
+    return;
   }
+
+  StartInstallRequest(std::move(options), std::move(callback),
+                      /*triggered_from_element=*/false);
 }
 
 void WebInstallServiceImpl::ElementInstallFromManifest(
     blink::mojom::ManifestInstallOptionsPtr options,
     InstallFromManifestCallback callback) {
+  if (!base::FeatureList::IsEnabled(blink::features::kInstallElement)) {
+    ReportBadMessageAndDeleteThis(
+        "ElementInstallFromManifest requires InstallElement feature");
+    return;
+  }
+
+  StartInstallRequest(std::move(options), std::move(callback),
+                      /*triggered_from_element=*/true);
+}
+
+void WebInstallServiceImpl::StartInstallRequest(
+    blink::mojom::ManifestInstallOptionsPtr options,
+    InstallFromManifestCallback callback,
+    bool triggered_from_element) {
+  const WebInstallServiceType install_type =
+      options ? WebInstallServiceType::kBackgroundDocument
+              : WebInstallServiceType::kCurrentDocument;
+  base::expected<void, InstallValidationError> validation_result =
+      ValidateInstallRequest();
+  if (!validation_result.has_value()) {
+    switch (validation_result.error()) {
+      case InstallValidationError::kFrameInactive:
+        EmitInstallResultUma(
+            triggered_from_element,
+            web_app::WebInstallServiceResult::kUnexpectedFailure);
+        std::move(callback).Run(
+            blink::mojom::WebInstallServiceResult::kAbortError);
+        return;
+      case InstallValidationError::kPermissionsPolicyDisallowed:
+        ReportBadMessageAndDeleteThis(
+            "WebInstall not allowed by Permissions Policy");
+        return;
+      case InstallValidationError::kInstallInProgress:
+        EmitInstallTypeUma(triggered_from_element, install_type);
+        EmitInstallResultUma(
+            triggered_from_element,
+            web_app::WebInstallServiceResult::kInstallInProgress);
+        if (install_type == WebInstallServiceType::kBackgroundDocument) {
+          // Emit the requesting-page UKM for abuse-monitoring coverage:
+          // repeated in-progress rejections attribute back to the calling page.
+          ukm::SourceId requesting_page_source_id =
+              render_frame_host().GetPageUkmSourceId();
+          if (requesting_page_source_id != ukm::kInvalidSourceId) {
+            auto builder =
+                ukm::builders::WebApp_WebInstall(requesting_page_source_id);
+            if (triggered_from_element) {
+              builder.SetElementResultByRequestingPage(static_cast<int>(
+                  web_app::WebInstallServiceResult::kInstallInProgress));
+            } else {
+              builder.SetResultByRequestingPage(static_cast<int>(
+                  web_app::WebInstallServiceResult::kInstallInProgress));
+            }
+            builder.Record(ukm::UkmRecorder::Get());
+          }
+        }
+        std::move(callback).Run(
+            blink::mojom::WebInstallServiceResult::kAbortError);
+        return;
+      case InstallValidationError::kMissingUserActivation:
+        EmitInstallResultUma(
+            triggered_from_element,
+            web_app::WebInstallServiceResult::kMissingUserActivation);
+        std::move(callback).Run(
+            blink::mojom::WebInstallServiceResult::kMissingActivationError);
+        return;
+      case InstallValidationError::kPermissionDenied:
+        EmitInstallResultUma(
+            triggered_from_element,
+            web_app::WebInstallServiceResult::kPermissionDenied);
+        std::move(callback).Run(
+            blink::mojom::WebInstallServiceResult::kAbortError);
+        return;
+    }
+    NOTREACHED();
+  }
+
   if (options) {
     InstallFromManifestInternal(std::move(options), std::move(callback),
-                                /*triggered_from_element=*/true);
+                                triggered_from_element);
   } else {
-    InstallCurrentDocumentInternal(std::move(callback),
-                                   /*triggered_from_element=*/true);
+    InstallCurrentDocumentInternal(std::move(callback), triggered_from_element);
   }
+}
+
+base::expected<void, WebInstallServiceImpl::InstallValidationError>
+WebInstallServiceImpl::ValidateInstallRequest() {
+  if (!render_frame_host().IsActive()) {
+    return base::unexpected(InstallValidationError::kFrameInactive);
+  }
+
+  if (!render_frame_host().IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
+    return base::unexpected(
+        InstallValidationError::kPermissionsPolicyDisallowed);
+  }
+
+  // Check concurrent install state before consuming transient user activation
+  // so overlapping requests reject with `kInstallInProgress` without depleting
+  // activation, and preserve `WebInstallServiceType`/UKM attribution.
+  if (IsInstallInProgress()) {
+    return base::unexpected(InstallValidationError::kInstallInProgress);
+  }
+
+  // `NavigatorWebInstall` consumes transient user activation locally in the
+  // renderer (`UserActivationUpdateScope::kCurrentRenderer`), and `<install>`
+  // relies on trusted activation events, so this browser-side check is the
+  // authoritative security gate and frame-tree consumption point.
+  if (!render_frame_host().ConsumeTransientUserActivation()) {
+    return base::unexpected(InstallValidationError::kMissingUserActivation);
+  }
+
+  if (content::PermissionController* permission_controller =
+          render_frame_host().GetBrowserContext()->GetPermissionController()) {
+    content::PermissionResult permission_result =
+        permission_controller->GetPermissionResultForCurrentDocument(
+            content::PermissionDescriptorUtil::
+                CreatePermissionDescriptorForPermissionType(
+                    blink::PermissionType::WEB_APP_INSTALLATION),
+            &render_frame_host());
+    // Background `navigator.install()` still enforces soft denials later in
+    // `RequestWebInstallPermission()`, whereas `<install>` and
+    // current-document installs only block on non-ignorable sources.
+    if (permission_result.status == PermissionStatus::DENIED &&
+        !permissions::PermissionUtil::CanCapabilityElementsIgnoreSource(
+            permission_result.source)) {
+      return base::unexpected(InstallValidationError::kPermissionDenied);
+    }
+  }
+
+  return base::ok();
 }
 
 void WebInstallServiceImpl::InstallFromManifestInternal(
     blink::mojom::ManifestInstallOptionsPtr options,
     InstallFromManifestCallback callback,
     bool triggered_from_element) {
+  CHECK(!IsInstallInProgress());
+
   // The manifest URL flow always installs a background document (a remote
   // manifest), never the current document.
   EmitInstallTypeUma(triggered_from_element,
                      web_app::WebInstallServiceType::kBackgroundDocument);
 
-  if (IsInstallInProgress()) {
-    EmitInstallResultUma(triggered_from_element,
-                         web_app::WebInstallServiceResult::kInstallInProgress);
-    // Emit the requesting-page UKM for abuse-monitoring coverage: repeated
-    // in-progress rejections attribute back to the calling page.
-    ukm::SourceId requesting_page_source_id =
-        render_frame_host().GetPageUkmSourceId();
-    if (requesting_page_source_id != ukm::kInvalidSourceId) {
-      auto builder =
-          ukm::builders::WebApp_WebInstall(requesting_page_source_id);
-      if (triggered_from_element) {
-        builder.SetElementResultByRequestingPage(static_cast<int>(
-            web_app::WebInstallServiceResult::kInstallInProgress));
-      } else {
-        builder.SetResultByRequestingPage(static_cast<int>(
-            web_app::WebInstallServiceResult::kInstallInProgress));
-      }
-      builder.Record(ukm::UkmRecorder::Get());
-    }
-    std::move(callback).Run(blink::mojom::WebInstallServiceResult::kAbortError);
-    return;
-  }
   base::ScopedClosureRunner install_guard = ReserveInstallInProgress();
 
   // Available regardless of fetch/parse, so it is recorded on every exit path.
@@ -616,15 +743,11 @@ void WebInstallServiceImpl::InstallFromManifestInternal(
 void WebInstallServiceImpl::InstallCurrentDocumentInternal(
     InstallFromManifestCallback callback,
     bool triggered_from_element) {
+  CHECK(!IsInstallInProgress());
+
   EmitInstallTypeUma(triggered_from_element,
                      web_app::WebInstallServiceType::kCurrentDocument);
 
-  if (IsInstallInProgress()) {
-    EmitInstallResultUma(triggered_from_element,
-                         web_app::WebInstallServiceResult::kInstallInProgress);
-    std::move(callback).Run(blink::mojom::WebInstallServiceResult::kAbortError);
-    return;
-  }
   base::ScopedClosureRunner install_guard = ReserveInstallInProgress();
 
   initiating_page_ = render_frame_host().GetPage().GetWeakPtr();
@@ -1050,18 +1173,6 @@ void WebInstallServiceImpl::OnManifestParsed(
     return;
   }
 
-  // Verify that the calling document has the Web Install permissions policy
-  // set. Both the JS API and the <install> element are gated by this policy.
-  // This check intentionally comes after the manifest fetch/parse so that
-  // DataErrors remain reachable regardless of permission outcome.
-  if (!render_frame_host().IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kWebAppInstallation)) {
-    std::move(callback_with_metrics)
-        .Run(web_app::WebInstallServiceResult::kPermissionDenied,
-             blink::mojom::WebInstallServiceResult::kAbortError);
-    return;
-  }
-
   // Skip requesting the user permission prompt when install is triggered from
   // the <install> element. The element handles user consent via its own UI
   // (trusted user gesture on the element itself).
@@ -1439,7 +1550,8 @@ void WebInstallServiceImpl::RequestWebInstallPermission(
       break;
   }
 
-  // User gesture requirement is enforced in NavigatorWebInstall::InstallImpl.
+  // User activation was verified and consumed in the browser before reaching
+  // this point.
   permission_controller->RequestPermissionsFromCurrentDocument(
       &render_frame_host(),
       content::PermissionRequestDescription(
