@@ -20,7 +20,7 @@ namespace glic {
 class GlicEnabling;
 
 // Tracks profile onboarding milestones (Invoke, OptIn, and Prompt) and persists
-// them in local profile preferences. Owned by GlicMetrics.
+// them in local profile preferences. Owned by GlicProfileMetrics.
 class GlicOnboardingTracker {
  public:
   GlicOnboardingTracker(Profile* profile, GlicEnabling* enabling);

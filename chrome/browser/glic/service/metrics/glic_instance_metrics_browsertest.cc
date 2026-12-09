@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/glic_metrics.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 
 #include "base/command_line.h"
 #include "base/strings/strcat.h"
@@ -21,7 +21,6 @@
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
-#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -51,12 +50,12 @@
 namespace glic {
 namespace {
 
-class GlicMetricsBrowserTest : public GlicBrowserTest {
+class GlicInstanceMetricsBrowserTest : public GlicBrowserTest {
  public:
-  GlicMetricsBrowserTest() : GlicMetricsBrowserTest({}, {}) {}
+  GlicInstanceMetricsBrowserTest() : GlicInstanceMetricsBrowserTest({}, {}) {}
 
  protected:
-  explicit GlicMetricsBrowserTest(
+  explicit GlicInstanceMetricsBrowserTest(
       const std::vector<base::test::FeatureRef>& extra_enabled_features,
       const std::vector<base::test::FeatureRef>& extra_disabled_features = {}) {
     std::vector<base::test::FeatureRef> enabled_features =
@@ -79,24 +78,25 @@ class GlicMetricsBrowserTest : public GlicBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-class GlicMetricsBrowserTestWithMessageFirstFre
-    : public GlicMetricsBrowserTest {
+class GlicInstanceMetricsBrowserTestWithMessageFirstFre
+    : public GlicInstanceMetricsBrowserTest {
  public:
-  GlicMetricsBrowserTestWithMessageFirstFre()
-      : GlicMetricsBrowserTest({features::kGlicMessageFirstFre}, {}) {}
+  GlicInstanceMetricsBrowserTestWithMessageFirstFre()
+      : GlicInstanceMetricsBrowserTest({features::kGlicMessageFirstFre}, {}) {}
 };
 
 // Also disables kGlicActionFirstFRE, which, like kGlicMessageFirstFre, opens
 // the panel in the pre-consent zero state instead of the normal toggle flow.
-class GlicMetricsBrowserTestWithMessageFirstFreDisabled
-    : public GlicMetricsBrowserTest {
+class GlicInstanceMetricsBrowserTestWithMessageFirstFreDisabled
+    : public GlicInstanceMetricsBrowserTest {
  public:
-  GlicMetricsBrowserTestWithMessageFirstFreDisabled()
-      : GlicMetricsBrowserTest({}, {features::kGlicMessageFirstFre,
-                                    features::kGlicActionFirstFRE}) {}
+  GlicInstanceMetricsBrowserTestWithMessageFirstFreDisabled()
+      : GlicInstanceMetricsBrowserTest(
+            {},
+            {features::kGlicMessageFirstFre, features::kGlicActionFirstFRE}) {}
 };
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithMessageFirstFre,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTestWithMessageFirstFre,
                        GlicFreShown_MessageFirstFreEnabled) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
@@ -115,7 +115,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithMessageFirstFre,
                                       mojom::InvocationSource::kOsButton, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithMessageFirstFre,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTestWithMessageFirstFre,
                        BackgroundCreation_FreShown_MessageFirstFreEnabled) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
@@ -160,7 +160,8 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithMessageFirstFre,
   EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.Shown"), 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, GlicFreShown_MultiInstance) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       GlicFreShown_MultiInstance) {
   base::UserActionTester user_action_tester;
 
   GlicKeyedServiceFactory::GetGlicKeyedService(
@@ -182,7 +183,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, GlicFreShown_MultiInstance) {
 // Expected behavior: Normal toggle flow. Logs ToggleSource on both open and
 // close.
 IN_PROC_BROWSER_TEST_F(
-    GlicMetricsBrowserTestWithMessageFirstFreDisabled,
+    GlicInstanceMetricsBrowserTestWithMessageFirstFreDisabled,
     ToggleAndOpenSourceMetrics_SidePanel_MessageFirstFreDisabled) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
@@ -226,7 +227,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(user_action_tester.GetActionCount("Glic.Instance.Toggle"), 2);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, SubmitQueryCuiOutcome_Failure) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       SubmitQueryCuiOutcome_Failure) {
   base::HistogramTester histogram_tester;
 
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
@@ -257,7 +259,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, SubmitQueryCuiOutcome_Failure) {
   }));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        SubmitQueryCuiOutcome_Abandoned) {
   base::HistogramTester histogram_tester;
 
@@ -299,7 +301,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
 // 2. The second call to ToggleUI() (to close the panel) proceeds normally
 //    because the panel is already open. This logs ToggleSource as expected.
 IN_PROC_BROWSER_TEST_F(
-    GlicMetricsBrowserTestWithMessageFirstFre,
+    GlicInstanceMetricsBrowserTestWithMessageFirstFre,
     ToggleAndOpenSourceMetrics_SidePanel_MessageFirstFreEnabled) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
@@ -339,7 +341,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(user_action_tester.GetActionCount("Glic.Instance.Close"), 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, InvokeAndOpenSourceMetrics) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       InvokeAndOpenSourceMetrics) {
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
       PlatformBrowserTest::browser()->GetProfile());
 
@@ -389,7 +392,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, InvokeAndOpenSourceMetrics) {
   }
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        Invoke_NewConversationMetrics_SidePanel) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
@@ -426,7 +429,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
       mojom::InvocationSource::kNavigationCapture, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        Invoke_CurrentConversation_SidePanel) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
@@ -485,7 +488,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
   }));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        ToggleAndOpenSourceMetrics_Floaty) {
   base::HistogramTester histogram_tester;
 
@@ -513,7 +516,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
                                       mojom::InvocationSource::kOsHotkey, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, ZoomLevel_OnOpen) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest, ZoomLevel_OnOpen) {
   base::HistogramTester histogram_tester;
 
   // Set zoom level for profile.
@@ -530,7 +533,8 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, ZoomLevel_OnOpen) {
   histogram_tester.ExpectUniqueSample("Glic.ZoomLevel.OnOpen", 150, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, BackgroundCreationThenReveal) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       BackgroundCreationThenReveal) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
       PlatformBrowserTest::browser()->GetProfile());
@@ -588,7 +592,8 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, BackgroundCreationThenReveal) {
                                      1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, TabSwitchingSuppressesOnOpen) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       TabSwitchingSuppressesOnOpen) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
       PlatformBrowserTest::browser()->GetProfile());
@@ -644,7 +649,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, TabSwitchingSuppressesOnOpen) {
                                      mojom::InvocationSource::kOsButton, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        BackgroundCreationThenReveal_InvokeVariant) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
@@ -709,7 +714,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
                                      1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        TabSwitchingSuppressesOnOpen_InvokeVariant) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
@@ -765,7 +770,8 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
       mojom::InvocationSource::kNavigationCapture, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, FloatyDetachAttachDetach) {
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
+                       FloatyDetachAttachDetach) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
       PlatformBrowserTest::browser()->GetProfile());
@@ -813,7 +819,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, FloatyDetachAttachDetach) {
                                       GlicTurnSource::kFloatyAudio, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        FloatySwitchConversationLogsOnOpen) {
   base::HistogramTester histogram_tester;
   auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
@@ -855,16 +861,17 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Instance.ReturnSource", 0);
 }
 
-class GlicMetricsBrowserTestWithTabGroups : public GlicMetricsBrowserTest {
+class GlicInstanceMetricsBrowserTestWithTabGroups
+    : public GlicInstanceMetricsBrowserTest {
  public:
-  GlicMetricsBrowserTestWithTabGroups()
-      : GlicMetricsBrowserTest({features::kGlicTabGroups}, {}) {}
+  GlicInstanceMetricsBrowserTestWithTabGroups()
+      : GlicInstanceMetricsBrowserTest({features::kGlicTabGroups}, {}) {}
 };
 
 // Verifies that when switching conversations in a tab group, the invocation
 // source is set early on the group's shared instance and pre-open events are
 // backfilled.
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithTabGroups,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTestWithTabGroups,
                        SwitchConversationInTabGroup_InvocationSourceMetrics) {
   // Set up the tab group:
   TabListInterface* tab_list = GetTabListInterface();
@@ -941,7 +948,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTestWithTabGroups,
 // `RegisterConversation()` before `Show()`) records
 // `Glic.Instance.ReturnSource` with
 // `mojom::InvocationSource::kConversationSwitch`.
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        SwitchConversationInPlace_ReturnSource) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(tab);
@@ -971,7 +978,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
 // Verifies that invoking a new instance on a background tab (e.g. via the tab
 // context menu) sets the initial invocation source and backfills pre-open
 // events before the tab is revealed.
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        InvokeOnBackgroundTab_InvocationSourceMetrics) {
   // Create an inactive background tab.
   tabs::TabInterface* background_tab = CreateBackgroundTab(GURL("about:blank"));
@@ -1025,7 +1032,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
 // Verifies that a hidden InvokeWithAutoSubmit (e.g. GlicPasswordChangeActuator
 // with show_panel = false) sets the initial invocation source and backfills
 // pre-open events before the panel is actually shown.
-IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        InvokeWithAutoSubmitHidden_InvocationSourceMetrics) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(tab);

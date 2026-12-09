@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/check_deref.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"

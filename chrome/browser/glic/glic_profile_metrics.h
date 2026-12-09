@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_GLIC_METRICS_H_
-#define CHROME_BROWSER_GLIC_GLIC_METRICS_H_
+#ifndef CHROME_BROWSER_GLIC_GLIC_PROFILE_METRICS_H_
+#define CHROME_BROWSER_GLIC_GLIC_PROFILE_METRICS_H_
 
 #include <memory>
 #include <optional>
@@ -47,12 +47,12 @@ enum class EntryPointStatus {
 // and preference metrics. Per-instance metrics are recorded by
 // `GlicInstanceMetrics`. Some stateless glic metrics are logged inline in the
 // relevant code for convenience.
-class GlicMetrics {
+class GlicProfileMetrics {
  public:
-  GlicMetrics(Profile* profile, GlicEnabling* enabling);
-  GlicMetrics(const GlicMetrics&) = delete;
-  GlicMetrics& operator=(const GlicMetrics&) = delete;
-  ~GlicMetrics();
+  GlicProfileMetrics(Profile* profile, GlicEnabling* enabling);
+  GlicProfileMetrics(const GlicProfileMetrics&) = delete;
+  GlicProfileMetrics& operator=(const GlicProfileMetrics&) = delete;
+  ~GlicProfileMetrics();
 
   // Stops `impression_timer_` and clears `subscriptions_` and
   // `pref_registrar_` during service shutdown.
@@ -156,4 +156,4 @@ void RecordHotkeyCleared(prefs::DefaultHotkeyScope default_scope,
 void RecordHotkeyScopeChange(GlicHotkeyScopeChange scope_change);
 
 }  // namespace glic
-#endif  // CHROME_BROWSER_GLIC_GLIC_METRICS_H_
+#endif  // CHROME_BROWSER_GLIC_GLIC_PROFILE_METRICS_H_

@@ -11,8 +11,8 @@
 namespace glic {
 
 // Per-instance metrics APIs that `Host` forwards to the instance's metrics
-// recorder. Originally shared with the single-instance `GlicMetrics`; now
-// only implemented by `GlicInstanceMetrics`.
+// recorder. Originally shared with the single-instance metrics recorder;
+// now only implemented by `GlicInstanceMetrics`.
 // TODO(b/468097191): Fold this interface into `GlicInstanceMetrics`.
 class GlicInstanceMetricsBackwardsCompatibility {
  public:

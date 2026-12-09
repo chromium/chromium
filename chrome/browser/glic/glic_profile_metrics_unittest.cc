@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/glic_metrics.h"
+#include "chrome/browser/glic/glic_profile_metrics.h"
 
 #include <utility>
 
@@ -99,9 +99,9 @@ class MockStatusTray : public StatusTray {
   const StatusIcons& GetStatusIconsForTest() const { return status_icons(); }
 };
 
-class GlicMetricsTestBase : public testing::Test {
+class GlicProfileMetricsTestBase : public testing::Test {
  public:
-  GlicMetricsTestBase()
+  GlicProfileMetricsTestBase()
       : task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
   void SetUp() override {
@@ -183,33 +183,33 @@ class GlicMetricsTestBase : public testing::Test {
   raw_ptr<TestingProfile> profile_ = nullptr;
 };
 
-class GlicMetricsTest : public GlicMetricsTestBase {
+class GlicProfileMetricsTest : public GlicProfileMetricsTestBase {
  public:
   void SetUp() override {
     scoped_feature_list_.InitAndEnableFeature(features::kGlicCaptureRegion);
-    GlicMetricsTestBase::SetUp();
+    GlicProfileMetricsTestBase::SetUp();
 
     enabling_ = GlicEnabling::CreateForTesting(
         profile(), &profile_manager()->GetProfileAttributesStorage());
-    metrics_ = std::make_unique<GlicMetrics>(profile(), enabling_.get());
+    metrics_ = std::make_unique<GlicProfileMetrics>(profile(), enabling_.get());
   }
 
   void TearDown() override {
     metrics_.reset();
     enabling_.reset();
-    GlicMetricsTestBase::TearDown();
+    GlicProfileMetricsTestBase::TearDown();
   }
 
-  GlicMetrics* metrics() { return metrics_.get(); }
+  GlicProfileMetrics* metrics() { return metrics_.get(); }
   GlicEnabling* enabling() { return enabling_.get(); }
 
  protected:
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<GlicEnabling> enabling_;
-  std::unique_ptr<GlicMetrics> metrics_;
+  std::unique_ptr<GlicProfileMetrics> metrics_;
 };
 
-TEST_F(GlicMetricsTest, RecordGlicProfilePreferences) {
+TEST_F(GlicProfileMetricsTest, RecordGlicProfilePreferences) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       features::kGlicSelectionPrompt,
@@ -288,9 +288,9 @@ TEST_F(GlicMetricsTest, RecordGlicProfilePreferences) {
 
   // Both true and false should be recorded once.
   histogram_tester().ExpectBucketCount("Glic.Preferences.PinnedToTabstrip",
-                                        true, 1);
+                                       true, 1);
   histogram_tester().ExpectBucketCount("Glic.Preferences.PinnedToTabstrip",
-                                        false, 1);
+                                       false, 1);
 
   histogram_tester().ExpectBucketCount("Glic.Preferences.LauncherEnabled", true,
                                        1);
@@ -345,7 +345,7 @@ TEST_F(GlicMetricsTest, RecordGlicProfilePreferences) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-TEST_F(GlicMetricsTest, FreUserInputEntrypointRecorded) {
+TEST_F(GlicProfileMetricsTest, FreUserInputEntrypointRecorded) {
   metrics()->OnInvoke(mojom::InvocationSource::kOsButton,
                       ukm::kInvalidSourceId);
   metrics()->OnFreAccepted();
@@ -359,7 +359,7 @@ TEST_F(GlicMetricsTest, FreUserInputEntrypointRecorded) {
   histogram_tester().ExpectTotalCount("Glic.Fre.UserInput.InvocationSource", 1);
 }
 
-TEST_F(GlicMetricsTest, OnInvokeUpdatesOnboarding) {
+TEST_F(GlicProfileMetricsTest, OnInvokeUpdatesOnboarding) {
   const ukm::SourceId source_id =
       ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
 
@@ -381,7 +381,7 @@ TEST_F(GlicMetricsTest, OnInvokeUpdatesOnboarding) {
       static_cast<int64_t>(mojom::InvocationSource::kOsButton));
 }
 
-TEST_F(GlicMetricsTest, OnFreOptInShownRecordsOnboardingFunnelStep) {
+TEST_F(GlicProfileMetricsTest, OnFreOptInShownRecordsOnboardingFunnelStep) {
   const ukm::SourceId source_id =
       ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
 
@@ -396,7 +396,7 @@ TEST_F(GlicMetricsTest, OnFreOptInShownRecordsOnboardingFunnelStep) {
       static_cast<int64_t>(OnboardingFunnelStep::kFreOptInShown));
 }
 
-TEST_F(GlicMetricsTest, OnUserInputSubmittedUpdatesOnboarding) {
+TEST_F(GlicProfileMetricsTest, OnUserInputSubmittedUpdatesOnboarding) {
   const ukm::SourceId source_id =
       ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
 
@@ -416,13 +416,13 @@ TEST_F(GlicMetricsTest, OnUserInputSubmittedUpdatesOnboarding) {
       static_cast<int64_t>(OnboardingFunnelStep::kFirstPromptSubmitted));
 }
 
-TEST_F(GlicMetricsTest, ImpressionBeforeFreNotPermittedByPolicy) {
+TEST_F(GlicProfileMetricsTest, ImpressionBeforeFreNotPermittedByPolicy) {
   enabling()->SetCompletedFre(prefs::FreStatus::kNotStarted);
 
   ExpectEntryPointImpressionLogged(EntryPointStatus::kBeforeFreNotEligible);
 }
 
-TEST_F(GlicMetricsTest, ImpressionIncompleteFreNotPermittedByPolicy) {
+TEST_F(GlicProfileMetricsTest, ImpressionIncompleteFreNotPermittedByPolicy) {
   enabling()->SetCompletedFre(prefs::FreStatus::kIncomplete);
 
   ExpectEntryPointImpressionLogged(EntryPointStatus::kIncompleteFreNotEligible);
@@ -433,37 +433,37 @@ TEST_F(GlicMetricsTest, ImpressionIncompleteFreNotPermittedByPolicy) {
 // glic is considered disabled until the kGeminiSettings pref changes and
 // subscribers are notified. The following tests turn the feature flags on
 // before setup happens, so that glic is enabled from the start.
-class GlicMetricsFeaturesEnabledTest : public GlicMetricsTestBase {
+class GlicProfileMetricsFeaturesEnabledTest
+    : public GlicProfileMetricsTestBase {
  public:
   void SetUp() override {
-    GlicMetricsTestBase::SetUp();
+    GlicProfileMetricsTestBase::SetUp();
     glic_test_env_.SetupProfile(profile());
   }
-
-  GlicMetrics* metrics() { return GlicKeyedService::Get(profile())->metrics(); }
 
  private:
   GlicUnitTestEnvironment glic_test_env_;
 };
 
-TEST_F(GlicMetricsFeaturesEnabledTest, TimeToEnabledFromStartupRecorded) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       TimeToEnabledFromStartupRecorded) {
   // Glic is enabled by default in SetUp().
   histogram_tester().ExpectTotalCount(
       "Glic.ProfileEnablement.TimeToEnabledFromStartup", 1);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, TimeToEnabledFromStartupDelayed) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, TimeToEnabledFromStartupDelayed) {
   // Disable glic capability.
   SetGlicCapability(profile(), false);
 
-  // Create new GlicMetrics that starts with glic disabled.
+  // Create new GlicProfileMetrics that starts with glic disabled.
   // We use a manual instance here to avoid interference with the one in
   // GlicKeyedService which might already have recorded something.
   auto enabling = GlicEnabling::CreateForTesting(
       profile(), &profile_manager()->GetProfileAttributesStorage());
   base::HistogramTester delayed_histogram_tester;
   auto manual_metrics =
-      std::make_unique<GlicMetrics>(profile(), enabling.get());
+      std::make_unique<GlicProfileMetrics>(profile(), enabling.get());
 
   delayed_histogram_tester.ExpectTotalCount(
       "Glic.ProfileEnablement.TimeToEnabledFromStartup", 0);
@@ -475,21 +475,21 @@ TEST_F(GlicMetricsFeaturesEnabledTest, TimeToEnabledFromStartupDelayed) {
       "Glic.ProfileEnablement.TimeToEnabledFromStartup", 1);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionBeforeFre) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionBeforeFre) {
   glic::GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
       prefs::FreStatus::kNotStarted);
 
   ExpectEntryPointImpressionLogged(EntryPointStatus::kBeforeFreAndEligible);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionIncompleteFre) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionIncompleteFre) {
   glic::GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
       prefs::FreStatus::kIncomplete);
 
   ExpectEntryPointImpressionLogged(EntryPointStatus::kIncompleteFreAndEligible);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreBrowserOnly) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionAfterFreBrowserOnly) {
   // kGeminiSettings is enabled
   // kGlicPinnedToTabstrip is true
   // kGlicLauncherEnabled is false
@@ -497,7 +497,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreBrowserOnly) {
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreBrowserOnly);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreOsOnly) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionAfterFreOsOnly) {
   // kGeminiSettings is enabled
   profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
   local_state()->SetBoolean(prefs::kGlicLauncherEnabled, true);
@@ -505,7 +505,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreOsOnly) {
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreOsOnly);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreEnabled) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ImpressionAfterFreEnabled) {
   // kGeminiSettings is enabled
   // kGlicPinnedToTabstrip is true
   local_state()->SetBoolean(prefs::kGlicLauncherEnabled, true);
@@ -513,7 +513,8 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreEnabled) {
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreBrowserAndOs);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreDisabledEntrypoints) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreDisabledEntrypoints) {
   // kGeminiSettings is enabled
   profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
   // kGlicLauncherEnabled is false
@@ -521,7 +522,8 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreDisabledEntrypoints) {
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreThreeDotOnly);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreNotPermittedByPolicy) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreNotPermittedByPolicy) {
   // kGeminiSettings is enabled
   // kGlicPinnedToTabstrip is true
   // kGlicLauncherEnabled is true
@@ -535,7 +537,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ImpressionAfterFreNotPermittedByPolicy) {
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreNotEligible);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, EnablingChanged) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, EnablingChanged) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Disabled"), 0);
 
   glic::GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
@@ -563,7 +565,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, EnablingChanged) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Disabled"), 3);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, PinnedChanged) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, PinnedChanged) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Pinned"), 0);
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Unpinned"), 0);
   profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
@@ -574,7 +576,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, PinnedChanged) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Unpinned"), 1);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ShortcutStatus) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest, ShortcutStatus) {
   task_environment().FastForwardBy(base::Minutes(16));
   histogram_tester().ExpectTotalCount(
       "Glic.OsEntrypoint.Settings.ShortcutStatus", 1);
@@ -593,7 +595,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ShortcutStatus) {
       /*expected_count=*/1);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest,
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
        ShutdownStopsImpressionTimerAndObservers) {
   GlicKeyedService::Get(profile())->Shutdown();
 
@@ -614,7 +616,8 @@ TEST_F(GlicMetricsFeaturesEnabledTest,
             0);
 }
 
-TEST_F(GlicMetricsFeaturesEnabledTest, ShutdownStopsEnablingSubscriptions) {
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ShutdownStopsEnablingSubscriptions) {
   GlicKeyedService::Get(profile())->Shutdown();
 
   base::UserActionTester post_shutdown_user_action_tester;
@@ -630,7 +633,7 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ShutdownStopsEnablingSubscriptions) {
             0);
 }
 
-TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnce) {
+TEST_F(GlicProfileMetricsTest, FreToFirstQueryElapsedTimeReportedOnce) {
   metrics()->OnFreAccepted();
   task_environment().FastForwardBy(base::Milliseconds(100));
   metrics()->OnUserInputSubmitted();
@@ -640,7 +643,7 @@ TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnce) {
                                         1);
 }
 
-TEST_F(GlicMetricsTest, FreFirstResponseReportedOnceAfterFirstQuery) {
+TEST_F(GlicProfileMetricsTest, FreFirstResponseReportedOnceAfterFirstQuery) {
   metrics()->OnFreAccepted();
   metrics()->OnUserInputSubmitted();
   task_environment().FastForwardBy(base::Milliseconds(250));
@@ -656,7 +659,8 @@ TEST_F(GlicMetricsTest, FreFirstResponseReportedOnceAfterFirstQuery) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Fre.FirstResponse"), 1);
 }
 
-TEST_F(GlicMetricsTest, FreFirstResponseNotReportedWithoutFreAcceptance) {
+TEST_F(GlicProfileMetricsTest,
+       FreFirstResponseNotReportedWithoutFreAcceptance) {
   metrics()->OnUserInputSubmitted();
   metrics()->OnResponseStopped(mojom::ResponseStopCause::kUnknown);
 
@@ -666,7 +670,8 @@ TEST_F(GlicMetricsTest, FreFirstResponseNotReportedWithoutFreAcceptance) {
 
 // A first post-FRE query that is superseded before any response is reported
 // has no first response; the next turn's stop must not be counted as one.
-TEST_F(GlicMetricsTest, FreFirstResponseNotReportedWhenFirstQuerySuperseded) {
+TEST_F(GlicProfileMetricsTest,
+       FreFirstResponseNotReportedWhenFirstQuerySuperseded) {
   metrics()->OnFreAccepted();
   metrics()->OnUserInputSubmitted();
   metrics()->OnUserInputSubmitted();
@@ -677,7 +682,7 @@ TEST_F(GlicMetricsTest, FreFirstResponseNotReportedWhenFirstQuerySuperseded) {
   EXPECT_EQ(user_action_tester().GetActionCount("Glic.Fre.FirstResponse"), 0);
 }
 
-TEST_F(GlicMetricsTest, FreFirstResponseRecordsStopCause) {
+TEST_F(GlicProfileMetricsTest, FreFirstResponseRecordsStopCause) {
   metrics()->OnFreAccepted();
   metrics()->OnUserInputSubmitted();
   metrics()->OnResponseStopped(mojom::ResponseStopCause::kUser);
@@ -686,7 +691,7 @@ TEST_F(GlicMetricsTest, FreFirstResponseRecordsStopCause) {
                                         mojom::ResponseStopCause::kUser, 1);
 }
 
-TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnlyOnce) {
+TEST_F(GlicProfileMetricsTest, FreToFirstQueryElapsedTimeReportedOnlyOnce) {
   metrics()->OnFreAccepted();
   task_environment().FastForwardBy(base::Milliseconds(100));
   metrics()->OnUserInputSubmitted();
@@ -698,7 +703,7 @@ TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnlyOnce) {
                                         1);
 }
 
-TEST_F(GlicMetricsTest, FreToFirstQueryTimeRecorded) {
+TEST_F(GlicProfileMetricsTest, FreToFirstQueryTimeRecorded) {
   metrics()->OnInvoke(mojom::InvocationSource::kOsButton,
                       ukm::kInvalidSourceId);
   metrics()->OnFreAccepted();

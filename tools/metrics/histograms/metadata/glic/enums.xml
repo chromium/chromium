@@ -370,7 +370,7 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Anchored but technically ineligible."/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/glic/glic_metrics.h:EntryPointStatus) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/glic_profile_metrics.h:EntryPointStatus) -->
 
 <!-- LINT.IfChange(GlicExperimentalTriggeringErrorType) -->
 

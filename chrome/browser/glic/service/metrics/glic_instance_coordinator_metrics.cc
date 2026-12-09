@@ -11,7 +11,6 @@
 #include "base/memory_coordinator/utils.h"
 #include "base/strings/strcat.h"
 #include "build/build_config.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_instance.h"

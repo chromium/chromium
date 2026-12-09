@@ -52,8 +52,7 @@ bool IsForeground(content::Visibility visibility) {
 }
 
 void RecordTabPinnedForSharing(GlicTabPinnedForSharingResult result) {
-  // Justification: Existing unsplit tab-pinning histogram moved from
-  // GlicMetrics.
+  // Justification: Not split by provider yet; TODO(b/468097191).
   base::UmaHistogramEnumeration("Glic.Sharing.TabPinnedForSharing", result);
 }
 

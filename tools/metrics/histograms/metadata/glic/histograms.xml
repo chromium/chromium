@@ -1779,7 +1779,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     <variant name="ShakeTriggerEnabled"
         summary="shake the cursor to select from the screen"/>
   </token>
-<!-- LINT.ThenChange(//chrome/browser/glic/glic_metrics.cc:GlicProfilePreferences) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/glic_profile_metrics.cc:GlicProfilePreferences) -->
 
 </histogram>
 

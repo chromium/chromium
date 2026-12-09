@@ -36,6 +36,7 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/glic_profile_metrics.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
 #include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/context/glic_share_image_handler.h"
@@ -111,7 +112,6 @@
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #else
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/host/glic_drive_picker_manager.h"
 #include "chrome/browser/glic/media/glic_media_integration.h"
 #include "chrome/browser/glic/widget/glic_widget.h"
@@ -190,7 +190,8 @@ GlicKeyedService::GlicKeyedService(
           profile,
           &profile_manager->GetProfileAttributesStorage(),
           actor_policy_checker_.get())),
-      metrics_(std::make_unique<GlicMetrics>(profile, enabling_.get())),
+      profile_metrics_(
+          std::make_unique<GlicProfileMetrics>(profile, enabling_.get())),
       opt_in_controller_(
           std::make_unique<GlicExperimentalOptInController>(profile)),
       client_data_storage_(std::make_unique<GlicClientDataStorage>(
@@ -229,7 +230,7 @@ GlicKeyedService::GlicKeyedService(
 
   GlicEnabling::RegisterDefaultHotkeyScopeSyntheticTrial(profile);
 
-  metrics_->RecordGlicProfilePreferences();
+  profile_metrics_->RecordGlicProfilePreferences();
 
   if (provider_spec().SupportsFeature(GlicFeature::kShareImage)) {
     share_image_handler_ = std::make_unique<GlicShareImageHandler>(*this);
@@ -331,7 +332,7 @@ void GlicKeyedService::Shutdown() {
   if (legacy_activity_manager_) {
     legacy_activity_manager_->Shutdown();
   }
-  metrics_->Shutdown();
+  profile_metrics_->Shutdown();
   client_data_storage_->Flush();
 }
 
@@ -511,25 +512,25 @@ void GlicKeyedService::SetContextAccessIndicator(bool show) {
 
 void GlicKeyedService::OnInstanceInvoked(mojom::InvocationSource source,
                                          ukm::SourceId source_id) {
-  metrics_->OnInvoke(source, source_id);
+  profile_metrics_->OnInvoke(source, source_id);
 }
 
 void GlicKeyedService::OnFreOptInShown(ukm::SourceId source_id) {
-  metrics_->OnFreOptInShown(source_id);
+  profile_metrics_->OnFreOptInShown(source_id);
 }
 
 void GlicKeyedService::OnFreAccepted() {
-  metrics_->OnFreAccepted();
+  profile_metrics_->OnFreAccepted();
 }
 
 void GlicKeyedService::OnUserInputSubmitted(glic::mojom::WebClientMode mode,
                                             ukm::SourceId source_id) {
-  metrics_->OnUserInputSubmitted(source_id);
+  profile_metrics_->OnUserInputSubmitted(source_id);
   user_input_submitted_callback_list_.Notify();
 }
 
 void GlicKeyedService::OnResponseStopped(mojom::ResponseStopCause cause) {
-  metrics_->OnResponseStopped(cause);
+  profile_metrics_->OnResponseStopped(cause);
 }
 
 base::CallbackListSubscription GlicKeyedService::AddUserInputSubmittedCallback(

@@ -420,8 +420,8 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
     base::TimeTicks input_submitted_time_;
     base::TimeTicks action_result_submitted_time_;
     // Set to true in OnResponseStarted() and set to false in
-    // OnResponseStopped(). This is a workaround copied from GlicMetrics and
-    // should be removed, see crbug.com/399151164.
+    // OnResponseStopped(). This is a workaround that should be removed, see
+    // crbug.com/399151164.
     bool response_started_ = false;
     // When OnResponseStarted() was first called for this turn; null until
     // then.

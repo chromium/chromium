@@ -17,7 +17,6 @@
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_warming_scheduler.h"
@@ -62,9 +61,9 @@ class GlicActivityManagerImpl;
 class LegacyGlicActivityManager;
 class GlicActorPolicyChecker;
 class GlicEnabling;
-class GlicMetrics;
 class GlicNetworkWarmupController;
 class GlicProfileManager;
+class GlicProfileMetrics;
 class GlicProviderSpec;
 class GlicShareImageHandler;
 class GlicClientDataStorage;
@@ -176,8 +175,6 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 
   GlicEnabling& enabling() { return *enabling_.get(); }
 
-  GlicMetrics* metrics() { return metrics_.get(); }
-
   virtual GlicExperimentalOptInController& opt_in_controller();
 
   virtual GlicInstanceCoordinator& instance_coordinator() const;
@@ -237,7 +234,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 
   // Called when the user accepts the consumer FRE to record profile-level
   // FRE-to-first-query metrics. Routed here so callers don't depend on
-  // GlicMetrics directly.
+  // GlicProfileMetrics directly.
   void OnFreAccepted();
 
   // Called when the web client reports submitted user input, to record
@@ -356,7 +353,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
   std::unique_ptr<GlicActorPolicyChecker> actor_policy_checker_;
 
   std::unique_ptr<GlicEnabling> enabling_;
-  std::unique_ptr<GlicMetrics> metrics_;
+  std::unique_ptr<GlicProfileMetrics> profile_metrics_;
   std::unique_ptr<GlicExperimentalOptInController> opt_in_controller_;
   std::unique_ptr<GlicClientDataStorage> client_data_storage_;
   std::unique_ptr<GlicInstanceCoordinatorImpl> instance_coordinator_;
