@@ -10,6 +10,7 @@ are actually not.
 
 from __future__ import print_function
 
+from collections import OrderedDict
 import json
 import logging
 import os
@@ -24,15 +25,6 @@ sys.path.insert(0, _TOOLS_LINUX_PATH)
 
 
 from procfs import ProcMaps
-
-try:
-  from collections import OrderedDict
-except ImportError:
-  _SIMPLEJSON_PATH = os.path.join(
-    _BASE_PATH, os.pardir, os.pardir, 'third_party'
-  )
-  sys.path.insert(0, _SIMPLEJSON_PATH)
-  from simplejson import OrderedDict
 
 
 FUNCTION_SYMBOLS = 0
