@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/modules/ai/ai_context_observer.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/availability.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
@@ -106,6 +107,7 @@ class CreateSemanticEmbedderClient
         receiver_(this, GetExecutionContext()),
         task_runner_(
             GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault)) {
+    InitCreateMetrics(AIMetrics::AISessionType::kSemanticEmbedder);
     if (!InitializeMonitor(options, task_runner_)) {
       return;
     }
@@ -136,10 +138,13 @@ class CreateSemanticEmbedderClient
       if (!CompleteDownloadProgress()) {
         return;
       }
+      CHECK_DEREF(GetCreateRecorder()).RecordSuccess();
       GetResolver()->Resolve(MakeGarbageCollected<SemanticEmbedder>(
           GetScriptState(), task_runner_, std::move(pending_remote), options_,
           info->max_input_tokens));
     } else {
+      CHECK_DEREF(GetCreateRecorder())
+          .RecordFailure(AISessionCreateResult::kUnableToCreateSession);
       GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kInvalidStateError,
           kExceptionMessageUnableToCreateSession);
@@ -151,6 +156,8 @@ class CreateSemanticEmbedderClient
     if (!GetResolver()) {
       return;
     }
+    CHECK_DEREF(GetCreateRecorder())
+        .RecordFailure(AISessionCreateRecorder::ToSessionCreateResult(error));
     GetResolver()->RejectWithDOMException(
         DOMExceptionCode::kInvalidStateError,
         kExceptionMessageUnableToCreateSession);
@@ -170,7 +177,10 @@ class CreateSemanticEmbedderClient
       return;
     }
     auto availability = ConvertModelAvailabilityCheckResult(result);
+    const AISessionCreateResult availability_result =
+        CHECK_DEREF(GetCreateRecorder()).ObserveModelAvailability(result);
     if (availability == Availability::kUnavailable) {
+      CHECK_DEREF(GetCreateRecorder()).RecordFailure(availability_result);
       RejectPromiseWithModelNotAvailable(GetResolver(), result);
       Cleanup();
       return;
@@ -179,6 +189,8 @@ class CreateSemanticEmbedderClient
     LocalDOMWindow* window = LocalDOMWindow::From(GetScriptState());
     if (window && RequiresUserActivation(availability) &&
         !MeetsUserActivationRequirements(window)) {
+      CHECK_DEREF(GetCreateRecorder())
+          .RecordFailure(AISessionCreateResult::kMissingUserActivation);
       GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessageUserActivationRequired);
@@ -363,6 +375,9 @@ ScriptPromise<SemanticEmbedder> SemanticEmbedder::create(
 
   if (HandleAbortSignal(CHECK_DEREF(options).getSignalOr(nullptr), script_state,
                         exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kSemanticEmbedder,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     return EmptyPromise();
   }
 
@@ -374,6 +389,9 @@ ScriptPromise<SemanticEmbedder> SemanticEmbedder::create(
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
   if (!execution_context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kSemanticEmbedder)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kSemanticEmbedder,
+        AISessionCreateResult::kPermissionsPolicyBlocked);
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError, kExceptionMessagePermissionPolicy));
     return promise;

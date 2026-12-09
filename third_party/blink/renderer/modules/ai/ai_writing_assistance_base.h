@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/modules/ai/abort_manager.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/ai_writing_assistance_create_client.h"
 #include "third_party/blink/renderer/modules/ai/availability.h"
@@ -182,11 +183,15 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
     CHECK(options);
     if (!ValidateAndCanonicalizeOptionLanguages(script_state->GetIsolate(),
                                                 options)) {
+      AISessionCreateRecorder::RecordImmediateFailure(
+          GetSessionType(), AISessionCreateResult::kInvalidOptions);
       return ScriptPromise<V8SessionObjectType>();
     }
 
     AbortSignal* signal = options->getSignalOr(nullptr);
     if (HandleAbortSignal(signal, script_state, exception_state)) {
+      AISessionCreateRecorder::RecordImmediateFailure(
+          GetSessionType(), AISessionCreateResult::kAbortedOrContextDestroyed);
       return EmptyPromise();
     }
 
@@ -198,6 +203,8 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
 
     // Block access if the Permission Policy is not enabled.
     if (!execution_context->IsFeatureEnabled(GetPermissionsPolicy())) {
+      AISessionCreateRecorder::RecordImmediateFailure(
+          GetSessionType(), AISessionCreateResult::kPermissionsPolicyBlocked);
       resolver->Reject(MakeGarbageCollected<DOMException>(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessagePermissionPolicy));
@@ -208,6 +215,9 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
         AIInterfaceProxy::GetAIManagerRemote(execution_context);
 
     if (!ai_manager_remote.is_connected()) {
+      AISessionCreateRecorder::RecordImmediateFailure(
+          GetSessionType(),
+          AISessionCreateResult::kUnavailableServiceCrashedOrNotRunning);
       RejectPromiseWithInternalError(resolver);
       return promise;
     }

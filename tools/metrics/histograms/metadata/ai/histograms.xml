@@ -37,6 +37,14 @@ chromium-metrics-reviews@google.com.
   <variant name="SwitchTab"/>
 </variants>
 
+<variants name="AISessionStartState">
+  <variant name="Available"
+      summary="model and dependencies already available on disk at create()
+               time"/>
+  <variant name="DownloadRequired"
+      summary="model or dependency required download at create() time"/>
+</variants>
+
 <!-- LINT.IfChange(LanguageModelExpectedInputOrOutput) -->
 
 <variants name="LanguageModelExpectedInputOrOutput">
@@ -68,6 +76,7 @@ chromium-metrics-reviews@google.com.
   <variant name="LanguageModel" summary="AI language model session"/>
   <variant name="Proofreader" summary="AI proofreader session"/>
   <variant name="Rewriter" summary="AI rewriter session"/>
+  <variant name="SemanticEmbedder" summary="AI semantic embedder session"/>
   <variant name="Summarizer" summary="AI summarizer session"/>
   <variant name="Translator" summary="AI translator session"/>
   <variant name="Writer" summary="AI writer session"/>
@@ -420,6 +429,54 @@ chromium-metrics-reviews@google.com.
     time a session is destroyed.
   </summary>
   <token key="SessionType" variants="SessionType"/>
+</histogram>
+
+<histogram name="AI.Session.{SessionType}.CreateDuration.{StartState}"
+    units="ms" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    End-to-end wall-clock time for a successful {SessionType} create() call to
+    resolve when {StartState}, including any model or adapter download and
+    session initialization. Recorded once when {SessionType}.create() resolves
+    successfully; not recorded for failed create() calls, when initial
+    availability is unavailable, or for cloned sessions.
+  </summary>
+  <token key="SessionType" variants="SessionType"/>
+  <token key="StartState" variants="AISessionStartState"/>
+</histogram>
+
+<histogram name="AI.Session.{SessionType}.CreateResult"
+    enum="AISessionCreateResult" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    Records the terminal outcome (success or specific failure/rejection reason)
+    once when a {SessionType}.create() invocation settles or is aborted across
+    all device availability states. In the case of multiple errors, only the
+    first terminal outcome is recorded; not recorded for cloned sessions.
+  </summary>
+  <token key="SessionType" variants="SessionType"/>
+</histogram>
+
+<histogram name="AI.Session.{SessionType}.CreateResult.{StartState}"
+    enum="AISessionCreateResult" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    Records the terminal outcome (success or specific failure/rejection reason)
+    once when an eligible {SessionType}.create() invocation ({StartState})
+    settles or is aborted. Not recorded when initial availability is unavailable
+    or for cloned sessions.
+  </summary>
+  <token key="SessionType" variants="SessionType"/>
+  <token key="StartState" variants="AISessionStartState"/>
 </histogram>
 
 <histogram name="AI.Session.{SessionType}.FirstResponseTime" units="ms"

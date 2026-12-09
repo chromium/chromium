@@ -105,6 +105,31 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/ai/model_streaming_responder.mojom:ModelStreamingResponseStatus) -->
 
+<!-- LINT.IfChange(AISessionCreateResult) -->
+
+<enum name="AISessionCreateResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="UnavailableFeatureNotEnabled"/>
+  <int value="2" label="UnavailableEnterprisePolicyDisabled"/>
+  <int value="3" label="UnavailableGpuBlockedOrModelNotEligible"/>
+  <int value="4" label="UnavailableInsufficientDiskSpace"/>
+  <int value="5" label="UnavailableServiceCrashedOrNotRunning"/>
+  <int value="6" label="UnavailableUnsupportedLanguage"/>
+  <int value="7" label="UnavailableModelAdaptationOrDependencyNotAvailable"/>
+  <int value="8" label="MissingUserActivation"/>
+  <int value="9" label="InvalidOptions"/>
+  <int value="10" label="AbortedOrContextDestroyed"/>
+  <int value="11" label="UnableToCreateSession"/>
+  <int value="12" label="UnableToCalculateTokenSize"/>
+  <int value="13" label="InitialInputTooLarge"/>
+  <int value="14" label="PermissionsPolicyBlocked"/>
+  <int value="15" label="DownloadFailed"/>
+  <int value="16" label="Unknown"/>
+  <int value="17" label="DownloadBlocked"/>
+</enum>
+
+<!-- LINT.ThenChange(//third_party/blink/renderer/modules/ai/ai_session_metrics.h:AISessionCreateResult) -->
+
 <!-- LINT.IfChange(Availability) -->
 
 <enum name="Availability">

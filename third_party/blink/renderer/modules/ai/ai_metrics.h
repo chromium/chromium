@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
@@ -63,6 +64,7 @@ class MODULES_EXPORT AIMetrics {
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/ai/enums.xml:LanguageModelCreateOptionsType)
 
+  static std::string_view GetAISessionTypeName(AISessionType session_type);
   static std::string GetAIAPIUsageMetricName(AISessionType session_type);
   static std::string GetAvailabilityMetricName(AISessionType session_type);
   static std::string GetAISessionRequestSizeMetricName(
@@ -82,6 +84,14 @@ class MODULES_EXPORT AIMetrics {
   static std::string GetAISessionResponseTokensMetricName(
       AISessionType session_type);
   static std::string GetAISessionCrashedMetricName(AISessionType session_type);
+  static std::string GetAISessionCreateResultMetricName(
+      AISessionType session_type);
+  static std::string GetAISessionCreateResultMetricName(
+      AISessionType session_type,
+      std::string_view start_state_suffix);
+  static std::string GetAISessionCreateDurationMetricName(
+      AISessionType session_type,
+      std::string_view start_state_suffix);
 
   // Enum mappings from mojo/V8 enums to metric enums. Returns nullopt if the
   // enum is not mapped.

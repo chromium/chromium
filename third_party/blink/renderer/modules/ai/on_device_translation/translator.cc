@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/modules/ai/feedback_helpers.h"
 #include "third_party/blink/renderer/modules/ai/model_execution_responder.h"
@@ -178,6 +179,9 @@ ScriptPromise<Translator> Translator::create(ScriptState* script_state,
 
   if (!ValidateAndCanonicalizeSourceAndTargetLanguages(
           script_state->GetIsolate(), options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kTranslator,
+        AISessionCreateResult::kInvalidOptions);
     return EmptyPromise();
   }
 
@@ -187,6 +191,9 @@ ScriptPromise<Translator> Translator::create(ScriptState* script_state,
   // Block access if the Permission Policy is not enabled.
   if (!context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kTranslator)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kTranslator,
+        AISessionCreateResult::kPermissionsPolicyBlocked);
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError, kExceptionMessagePermissionPolicy));
     return resolver->Promise();
@@ -194,6 +201,9 @@ ScriptPromise<Translator> Translator::create(ScriptState* script_state,
 
   AbortSignal* signal = options->getSignalOr(nullptr);
   if (HandleAbortSignal(signal, script_state, exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kTranslator,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     return EmptyPromise();
   }
 

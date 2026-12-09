@@ -10,33 +10,31 @@
 #include "base/strings/strcat.h"
 
 namespace blink {
-namespace {
 
-std::string_view GetAISessionTypeName(AIMetrics::AISessionType session_type) {
+// static
+std::string_view AIMetrics::GetAISessionTypeName(AISessionType session_type) {
   switch (session_type) {
-    case AIMetrics::AISessionType::kLanguageModel:
+    case AISessionType::kLanguageModel:
       return "LanguageModel";
-    case AIMetrics::AISessionType::kWriter:
+    case AISessionType::kWriter:
       return "Writer";
-    case AIMetrics::AISessionType::kRewriter:
+    case AISessionType::kRewriter:
       return "Rewriter";
-    case AIMetrics::AISessionType::kSummarizer:
+    case AISessionType::kSummarizer:
       return "Summarizer";
-    case AIMetrics::AISessionType::kTranslator:
+    case AISessionType::kTranslator:
       return "Translator";
-    case AIMetrics::AISessionType::kLanguageDetector:
+    case AISessionType::kLanguageDetector:
       return "LanguageDetector";
-    case AIMetrics::AISessionType::kProofreader:
+    case AISessionType::kProofreader:
       return "Proofreader";
-    case AIMetrics::AISessionType::kDecisionModel:
+    case AISessionType::kDecisionModel:
       return "DecisionModel";
-    case AIMetrics::AISessionType::kSemanticEmbedder:
+    case AISessionType::kSemanticEmbedder:
       return "SemanticEmbedder";
   }
   NOTREACHED();
 }
-
-}  // namespace
 
 // static
 std::string AIMetrics::GetAIAPIUsageMetricName(AISessionType session_type) {
@@ -110,6 +108,29 @@ std::string AIMetrics::GetAISessionCrashedMetricName(
     AISessionType session_type) {
   return base::StrCat(
       {"AI.Session.", GetAISessionTypeName(session_type), ".Crashed"});
+}
+
+// static
+std::string AIMetrics::GetAISessionCreateResultMetricName(
+    AISessionType session_type) {
+  return base::StrCat(
+      {"AI.Session.", GetAISessionTypeName(session_type), ".CreateResult"});
+}
+
+// static
+std::string AIMetrics::GetAISessionCreateResultMetricName(
+    AISessionType session_type,
+    std::string_view start_state_suffix) {
+  return base::StrCat({"AI.Session.", GetAISessionTypeName(session_type),
+                       ".CreateResult.", start_state_suffix});
+}
+
+// static
+std::string AIMetrics::GetAISessionCreateDurationMetricName(
+    AISessionType session_type,
+    std::string_view start_state_suffix) {
+  return base::StrCat({"AI.Session.", GetAISessionTypeName(session_type),
+                       ".CreateDuration.", start_state_suffix});
 }
 
 // static

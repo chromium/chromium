@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/ai/on_device_translation/create_translator_client.h"
 
+#include <optional>
+
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -168,6 +170,7 @@ CreateTranslatorClient::CreateTranslatorClient(
       target_language_(options->targetLanguage()),
       receiver_(this, GetExecutionContext()),
       task_runner_(AIInterfaceProxy::GetTaskRunner(GetExecutionContext())) {
+  InitCreateMetrics(AIMetrics::AISessionType::kTranslator);
   if (!InitializeMonitor(options, task_runner_)) {
     return;
   }
@@ -208,6 +211,10 @@ void CreateTranslatorClient::OnResult(
     CHECK(!target_language);
     CHECK(!input_quota);
 
+    if (GetCreateRecorder()) {
+      GetCreateRecorder()->RecordFailure(
+          AISessionCreateRecorder::ToSessionCreateResult(result->get_error()));
+    }
     GetExecutionContext()->AddConsoleMessage(
         mojom::blink::ConsoleMessageSource::kJavaScript,
         mojom::blink::ConsoleMessageLevel::kWarning,
@@ -227,6 +234,9 @@ void CreateTranslatorClient::OnResult(
     return;
   }
 
+  if (GetCreateRecorder()) {
+    GetCreateRecorder()->RecordSuccess();
+  }
   GetResolver()->Resolve(MakeGarbageCollected<Translator>(
       GetScriptState(), std::move(result->get_translator()), task_runner_,
       std::move(source_language_), std::move(target_language_),
@@ -242,8 +252,17 @@ void CreateTranslatorClient::OnGotAvailability(
   ExecutionContext* context = GetExecutionContext();
   LocalDOMWindow* const window = LocalDOMWindow::From(script_state);
 
+  std::optional<AISessionCreateResult> availability_result;
+  if (GetCreateRecorder()) {
+    availability_result =
+        GetCreateRecorder()->ObserveTranslatorAvailability(result);
+  }
+
   const AvailabilityAction action = GetAvailabilityAction(result);
   if (action == AvailabilityAction::kRejectUnavailable) {
+    if (availability_result && GetCreateRecorder()) {
+      GetCreateRecorder()->RecordFailure(*availability_result);
+    }
     RejectUnavailable(context, GetResolver(), result);
     Cleanup();
     return;
@@ -259,6 +278,9 @@ void CreateTranslatorClient::OnGotAvailability(
       !LocalFrame::ConsumeTransientUserActivation(window->GetFrame())) {
     if (action ==
         AvailabilityAction::kRequireUserActivationOrRejectUnavailable) {
+      if (availability_result && GetCreateRecorder()) {
+        GetCreateRecorder()->RecordFailure(*availability_result);
+      }
       // Reject with `NotSupportedError` so installed masked pairs and missing
       // pairs fail identically without a user gesture. With user activation,
       // proceed to `CreateTranslator` so the browser enforces download blockers
@@ -267,6 +289,10 @@ void CreateTranslatorClient::OnGotAvailability(
       // packs).
       RejectUnavailable(context, GetResolver(), result);
     } else {
+      if (GetCreateRecorder()) {
+        GetCreateRecorder()->RecordFailure(
+            AISessionCreateResult::kMissingUserActivation);
+      }
       GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessageUserActivationRequired);

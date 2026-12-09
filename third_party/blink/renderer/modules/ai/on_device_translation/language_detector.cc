@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/modules/ai/ai_context_observer.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/availability.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
@@ -105,6 +106,7 @@ class LanguageDetectorCreateTask
                           options->getSignalOr(nullptr)),
         task_runner_(AIInterfaceProxy::GetTaskRunner(GetExecutionContext())),
         options_(options) {
+    InitCreateMetrics(AIMetrics::AISessionType::kLanguageDetector);
     if (!InitializeMonitor(options, task_runner_)) {
       return;
     }
@@ -113,7 +115,9 @@ class LanguageDetectorCreateTask
         GetExecutionContext(),
         BindOnce(&LanguageDetectorCreateTask::OnGotAvailability,
                  WrapPersistent(this))
-            .Then(RejectOnDestruction(resolver)));
+            .Then(RejectAndRecordOnDestruction(
+                AISessionCreateResult::
+                    kUnavailableServiceCrashedOrNotRunning)));
   }
 
   void Trace(Visitor* visitor) const override {
@@ -128,6 +132,26 @@ class LanguageDetectorCreateTask
       return;
     }
 
+    if (options_->hasExpectedInputLanguages() &&
+        !options_->expectedInputLanguages().empty()) {
+      expected_input_languages_ = GetBestFitLanguages(
+          kSupportedLanguages, options_->expectedInputLanguages());
+      if (!expected_input_languages_.has_value()) {
+        if (GetCreateRecorder()) {
+          GetCreateRecorder()->RecordFailure(
+              AISessionCreateResult::kUnavailableUnsupportedLanguage);
+        }
+        GetResolver()->Reject(MakeGarbageCollected<DOMException>(
+            DOMExceptionCode::kNotSupportedError, "Language not available"));
+        Cleanup();
+        return;
+      }
+    }
+
+    if (GetCreateRecorder()) {
+      GetCreateRecorder()->ObserveLanguageDetectorAvailability(result);
+    }
+
     ScriptState* script_state = GetScriptState();
     ExecutionContext* context = ExecutionContext::From(script_state);
     LocalDOMWindow* const window = LocalDOMWindow::From(script_state);
@@ -140,6 +164,10 @@ class LanguageDetectorCreateTask
     if (!context->IsServiceWorkerGlobalScope() &&
         RequiresUserActivation(result) &&
         !MeetsUserActivationRequirements(window)) {
+      if (GetCreateRecorder()) {
+        GetCreateRecorder()->RecordFailure(
+            AISessionCreateResult::kMissingUserActivation);
+      }
       GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessageUserActivationRequired);
@@ -151,7 +179,8 @@ class LanguageDetectorCreateTask
         GetExecutionContext(),
         blink::BindOnce(&LanguageDetectorCreateTask::OnModelLoaded,
                         WrapPersistent(this))
-            .Then(RejectOnDestruction(GetResolver())));
+            .Then(RejectAndRecordOnDestruction(
+                AISessionCreateResult::kUnableToCreateSession)));
   }
 
   void OnModelLoaded(base::expected<LanguageDetectionModel*,
@@ -164,19 +193,14 @@ class LanguageDetectorCreateTask
       return;
     }
 
-    std::optional<Vector<String>> expected_input_languages;
-    if (options_->hasExpectedInputLanguages() &&
-        !options_->expectedInputLanguages().empty()) {
-      expected_input_languages = GetBestFitLanguages(
-          kSupportedLanguages, options_->expectedInputLanguages());
-      if (!expected_input_languages.has_value()) {
-        GetResolver()->Reject(MakeGarbageCollected<DOMException>(
-            DOMExceptionCode::kNotSupportedError, "Language not available"));
-        return;
-      }
-    }
-
     if (!maybe_model.has_value()) {
+      if (GetCreateRecorder()) {
+        GetCreateRecorder()->RecordFailure(
+            GetStartState() == AISessionStartState::kUnknownOrUnavailable
+                ? AISessionCreateResult::
+                      kUnavailableModelAdaptationOrDependencyNotAvailable
+                : AISessionCreateResult::kUnableToCreateSession);
+      }
       switch (maybe_model.error()) {
         case DetectLanguageError::kUnavailable:
           GetResolver()->Reject(MakeGarbageCollected<DOMException>(
@@ -188,16 +212,38 @@ class LanguageDetectorCreateTask
     if (!CompleteDownloadProgress()) {
       return;
     }
+    if (GetCreateRecorder()) {
+      GetCreateRecorder()->RecordSuccess();
+    }
     GetResolver()->Resolve(MakeGarbageCollected<LanguageDetector>(
         GetScriptState(), maybe_model.value(), GetAbortSignal(),
-        std::move(expected_input_languages), task_runner_));
+        std::move(expected_input_languages_), task_runner_));
   }
 
  private:
+  base::OnceClosure RejectAndRecordOnDestruction(AISessionCreateResult result) {
+    RunOnDestruction on_destruction(BindOnce(
+        [](LanguageDetectorCreateTask* self,
+           AISessionCreateResult failure_result) {
+          if (!self || !self->GetResolver()) {
+            return;
+          }
+          if (self->GetCreateRecorder()) {
+            self->GetCreateRecorder()->RecordFailure(failure_result);
+          }
+          self->GetResolver()->Reject();
+          self->Cleanup();
+        },
+        WrapWeakPersistent(this), result));
+    return BindOnce([](RunOnDestruction holder) { holder.Reset(); },
+                    std::move(on_destruction));
+  }
+
   void ResetReceiver() override {}
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   Member<LanguageDetectorCreateOptions> options_;
+  std::optional<Vector<String>> expected_input_languages_;
 };
 
 void OnGotStatus(
@@ -300,12 +346,18 @@ ScriptPromise<LanguageDetector> LanguageDetector::create(
 
   if (!ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
                                                      options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageDetector,
+        AISessionCreateResult::kInvalidOptions);
     return EmptyPromise();
   }
 
   CHECK(options);
   AbortSignal* signal = options->getSignalOr(nullptr);
   if (HandleAbortSignal(signal, script_state, exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageDetector,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     return EmptyPromise();
   }
 
@@ -316,6 +368,9 @@ ScriptPromise<LanguageDetector> LanguageDetector::create(
   // Block access when the permission policy is not enabled.
   if (!context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kLanguageDetector)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageDetector,
+        AISessionCreateResult::kPermissionsPolicyBlocked);
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError, kExceptionMessagePermissionPolicy));
     return resolver->Promise();

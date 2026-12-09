@@ -45,6 +45,7 @@
 #include "third_party/blink/renderer/modules/ai/ai_context_observer.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/modules/ai/feedback_helpers.h"
@@ -588,6 +589,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
 
   if (!ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
                                                      options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageModel,
+        AISessionCreateResult::kInvalidOptions);
     return EmptyPromise();
   }
 
@@ -599,6 +603,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
   if (!execution_context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kLanguageModel)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageModel,
+        AISessionCreateResult::kPermissionsPolicyBlocked);
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError, kExceptionMessagePermissionPolicy));
     return promise;
@@ -620,6 +627,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
   HeapMojoRemote<mojom::blink::AIManager>& ai_manager_remote =
       AIInterfaceProxy::GetAIManagerRemote(execution_context);
   if (!ai_manager_remote.is_connected()) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageModel,
+        AISessionCreateResult::kUnavailableServiceCrashedOrNotRunning);
     RejectPromiseWithInternalError(resolver);
     return promise;
   }
@@ -628,6 +638,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
 
   AbortSignal* signal = options->getSignalOr(nullptr);
   if (signal && signal->aborted()) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageModel,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     resolver->Reject(signal->reason(script_state));
     return promise;
   }
@@ -640,6 +653,9 @@ ScriptPromise<LanguageModel> LanguageModel::create(
   auto sampling_params_or_exception =
       ResolveSamplingParamsOption(options, execution_context);
   if (!sampling_params_or_exception.has_value()) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kLanguageModel,
+        AISessionCreateResult::kInvalidOptions);
     switch (sampling_params_or_exception.error()) {
       case SamplingParamsOptionError::kOnlyOneOfTopKAndTemperatureIsProvided:
         resolver->Reject(DOMException::Create(

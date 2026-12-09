@@ -10,6 +10,7 @@
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_writing_assistance_create_client.h"
 #include "third_party/blink/renderer/modules/ai/feedback_helpers.h"
 #include "third_party/blink/renderer/modules/ai/model_execution_responder.h"
@@ -376,11 +377,17 @@ ScriptPromise<Proofreader> Proofreader::create(
   CHECK(options);
   if (!ValidateAndCanonicalizeOptionLanguages(script_state->GetIsolate(),
                                               options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kProofreader,
+        AISessionCreateResult::kInvalidOptions);
     return ScriptPromise<Proofreader>();
   }
 
   AbortSignal* signal = options->getSignalOr(nullptr);
   if (HandleAbortSignal(signal, script_state, exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kProofreader,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     return EmptyPromise();
   }
 
@@ -393,6 +400,9 @@ ScriptPromise<Proofreader> Proofreader::create(
       AIInterfaceProxy::GetAIManagerRemote(execution_context);
 
   if (!ai_manager_remote.is_connected()) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kProofreader,
+        AISessionCreateResult::kUnavailableServiceCrashedOrNotRunning);
     RejectPromiseWithInternalError(resolver);
     return promise;
   }

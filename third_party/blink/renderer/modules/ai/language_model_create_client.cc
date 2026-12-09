@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
@@ -283,6 +284,7 @@ LanguageModelCreateClient::LanguageModelCreateClient(
   HeapMojoRemote<mojom::blink::AIManager>& ai_manager_remote =
       AIInterfaceProxy::GetAIManagerRemote(GetExecutionContext());
 
+  InitCreateMetrics(AIMetrics::AISessionType::kLanguageModel);
   if (!InitializeMonitor(options, task_runner_)) {
     return;
   }
@@ -309,8 +311,12 @@ void LanguageModelCreateClient::Create(
   }
 
   Availability availability = ConvertModelAvailabilityCheckResult(result);
+  const AISessionCreateResult availability_result =
+      CHECK_DEREF(GetCreateRecorder()).ObserveModelAvailability(result);
   if (availability == Availability::kUnavailable) {
+    CHECK_DEREF(GetCreateRecorder()).RecordFailure(availability_result);
     RejectPromiseWithModelNotAvailable(GetResolver(), result);
+    Cleanup();
     return;
   }
 
@@ -322,11 +328,20 @@ void LanguageModelCreateClient::Create(
   // as they lack the ability to do so.
   if (window && RequiresUserActivation(availability) &&
       !MeetsUserActivationRequirements(window)) {
+    CHECK_DEREF(GetCreateRecorder())
+        .RecordFailure(AISessionCreateResult::kMissingUserActivation);
     GetResolver()->RejectWithDOMException(
         DOMExceptionCode::kNotAllowedError,
         kExceptionMessageUserActivationRequired);
+    Cleanup();
     return;
   }
+
+  const auto record_invalid_options_and_cleanup = [this]() {
+    CHECK_DEREF(GetCreateRecorder())
+        .RecordFailure(AISessionCreateResult::kInvalidOptions);
+    Cleanup();
+  };
 
   // TODO(crbug.com/476192657): Process initialPrompts after getting real info.
   auto info = blink::mojom::blink::AILanguageModelInstanceInfo::New();
@@ -348,6 +363,7 @@ void LanguageModelCreateClient::Create(
         GetResolver()->Reject(DOMException::Create(
             kExceptionMessageUnableToCreateSession,
             DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));
+        record_invalid_options_and_cleanup();
         return;
       }
       // Reject multimodal types when feature is not enabled.
@@ -358,6 +374,7 @@ void LanguageModelCreateClient::Create(
         GetResolver()->Reject(DOMException::Create(
             kExceptionMessageUnableToCreateSession,
             DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));
+        record_invalid_options_and_cleanup();
         return;
       }
       // TODO(crbug.com/417817645): Check model capabilities before conversion.
@@ -380,6 +397,7 @@ void LanguageModelCreateClient::Create(
         GetResolver()->Reject(DOMException::Create(
             kExceptionMessageUnableToCreateSession,
             DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));
+        record_invalid_options_and_cleanup();
         return;
       }
       // Reject other non-text output types (currently unsupported).
@@ -389,6 +407,7 @@ void LanguageModelCreateClient::Create(
         GetResolver()->Reject(DOMException::Create(
             kExceptionMessageUnableToCreateSession,
             DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));
+        record_invalid_options_and_cleanup();
         return;
       }
       // Track if "tool-call" type is present.
@@ -410,6 +429,7 @@ void LanguageModelCreateClient::Create(
       GetResolver()->Reject(DOMException::Create(
           "Tool use feature is not enabled",
           DOMException::GetErrorName(DOMExceptionCode::kNotSupportedError)));
+      record_invalid_options_and_cleanup();
       return;
     }
 
@@ -427,11 +447,13 @@ void LanguageModelCreateClient::Create(
     }
     if (!validation_result.exception.IsEmpty()) {
       GetResolver()->Reject(validation_result.exception);
+      record_invalid_options_and_cleanup();
       return;
     }
 
     if (!validation_result.error_message.empty()) {
       GetResolver()->RejectWithTypeError(validation_result.error_message);
+      record_invalid_options_and_cleanup();
       return;
     }
 
@@ -450,12 +472,14 @@ void LanguageModelCreateClient::Create(
       // Only the first prompt supports the `system` role.
       GetResolver()->RejectWithTypeError(
           kExceptionMessagePromptWithSystemRoleIsNotTheFirst);
+      record_invalid_options_and_cleanup();
       return;
     }
     if (message->prefix()) {
       GetResolver()->Reject(DOMException::Create(
           "initialPrompts cannot specify an assistant response prefix.",
           DOMException::GetErrorName(DOMExceptionCode::kSyntaxError)));
+      record_invalid_options_and_cleanup();
       return;
     }
   }
@@ -483,6 +507,9 @@ void LanguageModelCreateClient::OnResult(
     if (!CompleteDownloadProgress()) {
       return;
     }
+    if (GetCreateRecorder()) {
+      GetCreateRecorder()->RecordSuccess();
+    }
     info->sampling_mode = sampling_mode_;
     if (!info->thinking_effort) {
       info->thinking_effort = thinking_effort_;
@@ -495,6 +522,10 @@ void LanguageModelCreateClient::OnResult(
     language_model->MaybeWarnNonBalancedSamplingForThinking();
     GetResolver()->Resolve(language_model);
   } else {
+    if (GetCreateRecorder()) {
+      GetCreateRecorder()->RecordFailure(
+          AISessionCreateResult::kUnableToCreateSession);
+    }
     GetResolver()->RejectWithDOMException(
         DOMExceptionCode::kInvalidStateError,
         kExceptionMessageUnableToCreateSession);
@@ -507,6 +538,11 @@ void LanguageModelCreateClient::OnError(
     mojom::blink::QuotaErrorInfoPtr quota_error_info) {
   if (!GetResolver()) {
     return;
+  }
+
+  if (GetCreateRecorder()) {
+    GetCreateRecorder()->RecordFailure(
+        AISessionCreateRecorder::ToSessionCreateResult(error));
   }
 
   using mojom::blink::AIManagerCreateClientError;
@@ -567,9 +603,16 @@ void LanguageModelCreateClient::OnInitialPromptsResolved(
 
 void LanguageModelCreateClient::OnInitialPromptsRejected(
     const ScriptValue& error) {
+  if (GetCreateRecorder()) {
+    GetCreateRecorder()->RecordFailure(
+        (GetAbortSignal() && GetAbortSignal()->aborted())
+            ? AISessionCreateResult::kAbortedOrContextDestroyed
+            : AISessionCreateResult::kInvalidOptions);
+  }
   if (GetResolver()) {
     GetResolver()->Reject(error);
   }
+  Cleanup();
 }
 
 }  // namespace blink

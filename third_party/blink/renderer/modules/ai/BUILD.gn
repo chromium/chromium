@@ -15,6 +15,8 @@ blink_modules_sources("ai") {
     "ai_interface_proxy.h",
     "ai_metrics.cc",
     "ai_metrics.h",
+    "ai_session_metrics.cc",
+    "ai_session_metrics.h",
     "ai_utils.cc",
     "ai_utils.h",
     "ai_writing_assistance_base.h",
@@ -70,12 +72,14 @@ blink_modules_sources("ai") {
     ]
   }
 
-  public_deps = [ "//third_party/blink/public/mojom:mojom_modules_blink" ]
+  public_deps = [
+    "//components/language_detection/content/common:common_blink",
+    "//third_party/blink/public/mojom:mojom_modules_blink",
+  ]
 
   deps = [
     "//base",
     "//components/language_detection/content/common",
-    "//components/language_detection/content/common:common_blink",
     "//components/language_detection/content/renderer",
     "//components/language_detection/core",
     "//services/on_device_model/public/cpp",

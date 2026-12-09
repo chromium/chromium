@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_WRITING_ASSISTANCE_CREATE_CLIENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_WRITING_ASSISTANCE_CREATE_CLIENT_H_
 
+#include <type_traits>
+
+#include "base/check_deref.h"
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/blink/renderer/core/dom/quota_exceeded_error.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -49,6 +52,7 @@ class AIWritingAssistanceCreateClient
         receiver_(this, GetExecutionContext()),
         task_runner_(
             GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault)) {
+    this->InitCreateMetrics(GetSessionType());
     if (!this->InitializeMonitor(options, task_runner_)) {
       return;
     }
@@ -85,10 +89,13 @@ class AIWritingAssistanceCreateClient
       if (!this->CompleteDownloadProgress()) {
         return;
       }
+      CHECK_DEREF(this->GetCreateRecorder()).RecordSuccess();
       this->GetResolver()->Resolve(MakeGarbageCollected<V8SessionObjectType>(
           this->GetScriptState(), task_runner_, std::move(pending_remote),
           options_, context_window));
     } else {
+      CHECK_DEREF(this->GetCreateRecorder())
+          .RecordFailure(AISessionCreateResult::kUnableToCreateSession);
       this->GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kInvalidStateError,
           kExceptionMessageUnableToCreateSession);
@@ -104,6 +111,9 @@ class AIWritingAssistanceCreateClient
     if (!this->GetResolver()) {
       return;
     }
+
+    CHECK_DEREF(this->GetCreateRecorder())
+        .RecordFailure(AISessionCreateRecorder::ToSessionCreateResult(error));
 
     using mojom::blink::AIManagerCreateClientError;
 
@@ -138,14 +148,39 @@ class AIWritingAssistanceCreateClient
   Member<CreateOptions> options_;
 
  private:
+  static constexpr AIMetrics::AISessionType GetSessionType() {
+    if constexpr (std::is_same_v<
+                      AIMojoCreateClient,
+                      mojom::blink::AIManagerCreateSummarizerClient>) {
+      return AIMetrics::AISessionType::kSummarizer;
+    } else if constexpr (std::is_same_v<
+                             AIMojoCreateClient,
+                             mojom::blink::AIManagerCreateWriterClient>) {
+      return AIMetrics::AISessionType::kWriter;
+    } else if constexpr (std::is_same_v<
+                             AIMojoCreateClient,
+                             mojom::blink::AIManagerCreateRewriterClient>) {
+      return AIMetrics::AISessionType::kRewriter;
+    } else {
+      static_assert(
+          std::is_same_v<AIMojoCreateClient,
+                         mojom::blink::AIManagerCreateProofreaderClient>);
+      return AIMetrics::AISessionType::kProofreader;
+    }
+  }
+
   void Create(mojom::blink::ModelAvailabilityCheckResult result) {
     if (!this->GetResolver()) {
       return;
     }
 
     auto availability = ConvertModelAvailabilityCheckResult(result);
+    const AISessionCreateResult availability_result =
+        CHECK_DEREF(this->GetCreateRecorder()).ObserveModelAvailability(result);
     if (availability == Availability::kUnavailable) {
+      CHECK_DEREF(this->GetCreateRecorder()).RecordFailure(availability_result);
       RejectPromiseWithModelNotAvailable(this->GetResolver(), result);
+      this->Cleanup();
       return;
     }
 
@@ -156,9 +191,12 @@ class AIWritingAssistanceCreateClient
     // as they lack the ability to do so.
     if (window && RequiresUserActivation(availability) &&
         !MeetsUserActivationRequirements(window)) {
+      CHECK_DEREF(this->GetCreateRecorder())
+          .RecordFailure(AISessionCreateResult::kMissingUserActivation);
       this->GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessageUserActivationRequired);
+      this->Cleanup();
       return;
     }
 

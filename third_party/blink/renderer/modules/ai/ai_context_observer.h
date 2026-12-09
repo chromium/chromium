@@ -5,7 +5,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_CONTEXT_OBSERVER_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_CONTEXT_OBSERVER_H_
 
+#include <optional>
+
 #include "base/check.h"
+#include "base/compiler_specific.h"
 #include "base/task/sequenced_task_runner.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/on_device_model/public/mojom/download_observer.mojom-blink.h"
@@ -14,6 +17,7 @@
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/create_monitor.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
@@ -87,10 +91,29 @@ class AIContextObserver : public ContextLifecycleObserver {
       if (resolver_) {
         resolver_->Reject(result.error());
       }
+      if (create_recorder_) {
+        create_recorder_->RecordFailure(
+            (abort_signal_ && abort_signal_->aborted())
+                ? AISessionCreateResult::kAbortedOrContextDestroyed
+                : AISessionCreateResult::kInvalidOptions);
+      }
       Cleanup();
       return false;
     }
     return resolver_ != nullptr;
+  }
+
+  void InitCreateMetrics(AIMetrics::AISessionType session_type) {
+    create_recorder_.emplace(session_type);
+  }
+
+  AISessionCreateRecorder* GetCreateRecorder() LIFETIME_BOUND {
+    return create_recorder_ ? &*create_recorder_ : nullptr;
+  }
+
+  AISessionStartState GetStartState() const {
+    return create_recorder_ ? create_recorder_->GetStartState()
+                            : AISessionStartState::kUnknownOrUnavailable;
   }
 
   mojo::PendingRemote<on_device_model::mojom::blink::DownloadObserver>
@@ -113,6 +136,7 @@ class AIContextObserver : public ContextLifecycleObserver {
   }
 
   void Cleanup() {
+    create_recorder_.reset();
     ResetReceiver();
     resolver_ = nullptr;
     monitor_ = nullptr;
@@ -145,6 +169,7 @@ class AIContextObserver : public ContextLifecycleObserver {
   Member<AbortSignal> abort_signal_;
   Member<AbortSignal::AlgorithmHandle> abort_handle_;
   Member<CreateMonitor> monitor_;
+  std::optional<AISessionCreateRecorder> create_recorder_;
   SelfKeepAlive<AIContextObserver> keep_alive_{{}, this};
 };
 

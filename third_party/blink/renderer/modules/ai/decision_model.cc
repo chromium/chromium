@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/modules/ai/ai_context_observer.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/availability.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
@@ -276,6 +277,7 @@ class CreateDecisionModelClient
         receiver_(this, GetExecutionContext()),
         task_runner_(
             GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault)) {
+    InitCreateMetrics(AIMetrics::AISessionType::kDecisionModel);
     if (!InitializeMonitor(options, task_runner_)) {
       return;
     }
@@ -302,6 +304,7 @@ class CreateDecisionModelClient
       return;
     }
     CHECK(pending_remote);
+    CHECK_DEREF(GetCreateRecorder()).RecordSuccess();
     GetResolver()->Resolve(MakeGarbageCollected<DecisionModel>(
         GetScriptState(), task_runner_, std::move(pending_remote), options_));
     Cleanup();
@@ -310,6 +313,8 @@ class CreateDecisionModelClient
   void OnError(mojom::blink::AIManagerCreateClientError error,
                mojom::blink::QuotaErrorInfoPtr quota_error_info) override {
     CHECK(GetResolver());
+    CHECK_DEREF(GetCreateRecorder())
+        .RecordFailure(AISessionCreateRecorder::ToSessionCreateResult(error));
     switch (error) {
       case mojom::blink::AIManagerCreateClientError::kUnableToCreateSession:
       case mojom::blink::AIManagerCreateClientError::
@@ -343,7 +348,10 @@ class CreateDecisionModelClient
       return;
     }
     auto availability = ConvertModelAvailabilityCheckResult(result);
+    const AISessionCreateResult availability_result =
+        CHECK_DEREF(GetCreateRecorder()).ObserveModelAvailability(result);
     if (availability == Availability::kUnavailable) {
+      CHECK_DEREF(GetCreateRecorder()).RecordFailure(availability_result);
       RejectPromiseWithModelNotAvailable(GetResolver(), result);
       Cleanup();
       return;
@@ -352,6 +360,8 @@ class CreateDecisionModelClient
     LocalDOMWindow* window = LocalDOMWindow::From(GetScriptState());
     if (window && RequiresUserActivation(availability) &&
         !MeetsUserActivationRequirements(window)) {
+      CHECK_DEREF(GetCreateRecorder())
+          .RecordFailure(AISessionCreateResult::kMissingUserActivation);
       GetResolver()->RejectWithDOMException(
           DOMExceptionCode::kNotAllowedError,
           kExceptionMessageUserActivationRequired);
@@ -474,15 +484,24 @@ ScriptPromise<DecisionModel> DecisionModel::create(
   CHECK(options);
   if (!ValidateQuestions(options, /*require_questions=*/true,
                          exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kDecisionModel,
+        AISessionCreateResult::kInvalidOptions);
     return ScriptPromise<DecisionModel>();
   }
   if (!ValidateAndCanonicalizeExpectedInputLanguages(script_state->GetIsolate(),
                                                      options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kDecisionModel,
+        AISessionCreateResult::kInvalidOptions);
     return ScriptPromise<DecisionModel>();
   }
 
   if (HandleAbortSignal(options->getSignalOr(nullptr), script_state,
                         exception_state)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kDecisionModel,
+        AISessionCreateResult::kAbortedOrContextDestroyed);
     return EmptyPromise();
   }
 
@@ -495,12 +514,18 @@ ScriptPromise<DecisionModel> DecisionModel::create(
   // the prototype/DevTrial phase (see explainer).
   if (!execution_context->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kLanguageModel)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kDecisionModel,
+        AISessionCreateResult::kPermissionsPolicyBlocked);
     resolver->Reject(MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kNotAllowedError, kExceptionMessagePermissionPolicy));
     return promise;
   }
 
   if (HasUnsupportedExpectedInputs(options)) {
+    AISessionCreateRecorder::RecordImmediateFailure(
+        AIMetrics::AISessionType::kDecisionModel,
+        AISessionCreateResult::kInvalidOptions);
     resolver->RejectWithDOMException(
         DOMExceptionCode::kNotSupportedError,
         "Only 'text' expectedInputs modality is currently supported.");
