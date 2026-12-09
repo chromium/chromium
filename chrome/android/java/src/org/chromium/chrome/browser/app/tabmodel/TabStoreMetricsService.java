@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.app.tabmodel;
 import android.text.TextUtils;
 import android.util.SparseArray;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -20,6 +19,7 @@ import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateFrozenT
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateNewTabArguments;
 import org.chromium.chrome.browser.tabmodel.RecordingTabCreator.TabCreationData;
 import org.chromium.chrome.browser.tabmodel.TabOrchestratorType;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -302,7 +302,7 @@ public class TabStoreMetricsService {
          * @return The count of pinned tabs in dataList.
          */
         private int countPinnedTabsAndCollectGroupIds(
-                List<TabCreationData> dataList, Set<Token> groupIds) {
+                List<TabCreationData> dataList, Set<TabGroupId> groupIds) {
             int pinnedCount = 0;
             for (TabCreationData data : dataList) {
                 if (data.isPinned) {
@@ -332,7 +332,7 @@ public class TabStoreMetricsService {
                 List<CreateNewTabArguments> shadowNewTabData,
                 Map<@TabId Integer, String> regularFallbackTabs) {
             int authTabCount = authFrozenData.size() + authNewTabData.size();
-            Set<Token> groupIds = new HashSet<>();
+            Set<TabGroupId> groupIds = new HashSet<>();
             int authPinnedCount = countPinnedTabsAndCollectGroupIds(authFrozenData, groupIds);
             authPinnedCount += countPinnedTabsAndCollectGroupIds(authNewTabData, groupIds);
             int authGroupCount = groupIds.size();

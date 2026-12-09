@@ -6,8 +6,8 @@ package org.chromium.chrome.test.util.tabmodel;
 
 import androidx.annotation.Nullable;
 
-import org.chromium.base.Token;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,13 +15,13 @@ import java.util.List;
 /** Data class representing a group of tabs in a card in the Tab Switcher. */
 public class TabBin {
     public final List<Tab> tabs;
-    public final @Nullable Token groupId;
+    public final @Nullable TabGroupId groupId;
 
     /**
      * Constructor. Expects to receive a non-null group ID for tab groups. Otherwise pass a null to
      * indicate a lone tab.
      */
-    public TabBin(@Nullable Token groupId) {
+    public TabBin(@Nullable TabGroupId groupId) {
         this.tabs = new ArrayList<>();
         this.groupId = groupId;
     }

@@ -8,15 +8,15 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 /** Data container for the visual data of a tab group collection loaded from storage. */
 @NullMarked
 @JNINamespace("tabs")
 public class TabGroupCollectionData {
-    private final Token mTabGroupId;
+    private final TabGroupId mTabGroupId;
     private final String mTitle;
     private final @TabGroupColorId int mColor;
     private final boolean mIsCollapsed;
@@ -28,7 +28,7 @@ public class TabGroupCollectionData {
      * @param isCollapsed True if the tab group collection is collapsed.
      */
     public TabGroupCollectionData(
-            Token tabGroupId, String title, @TabGroupColorId int color, boolean isCollapsed) {
+            TabGroupId tabGroupId, String title, @TabGroupColorId int color, boolean isCollapsed) {
         mTabGroupId = tabGroupId;
         mTitle = title;
         mColor = color;
@@ -37,7 +37,7 @@ public class TabGroupCollectionData {
 
     @CalledByNative
     public static TabGroupCollectionData create(
-            @JniType("base::Token") Token tabGroupId,
+            @JniType("tab_groups::TabGroupId") TabGroupId tabGroupId,
             @JniType("std::u16string") String title,
             @TabGroupColorId int color,
             boolean isCollapsed) {
@@ -45,7 +45,7 @@ public class TabGroupCollectionData {
     }
 
     /** Returns the tab group ID. */
-    public Token getTabGroupId() {
+    public TabGroupId getTabGroupId() {
         return mTabGroupId;
     }
 

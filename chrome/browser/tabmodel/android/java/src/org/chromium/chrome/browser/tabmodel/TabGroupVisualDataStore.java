@@ -12,11 +12,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabGroupCollectionData;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,15 +36,15 @@ public class TabGroupVisualDataStore {
     private static final String TAB_GROUP_TITLES_TOKEN_FILE_NAME = "tab_group_titles_token";
     private static final String TAB_GROUP_COLLAPSED_TOKEN_FILE_NAME = "tab_group_collapsed_token";
     private static final String TAB_GROUP_COLORS_TOKEN_FILE_NAME = "tab_group_colors_token";
-    private static final Map<Token, TabGroupCollectionData> sGroupsCache = new HashMap<>();
+    private static final Map<TabGroupId, TabGroupCollectionData> sGroupsCache = new HashMap<>();
 
     /**
      * Deletes all the data for keys not in {@code tabGroupTokenIdStrings}. This should only be
      * performed synchronously on the UI thread with an exhaustive list of in-use tab group ids from
      * all tab group models.
      *
-     * @param tabGroupTokenIdStrings The set of all the stringified {@link Token} tab group ids that
-     *     are known about.
+     * @param tabGroupTokenIdStrings The set of all the stringified {@link TabGroupId}s that are
+     *     known about.
      */
     public static void deleteTabGroupDataExcluding(Set<String> tabGroupTokenIdStrings) {
         assertOnUiThread();
@@ -80,10 +80,10 @@ public class TabGroupVisualDataStore {
      *
      * <p>Package protected as all access should route through the {@link TabModel}.
      *
-     * @param tabGroupId The token identifier for the tab group.
+     * @param tabGroupId The identifier for the tab group.
      * @return True if the tab group data is currently cached, false otherwise.
      */
-    /* package */ static boolean isTabGroupCachedForRestore(Token tabGroupId) {
+    /* package */ static boolean isTabGroupCachedForRestore(TabGroupId tabGroupId) {
         return sGroupsCache.containsKey(tabGroupId);
     }
 
@@ -93,7 +93,7 @@ public class TabGroupVisualDataStore {
      * @param tabGroupId The identifier for the tab group.
      * @param title The tab group title to store.
      */
-    /* package */ static void storeTabGroupTitle(Token tabGroupId, String title) {
+    /* package */ static void storeTabGroupTitle(TabGroupId tabGroupId, String title) {
         flushCachedData(tabGroupId);
         if (isTitleUnset(title)) {
             deleteTabGroupTitle(tabGroupId);
@@ -107,7 +107,7 @@ public class TabGroupVisualDataStore {
      *
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupTitle(Token tabGroupId) {
+    /* package */ static void deleteTabGroupTitle(TabGroupId tabGroupId) {
         flushCachedData(tabGroupId);
         getTokenTitleSharedPreferences().edit().remove(tabGroupId.toString()).apply();
     }
@@ -120,7 +120,7 @@ public class TabGroupVisualDataStore {
      *     TabGroupTitleUtils#UNSET_TAB_GROUP_TITLE}. If the group is present in the cache, data
      *     will be read from there first.
      */
-    /* package */ static String getTabGroupTitle(Token tabGroupId) {
+    /* package */ static String getTabGroupTitle(TabGroupId tabGroupId) {
         TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.getTitle();
@@ -140,7 +140,8 @@ public class TabGroupVisualDataStore {
      * @param tabGroupId The identifier for the tab group.
      * @param color The tab group color {@link TabGroupColorId} to store.
      */
-    /* package */ static void storeTabGroupColor(Token tabGroupId, @TabGroupColorId int color) {
+    /* package */ static void storeTabGroupColor(
+            TabGroupId tabGroupId, @TabGroupColorId int color) {
         flushCachedData(tabGroupId);
         getTokenColorSharedPreferences().edit().putInt(tabGroupId.toString(), color).apply();
     }
@@ -150,7 +151,7 @@ public class TabGroupVisualDataStore {
      *
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupColor(Token tabGroupId) {
+    /* package */ static void deleteTabGroupColor(TabGroupId tabGroupId) {
         flushCachedData(tabGroupId);
         getTokenColorSharedPreferences().edit().remove(tabGroupId.toString()).apply();
     }
@@ -163,7 +164,7 @@ public class TabGroupVisualDataStore {
      *     TabGroupColorUtils#INVALID_COLOR_ID}. If the group is present in the cache, data will be
      *     read from there first.
      */
-    /* package */ static int getTabGroupColor(Token tabGroupId) {
+    /* package */ static int getTabGroupColor(TabGroupId tabGroupId) {
         TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.getColor();
@@ -183,7 +184,7 @@ public class TabGroupVisualDataStore {
      * @param tabGroupId The identifier for the tab group.
      * @param isCollapsed If the tab group is collapsed or expanded.
      */
-    /* package */ static void storeTabGroupCollapsed(Token tabGroupId, boolean isCollapsed) {
+    /* package */ static void storeTabGroupCollapsed(TabGroupId tabGroupId, boolean isCollapsed) {
         flushCachedData(tabGroupId);
         if (isCollapsed) {
             getTokenCollapsedSharedPreferences()
@@ -200,7 +201,7 @@ public class TabGroupVisualDataStore {
      *
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupCollapsed(Token tabGroupId) {
+    /* package */ static void deleteTabGroupCollapsed(TabGroupId tabGroupId) {
         flushCachedData(tabGroupId);
         getTokenCollapsedSharedPreferences().edit().remove(tabGroupId.toString()).apply();
     }
@@ -212,7 +213,7 @@ public class TabGroupVisualDataStore {
      * @return Whether the tab group is collapsed or expanded. If the group is present in the cache,
      *     data will be read from there first.
      */
-    /* package */ static boolean getTabGroupCollapsed(Token tabGroupId) {
+    /* package */ static boolean getTabGroupCollapsed(TabGroupId tabGroupId) {
         TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.isCollapsed();
@@ -230,7 +231,7 @@ public class TabGroupVisualDataStore {
      *
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteAllVisualDataForGroup(Token tabGroupId) {
+    /* package */ static void deleteAllVisualDataForGroup(TabGroupId tabGroupId) {
         deleteTabGroupTitle(tabGroupId);
         deleteTabGroupColor(tabGroupId);
         deleteTabGroupCollapsed(tabGroupId);
@@ -268,9 +269,9 @@ public class TabGroupVisualDataStore {
      * group.
      *
      * @param rootId The root ID of the tab group.
-     * @param tabGroupId The token identifier for the tab group.
+     * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void migrateToTokenKeyedStorage(int rootId, Token tabGroupId) {
+    /* package */ static void migrateToTokenKeyedStorage(int rootId, TabGroupId tabGroupId) {
         assert rootId != Tab.INVALID_TAB_ID;
         Context context = ContextUtils.getApplicationContext();
         String rootIdKey = String.valueOf(rootId);
@@ -304,9 +305,9 @@ public class TabGroupVisualDataStore {
      * SharedPreferences. This prevents data loss for properties not currently being updated when
      * the cache entry is invalidated.
      *
-     * @param tabGroupId The token identifier for the tab group.
+     * @param tabGroupId The identifier for the tab group.
      */
-    private static void flushCachedData(Token tabGroupId) {
+    private static void flushCachedData(TabGroupId tabGroupId) {
         TabGroupCollectionData data = sGroupsCache.remove(tabGroupId);
         if (data == null) return;
 

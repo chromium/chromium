@@ -426,7 +426,7 @@ public class TabCollectionTabModelImplUnitTest {
     public void testAddTab_MigratesRootIdVisualDataAndResetsRootId() {
         @TabId int rootId = 456;
         @TabId int tabId = 789;
-        Token tabGroupId = new Token(123L, 456L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(123L, 456L));
         String groupTitle = "Restored Group";
         int groupColor = 1;
         Context context = ContextUtils.getApplicationContext();
@@ -445,7 +445,7 @@ public class TabCollectionTabModelImplUnitTest {
 
         MockTab tab = createMockTab(tabId, mProfile);
         tab.setRootId(rootId);
-        tab.setTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        tab.setTabGroupId(tabGroupId);
         tab.setIsInitialized(true);
 
         mTabModel.addTab(
@@ -460,7 +460,7 @@ public class TabCollectionTabModelImplUnitTest {
         verify(mTabCollectionTabModelImplJni)
                 .createTabGroup(
                         any(),
-                        eq(TabGroupId.fromRawToken(tabGroupId)),
+                        eq(tabGroupId),
                         eq(groupTitle),
                         eq(groupColor),
                         /* isCollapsed= */ eq(false));

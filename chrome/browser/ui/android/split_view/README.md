@@ -559,7 +559,7 @@ The following table summarizes equivalent concepts in cross-platform code, WML, 
 | `TabInterface` CRUD APIs (C++) | `TabModel` (C++) | C++:<br>`TabAndroid`<br><br>Java:<br>`Tab`<br>`TabImpl` |
 | `TabInterface` observation APIs (C++):<br>`RegisterDidActivate()` `RegisterDidBecomeVisible()` `RegisterDidInsert()` … | `TabModel` (C++) implements them. | `TabAndroid` (C++) implements the cross-platform observation APIs.<br><br>Additionally, there is a Java `TabObserver`. |
 | `TabListInterfaceObserver` (C++) | `TabStripModelObserver` (C++) | C++:<br>`TabModelObserverJniBridge`<br><br>Java:<br>`TabModelObserver` |
-| `SplitTabId` (C++) | — | `Token` (Java)<br><br>From Calder Kitagawa: “*We should consider aliasing this so it doesn't get confused with [TabGroupId](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabGroupCollectionData.java;l=43;drc=706f79336961dca0261b13c9d582500207079040).*”<br><br>The Java `Token` is final, so one way is to create a wrapper class as an alias:<br><br>`public final class SplitTabId { public final Token mToken; }`<br><br>`public final class TabGroupId { public final Token mToken; }` |
+| `SplitTabId` (C++) | — | `SplitTabId` (new Java class extending `TokenId`, mirroring `TabGroupId extends TokenId` in `org.chromium.components.tab_groups`) |
 | `SplitTabLayout` (C++) | — | `@SplitTabLayout` (Java enum generated from C++) |
 | `SplitTabVisualData` (C++) | — | `SplitTabVisualData` (new Java class) |
 

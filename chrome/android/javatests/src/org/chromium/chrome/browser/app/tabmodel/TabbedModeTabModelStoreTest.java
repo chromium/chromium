@@ -26,7 +26,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.Holder;
-import org.chromium.base.Token;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
@@ -233,23 +232,22 @@ public class TabbedModeTabModelStoreTest {
         @TabId int tabId1 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(0).getId());
         @TabId int tabId2 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(1).getId());
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            return TabGroupId.toOptionalToken(
-                                    mTabModel.getTabById(tabId1).getTabGroupId());
+                            return mTabModel.getTabById(tabId1).getTabGroupId();
                         });
         assertNotNull(groupId);
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
         boolean found1 = false;
-        Token actualGroupId1 = null;
+        TabGroupId actualGroupId1 = null;
         boolean found2 = false;
-        Token actualGroupId2 = null;
+        TabGroupId actualGroupId2 = null;
         for (StorageLoadedData.LoadedTabState lts : data.getLoadedTabStates()) {
             if (lts.tabId == tabId1) {
                 found1 = true;
@@ -278,7 +276,7 @@ public class TabbedModeTabModelStoreTest {
         String newTitle = "New Group Title";
         @TabGroupColorId Integer newColor = TabGroupColorId.BLUE;
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
@@ -288,7 +286,7 @@ public class TabbedModeTabModelStoreTest {
                             TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
                             mTabModel.setTabGroupTitle(id, newTitle);
                             mTabModel.setTabGroupColor(id, newColor);
-                            return id.getToken();
+                            return id;
                         });
 
         boolean found = false;
@@ -318,16 +316,14 @@ public class TabbedModeTabModelStoreTest {
         @TabId int tabId1 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(0).getId());
         @TabId int tabId2 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(1).getId());
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
                                     List.of(mTabModel.getTabByIdChecked(tabId2)),
                                     mTabModel.getTabByIdChecked(tabId1),
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
-                            Token id =
-                                    TabGroupId.toOptionalToken(
-                                            mTabModel.getTabById(tabId1).getTabGroupId());
+                            TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
                             assertNotNull(id);
                             Tab tab2 = mTabModel.getTabById(tabId2);
                             mTabModel
@@ -410,7 +406,7 @@ public class TabbedModeTabModelStoreTest {
         @TabId int tabId1 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(0).getId());
         @TabId int tabId2 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(1).getId());
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
@@ -430,14 +426,14 @@ public class TabbedModeTabModelStoreTest {
 
                             mTabModel.cancelTabClosure(tabId1);
                             mTabModel.cancelTabClosure(tabId2);
-                            return groupIdInternal.getToken();
+                            return groupIdInternal;
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
         boolean found1 = false;
-        Token actualGroupId1 = null;
+        TabGroupId actualGroupId1 = null;
         boolean found2 = false;
-        Token actualGroupId2 = null;
+        TabGroupId actualGroupId2 = null;
         for (StorageLoadedData.LoadedTabState lts : data.getLoadedTabStates()) {
             if (lts.tabId == tabId1) {
                 found1 = true;
@@ -463,7 +459,7 @@ public class TabbedModeTabModelStoreTest {
         @TabId int tabId1 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(0).getId());
         @TabId int tabId2 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(1).getId());
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
@@ -472,7 +468,7 @@ public class TabbedModeTabModelStoreTest {
                                     TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
                             TabGroupId id = mTabModel.getTabById(tabId1).getTabGroupId();
                             mTabModel.setTabGroupCollapsed(id, true);
-                            return id.getToken();
+                            return id;
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -525,7 +521,7 @@ public class TabbedModeTabModelStoreTest {
         @TabId int tabId1 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(0).getId());
         @TabId int tabId2 = runOnUiThreadBlocking(() -> mTabModel.getTabAt(1).getId());
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             mTabModel.mergeListOfTabsToGroup(
@@ -539,7 +535,7 @@ public class TabbedModeTabModelStoreTest {
                                             .allowUndo(false)
                                             .build();
                             mTabModel.getTabRemover().closeTabs(params, /* allowDialog= */ false);
-                            return id.getToken();
+                            return id;
                         });
 
         StorageLoadedData data = loadAllDataSync(WINDOW_TAG, false);
@@ -633,13 +629,12 @@ public class TabbedModeTabModelStoreTest {
     public void singleTabGroup() throws Exception {
         @TabId int tabId = getActiveTabId();
 
-        Token groupId =
+        TabGroupId groupId =
                 runOnUiThreadBlocking(
                         () -> {
                             Tab tab = mTabModel.getTabById(tabId);
                             mTabModel.createSingleTabGroup(tab);
-                            return TabGroupId.toOptionalToken(
-                                    mTabModel.getTabById(tabId).getTabGroupId());
+                            return mTabModel.getTabById(tabId).getTabGroupId();
                         });
         assertNotNull(groupId);
 

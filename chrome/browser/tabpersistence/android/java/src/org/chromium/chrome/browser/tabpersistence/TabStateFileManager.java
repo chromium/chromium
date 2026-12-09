@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabUserAgent;
 import org.chromium.chrome.browser.tab.WebContentsState;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.io.BufferedOutputStream;
@@ -594,7 +595,7 @@ public class TabStateFileManager {
                 if (tokenHigh == 0 && tokenLow == 0) {
                     tabState.tabGroupId = null;
                 } else {
-                    tabState.tabGroupId = new Token(tokenHigh, tokenLow);
+                    tabState.tabGroupId = TabGroupId.fromRawToken(new Token(tokenHigh, tokenLow));
                 }
             } catch (EOFException eof) {
                 tabState.tabGroupId = null;
@@ -827,8 +828,8 @@ public class TabStateFileManager {
             long tokenHigh = NO_TAB_GROUP_ID;
             long tokenLow = NO_TAB_GROUP_ID;
             if (state.tabGroupId != null) {
-                tokenHigh = state.tabGroupId.getHigh();
-                tokenLow = state.tabGroupId.getLow();
+                tokenHigh = state.tabGroupId.getToken().getHigh();
+                tokenLow = state.tabGroupId.getToken().getLow();
             }
             dataOutputStream.writeLong(tokenHigh);
             dataOutputStream.writeLong(tokenLow);

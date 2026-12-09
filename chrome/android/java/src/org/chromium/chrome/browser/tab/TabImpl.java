@@ -1845,7 +1845,7 @@ class TabImpl implements Tab {
             mParentId = state.parentId;
         }
         setRootId(state.rootId == Tab.INVALID_TAB_ID ? mId : state.rootId);
-        setTabGroupId(TabGroupId.fromOptionalToken(state.tabGroupId));
+        setTabGroupId(state.tabGroupId);
         setUserAgent(state.userAgent);
         setTabHasSensitiveContent(state.tabHasSensitiveContent);
         setIsPinned(state.isPinned);

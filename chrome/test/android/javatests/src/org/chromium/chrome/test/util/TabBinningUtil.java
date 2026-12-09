@@ -66,7 +66,7 @@ public class TabBinningUtil {
                             binIndex++;
                             verifyNoDuplicateGroupIds(groupId, alreadySeenGroupIds);
 
-                            tabBins.add(new TabBin(TabGroupId.toOptionalToken(groupId)));
+                            tabBins.add(new TabBin(groupId));
                         }
                         List<Tab> tabList = tabBins.get(binIndex).tabs;
                         tabList.add(tab);

@@ -610,7 +610,7 @@ public class ActorBackgroundActuationIntegrationTest {
                             selector, activity.getLayoutManager(), originalTabId);
 
                     TabState placeholderTabState = new TabState();
-                    placeholderTabState.tabGroupId = tabGroupId.getToken();
+                    placeholderTabState.tabGroupId = tabGroupId;
 
                     Tab restoredTab =
                             BackgroundTabRestorationHelper.maybeRestoreBackgroundTab(

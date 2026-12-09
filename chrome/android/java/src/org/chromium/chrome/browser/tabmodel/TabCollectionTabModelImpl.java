@@ -1230,15 +1230,14 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             @Nullable Boolean isCollapsed,
             boolean animate) {
         assertOnUiThread();
-        Token rawToken = tabGroupId.getToken();
 
-        boolean isCached = TabGroupVisualDataStore.isTabGroupCachedForRestore(rawToken);
+        boolean isCached = TabGroupVisualDataStore.isTabGroupCachedForRestore(tabGroupId);
 
         boolean titleChanged = false;
         if (title != null) {
-            String currentTitle = TabGroupVisualDataStore.getTabGroupTitle(rawToken);
+            String currentTitle = TabGroupVisualDataStore.getTabGroupTitle(tabGroupId);
             if (isCached || !Objects.equals(currentTitle, title)) {
-                TabGroupVisualDataStore.storeTabGroupTitle(rawToken, title);
+                TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId, title);
                 if (!Objects.equals(currentTitle, title)) {
                     titleChanged = true;
                 }
@@ -1248,12 +1247,12 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         boolean colorChanged = false;
         @TabGroupColorId Integer sanitizedColorId = null;
         if (colorId != null) {
-            int currentColorId = TabGroupVisualDataStore.getTabGroupColor(rawToken);
+            int currentColorId = TabGroupVisualDataStore.getTabGroupColor(tabGroupId);
             if (isCached || currentColorId != colorId) {
                 if (colorId == TabGroupColorUtils.INVALID_COLOR_ID) {
-                    TabGroupVisualDataStore.deleteTabGroupColor(rawToken);
+                    TabGroupVisualDataStore.deleteTabGroupColor(tabGroupId);
                 } else {
-                    TabGroupVisualDataStore.storeTabGroupColor(rawToken, colorId);
+                    TabGroupVisualDataStore.storeTabGroupColor(tabGroupId, colorId);
                 }
                 if (currentColorId != colorId) {
                     colorChanged = true;
@@ -1267,9 +1266,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         boolean collapsedChanged = false;
         if (isCollapsed != null) {
-            boolean currentCollapsed = TabGroupVisualDataStore.getTabGroupCollapsed(rawToken);
+            boolean currentCollapsed = TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId);
             if (isCached || currentCollapsed != isCollapsed) {
-                TabGroupVisualDataStore.storeTabGroupCollapsed(rawToken, isCollapsed);
+                TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId, isCollapsed);
                 if (currentCollapsed != isCollapsed) {
                     collapsedChanged = true;
                 }
@@ -1922,8 +1921,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         boolean createNewGroup = tabGroupId != null && !containsTabGroup(tabGroupId);
         if (createNewGroup) {
             assumeNonNull(tabGroupId);
-            TabGroupVisualDataStore.migrateToTokenKeyedStorage(
-                    tab.getRootId(), tabGroupId.getToken());
+            TabGroupVisualDataStore.migrateToTokenKeyedStorage(tab.getRootId(), tabGroupId);
             createDetachedTabGroup(tabGroupId);
         }
         // When migrating to tab collections we cease the use of root id. After reading any
@@ -3094,18 +3092,17 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     private void createDetachedTabGroup(TabGroupId tabGroupId) {
-        Token token = tabGroupId.getToken();
-        String title = TabGroupVisualDataStore.getTabGroupTitle(token);
+        String title = TabGroupVisualDataStore.getTabGroupTitle(tabGroupId);
 
-        int storedColorId = TabGroupVisualDataStore.getTabGroupColor(token);
+        int storedColorId = TabGroupVisualDataStore.getTabGroupColor(tabGroupId);
         @TabGroupColorId int colorId;
         if (storedColorId != TabGroupColorUtils.INVALID_COLOR_ID) {
             colorId = storedColorId;
         } else {
             colorId = TabGroupColorUtils.getNextSuggestedColorId(this);
-            TabGroupVisualDataStore.storeTabGroupColor(token, colorId);
+            TabGroupVisualDataStore.storeTabGroupColor(tabGroupId, colorId);
         }
-        boolean isCollapsed = TabGroupVisualDataStore.getTabGroupCollapsed(token);
+        boolean isCollapsed = TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId);
 
         TabCollectionTabModelImplJni.get()
                 .createTabGroup(
@@ -3238,7 +3235,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     private void closeDetachedTabGroup(TabGroupId tabGroupId) {
-        TabGroupVisualDataStore.deleteAllVisualDataForGroup(tabGroupId.getToken());
+        TabGroupVisualDataStore.deleteAllVisualDataForGroup(tabGroupId);
         TabCollectionTabModelImplJni.get()
                 .closeDetachedTabGroup(
                         assertNonNull(mNativeTabCollectionTabModelImplPtr), tabGroupId);

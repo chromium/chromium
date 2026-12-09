@@ -6,9 +6,9 @@ package org.chromium.chrome.browser.tab;
 
 import android.graphics.Color;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.util.ColorUtils;
 import org.chromium.url.GURL;
 
@@ -39,7 +39,7 @@ public class TabState {
     @Deprecated public int rootId;
 
     /** The tab group ID. */
-    public @Nullable Token tabGroupId;
+    public @Nullable TabGroupId tabGroupId;
 
     public long timestampMillis = TIMESTAMP_NOT_SET;
     public @Nullable String openerAppId;

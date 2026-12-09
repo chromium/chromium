@@ -24,7 +24,6 @@ import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 
 /**
@@ -138,7 +137,7 @@ public class LiveBackgroundTab implements BackgroundPoolTab {
      */
     private static void transferPlaceholderMetadata(Tab targetTab, TabState placeholderState) {
         if (placeholderState.tabGroupId != null) {
-            targetTab.setTabGroupId(TabGroupId.fromRawToken(placeholderState.tabGroupId));
+            targetTab.setTabGroupId(placeholderState.tabGroupId);
         }
     }
 

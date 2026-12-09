@@ -13,10 +13,10 @@ import org.jni_zero.JniType;
 import org.jni_zero.JniTypeToken;
 import org.jni_zero.JniUniquePtr;
 
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.nio.ByteBuffer;
@@ -128,7 +128,7 @@ public class StorageLoadedData implements Destroyable {
             @TabLaunchType int launchTypeAtCreation,
             @TabUserAgent int userAgent,
             long lastNavigationCommittedTimestampMillis,
-            @Nullable Token tabGroupId,
+            @Nullable @JniType("std::optional<tab_groups::TabGroupId>") TabGroupId tabGroupId,
             boolean tabHasSensitiveContent,
             boolean isPinned,
             @Nullable @JniType("std::string") String url) {

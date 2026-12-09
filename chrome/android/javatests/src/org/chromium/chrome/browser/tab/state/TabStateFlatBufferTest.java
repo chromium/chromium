@@ -33,6 +33,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.util.ByteBufferTestUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.io.File;
@@ -299,7 +300,7 @@ public class TabStateFlatBufferTest {
         TabState state = new TabState();
         state.parentId = 4;
         state.rootId = 5;
-        state.tabGroupId = new Token(1L, 2L);
+        state.tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         state.themeColor = TabState.UNSPECIFIED_THEME_COLOR;
         state.tabLaunchTypeAtCreation = TabLaunchType.FROM_CHROME_UI;
         state.userAgent = UserAgentType.DESKTOP;

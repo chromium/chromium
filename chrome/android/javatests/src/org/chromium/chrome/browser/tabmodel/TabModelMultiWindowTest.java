@@ -166,7 +166,7 @@ public class TabModelMultiWindowTest {
         createTabGroup(2, tabModel);
 
         // Create an invalid group ID.
-        Token invalidGroupId = Token.EMPTY;
+        TabGroupId invalidGroupId = TabGroupId.fromRawToken(Token.EMPTY);
 
         // Create a new window.
         ChromeTabbedActivity activity2 = createNewWindow();
@@ -180,9 +180,7 @@ public class TabModelMultiWindowTest {
                 () -> {
                     boolean moved =
                             mTabModelJni.moveTabGroupToWindowForTesting(
-                                    TabGroupId.fromRawToken(invalidGroupId),
-                                    nativeBrowserWindow2,
-                                    /* newIndex= */ 0);
+                                    invalidGroupId, nativeBrowserWindow2, /* newIndex= */ 0);
                     assertFalse(moved);
                 });
     }

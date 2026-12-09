@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateFrozenT
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateNewTabArguments;
 import org.chromium.chrome.browser.tabmodel.RecordingTabCreator.TabCreationData;
 import org.chromium.chrome.browser.tabmodel.TabOrchestratorType;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -232,8 +233,8 @@ public class TabStoreMetricsServiceUnitTest {
                 TabStoreMetricsService.getForBucket(
                         new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
 
-        Token groupId1 = new Token(10L, 20L);
-        Token groupId2 = new Token(30L, 40L);
+        TabGroupId groupId1 = TabGroupId.fromRawToken(new Token(10L, 20L));
+        TabGroupId groupId2 = TabGroupId.fromRawToken(new Token(30L, 40L));
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         authFrozen.add(
@@ -263,7 +264,7 @@ public class TabStoreMetricsServiceUnitTest {
         initialWatcher.assertExpected();
 
         // Subsequent invocation with count changes DOES emit expected delta histograms.
-        Token groupId3 = new Token(50L, 60L);
+        TabGroupId groupId3 = TabGroupId.fromRawToken(new Token(50L, 60L));
         authNew.add(new TabCreationData(4, "http://url4.com", 0L, /* isPinned= */ true, groupId3));
 
         var histogramWatcher =

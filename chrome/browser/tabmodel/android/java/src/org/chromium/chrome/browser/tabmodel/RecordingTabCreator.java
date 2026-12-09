@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -13,6 +12,7 @@ import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateStorageFlagHelper;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 
@@ -35,7 +35,7 @@ public class RecordingTabCreator implements TabCreator {
         public final @Nullable String url;
         public final long timestampMillis;
         public final boolean isPinned;
-        public final @Nullable Token tabGroupId;
+        public final @Nullable TabGroupId tabGroupId;
 
         /**
          * @param id The ID of the tab (if frozen, otherwise Tab.INVALID_TAB_ID).
@@ -49,7 +49,7 @@ public class RecordingTabCreator implements TabCreator {
                 @Nullable String url,
                 long timestampMillis,
                 boolean isPinned,
-                @Nullable Token tabGroupId) {
+                @Nullable TabGroupId tabGroupId) {
             this.id = id;
             this.url = url;
             this.timestampMillis = timestampMillis;

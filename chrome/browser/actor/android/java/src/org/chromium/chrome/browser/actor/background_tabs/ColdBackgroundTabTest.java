@@ -32,6 +32,7 @@ import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 /** Unit tests for {@link ColdBackgroundTab}. */
@@ -85,10 +86,10 @@ public class ColdBackgroundTabTest {
 
     @Test
     public void testAttachTab_createsFrozenTabWithOriginalTabIdAndClearsPlaceholderState() {
-        Token placeholderGroupToken = new Token(3L, 4L);
+        TabGroupId placeholderGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         TabState placeholderState = new TabState();
         placeholderState.contentsState = mPlaceholderContentsState;
-        placeholderState.tabGroupId = placeholderGroupToken;
+        placeholderState.tabGroupId = placeholderGroupId;
         placeholderState.isPinned = true;
 
         ColdBackgroundTab tab =
@@ -108,7 +109,7 @@ public class ColdBackgroundTabTest {
         Tab attachedTab = tab.attachTab(mTabModel, DESTINATION_INDEX, placeholderState);
 
         assertEquals(mTab, attachedTab);
-        assertEquals(placeholderGroupToken, mBackgroundTabState.tabGroupId);
+        assertEquals(placeholderGroupId, mBackgroundTabState.tabGroupId);
         assertTrue(mBackgroundTabState.isPinned);
         verify(mBackgroundTabPool).removeTabById(ORIGINAL_TAB_ID);
         verify(mTabCreator)

@@ -127,16 +127,16 @@ public class LiveBackgroundTabTest {
                         PLACEHOLDER_TAB_ID,
                         /* originalTabIndex= */ TabModel.INVALID_TAB_INDEX);
 
-        Token placeholderGroupToken = new Token(3L, 4L);
+        TabGroupId placeholderGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         TabState placeholderState = new TabState();
         placeholderState.contentsState = mPlaceholderContentsState;
-        placeholderState.tabGroupId = placeholderGroupToken;
+        placeholderState.tabGroupId = placeholderGroupId;
         placeholderState.isPinned = true;
 
         Tab attached = mLiveBackgroundTab.attachTab(mTabModel, 2, placeholderState);
 
         assertSame(mTab, attached);
-        verify(mTab).setTabGroupId(TabGroupId.fromOptionalToken(placeholderGroupToken));
+        verify(mTab).setTabGroupId(placeholderGroupId);
         assertNull(placeholderState.contentsState);
         verify(mTabModel).pinTab(TAB_ID, /* showUngroupDialog= */ false);
         verify(mTabModel).moveTab(TAB_ID, 2);
