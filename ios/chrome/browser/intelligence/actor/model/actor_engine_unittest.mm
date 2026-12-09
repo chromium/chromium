@@ -959,7 +959,7 @@ TEST_F(ActorEngineFailCurrentToolTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Acting", act_future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil(
@@ -985,7 +985,7 @@ TEST_F(ActorEngineFailCurrentToolTest,
   // `Act()`.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
   EXPECT_TRUE(confirm_future.Get());
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
 }
@@ -1002,7 +1002,7 @@ TEST_F(ActorEngineFailCurrentToolTest,
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Acting", act_future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil(
@@ -1024,8 +1024,8 @@ TEST_F(ActorEngineFailCurrentToolTest,
       [this]() { return HasTaskDeferredFinishToolInvoke(); }));
   EXPECT_FALSE(act_future.IsReady());
 
-  // Resolve the first confirmation, which transitions back to `kActing` and
-  // posts `FlushDeferredFinishToolInvoke()`.
+  // Resolve the first confirmation, which transitions back to `kActing`,
+  // delivers the decision, and posts `FlushDeferredFinishToolInvoke()`.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
   EXPECT_TRUE(first_confirm_future.Get());
   ASSERT_EQ(ActorTaskState::kActing, task_->GetState());
@@ -1058,7 +1058,7 @@ TEST_F(ActorEngineFailCurrentToolTest,
       [this]() { return !hooks_.execute_callback.is_null(); }));
   CompleteExecution(ToolExecutionResult::Ok());
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(2u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
   EXPECT_TRUE(results[1].tool_result.IsOk());
@@ -1329,9 +1329,9 @@ TEST_F(ActorEngineOriginGatingTest, Act_NavigationBlockedByOriginGating) {
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
@@ -1365,9 +1365,9 @@ TEST_F(ActorEngineOriginGatingTest, Act_NavigationAllowedByOriginGating) {
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -1815,9 +1815,9 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -1841,9 +1841,9 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
@@ -1903,9 +1903,9 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -1988,9 +1988,9 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -2041,7 +2041,7 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
@@ -2053,7 +2053,7 @@ TEST_F(ActorEngineOriginGatingTest,
 
   [intervention_delegate runNavigationConfirmationCompletion:NO];
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
@@ -2106,9 +2106,9 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
 
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -2154,7 +2154,7 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Acting", future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
@@ -2163,7 +2163,7 @@ TEST_F(ActorEngineOriginGatingTest,
   EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
   [intervention_delegate runNavigationConfirmationCompletion:NO];
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(mojom::ActionResultCode::kUrlBlocked,
@@ -2242,10 +2242,10 @@ TEST_F(ActorEngineOriginGatingTest, PageActionRequiresHttpsOrLocalhost) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Acting", future.GetCallback());
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(results[0].tool_result.code(),
@@ -2311,7 +2311,7 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Acting", future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
@@ -2320,7 +2320,7 @@ TEST_F(ActorEngineOriginGatingTest,
   EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
   [intervention_delegate runNavigationConfirmationCompletion:NO];
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(results[0].tool_result.code(),
@@ -2343,10 +2343,10 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Acting", future.GetCallback());
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
   EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
@@ -2384,10 +2384,10 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
   EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
@@ -2426,7 +2426,7 @@ TEST_F(
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
@@ -2435,7 +2435,7 @@ TEST_F(
   EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
   [intervention_delegate runNavigationConfirmationCompletion:NO];
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(results[0].tool_result.code(),
@@ -2481,10 +2481,10 @@ TEST_F(ActorEngineOriginGatingTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Acting", act_future.GetCallback());
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(results[0].tool_result.code(),
@@ -2689,10 +2689,10 @@ TEST_F(ActorEngineOriginGatingTest, Act_DangerousMimeTypeBlocksNavigation) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(results[0].tool_result.code(),
@@ -2769,7 +2769,7 @@ TEST_F(ActorEngineOptimizationGuideTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(action));
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Navigating", future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
@@ -2782,7 +2782,7 @@ TEST_F(ActorEngineOptimizationGuideTest,
 
   [intervention_delegate runNavigationConfirmationCompletion:YES];
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
 

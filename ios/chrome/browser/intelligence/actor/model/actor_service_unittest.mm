@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 
+#import <memory>
 #import <optional>
 #import <set>
 #import <string>
@@ -12,6 +13,7 @@
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/to_string.h"
@@ -22,6 +24,7 @@
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "base/test/values_test_util.h"
+#import "base/time/time.h"
 #import "base/types/expected.h"
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/core/task_source_info.h"
@@ -330,27 +333,18 @@ class ActorServiceTest : public PlatformTest {
     return service->journal_.get();
   }
 
-  // Completes the page context extraction that follows an act of `task_id`
-  // with one page context and no action results.
-  void CompleteActObservations(ActorService* service,
-                               ActorTaskId task_id,
-                               PerformActionsCallback callback) {
-    std::vector<std::unique_ptr<TabObservationResponse>> contexts;
-    contexts.push_back(std::make_unique<TabObservationResponse>(
-        web::WebStateID::NewUnique(), PageContextWrapperCallbackResponse(),
-        true));
-    service->OnActObservationsComplete(
-        /*observation_id=*/0, task_id, std::move(callback),
-        PerformActionsResult(), std::move(contexts));
-  }
-
   // Delivers a successful completion of the actions of `task_id` to `service`,
-  // as `ActorTask::Act()` would.
+  // as `ActorTask::Act()` would, carrying a tab observation.
   void CompleteAct(ActorService* service,
                    ActorTaskId task_id,
                    PerformActionsCallback callback) {
-    service->OnActCompleted(task_id, std::move(callback),
-                            MakeActionResults(mojom::ActionResultCode::kOk));
+    PerformActionsResult result =
+        MakePerformActionsResult(mojom::ActionResultCode::kOk);
+    result.page_contexts.push_back(std::make_unique<TabObservationResponse>(
+        web::WebStateID::NewUnique(), PageContextWrapperCallbackResponse(),
+        /*web_state_exists=*/true));
+    service->DeliverTaskReply<PerformActionsResult>(
+        task_id, std::move(callback), std::move(result));
   }
 
   ActorToolFactory* GetToolFactory(ActorService* service) {
@@ -362,9 +356,14 @@ class ActorServiceTest : public PlatformTest {
     return service->profile_context_resolver_.get();
   }
 
-  // Returns whether a PageContext extraction is in progress.
+  // Returns whether any active task has a tab observation in progress.
   bool HasPendingObservation(ActorService* service) {
-    return !service->pending_observations_.empty();
+    for (const auto& [task_id, task] : service->active_tasks_) {
+      if (task->HasPendingObservation()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -531,15 +530,14 @@ TEST_F(ActorServiceMockTimeTest, ShutdownDropsActWithInProgressObservation) {
   service->PerformActions(task_id, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
-  // Run the command, whose empty act completes and posts its completion.
-  RunAlreadyPostedTasks();
-  // Run the act completion, which starts the observation.
+  // Run the command, whose empty act starts the observation inline.
   RunAlreadyPostedTasks();
   ASSERT_TRUE(HasPendingObservation(service));
   ASSERT_FALSE(future.IsReady());
 
   service->Shutdown();
-  // `Shutdown()` destroyed the controller and closed its journal entries.
+  // `Shutdown()` destroys the task and its `TabObservationController`, closing
+  // the observation's journal spans before `journal_` is destroyed.
   EXPECT_FALSE(HasPendingObservation(service));
   // Go past the extraction timeout, which would otherwise have replied.
   task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
@@ -1735,10 +1733,7 @@ TEST_F(ActorServiceTest, ActObservationCompletingSynchronouslyRepliesAsync) {
   service->PerformActions(task_id, {}, "Update",
                           /*added_writable_mainframe_origins=*/{},
                           future.GetCallback());
-  // Run the command, whose empty act completes and posts its completion.
-  RunAlreadyPostedTasks();
-  EXPECT_FALSE(future.IsReady());
-  // Run the act completion, which starts the observation; its synchronous
+  // Run the command: the empty act starts its observation, whose synchronous
   // extraction result is posted rather than replied right away.
   RunAlreadyPostedTasks();
   EXPECT_TRUE(HasPendingObservation(service));
@@ -2011,11 +2006,11 @@ TEST_F(ActorServiceMockTimeTest, InterruptTaskStoppedDuringObservation) {
   FlushCurrentSequence();
   ASSERT_TRUE(HasPendingObservation(service));
 
+  const base::TimeTicks stop_time = base::TimeTicks::Now();
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
 
-  // End the observation through its timeout.
-  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
-  ASSERT_TRUE(future.IsReady());
+  ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(stop_time, base::TimeTicks::Now());
   ASSERT_FALSE(future.Get().has_value());
   EXPECT_EQ(InterventionError::kTaskWentAway, future.Get().error());
 }
@@ -2566,20 +2561,30 @@ TEST_F(ActorServiceTest, ShutdownWithPendingDelete) {
 }
 
 // Test that a task stopped while the page contexts that follow its actions are
-// extracted replies with a single `kTaskWentAway` result and no page contexts.
-TEST_F(ActorServiceTest, ActObservationsAfterStopReplyTaskWentAway) {
+// extracted cancels the observation and replies immediately with a single
+// `kTaskWentAway` result and no page contexts.
+TEST_F(ActorServiceMockTimeTest, ActObservationsAfterStopReplyTaskWentAway) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
   ActorTaskId task_id = CreateTask(service);
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return !GetTask(service, task_id); }));
+  std::unique_ptr<web::FakeWebState> fake_web_state =
+      CreateWebStateWithHangingExtraction(profile_.get());
+  service->AddControlledWebState(task_id, fake_web_state.get());
 
   base::test::TestFuture<PerformActionsResult> future;
-  CompleteActObservations(service, task_id, future.GetCallback());
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          future.GetCallback());
+  RunAlreadyPostedTasks();
+  ASSERT_TRUE(HasPendingObservation(service));
+  ASSERT_FALSE(future.IsReady());
+
+  const base::TimeTicks stop_time = base::TimeTicks::Now();
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
 
   const PerformActionsResult& result = future.Get();
+  EXPECT_EQ(stop_time, base::TimeTicks::Now());
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             result.action_results[0].tool_result.code());
@@ -2592,7 +2597,6 @@ TEST_F(ActorServiceTest, ActObservationsAfterStopReplyTaskWentAway) {
 TEST_F(ActorServiceTest, ActCompletionAfterStopRepliesTaskWentAway) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
-  RecordingJournalObserver journal_observer(*GetJournal(service));
 
   ActorTaskId task_id = CreateTask(service);
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
@@ -2607,12 +2611,6 @@ TEST_F(ActorServiceTest, ActCompletionAfterStopRepliesTaskWentAway) {
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             result.action_results[0].tool_result.code());
   EXPECT_TRUE(result.page_contexts.empty());
-
-  std::vector<const mojom::JournalEntry*> finished_entries =
-      journal_observer.EntriesNamed("PerformActionsFinished");
-  ASSERT_EQ(1u, finished_entries.size());
-  EXPECT_EQ(base::ToString(mojom::ActionResultCode::kTaskWentAway),
-            FindJournalDetail(*finished_entries[0], "result_code"));
 }
 
 // Test that the task update notifications of a stop still pending when the

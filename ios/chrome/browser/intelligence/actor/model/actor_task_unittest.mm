@@ -12,12 +12,16 @@
 #import "base/functional/callback_helpers.h"
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/raw_ref.h"
+#import "base/scoped_observation.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/strings/to_string.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/bind.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "base/time/time.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/core/task_source_info.h"
@@ -53,9 +57,11 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -261,11 +267,12 @@ TaskSourceInfo TestSource() {
 
 // Receives the task state when an interrupt response runs, and the response.
 using ResponseFuture =
-    base::test::TestFuture<ActorTaskState, InterventionResult<InterruptReply>>;
+    base::test::TestFuture<ActorTaskState,
+                           InterventionResult<InterruptTaskResult>>;
 
 // Receives the terminal result of an interrupt.
 using InterruptFuture =
-    base::test::TestFuture<InterventionResult<InterruptReply>>;
+    base::test::TestFuture<InterventionResult<InterruptTaskResult>>;
 
 // Returns all raw log entries in the journal for testing.
 std::vector<mojom::JournalEntryPtr> GetLogsForTesting(
@@ -307,6 +314,28 @@ TestBackgroundContinuedProcessingTaskContext* CreateBackgroundTaskContext() {
                configuration:config
                finishHandler:nil];
 }
+
+// Records when post-action or post-interrupt tab observation starts.
+class ObservationStartObserver : public AggregatedJournal::Observer {
+ public:
+  ObservationStartObserver(AggregatedJournal& journal,
+                           std::vector<std::string>& events)
+      : events_(events) {
+    observation_.Observe(&journal);
+  }
+
+  void WillAddJournalEntry(const AggregatedJournal::Entry& entry) override {
+    if (entry.data->event == "RequestTabObservation" &&
+        entry.data->type == mojom::JournalEntryType::kBegin) {
+      events_->push_back("tab_observation_started");
+    }
+  }
+
+ private:
+  raw_ref<std::vector<std::string>> events_;
+  base::ScopedObservation<AggregatedJournal, AggregatedJournal::Observer>
+      observation_{this};
+};
 
 }  // namespace
 
@@ -373,11 +402,11 @@ class ActorTaskTest : public PlatformTest {
   }
 
   // Returns an `on_response` that records the task state and response.
-  InterventionResultCallback<InterruptReply> RecordStateOnResponse(
+  InterventionResultCallback<InterruptTaskResult> RecordStateOnResponse(
       ResponseFuture& future) {
     return base::BindLambdaForTesting(
         [&future,
-         task = task_.get()](InterventionResult<InterruptReply> result) {
+         task = task_.get()](InterventionResult<InterruptTaskResult> result) {
           future.SetValue(task->GetState(), std::move(result));
         });
   }
@@ -389,6 +418,58 @@ class ActorTaskTest : public PlatformTest {
 
   // Fires the page load timeout, cancelling the timer as production does.
   void TriggerOnPageLoadedTimeout() { task_->load_timeout_timer_.FireNow(); }
+
+  // Returns whether `task_` has a tab observation in progress.
+  bool HasPendingObservation() const { return task_->HasPendingObservation(); }
+
+  // Reports a blocked navigation to `task_`, as its policy deciders do.
+  void BlockNavigation() {
+    task_->OnNavigationBlocked(
+        mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  }
+
+  // Creates a WebState whose PageContext extraction hangs until timed out and
+  // registers it as a controlled WebState on `task_`.
+  std::unique_ptr<web::FakeWebState> AttachHangingWebState() {
+    std::unique_ptr<web::FakeWebState> web_state =
+        CreateWebStateWithHangingExtraction(profile_.get());
+    task_->AddControlledWebState(web_state.get());
+    return web_state;
+  }
+
+  // Registers and returns a fake intervention delegate on `task_`.
+  [[nodiscard]] FakeActorTaskInterventionDelegate*
+  SetFakeInterventionDelegate() {
+    FakeActorTaskInterventionDelegate* delegate =
+        [[FakeActorTaskInterventionDelegate alloc] init];
+    task_->SetInterventionDelegate(delegate);
+    return delegate;
+  }
+
+  // Starts `Act()` on `task_` and drains non-delayed tasks until its
+  // post-action observation is pending.
+  void StartActPendingObservation(
+      base::test::TestFuture<PerformActionsResult>& future,
+      std::vector<std::unique_ptr<ActorToolRequest>> actions = {}) {
+    task_->Act(std::move(actions), "Update", future.GetCallback());
+    FlushCurrentSequence();
+    ASSERT_TRUE(HasPendingObservation());
+    ASSERT_FALSE(future.IsReady());
+  }
+
+  // Starts a confirmation `Interrupt()` on `task_`, completes the prompt, and
+  // drains non-delayed tasks until its post-interrupt observation is pending.
+  void StartConfirmedInterruptPendingObservation(
+      FakeActorTaskInterventionDelegate* delegate,
+      InterruptFuture& future) {
+    task_->Interrupt(MakeConfirmation("Confirm"), future.GetCallback());
+    FlushCurrentSequence();
+    ASSERT_TRUE(delegate.hasPendingUserIntervention);
+    [delegate runUserInterventionCompletion];
+    FlushCurrentSequence();
+    ASSERT_TRUE(HasPendingObservation());
+    ASSERT_FALSE(future.IsReady());
+  }
 
   web::FakeWebFrame* AttachMainWebFrame(web::FakeWebState* web_state) {
     auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
@@ -404,6 +485,8 @@ class ActorTaskTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   NullEnterprisePolicyChecker policy_checker_;
+  web::ScopedTestingWebClient web_client_{
+      std::make_unique<web::FakeWebClient>()};
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<AggregatedJournal> journal_;
   std::unique_ptr<ActorToolFactory> tool_factory_;
@@ -815,7 +898,7 @@ TEST_F(ActorTaskTest, StateTransitionsToReflectingBeforeCallback) {
       std::move(actions), "Performing actions",
       base::BindOnce(
           [](bool* executed, ActorTaskState* state, const ActorTask* task,
-             std::vector<ActionResult> results) {
+             PerformActionsResult result) {
             *executed = true;
             *state = task->GetState();
           },
@@ -846,7 +929,7 @@ TEST_F(ActorTaskTest, StateTransitionsToReflectingBeforeDeferredCallback) {
       std::move(actions), "Performing actions on loading state",
       base::BindOnce(
           [](bool* executed, ActorTaskState* state, const ActorTask* task,
-             std::vector<ActionResult> results) {
+             PerformActionsResult result) {
             *executed = true;
             *state = task->GetState();
           },
@@ -887,7 +970,7 @@ TEST_F(ActorTaskTest, StateTransitionsToReflectingBeforeTimeoutCallback) {
       std::move(actions), "Performing actions on loading state",
       base::BindOnce(
           [](bool* executed, ActorTaskState* state, const ActorTask* task,
-             std::vector<ActionResult> results) {
+             PerformActionsResult result) {
             *executed = true;
             *state = task->GetState();
           },
@@ -909,31 +992,37 @@ TEST_F(ActorTaskTest, StateTransitionsToReflectingBeforeTimeoutCallback) {
   EXPECT_EQ(ActorTaskState::kReflecting, state_in_callback);
 }
 
-// Test that the `Act` reply posted by the task is delivered even if the task is
-// destroyed before the reply runs.
+// Tests that a completed `Act` reply posted by the task is delivered even if
+// the task is destroyed before the reply runs.
 TEST_F(ActorTaskTest, ActReplyDeliveredAfterTaskDestroyed) {
-  std::unique_ptr<web::FakeWebState> web_state =
-      std::make_unique<web::FakeWebState>();
-  web_state->SetLoading(true);
-  AddControlledWebState(web_state->GetWeakPtr());
-
-  // Untargeted request, so tool creation does not fail on tab resolution. The
-  // reply is still deferred because a controlled WebState is loading.
-  std::vector<std::unique_ptr<ActorToolRequest>> actions;
-  actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> future;
-  task_->Act(std::move(actions), "Performing actions", future.GetCallback());
-  // Let the engine complete; the reply is deferred until the page loads.
-  FlushCurrentSequence();
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act({}, "Performing actions", future.GetCallback());
   ASSERT_FALSE(future.IsReady());
-
-  // Posts the reply, then destroys the task before it is delivered.
-  TriggerOnPageLoadedTimeout();
   task_.reset();
 
-  ASSERT_TRUE(future.Wait());
-  ASSERT_EQ(1u, future.Get().size());
-  EXPECT_TRUE(future.Get()[0].tool_result.IsOk());
+  const PerformActionsResult& result = future.Get();
+  EXPECT_TRUE(result.action_results.empty());
+  EXPECT_TRUE(result.page_contexts.empty());
+}
+
+// Tests that a rejected `Act` reply posted by the task is delivered even if the
+// task is destroyed before the reply runs.
+TEST_F(ActorTaskTest, RejectedActReplyDeliveredAfterTaskDestroyed) {
+  std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
+  first_actions.push_back(MakeSuccessfulActorToolRequest());
+  task_->Act(std::move(first_actions), "Performing actions", base::DoNothing());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
+  second_actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(second_actions), "Performing actions",
+             future.GetCallback());
+  task_.reset();
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
+            result.action_results[0].tool_result.code());
 }
 
 // Test that `Act` on a stopped task posts `kTaskWentAway` to its callback and
@@ -942,11 +1031,11 @@ TEST_F(ActorTaskTest, ActOnStoppedTaskRepliesTaskWentAway) {
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
   ASSERT_EQ(ActorTaskState::kCancelled, task_->GetState());
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act({}, "Ignored update", future.GetCallback());
 
   EXPECT_FALSE(future.IsReady());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
@@ -954,21 +1043,28 @@ TEST_F(ActorTaskTest, ActOnStoppedTaskRepliesTaskWentAway) {
 }
 
 // Test that stopping a task while a tool is in flight replies `kTaskWentAway`
-// exactly once and does not transition to `kReflecting`.
+// exactly once, logs it as the `PerformActionsFinished` result, and does not
+// transition to `kReflecting`.
 TEST_F(ActorTaskTest, StopWhileToolInFlightRepliesTaskWentAway) {
+  RecordingJournalObserver journal_observer(*journal_);
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Performing actions", future.GetCallback());
   ASSERT_FALSE(future.IsReady());
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
+  std::vector<const mojom::JournalEntry*> finished_entries =
+      journal_observer.EntriesNamed("PerformActionsFinished");
+  ASSERT_EQ(1u, finished_entries.size());
+  EXPECT_EQ(base::ToString(mojom::ActionResultCode::kTaskWentAway),
+            FindJournalDetail(*finished_entries[0], "result_code"));
   FlushCurrentSequence();
   EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());
 }
@@ -984,7 +1080,7 @@ TEST_F(ActorTaskTest, StopDuringDeferredActCompletionRepliesTaskWentAway) {
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Performing actions on loading state",
              future.GetCallback());
 
@@ -999,11 +1095,36 @@ TEST_F(ActorTaskTest, StopDuringDeferredActCompletionRepliesTaskWentAway) {
   task_environment_.FastForwardUntilNoTasksRemain();
 
   ASSERT_TRUE(future.IsReady());
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
   EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());
+}
+
+// Tests that destroying the only loading WebState while `Act` is deferred on
+// its load replies without observing the destroyed WebState.
+TEST_F(ActorTaskTest, WebStateDestroyedDuringDeferredActSkipsObservation) {
+  std::optional<web::FakeWebState> web_state(std::in_place);
+  web_state->SetLoading(true);
+  AddControlledWebState(web_state->GetWeakPtr());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Performing actions on loading state",
+             future.GetCallback());
+  // Let the engine complete so the task defers the completion on the load.
+  FlushCurrentSequence();
+  ASSERT_FALSE(future.IsReady());
+
+  web_state.reset();
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
+  EXPECT_TRUE(result.page_contexts.empty());
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
 }
 
 // Test that stopping the task from a `willExecuteTool` observer notification
@@ -1017,10 +1138,10 @@ TEST_F(ActorTaskTest, StopFromWillExecuteToolObserverCancelsEngine) {
   actions.push_back(MakeSuccessfulActorToolRequest());
   actions.push_back(MakeSuccessfulActorToolRequest());
 
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Performing actions", future.GetCallback());
 
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
@@ -1038,23 +1159,24 @@ TEST_F(ActorTaskTest, ConcurrentActIsRejected) {
   // resolution.
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> first_future;
+  base::test::TestFuture<PerformActionsResult> first_future;
   task_->Act(std::move(first_actions), "First", first_future.GetCallback());
   ASSERT_FALSE(first_future.IsReady());
 
   std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
   second_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> second_future;
+  base::test::TestFuture<PerformActionsResult> second_future;
   task_->Act(std::move(second_actions), "Second", second_future.GetCallback());
 
   EXPECT_FALSE(second_future.IsReady());
-  const std::vector<ActionResult>& second_results = second_future.Get();
+  const std::vector<ActionResult>& second_results =
+      second_future.Get().action_results;
   ASSERT_EQ(1u, second_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             second_results[0].tool_result.code());
 
   ASSERT_TRUE(first_future.Wait());
-  for (const ActionResult& result : first_future.Get()) {
+  for (const ActionResult& result : first_future.Get().action_results) {
     EXPECT_TRUE(result.tool_result.IsOk());
   }
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
@@ -1071,7 +1193,7 @@ TEST_F(ActorTaskTest, ConcurrentActWhileDeferredPageLoadingIsRejected) {
   // Untargeted, so the tool runs instead of failing on tab resolution.
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> first_future;
+  base::test::TestFuture<PerformActionsResult> first_future;
   task_->Act(std::move(first_actions), "First", first_future.GetCallback());
 
   // Let the tool complete on the engine. The request is now waiting for the
@@ -1081,11 +1203,12 @@ TEST_F(ActorTaskTest, ConcurrentActWhileDeferredPageLoadingIsRejected) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
   second_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> second_future;
+  base::test::TestFuture<PerformActionsResult> second_future;
   task_->Act(std::move(second_actions), "Second", second_future.GetCallback());
 
   EXPECT_FALSE(second_future.IsReady());
-  const std::vector<ActionResult>& second_results = second_future.Get();
+  const std::vector<ActionResult>& second_results =
+      second_future.Get().action_results;
   ASSERT_EQ(1u, second_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             second_results[0].tool_result.code());
@@ -1093,7 +1216,7 @@ TEST_F(ActorTaskTest, ConcurrentActWhileDeferredPageLoadingIsRejected) {
   // Finish loading to allow the first request to complete.
   web_state->SetLoading(false);
   ASSERT_TRUE(first_future.Wait());
-  for (const ActionResult& result : first_future.Get()) {
+  for (const ActionResult& result : first_future.Get().action_results) {
     EXPECT_TRUE(result.tool_result.IsOk());
   }
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
@@ -1112,7 +1235,7 @@ TEST_F(ActorTaskTest, InterruptWhileActPendingIsRejected) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Act", act_future.GetCallback());
   // Let the tool complete on the engine. The request is now waiting for the
   // page to finish loading.
@@ -1130,7 +1253,7 @@ TEST_F(ActorTaskTest, InterruptWhileActPendingIsRejected) {
 
   web_state->SetLoading(false);
   ASSERT_TRUE(act_future.Wait());
-  for (const ActionResult& action_result : act_future.Get()) {
+  for (const ActionResult& action_result : act_future.Get().action_results) {
     EXPECT_TRUE(action_result.tool_result.IsOk());
   }
 }
@@ -1148,9 +1271,10 @@ TEST_F(ActorTaskTest, ActWhileInterruptPendingIsRejected) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.hasPendingUserIntervention; }));
 
-  base::test::TestFuture<std::vector<ActionResult>> rejected_future;
+  base::test::TestFuture<PerformActionsResult> rejected_future;
   task_->Act({}, "Rejected", rejected_future.GetCallback());
-  const std::vector<ActionResult>& rejected_results = rejected_future.Get();
+  const std::vector<ActionResult>& rejected_results =
+      rejected_future.Get().action_results;
   ASSERT_EQ(1u, rejected_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
             rejected_results[0].tool_result.code());
@@ -1159,14 +1283,15 @@ TEST_F(ActorTaskTest, ActWhileInterruptPendingIsRejected) {
   [delegate runUserInterventionCompletion];
   ASSERT_TRUE(interrupt_result.Get().has_value());
   EXPECT_EQ(InterruptResponse::kConfirmed,
-            interrupt_result.Get().value().response());
+            interrupt_result.Get().value().reply.response());
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> accepted_future;
+  base::test::TestFuture<PerformActionsResult> accepted_future;
   task_->Act(std::move(actions), "Accepted", accepted_future.GetCallback());
   ASSERT_TRUE(accepted_future.Wait());
-  for (const ActionResult& action_result : accepted_future.Get()) {
+  for (const ActionResult& action_result :
+       accepted_future.Get().action_results) {
     EXPECT_TRUE(action_result.tool_result.IsOk());
   }
 }
@@ -1174,11 +1299,11 @@ TEST_F(ActorTaskTest, ActWhileInterruptPendingIsRejected) {
 // Test that the next `Act` can be issued from within the previous `Act`
 // callback.
 TEST_F(ActorTaskTest, ActFromActCallbackIsAccepted) {
-  base::test::TestFuture<std::vector<ActionResult>> second_future;
+  base::test::TestFuture<PerformActionsResult> second_future;
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
   task_->Act(std::move(first_actions), "First",
-             base::BindLambdaForTesting([&](std::vector<ActionResult>) {
+             base::BindLambdaForTesting([&](PerformActionsResult) {
                std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
                second_actions.push_back(MakeSuccessfulActorToolRequest());
                task_->Act(std::move(second_actions), "Second",
@@ -1186,7 +1311,7 @@ TEST_F(ActorTaskTest, ActFromActCallbackIsAccepted) {
              }));
 
   ASSERT_TRUE(second_future.Wait());
-  for (const ActionResult& result : second_future.Get()) {
+  for (const ActionResult& result : second_future.Get().action_results) {
     EXPECT_TRUE(result.tool_result.IsOk());
   }
 }
@@ -1961,8 +2086,46 @@ TEST_F(ActorTaskTest, ResolveConfirmationResumesToReflecting) {
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
   ASSERT_TRUE(response.Get<1>().has_value());
-  EXPECT_EQ(response.Get<1>().value().response(),
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
             InterruptResponse::kConfirmed);
+}
+
+// Tests that resolving an interrupt on a controlled tab transitions to
+// `kReflecting` before starting the post-interrupt tab observation.
+TEST_F(ActorTaskTest, ResolveInterruptTransitionsToReflectingBeforeObserving) {
+  RecordingJournalObserver journal_observer(*journal_);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(delegate);
+
+  web::FakeWebState web_state;
+  AddControlledWebState(web_state.GetWeakPtr());
+
+  SetTaskState(ActorTaskState::kActing);
+  InterruptFuture response;
+  task_->Interrupt(MakeConfirmation("Please confirm"), response.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.hasPendingUserIntervention; }));
+
+  [delegate runUserInterventionCompletion];
+  ASSERT_TRUE(response.Get().has_value());
+  ASSERT_NE(nullptr, response.Get().value().observation);
+
+  std::optional<size_t> reflecting_index;
+  std::optional<size_t> observation_begin_index;
+  const auto& entries = journal_observer.entries();
+  for (size_t i = 0; i < entries.size(); ++i) {
+    if (entries[i]->event == "ActorTask::SetState" &&
+        FindJournalDetail(*entries[i], "new_state") == "Reflecting") {
+      reflecting_index = i;
+    } else if (entries[i]->event == "RequestTabObservation" &&
+               entries[i]->type == mojom::JournalEntryType::kBegin) {
+      observation_begin_index = i;
+    }
+  }
+  ASSERT_TRUE(reflecting_index.has_value());
+  ASSERT_TRUE(observation_begin_index.has_value());
+  EXPECT_LT(*reflecting_index, *observation_begin_index);
 }
 
 // Tests that stopping an interrupted task transitions it to `kCancelled`,
@@ -1973,7 +2136,7 @@ TEST_F(ActorTaskTest, StopWhileInterruptedIgnoresSubsequentCompletion) {
   task_->SetInterventionDelegate(delegate);
 
   SetTaskState(ActorTaskState::kActing);
-  base::test::TestFuture<InterventionResult<InterruptReply>> response;
+  InterruptFuture response;
   task_->Interrupt(MakeConfirmation("Please confirm"), response.GetCallback());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.hasPendingUserIntervention; }));
@@ -2002,7 +2165,7 @@ TEST_F(ActorTaskTest, PauseWhileActingHoldsReplyUntilResume) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Act", future.GetCallback());
   ASSERT_EQ(ActorTaskState::kActing, task_->GetState());
 
@@ -2015,20 +2178,20 @@ TEST_F(ActorTaskTest, PauseWhileActingHoldsReplyUntilResume) {
   EXPECT_FALSE(future.IsReady());
 
   task_->Resume();
-  ASSERT_EQ(1u, future.Get().size());
+  ASSERT_EQ(1u, future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            future.Get()[0].tool_result.code());
+            future.Get().action_results[0].tool_result.code());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
   EXPECT_EQ(ActorControlState::kActorControlled, helper->GetControlState());
 
   // The held reply carried the pause notice, so the next `Act` executes.
   std::vector<std::unique_ptr<ActorToolRequest>> next_actions;
   next_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> next_future;
+  base::test::TestFuture<PerformActionsResult> next_future;
   task_->Act(std::move(next_actions), "Next", next_future.GetCallback());
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
   ASSERT_TRUE(next_future.Wait());
-  for (const ActionResult& result : next_future.Get()) {
+  for (const ActionResult& result : next_future.Get().action_results) {
     EXPECT_TRUE(result.tool_result.IsOk());
   }
 }
@@ -2044,7 +2207,7 @@ TEST_F(ActorTaskTest, ActWhilePausedIsHeldUntilResume) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Held", future.GetCallback());
   FlushCurrentSequence();
   EXPECT_FALSE(future.IsReady());
@@ -2052,9 +2215,9 @@ TEST_F(ActorTaskTest, ActWhilePausedIsHeldUntilResume) {
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 
   task_->Resume();
-  ASSERT_EQ(1u, future.Get().size());
+  ASSERT_EQ(1u, future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            future.Get()[0].tool_result.code());
+            future.Get().action_results[0].tool_result.code());
   FlushCurrentSequence();
   EXPECT_FALSE(observer.willExecuteToolCalled);
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
@@ -2071,20 +2234,20 @@ TEST_F(ActorTaskTest, ActAfterPauseAndResumeRepliesPausedOnce) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> first_future;
+  base::test::TestFuture<PerformActionsResult> first_future;
   task_->Act(std::move(first_actions), "First", first_future.GetCallback());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
-  ASSERT_EQ(1u, first_future.Get().size());
+  ASSERT_EQ(1u, first_future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            first_future.Get()[0].tool_result.code());
+            first_future.Get().action_results[0].tool_result.code());
 
   std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
   second_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> second_future;
+  base::test::TestFuture<PerformActionsResult> second_future;
   task_->Act(std::move(second_actions), "Second", second_future.GetCallback());
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
   ASSERT_TRUE(second_future.Wait());
-  for (const ActionResult& result : second_future.Get()) {
+  for (const ActionResult& result : second_future.Get().action_results) {
     EXPECT_TRUE(result.tool_result.IsOk());
   }
 }
@@ -2114,7 +2277,7 @@ TEST_F(ActorTaskTest, PauseWhileConfirmingRepliesPausedAndResumedOnResume) {
   EXPECT_EQ(ActorTaskState::kReflecting, response.Get<0>());
   ASSERT_TRUE(response.Get<1>().has_value());
   EXPECT_EQ(InterruptResponse::kPausedAndResumed,
-            response.Get<1>().value().response());
+            response.Get<1>().value().reply.response());
 }
 
 // Tests that an `Interrupt` received while paused is held without prompting,
@@ -2135,7 +2298,7 @@ TEST_F(ActorTaskTest, InterruptWhilePausedIsHeldUntilResume) {
   task_->Resume();
   ASSERT_TRUE(result.Get().has_value());
   EXPECT_EQ(InterruptResponse::kPausedAndResumed,
-            result.Get().value().response());
+            result.Get().value().reply.response());
   EXPECT_FALSE(delegate.requestConfirmationCalled);
 
   // The held reply carried the pause notice, so the next `Interrupt` prompts.
@@ -2151,14 +2314,14 @@ TEST_F(ActorTaskTest, InterruptWhilePausedIsHeldUntilResume) {
 TEST_F(ActorTaskTest, StopWhilePausedRepliesTaskWentAway) {
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Act", future.GetCallback());
   task_->Pause();
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
-  ASSERT_EQ(1u, future.Get().size());
+  ASSERT_EQ(1u, future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
-            future.Get()[0].tool_result.code());
+            future.Get().action_results[0].tool_result.code());
 
   task_->Resume();
   FlushCurrentSequence();
@@ -2212,7 +2375,7 @@ TEST_F(ActorTaskTest, PauseDuringDeferredActCompletionHoldsReply) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act(std::move(actions), "Act", future.GetCallback());
   // Let the engine complete, so that the reply waits for the page load.
   FlushCurrentSequence();
@@ -2225,9 +2388,9 @@ TEST_F(ActorTaskTest, PauseDuringDeferredActCompletionHoldsReply) {
   EXPECT_FALSE(future.IsReady());
 
   task_->Resume();
-  ASSERT_EQ(1u, future.Get().size());
+  ASSERT_EQ(1u, future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            future.Get()[0].tool_result.code());
+            future.Get().action_results[0].tool_result.code());
 }
 
 // Tests that after a pause and resume without a pending request, the next
@@ -2246,7 +2409,7 @@ TEST_F(ActorTaskTest, InterruptAfterPauseAndResumeRepliesPausedAndResumedOnce) {
                    first_result.GetCallback());
   ASSERT_TRUE(first_result.Get().has_value());
   EXPECT_EQ(InterruptResponse::kPausedAndResumed,
-            first_result.Get().value().response());
+            first_result.Get().value().reply.response());
   EXPECT_FALSE(delegate.requestConfirmationCalled);
 
   task_->Interrupt(MakeConfirmation("Please confirm"), base::DoNothing());
@@ -2371,8 +2534,9 @@ TEST_F(ActorTaskTest, AnswerClarificationRepliesAnswerAndResumesToReflecting) {
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
   ASSERT_TRUE(response.Get<1>().has_value());
-  EXPECT_EQ(response.Get<1>().value().response(), InterruptResponse::kAnswered);
-  EXPECT_EQ(response.Get<1>().value().answer(), "Medium");
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kAnswered);
+  EXPECT_EQ(response.Get<1>().value().reply.answer(), "Medium");
 }
 
 // Tests that a clarification with an empty message, or without an intervention
@@ -2466,8 +2630,8 @@ TEST_F(ActorTaskTest, PauseWhileClarifyingRepliesPausedAndResumedOnResume) {
   EXPECT_EQ(ActorTaskState::kReflecting, response.Get<0>());
   ASSERT_TRUE(response.Get<1>().has_value());
   EXPECT_EQ(InterruptResponse::kPausedAndResumed,
-            response.Get<1>().value().response());
-  EXPECT_TRUE(response.Get<1>().value().answer().empty());
+            response.Get<1>().value().reply.response());
+  EXPECT_TRUE(response.Get<1>().value().reply.answer().empty());
 }
 
 // Tests that stopping a task waiting on a clarification replies
@@ -2510,8 +2674,9 @@ TEST_F(ActorTaskTest, InterruptWaitingUserClarificationSyncResolution) {
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
   ASSERT_TRUE(response.Get<1>().has_value());
-  EXPECT_EQ(response.Get<1>().value().response(), InterruptResponse::kAnswered);
-  EXPECT_EQ(response.Get<1>().value().answer(), "Medium");
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kAnswered);
+  EXPECT_EQ(response.Get<1>().value().reply.answer(), "Medium");
   EXPECT_EQ(state_after_completion, ActorTaskState::kWaitingOnUser);
 }
 
@@ -2549,7 +2714,7 @@ class ActorTaskToolInterruptTest : public ActorTaskTest {
   // Starts a single-action sequence replying to `callback`. Returns once the
   // tool is executing.
   void StartActionAndWaitForExecuting(
-      ActCallback callback = base::DoNothing()) {
+      PerformActionsCallback callback = base::DoNothing()) {
     std::vector<std::unique_ptr<ActorToolRequest>> actions;
     actions.push_back(MakeSuccessfulActorToolRequest());
     task_->Act(std::move(actions), "test update", std::move(callback));
@@ -2604,7 +2769,7 @@ TEST_F(ActorTaskToolInterruptTest,
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Multi-action batch",
              act_future.GetCallback());
 
@@ -2651,10 +2816,53 @@ TEST_F(ActorTaskToolInterruptTest,
       [this]() { return !hooks_.execute_callback.is_null(); }));
   std::move(hooks_.execute_callback).Run(ToolExecutionResult::Ok());
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(2u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
   EXPECT_TRUE(results[1].tool_result.IsOk());
+}
+
+// Tests that when navigation user confirmation is declined while a tool is
+// invoking, the posted navigation policy decision runs before post-action tab
+// observation begins.
+TEST_F(ActorTaskToolInterruptTest,
+       NavigationConfirmationDeclinedDeliversDecisionBeforeObserving) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  web::FakeWebState web_state;
+  AddControlledWebState(web_state.GetWeakPtr());
+
+  std::vector<std::string> events;
+  ObservationStartObserver journal_observer(*journal_, events);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForExecuting(act_future.GetCallback()));
+
+  // Mirror `OriginGatingChecker::OnNoVerdictAnswer()` posting the policy
+  // decision to WebKit.
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://new-origin.com")),
+      base::BindLambdaForTesting([&](bool permission_granted) {
+        EXPECT_FALSE(permission_granted);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              events.push_back("policy_decision_delivered");
+            }));
+      }));
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const PerformActionsResult& result = act_future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(1u, result.page_contexts.size());
+  EXPECT_EQ(events, (std::vector<std::string>{"policy_decision_delivered",
+                                              "tab_observation_started"}));
 }
 
 // Tests that pausing while a tool waits on the user cancels the tool, ignores a
@@ -2662,7 +2870,7 @@ TEST_F(ActorTaskToolInterruptTest,
 // which replies `kTaskPaused`.
 TEST_F(ActorTaskToolInterruptTest,
        PauseWhileToolWaitsOnUserHoldsReplyUntilResume) {
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   ASSERT_NO_FATAL_FAILURE(StartActionAndWaitForExecuting(future.GetCallback()));
   task_->engine().InterruptFromTool();
   ASSERT_TRUE(base::test::RunUntil(
@@ -2678,9 +2886,9 @@ TEST_F(ActorTaskToolInterruptTest,
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 
   task_->Resume();
-  ASSERT_EQ(1u, future.Get().size());
+  ASSERT_EQ(1u, future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            future.Get()[0].tool_result.code());
+            future.Get().action_results[0].tool_result.code());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
 }
 
@@ -2688,7 +2896,7 @@ TEST_F(ActorTaskToolInterruptTest,
 // `kTaskWentAway`, and ignores a late uninterrupt.
 TEST_F(ActorTaskToolInterruptTest,
        StopWhileToolWaitsOnUserRepliesTaskWentAway) {
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   ASSERT_NO_FATAL_FAILURE(StartActionAndWaitForExecuting(future.GetCallback()));
   task_->engine().InterruptFromTool();
   ASSERT_TRUE(base::test::RunUntil(
@@ -2699,7 +2907,7 @@ TEST_F(ActorTaskToolInterruptTest,
 
   // The cancelled engine drops a late uninterrupt from the tool.
   task_->engine().UninterruptFromTool();
-  const std::vector<ActionResult>& results = future.Get();
+  const std::vector<ActionResult>& results = future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
@@ -2716,7 +2924,7 @@ TEST_F(ActorTaskToolInterruptTest,
       [[FakeActorTaskInterventionDelegate alloc] init];
   task_->SetInterventionDelegate(delegate);
 
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   ASSERT_NO_FATAL_FAILURE(
       StartActionAndWaitForExecuting(act_future.GetCallback()));
 
@@ -2738,20 +2946,20 @@ TEST_F(ActorTaskToolInterruptTest,
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
 
   std::move(hooks_.execute_callback).Run(ToolExecutionResult::Ok());
-  ASSERT_EQ(1u, act_future.Get().size());
-  EXPECT_TRUE(act_future.Get()[0].tool_result.IsOk());
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
 }
 
-// Tests that stopping the task synchronously from the navigation confirmation
-// decision callback does not re-run the wait's cancellation hook or exit the
-// wait after stopping.
+// Tests that stopping the task from the navigation confirmation decision
+// callback drops the pending engine resume cleanly without crashing.
 TEST_F(ActorTaskToolInterruptTest,
        NavigationConfirmationStopDuringResolutionDoesNotCrash) {
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
   task_->SetInterventionDelegate(delegate);
 
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   ASSERT_NO_FATAL_FAILURE(
       StartActionAndWaitForExecuting(act_future.GetCallback()));
 
@@ -2766,11 +2974,71 @@ TEST_F(ActorTaskToolInterruptTest,
   ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
 
   [delegate runNavigationConfirmationCompletion:YES];
-  ASSERT_EQ(1u, act_future.Get().size());
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
-            act_future.Get()[0].tool_result.code());
+            results[0].tool_result.code());
   EXPECT_TRUE(decision_received);
   EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());
+}
+
+// Tests that resolving a navigation confirmation transitions out of
+// `kWaitingOnUser` in the same posted turn that delivers the decision callback,
+// leaving no gap where the task is `kActing` with an undelivered decision.
+TEST_F(ActorTaskToolInterruptTest,
+       NavigationConfirmationExitsWaitWhenDeliveringDecision) {
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(delegate);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForExecuting(act_future.GetCallback()));
+
+  base::test::TestFuture<bool> decision_future;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      decision_future.GetCallback());
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  [delegate runNavigationConfirmationCompletion:YES];
+  EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+  EXPECT_FALSE(decision_future.IsReady());
+
+  RunAlreadyPostedTasks();
+  EXPECT_TRUE(decision_future.IsReady());
+  EXPECT_TRUE(decision_future.Take());
+  EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
+
+  std::move(hooks_.execute_callback).Run(ToolExecutionResult::Ok());
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+}
+
+// Tests that pausing after the delegate reports a navigation confirmation, but
+// before the posted resolution runs, fails the decision closed.
+TEST_F(ActorTaskToolInterruptTest,
+       NavigationConfirmationPauseBeforePostedResolutionFailsClosed) {
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(delegate);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForExecuting(act_future.GetCallback()));
+
+  base::test::TestFuture<bool> decision_future;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      decision_future.GetCallback());
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  [delegate runNavigationConfirmationCompletion:YES];
+  task_->Pause();
+
+  EXPECT_FALSE(decision_future.Get());
+  EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 }
 
 // Test that interrupting a task which has not started acting yet (kInit)
@@ -2809,7 +3077,7 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationFromInit) {
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
 
   // The task remains actionable after the yield.
-  base::test::TestFuture<std::vector<ActionResult>> future;
+  base::test::TestFuture<PerformActionsResult> future;
   task_->Act({}, "First actions", future.GetCallback());
   EXPECT_TRUE(future.Wait());
   EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
@@ -3021,11 +3289,11 @@ TEST_F(ActorTaskTest,
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(std::make_unique<ActorToolRequest>(navigate_action));
 
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Executing tool when response is blocked",
              act_future.GetCallback());
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
@@ -3060,7 +3328,7 @@ TEST_F(ActorTaskTest,
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
 
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking link that triggers navigation",
              act_future.GetCallback());
 
@@ -3087,7 +3355,7 @@ TEST_F(ActorTaskTest,
   // Simulate WKWebView stopping the load after the navigation is cancelled.
   web_state->SetLoading(false);
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
@@ -3118,16 +3386,16 @@ TEST_F(ActorTaskTest,
   // Consume the pause notice.
   std::vector<std::unique_ptr<ActorToolRequest>> paused_actions;
   paused_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> paused_future;
+  base::test::TestFuture<PerformActionsResult> paused_future;
   task_->Act(std::move(paused_actions), "Paused", paused_future.GetCallback());
-  ASSERT_EQ(1u, paused_future.Get().size());
+  ASSERT_EQ(1u, paused_future.Get().action_results.size());
   ASSERT_EQ(mojom::ActionResultCode::kTaskPaused,
-            paused_future.Get()[0].tool_result.code());
+            paused_future.Get().action_results[0].tool_result.code());
 
   web_state->SetLoading(true);
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking link that triggers navigation",
              act_future.GetCallback());
   // Let the engine complete, so that the reply waits for the page load.
@@ -3148,7 +3416,7 @@ TEST_F(ActorTaskTest,
   EXPECT_TRUE(response_future.Get().ShouldCancelNavigation());
   web_state->SetLoading(false);
 
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
@@ -3177,10 +3445,10 @@ TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task->Act(std::move(actions), "Acting for TTC", act_future.GetCallback());
   EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
-  EXPECT_EQ(1u, act_future.Get().size());
+  EXPECT_EQ(1u, act_future.Get().action_results.size());
 
   task->Stop(ActorTaskStoppedReason::kTaskComplete);
   EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
@@ -3362,7 +3630,7 @@ TEST_F(ActorTaskTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking cross-origin link",
              act_future.GetCallback());
 
@@ -3385,7 +3653,7 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
   // Simulate the cancelled navigation finishing loading.
   web_state->SetLoading(false);
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
@@ -3426,7 +3694,7 @@ TEST_F(ActorTaskTest,
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
 
-  EXPECT_TRUE(decision_future.IsReady());
+  EXPECT_FALSE(decision_future.IsReady());
   EXPECT_FALSE(decision_future.Get());
 }
 
@@ -3445,7 +3713,7 @@ TEST_F(ActorTaskTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking cross-origin link",
              act_future.GetCallback());
 
@@ -3475,8 +3743,8 @@ TEST_F(ActorTaskTest,
 
   // Advancing past the timeout again now completes the deferred `Act()`.
   task_environment_.FastForwardBy(kPastPageLoadTimeout);
-  ASSERT_EQ(1u, act_future.Get().size());
-  EXPECT_TRUE(act_future.Get()[0].tool_result.IsOk());
+  ASSERT_EQ(1u, act_future.Get().action_results.size());
+  EXPECT_TRUE(act_future.Get().action_results[0].tool_result.IsOk());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
 }
 
@@ -3496,7 +3764,7 @@ TEST_F(
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking cross-origin link",
              act_future.GetCallback());
 
@@ -3520,11 +3788,119 @@ TEST_F(
   // `Act()` with `kTriggeredNavigationBlocked`.
   [intervention_delegate runNavigationConfirmationCompletion:NO];
   EXPECT_FALSE(decision_future.Get());
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+}
+
+// Tests that when all observed pages finish loading while waiting on
+// navigation user confirmation, the posted policy decision still runs before
+// post-action tab observation begins.
+TEST_F(
+    ActorTaskTest,
+    RequestUserConfirmationForNavigation_PageFinishesWhileWaiting_DeliversDecisionBeforeObserving) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  web::FakeWebState web_state;
+  web_state.SetLoading(true);
+  task_->AddControlledWebState(&web_state);
+
+  std::vector<std::string> events;
+  ObservationStartObserver journal_observer(*journal_, events);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Clicking cross-origin link",
+             act_future.GetCallback());
+
+  FlushCurrentSequence();
+  ASSERT_FALSE(act_future.IsReady());
+
+  // Mirror `OriginGatingChecker::OnNoVerdictAnswer()` posting the policy
+  // decision to WebKit.
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      base::BindLambdaForTesting([&](bool permission_granted) {
+        EXPECT_FALSE(permission_granted);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              events.push_back("policy_decision_delivered");
+            }));
+      }));
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  // Page finishes loading while waiting; `Act()` now has deferred results with
+  // no remaining loads when the prompt resolves.
+  web_state.SetLoading(false);
+  FlushCurrentSequence();
+  ASSERT_FALSE(act_future.IsReady());
+
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const PerformActionsResult& result = act_future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(1u, result.page_contexts.size());
+  EXPECT_EQ(events, (std::vector<std::string>{"policy_decision_delivered",
+                                              "tab_observation_started"}));
+}
+
+// Tests that when an observed page finishes loading after navigation user
+// confirmation resolves, but before the posted policy decision runs, tab
+// observation still waits until the policy decision has been delivered.
+TEST_F(
+    ActorTaskTest,
+    RequestUserConfirmationForNavigation_PageFinishesDuringResume_DeliversDecisionBeforeObserving) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  web::FakeWebState web_state;
+  web_state.SetLoading(true);
+  task_->AddControlledWebState(&web_state);
+
+  std::vector<std::string> events;
+  ObservationStartObserver journal_observer(*journal_, events);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Clicking cross-origin link",
+             act_future.GetCallback());
+
+  FlushCurrentSequence();
+  ASSERT_FALSE(act_future.IsReady());
+
+  // Mirror `OriginGatingChecker::OnNoVerdictAnswer()` posting the policy
+  // decision to WebKit, and simulate the page finishing loading before that
+  // posted decision runs.
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      base::BindLambdaForTesting([&](bool permission_granted) {
+        EXPECT_FALSE(permission_granted);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              events.push_back("policy_decision_delivered");
+            }));
+        web_state.SetLoading(false);
+      }));
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const PerformActionsResult& result = act_future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(1u, result.page_contexts.size());
+  EXPECT_EQ(events, (std::vector<std::string>{"policy_decision_delivered",
+                                              "tab_observation_started"}));
 }
 
 // Tests that pausing the task while waiting on navigation user confirmation
@@ -3543,7 +3919,7 @@ TEST_F(ActorTaskTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> first_act_future;
+  base::test::TestFuture<PerformActionsResult> first_act_future;
   task_->Act(std::move(first_actions), "First navigation",
              first_act_future.GetCallback());
   FlushCurrentSequence();
@@ -3559,7 +3935,7 @@ TEST_F(ActorTaskTest,
 
   task_->Pause();
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
-  EXPECT_TRUE(decision_future.IsReady());
+  EXPECT_FALSE(decision_future.IsReady());
   EXPECT_FALSE(decision_future.Get());
   EXPECT_FALSE(first_act_future.IsReady());
 
@@ -3572,14 +3948,14 @@ TEST_F(ActorTaskTest,
   // Resuming answers the paused `Act()` with `kTaskPaused`, and allows a
   // subsequent `Act()` to request navigation confirmation cleanly.
   task_->Resume();
-  ASSERT_EQ(1u, first_act_future.Get().size());
+  ASSERT_EQ(1u, first_act_future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
-            first_act_future.Get()[0].tool_result.code());
+            first_act_future.Get().action_results[0].tool_result.code());
   ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
 
   std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
   second_actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> second_act_future;
+  base::test::TestFuture<PerformActionsResult> second_act_future;
   task_->Act(std::move(second_actions), "Second navigation",
              second_act_future.GetCallback());
   FlushCurrentSequence();
@@ -3597,8 +3973,8 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
 
   web_state->SetLoading(false);
-  ASSERT_EQ(1u, second_act_future.Get().size());
-  EXPECT_TRUE(second_act_future.Get()[0].tool_result.IsOk());
+  ASSERT_EQ(1u, second_act_future.Get().action_results.size());
+  EXPECT_TRUE(second_act_future.Get().action_results[0].tool_result.IsOk());
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
 }
 
@@ -3616,7 +3992,7 @@ TEST_F(ActorTaskTest,
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Clicking cross-origin link",
              act_future.GetCallback());
   FlushCurrentSequence();
@@ -3634,7 +4010,7 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(ActorTaskState::kActing, task_->GetState());
 
   web_state->SetLoading(false);
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
             results[0].tool_result.code());
@@ -3657,7 +4033,7 @@ TEST_F(
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Navigating", act_future.GetCallback());
   // Let the engine complete into the deferred page-load wait.
   FlushCurrentSequence();
@@ -3671,12 +4047,12 @@ TEST_F(
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
   EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());
-  EXPECT_TRUE(decision_future.IsReady());
+  EXPECT_FALSE(decision_future.IsReady());
   EXPECT_FALSE(decision_future.Get());
 
   // Late completion from the discarded prompt must be ignored.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
             results[0].tool_result.code());
@@ -3719,7 +4095,7 @@ TEST_F(ActorTaskToolInterruptTest,
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
   actions.push_back(std::make_unique<ActorToolRequest>(blocked_action));
-  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  base::test::TestFuture<PerformActionsResult> act_future;
   task_->Act(std::move(actions), "Multi-action batch",
              act_future.GetCallback());
   ASSERT_TRUE(base::test::RunUntil(
@@ -3758,7 +4134,7 @@ TEST_F(ActorTaskToolInterruptTest,
   EXPECT_FALSE(act_future.IsReady());
 
   navigating_web_state->SetLoading(false);
-  const std::vector<ActionResult>& results = act_future.Get();
+  const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(2u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
   EXPECT_EQ(mojom::ActionResultCode::kUrlBlocked,
@@ -3795,6 +4171,300 @@ TEST_F(
   // signal.
   FlushCurrentSequence();
   EXPECT_FALSE(decision_future.IsReady());
+}
+
+// Tests that pausing during an act's tab observation cancels the observation
+// and holds the reply until `Resume()`, which replies `kTaskPaused` instead of
+// the results of the completed actions, with a fresh observation.
+TEST_F(ActorTaskTest, PauseDuringActObservationHoldsReplyUntilResume) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeFailingActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActPendingObservation(future, std::move(actions)));
+
+  task_->Pause();
+  ASSERT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
+  EXPECT_FALSE(HasPendingObservation());
+  EXPECT_FALSE(future.IsReady());
+
+  // Advancing past the extraction timeout must not resolve the paused act.
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  EXPECT_FALSE(future.IsReady());
+
+  task_->Resume();
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+  EXPECT_TRUE(HasPendingObservation());
+  EXPECT_FALSE(future.IsReady());
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            result.action_results[0].tool_result.code());
+  ASSERT_EQ(1u, result.page_contexts.size());
+  ASSERT_NE(nullptr, result.page_contexts[0]);
+  EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
+            result.page_contexts[0]->tab_id);
+}
+
+// Tests that a navigation confirmation request arriving during a post-action
+// tab observation fails closed instead of entering `kWaitingOnUser`.
+TEST_F(ActorTaskTest,
+       NavigationConfirmationDuringPostActionObservationFailsClosed) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(act_future));
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  base::test::TestFuture<bool> decision_future;
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://www.airline.com")),
+      decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.IsReady());
+  EXPECT_FALSE(decision_future.Get());
+  EXPECT_FALSE(delegate.requestNavigationConfirmationCalled);
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const PerformActionsResult& result = act_future.Get();
+  EXPECT_TRUE(result.action_results.empty());
+  EXPECT_EQ(1u, result.page_contexts.size());
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+}
+
+// Tests that stopping during a post-action tab observation logs
+// `PerformActionsFinished` once with `kTaskWentAway`.
+TEST_F(ActorTaskTest,
+       StopDuringPostActionObservationLogsPerformActionsFinishedOnce) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  RecordingJournalObserver observer(*journal_);
+
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(future));
+
+  const base::TimeTicks stop_time = base::TimeTicks::Now();
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+  const PerformActionsResult& result = future.Get();
+  EXPECT_EQ(stop_time, base::TimeTicks::Now());
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
+  std::vector<const mojom::JournalEntry*> finished_entries =
+      observer.EntriesNamed("PerformActionsFinished");
+  ASSERT_EQ(1u, finished_entries.size());
+  EXPECT_EQ(base::ToString(mojom::ActionResultCode::kTaskWentAway),
+            FindJournalDetail(*finished_entries[0], "result_code"));
+}
+
+// Tests that pausing and resuming during a post-action tab observation logs
+// `PerformActionsFinished` once with `kTaskPaused`.
+TEST_F(
+    ActorTaskTest,
+    PauseAndResumeDuringPostActionObservationLogsPerformActionsFinishedOnce) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  RecordingJournalObserver observer(*journal_);
+
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(future));
+
+  task_->Pause();
+  ASSERT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
+  task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+  ASSERT_FALSE(future.IsReady());
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            result.action_results[0].tool_result.code());
+  std::vector<const mojom::JournalEntry*> finished_entries =
+      observer.EntriesNamed("PerformActionsFinished");
+  ASSERT_EQ(1u, finished_entries.size());
+  EXPECT_EQ(base::ToString(mojom::ActionResultCode::kTaskPaused),
+            FindJournalDetail(*finished_entries[0], "result_code"));
+}
+
+// Tests that pausing during an interrupt's tab observation cancels the
+// observation and holds the reply until `Resume()`, which replies
+// `kPausedAndResumed` with a fresh observation.
+TEST_F(ActorTaskTest, PauseDuringInterruptObservationHoldsReplyUntilResume) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  InterruptFuture future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartConfirmedInterruptPendingObservation(delegate, future));
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  task_->Pause();
+  ASSERT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
+  EXPECT_FALSE(HasPendingObservation());
+  EXPECT_FALSE(future.IsReady());
+
+  // Advancing past the extraction timeout must not resolve the paused
+  // interrupt.
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  EXPECT_FALSE(future.IsReady());
+
+  task_->Resume();
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+  EXPECT_TRUE(HasPendingObservation());
+  EXPECT_FALSE(future.IsReady());
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const InterventionResult<InterruptTaskResult>& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+  const InterruptTaskResult& task_result = result.value();
+  EXPECT_EQ(InterruptResponse::kPausedAndResumed, task_result.reply.response());
+  ASSERT_NE(nullptr, task_result.observation);
+  EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
+            task_result.observation->tab_id);
+}
+
+// Tests that concurrent `Act()` and `Interrupt()` calls are rejected while a
+// post-action tab observation is in flight.
+TEST_F(ActorTaskTest, ConcurrentOperationsRejectedDuringObservation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  base::test::TestFuture<PerformActionsResult> first_future;
+  ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(first_future));
+
+  base::test::TestFuture<PerformActionsResult> second_act_future;
+  task_->Act({}, "Second", second_act_future.GetCallback());
+  const PerformActionsResult& rejected_act = second_act_future.Get();
+  ASSERT_EQ(1u, rejected_act.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
+            rejected_act.action_results[0].tool_result.code());
+  EXPECT_TRUE(rejected_act.page_contexts.empty());
+
+  InterruptFuture interrupt_future;
+  task_->Interrupt(MakeConfirmation("Confirm"), interrupt_future.GetCallback());
+  ASSERT_FALSE(interrupt_future.Get().has_value());
+  EXPECT_EQ(InterventionError::kTaskRejected, interrupt_future.Get().error());
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const PerformActionsResult& first_result = first_future.Get();
+  EXPECT_TRUE(first_result.action_results.empty());
+  EXPECT_EQ(1u, first_result.page_contexts.size());
+}
+
+// Tests that concurrent `Act()` and `Interrupt()` calls are rejected while a
+// post-interrupt tab observation is in flight.
+TEST_F(ActorTaskTest, ConcurrentOperationsRejectedDuringInterruptObservation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  InterruptFuture first_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartConfirmedInterruptPendingObservation(delegate, first_future));
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act({}, "Act", act_future.GetCallback());
+  const PerformActionsResult& rejected_act = act_future.Get();
+  ASSERT_EQ(1u, rejected_act.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kExecutionEngineExistingAction,
+            rejected_act.action_results[0].tool_result.code());
+  EXPECT_TRUE(rejected_act.page_contexts.empty());
+
+  InterruptFuture second_interrupt_future;
+  task_->Interrupt(MakeConfirmation("Second"),
+                   second_interrupt_future.GetCallback());
+  ASSERT_FALSE(second_interrupt_future.Get().has_value());
+  EXPECT_EQ(InterventionError::kTaskRejected,
+            second_interrupt_future.Get().error());
+  EXPECT_FALSE(first_future.IsReady());
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const InterventionResult<InterruptTaskResult>& first_result =
+      first_future.Get();
+  ASSERT_TRUE(first_result.has_value());
+  EXPECT_EQ(InterruptResponse::kConfirmed,
+            first_result.value().reply.response());
+  ASSERT_NE(nullptr, first_result.value().observation);
+  EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
+            first_result.value().observation->tab_id);
+}
+
+// Tests that a navigation blocked during an act's tab observation leaves the
+// already reported action results unchanged.
+TEST_F(ActorTaskTest, NavigationBlockedDuringActObservationKeepsResults) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActPendingObservation(future, std::move(actions)));
+
+  BlockNavigation();
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
+  EXPECT_EQ(1u, result.page_contexts.size());
+}
+
+// Tests that the pause notice owed after a pause and resume replies the next
+// `Act()` with `kTaskPaused` and an observation of the controlled tab, and that
+// a navigation blocked during that observation keeps the notice.
+TEST_F(ActorTaskTest, ActAfterPauseAndResumeRepliesPauseNoticeWithObservation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  task_->Pause();
+  task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActPendingObservation(future, std::move(actions)));
+
+  BlockNavigation();
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            result.action_results[0].tool_result.code());
+  ASSERT_EQ(1u, result.page_contexts.size());
+  ASSERT_NE(nullptr, result.page_contexts[0]);
+  EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
+            result.page_contexts[0]->tab_id);
+}
+
+// Tests that the pause notice owed after a pause and resume replies the next
+// `Interrupt()` with `kPausedAndResumed` and an observation of the controlled
+// tab, without prompting.
+TEST_F(ActorTaskTest,
+       InterruptAfterPauseAndResumeRepliesPauseNoticeWithObservation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  task_->Pause();
+  task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  InterruptFuture future;
+  task_->Interrupt(MakeConfirmation("Confirm"), future.GetCallback());
+  ASSERT_TRUE(HasPendingObservation());
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
+
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  const InterventionResult<InterruptTaskResult>& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+  const InterruptTaskResult& task_result = result.value();
+  EXPECT_EQ(InterruptResponse::kPausedAndResumed, task_result.reply.response());
+  ASSERT_NE(nullptr, task_result.observation);
+  EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
+            task_result.observation->tab_id);
 }
 
 }  // namespace actor

@@ -23,7 +23,6 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
-#import "ios/chrome/browser/intelligence/actor/model/tab_observation_controller.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
@@ -46,16 +45,19 @@ namespace actor {
 
 namespace {
 
-// Returns the code of the first failed action in `results`, or `kOk` if every
-// action succeeded.
-mojom::ActionResultCode GetFirstFailedActionResultCode(
-    const std::vector<ActionResult>& results) {
-  for (const ActionResult& result : results) {
-    if (!result.tool_result.IsOk()) {
-      return result.tool_result.code();
-    }
-  }
-  return mojom::ActionResultCode::kOk;
+// Returns the `kTaskWentAway` reply for an `ActorTask` operation result type.
+template <typename ResultT>
+ResultT MakeTaskWentAwayResult();
+
+template <>
+PerformActionsResult MakeTaskWentAwayResult<PerformActionsResult>() {
+  return MakePerformActionsResult(mojom::ActionResultCode::kTaskWentAway);
+}
+
+template <>
+InterventionResult<InterruptTaskResult>
+MakeTaskWentAwayResult<InterventionResult<InterruptTaskResult>>() {
+  return base::unexpected(InterventionError::kTaskWentAway);
 }
 
 // Serializes and logs the given batch of `actions` as an Actions proto
@@ -87,25 +89,6 @@ void LogActionsProto(
   journal->LogProto(GURL(), task_id, "PerformActions", /*details=*/{},
                     actions_proto,
                     "chrome_intelligence_proto_features.Actions");
-}
-
-// Returns a `PerformActionsResult` with a single `code` result.
-PerformActionsResult MakePerformActionsResult(mojom::ActionResultCode code) {
-  PerformActionsResult result;
-  result.action_results = MakeActionResults(code);
-  return result;
-}
-
-// Returns the first live WebState controlled by `task`, or null.
-// TODO(crbug.com/505080093): Remove once acts and interrupts observe every
-// controlled WebState.
-web::WebState* GetFirstLiveControlledWebState(const ActorTask& task) {
-  for (const auto& weak_web_state : task.controlled_web_states()) {
-    if (web::WebState* web_state = weak_web_state.get()) {
-      return web_state;
-    }
-  }
-  return nullptr;
 }
 
 }  // namespace
@@ -164,7 +147,6 @@ void ActorService::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
   task_policy_subscriptions_.clear();
   [lifecycle_observers_ removeAllObservers];
-  pending_observations_.clear();
   // TODO(crbug.com/568342921): Gracefully cleanup tasks.
   active_tasks_.clear();
   pending_delete_tasks_.clear();
@@ -437,9 +419,10 @@ void ActorService::DoPerformActions(
 
   task->engine().AddWritableMainframeOrigins(added_writable_mainframe_origins);
 
-  task->Act(std::move(tool_requests), task_update,
-            base::BindOnce(&ActorService::OnActCompleted, weak_this_, task_id,
-                           std::move(callback)));
+  task->Act(
+      std::move(tool_requests), task_update,
+      base::BindOnce(&ActorService::DeliverTaskReply<PerformActionsResult>,
+                     weak_this_, task_id, std::move(callback)));
 }
 
 void ActorService::DoInterruptTask(
@@ -455,59 +438,30 @@ void ActorService::DoInterruptTask(
             base::unexpected(InterventionError::kTaskWentAway))));
     return;
   }
-  task->Interrupt(
-      request, base::BindOnce(&ActorService::OnInterruptCompleted, weak_this_,
-                              task_id, std::move(callback)));
+  task->Interrupt(request,
+                  base::BindOnce(&ActorService::DeliverTaskReply<
+                                     InterventionResult<InterruptTaskResult>>,
+                                 weak_this_, task_id, std::move(callback)));
 }
 
-void ActorService::OnInterruptCompleted(
-    ActorTaskId task_id,
-    InterventionResultCallback<InterruptTaskResult> callback,
-    InterventionResult<InterruptReply> result) {
+template <typename ResultT>
+void ActorService::DeliverTaskReply(ActorTaskId task_id,
+                                    base::OnceCallback<void(ResultT)> callback,
+                                    ResultT result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // `ActorTask` already posted `result`, so reply without `PostReply()`.
-  // Check the task first so a stop beats a posted answer or delegate error.
-  ActorTask* task = FindActiveTask(task_id);
-  if (!task) {
-    std::move(callback).Run(base::unexpected(InterventionError::kTaskWentAway));
+  // Check the task first so a stop beats a posted result.
+  if (!FindActiveTask(task_id)) {
+    std::move(callback).Run(MakeTaskWentAwayResult<ResultT>());
     return;
   }
-  if (!result.has_value()) {
-    std::move(callback).Run(base::unexpected(result.error()));
-    return;
-  }
-  web::WebState* web_state = GetFirstLiveControlledWebState(*task);
-  if (!web_state) {
-    std::move(callback).Run(InterruptTaskResult(std::move(result).value(),
-                                                /*observation=*/nullptr));
-    return;
-  }
-  const uint64_t observation_id = next_observation_id_++;
-  auto [it, inserted] = pending_observations_.emplace(
-      observation_id,
-      TabObservationController::ObserveTab(
-          task_id, journal_.get(), web_state,
-          base::BindOnce(&ActorService::OnInterruptObservationComplete,
-                         weak_this_, observation_id, task_id,
-                         std::move(result).value(), std::move(callback))));
-  CHECK(inserted);
+  std::move(callback).Run(std::move(result));
 }
 
-void ActorService::OnInterruptObservationComplete(
-    uint64_t observation_id,
+template void ActorService::DeliverTaskReply<PerformActionsResult>(
     ActorTaskId task_id,
-    InterruptReply reply,
-    InterventionResultCallback<InterruptTaskResult> callback,
-    std::unique_ptr<TabObservationResponse> observation) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  pending_observations_.erase(observation_id);
-  if (!FindActiveTask(task_id)) {
-    std::move(callback).Run(base::unexpected(InterventionError::kTaskWentAway));
-    return;
-  }
-  std::move(callback).Run(
-      InterruptTaskResult(std::move(reply), std::move(observation)));
-}
+    PerformActionsCallback callback,
+    PerformActionsResult result);
 
 void ActorService::DoPauseTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -565,68 +519,6 @@ void ActorService::FinishStoppedTask(ActorTaskId task_id) {
   pending_delete_tasks_.erase(task_id);
 }
 
-void ActorService::OnActObservationsComplete(
-    uint64_t observation_id,
-    ActorTaskId task_id,
-    PerformActionsCallback callback,
-    PerformActionsResult result,
-    std::vector<std::unique_ptr<TabObservationResponse>> contexts) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  pending_observations_.erase(observation_id);
-  if (!FindActiveTask(task_id)) {
-    std::move(callback).Run(
-        MakePerformActionsResult(mojom::ActionResultCode::kTaskWentAway));
-    return;
-  }
-  result.page_contexts = std::move(contexts);
-  std::move(callback).Run(std::move(result));
-}
-
-void ActorService::OnActCompleted(ActorTaskId task_id,
-                                  PerformActionsCallback callback,
-                                  std::vector<ActionResult> results) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Reply directly, unlike commands: this completion and the extraction's are
-  // already posted or async, and bound to `weak_this_`.
-  ActorTask* task = FindActiveTask(task_id);
-  const mojom::ActionResultCode result_code =
-      task ? GetFirstFailedActionResultCode(results)
-           : mojom::ActionResultCode::kTaskWentAway;
-  // Matches the entry logged by Desktop's `ActorKeyedServiceProtoWrapper`.
-  journal_->Log(
-      GURL(), task_id, "PerformActionsFinished",
-      JournalDetailsBuilder().Add("result_code", result_code).Build());
-
-  if (!task) {
-    std::move(callback).Run(
-        MakePerformActionsResult(mojom::ActionResultCode::kTaskWentAway));
-    return;
-  }
-
-  PerformActionsResult perform_actions_result;
-  perform_actions_result.action_results = std::move(results);
-
-  std::vector<web::WebState*> web_states_to_extract;
-  if (web::WebState* web_state = GetFirstLiveControlledWebState(*task)) {
-    web_states_to_extract.push_back(web_state);
-  }
-
-  if (web_states_to_extract.empty()) {
-    std::move(callback).Run(std::move(perform_actions_result));
-    return;
-  }
-
-  const uint64_t observation_id = next_observation_id_++;
-  auto [it, inserted] = pending_observations_.emplace(
-      observation_id,
-      TabObservationController::ObserveTabs(
-          task_id, journal_.get(), web_states_to_extract, result_code,
-          base::BindOnce(&ActorService::OnActObservationsComplete, weak_this_,
-                         observation_id, task_id, std::move(callback),
-                         std::move(perform_actions_result))));
-  CHECK(inserted);
-}
-
 void ActorService::AddControlledWebStates(
     ActorTask* task,
     const std::vector<std::unique_ptr<ActorToolRequest>>& actions) {
@@ -663,4 +555,5 @@ void ActorService::OnTaskCanActOnWebChanged(ActorTaskId task_id,
     StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
   }
 }
+
 }  // namespace actor

@@ -863,8 +863,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // TODO(crbug.com/568339898): Reject requests sent while the previous reply's
-  // tab observation runs, once `ActorTask` covers it.
   __weak GeminiActuationHandler* weakSelf = self;
   auto actionsCallback = base::BindOnce(^(actor::PerformActionsResult result) {
     AnswerRequest(weakSelf, taskID, completionBlock,
@@ -938,8 +936,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // TODO(crbug.com/568339898): Reject requests sent while the previous reply's
-  // tab observation runs, once `ActorTask` owns observations.
   __weak GeminiActuationHandler* weakSelf = self;
   _actorService->InterruptTask(
       taskID, std::move(request),

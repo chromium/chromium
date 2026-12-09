@@ -5,7 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_SERVICE_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_SERVICE_H_
 
-#import <cstdint>
 #import <map>
 #import <memory>
 #import <optional>
@@ -43,7 +42,6 @@ class ActorToolRequest;
 class ActorToolFactory;
 class AggregatedJournal;
 class ProfileContextResolver;
-class TabObservationController;
 struct ActorTaskOptions;
 
 // Service responsible for handling Actor requests. The normal flow is to
@@ -99,21 +97,18 @@ class ActorService : public KeyedService {
   // subsequent actions will not be run.
   //
   // `callback` runs exactly once, asynchronously, unless the service is shut
-  // down first. If the task is not active or stops before the reply runs, it
-  // runs with a single `mojom::ActionResultCode::kTaskWentAway` result. If the
-  // task is still executing a previous request, it runs with a single
-  // `mojom::ActionResultCode::kExecutionEngineExistingAction` result and
-  // neither the request's target WebStates nor
-  // `added_writable_mainframe_origins` are added to the task. If the user
-  // paused the task since the last reply, it runs with a single
-  // `mojom::ActionResultCode::kTaskPaused` result without executing the
-  // actions, once the task resumes. If the user pauses the task while the
-  // actions run, while waiting on the user, or while their page loads are
-  // awaited, it also runs with a single `kTaskPaused` result once the task
-  // resumes, dropping the results of actions that completed before the pause.
-  // Unless the request is rejected or the task stops, `page_contexts` holds an
-  // observation of the task's first live controlled WebState, if any, even if
-  // an action failed.
+  // down first. It runs with the action results and, even if an action failed,
+  // an observation of the task's first live controlled WebState, if any.
+  // Instead, it runs with a single result and no observation:
+  // - `kTaskWentAway` if the task is not active or stops before the reply.
+  // - `kActionsBlockedByEnterprisePolicy` if web actuation is blocked by
+  //   enterprise policy.
+  // - `kExecutionEngineExistingAction` if a previous request, including its
+  //   tab observation, is pending. The request's target WebStates and
+  //   `added_writable_mainframe_origins` are then not added to the task.
+  // If the user paused the task since the last reply, it instead runs once the
+  // task resumes, with a single `kTaskPaused` result and a fresh observation;
+  // actions not yet run are skipped.
   void PerformActions(
       ActorTaskId task_id,
       std::vector<optimization_guide::proto::Action> actions,
@@ -122,9 +117,10 @@ class ActorService : public KeyedService {
       PerformActionsCallback callback);
 
   // Enqueues a pause of a task from outside the actuation requests (e.g. by the
-  // user, or when the background task expires): in-progress actions are
-  // cancelled and the task transitions to `kPausedByUser`. The reply to the
-  // pending or next request waits until `ResumeTask()` or `StopTask()`.
+  // user, or when the background task expires): in-progress actions and
+  // observations are cancelled and the task transitions to `kPausedByUser`. The
+  // reply to the pending or next request waits until `ResumeTask()` or
+  // `StopTask()`.
   void PauseTask(ActorTaskId task_id);
 
   // Enqueues a resume of a task paused by `PauseTask()`. The held request, if
@@ -147,10 +143,10 @@ class ActorService : public KeyedService {
   // once, asynchronously and never after `Shutdown()`: with the user's answer
   // and an observation of the task's tab, `kTaskRejected` if the task cannot
   // take the interrupt, `kTaskWentAway` if the task does not exist or stops
-  // first, or the intervention delegate's error. The answer is
-  // `kPausedAndResumed` if the user paused the task since the last reply, once
-  // the task resumes. When `callback` runs with an answer or a delegate error,
-  // the task has resumed.
+  // first, or the intervention delegate's error. If the user paused the task
+  // since the last reply, even after answering, the answer is
+  // `kPausedAndResumed` once the task resumes. When `callback` runs with an
+  // answer or a delegate error, the task has resumed.
   void InterruptTask(ActorTaskId task_id,
                      InterruptRequest request,
                      InterventionResultCallback<InterruptTaskResult> callback);
@@ -206,8 +202,7 @@ class ActorService : public KeyedService {
   // Returns the WebState associated with the given ActorTask by its ID, or
   // nullptr if not found or is not in the set of the task's controlled
   // WebStates.
-  // TODO(crbug.com/568338837): Remove once tab observation moves into
-  // `ActorTask`.
+  // TODO(crbug.com/510404682): Remove once all callers stop using this.
   web::WebState* GetWebStateForID(web::WebStateID web_state_id,
                                   ActorTaskId task_id);
 
@@ -251,17 +246,6 @@ class ActorService : public KeyedService {
   __strong PostedObserverList<id<ActorTaskLifecycleObserver>>*
       lifecycle_observers_;
 
-  // In-progress tab observation controllers, keyed by a monotonic ID so
-  // overlapping observations are destroyed on completion or `Shutdown()`.
-  // TODO(crbug.com/568339898): Move tab observation into `ActorTask` so it is
-  // covered by `pending_act_`. Until then, a pause during the observation is
-  // answered on the next request instead of this one.
-  std::map<uint64_t, std::unique_ptr<TabObservationController>>
-      pending_observations_;
-
-  // Monotonic key generator for `pending_observations_`.
-  uint64_t next_observation_id_ = 1;
-
   // Posts `method` with `args` as a command from `location`. Commands run in
   // call order, each as its own task, so that task logic never runs on a
   // caller's stack. Bound to `weak_this_`, so commands still queued at
@@ -297,27 +281,16 @@ class ActorService : public KeyedService {
                   ActorTaskStoppedReason reason,
                   base::OnceClosure callback);
 
+  // Delivers `result` from an `ActorTask` operation to `callback`, overriding
+  // the result with `kTaskWentAway` if the task stopped after posting the
+  // reply.
+  template <typename ResultT>
+  void DeliverTaskReply(ActorTaskId task_id,
+                        base::OnceCallback<void(ResultT)> callback,
+                        ResultT result);
+
   // Returns whether `Shutdown()` ran.
   bool IsShutDown() const { return !weak_this_; }
-
-  // Observes the tab of the task `task_id` once the user answered its
-  // interrupt, then runs `callback`.
-  void OnInterruptCompleted(
-      ActorTaskId task_id,
-      InterventionResultCallback<InterruptTaskResult> callback,
-      InterventionResult<InterruptReply> result);
-
-  // Runs `callback` with `reply` and `observation`, or with `kTaskWentAway` if
-  // the task stopped meanwhile.
-  // TODO(crbug.com/568338837): Move the interrupt observation into `ActorTask`.
-  // Until then, a pause during the observation is answered on the next request
-  // instead of this one.
-  void OnInterruptObservationComplete(
-      uint64_t observation_id,
-      ActorTaskId task_id,
-      InterruptReply reply,
-      InterventionResultCallback<InterruptTaskResult> callback,
-      std::unique_ptr<TabObservationResponse> observation);
 
   // Returns the active task identified by `task_id`, or nullptr.
   ActorTask* FindActiveTask(ActorTaskId task_id);
@@ -331,19 +304,6 @@ class ActorService : public KeyedService {
 
   // Destroys the stopped task for `task_id`.
   void FinishStoppedTask(ActorTaskId task_id);
-
-  // Completes `PerformActions` once post-action tab observations finish.
-  void OnActObservationsComplete(
-      uint64_t observation_id,
-      ActorTaskId task_id,
-      PerformActionsCallback callback,
-      PerformActionsResult result,
-      std::vector<std::unique_ptr<TabObservationResponse>> contexts);
-
-  // Callback for when a task finishes executing its actions.
-  void OnActCompleted(ActorTaskId task_id,
-                      PerformActionsCallback callback,
-                      std::vector<ActionResult> results);
 
   // Resolves target WebStates from ActorToolRequests and registers them in the
   // task's controlled WebStates.

@@ -117,7 +117,7 @@ struct ActionResult {
   ToolExecutionResult tool_result;
 };
 
-// Callback for when ActorTask/ActorEngine's `Act` finishes executing actions.
+// Callback for when `ActorEngine::Act()` finishes executing actions.
 using ActCallback = base::OnceCallback<void(std::vector<ActionResult>)>;
 
 // Returns the results reported for an `Act()` request rejected or aborted as a
@@ -161,6 +161,10 @@ struct PerformActionsResult {
   // The PageContext extractions for the task's controlled WebStates.
   std::vector<std::unique_ptr<TabObservationResponse>> page_contexts;
 };
+
+// Returns a `PerformActionsResult` with a single `code` result, as built by
+// `MakeActionResults()`, and no page contexts.
+PerformActionsResult MakePerformActionsResult(mojom::ActionResultCode code);
 
 // Callback for when a set of actions finishes execution.
 using PerformActionsCallback = base::OnceCallback<void(PerformActionsResult)>;

@@ -62,6 +62,12 @@ PerformActionsResult::PerformActionsResult(PerformActionsResult&&) = default;
 PerformActionsResult& PerformActionsResult::operator=(PerformActionsResult&&) =
     default;
 
+PerformActionsResult MakePerformActionsResult(mojom::ActionResultCode code) {
+  PerformActionsResult result;
+  result.action_results = MakeActionResults(code);
+  return result;
+}
+
 // ConfirmationInterrupt.
 ConfirmationInterrupt::ConfirmationInterrupt() = default;
 ConfirmationInterrupt::ConfirmationInterrupt(const ConfirmationInterrupt&) =
