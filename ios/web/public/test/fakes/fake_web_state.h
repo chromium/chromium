@@ -161,6 +161,7 @@ class FakeWebState : public WebState {
   void SetCanTakeSnapshot(bool can_take_snapshot);
   void SetFindInteraction(id<CRWFindInteraction> find_interaction)
       API_AVAILABLE(ios(16));
+  void SetActivityItem(id activity_item) API_AVAILABLE(ios(16.4));
   void SetWebViewDownload(id<CRWWebViewDownload> web_view_download);
 
   // Getters for test data.
@@ -240,6 +241,7 @@ class FakeWebState : public WebState {
   PermissionState camera_permission_state_ = PermissionStateNotAccessible;
   PermissionState microphone_permission_state_ = PermissionStateNotAccessible;
   id<CRWFindInteraction> find_interaction_ API_AVAILABLE(ios(16));
+  id activity_item_ = nil;
   id<CRWWebViewDownload> web_view_download_;
   id<CRWWebViewDownloadDelegate> download_delegate_;
   std::optional<std::string> user_agent_override_;

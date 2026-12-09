@@ -543,6 +543,10 @@ void FakeWebState::SetFindInteraction(id<CRWFindInteraction> find_interaction)
   find_interaction_ = find_interaction;
 }
 
+void FakeWebState::SetActivityItem(id activity_item) API_AVAILABLE(ios(16.4)) {
+  activity_item_ = activity_item;
+}
+
 void FakeWebState::SetWebViewDownload(
     id<CRWWebViewDownload> web_view_download) {
   web_view_download_ = web_view_download;
@@ -679,7 +683,7 @@ id<CRWFindInteraction> FakeWebState::GetFindInteraction()
 }
 
 id FakeWebState::GetActivityItem() API_AVAILABLE(ios(16.4)) {
-  return nil;
+  return activity_item_;
 }
 
 bool FakeWebState::IsCustomOpenPanelSupported() const {

@@ -58,6 +58,7 @@ source_set("activity_services") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "activity_service_coordinator_unittest.mm",
     "activity_service_mediator_unittest.mm",
     "activity_type_util_unittest.mm",
     "canonical_url_retriever_unittest.mm",
@@ -74,9 +75,12 @@ source_set("unit_tests") {
     "//components/sync/service",
     "//components/ui_metrics",
     "//ios/chrome/browser/bookmarks/model",
+    "//ios/chrome/browser/bookmarks/model:test_support",
     "//ios/chrome/browser/download/model",
+    "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
@@ -84,6 +88,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/sharing/ui_bundled/activity_services/activities",
     "//ios/chrome/browser/sharing/ui_bundled/activity_services/data",
     "//ios/chrome/browser/snapshots/model",
+    "//ios/chrome/browser/snapshots/model:snapshot_source",
     "//ios/chrome/browser/snapshots/model:test_utils",
     "//ios/chrome/browser/sync/model",
     "//ios/chrome/browser/tabs/model",
