@@ -379,4 +379,7 @@ void MigrateObsoleteUserDefault() {
   NSUserDefaults* app_group_defaults = app_group::GetGroupUserDefaults();
   [app_group_defaults removeObjectForKey:@"SuggestedItems"];
   [app_group_defaults removeObjectForKey:@"SuggestedItemsLastModificationDate"];
+
+  // Added 12/2026.
+  [defaults removeObjectForKey:@"FullscreenSigninPromoManagerMigrationDone"];
 }

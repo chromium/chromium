@@ -165,13 +165,6 @@ void MultiProfileSignOutForProfile(
     signin_metrics::ProfileSignout signout_source,
     SignoutCompletion signout_completion_closure);
 
-// Returns whether the sign-in fullscreen promo migration is done.
-bool IsFullscreenSigninPromoManagerMigrationDone();
-
-// Log to UserDefaults when the sign-in fullscreen promo impressions migration
-// is done.
-void LogFullscreenSigninPromoManagerMigrationDone();
-
 // Fetches asynchronously the unsynced data types for a sign-out or a profile
 // switching. And calls `callback` with the set of data type from
 // `TypesRequiringUnsyncedDataCheckOnSignout` containing unsynced data.
