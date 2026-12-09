@@ -142,7 +142,6 @@ crbug.com/425745937 [ fuchsia web-engine-shell fuchsia-board-qemu-x64 ] Expected
 crbug.com/568530108 [ android android-pixel-6 ] ExpectedColor_MediaRecorderFromVideoElement [ RetryOnFailure ]
 
 
-crbug.com/544806578 [ mac apple-angle-metal-renderer:-apple-m2 asan ] ExpectedColor_maps [ Failure ]
 
 #######################################################################
 # Automated Entries After This Point - Do Not Manually Add Below Here #
