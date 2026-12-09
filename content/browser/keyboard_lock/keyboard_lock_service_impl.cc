@@ -77,26 +77,44 @@ void KeyboardLockServiceImpl::RequestKeyboardLock(
   // inserting into a vector and using that to init the flat_set.
   std::vector<ui::DomCode> dom_codes;
   bool invalid_key_code_found = false;
-  for (const std::string& code : key_codes) {
-    ui::DomCode dom_code = ui::KeycodeConverter::CodeStringToDomCode(code);
-    if (dom_code != ui::DomCode::NONE) {
-      dom_codes.push_back(dom_code);
-    } else {
-      invalid_key_code_found = true;
-      render_frame_host().AddMessageToConsole(
-          blink::mojom::ConsoleMessageLevel::kWarning,
-          "Invalid DOMString passed into keyboard.lock(): '" + code + "'");
+  if (key_codes.size() > blink::mojom::kMaxKeyboardLockKeyCodes) {
+    // Too many to be a valid set; reject without scanning them.
+    invalid_key_code_found = true;
+    render_frame_host().AddMessageToConsole(
+        blink::mojom::ConsoleMessageLevel::kWarning,
+        "Too many key codes passed into keyboard.lock().");
+  } else {
+    for (const std::string& code : key_codes) {
+      if (code.size() > blink::mojom::kMaxKeyboardLockKeyCodeLength) {
+        invalid_key_code_found = true;
+        render_frame_host().AddMessageToConsole(
+            blink::mojom::ConsoleMessageLevel::kWarning,
+            "Invalid DOMString passed into keyboard.lock() (exceeds maximum "
+            "length).");
+        break;
+      }
+      ui::DomCode dom_code = ui::KeycodeConverter::CodeStringToDomCode(code);
+      if (dom_code != ui::DomCode::NONE) {
+        dom_codes.push_back(dom_code);
+      } else {
+        invalid_key_code_found = true;
+        render_frame_host().AddMessageToConsole(
+            blink::mojom::ConsoleMessageLevel::kWarning,
+            "Invalid DOMString passed into keyboard.lock(): '" + code + "'");
+        break;
+      }
     }
   }
 
   auto& frame_host_impl =
       static_cast<RenderFrameHostImpl&>(render_frame_host());
 
-  // If we are provided with a vector containing one or more invalid key codes,
-  // then exit without enabling keyboard lock.  Also cancel any previous
+  // If we are provided with too many key codes, or one or more invalid key
+  // codes, then exit without enabling keyboard lock.  Also cancel any previous
   // keyboard lock request since the most recent request failed.
   if (invalid_key_code_found) {
     frame_host_impl.GetRenderWidgetHost()->CancelKeyboardLock();
+    feature_handle_.Reset();
     std::move(callback).Run(KeyboardLockRequestResult::kNoValidKeyCodesError);
     return;
   }

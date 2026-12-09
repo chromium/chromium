@@ -4,6 +4,16 @@
 
 module blink.mojom;
 
+// Maximum number of key codes accepted by one `RequestKeyboardLock()` call.
+// There are fewer than 300 named key codes, so a larger request can't be a
+// set of distinct valid key codes.
+const uint32 kMaxKeyboardLockKeyCodes = 1024;
+
+// Maximum length of a single key code. The longest named key code is 20
+// characters. Blink compares this against UTF-16 code units and the browser
+// against UTF-8 bytes; valid key codes are ASCII, so both agree for them.
+const uint32 kMaxKeyboardLockKeyCodeLength = 64;
+
 enum KeyboardLockRequestResult {
   kSuccess = 0,
   kFrameDetachedError = 1,

@@ -706,6 +706,48 @@ IN_PROC_BROWSER_TEST_F(KeyboardLockBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(KeyboardLockBrowserTest,
+                       LockCallDeduplicatesOverMaxDuplicateValidKeys) {
+  NavigateToTestURL(https_fullscreen_frame());
+
+  ASSERT_EQ(true, EvalJs(web_contents(),
+                         "navigator.keyboard.lock(Array(2000).fill('KeyA'))"
+                         ".then(() => true, () => false);"));
+  ASSERT_TRUE(web_contents()->GetKeyboardLockWidget());
+}
+
+IN_PROC_BROWSER_TEST_F(KeyboardLockBrowserTest,
+                       LockCallWithEmptyOrOverlongKeyCodeRejectsAndCancels) {
+  NavigateToTestURL(https_fullscreen_frame());
+
+  RequestKeyboardLock(FROM_HERE);
+  ASSERT_TRUE(web_contents()->GetKeyboardLockWidget());
+  ASSERT_EQ(true, EvalJs(web_contents(),
+                         "navigator.keyboard.lock([''])"
+                         ".then(() => false, () => true);"));
+  ASSERT_FALSE(web_contents()->GetKeyboardLockWidget());
+
+  RequestKeyboardLock(FROM_HERE);
+  ASSERT_TRUE(web_contents()->GetKeyboardLockWidget());
+  ASSERT_EQ(true, EvalJs(web_contents(),
+                         "navigator.keyboard.lock(['A'.repeat(100)])"
+                         ".then(() => false, () => true);"));
+  ASSERT_FALSE(web_contents()->GetKeyboardLockWidget());
+}
+
+IN_PROC_BROWSER_TEST_F(KeyboardLockBrowserTest,
+                       LockCallWithOverMaxUniqueKeyCodesRejects) {
+  NavigateToTestURL(https_fullscreen_frame());
+
+  RequestKeyboardLock(FROM_HERE);
+  ASSERT_TRUE(web_contents()->GetKeyboardLockWidget());
+  ASSERT_EQ(true, EvalJs(web_contents(),
+                         "navigator.keyboard.lock("
+                         "  Array.from({length: 1100}, (_, i) => 'Key' + i))"
+                         ".then(() => false, () => true);"));
+  ASSERT_FALSE(web_contents()->GetKeyboardLockWidget());
+}
+
+IN_PROC_BROWSER_TEST_F(KeyboardLockBrowserTest,
                        KeyboardLockNotAllowedForSameOriginIFrame) {
   NavigateToTestURL(https_cross_site_frame());
 

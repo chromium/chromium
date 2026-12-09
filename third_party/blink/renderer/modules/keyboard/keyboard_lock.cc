@@ -16,6 +16,8 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
 
 namespace blink {
 
@@ -67,10 +69,32 @@ ScriptPromise<IDLUndefined> KeyboardLock::lock(
     return EmptyPromise();
   }
 
+  // Deduplicate key codes before sending them over IPC. Empty or overlong
+  // (always invalid) entries collapse into a single empty entry, and we stop
+  // once there are more than `mojom::blink::kMaxKeyboardLockKeyCodes` entries;
+  // the browser then rejects the request and cancels any active lock.
+  Vector<String> unique_keycodes;
+  HashSet<String> seen_keycodes;
+  bool has_seen_invalid = false;
+  for (const String& code : keycodes) {
+    if (code.empty() ||
+        code.length() > mojom::blink::kMaxKeyboardLockKeyCodeLength) {
+      if (!has_seen_invalid) {
+        has_seen_invalid = true;
+        unique_keycodes.push_back(g_empty_string);
+      }
+    } else if (seen_keycodes.insert(code).is_new_entry) {
+      unique_keycodes.push_back(code);
+    }
+    if (unique_keycodes.size() > mojom::blink::kMaxKeyboardLockKeyCodes) {
+      break;
+    }
+  }
+
   request_keylock_resolver_ =
       MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(state);
   service_->RequestKeyboardLock(
-      keycodes,
+      unique_keycodes,
       BindOnce(&KeyboardLock::LockRequestFinished, WrapPersistent(this),
                WrapPersistent(request_keylock_resolver_.Get())));
   return request_keylock_resolver_->Promise();
