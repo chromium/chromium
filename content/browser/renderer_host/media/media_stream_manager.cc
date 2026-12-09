@@ -1835,6 +1835,64 @@ void MediaStreamManager::CancelAllRequests(
   });
 }
 
+void MediaStreamManager::CancelAllRequestsForDocument(
+    const blink::DocumentToken& document_token) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+
+  // Collect the callbacks before running any of them. A callback calls back
+  // into this class, and the context pointers from `GetAllContexts()` are only
+  // valid while `dispatcher_hosts_` is unchanged.
+  std::vector<base::RepeatingClosure> cancel_callbacks;
+  for (const auto& [receiver_id, context] :
+       dispatcher_hosts_.GetAllContexts()) {
+    if (context && context->document_token == document_token &&
+        context->cancel_requests_callback) {
+      cancel_callbacks.push_back(context->cancel_requests_callback);
+    }
+  }
+  for (auto& callback : cancel_callbacks) {
+    callback.Run();
+  }
+
+  CancelRequestsForDocumentToken(document_token);
+}
+
+void MediaStreamManager::CloseHostsAndRequestsForDocument(
+    const blink::DocumentToken& document_token) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+
+  std::vector<mojo::ReceiverId> dispatcher_ids_to_remove;
+  for (const auto& [receiver_id, context] :
+       dispatcher_hosts_.GetAllContexts()) {
+    if (context && context->document_token == document_token) {
+      dispatcher_ids_to_remove.push_back(receiver_id);
+    }
+  }
+  for (mojo::ReceiverId id : dispatcher_ids_to_remove) {
+    dispatcher_hosts_.Remove(id);
+  }
+
+  std::vector<mojo::ReceiverId> video_capture_ids_to_remove;
+  for (const auto& [receiver_id, context] :
+       video_capture_hosts_.GetAllContexts()) {
+    if (context && *context == document_token) {
+      video_capture_ids_to_remove.push_back(receiver_id);
+    }
+  }
+  for (mojo::ReceiverId id : video_capture_ids_to_remove) {
+    video_capture_hosts_.Remove(id);
+  }
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  if (!video_capture_ids_to_remove.empty() &&
+      base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
+    media_devices_manager_->UpdateVideoCaptureHostsEmptyState(
+        video_capture_hosts_.empty());
+  }
+#endif
+
+  CancelRequestsForDocumentToken(document_token);
+}
+
 void MediaStreamManager::CancelRequestsIf(
     base::FunctionRef<bool(const DeviceRequest&)> predicate) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
@@ -1850,6 +1908,13 @@ void MediaStreamManager::CancelRequestsIf(
     CancelRequest(request_it);
     request_it = next;
   }
+}
+
+void MediaStreamManager::CancelRequestsForDocumentToken(
+    const blink::DocumentToken& document_token) {
+  CancelRequestsIf([&](const DeviceRequest& request) {
+    return request.salt_and_origin.document_token() == document_token;
+  });
 }
 
 void MediaStreamManager::StopStreamDevice(
@@ -4486,16 +4551,24 @@ void MediaStreamManager::RequestCapturedSurfaceControlPermission(
 
 void MediaStreamManager::RegisterDispatcherHost(
     std::unique_ptr<blink::mojom::MediaStreamDispatcherHost> host,
-    mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver) {
+    mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
+    std::optional<blink::DocumentToken> document_token,
+    base::RepeatingClosure cancel_requests_callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-  dispatcher_hosts_.Add(std::move(host), std::move(receiver));
+  dispatcher_hosts_.Add(
+      std::move(host), std::move(receiver),
+      DispatcherHostContext{
+          .document_token = std::move(document_token),
+          .cancel_requests_callback = std::move(cancel_requests_callback)});
 }
 
 void MediaStreamManager::RegisterVideoCaptureHost(
     std::unique_ptr<media::mojom::VideoCaptureHost> host,
-    mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
+    mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver,
+    std::optional<blink::DocumentToken> document_token) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-  video_capture_hosts_.Add(std::move(host), std::move(receiver));
+  video_capture_hosts_.Add(std::move(host), std::move(receiver),
+                           std::move(document_token));
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   if (base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
     media_devices_manager_->UpdateVideoCaptureHostsEmptyState(

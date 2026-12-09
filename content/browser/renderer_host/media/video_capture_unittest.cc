@@ -40,6 +40,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_devices.h"
 #include "third_party/blink/public/common/mediastream/media_stream_controls.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
 using ::testing::_;
@@ -579,6 +580,29 @@ TEST_F(VideoCaptureTest, RegisterAndUnregisterWithMediaStreamManager) {
   // At this point, the pipe is closed and the VideoCaptureHost should be
   // removed from MediaStreamManager.
   EXPECT_EQ(media_stream_manager()->num_video_capture_hosts(), 0u);
+}
+
+// A host that is created for a document is closed when MediaStreamManager
+// closes the hosts of that document, even though its pipe is still open.
+TEST_F(VideoCaptureTest, HostCreatedForDocumentIsClosedWithItsDocument) {
+  const blink::DocumentToken document_token;
+  mojo::Remote<media::mojom::VideoCaptureHost> document_client;
+  base::test::TestFuture<void> document_client_closed;
+  VideoCaptureHost::CreateForDocument(
+      GlobalRenderFrameHostId(), media_stream_manager(), document_token,
+      document_client.BindNewPipeAndPassReceiver());
+  document_client.set_disconnect_handler(document_client_closed.GetCallback());
+
+  mojo::Remote<media::mojom::VideoCaptureHost> other_client;
+  VideoCaptureHost::Create(GlobalRenderFrameHostId(), media_stream_manager(),
+                           other_client.BindNewPipeAndPassReceiver());
+  EXPECT_EQ(media_stream_manager()->num_video_capture_hosts(), 2u);
+
+  media_stream_manager()->CloseHostsAndRequestsForDocument(document_token);
+  EXPECT_EQ(media_stream_manager()->num_video_capture_hosts(), 1u);
+  EXPECT_TRUE(document_client_closed.Wait());
+  other_client.FlushForTesting();
+  EXPECT_TRUE(other_client.is_connected());
 }
 
 }  // namespace content

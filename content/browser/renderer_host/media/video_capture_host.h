@@ -21,6 +21,7 @@
 #include "content/public/browser/global_routing_id.h"
 #include "media/capture/mojom/video_capture.mojom.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 
 namespace content {
 class MediaStreamManager;
@@ -48,6 +49,14 @@ class CONTENT_EXPORT VideoCaptureHost
   static void Create(
       GlobalRenderFrameHostId render_frame_host_id,
       MediaStreamManager* media_stream_manager,
+      mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver);
+
+  // Creates a host registered under `document_token`, so that
+  // `MediaStreamManager::CloseHostsAndRequestsForDocument()` applies to it.
+  static void CreateForDocument(
+      GlobalRenderFrameHostId render_frame_host_id,
+      MediaStreamManager* media_stream_manager,
+      const blink::DocumentToken& document_token,
       mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver);
 
   // Interface for notifying RenderFrameHost instance about active video

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -65,6 +66,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 #include "url/gurl.h"
@@ -150,7 +152,9 @@ class MockMediaStreamDispatcherHost
                                 MediaStreamManager* manager)
       : MediaStreamDispatcherHost(render_frame_host_id, manager),
         task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()) {}
-  ~MockMediaStreamDispatcherHost() override {}
+  // Requests that are still pending are failed when the host is destroyed,
+  // which calls into this mock. Fail them while the mock is still intact.
+  ~MockMediaStreamDispatcherHost() override { CancelAllRequests(); }
 
   // A list of mock methods.
   MOCK_METHOD2(OnStreamGenerationSuccess,
@@ -162,6 +166,10 @@ class MockMediaStreamDispatcherHost
 
   // Accessor to private functions.
   void CancelAllRequests() { MediaStreamDispatcherHost::CancelAllRequests(); }
+
+  size_t num_requests_waiting_for_focus() const {
+    return pending_requests_.size();
+  }
 
   void OnGenerateStreams(int page_request_id,
                          const blink::StreamControls& controls) {
@@ -574,6 +582,26 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
 
   void ResetMediaDeviceIDSalt() {
     salt_and_origin_.set_device_id_salt(CreateRandomMediaDeviceIDSalt());
+  }
+
+  // Creates a mock host for the current document of main_rfh() and registers
+  // it the way MediaStreamDispatcherHost::CreateForDocument() registers a real
+  // host. The host is owned by `media_stream_manager_` and reports
+  // `salt_and_origin_`.
+  MockMediaStreamDispatcherHost* CreateRegisteredHost(
+      mojo::Remote<blink::mojom::MediaStreamDispatcherHost>& remote) {
+    auto host = std::make_unique<MockMediaStreamDispatcherHost>(
+        main_rfh()->GetGlobalId(), media_stream_manager_.get());
+    MockMediaStreamDispatcherHost* const raw_host = host.get();
+    raw_host->set_get_salt_and_origin_cb_for_testing(
+        base::BindRepeating(&MediaStreamDispatcherHostTest::GetSaltAndOrigin,
+                            base::Unretained(this)));
+    raw_host->SetMediaStreamDeviceObserverForTesting(
+        raw_host->BindNewPipeAndPassRemote());
+    MediaStreamDispatcherHost::Register(std::move(host),
+                                        remote.BindNewPipeAndPassReceiver(),
+                                        main_rfh()->GetDocumentToken());
+    return raw_host;
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -1334,6 +1362,126 @@ TEST_F(MediaStreamDispatcherHostTest,
   // At this point, the pipe is closed and the MediaStreamDispatcherHost should
   // be removed from MediaStreamManager.
   EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 0u);
+}
+
+// A host that is created for a document is closed when MediaStreamManager
+// closes the hosts of that document, even though its pipe is still open.
+TEST_F(MediaStreamDispatcherHostTest,
+       HostCreatedForDocumentIsClosedWithItsDocument) {
+  const blink::DocumentToken document_token = main_rfh()->GetDocumentToken();
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> document_client;
+  base::test::TestFuture<void> document_client_closed;
+  MediaStreamDispatcherHost::CreateForDocument(
+      main_rfh()->GetGlobalId(), media_stream_manager_.get(), document_token,
+      document_client.BindNewPipeAndPassReceiver());
+  document_client.set_disconnect_handler(document_client_closed.GetCallback());
+
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> other_client;
+  MediaStreamDispatcherHost::Create(main_rfh()->GetGlobalId(),
+                                    media_stream_manager_.get(),
+                                    other_client.BindNewPipeAndPassReceiver());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
+
+  media_stream_manager_->CloseHostsAndRequestsForDocument(document_token);
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
+  EXPECT_TRUE(document_client_closed.Wait());
+  other_client.FlushForTesting();
+  EXPECT_TRUE(other_client.is_connected());
+}
+
+// A request that waits for its tab to get focus is held by the host, not by
+// MediaStreamManager. MediaStreamManager has to tell the host to fail it when
+// the requests of the host's document are cancelled.
+TEST_F(MediaStreamDispatcherHostTest,
+       CancelAllRequestsForDocumentFailsRequestWaitingForFocus) {
+  salt_and_origin_.set_has_focus(false);
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  blink::StreamControls controls(/*request_audio=*/true,
+                                 /*request_video=*/false);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*host, OnStreamGenerationSuccess(_, _)).Times(0);
+  EXPECT_CALL(*host, OnStreamGenerationFailure(_, _)).Times(0);
+  host->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+  // Wait until the request has passed its checks and waits for focus.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return host->num_requests_waiting_for_focus() == 1u; }));
+  testing::Mock::VerifyAndClearExpectations(host);
+
+  EXPECT_CALL(*host, OnStreamGenerationFailure(
+                         kPageRequestId,
+                         MediaStreamRequestResult::
+                             FAILED_DUE_TO_SHUTDOWN_NO_RFH_CANCELLED_REQUEST));
+  media_stream_manager_->CancelAllRequestsForDocument(
+      main_rfh()->GetDocumentToken());
+  run_loop.Run();
+  // The host stays registered, so that its document can use it again.
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
+}
+
+// A GenerateStreams() request whose UI-thread checks are still in flight when
+// CancelAllRequestsForDocument() runs must fail when it returns to the IO
+// thread, while leaving the host usable for later requests.
+TEST_F(MediaStreamDispatcherHostTest,
+       CancelAllRequestsForDocumentFailsInFlightGenerateStreams) {
+  const blink::DocumentToken document_token = main_rfh()->GetDocumentToken();
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  blink::StreamControls controls(/*request_audio=*/true,
+                                 /*request_video=*/false);
+  base::RunLoop cancel_loop;
+  EXPECT_CALL(*host, OnStreamGenerationFailure(
+                         kPageRequestId,
+                         MediaStreamRequestResult::
+                             FAILED_DUE_TO_SHUTDOWN_NO_RFH_CANCELLED_REQUEST));
+  host->OnGenerateStreams(kPageRequestId, controls, cancel_loop.QuitClosure());
+
+  // Cancel while the UI-thread check / salt lookup is still in flight.
+  media_stream_manager_->CancelAllRequestsForDocument(document_token);
+  cancel_loop.Run();
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
+
+  // A subsequent request on the same host succeeds.
+  SetupFakeUI(true);
+  base::RunLoop next_loop;
+  EXPECT_CALL(*host, OnStreamGenerationSuccess(kPageRequestId + 1, _));
+  host->OnGenerateStreams(kPageRequestId + 1, controls,
+                          next_loop.QuitClosure());
+  next_loop.Run();
+}
+
+// A GetOpenDevice() request whose UI-thread lookup is still in flight when
+// CancelAllRequestsForDocument() runs must fail when it returns to the IO
+// thread.
+TEST_F(MediaStreamDispatcherHostTest,
+       CancelAllRequestsForDocumentFailsInFlightGetOpenDevice) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitFromCommandLine(
+      /*enable_features=*/
+      "UserMediaCaptureOnFocus,GetAllScreensMedia,MediaStreamTrackTransfer",
+      /*disable_features=*/"");
+
+  const blink::DocumentToken document_token = main_rfh()->GetDocumentToken();
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  base::test::TestFuture<MediaStreamRequestResult,
+                         blink::mojom::GetOpenDeviceResponsePtr>
+      future;
+  static_cast<blink::mojom::MediaStreamDispatcherHost*>(host)->GetOpenDevice(
+      kPageRequestId, base::UnguessableToken::Create(),
+      base::UnguessableToken::Create(), future.GetCallback());
+
+  // Cancel while the UI-thread salt lookup is still in flight.
+  media_stream_manager_->CancelAllRequestsForDocument(document_token);
+
+  EXPECT_EQ(future.Get<0>(),
+            MediaStreamRequestResult::
+                FAILED_DUE_TO_SHUTDOWN_NO_RFH_CANCELLED_REQUEST);
+  EXPECT_FALSE(future.Get<1>());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
 }
 
 // TODO(crbug.com/40216442): Add test cases for multi stream generation.

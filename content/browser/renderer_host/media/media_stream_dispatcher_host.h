@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_MEDIA_MEDIA_STREAM_DISPATCHER_HOST_H_
 #define CONTENT_BROWSER_RENDERER_HOST_MEDIA_MEDIA_STREAM_DISPATCHER_HOST_H_
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -26,6 +28,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/common/mediastream/media_stream_controls.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_devices.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
@@ -34,8 +37,9 @@ namespace content {
 class MediaStreamManager;
 
 // MediaStreamDispatcherHost is a delegate for Media Stream API messages used by
-// MediaStreamImpl.  There is one MediaStreamDispatcherHost per
-// RenderFrameHost, the former owned by the latter.
+// MediaStreamImpl. Instances live on the IO thread and are owned by
+// `MediaStreamManager` until their Mojo pipe disconnects or
+// `MediaStreamManager::CloseHostsAndRequestsForDocument()` closes them.
 class CONTENT_EXPORT MediaStreamDispatcherHost
     : public blink::mojom::MediaStreamDispatcherHost {
  public:
@@ -50,6 +54,15 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
   static void Create(
       GlobalRenderFrameHostId render_frame_host_id,
       MediaStreamManager* media_stream_manager,
+      mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver);
+
+  // Creates a host registered under `document_token`, so that
+  // `MediaStreamManager::CloseHostsAndRequestsForDocument()` and
+  // `CancelAllRequestsForDocument()` apply to it.
+  static void CreateForDocument(
+      GlobalRenderFrameHostId render_frame_host_id,
+      MediaStreamManager* media_stream_manager,
+      const blink::DocumentToken& document_token,
       mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver);
 
   void OnWebContentsFocused();
@@ -83,6 +96,15 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
   using RequestsQueue =
       base::circular_deque<std::unique_ptr<PendingAccessRequest>>;
   RequestsQueue pending_requests_;
+
+  // Hands `host` over to its `MediaStreamManager`, which owns it until
+  // `receiver` is disconnected or
+  // `MediaStreamManager::CloseHostsAndRequestsForDocument()` is called for the
+  // document of `host`.
+  static void Register(
+      std::unique_ptr<MediaStreamDispatcherHost> host,
+      mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
+      std::optional<blink::DocumentToken> document_token = std::nullopt);
 
   // Performs checks / computations that need to be done on the UI
   // thread (i.e. if a select all screens request is permitted and
@@ -176,6 +198,7 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
                        const base::UnguessableToken& session_id,
                        const base::UnguessableToken& transfer_id,
                        GetOpenDeviceCallback callback,
+                       uint64_t cancel_generation,
                        const MediaDeviceSaltAndOrigin& salt_and_origin);
   void DoGenerateStreams(
       int32_t request_id,
@@ -183,6 +206,7 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
       bool user_gesture,
       blink::mojom::StreamSelectionInfoPtr audio_stream_selection_info_ptr,
       GenerateStreamsCallback callback,
+      uint64_t cancel_generation,
       GenerateStreamsUIThreadCheckResult ui_check_result);
 
   void OnDeviceStopped(const std::string& label,
@@ -234,6 +258,11 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
 
   base::RepeatingCallback<void(ChildProcessId, bad_message::BadMessageReason)>
       bad_message_callback_for_testing_;
+
+  // Incremented by `CancelAllRequests()` so that in-flight UI-thread requests
+  // started before a cancellation fail when they return to the IO thread
+  // instead of proceeding while the host's receiver stays connected.
+  uint64_t cancel_generation_ = 0;
 
   base::WeakPtrFactory<MediaStreamDispatcherHost> weak_factory_{this};
 };

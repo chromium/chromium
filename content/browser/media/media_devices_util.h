@@ -15,6 +15,7 @@
 #include "content/public/browser/global_routing_id.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "third_party/blink/public/common/mediastream/media_devices.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "url/origin.h"
 
@@ -48,6 +49,9 @@ class CONTENT_EXPORT MediaDeviceSaltAndOrigin {
   const std::optional<ukm::SourceId>& ukm_source_id() const {
     return ukm_source_id_;
   }
+  const std::optional<blink::DocumentToken>& document_token() const {
+    return document_token_;
+  }
   bool has_focus() const { return has_focus_; }
   bool is_background() const { return is_background_; }
 
@@ -57,6 +61,9 @@ class CONTENT_EXPORT MediaDeviceSaltAndOrigin {
   void set_group_id_salt(std::string salt) { group_id_salt_ = std::move(salt); }
   void set_ukm_source_id(std::optional<ukm::SourceId> ukm_source_id) {
     ukm_source_id_ = std::move(ukm_source_id);
+  }
+  void set_document_token(std::optional<blink::DocumentToken> document_token) {
+    document_token_ = std::move(document_token);
   }
   void set_origin(url::Origin origin) { origin_ = std::move(origin); }
   void set_has_focus(bool has_focus) { has_focus_ = has_focus; }
@@ -69,6 +76,11 @@ class CONTENT_EXPORT MediaDeviceSaltAndOrigin {
   url::Origin origin_;
   // ukm::SourceId of the main frame making the media device request.
   std::optional<ukm::SourceId> ukm_source_id_;
+  // Token of the document that the media device request is made for. It is not
+  // part of the lookup result: the caller that makes a request for a document
+  // sets it with `set_document_token()`, and it is unset for all other
+  // requests. MediaStreamManager uses it to cancel the requests of a document.
+  std::optional<blink::DocumentToken> document_token_;
   bool has_focus_;
   bool is_background_;
 };

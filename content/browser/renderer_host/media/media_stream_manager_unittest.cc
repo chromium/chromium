@@ -59,6 +59,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
@@ -762,6 +763,48 @@ class MediaStreamManagerTest : public ::testing::Test {
   std::string GetLatestLabel() const {
     CHECK(!media_stream_manager_->requests_.empty());
     return media_stream_manager_->requests_.rbegin()->first;
+  }
+
+  bool HasRequest(const std::string& label) const {
+    return media_stream_manager_->FindRequest(label) != nullptr;
+  }
+
+  // Adds a request that is made on behalf of the document identified by
+  // `document_token`, and returns the label of the request. The request is not
+  // processed any further until the task environment runs.
+  std::string AddRequestForDocument(
+      std::optional<blink::DocumentToken> document_token) {
+    MediaDeviceSaltAndOrigin salt_and_origin =
+        MediaDeviceSaltAndOrigin::Empty();
+    salt_and_origin.set_document_token(std::move(document_token));
+    media_stream_manager_->GenerateStreams(
+        kRenderFrameHostId, /*requester_id=*/1, /*page_request_id=*/1,
+        blink::StreamControls(/*request_audio=*/false, /*request_video=*/true),
+        std::move(salt_and_origin), /*user_gesture=*/false,
+        StreamSelectionInfo::NewSearchOnlyByDeviceId({}), base::DoNothing(),
+        base::DoNothing(), base::DoNothing(), base::DoNothing(),
+        base::DoNothing(), base::DoNothing(), base::DoNothing());
+    return GetLatestLabel();
+  }
+
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> AddDispatcherHost(
+      std::optional<blink::DocumentToken> document_token,
+      base::RepeatingClosure cancel_requests_callback = base::DoNothing()) {
+    mojo::Remote<blink::mojom::MediaStreamDispatcherHost> client;
+    media_stream_manager_->RegisterDispatcherHost(
+        std::make_unique<TestMediaStreamDispatcherHost>(),
+        client.BindNewPipeAndPassReceiver(), std::move(document_token),
+        std::move(cancel_requests_callback));
+    return client;
+  }
+
+  mojo::Remote<media::mojom::VideoCaptureHost> AddVideoCaptureHost(
+      std::optional<blink::DocumentToken> document_token) {
+    mojo::Remote<media::mojom::VideoCaptureHost> client;
+    media_stream_manager_->RegisterVideoCaptureHost(
+        std::make_unique<TestVideoCaptureHost>(),
+        client.BindNewPipeAndPassReceiver(), std::move(document_token));
+    return client;
   }
 
   std::string GenerateStreamsAndWaitForApproval(
@@ -1989,6 +2032,94 @@ TEST_F(MediaStreamManagerTest, RegisterUnregisterHosts) {
   task_environment_.RunUntilIdle();
   EXPECT_FALSE(dispatcher_client2.is_connected());
   EXPECT_FALSE(video_capture_client2.is_connected());
+}
+
+// Two documents can make requests from the same frame, one after the other, so
+// requests are told apart by their document. Only the requests of the given
+// document are cancelled, and only the hosts of that document are asked to
+// cancel the requests that they hold themselves.
+TEST_F(MediaStreamManagerTest, CancelAllRequestsForDocument) {
+  EXPECT_CALL(*media_observer_, OnMediaRequestStateChanged(_, _, _, _, _, _))
+      .Times(testing::AnyNumber());
+
+  const blink::DocumentToken document;
+  const blink::DocumentToken other_document;
+  const std::string label = AddRequestForDocument(document);
+  const std::string other_label = AddRequestForDocument(other_document);
+  const std::string no_document_label = AddRequestForDocument(std::nullopt);
+
+  base::MockRepeatingClosure cancel_host_requests;
+  base::MockRepeatingClosure cancel_other_host_requests;
+  base::MockRepeatingClosure cancel_no_document_host_requests;
+  auto client = AddDispatcherHost(document, cancel_host_requests.Get());
+  auto other_client =
+      AddDispatcherHost(other_document, cancel_other_host_requests.Get());
+  auto no_document_client =
+      AddDispatcherHost(std::nullopt, cancel_no_document_host_requests.Get());
+
+  EXPECT_CALL(cancel_host_requests, Run());
+  EXPECT_CALL(cancel_other_host_requests, Run()).Times(0);
+  EXPECT_CALL(cancel_no_document_host_requests, Run()).Times(0);
+  media_stream_manager_->CancelAllRequestsForDocument(document);
+
+  EXPECT_FALSE(HasRequest(label));
+  EXPECT_TRUE(HasRequest(other_label));
+  EXPECT_TRUE(HasRequest(no_document_label));
+  // The hosts are kept, so that their documents can use them again.
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 3u);
+
+  media_stream_manager_->CancelRequest(other_label);
+  media_stream_manager_->CancelRequest(no_document_label);
+}
+
+// Closing the hosts of a document closes them even though their pipes are
+// still open, and cancels the requests of the document. Other documents, and
+// hosts that were not created for a document, are not affected.
+TEST_F(MediaStreamManagerTest, CloseHostsAndRequestsForDocument) {
+  EXPECT_CALL(*media_observer_, OnMediaRequestStateChanged(_, _, _, _, _, _))
+      .Times(testing::AnyNumber());
+
+  const blink::DocumentToken document;
+  const blink::DocumentToken other_document;
+  const std::string label = AddRequestForDocument(document);
+  const std::string other_label = AddRequestForDocument(other_document);
+  const std::string no_document_label = AddRequestForDocument(std::nullopt);
+
+  auto dispatcher_client = AddDispatcherHost(document);
+  auto other_dispatcher_client = AddDispatcherHost(other_document);
+  auto no_document_dispatcher_client = AddDispatcherHost(std::nullopt);
+  auto video_capture_client = AddVideoCaptureHost(document);
+  auto other_video_capture_client = AddVideoCaptureHost(other_document);
+  auto no_document_video_capture_client = AddVideoCaptureHost(std::nullopt);
+  base::test::TestFuture<void> dispatcher_client_closed;
+  dispatcher_client.set_disconnect_handler(
+      dispatcher_client_closed.GetCallback());
+  base::test::TestFuture<void> video_capture_client_closed;
+  video_capture_client.set_disconnect_handler(
+      video_capture_client_closed.GetCallback());
+
+  media_stream_manager_->CloseHostsAndRequestsForDocument(document);
+
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 2u);
+  EXPECT_FALSE(HasRequest(label));
+  EXPECT_TRUE(HasRequest(other_label));
+  EXPECT_TRUE(HasRequest(no_document_label));
+
+  // Cancel the other requests, so that they are not processed when tasks run.
+  media_stream_manager_->CancelRequest(other_label);
+  media_stream_manager_->CancelRequest(no_document_label);
+
+  EXPECT_TRUE(dispatcher_client_closed.Wait());
+  EXPECT_TRUE(video_capture_client_closed.Wait());
+  other_dispatcher_client.FlushForTesting();
+  no_document_dispatcher_client.FlushForTesting();
+  other_video_capture_client.FlushForTesting();
+  no_document_video_capture_client.FlushForTesting();
+  EXPECT_TRUE(other_dispatcher_client.is_connected());
+  EXPECT_TRUE(no_document_dispatcher_client.is_connected());
+  EXPECT_TRUE(other_video_capture_client.is_connected());
+  EXPECT_TRUE(no_document_video_capture_client.is_connected());
 }
 
 class MediaStreamManagerTestWithWebContents : public MediaStreamManagerTest {

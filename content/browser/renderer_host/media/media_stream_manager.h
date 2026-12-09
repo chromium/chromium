@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -51,6 +52,7 @@
 #include "third_party/blink/public/common/mediastream/media_devices.h"
 #include "third_party/blink/public/common/mediastream/media_stream_controls.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 
@@ -269,10 +271,21 @@ class CONTENT_EXPORT MediaStreamManager
   // thread.
   void CancelRequest(const std::string& label);
 
-  // Cancel all requests for the given `render_frame_host_id`. Must be called on
-  // the IO thread.
+  // Cancel all requests for the given `render_frame_host_id` and
+  // `requester_id`. Must be called on the IO thread.
   void CancelAllRequests(GlobalRenderFrameHostId render_frame_host_id,
                          int requester_id);
+
+  // Cancels all pending and active requests associated with `document_token`,
+  // leaving the document's Mojo receivers connected. Must be called on the IO
+  // thread.
+  void CancelAllRequestsForDocument(const blink::DocumentToken& document_token);
+
+  // Closes all `MediaStreamDispatcherHost` and `VideoCaptureHost` receivers and
+  // cancels all requests associated with `document_token`. Must be called on
+  // the IO thread.
+  void CloseHostsAndRequestsForDocument(
+      const blink::DocumentToken& document_token);
 
   // Closes the stream device for a certain render frame. The stream must have
   // been opened by a call to GenerateStream or GetOpenDevice. Must be called on
@@ -468,14 +481,23 @@ class CONTENT_EXPORT MediaStreamManager
 
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
+  // Registers `host` for `receiver`, optionally associated with
+  // `document_token`. `cancel_requests_callback` must cancel the requests that
+  // `host` holds itself; it is run by `CancelAllRequestsForDocument()` for
+  // hosts registered with a matching `document_token`.
   void RegisterDispatcherHost(
       std::unique_ptr<blink::mojom::MediaStreamDispatcherHost> host,
-      mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver);
+      mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
+      std::optional<blink::DocumentToken> document_token = std::nullopt,
+      base::RepeatingClosure cancel_requests_callback = base::NullCallback());
   size_t num_dispatcher_hosts() const { return dispatcher_hosts_.size(); }
 
+  // Registers `host` for `receiver`, optionally associated with
+  // `document_token` so `CloseHostsAndRequestsForDocument()` closes it.
   void RegisterVideoCaptureHost(
       std::unique_ptr<media::mojom::VideoCaptureHost> host,
-      mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver);
+      mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver,
+      std::optional<blink::DocumentToken> document_token = std::nullopt);
   size_t num_video_capture_hosts() const { return video_capture_hosts_.size(); }
 
   bool IsSessionAllowedOnLockScreen(const base::UnguessableToken& session_id);
@@ -541,6 +563,12 @@ class CONTENT_EXPORT MediaStreamManager
   using LabeledDeviceRequest =
       std::pair<std::string, std::unique_ptr<DeviceRequest>>;
   using DeviceRequests = std::list<LabeledDeviceRequest>;
+
+  // Per-receiver context of `dispatcher_hosts_`.
+  struct DispatcherHostContext {
+    std::optional<blink::DocumentToken> document_token;
+    base::RepeatingClosure cancel_requests_callback;
+  };
 
   // Sets the |device| to the right audio / video field in |target_devices|.
   static void SetRequestDevice(blink::mojom::StreamDevices& target_devices,
@@ -649,6 +677,16 @@ class CONTENT_EXPORT MediaStreamManager
   void CancelRequest(DeviceRequests::const_iterator request_it);
   void CancelRequestsIf(
       base::FunctionRef<bool(const DeviceRequest&)> predicate);
+  // Cancels the requests in `requests_` that carry `document_token` (see
+  // `MediaDeviceSaltAndOrigin::document_token()`).
+  //
+  // This is a deliberate second line of defense. The dispatcher host that
+  // makes a request for a document also cancels it by frame and requester ID,
+  // from its cancel callback or from its destructor. Matching on the token as
+  // well does not depend on that link, so a request of the document is still
+  // cancelled if no registered host of the document cancels it.
+  void CancelRequestsForDocumentToken(
+      const blink::DocumentToken& document_token);
   void DeleteRequest(DeviceRequests::const_iterator request_it);
 
   // Prepare the request with label |label| by starting device enumeration if
@@ -921,9 +959,12 @@ class CONTENT_EXPORT MediaStreamManager
   // Provider of system power change logging to the WebRTC logs.
   MediaStreamPowerLogger power_logger_;
 
-  mojo::UniqueReceiverSet<blink::mojom::MediaStreamDispatcherHost>
+  mojo::UniqueReceiverSet<blink::mojom::MediaStreamDispatcherHost,
+                          DispatcherHostContext>
       dispatcher_hosts_;
-  mojo::UniqueReceiverSet<media::mojom::VideoCaptureHost> video_capture_hosts_;
+  mojo::UniqueReceiverSet<media::mojom::VideoCaptureHost,
+                          std::optional<blink::DocumentToken>>
+      video_capture_hosts_;
 
   GenerateStreamTestCallback generate_stream_test_callback_;
 
