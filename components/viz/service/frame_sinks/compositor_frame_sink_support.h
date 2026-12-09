@@ -207,7 +207,6 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   void SetNeedsBeginFrame(bool needs_begin_frame);
   void SetWantsAnimateOnlyBeginFrames();
   void SetAutoNeedsBeginFrame();
-  void SetNoCompositorFrameAcks();
   bool DidNotProduceFrame(const BeginFrameAck& ack);
   void SubmitCompositorFrame(
       const LocalSurfaceId& local_surface_id,
@@ -413,7 +412,6 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
 
   bool wants_animate_only_begin_frames_ = false;
   bool auto_needs_begin_frame_ = false;
-  bool no_compositor_frame_acks_ = false;
 
   // Indicates the FrameSinkBundle to which this sink belongs, if any.
   std::optional<FrameSinkBundleId> bundle_id_;

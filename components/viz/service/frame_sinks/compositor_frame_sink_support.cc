@@ -647,10 +647,6 @@ void CompositorFrameSinkSupport::SetAutoNeedsBeginFrame() {
   auto_needs_begin_frame_ = true;
 }
 
-void CompositorFrameSinkSupport::SetNoCompositorFrameAcks() {
-  no_compositor_frame_acks_ = true;
-}
-
 bool CompositorFrameSinkSupport::WantsAnimateOnlyBeginFrames() const {
   return wants_animate_only_begin_frames_;
 }
@@ -1080,12 +1076,6 @@ void CompositorFrameSinkSupport::DidReceiveCompositorFrameAck() {
   pending_frames_--;
 
   if (!client_) {
-    return;
-  }
-
-  if (no_compositor_frame_acks_) {
-    client_->ReclaimResources(std::move(surface_returned_resources_));
-    surface_returned_resources_.clear();
     return;
   }
 
@@ -1566,14 +1556,6 @@ bool CompositorFrameSinkSupport::ShouldSendBeginFrame(
   if (!frame_timing_details_.empty() && !should_throttle_as_requested &&
       (!should_throttle_undrawn_frames || !frame_timing_details_all_failed)) {
     return RecordShouldSendBeginFrame("SendFrameTiming", true);
-  }
-
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    const int pending_frames_limit =
-        features::kNumberPendingFramesUntilThrottle.Get();
-    if (pending_frames_ >= pending_frames_limit) {
-      return RecordShouldSendBeginFrame("PendingAck", false);
-    }
   }
 
   if (!client_needs_begin_frame_ && !layer_context_wants_begin_frames_) {

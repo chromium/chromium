@@ -347,38 +347,28 @@ class CompositorFrameSinkSupportTestBase : public testing::Test {
 };
 
 class CompositorFrameSinkSupportTest
-    : public testing::WithParamInterface<std::tuple<bool, bool>>,
+    : public testing::WithParamInterface<bool>,
       public CompositorFrameSinkSupportTestBase {
  public:
   CompositorFrameSinkSupportTest();
   ~CompositorFrameSinkSupportTest() override = default;
 
   bool ShouldAckOnSurfaceActivationWhenInteractive() const {
-    return std::get<0>(GetParam());
+    return GetParam();
   }
-
-  bool NoCompositorFrameAcks() const { return std::get<1>(GetParam()); }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 CompositorFrameSinkSupportTest::CompositorFrameSinkSupportTest() {
-  std::vector<base::test::FeatureRef> enabled_features;
-  std::vector<base::test::FeatureRef> disabled_features;
   if (ShouldAckOnSurfaceActivationWhenInteractive()) {
-    enabled_features.push_back(
+    scoped_feature_list_.InitAndEnableFeature(
         features::kAckOnSurfaceActivationWhenInteractive);
   } else {
-    disabled_features.push_back(
+    scoped_feature_list_.InitAndDisableFeature(
         features::kAckOnSurfaceActivationWhenInteractive);
   }
-  if (NoCompositorFrameAcks()) {
-    enabled_features.push_back(features::kNoCompositorFrameAcks);
-  } else {
-    disabled_features.push_back(features::kNoCompositorFrameAcks);
-  }
-  scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
 }
 
 // Supports testing features::OnBeginFrameAcks, which changes the expectations
@@ -387,16 +377,14 @@ CompositorFrameSinkSupportTest::CompositorFrameSinkSupportTest() {
 // DidReceiveCompositorFrameAck.
 class AckOnSurfaceActivationWhenInteractiveTest
     : public CompositorFrameSinkSupportTestBase,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+      public testing::WithParamInterface<bool> {
  public:
   AckOnSurfaceActivationWhenInteractiveTest();
   ~AckOnSurfaceActivationWhenInteractiveTest() override = default;
 
   bool ShouldAckOnSurfaceActivationWhenInteractive() const {
-    return std::get<0>(GetParam());
+    return GetParam();
   }
-
-  bool NoCompositorFrameAcks() const { return std::get<1>(GetParam()); }
 
   int num_pending_frames(const CompositorFrameSinkSupport* support) const {
     return support->pending_frames_;
@@ -413,22 +401,13 @@ class AckOnSurfaceActivationWhenInteractiveTest
 
 AckOnSurfaceActivationWhenInteractiveTest::
     AckOnSurfaceActivationWhenInteractiveTest() {
-  std::vector<base::test::FeatureRef> enabled_features;
-  std::vector<base::test::FeatureRef> disabled_features;
   if (ShouldAckOnSurfaceActivationWhenInteractive()) {
-    enabled_features.push_back(
+    scoped_feature_list_.InitAndEnableFeature(
         features::kAckOnSurfaceActivationWhenInteractive);
   } else {
-    disabled_features.push_back(
+    scoped_feature_list_.InitAndDisableFeature(
         features::kAckOnSurfaceActivationWhenInteractive);
   }
-  if (NoCompositorFrameAcks()) {
-    enabled_features.push_back(features::kNoCompositorFrameAcks);
-  } else {
-    disabled_features.push_back(features::kNoCompositorFrameAcks);
-  }
-
-  scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
 }
 
 // Tests submitting a frame with resources followed by one with no resources
@@ -1308,9 +1287,6 @@ TEST_P(AckOnSurfaceActivationWhenInteractiveTest,
   // BeginFrame is not sent synchronously while processing unsolicited frame.
   EXPECT_EQ(fake_support_client_.begin_frame_count(), 0);
 
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    support_->SendCompositorFrameAck();
-  }
   args = CreateBeginFrameArgsForTesting(BEGINFRAME_FROM_HERE, 2, 2);
   begin_frame_source_.TestOnBeginFrame(args);
 
@@ -2122,9 +2098,7 @@ TEST_P(CompositorFrameSinkSupportTest, BeginFrameInterval) {
           // Subsequent frames are not sharing any resources, so the unref
           // process will Ack the frame before activation. If we're always
           // sending ack on activation, this is redundant.
-          if (!sent_frames && (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-                               base::FeatureList::IsEnabled(
-                                   features::kNoCompositorFrameAcks))) {
+          if (!sent_frames && !ShouldAckOnSurfaceActivationWhenInteractive()) {
             support->SendCompositorFrameAck();
           }
           ++sent_frames;
@@ -2179,8 +2153,7 @@ TEST_P(CompositorFrameSinkSupportTest, HandlesSmallErrorInBeginFrameTimes) {
   begin_frame_source.TestOnBeginFrame(CreateBeginFrameArgsForTesting(
       BEGINFRAME_FROM_HERE, 0, sequence_number++, frame_time));
   testing::Mock::VerifyAndClearExpectations(&mock_client);
-  if (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-      base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
+  if (!ShouldAckOnSurfaceActivationWhenInteractive()) {
     support->SendCompositorFrameAck();
   }
 
@@ -2243,8 +2216,7 @@ TEST_P(CompositorFrameSinkSupportTest, ThrottledIntervalMatchesDelivery) {
         GetSurfaceForId(id)->MarkAsDrawn();
         // Ack the first submitted frame, as if activation completed.
         if (received.empty() &&
-            (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-             base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks))) {
+            !ShouldAckOnSurfaceActivationWhenInteractive()) {
           support->SendCompositorFrameAck();
         }
         received.push_back(args);
@@ -2308,8 +2280,7 @@ TEST_P(CompositorFrameSinkSupportTest,
                               .Build();
   auto token = frame.metadata.frame_token;
   support_->SubmitCompositorFrame(local_surface_id_, std::move(frame));
-  if (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-      base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
+  if (!ShouldAckOnSurfaceActivationWhenInteractive()) {
     support_->SendCompositorFrameAck();
   }
 
@@ -2905,8 +2876,7 @@ TEST_P(CompositorFrameSinkSupportTest,
                               .Build();
   auto token = frame.metadata.frame_token;
   support_->SubmitCompositorFrame(local_surface_id_, std::move(frame));
-  if (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-      base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
+  if (!ShouldAckOnSurfaceActivationWhenInteractive()) {
     support_->SendCompositorFrameAck();
   }
 
@@ -2961,8 +2931,7 @@ TEST_P(CompositorFrameSinkSupportTest,
                               .Build();
   auto token = frame.metadata.frame_token;
   support_->SubmitCompositorFrame(local_surface_id_, std::move(frame));
-  if (!ShouldAckOnSurfaceActivationWhenInteractive() ||
-      base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
+  if (!ShouldAckOnSurfaceActivationWhenInteractive()) {
     support_->SendCompositorFrameAck();
   }
 
@@ -2998,29 +2967,19 @@ TEST_P(CompositorFrameSinkSupportTest,
 INSTANTIATE_TEST_SUITE_P(
     ,
     CompositorFrameSinkSupportTest,
-    testing::Combine(testing::Bool(), testing::Bool()),
+    testing::Bool(),
     [](auto& info) {
-      return base::StringPrintf(
-          "%s_%s",
-          std::get<0>(info.param)
-              ? "AckOnSurfaceActivationWhenInteractive"
-              : "DoNotAckOnSurfaceActivationWhenInteractive",
-          std::get<1>(info.param) ? "NoCompositorFrameAck"
-                                  : "CompositorFrameAck");
+      return info.param ? "AckOnSurfaceActivationWhenInteractive"
+                        : "DoNotAckOnSurfaceActivationWhenInteractive";
     });
 
 INSTANTIATE_TEST_SUITE_P(
     ,
     AckOnSurfaceActivationWhenInteractiveTest,
-    testing::Combine(testing::Bool(), testing::Bool()),
+    testing::Bool(),
     [](auto& info) {
-      return base::StringPrintf(
-          "%s_%s",
-          std::get<0>(info.param)
-              ? "AckOnSurfaceActivationWhenInteractive"
-              : "DoNotAckOnSurfaceActivationWhenInteractive",
-          std::get<1>(info.param) ? "NoCompositorFrameAck"
-                                  : "CompositorFrameAck");
+      return info.param ? "AckOnSurfaceActivationWhenInteractive"
+                        : "DoNotAckOnSurfaceActivationWhenInteractive";
     });
 
 class VideoCadenceThrottlingTest : public CompositorFrameSinkSupportTestBase {

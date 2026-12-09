@@ -802,8 +802,6 @@ void WidgetBase::RequestNewLayerTreeFrameSink(
 
   // The renderer runs animations and layout for animate_only BeginFrames.
   params.embedder_params->wants_animate_only_begin_frames = true;
-  params.embedder_params->no_compositor_frame_acks =
-      base::FeatureList::IsEnabled(::features::kNoCompositorFrameAcks);
 
   // In disable frame rate limit mode, also let the renderer tick as fast as it
   // can. The top level begin frame source will also be running as a back to
@@ -1026,8 +1024,6 @@ std::unique_ptr<cc::LayerTreeFrameSink> WidgetBase::CreateUnboundedFrameSink(
       AsyncLayerTreeFrameSink::WorkgroupScope::kProcessForegroundThreads;
 #endif
   embedder_params->wants_animate_only_begin_frames = true;
-  embedder_params->no_compositor_frame_acks =
-      base::FeatureList::IsEnabled(::features::kNoCompositorFrameAcks);
 
   embedder_params->pipes.compositor_frame_sink_remote =
       mojo::PendingRemote<viz::mojom::CompositorFrameSink>(

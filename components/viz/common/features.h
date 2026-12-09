@@ -190,9 +190,6 @@ VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kAckOnSurfaceActivationWhenInteractive);
 
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kShutdownForFailedChannelCreation);
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kBatchResourceRelease);
-VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kNoCompositorFrameAcks);
-VIZ_COMMON_EXPORT extern const base::FeatureParam<int>
-    kNumberPendingFramesUntilThrottle;
 // Kill switch. When enabled, a client isn't throttled for undrawn frames while
 // an embedder's active frame references a surface of that client that its
 // latest active surface doesn't cover.

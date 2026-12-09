@@ -455,9 +455,6 @@ BASE_FEATURE(kCrosContentAdjustedRefreshRate,
 // GL is not used by viz (eg when vulkan is used).
 BASE_FEATURE(kSkipDisabledGLContextOnDrDC, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kNoCompositorFrameAcks, base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<int> kNumberPendingFramesUntilThrottle{
-    &kNoCompositorFrameAcks, "pending_frames", 1};
 BASE_FEATURE(kNoUndrawnFrameThrottleWhileEmbedderWaits,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

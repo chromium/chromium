@@ -139,9 +139,7 @@ class SynchronousLayerTreeFrameSink : public TestLayerTreeFrameSink {
 
  private:
   void InvalidateIfPossible() {
-    if (!frame_request_pending_ ||
-        (frame_ack_pending_ &&
-         !base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks))) {
+    if (!frame_request_pending_ || frame_ack_pending_) {
       return;
     }
     compositor_task_runner_->PostTask(

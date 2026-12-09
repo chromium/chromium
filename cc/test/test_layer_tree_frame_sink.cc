@@ -97,9 +97,6 @@ class TestLayerTreeFrameSink::TestCompositorFrameSinkSupport
     if (params->auto_needs_begin_frame) {
       SetAutoNeedsBeginFrame();
     }
-    if (params->no_compositor_frame_acks) {
-      SetNoCompositorFrameAcks();
-    }
   }
 
  private:
@@ -275,8 +272,6 @@ bool TestLayerTreeFrameSink::BindToClient(LayerTreeFrameSinkClient* client) {
       frame_sink_id_, is_root, display_.get());
   auto params = viz::mojom::CompositorFrameSinkParams::New();
   params->wants_animate_only_begin_frames = true;
-  params->no_compositor_frame_acks =
-      base::FeatureList::IsEnabled(::features::kNoCompositorFrameAcks);
   support_->SetParams(std::move(params));
   client_->SetBeginFrameSource(&external_begin_frame_source_);
   if (display_begin_frame_source_) {

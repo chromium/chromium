@@ -994,8 +994,6 @@ TEST_F(DisplayTest, CompositorFrameWithPresentationToken) {
 }
 
 TEST_F(DisplayTest, BeginFrameThrottling) {
-  base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitAndDisableFeature(features::kNoCompositorFrameAcks);
   id_allocator_.GenerateId();
   SetUpGpuDisplay(RendererSettings());
   display_->Initialize(client_.get(), manager_.surface_manager());
@@ -1073,8 +1071,6 @@ TEST_F(DisplayTest, BeginFrameThrottling) {
 }
 
 TEST_F(DisplayTest, BeginFrameThrottlingMultipleSurfaces) {
-  base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitAndDisableFeature(features::kNoCompositorFrameAcks);
   id_allocator_.GenerateId();
   SetUpGpuDisplay(RendererSettings());
   display_->Initialize(client_.get(), manager_.surface_manager());
@@ -1232,9 +1228,8 @@ TEST_F(DisplayTest, DontThrottleWhenParentBlocked) {
 // surface, so the embedder isn't blocked on it.
 TEST_F(DisplayTest, DontThrottleUndrawnFramesWhileEmbedderAwaitsSurface) {
   base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitWithFeatures(
-      {features::kNoUndrawnFrameThrottleWhileEmbedderWaits},
-      {features::kNoCompositorFrameAcks});
+  scoped_features.InitAndEnableFeature(
+      features::kNoUndrawnFrameThrottleWhileEmbedderWaits);
   id_allocator_.GenerateId();
   SetUpGpuDisplay(RendererSettings());
   display_->Initialize(client_.get(), manager_.surface_manager());
@@ -1326,9 +1321,8 @@ TEST_F(DisplayTest, DontThrottleUndrawnFramesWhileEmbedderAwaitsSurface) {
 // embedder references a newer surface of that client.
 TEST_F(DisplayTest, ThrottleUndrawnFramesWhileEmbedderAwaitsWhenDisabled) {
   base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitWithFeatures(
-      {}, {features::kNoUndrawnFrameThrottleWhileEmbedderWaits,
-           features::kNoCompositorFrameAcks});
+  scoped_features.InitAndDisableFeature(
+      features::kNoUndrawnFrameThrottleWhileEmbedderWaits);
   id_allocator_.GenerateId();
   SetUpGpuDisplay(RendererSettings());
   display_->Initialize(client_.get(), manager_.surface_manager());

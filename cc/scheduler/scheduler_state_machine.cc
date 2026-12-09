@@ -1506,8 +1506,7 @@ bool SchedulerStateMachine::IsDrawThrottled() const {
   // frame produced by the outgoing document before it is hidden, and Viz is
   // waiting on the `kSave` directive to capture textures for the incoming
   // page's transition.
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks) ||
-      ActiveTreeHasViewTransitionSnapshotSave()) {
+  if (ActiveTreeHasViewTransitionSnapshotSave()) {
     return false;
   }
   return pending_submit_frames_ >= kMaxPendingSubmitFrames &&
@@ -1564,28 +1563,26 @@ void SchedulerStateMachine::SetNeedsPrepareTiles() {
   }
 }
 void SchedulerStateMachine::DidSubmitCompositorFrame() {
-  if (!base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    TRACE_EVENT_BEGIN("cc", "Scheduler:pending_submit_frames",
-                      GetTracingTrack(this), "pending_frames",
-                      pending_submit_frames_);
+  TRACE_EVENT_BEGIN("cc", "Scheduler:pending_submit_frames",
+                    GetTracingTrack(this), "pending_frames",
+                    pending_submit_frames_);
 
-    // If we are running with no frame rate limits, the GPU process can submit
-    // a new BeginFrame request if the deadline for the pending BeginFrame
-    // request expires. It will basically cause this DCHECK to fire as we may
-    // not have received acks for previously submitted requests.
-    // Please see SchedulerStateMachine::IsDrawThrottled() where throttling
-    // is disabled when the disable_frame_rate_limit setting is enabled.
-    // TODO(ananta/jonross/sunnyps)
-    // http://crbug.com/346931323
-    // We should remove or change this once VRR support is implemented for
-    // Windows and other platforms potentially.
-    if (!settings_.disable_frame_rate_limit &&
-        !ActiveTreeHasViewTransitionSnapshotSave()) {
-      DCHECK_LT(pending_submit_frames_, kMaxPendingSubmitFrames);
-    }
-
-    pending_submit_frames_++;
+  // If we are running with no frame rate limits, the GPU process can submit
+  // a new BeginFrame request if the deadline for the pending BeginFrame
+  // request expires. It will basically cause this DCHECK to fire as we may
+  // not have received acks for previously submitted requests.
+  // Please see SchedulerStateMachine::IsDrawThrottled() where throttling
+  // is disabled when the disable_frame_rate_limit setting is enabled.
+  // TODO(ananta/jonross/sunnyps)
+  // http://crbug.com/346931323
+  // We should remove or change this once VRR support is implemented for
+  // Windows and other platforms potentially.
+  if (!settings_.disable_frame_rate_limit &&
+      !ActiveTreeHasViewTransitionSnapshotSave()) {
+    DCHECK_LT(pending_submit_frames_, kMaxPendingSubmitFrames);
   }
+
+  pending_submit_frames_++;
   submit_frames_with_current_layer_tree_frame_sink_++;
 
   did_submit_in_last_frame_ = true;
@@ -1593,14 +1590,10 @@ void SchedulerStateMachine::DidSubmitCompositorFrame() {
 }
 
 void SchedulerStateMachine::DidReceiveCompositorFrameAck() {
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    NOTREACHED();
-  } else {
-    TRACE_EVENT_END("cc", /*"Scheduler:pending_submit_frames"*/
-                    GetTracingTrack(this), "pending_frames",
-                    pending_submit_frames_);
-    pending_submit_frames_--;
-  }
+  TRACE_EVENT_END("cc", /*"Scheduler:pending_submit_frames"*/
+                  GetTracingTrack(this), "pending_frames",
+                  pending_submit_frames_);
+  pending_submit_frames_--;
 }
 
 void SchedulerStateMachine::SetTreePrioritiesAndScrollState(

@@ -112,10 +112,6 @@ class CC_MOJO_EMBEDDER_EXPORT AsyncLayerTreeFrameSink
     // `auto_needs_begin_frame` is.
     bool auto_needs_begin_frame = false;
 
-    // If true, the client will not receive DidReceiveCompositorFrameAck() and
-    // should not wait for it before submitting another CompositorFrame.
-    bool no_compositor_frame_acks = false;
-
     // If true, when `OnNeedsBeginFrames` is called a `ManualSourceId` will be
     // used to generate the first `OnBeginFrame`. Rather than waiting for
     // feedback from the `CompositorFrameSink`. To be used with
@@ -232,9 +228,6 @@ class CC_MOJO_EMBEDDER_EXPORT AsyncLayerTreeFrameSink
 
   // Please see comment of `InitParams::auto_needs_begin_frame`.
   const bool auto_needs_begin_frame_;
-
-  // Please see comment of `InitParams::no_compositor_frame_acks`.
-  const bool no_compositor_frame_acks_;
 
   // Please see comment of `InitParams::manual_begin_frame`.
   const bool manual_begin_frame_;

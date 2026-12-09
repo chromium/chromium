@@ -348,11 +348,7 @@ void Scheduler::DidSubmitCompositorFrame(SubmitInfo& submit_info) {
 }
 
 void Scheduler::DidReceiveCompositorFrameAck() {
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    NOTREACHED();
-  } else {
-    DCHECK_GT(state_machine_->pending_submit_frames(), 0);
-  }
+  DCHECK_GT(state_machine_->pending_submit_frames(), 0);
   state_machine_->DidReceiveCompositorFrameAck();
   ProcessScheduledActions();
 }

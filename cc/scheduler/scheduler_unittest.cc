@@ -210,8 +210,7 @@ class FakeSchedulerClient : public SchedulerClient,
       SubmitInfo submit_info;
       scheduler_->DidSubmitCompositorFrame(submit_info);
 
-      if (automatic_ack_ &&
-          !base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
+      if (automatic_ack_) {
         scheduler_->DidReceiveCompositorFrameAck();
       }
     }
@@ -388,37 +387,24 @@ class SchedulerTestTaskRunner : public base::TestMockTimeTaskRunner {
   base::circular_deque<base::TestPendingTask> tasks_to_requeue_;
 };
 
-class SchedulerTest
-    : public testing::Test,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+class SchedulerTest : public testing::Test,
+                      public testing::WithParamInterface<bool> {
  public:
   SchedulerTest()
       : task_runner_(base::MakeRefCounted<SchedulerTestTaskRunner>()),
         fake_external_begin_frame_source_(nullptr),
         tracker_collection_(false) {
-    std::vector<base::test::FeatureRef> enabled;
-    std::vector<base::test::FeatureRef> disabled;
-    if (std::get<0>(GetParam())) {
-      enabled.push_back(features::kNoCompositorFrameAcks);
+    if (GetParam()) {
+      scoped_feature_list_.InitAndEnableFeature(
+          features::kThrottleMainFrameTo60Hz);
     } else {
-      disabled.push_back(features::kNoCompositorFrameAcks);
+      scoped_feature_list_.InitAndDisableFeature(
+          features::kThrottleMainFrameTo60Hz);
     }
-
-    if (std::get<1>(GetParam())) {
-      enabled.push_back(features::kThrottleMainFrameTo60Hz);
-    } else {
-      disabled.push_back(features::kThrottleMainFrameTo60Hz);
-    }
-
-    scoped_feature_list_.InitWithFeatures(enabled, disabled);
   }
 
-  static std::string GetTestName(
-      testing::TestParamInfo<std::tuple<bool, bool>> info) {
-    std::string first =
-        std::get<0>(info.param) ? "NoCompositorFrameAck" : "CompositorFrameAck";
-    std::string second = std::get<1>(info.param) ? "Throttled" : "NotThrottled";
-    return first + "_" + second;
+  static std::string GetTestName(testing::TestParamInfo<bool> info) {
+    return info.param ? "Throttled" : "NotThrottled";
   }
 
   ~SchedulerTest() override { client_->set_scheduler(nullptr); }
@@ -2321,34 +2307,22 @@ void SchedulerTest::ImplFrameNotSkippedAfterLateAck() {
     scheduler_->SetNeedsBeginMainFrame();
     EXPECT_FALSE(scheduler_->MainThreadMissedLastDeadline());
     SendNextBeginFrame();
-    if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-      EXPECT_ACTIONS("WillBeginImplFrame", "ScheduledActionSendBeginMainFrame");
-    } else {
-      EXPECT_ACTIONS("WillBeginImplFrame");
-    }
+    EXPECT_ACTIONS("WillBeginImplFrame");
     EXPECT_TRUE(client_->IsInsideBeginImplFrame());
     EXPECT_FALSE(scheduler_->MainThreadMissedLastDeadline());
 
     client_->Reset();
-    if (!base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-      scheduler_->DidReceiveCompositorFrameAck();
-    }
+    scheduler_->DidReceiveCompositorFrameAck();
     scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
     scheduler_->NotifyReadyToCommit(nullptr);
     scheduler_->NotifyReadyToActivate();
     task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
 
     // Verify that we don't skip the actions of the BeginImplFrame
-    if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-      EXPECT_ACTIONS("ScheduledActionCommit", "ScheduledActionPostCommit",
-                     "ScheduledActionActivateSyncTree",
-                     "ScheduledActionDrawIfPossible");
-    } else {
-      EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame",
-                     "ScheduledActionCommit", "ScheduledActionPostCommit",
-                     "ScheduledActionActivateSyncTree",
-                     "ScheduledActionDrawIfPossible");
-    }
+    EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame", "ScheduledActionCommit",
+                   "ScheduledActionPostCommit",
+                   "ScheduledActionActivateSyncTree",
+                   "ScheduledActionDrawIfPossible");
   }
 }
 
@@ -2449,8 +2423,6 @@ TEST_P(SchedulerTest, UnthrottledBeginFrames) {
 
 void SchedulerTest::BeginFramesNotFromClient_IsDrawThrottled(
     BeginFrameSourceType bfs_type) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(features::kNoCompositorFrameAcks);
   SetUpScheduler(bfs_type);
 
   // Set the draw duration estimate to zero so that deadlines are accurate.
@@ -2494,11 +2466,7 @@ void SchedulerTest::BeginFramesNotFromClient_IsDrawThrottled(
   scheduler_->SetNeedsBeginMainFrame();
   scheduler_->SetNeedsRedraw();
   EXPECT_SCOPED(AdvanceFrame());  // Run posted BeginFrame.
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    EXPECT_ACTIONS("WillBeginImplFrame", "ScheduledActionSendBeginMainFrame");
-  } else {
-    EXPECT_ACTIONS("WillBeginImplFrame");
-  }
+  EXPECT_ACTIONS("WillBeginImplFrame");
   EXPECT_TRUE(client_->IsInsideBeginImplFrame());
   client_->Reset();
 
@@ -2522,12 +2490,8 @@ void SchedulerTest::BeginFramesNotFromClient_IsDrawThrottled(
   client_->Reset();
 
   // Take us out of a swap throttled state.
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    EXPECT_NO_ACTION();
-  } else {
-    scheduler_->DidReceiveCompositorFrameAck();
-    EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
-  }
+  scheduler_->DidReceiveCompositorFrameAck();
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
   EXPECT_TRUE(client_->IsInsideBeginImplFrame());
   client_->Reset();
 
@@ -4861,10 +4825,7 @@ TEST_P(SchedulerTest,
             viz::BeginFrameArgs::kManualSourceId);
 }
 
-INSTANTIATE_TEST_SUITE_P(,
-                         SchedulerTest,
-                         Combine(Bool(), Bool()),
-                         &SchedulerTest::GetTestName);
+INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);
 
 }  // namespace
 }  // namespace cc

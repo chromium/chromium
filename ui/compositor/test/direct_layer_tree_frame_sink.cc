@@ -186,9 +186,6 @@ void DirectLayerTreeFrameSink::DidReceiveCompositorFrameAck(
 void DirectLayerTreeFrameSink::DidReceiveCompositorFrameAckInternal(
     std::vector<viz::ReturnedResource> resources) {
   client_->ReclaimResources(std::move(resources));
-  if (base::FeatureList::IsEnabled(features::kNoCompositorFrameAcks)) {
-    return;
-  }
   client_->DidReceiveCompositorFrameAck();
 }
 
