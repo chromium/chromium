@@ -609,6 +609,45 @@ TEST_F(D3D12VideoEncodeH265DelegateTest,
   EXPECT_EQ(supported_profiles[0].max_framerate_denominator, 1u);
 }
 
+// The disable_d3d12_hevc_l1t3_encoding workaround drops L1T3 from the HEVC
+// profiles and keeps L1T1 and L1T2.
+TEST_F(D3D12VideoEncodeH265DelegateTest,
+       SupportedProfilesDropL1T3WithWorkaround) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kD3D12VideoEncodeAcceleratorL1T3);
+
+  SetUpBaseProfileProbes();
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_HEVC});
+  ASSERT_FALSE(supported_profiles.empty());
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_THAT(supported_profile.scalability_modes,
+                testing::ElementsAre(SVCScalabilityMode::kL1T1,
+                                     SVCScalabilityMode::kL1T2,
+                                     SVCScalabilityMode::kL1T3));
+  }
+
+  gpu::GpuDriverBugWorkarounds gpu_workarounds;
+  gpu_workarounds.disable_d3d12_hevc_l1t3_encoding = true;
+  supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu_workarounds, {D3D12_VIDEO_ENCODER_CODEC_HEVC});
+  ASSERT_FALSE(supported_profiles.empty());
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_THAT(supported_profile.scalability_modes,
+                testing::ElementsAre(SVCScalabilityMode::kL1T1,
+                                     SVCScalabilityMode::kL1T2));
+  }
+}
+
 // The base encoder reports each RExt variant's chroma subsampling and bit
 // depth on its profile so the client can match encode options; the regular
 // profiles leave both fields empty.

@@ -3471,6 +3471,19 @@
       "features": [
         "disable_ganesh_msaa"
       ]
+    },
+    {
+      "id": 518,
+      "cr_bugs": [40275246],
+      "description": "D3D12 HEVC hardware encoding produces corrupted L1T3 bitstream on NVidia GPUs.",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x10de",
+      "multi_gpu_category": "active",
+      "features": [
+        "disable_d3d12_hevc_l1t3_encoding"
+      ]
     }
   ]
 }
