@@ -168,7 +168,6 @@ enum class PwaInProductHelpState {
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogAppTitle);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogIconView);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSimpleInstallDialogAppInfoLabel);
-DECLARE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
 
 // Creates and shows a dialog that requests the consent from the user to
 // install the requested apps as sub apps to the named parent app. This is

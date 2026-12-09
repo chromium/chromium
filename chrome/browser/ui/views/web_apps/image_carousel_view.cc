@@ -17,12 +17,10 @@
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/web_apps/web_app_views_utils.h"
-#include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_screenshot_fetcher.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/webapps/common/constants.h"
-#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -50,8 +48,6 @@
 #include "ui/views/widget/widget.h"
 
 namespace web_app {
-
-DEFINE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
 
 namespace {
 
@@ -161,8 +157,6 @@ ImageCarouselView::ImageCarouselView(
   if (!inner_container_insets.IsEmpty()) {
     image_inner_container_->SetInsideBorderInsets(inner_container_insets);
   }
-  image_inner_container_->SetProperty(views::kElementIdentifierKey,
-                                      kDetailedInstallDialogImageContainer);
 
   for (const gfx::Size& screenshot_size : fetcher_->GetScreenshotSizes()) {
     auto throbber_container_view = std::make_unique<views::BoxLayoutView>();
