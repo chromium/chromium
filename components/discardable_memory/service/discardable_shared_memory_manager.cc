@@ -23,7 +23,6 @@
 #include "base/memory_coordinator/traits.h"
 #include "base/memory_coordinator/utils.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/numerics/safe_math.h"
 #include "base/process/memory.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -154,7 +153,6 @@ class DiscardableMemoryImpl : public base::DiscardableMemory {
     base::trace_event::MemoryAllocatorDump* dump =
         pmd->CreateAllocatorDump(name);
     dump->AddScalar(base::trace_event::MemoryAllocatorDump::kNameSize,
-                    base::trace_event::MemoryAllocatorDump::kUnitsBytes,
                     shared_memory_->mapped_size());
     return dump;
   }
@@ -384,23 +382,21 @@ bool DiscardableSharedMemoryManager::OnMemoryDump(
     for (const auto& segment_entry : client_segments) {
       const int segment_id = segment_entry.first;
       const MemorySegment* segment = segment_entry.second.get();
-      if (!segment->memory()->mapped_size())
+      if (segment->memory()->mapped_size().is_zero()) {
         continue;
+      }
 
       std::string dump_name = base::StringPrintf(
           "discardable/process_%x/segment_%d", client_id, segment_id);
       base::trace_event::MemoryAllocatorDump* dump =
           pmd->CreateAllocatorDump(dump_name);
 
-      dump->AddScalar("virtual_size",
-                      base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-                      segment->memory()->mapped_size());
+      dump->AddScalar("virtual_size", segment->memory()->mapped_size());
 
       // Host can only tell if whole segment is locked or not.
-      dump->AddScalar(
-          "locked_size", base::trace_event::MemoryAllocatorDump::kUnitsBytes,
-          segment->memory()->IsMemoryLocked() ? segment->memory()->mapped_size()
-                                              : 0u);
+      dump->AddScalar("locked_size", segment->memory()->IsMemoryLocked()
+                                         ? segment->memory()->mapped_size()
+                                         : base::ByteSize());
 
       segment->memory()->CreateSharedMemoryOwnershipEdge(dump, pmd,
                                                          /*is_owned=*/false);
@@ -514,16 +510,7 @@ void DiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
     return;
   }
 
-  base::CheckedNumeric<size_t> checked_bytes_allocated =
-      bytes_allocated_.InBytes();
-  checked_bytes_allocated += memory->mapped_size();
-  if (!checked_bytes_allocated.IsValid()) {
-    *shared_memory_region = base::UnsafeSharedMemoryRegion();
-    return;
-  }
-
-  bytes_allocated_ =
-      base::ByteSize(static_cast<size_t>(checked_bytes_allocated.ValueOrDie()));
+  bytes_allocated_ += memory->mapped_size();
   BytesAllocatedChanged(bytes_allocated_);
 
   *shared_memory_region = memory->DuplicateRegion();
@@ -607,8 +594,9 @@ void DiscardableSharedMemoryManager::ReduceMemoryUsageUntilWithinBytes(
     // Simply drop the reference and continue if memory has already been
     // unmapped. This happens when a memory segment has been deleted by
     // the client.
-    if (!segment->memory()->mapped_size())
+    if (segment->memory()->mapped_size().is_zero()) {
       continue;
+    }
 
     // Attempt to purge LRU segment. When successful, released the memory.
     if (segment->memory()->Purge(current_time)) {
@@ -630,7 +618,7 @@ void DiscardableSharedMemoryManager::ReleaseMemory(
     base::DiscardableSharedMemory* memory) {
   lock_.AssertAcquired();
 
-  const base::ByteSize size(memory->mapped_size());
+  const base::ByteSize size = memory->mapped_size();
   DCHECK_GE(bytes_allocated_, size);
   bytes_allocated_ -= size;
 

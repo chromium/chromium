@@ -32,7 +32,7 @@ TEST(DiscardableSharedMemoryTest, CreateAndMap) {
   DiscardableSharedMemory memory;
   bool rv = memory.CreateAndMap(kDataSize);
   ASSERT_TRUE(rv);
-  EXPECT_GE(memory.mapped_size(), kDataSize.InBytes());
+  EXPECT_GE(memory.mapped_size(), kDataSize);
   EXPECT_TRUE(memory.IsMemoryLocked());
 }
 
@@ -420,12 +420,12 @@ TEST(DiscardableSharedMemoryTest, MappedSize) {
   bool rv = memory.CreateAndMap(kDataSize);
   ASSERT_TRUE(rv);
 
-  EXPECT_LE(kDataSize.InBytes(), memory.mapped_size());
+  EXPECT_LE(kDataSize, memory.mapped_size());
 
   // Mapped size should be 0 after memory segment has been unmapped.
   rv = memory.Unmap();
   EXPECT_TRUE(rv);
-  EXPECT_EQ(0u, memory.mapped_size());
+  EXPECT_EQ(ByteSize(), memory.mapped_size());
 }
 
 TEST(DiscardableSharedMemoryTest, Close) {
@@ -439,7 +439,7 @@ TEST(DiscardableSharedMemoryTest, Close) {
 
   // Mapped size should be unchanged after memory segment has been closed.
   memory.Close();
-  EXPECT_LE(kDataSize.InBytes(), memory.mapped_size());
+  EXPECT_LE(kDataSize, memory.mapped_size());
 
   // Memory is initially locked. Unlock it.
   task_environment.FastForwardBy(Seconds(1));
@@ -459,7 +459,7 @@ TEST(DiscardableSharedMemoryTest, ZeroSize) {
   bool rv = memory.CreateAndMap(ByteSize());
   ASSERT_TRUE(rv);
 
-  EXPECT_LE(0u, memory.mapped_size());
+  EXPECT_LE(ByteSize(), memory.mapped_size());
 
   // Memory is initially locked. Unlock it.
   task_environment.FastForwardBy(Seconds(1));
