@@ -777,16 +777,23 @@ void LocalFrameView::PerformLayout() {
 
   base::AutoReset<bool> change_scheduling_enabled(&layout_scheduling_enabled_,
                                                   false);
+  Document* document = GetFrame().GetDocument();
   // If the layout view was marked as needing layout after we added items in
   // the subtree roots we need to clear the roots and do the layout from the
-  // layoutView.
-  if (GetLayoutView()->NeedsLayout())
+  // LayoutView. Also clear when style recalc was skipped for a size container
+  // and there are multiple subtree roots, because a root may have been added
+  // inside a skipped container subtree (e.g. by UpdateCounters(), quote
+  // updates, or SVG resource invalidation) and deepest-first layout would lay
+  // it out before its ancestor container resumes style recalc.
+  if (GetLayoutView()->NeedsLayout() ||
+      (layout_subtree_root_list_.size() > 1 &&
+       document->GetStyleEngine().SkippedContainerRecalc())) {
     ClearLayoutSubtreeRootsAndMarkContainingBlocks();
+  }
   GetLayoutView()->ClearHitTestCache();
 
   const bool has_subtree_layout_roots = HasSubtreeLayoutRoots();
 
-  Document* document = GetFrame().GetDocument();
   SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*document);
   if (!has_subtree_layout_roots) {
     Node* body = document->body();
