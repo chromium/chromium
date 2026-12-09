@@ -8,6 +8,7 @@
 #import <UIKit/UIKit.h>
 
 #import <map>
+#import <optional>
 
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
@@ -113,8 +114,11 @@ class PlaceholderService : public KeyedService,
 
   raw_ptr<FaviconLoader> favicon_loader_;
   raw_ptr<TemplateURLService> template_url_service_;
-  // Current default search engine.
-  raw_ptr<const TemplateURL> current_dse_;
+  // ID of the current default search engine, `std::nullopt` if there is none.
+  // The ID is stored instead of a pointer to the TemplateURL, as the
+  // TemplateURL can be destroyed by `template_url_service_` before this
+  // service is notified of the change.
+  std::optional<TemplateURLID> current_dse_id_;
   base::ReentrantObserverList<PlaceholderServiceObserver> model_observers_;
   // Cache for fetched/bundled icons. Keyed by icon size.
   NSCache<NSNumber*, UIImage*>* icon_cache_;

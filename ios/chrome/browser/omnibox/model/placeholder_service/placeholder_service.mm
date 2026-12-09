@@ -50,13 +50,23 @@ SuperGSize MapIconSizeToSuperGSize(PlaceholderService::IconSize icon_size) {
   }
 }
 #endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+// Returns the ID of the default search engine of `template_url_service`,
+// `std::nullopt` if there is none.
+std::optional<TemplateURLID> GetDefaultSearchEngineID(
+    const TemplateURLService* template_url_service) {
+  const TemplateURL* default_provider =
+      template_url_service->GetDefaultSearchProvider();
+  return default_provider ? std::optional<TemplateURLID>(default_provider->id())
+                          : std::nullopt;
+}
+
 }  // namespace
 
 PlaceholderService::PlaceholderService(FaviconLoader* favicon_loader,
                                        TemplateURLService* template_url_service)
     : favicon_loader_(favicon_loader),
       template_url_service_(template_url_service),
-      current_dse_(nullptr),
+      current_dse_id_(GetDefaultSearchEngineID(template_url_service)),
       icon_callbacks_() {
   template_url_service->AddObserver(this);
   icon_cache_ = [[NSCache alloc] init];
@@ -189,11 +199,15 @@ void PlaceholderService::RemoveObserver(PlaceholderServiceObserver* observer) {
 #pragma mark - TemplateURLServiceObserver
 
 void PlaceholderService::OnTemplateURLServiceChanged() {
-  if (!template_url_service_ ||
-      template_url_service_->GetDefaultSearchProvider() == current_dse_) {
+  if (!template_url_service_) {
     return;
   }
-  current_dse_ = template_url_service_->GetDefaultSearchProvider();
+  const std::optional<TemplateURLID> dse_id =
+      GetDefaultSearchEngineID(template_url_service_);
+  if (dse_id == current_dse_id_) {
+    return;
+  }
+  current_dse_id_ = dse_id;
   [icon_cache_ removeAllObjects];
   icon_callbacks_.clear();
   fetch_cooldowns_.clear();
@@ -225,9 +239,11 @@ void PlaceholderService::OnIconReceivedForTemplateURL(
     TemplateURLID template_url_id,
     CGFloat icon_point_size,
     UIImage* icon) {
-  if (icon && template_url_service_ &&
-      template_url_service_->GetDefaultSearchProvider()->id() ==
-          template_url_id &&
+  // The default search engine can be removed while the icon is being fetched.
+  const TemplateURL* default_provider =
+      template_url_service_ ? template_url_service_->GetDefaultSearchProvider()
+                            : nullptr;
+  if (icon && default_provider && default_provider->id() == template_url_id &&
       ![icon_cache_ objectForKey:@(icon_point_size)]) {
     [icon_cache_ setObject:icon forKey:@(icon_point_size)];
 

@@ -227,7 +227,10 @@ void ComposeboxCobrowseOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {}
 void ComposeboxCobrowseOmniboxClient::DiscardNonCommittedNavigations() {}
 
 const std::u16string& ComposeboxCobrowseOmniboxClient::GetTitle() const {
-  return delegate_.webState->GetTitle();
+  if (web::WebState* web_state = delegate_.webState) {
+    return web_state->GetTitle();
+  }
+  return base::EmptyString16();
 }
 
 gfx::Image ComposeboxCobrowseOmniboxClient::GetFavicon() const {

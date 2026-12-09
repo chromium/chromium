@@ -10,11 +10,14 @@
 #import "base/run_loop.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/task_environment.h"
+#import "base/values.h"
 #import "build/branding_buildflags.h"
+#import "components/search_engines/default_search_manager.h"
 #import "components/search_engines/search_engines_test_environment.h"
 #import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_data.h"
 #import "components/search_engines/template_url_service.h"
+#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/favicon/model/mock_favicon_loader.h"
 #import "ios/chrome/browser/shared/ui/image/g_with_point_size.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
@@ -351,6 +354,111 @@ TEST_F(PlaceholderServiceTest, ReentrantObserverNotification) {
   EXPECT_GE(observer.call_count(), 2);
 
   placeholder_service_.RemoveObserver(&observer);
+}
+
+// Observer counting the notifications received from the PlaceholderService.
+class CountingTestObserver : public PlaceholderServiceObserver {
+ public:
+  void OnPlaceholderTextChanged() override { text_changed_count_++; }
+  void OnPlaceholderImageChanged() override { image_changed_count_++; }
+
+  int text_changed_count() const { return text_changed_count_; }
+  int image_changed_count() const { return image_changed_count_; }
+
+ private:
+  int text_changed_count_ = 0;
+  int image_changed_count_ = 0;
+};
+
+// Test that an icon fetch completing after the default search engine was
+// removed is ignored, and that the placeholder icon is used while there is no
+// default search engine.
+TEST_F(PlaceholderServiceTest, TestDSERemovedDuringFetch) {
+  const PlaceholderService::IconSize icon_size =
+      PlaceholderService::IconSize::k24pt;
+  const CGFloat icon_size_pt = FaviconConstantForIconSize(icon_size);
+
+  UIImage* fetched_image = CreateTestSymbolImage(icon_size_pt);
+  FaviconAttributes* fetched_attributes =
+      [FaviconAttributes attributesWithImage:fetched_image];
+
+  FaviconLoader::FaviconAttributesCompletionBlock favicon_callback_block;
+  EXPECT_CALL(*mock_favicon_loader_,
+              FaviconForIconUrl(GURL("http://test.com/favicon.ico"),
+                                icon_size_pt, icon_size_pt, _))
+      .WillOnce(SaveArg<3>(&favicon_callback_block));
+
+  // 1. Start fetching the icon of the default search engine.
+  __block int callback_count = 0;
+  placeholder_service_.FetchDefaultSearchEngineIcon(
+      icon_size, base::BindRepeating(^(UIImage* icon) {
+        callback_count++;
+        EXPECT_TRUE(IsPlaceholderImage(icon, icon_size_pt));
+      }));
+  EXPECT_EQ(callback_count, 1);
+  ASSERT_TRUE(favicon_callback_block);
+
+  CountingTestObserver observer;
+  placeholder_service_.AddObserver(&observer);
+
+  // 2. Disable the default search engine before the fetch completes.
+  base::DictValue policy;
+  policy.Set(DefaultSearchManager::kDisabledByPolicy, true);
+  search_engines_test_environment_.pref_service().SetManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      std::move(policy));
+  ASSERT_FALSE(template_url_service().GetDefaultSearchProvider());
+  EXPECT_EQ(observer.text_changed_count(), 1);
+  EXPECT_EQ(observer.image_changed_count(), 1);
+
+  // 3. Complete the fetch, the result should be ignored.
+  favicon_callback_block(fetched_attributes, /*cached*/ false);
+  EXPECT_EQ(callback_count, 1);
+  EXPECT_EQ(observer.image_changed_count(), 1);
+
+  // 4. The placeholder icon is returned without fetching anything.
+  EXPECT_TRUE(IsPlaceholderImage(
+      placeholder_service_.GetDefaultSearchEngineIcon(icon_size),
+      icon_size_pt));
+  __block int callback_without_dse_count = 0;
+  placeholder_service_.FetchDefaultSearchEngineIcon(
+      icon_size, base::BindRepeating(^(UIImage* icon) {
+        callback_without_dse_count++;
+        EXPECT_TRUE(IsPlaceholderImage(icon, icon_size_pt));
+      }));
+  EXPECT_EQ(callback_without_dse_count, 1);
+
+  // 5. Observers are notified when a default search engine is set again.
+  search_engines_test_environment_.pref_service().RemoveManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName);
+  ASSERT_TRUE(template_url_service().GetDefaultSearchProvider());
+  EXPECT_EQ(observer.text_changed_count(), 2);
+  EXPECT_EQ(observer.image_changed_count(), 2);
+
+  placeholder_service_.RemoveObserver(&observer);
+}
+
+// Test that observers are notified when the default search engine that was
+// set before the creation of the service is removed, even if it is the first
+// change the service is notified of.
+TEST_F(PlaceholderServiceTest, TestDSERemovedAfterCreation) {
+  ASSERT_TRUE(template_url_service().GetDefaultSearchProvider());
+  PlaceholderService placeholder_service(mock_favicon_loader_.get(),
+                                         &template_url_service());
+  CountingTestObserver observer;
+  placeholder_service.AddObserver(&observer);
+
+  base::DictValue policy;
+  policy.Set(DefaultSearchManager::kDisabledByPolicy, true);
+  search_engines_test_environment_.pref_service().SetManagedPref(
+      DefaultSearchManager::kDefaultSearchProviderDataPrefName,
+      std::move(policy));
+  ASSERT_FALSE(template_url_service().GetDefaultSearchProvider());
+  EXPECT_EQ(observer.text_changed_count(), 1);
+  EXPECT_EQ(observer.image_changed_count(), 1);
+
+  placeholder_service.RemoveObserver(&observer);
+  placeholder_service.Shutdown();
 }
 
 }  // namespace

@@ -19,12 +19,10 @@
 @interface FakeComposeboxOmniboxClientDelegate
     : NSObject <ComposeboxOmniboxClientDelegate>
 @property(nonatomic, assign) std::u16string acceptedText;
+@property(nonatomic, assign) web::WebState* webState;
 @end
 
 @implementation FakeComposeboxOmniboxClientDelegate
-- (web::WebState*)webState {
-  return nullptr;
-}
 - (std::optional<contextual_search::InputState>)inputState {
   return {};
 }
@@ -126,4 +124,22 @@ TEST_F(ComposeboxCobrowseOmniboxClientTest,
       base::TimeTicks::Now(), false, false, text, match, match);
 
   EXPECT_EQ(delegate_.acceptedText, u"typed completed");
+}
+
+// Tests that GetTitle returns an empty title when there is no web state.
+TEST_F(ComposeboxCobrowseOmniboxClientTest, GetTitle_NoWebState) {
+  ASSERT_FALSE(delegate_.webState);
+
+  EXPECT_EQ(client_->GetTitle(), u"");
+}
+
+// Tests that GetTitle returns the title of the delegate's web state.
+TEST_F(ComposeboxCobrowseOmniboxClientTest, GetTitle_WithWebState) {
+  web::FakeWebState web_state;
+  web_state.SetTitle(u"Page title");
+  delegate_.webState = &web_state;
+
+  EXPECT_EQ(client_->GetTitle(), u"Page title");
+
+  delegate_.webState = nullptr;
 }
