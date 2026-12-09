@@ -42,6 +42,8 @@ found in the LICENSE file.
     <item type="id" name="dev_tools_inspect" />
     <item type="id" name="esc_key" />
     <item type="id" name="feedback_form" />
+    <item type="id" name="find_next_id" />
+    <item type="id" name="find_previous_id" />
     <item type="id" name="focus_and_clear_url_bar" />
     <item type="id" name="focus_app_menu_button" />
     <item type="id" name="focus_bookmarks" />

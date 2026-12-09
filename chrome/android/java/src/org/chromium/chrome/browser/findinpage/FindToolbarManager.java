@@ -13,6 +13,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ObserverList;
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.back_press.BackPressManager;
@@ -115,6 +116,23 @@ public class FindToolbarManager {
      * TODO(crrev.com/959841): Return a boolean for whether the toolbar was actually shown.
      */
     public void showToolbar() {
+        prepareToolbar();
+        mFindToolbar.activate();
+    }
+
+    /**
+     * Advances or reverses the active find-in-page match, inflating and showing the toolbar first
+     * if it is not yet active.
+     *
+     * @param forward {@code true} to find the next match, {@code false} to find the previous match.
+     */
+    public void findNext(boolean forward) {
+        prepareToolbar();
+        mFindToolbar.findNext(forward);
+    }
+
+    @EnsuresNonNull("mFindToolbar")
+    private void prepareToolbar() {
         if (mFindToolbar == null) {
             mFindToolbar = (FindToolbar) mFindToolbarStub.inflate();
             mFindToolbar.setTabModelSelector(mTabModelSelector);
@@ -149,7 +167,6 @@ public class FindToolbarManager {
             }
             mBackPressManager.addHandler(mFindToolbar, BackPressHandler.Type.FIND_TOOLBAR);
         }
-        mFindToolbar.activate();
     }
 
     /**

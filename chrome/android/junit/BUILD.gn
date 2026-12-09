@@ -1856,6 +1856,7 @@ if (is_android) {
       "//chrome/browser/ui/android/pdf:pdf_page_java",
       "//chrome/browser/ui/android/pdf:pdf_utils_java",
       "//components/fcm/android:fcm_java",
+      "//components/find_in_page/android:java",
       "//components/gcm_driver/android:gcm_driver_java",
       "//components/thin_webview:factory_java",
       "//components/thin_webview:java",

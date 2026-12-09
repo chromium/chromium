@@ -327,6 +327,23 @@ public class KeyboardShortcutsUnitTest {
     }
 
     @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testFindInPage_DispatchesActionByKeyCombo() {
+        doReturn(true).when(mController).onMenuOrKeyboardAction(anyInt(), eq(false));
+
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON));
+        verify(mController).onMenuOrKeyboardAction(R.id.find_in_page_id, false);
+
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_G, KeyEvent.META_CTRL_ON));
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_F3));
+        verify(mController, times(2)).onMenuOrKeyboardAction(R.id.find_next_id, false);
+
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_G, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));
+        assertTrue(onKeyDown(KeyEvent.KEYCODE_F3, KeyEvent.META_SHIFT_ON));
+        verify(mController, times(2)).onMenuOrKeyboardAction(R.id.find_previous_id, false);
+    }
+
+    @Test
     @Config(qualifiers = "sw600dp")
     @EnableFeatures(ChromeFeatureList.ANDROID_KEYBOARD_SHORTCUT_HINTS)
     public void testGetShortcutText_RequiresAlphabeticKeyboard() {

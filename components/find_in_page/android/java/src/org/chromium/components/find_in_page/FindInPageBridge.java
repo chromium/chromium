@@ -19,7 +19,7 @@ import org.chromium.content_public.browser.WebContents;
 @NullMarked
 public class FindInPageBridge {
     @JniType("::find_in_page::FindInPageBridge")
-    interface NativeFindInPageBridge extends JniTypeToken {}
+    public interface NativeFindInPageBridge extends JniTypeToken {}
 
     private final JniUniquePtr<NativeFindInPageBridge> mNativeFindInPageBridge;
 
@@ -80,7 +80,7 @@ public class FindInPageBridge {
     }
 
     @NativeMethods
-    interface Natives {
+    public interface Natives {
         JniUniquePtr<NativeFindInPageBridge> init(FindInPageBridge self, WebContents webContents);
 
         void startFinding(

@@ -1496,9 +1496,15 @@ public class KeyboardShortcuts {
                             R.id.close_tab, /* fromMenu= */ false);
                     return true;
                 case KeyboardShortcutsSemanticMeaning.FIND_IN_PAGE:
-                    menuOrKeyboardActionController.onMenuOrKeyboardAction(
-                            R.id.find_in_page_id, false);
-                    return true;
+                    int findActionId;
+                    if (keyCode == KeyEvent.KEYCODE_F) {
+                        findActionId = R.id.find_in_page_id;
+                    } else {
+                        findActionId =
+                                event.isShiftPressed() ? R.id.find_previous_id : R.id.find_next_id;
+                    }
+                    return menuOrKeyboardActionController.onMenuOrKeyboardAction(
+                            findActionId, /* fromMenu= */ false);
                 case KeyboardShortcutsSemanticMeaning.JUMP_TO_OMNIBOX:
                     menuOrKeyboardActionController.onMenuOrKeyboardAction(
                             R.id.focus_url_bar, false);

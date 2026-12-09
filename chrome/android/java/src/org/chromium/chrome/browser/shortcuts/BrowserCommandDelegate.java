@@ -334,9 +334,11 @@ public class BrowserCommandDelegate {
             case ChromeCommandIds.SAVE_PAGE:
                 return R.id.offline_page_id;
             case ChromeCommandIds.FIND:
-            case ChromeCommandIds.FIND_NEXT:
-            case ChromeCommandIds.FIND_PREVIOUS:
                 return R.id.find_in_page_id;
+            case ChromeCommandIds.FIND_NEXT:
+                return R.id.find_next_id;
+            case ChromeCommandIds.FIND_PREVIOUS:
+                return R.id.find_previous_id;
             case ChromeCommandIds.ZOOM_PLUS:
                 return R.id.zoom_in;
             case ChromeCommandIds.ZOOM_NORMAL:

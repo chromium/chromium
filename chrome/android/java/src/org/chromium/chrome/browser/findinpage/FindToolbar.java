@@ -149,8 +149,9 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         @Override
         public boolean onKeyDown(int keyCode, KeyEvent event) {
             if (keyCode == KeyEvent.KEYCODE_ENTER
-                    || keyCode == KeyEvent.KEYCODE_F3
-                    || (keyCode == KeyEvent.KEYCODE_G && event.isCtrlPressed())) {
+                    || (!UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()
+                            && (keyCode == KeyEvent.KEYCODE_F3
+                                    || (keyCode == KeyEvent.KEYCODE_G && event.isCtrlPressed())))) {
                 mFindToolbar.hideKeyboardAndStartFinding(!event.isShiftPressed());
                 return true;
             }
@@ -324,7 +325,6 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
                     // Only trigger a new find if the text was set programmatically.
                     // Otherwise just revisit the current active match.
                     if (mSearchKeyShouldTriggerSearch) {
-                        mSearchKeyShouldTriggerSearch = false;
                         hideKeyboardAndStartFinding(true);
                     } else {
                         mWindowAndroid.getKeyboardDelegate().hideKeyboard(mFindQuery);
@@ -448,6 +448,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
     private void hideKeyboardAndStartFinding(boolean forward) {
         if (mFindInPageBridge == null) return;
 
+        mSearchKeyShouldTriggerSearch = false;
         final String findQuery = assumeNonNull(mFindQuery.getText()).toString();
         if (findQuery.isEmpty()) return;
 
@@ -625,11 +626,33 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         ThreadUtils.checkUiThread();
         if (!isWebContentAvailable()) return;
 
+        activateToolbar();
         if (mCurrentState == FindLocationBarState.SHOWN) {
             requestQueryFocus();
-            return;
         }
+    }
 
+    /**
+     * Advances or reverses the active find-in-page match, activating the toolbar first if hidden.
+     *
+     * @param forward {@code true} to find the next match, {@code false} to find the previous match.
+     */
+    public void findNext(boolean forward) {
+        ThreadUtils.checkUiThread();
+        if (!isWebContentAvailable()) return;
+
+        activateToolbar();
+        if (mCurrentState != FindLocationBarState.SHOWN) return;
+
+        mFindQuery.requestFocus();
+        if (assumeNonNull(mFindQuery.getText()).length() > 0) {
+            hideKeyboardAndStartFinding(forward);
+        } else {
+            showKeyboard();
+        }
+    }
+
+    private void activateToolbar() {
         mDesiredState = FindLocationBarState.SHOWN;
         if (mCurrentState != FindLocationBarState.HIDDEN) return;
         setCurrentState(FindLocationBarState.SHOWING);
@@ -649,9 +672,6 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         mCurrentTab.addObserver(mTabObserver);
         mFindInPageBridge = new FindInPageBridge(assertNonNull(mCurrentTab.getWebContents()));
         initializeFindText();
-        mFindQuery.requestFocus();
-        // The keyboard doesn't show itself automatically.
-        showKeyboard();
         // Always show the bar to make the FindToolbar more distinct from the Omnibox.
         setResultsBarVisibility(true);
         updateVisualsForTabModel(isIncognito());

@@ -339,4 +339,16 @@ public class BrowserCommandDelegateUnitTest {
         assertFalse(mTabbedDelegate.executeCommand(ChromeCommandIds.FULLSCREEN));
         verify(mController, never()).onMenuOrKeyboardAction(anyInt(), anyBoolean());
     }
+
+    @Test
+    public void testFindCommands() {
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.find_in_page_id), eq(false));
+
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND_NEXT));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.find_next_id), eq(false));
+
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND_PREVIOUS));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.find_previous_id), eq(false));
+    }
 }

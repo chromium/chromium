@@ -1945,7 +1945,9 @@ public class RootUiCoordinator
         if (id == R.id.show_menu && mAppMenuCoordinator != null) {
             mAppMenuCoordinator.showAppMenuForKeyboardEvent();
             return true;
-        } else if (id == R.id.find_in_page_id) {
+        } else if (id == R.id.find_in_page_id
+                || id == R.id.find_next_id
+                || id == R.id.find_previous_id) {
             if (mLayoutStateProvider != null
                     && mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)) {
                 return false;
@@ -1963,7 +1965,11 @@ public class RootUiCoordinator
             // Null only after destroy(). Report the action as handled anyway: there is nothing to
             // show, and no other (equally torn down) handler should get a chance to act on it.
             if (findToolbarManager == null) return true;
-            findToolbarManager.showToolbar();
+            if (id == R.id.find_in_page_id) {
+                findToolbarManager.showToolbar();
+            } else {
+                findToolbarManager.findNext(/* forward= */ id == R.id.find_next_id);
+            }
 
             if (fromMenu) {
                 RecordUserAction.record("MobileMenuFindInPage");
@@ -1972,7 +1978,7 @@ public class RootUiCoordinator
                 new UkmRecorder(webContents, "MobileMenu.FindInPage")
                         .addBooleanMetric("HasOccurred")
                         .record();
-            } else {
+            } else if (id == R.id.find_in_page_id) {
                 RecordUserAction.record("MobileShortcutFindInPage");
             }
             return true;

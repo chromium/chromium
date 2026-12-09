@@ -230,6 +230,16 @@ public class FindToolbarManagerTest {
         Mockito.verify(mFindToolbar).destroy();
     }
 
+    @Test
+    public void testFindNext() {
+        mFindToolbarManager.findNext(/* forward= */ true);
+        Mockito.verify(mFindToolbar).findNext(true);
+
+        mFindToolbarManager.findNext(/* forward= */ false);
+        Mockito.verify(mFindToolbar).findNext(false);
+        Mockito.verify(mViewStub, Mockito.times(1)).inflate();
+    }
+
     /**
      * Shows the toolbar and simulates the {@link FindToolbar} notifying that it is shown, which it
      * does synchronously from within {@link FindToolbarManager#showToolbar()}.
