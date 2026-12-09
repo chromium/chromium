@@ -770,6 +770,11 @@ void ContextualTasksSidePanelCoordinator::Show(
     SetErrorPageVisible(is_pending_error_page);
   }
   contextual_tasks_panel_host_->Show(animation_style);
+  // Mark the shown `WebContents` active only when the host confirms the panel
+  // opened, failing closed otherwise.
+  if (permission_controller_ && IsPanelOpenForContextualTask()) {
+    permission_controller_->SetActiveWebContents(GetActiveWebContents());
+  }
 
 #if !BUILDFLAG(IS_ANDROID)
   // Feature engagement session notice and IPH trigger checks.
@@ -896,8 +901,12 @@ void ContextualTasksSidePanelCoordinator::Close() {
     }
   }
   UpdateOpenState(/*is_open=*/false);
+  // Invalidate pending chip clicks and deactivate the panel `WebContents`
+  // before closing the host so capture stops even if `OnSurfaceStateChanged()`
+  // fires asynchronously.
   if (permission_controller_) {
     permission_controller_->InvalidateChipTokens();
+    permission_controller_->SetActiveWebContents(nullptr);
   }
   SetErrorPageVisible(false);
   contextual_tasks_panel_host_->Close(
@@ -1464,8 +1473,9 @@ void ContextualTasksSidePanelCoordinator::TransferWebContentsFromTab(
 
   // Register the transferred `WebContents` with the side panel's single
   // location bar.
+  content::WebContents* transferred_web_contents = web_contents.get();
   if (permission_controller_) {
-    permission_controller_->RegisterWebContents(web_contents.get());
+    permission_controller_->RegisterWebContents(transferred_web_contents);
   }
   if (IsContextualTasksSidePanelRearchitectureEnabled()) {
     ContextualTasksPanelThreadObserver::CreateForWebContents(
@@ -1495,6 +1505,14 @@ void ContextualTasksSidePanelCoordinator::TransferWebContentsFromTab(
   UpdateOpenState(/*is_open=*/true);
   SetErrorPageVisible(false);
   UpdateWebContentsForActiveTab();
+  // Fail closed when the transferred `WebContents` is not currently displayed
+  // in an open side panel; callers that immediately open the panel activate it
+  // via `Show()` / `OnSurfaceStateChanged(kVisible)`.
+  if (permission_controller_ &&
+      (GetActiveWebContents() != transferred_web_contents ||
+       !IsPanelOpenForContextualTask())) {
+    permission_controller_->DeactivateWebContents(transferred_web_contents);
+  }
   UpdateContextualTaskUI();
 }
 
@@ -1578,6 +1596,11 @@ ContextualTasksSidePanelCoordinator::DetachWebContentsForTask(
   if (it != task_id_to_web_contents_cache_.end()) {
     std::unique_ptr<content::WebContents> web_contents =
         std::move(it->second->web_contents);
+    // Unregister before detaching so `MaybeDetachWebContents()` clears the
+    // panel host without deactivating a `WebContents` moving to a tab.
+    if (permission_controller_) {
+      permission_controller_->UnregisterWebContents(web_contents.get());
+    }
     MaybeDetachWebContents(web_contents.get());
     MaybeRemoveImplicitTabContext(web_contents.get());
     // The tab's `ContextualTasksTabNavigationObserver` takes over syncing its
@@ -1588,9 +1611,6 @@ ContextualTasksSidePanelCoordinator::DetachWebContentsForTask(
     // soon be associated with a tab.
     webui::SetBrowserWindowInterface(web_contents.get(),
                                      /*browser_window_interface=*/nullptr);
-    if (permission_controller_) {
-      permission_controller_->UnregisterWebContents(web_contents.get());
-    }
 #if BUILDFLAG(ENABLE_EXTENSIONS)
     // Set ViewType to kTabContents so `ChromeSpeechRecognitionManagerDelegate`
     // allows speech recognition in `CheckRenderFrameType()`.
@@ -2248,6 +2268,12 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
     // `PermissionRequestManager` to query `location_bar_->GetWebContents()`.
     if (permission_controller_) {
       permission_controller_->Update(web_contents);
+      // Require both host-open and per-tab `ShouldBeOpen()` so switching to a
+      // closed preserved tab does not transiently activate its `WebContents`
+      // before `Hide()` runs.
+      permission_controller_->SetActiveWebContents(
+          IsPanelOpenForContextualTask() && ShouldBeOpen() ? web_contents
+                                                           : nullptr);
     }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
     if (extensions_container_) {
@@ -2451,6 +2477,11 @@ void ContextualTasksSidePanelCoordinator::CreateCachedWebContentsForTesting(
 }
 
 void ContextualTasksSidePanelCoordinator::Hide() {
+  // Deactivate before closing the host so capture stops immediately when the
+  // panel hides on tab switch.
+  if (permission_controller_) {
+    permission_controller_->SetActiveWebContents(nullptr);
+  }
   SetErrorPageVisible(false);
   contextual_tasks_panel_host_->Close(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
@@ -2478,6 +2509,11 @@ void ContextualTasksSidePanelCoordinator::Unhide() {
   }
   contextual_tasks_panel_host_->Show(
       ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  // Activate the panel `WebContents` only when the host confirms the panel
+  // reopened.
+  if (permission_controller_ && IsPanelOpenForContextualTask()) {
+    permission_controller_->SetActiveWebContents(GetActiveWebContents());
+  }
   UpdateContextualTaskUI();
   ObserveWebContentsOnActiveTab();
 
@@ -2528,6 +2564,10 @@ void ContextualTasksSidePanelCoordinator::UpdateContextualTaskUI() {
 void ContextualTasksSidePanelCoordinator::MaybeDetachWebContents(
     content::WebContents* web_contents) {
   if (web_contents == GetActiveWebContents()) {
+    // Stop capture before detaching the `WebContents` from the panel host.
+    if (permission_controller_) {
+      permission_controller_->SetActiveWebContents(nullptr);
+    }
     contextual_tasks_panel_host_->SetWebContents(nullptr);
     if (permission_controller_) {
       permission_controller_->Update(nullptr);
@@ -3218,11 +3258,18 @@ void ContextualTasksSidePanelCoordinator::OnSurfaceStateChanged(
 
   if (state == ContextualTasksPanelHost::SurfaceState::kVisible) {
     if (permission_controller_) {
+      // Activate on surface show to cover direct `SidePanelUI` switches (such
+      // as returning from another side panel entry) that bypass
+      // `Show()`/`Unhide()`.
+      permission_controller_->SetActiveWebContents(GetActiveWebContents());
       permission_controller_->RefreshContentSettingsIcons();
     }
   } else if (state == ContextualTasksPanelHost::SurfaceState::kClosed) {
     if (permission_controller_) {
       permission_controller_->InvalidateChipTokens();
+      // Deactivate on surface close to cover side panel replacement (such as
+      // switching to Bookmarks) that bypasses `Close()`/`Hide()`.
+      permission_controller_->SetActiveWebContents(nullptr);
     }
     MaybeRemoveImplicitTabContext();
 #if !BUILDFLAG(IS_ANDROID)

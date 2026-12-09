@@ -4,21 +4,35 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/permissions/permission_request_manager.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/speech_recognition_manager.h"
 #include "content/public/browser/web_contents.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -32,9 +46,40 @@
 
 namespace contextual_tasks {
 
-#if !BUILDFLAG(IS_ANDROID)
 namespace {
 
+// Aborts starting or active Web Speech recognition sessions across all frames
+// belonging to `web_contents` (including subframes and inner `WebContents`).
+void AbortSpeechRecognitionSessions(content::WebContents* web_contents) {
+  if (!content::BrowserThread::IsThreadInitialized(
+          content::BrowserThread::IO)) {
+    return;
+  }
+  // Snapshot frame IDs on the UI thread before hopping to the IO thread, where
+  // `SpeechRecognitionManager` owns active recognition sessions.
+  std::vector<content::GlobalRenderFrameHostId> frame_ids;
+  web_contents->ForEachRenderFrameHost(
+      [&frame_ids](content::RenderFrameHost* rfh) {
+        frame_ids.push_back(rfh->GetGlobalId());
+      });
+  if (frame_ids.empty()) {
+    return;
+  }
+  content::GetIOThreadTaskRunner({})->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](std::vector<content::GlobalRenderFrameHostId> ids) {
+            if (auto* speech_manager =
+                    content::SpeechRecognitionManager::GetInstance()) {
+              for (const auto& id : ids) {
+                speech_manager->AbortAllSessionsForRenderFrame(id);
+              }
+            }
+          },
+          std::move(frame_ids)));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
 // Maps a toolbar chip identifier and state to its UMA permission chip type, or
 // `std::nullopt` for post-decision confirmation chips (which are neither active
 // permission request prompts nor activity indicators).
@@ -75,9 +120,83 @@ std::optional<ContextualTasksPermissionChipType> GetChipType(
       NOTREACHED();
   }
 }
+#endif
 
 }  // namespace
-#endif
+
+// Observes `MediaStreamCaptureIndicator` so streams finishing setup after
+// deactivation still stop immediately on registered inactive panel
+// `WebContents`.
+class ContextualTasksPermissionController::CaptureIndicatorObserver
+    : public MediaStreamCaptureIndicator::Observer {
+ public:
+  // `controller` must be non-null and outlive this observer.
+  explicit CaptureIndicatorObserver(
+      ContextualTasksPermissionController* controller)
+      : controller_(CHECK_DEREF(controller)) {
+    if (auto* dispatcher = MediaCaptureDevicesDispatcher::GetInstance()) {
+      capture_indicator_ = dispatcher->GetMediaStreamCaptureIndicator();
+      if (capture_indicator_) {
+        observation_.Observe(capture_indicator_.get());
+      }
+    }
+  }
+  CaptureIndicatorObserver(const CaptureIndicatorObserver&) = delete;
+  CaptureIndicatorObserver& operator=(const CaptureIndicatorObserver&) = delete;
+  ~CaptureIndicatorObserver() override = default;
+
+  void StopMediaCapturing(content::WebContents* web_contents) {
+    if (capture_indicator_) {
+      capture_indicator_->StopMediaCapturing(
+          web_contents,
+          MediaStreamCaptureIndicator::MediaType::kUserMedia |
+              MediaStreamCaptureIndicator::MediaType::kDisplayMedia);
+    }
+  }
+
+  // MediaStreamCaptureIndicator::Observer:
+  void OnIsCapturingVideoChanged(content::WebContents* web_contents,
+                                 bool is_capturing_video) override {
+    if (is_capturing_video) {
+      controller_->HandleCaptureStarted(web_contents);
+    }
+  }
+
+  void OnIsCapturingAudioChanged(content::WebContents* web_contents,
+                                 bool is_capturing_audio) override {
+    if (is_capturing_audio) {
+      controller_->HandleCaptureStarted(web_contents);
+    }
+  }
+
+  void OnIsCapturingTabChanged(content::WebContents* web_contents,
+                               bool is_capturing_tab) override {
+    if (is_capturing_tab) {
+      controller_->HandleCaptureStarted(web_contents);
+    }
+  }
+
+  void OnIsCapturingWindowChanged(content::WebContents* web_contents,
+                                  bool is_capturing_window) override {
+    if (is_capturing_window) {
+      controller_->HandleCaptureStarted(web_contents);
+    }
+  }
+
+  void OnIsCapturingDisplayChanged(content::WebContents* web_contents,
+                                   bool is_capturing_display) override {
+    if (is_capturing_display) {
+      controller_->HandleCaptureStarted(web_contents);
+    }
+  }
+
+ private:
+  const raw_ref<ContextualTasksPermissionController> controller_;
+  scoped_refptr<MediaStreamCaptureIndicator> capture_indicator_;
+  base::ScopedObservation<MediaStreamCaptureIndicator,
+                          MediaStreamCaptureIndicator::Observer>
+      observation_{this};
+};
 
 ContextualTasksPermissionController::ContextualTasksPermissionController(
     BrowserWindowInterface* browser_window) {
@@ -92,6 +211,7 @@ ContextualTasksPermissionController::ContextualTasksPermissionController(
             weak_factory_.GetWeakPtr()));
   }
 #endif
+  capture_observer_ = std::make_unique<CaptureIndicatorObserver>(this);
 }
 
 ContextualTasksPermissionController::~ContextualTasksPermissionController() =
@@ -99,8 +219,17 @@ ContextualTasksPermissionController::~ContextualTasksPermissionController() =
 
 void ContextualTasksPermissionController::RegisterWebContents(
     content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  std::erase_if(
+      registered_web_contents_,
+      [](const base::WeakPtr<content::WebContents>& entry) { return !entry; });
+  if (!IsRegisteredWebContents(web_contents)) {
+    registered_web_contents_.push_back(web_contents->GetWeakPtr());
+  }
 #if !BUILDFLAG(IS_ANDROID)
-  if (!web_contents || !location_bar_) {
+  if (!location_bar_) {
     return;
   }
   web_contents->RemoveUserData(
@@ -115,6 +244,14 @@ void ContextualTasksPermissionController::UnregisterWebContents(
   if (!web_contents) {
     return;
   }
+  std::erase_if(
+      registered_web_contents_,
+      [web_contents](const base::WeakPtr<content::WebContents>& entry) {
+        return !entry || entry.get() == web_contents;
+      });
+  if (active_web_contents_.get() == web_contents) {
+    active_web_contents_.reset();
+  }
 #if !BUILDFLAG(IS_ANDROID)
   web_contents->RemoveUserData(
       location_bar::LocationBarOverrideData::UserDataKey());
@@ -125,6 +262,46 @@ void ContextualTasksPermissionController::UnregisterWebContents(
       prm && prm_observation_.IsObservingSource(prm)) {
     prm_observation_.Reset();
   }
+}
+
+void ContextualTasksPermissionController::SetActiveWebContents(
+    content::WebContents* web_contents) {
+  // Return early when the active `WebContents` is unchanged so paired
+  // `Close()`/`Hide()` and `OnSurfaceStateChanged(kClosed)` calls stay
+  // idempotent.
+  content::WebContents* prev_active = active_web_contents_.get();
+  if (prev_active == web_contents) {
+    return;
+  }
+  if (prev_active) {
+    DeactivateWebContents(prev_active);
+  }
+  active_web_contents_ = web_contents ? web_contents->GetWeakPtr() : nullptr;
+}
+
+void ContextualTasksPermissionController::DeactivateWebContents(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  if (active_web_contents_.get() == web_contents) {
+    active_web_contents_.reset();
+  }
+
+  // Stop active user-media and display capture streams (`kAllScreensMedia` is
+  // excluded because `StopMediaCapturing()` rejects it).
+  if (capture_observer_) {
+    capture_observer_->StopMediaCapturing(web_contents);
+  }
+
+  // Clear pending mic grants and post-stop voice submit grace windows so
+  // closing the panel revokes implicit submit authorization.
+  if (auto* user_data =
+          ContextualTasksWebContentsUserData::FromWebContents(web_contents)) {
+    user_data->ResetAudioCapture();
+  }
+
+  AbortSpeechRecognitionSessions(web_contents);
 }
 
 void ContextualTasksPermissionController::Update(
@@ -398,6 +575,46 @@ void ContextualTasksPermissionController::CompletePendingCollapseAnimations() {
     indicator_chip->OnCollapseAnimationEnded();
   }
 #endif
+}
+
+bool ContextualTasksPermissionController::IsRegisteredWebContents(
+    const content::WebContents* web_contents) const {
+  return web_contents &&
+         std::ranges::any_of(
+             registered_web_contents_,
+             [web_contents](const base::WeakPtr<content::WebContents>& entry) {
+               return entry.get() == web_contents;
+             });
+}
+
+void ContextualTasksPermissionController::HandleCaptureStarted(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  content::WebContents* panel_web_contents =
+      web_contents->GetOutermostWebContents();
+  if (!IsRegisteredWebContents(panel_web_contents) ||
+      active_web_contents_.get() == panel_web_contents) {
+    return;
+  }
+  // `MediaStreamCaptureIndicator` notifies observers inside `AddDevice()`
+  // before registering the stream's stop callback, so post deactivation until
+  // the current registration finishes.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &ContextualTasksPermissionController::DeactivateIfStillInactive,
+          weak_factory_.GetWeakPtr(), panel_web_contents->GetWeakPtr()));
+}
+
+void ContextualTasksPermissionController::DeactivateIfStillInactive(
+    base::WeakPtr<content::WebContents> web_contents) {
+  if (!web_contents || !IsRegisteredWebContents(web_contents.get()) ||
+      active_web_contents_.get() == web_contents.get()) {
+    return;
+  }
+  DeactivateWebContents(web_contents.get());
 }
 
 }  // namespace contextual_tasks

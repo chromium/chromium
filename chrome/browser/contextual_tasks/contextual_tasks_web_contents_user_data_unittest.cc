@@ -8,6 +8,7 @@
 #include <variant>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
@@ -7122,6 +7124,96 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 
   user_data->SetAutoSuggestedTabForTesting(otr_tab.GetHandle());
   EXPECT_EQ(user_data->GetAutoSuggestedTabHandle(), std::nullopt);
+}
+
+TEST_F(
+    ContextualTasksWebContentsUserDataMockTimeTest,
+    HandleOnSubmitQueryRequest_ResetAudioCaptureAndPanelDeactivationClearAuthorization) {
+  ChromePermissionsClient::GetInstance();
+  std::optional<display::test::TestScreen> test_screen;
+  if (!display::Screen::HasScreen()) {
+    test_screen.emplace(/*create_display=*/true, /*register_screen=*/true);
+  }
+  content::WebContentsTester::For(web_contents_)
+      ->NavigateAndCommit(
+          GURL(permissions::MockPermissionRequest::kDefaultOrigin));
+
+  permissions::PermissionRequestManager::CreateForWebContents(web_contents_);
+  auto* permission_request_manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents_);
+  ASSERT_NE(permission_request_manager, nullptr);
+  auto prompt_factory =
+      std::make_unique<permissions::MockPermissionPromptFactory>(
+          permission_request_manager);
+  permission_request_manager->DocumentOnLoadCompletedInPrimaryMainFrame();
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+
+  InitVoiceSubmitSession();
+
+  // 1. `ResetAudioCapture()` clears the post-stop audio capture grace window.
+  AttachUploadedTab(/*tab_id=*/1, /*context_id=*/101);
+  content::WebContentsTester::For(web_contents_)
+      ->TestDidReceiveMouseDownEvent();
+  std::unique_ptr<content::MediaStreamUI> mic_stream =
+      StartAudioCapture(web_contents_);
+  task_environment_.FastForwardBy(base::Seconds(6));
+  ASSERT_FALSE(web_contents_->HasRecentInteraction());
+  mic_stream.reset();
+
+  user_data_->ResetAudioCapture();
+  EXPECT_EQ(SubmitQuery("after ResetAudioCapture").added_contexts_size(), 0);
+
+  // 2. `ResetAudioCapture()` clears a pending microphone permission grant.
+  AttachUploadedTab(/*tab_id=*/2, /*context_id=*/202);
+  content::WebContentsTester::For(web_contents_)
+      ->TestDidReceiveMouseDownEvent();
+  permission_request_manager->AddRequest(
+      web_contents_->GetPrimaryMainFrame(),
+      std::make_unique<permissions::MockPermissionRequest>(
+          permissions::RequestType::kMicStream,
+          permissions::PermissionRequestGestureType::GESTURE));
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  ASSERT_TRUE(permission_request_manager->IsRequestInProgress());
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_FALSE(web_contents_->HasRecentInteraction());
+  permission_request_manager->Accept(/*prompt_options=*/std::monostate());
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+
+  user_data_->ResetAudioCapture();
+  mic_stream = StartAudioCapture(web_contents_);
+  EXPECT_EQ(SubmitQuery("after reset pending grant").added_contexts_size(), 0);
+  mic_stream.reset();
+
+  // 3. `ContextualTasksPermissionController::DeactivateWebContents()` stops
+  // active capture and clears the post-stop submit grace window.
+  AttachUploadedTab(/*tab_id=*/3, /*context_id=*/303);
+  content::WebContentsTester::For(web_contents_)
+      ->TestDidReceiveMouseDownEvent();
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  blink::mojom::StreamDevices devices;
+  devices.audio_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic_id", "Mic");
+  bool audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> active_stream =
+      indicator->RegisterMediaStream(web_contents_, devices);
+  active_stream->OnStarted(
+      base::BindLambdaForTesting([&audio_stopped, &active_stream]() {
+        audio_stopped = true;
+        active_stream.reset();
+      }),
+      content::MediaStreamUI::SourceCallback(), std::string(), {},
+      content::MediaStreamUI::StateChangeCallback());
+  task_environment_.FastForwardBy(base::Seconds(6));
+  ASSERT_FALSE(web_contents_->HasRecentInteraction());
+
+  ContextualTasksPermissionController permission_controller(
+      /*browser_window=*/nullptr);
+  permission_controller.DeactivateWebContents(web_contents_);
+  EXPECT_TRUE(audio_stopped);
+  EXPECT_EQ(SubmitQuery("after panel deactivation").added_contexts_size(), 0);
+  prompt_factory.reset();
 }
 
 }  // namespace contextual_tasks

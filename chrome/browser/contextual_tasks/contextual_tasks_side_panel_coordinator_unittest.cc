@@ -9,8 +9,11 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -113,12 +116,15 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_location_bar.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_page.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "content/public/browser/media_stream_request.h"
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/contextual_tasks/contextual_tasks_extension_handler.h"
 #endif
@@ -135,8 +141,10 @@
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/native_theme/native_theme.h"
 #endif
@@ -6704,6 +6712,27 @@ class ContextualTasksSidePanelCoordinatorPermissionTest
         {});
   }
 
+ protected:
+  std::unique_ptr<content::MediaStreamUI> StartAudioCapture(
+      content::WebContents* wc,
+      bool* stopped) {
+    scoped_refptr<MediaStreamCaptureIndicator> indicator =
+        MediaCaptureDevicesDispatcher::GetInstance()
+            ->GetMediaStreamCaptureIndicator();
+    blink::mojom::StreamDevices devices;
+    devices.audio_device = blink::MediaStreamDevice(
+        blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic", "Mic");
+    std::unique_ptr<content::MediaStreamUI> ui =
+        indicator->RegisterMediaStream(wc, devices);
+    ui->OnStarted(
+        base::BindRepeating([](bool* flag) { *flag = true; }, stopped),
+        content::MediaStreamUI::SourceCallback(),
+        /*label=*/std::string(),
+        /*screen_capture_ids=*/{},
+        content::MediaStreamUI::StateChangeCallback());
+    return ui;
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -7121,6 +7150,148 @@ TEST_F(
   EXPECT_EQ(chip_controller->active_permission_request_manager(), rebuilt_prm);
 
   coordinator_->Close();
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
+       DetachWebContentsForTaskPreservesActiveMediaCapture) {
+  tabs::TabInterface* tab1 = CreateMockTab();
+  const SessionID tab1_id =
+      sessions::SessionTabHelper::IdForTab(tab1->GetContents());
+
+  ContextualTask task1(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_id))
+      .WillByDefault(Return(task1));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task1.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab1_id}));
+
+  CreateCachedWebContentsForTesting(task1.GetTaskId(), /*is_open=*/true);
+  content::WebContents* panel_wc =
+      GetWebContentsForTaskForTesting(task1.GetTaskId());
+  ASSERT_NE(panel_wc, nullptr);
+
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+  SetActiveTab(tab1);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+
+  std::unique_ptr<content::WebContents> detached;
+  bool audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> audio_ui =
+      StartAudioCapture(panel_wc, &audio_stopped);
+
+  detached = coordinator_->DetachWebContentsForTask(task1.GetTaskId());
+  ASSERT_EQ(detached.get(), panel_wc);
+  EXPECT_EQ(mock_panel_host_->GetWebContents(), nullptr);
+  EXPECT_FALSE(audio_stopped);
+
+  coordinator_->Close();
+  EXPECT_FALSE(audio_stopped);
+
+  audio_ui.reset();
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
+       StopsActiveMediaAcrossInactiveTransitions) {
+  tabs::TabInterface* tab1 = CreateMockTab();
+  tabs::TabInterface* tab1_hidden = CreateMockTab();
+  tabs::TabInterface* tab2 = CreateMockTab();
+  const SessionID tab1_id =
+      sessions::SessionTabHelper::IdForTab(tab1->GetContents());
+  const SessionID tab1_hidden_id =
+      sessions::SessionTabHelper::IdForTab(tab1_hidden->GetContents());
+  const SessionID tab2_id =
+      sessions::SessionTabHelper::IdForTab(tab2->GetContents());
+
+  ContextualTask task1(base::Uuid::GenerateRandomV4());
+  ContextualTask task2(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_id))
+      .WillByDefault(Return(task1));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab1_hidden_id))
+      .WillByDefault(Return(task1));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab2_id))
+      .WillByDefault(Return(task2));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task1.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab1_id, tab1_hidden_id}));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task2.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{tab2_id}));
+
+  CreateCachedWebContentsForTesting(task1.GetTaskId(), /*is_open=*/true);
+  CreateCachedWebContentsForTesting(task2.GetTaskId(), /*is_open=*/true);
+  SetPanelClosedOnTab(tab1_hidden);
+  content::WebContents* panel_wc1 =
+      GetWebContentsForTaskForTesting(task1.GetTaskId());
+  content::WebContents* panel_wc2 =
+      GetWebContentsForTaskForTesting(task2.GetTaskId());
+  ASSERT_NE(panel_wc1, nullptr);
+  ASSERT_NE(panel_wc2, nullptr);
+
+  // Open on `tab1`. Mirror `ContextualTasksPanelHostDesktop`'s open state on
+  // `Show()` / `Close()` so `Hide()` and `Unhide()` transitions match real
+  // desktop behavior.
+  bool panel_open = true;
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault([&panel_open]() { return panel_open; });
+  ON_CALL(*mock_panel_host_, Show(_)).WillByDefault([&panel_open]() {
+    panel_open = true;
+  });
+  ON_CALL(*mock_panel_host_, Close(_)).WillByDefault([&panel_open]() {
+    panel_open = false;
+  });
+  SetActiveTab(tab1);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+
+  // 1) Closing or replacing the panel surface stops active capture; reopening
+  //    reactivates it.
+  bool audio_stopped = false;
+  auto audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  EXPECT_TRUE(audio_stopped);
+
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  // 2) Switching to `tab1_hidden` (same task, per-tab closed state) triggers
+  //    `Hide()`, stopping active capture immediately.
+  audio_stopped = false;
+  audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
+  SetActiveTab(tab1_hidden);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1_hidden);
+  EXPECT_TRUE(audio_stopped);
+
+  // 3) Returning to `tab1` unhides and reactivates `panel_wc1`, then switching
+  //    to `tab2` stops `panel_wc1`'s capture.
+  SetActiveTab(tab1);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab1);
+  audio_stopped = false;
+  audio_ui = StartAudioCapture(panel_wc1, &audio_stopped);
+  SetActiveTab(tab2);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab2);
+  EXPECT_TRUE(audio_stopped);
+
+  // 4) Explicitly closing the side panel stops `panel_wc2`'s active capture.
+  audio_stopped = false;
+  audio_ui = StartAudioCapture(panel_wc2, &audio_stopped);
+  coordinator_->Close();
+  EXPECT_TRUE(audio_stopped);
+
+  // 5) `TransferWebContentsFromTab()` while the panel is closed stops active
+  //    capture on the transferred `WebContents`.
+  panel_open = false;
+  std::unique_ptr<content::WebContents> transferred =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  content::WebContents* transferred_ptr = transferred.get();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      transferred_ptr, GURL("https://www.google.com/search?q=test"));
+  audio_stopped = false;
+  audio_ui = StartAudioCapture(transferred_ptr, &audio_stopped);
+  ContextualTask task3(base::Uuid::GenerateRandomV4());
+  coordinator_->TransferWebContentsFromTab(task3.GetTaskId(),
+                                           std::move(transferred));
+  EXPECT_TRUE(audio_stopped);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

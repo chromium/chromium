@@ -71,6 +71,7 @@ class ContextualTasksPanelHostDesktop : public ContextualTasksPanelHost,
 
   // SidePanelEntryObserver:
   void OnEntryShown(SidePanelEntry* entry) override;
+  void OnEntryHideCancelled(SidePanelEntry* entry) override;
   void OnEntryHidden(SidePanelEntry* entry) override;
 
   // For testing only. Create the side panel web view.

@@ -317,6 +317,13 @@ void ContextualTasksPanelHostDesktop::OnEntryShown(SidePanelEntry* entry) {
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 }
 
+void ContextualTasksPanelHostDesktop::OnEntryHideCancelled(
+    SidePanelEntry* entry) {
+  NotifySurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+}
+
 void ContextualTasksPanelHostDesktop::OnEntryHidden(SidePanelEntry* entry) {
   NotifySurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState::kClosed,

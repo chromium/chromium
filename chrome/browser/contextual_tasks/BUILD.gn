@@ -490,6 +490,7 @@ source_set("ui_impl") {
     "//chrome/browser/feedback",
     "//chrome/browser/feedback:feedback_enum",
     "//chrome/browser/glic/browser_ui",
+    "//chrome/browser/media/webrtc",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_manager",
@@ -562,7 +563,6 @@ source_set("ui_impl") {
       ":jni_headers",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
-      "//chrome/browser/media/webrtc",
       "//chrome/browser/ui/side_panel/android",
       "//components/messages/android",
     ]
@@ -1153,6 +1153,7 @@ source_set("interactive_ui_tests") {
       "//chrome/browser/contextual_cueing",
       "//chrome/browser/extensions",
       "//chrome/browser/infobars",
+      "//chrome/browser/media/webrtc",
       "//chrome/browser/signin",
       "//chrome/browser/signin:test_support",
       "//chrome/browser/ui/omnibox",

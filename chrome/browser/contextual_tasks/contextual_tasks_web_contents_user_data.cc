@@ -3025,6 +3025,12 @@ void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
   RefreshActiveTaskContext();
 }
 
+void ContextualTasksWebContentsUserData::ResetAudioCapture() {
+  if (submit_interaction_tracker_) {
+    submit_interaction_tracker_->ResetAudioCapture();
+  }
+}
+
 void ContextualTasksWebContentsUserData::PreservePreStagedContext() {
   preserve_prestaged_context_ = true;
 }

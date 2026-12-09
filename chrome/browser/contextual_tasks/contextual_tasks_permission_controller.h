@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -57,12 +58,24 @@ class ContextualTasksPermissionController
       const ContextualTasksPermissionController&) = delete;
 
   // Attaches `LocationBarOverrideData` to `web_contents` pointing to this
-  // controller's single `ContextualTasksLocationBar`.
+  // controller's single `ContextualTasksLocationBar`. Passing `nullptr` is a
+  // no-op.
   void RegisterWebContents(content::WebContents* web_contents);
 
-  // Removes `LocationBarOverrideData` from `web_contents` when it is detached
-  // from the side panel (e.g. moved to a full browser tab).
+  // Unregisters `web_contents` and removes `LocationBarOverrideData` when it is
+  // detached from the side panel. Passing `nullptr` is a no-op.
   void UnregisterWebContents(content::WebContents* web_contents);
+
+  // Sets the single side panel `WebContents` allowed to hold active media
+  // capture and Web Speech sessions (`nullptr` when the panel is closed or
+  // hidden). Deactivates the previously active `WebContents`, if different.
+  // Calling again with the same `WebContents` is a no-op.
+  void SetActiveWebContents(content::WebContents* web_contents);
+
+  // Stops active media capture, aborts Web Speech recognition sessions, and
+  // resets voice submit authorization for `web_contents`. Passing `nullptr` is
+  // a no-op.
+  void DeactivateWebContents(content::WebContents* web_contents);
 
   // Updates the active task `WebContents` for the side panel's location bar,
   // refreshes content setting models, and pushes the updated state to the
@@ -152,12 +165,36 @@ class ContextualTasksPermissionController
       last_visible_indicator_chip_type_;
 #endif
 
+  class CaptureIndicatorObserver;
+
+  // Returns whether `web_contents` is currently registered with this
+  // controller.
+  bool IsRegisteredWebContents(const content::WebContents* web_contents) const;
+
+  // Schedules deactivation when a registered inactive panel `WebContents`
+  // (including inner guests) finishes starting media capture.
+  void HandleCaptureStarted(content::WebContents* web_contents);
+
+  // Deactivates `web_contents` if it is still registered and inactive when the
+  // posted capture-start check runs.
+  void DeactivateIfStillInactive(
+      base::WeakPtr<content::WebContents> web_contents);
+
+  // Side panel `WebContents` registered with this controller.
+  std::vector<base::WeakPtr<content::WebContents>> registered_web_contents_;
+
+  // The single side panel `WebContents` currently allowed to hold active
+  // capture, or null when the panel is inactive.
+  base::WeakPtr<content::WebContents> active_web_contents_;
+
   // Whether a `PushStateToWebUINow()` task is already queued.
   bool state_push_pending_ = false;
 
   base::ScopedObservation<permissions::PermissionRequestManager,
                           permissions::PermissionRequestManager::Observer>
       prm_observation_{this};
+
+  std::unique_ptr<CaptureIndicatorObserver> capture_observer_;
 
   base::WeakPtrFactory<ContextualTasksPermissionController> weak_factory_{this};
 };

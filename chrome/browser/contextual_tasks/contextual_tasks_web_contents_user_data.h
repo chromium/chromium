@@ -360,6 +360,8 @@ class ContextualTasksWebContentsUserData
     };
   }
   void RemoveImplicitTabContext();
+  // Clears any pending microphone grant or audio capture submit authorization.
+  void ResetAudioCapture();
   void PreservePreStagedContext();
 
   struct PendingImageContext {
