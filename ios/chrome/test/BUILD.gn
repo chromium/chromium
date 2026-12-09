@@ -668,6 +668,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/settings/ui_bundled/safety_check:unit_tests",
     "//ios/chrome/browser/settings/ui_bundled/sync:unit_tests",
     "//ios/chrome/browser/settings/ui_bundled/utils:unit_tests",
+    "//ios/chrome/browser/share_extension/model:unit_tests",
     "//ios/chrome/browser/share_kit/model:unit_tests",
     "//ios/chrome/browser/shared/coordinator/alert:unit_tests",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator:unit_tests",

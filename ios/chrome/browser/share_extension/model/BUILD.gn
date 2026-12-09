@@ -92,3 +92,14 @@ source_set("agent") {
     "//ios/chrome/common/app_group",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "share_extension_utils_unittest.mm" ]
+  deps = [
+    ":utils",
+    "//base",
+    "//ios/chrome/common/app_group",
+    "//testing/gtest",
+  ]
+}

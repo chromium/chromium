@@ -91,12 +91,14 @@ ParsedShareExtensionEntry* PerformBlockingFileReadAndParse(NSURL* file_url) {
     return result;
   }
 
-  NSURL* entryURL = [entry objectForKey:app_group::kShareItemURL];
+  NSURL* entryURL = base::apple::ObjCCast<NSURL>(
+      [entry objectForKey:app_group::kShareItemURL]);
   if (entryURL) {
     result.url = entryURL;
   }
 
-  NSString* entryTitle = [entry objectForKey:app_group::kShareItemTitle];
+  NSString* entryTitle = base::apple::ObjCCast<NSString>(
+      [entry objectForKey:app_group::kShareItemTitle]);
   if (entryTitle) {
     result.title = entryTitle;
   }
