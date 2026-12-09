@@ -223,7 +223,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
   ~BubbleDialogDelegate() override;
 
   // DialogDelegate:
-  BubbleDialogDelegate* AsBubbleDialogDelegate() override;
+  BubbleDialogDelegate* AsBubbleDialogDelegate() final;
   std::unique_ptr<FrameView> CreateFrameView(Widget* widget) override;
   ClientView* CreateClientView(Widget* widget) override;
   ax::mojom::Role GetAccessibleWindowRole() final;
@@ -397,7 +397,9 @@ class VIEWS_EXPORT BubbleDialogDelegate
   // Returns the shadow configuration as set. Unlike GetShadow(), this does not
   // account for platform support (e.g. window compositing).
   const ShadowConfiguration& shadow_config() const { return shadow_config_; }
+  // Must be called before the bubble's widget is created.
   void set_shadow_config(const ShadowConfiguration& shadow_config) {
+    CHECK(!GetWidget());
     shadow_config_ = shadow_config;
   }
 
@@ -418,8 +420,11 @@ class VIEWS_EXPORT BubbleDialogDelegate
 
   const BorderStyle& border_style() const { return border_style_; }
   // Must be called before the bubble's widget is created (i.e. before
-  // CreateBubble()). Calling it afterwards has no effect.
-  void set_border_style(const BorderStyle& style) { border_style_ = style; }
+  // CreateBubble()).
+  void set_border_style(const BorderStyle& style) {
+    CHECK(!GetWidget());
+    border_style_ = style;
+  }
 
   // Call this method to inform BubbleDialogDelegate that the return value of
   // GetAnchorRect() has changed. You only need to do this if you have
@@ -506,7 +511,11 @@ class VIEWS_EXPORT BubbleDialogDelegate
   void set_parent_window(gfx::NativeView window) { parent_window_ = window; }
 
   bool has_parent() { return has_parent_; }
-  void set_has_parent(bool has_parent) { has_parent_ = has_parent; }
+  // Must be called before the bubble's widget is created.
+  void set_has_parent(bool has_parent) {
+    CHECK(!GetWidget());
+    has_parent_ = has_parent;
+  }
 
   // Whether the bubble accepts mouse events or not.
   bool accept_events() const { return accept_events_; }
@@ -554,15 +563,14 @@ class VIEWS_EXPORT BubbleDialogDelegate
   ui::ColorVariant background_color() const { return background_color_; }
   void SetBackgroundColor(ui::ColorVariant color);
 
-  // TODO(crbug.com/431219296): Deprecate after API migration.
-  gfx::Insets footnote_margins() const { return frame_margins().footnote; }
-
   // Sets the content margins to a default picked for smaller bubbles.
   void UseCompactMargins();
 
-  // Set/Get the layer type of the bubble widget and client view.
+  // Set/Get the layer type of the bubble widget and client view. The setter
+  // must be called before the bubble's widget is created.
   ui::LayerType layer_type() const { return layer_type_; }
   void set_layer_type(ui::LayerType layer_type) {
+    CHECK(!GetWidget());
     CHECK(layer_type == ui::LAYER_TEXTURED ||
           layer_type == ui::LAYER_NOT_DRAWN);
     layer_type_ = layer_type;
@@ -607,9 +615,11 @@ class VIEWS_EXPORT BubbleDialogDelegate
 
   // This sets the callback to customize how the BubbleFrameView calculates the
   // available screen bounds. When it is not set, the default implementation in
-  // BubbleFrameView is used.
+  // BubbleFrameView is used. Must be called before the bubble's widget is
+  // created.
   void set_available_screen_bounds_callback(
       GetAvailableScreenBoundsCallback callback) {
+    CHECK(!GetWidget());
     available_screen_bounds_callback_ = std::move(callback);
   }
 
@@ -1073,7 +1083,6 @@ VIEW_BUILDER_METHOD(set_frame_margins,
 VIEW_BUILDER_METHOD(set_use_round_corners, bool)
 VIEW_BUILDER_METHOD(set_corner_radius, int)
 VIEW_BUILDER_METHOD(set_draggable, bool)
-VIEW_BUILDER_METHOD(set_use_custom_frame, bool)
 VIEW_BUILDER_METHOD(set_fixed_width, int)
 VIEW_BUILDER_METHOD(set_highlight_button_when_shown, bool)
 VIEW_BUILDER_PROPERTY(base::OnceClosure, AcceptCallback)
