@@ -1037,6 +1037,10 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   void ViewportDefiningElementDidChange();
   void PropagateWritingModeAndDirectionToHTMLRoot();
 
+  void RecalcStyleAndRebuildLayoutTree(
+      Element* interleaving_root,
+      StyleRecalcChange change,
+      const StyleRecalcContext* style_recalc_context);
   void RecalcStyle(StyleRecalcChange, const StyleRecalcContext&);
   void RecalcStyleForSizeContainer(Element& container,
                                    StyleRecalcChange change);

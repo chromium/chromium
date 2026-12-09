@@ -4102,23 +4102,8 @@ void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
   // time that occurs during layout to avoid double-counting.
   {
     probe::RecalculateStyle recalculate_style_scope(document_);
-    RecalcStyleForSizeContainer(container, change);
-
-    if (container.NeedsReattachLayoutTree()) {
-      ReattachContainerSubtree(container);
-    } else if (NeedsLayoutTreeRebuild()) {
-      if (layout_tree_rebuild_root_.GetRootNode()->IsDocumentNode()) {
-        // Avoid traversing from outside the container root. We know none of
-        // the elements outside the subtree should be marked dirty in this
-        // pass, but we may have fallen back to the document root.
-        layout_tree_rebuild_root_.Clear();
-        layout_tree_rebuild_root_.Update(nullptr, &container);
-      } else {
-        DCHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(
-            container, *layout_tree_rebuild_root_.GetRootNode()));
-      }
-      RebuildLayoutTree(&container);
-    }
+    RecalcStyleAndRebuildLayoutTree(&container, change,
+                                    /*style_recalc_context=*/nullptr);
   }
 
   if (container == GetDocument().documentElement()) {
@@ -4194,43 +4179,7 @@ bool StyleEngine::UpdateStyleAndLayoutTreeForOutOfFlow(
                                              abs_container_writing_direction);
   }
 
-  const EDisplay before_display = element.ComputedStyleRef().Display();
-
-  if (auto* pseudo_element = DynamicTo<PseudoElement>(element)) {
-    RecalcPositionTryStyleForPseudoElement(*pseudo_element, change,
-                                           style_recalc_context);
-  } else {
-    element.SetChildNeedsStyleRecalc();
-    style_recalc_root_.Update(nullptr, &element);
-    RecalcStyle(change, style_recalc_context);
-  }
-
-  // Verify that the computed display didn't change on the interleaving
-  // root.
-  //
-  // In principle, we could do this on any field which isn't supported [1],
-  // but we only check the display property for now. The display property is
-  // particularly fundamental, and if it changes accidentally, we are very
-  // likely to get a (D)CHECK in layout later, further away from the root
-  // cause.
-  //
-  // [1]
-  // https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties
-  CHECK_EQ(before_display, element.ComputedStyleRef().Display());
-
-  if (NeedsLayoutTreeRebuild()) {
-    if (layout_tree_rebuild_root_.GetRootNode()->IsDocumentNode()) {
-      // Avoid traversing from outside the OOF root. We know none of the
-      // elements outside the subtree should be marked dirty in this pass, but
-      // we may have fallen back to the document root.
-      layout_tree_rebuild_root_.Clear();
-      layout_tree_rebuild_root_.Update(nullptr, &element);
-    } else {
-      DCHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(
-          element, *layout_tree_rebuild_root_.GetRootNode()));
-    }
-    RebuildLayoutTree(&element);
-  }
+  RecalcStyleAndRebuildLayoutTree(&element, change, &style_recalc_context);
 
   pt_recalc.reset();
   PostInterleavedRecalcUpdate(element);
@@ -4377,6 +4326,86 @@ void StyleEngine::ReattachContainerSubtree(Element& container) {
   layout_tree_rebuild_root_.Clear();
 }
 
+void StyleEngine::RecalcStyleAndRebuildLayoutTree(
+    Element* interleaving_root,
+    StyleRecalcChange change,
+    const StyleRecalcContext* style_recalc_context) {
+  if (!interleaving_root) {
+    CHECK(!InInterleavedStyleRecalc());
+    CHECK(change.IsEmpty());
+    CHECK(!style_recalc_context);
+  } else if (InContainerQueryStyleRecalc()) {
+    CHECK(!InPositionTryStyleRecalc());
+    CHECK(!style_recalc_context);
+  } else {
+    CHECK(InPositionTryStyleRecalc());
+    CHECK(style_recalc_context);
+  }
+
+  if (!interleaving_root) {
+    if (NeedsStyleRecalc()) {
+      TRACE_EVENT0("blink,blink_style", "Document::recalcStyle");
+      SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Style.RecalcTime");
+      Element* viewport_defining = GetDocument().ViewportDefiningElement();
+      RecalcStyle();
+      if (viewport_defining != GetDocument().ViewportDefiningElement()) {
+        ViewportDefiningElementDidChange();
+      }
+    }
+    if (NeedsLayoutTreeRebuild()) {
+      TRACE_EVENT0("blink,blink_style", "Document::rebuildLayoutTree");
+      SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Style.RebuildLayoutTreeTime");
+      RebuildLayoutTree();
+    }
+  } else {
+    if (InContainerQueryStyleRecalc()) {
+      RecalcStyleForSizeContainer(*interleaving_root, change);
+    } else {
+      const EDisplay before_display =
+          interleaving_root->ComputedStyleRef().Display();
+
+      if (auto* pseudo_element = DynamicTo<PseudoElement>(interleaving_root)) {
+        RecalcPositionTryStyleForPseudoElement(*pseudo_element, change,
+                                               *style_recalc_context);
+      } else {
+        interleaving_root->SetChildNeedsStyleRecalc();
+        style_recalc_root_.Update(nullptr, interleaving_root);
+        RecalcStyle(change, *style_recalc_context);
+      }
+
+      // Verify that the computed display didn't change on the interleaving
+      // root.
+      //
+      // In principle, we could do this on any field which isn't supported [1],
+      // but we only check the display property for now. The display property is
+      // particularly fundamental, and if it changes accidentally, we are very
+      // likely to get a (D)CHECK in layout later, further away from the root
+      // cause.
+      //
+      // [1]
+      // https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties
+      CHECK_EQ(before_display, interleaving_root->ComputedStyleRef().Display());
+    }
+
+    if (InContainerQueryStyleRecalc() &&
+        interleaving_root->NeedsReattachLayoutTree()) {
+      ReattachContainerSubtree(*interleaving_root);
+    } else if (NeedsLayoutTreeRebuild()) {
+      if (layout_tree_rebuild_root_.GetRootNode()->IsDocumentNode()) {
+        // Avoid traversing from outside the interleaving root. We know none of
+        // the elements outside the subtree should be marked dirty in this pass,
+        // but we may have fallen back to the document root.
+        layout_tree_rebuild_root_.Clear();
+        layout_tree_rebuild_root_.Update(nullptr, interleaving_root);
+      } else {
+        DCHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(
+            *interleaving_root, *layout_tree_rebuild_root_.GetRootNode()));
+      }
+      RebuildLayoutTree(interleaving_root);
+    }
+  }
+}
+
 void StyleEngine::UpdateStyleAndLayoutTree() {
   // All of layout tree dirtiness and rebuilding needs to happen on a stable
   // flat tree. We have an invariant that all of that happens in this method
@@ -4392,20 +4421,9 @@ void StyleEngine::UpdateStyleAndLayoutTree() {
   if (GetDocument().documentElement()) {
     UpdateViewportSize();
     NthIndexCache nth_index_cache(GetDocument());
-    if (NeedsStyleRecalc()) {
-      TRACE_EVENT0("blink,blink_style", "Document::recalcStyle");
-      SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Style.RecalcTime");
-      Element* viewport_defining = GetDocument().ViewportDefiningElement();
-      RecalcStyle();
-      if (viewport_defining != GetDocument().ViewportDefiningElement()) {
-        ViewportDefiningElementDidChange();
-      }
-    }
-    if (NeedsLayoutTreeRebuild()) {
-      TRACE_EVENT0("blink,blink_style", "Document::rebuildLayoutTree");
-      SCOPED_BLINK_UMA_HISTOGRAM_TIMER_HIGHRES("Style.RebuildLayoutTreeTime");
-      RebuildLayoutTree();
-    }
+    RecalcStyleAndRebuildLayoutTree(/*interleaving_root=*/nullptr,
+                                    StyleRecalcChange(),
+                                    /*style_recalc_context=*/nullptr);
     // Update quotes only if there are any scopes marked dirty.
     if (StyleContainmentScopeTree* tree = GetStyleContainmentScopeTree()) {
       tree->UpdateItems();
