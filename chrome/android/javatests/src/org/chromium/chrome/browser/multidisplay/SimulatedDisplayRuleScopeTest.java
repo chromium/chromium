@@ -19,6 +19,8 @@ import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 import org.junit.runners.model.Statement;
 
+import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -34,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@link Description}.
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
-@DoNotBatch(reason = "Adds and removes displays")
+@DoNotBatch(reason = "Adds and removes displays and changes the browser role")
 @Restriction(DeviceFormFactor.DESKTOP_FREEFORM)
 @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)
 public class SimulatedDisplayRuleScopeTest {
@@ -64,6 +66,45 @@ public class SimulatedDisplayRuleScopeTest {
                 });
 
         assertTrue(bodyRan.get());
+    }
+
+    @Test
+    @MediumTest
+    public void testRoleIsGrantedAndRestored() throws Throwable {
+        String appPackage = SimulatedDisplayRuleTestUtils.appPackage();
+        String original = SimulatedDisplayRuleTestUtils.roleHolder();
+        try {
+            SimulatedDisplayRuleTestUtils.removeRoleHolder(appPackage);
+            waitForRoleHolder(appPackage, false);
+            String readBack = SimulatedDisplayRuleTestUtils.roleHolder();
+            assertFalse(
+                    "The app should not hold the role before the rule starts",
+                    readBack.equals(appPackage));
+            AtomicBoolean bodyRan = new AtomicBoolean();
+
+            apply(
+                    new SimulatedDisplayRule(),
+                    METHOD_SCOPE,
+                    () -> {
+                        bodyRan.set(true);
+                        assertEquals(
+                                "The app should hold the role",
+                                appPackage,
+                                SimulatedDisplayRuleTestUtils.roleHolder());
+                    });
+
+            assertTrue(bodyRan.get());
+            assertEquals(
+                    "The role holder should be restored",
+                    readBack,
+                    SimulatedDisplayRuleTestUtils.roleHolder());
+        } finally {
+            if (original.equals(appPackage)) {
+                SimulatedDisplayRuleTestUtils.addRoleHolder(appPackage);
+                waitForRoleHolder(appPackage, true);
+            }
+        }
+        assertEquals(original, SimulatedDisplayRuleTestUtils.roleHolder());
     }
 
     @Test
@@ -111,5 +152,16 @@ public class SimulatedDisplayRuleScopeTest {
                         + " "
                         + LEFTOVER_OVERLAY);
         SimulatedDisplayRuleTestUtils.waitForOverlayDisplayCount(1);
+    }
+
+    private static void waitForRoleHolder(String packageName, boolean isHolder) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    String holder = SimulatedDisplayRuleTestUtils.roleHolder();
+                    if (holder.equals(packageName) != isHolder) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Role holder: \"" + holder + "\", expected holder=" + isHolder);
+                    }
+                });
     }
 }

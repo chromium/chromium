@@ -35,6 +35,7 @@ final class SimulatedDisplayRuleTestUtils {
     static final String OVERLAY_SETTING = "overlay_display_devices";
     static final String MIRROR_SETTING = "mirror_built_in_display";
     static final String TOPOLOGY_SETTING = "include_default_display_in_topology";
+    static final String BROWSER_ROLE = "android.app.role.BROWSER";
     private static final String OVERLAY_DISPLAY_NAME_PREFIX = "Overlay #";
 
     /** Everything the rule may change, captured at one moment. */
@@ -42,11 +43,13 @@ final class SimulatedDisplayRuleTestUtils {
         final @Nullable String mOverlaySetting;
         final @Nullable String mMirrorSetting;
         final @Nullable String mTopologySetting;
+        final String mRoleHolder;
 
         Snapshot() {
             mOverlaySetting = globalSetting(OVERLAY_SETTING);
             mMirrorSetting = secureSetting(MIRROR_SETTING);
             mTopologySetting = secureSetting(TOPOLOGY_SETTING);
+            mRoleHolder = roleHolder();
         }
 
         @Override
@@ -55,12 +58,13 @@ final class SimulatedDisplayRuleTestUtils {
             Snapshot that = (Snapshot) other;
             return Objects.equals(mOverlaySetting, that.mOverlaySetting)
                     && Objects.equals(mMirrorSetting, that.mMirrorSetting)
-                    && Objects.equals(mTopologySetting, that.mTopologySetting);
+                    && Objects.equals(mTopologySetting, that.mTopologySetting)
+                    && mRoleHolder.equals(that.mRoleHolder);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mOverlaySetting, mMirrorSetting, mTopologySetting);
+            return Objects.hash(mOverlaySetting, mMirrorSetting, mTopologySetting, mRoleHolder);
         }
 
         @Override
@@ -71,6 +75,8 @@ final class SimulatedDisplayRuleTestUtils {
                     + mMirrorSetting
                     + ", topology="
                     + mTopologySetting
+                    + ", roleHolder="
+                    + mRoleHolder
                     + "}";
         }
     }
@@ -106,12 +112,43 @@ final class SimulatedDisplayRuleTestUtils {
         return Integer.parseInt(shell("am get-current-user"));
     }
 
+    static String appPackage() {
+        return InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+    }
+
     static @Nullable String globalSetting(String name) {
         return toValue(shell("settings get global " + name));
     }
 
     static @Nullable String secureSetting(String name) {
         return toValue(shell("settings get --user " + currentUser() + " secure " + name));
+    }
+
+    /** The browser role holder for the current user, or empty if nobody holds the role. */
+    static String roleHolder() {
+        return shell("cmd role get-role-holders --user " + currentUser() + " " + BROWSER_ROLE);
+    }
+
+    static void addRoleHolder(String packageName) {
+        shell(
+                "cmd role add-role-holder --user "
+                        + currentUser()
+                        + " "
+                        + BROWSER_ROLE
+                        + " "
+                        + packageName
+                        + " 1");
+    }
+
+    static void removeRoleHolder(String packageName) {
+        shell(
+                "cmd role remove-role-holder --user "
+                        + currentUser()
+                        + " "
+                        + BROWSER_ROLE
+                        + " "
+                        + packageName
+                        + " 1");
     }
 
     static DisplayManager displayManager() {

@@ -49,8 +49,9 @@ import java.util.Map;
  * device it throws an error asking for those annotations.
  *
  * <p>When its scope starts, the rule removes leftover overlay displays, turns display mirroring off
- * and includes the default display in the display topology. When the scope ends, it removes overlay
- * displays and puts the settings back as it found them.
+ * and includes the default display in the display topology, and grants the browser role to the app
+ * under test if it doesn't hold it. When the scope ends, it removes overlay displays and puts the
+ * role and settings back as it found them.
  *
  * <p>Declared with {@code @Rule}, the scope is one test method. Declared with {@code @ClassRule},
  * the scope is the whole class, and the class should be {@code @Batch(Batch.PER_CLASS)}, since an
@@ -64,6 +65,7 @@ public class SimulatedDisplayRule implements TestRule {
     static final String OVERLAY_SETTING = "overlay_display_devices";
     static final String MIRROR_SETTING = "mirror_built_in_display";
     static final String TOPOLOGY_SETTING = "include_default_display_in_topology";
+    static final String BROWSER_ROLE = "android.app.role.BROWSER";
 
     static final String UNSUPPORTED_DEVICE_MESSAGE =
             "SimulatedDisplayRule needs an Android 17 (API 37) or later desktop device with"
@@ -79,6 +81,9 @@ public class SimulatedDisplayRule implements TestRule {
 
     /** Value of the setting while the rule is active. Default display in the topology. */
     private static final String TOPOLOGY_VALUE = "1";
+
+    /** RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, so the test process survives. */
+    private static final String DONT_KILL_APP_FLAG = "1";
 
     /** Unscaled timeout of every wait. One move in the spike took 11.5 s. */
     private static final long WAIT_TIMEOUT_MS = 15000;
@@ -98,6 +103,13 @@ public class SimulatedDisplayRule implements TestRule {
     private boolean mSetUpStarted;
 
     private int mUserId;
+    private String mAppPackage = "";
+
+    /**
+     * Who held the browser role before the rule granted it to the app. Null if the rule did not
+     * grant it, so there is nothing to restore. Empty if nobody held it.
+     */
+    private @Nullable String mPreviousHolder;
 
     /** Creates a rule that checks the device it runs on. */
     public SimulatedDisplayRule() {}
@@ -144,19 +156,24 @@ public class SimulatedDisplayRule implements TestRule {
     private void setUp() {
         mSetUpStarted = true;
         mUserId = readCurrentUser();
+        mAppPackage =
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
 
         removeLeftoverOverlays();
         recordAndSetSecureSetting(MIRROR_SETTING, MIRROR_VALUE);
         recordAndSetSecureSetting(TOPOLOGY_SETTING, TOPOLOGY_VALUE);
+        grantBrowserRoleIfNeeded();
     }
 
-    /** Undoes setup in reverse order: displays, settings. Returns the failure, if any. */
+    /** Undoes setup in reverse order: displays, role, settings. Returns the failure, if any. */
     private @Nullable Throwable tearDown() {
         if (!mSetUpStarted) return null;
         Throwable failure = null;
         failure = runCleanupStep(failure, this::removeAllDisplays);
+        failure = runCleanupStep(failure, this::restoreBrowserRole);
         failure = runCleanupStep(failure, this::restoreSecureSettings);
         mRecordedSettings.clear();
+        mPreviousHolder = null;
         mSetUpStarted = false;
         return failure;
     }
@@ -216,6 +233,94 @@ public class SimulatedDisplayRule implements TestRule {
         }
     }
 
+    private void grantBrowserRoleIfNeeded() {
+        String holder = readBrowserRoleHolder();
+        if (holder.equals(mAppPackage)) return;
+        Log.i(TAG, "Granting the browser role to %s; the holder was \"%s\"", mAppPackage, holder);
+        mPreviousHolder = holder;
+        String output =
+                runShellCommand(
+                        "cmd role add-role-holder --user "
+                                + mUserId
+                                + " "
+                                + BROWSER_ROLE
+                                + " "
+                                + mAppPackage
+                                + " "
+                                + DONT_KILL_APP_FLAG);
+        waitFor(
+                () -> {
+                    String readBack = readBrowserRoleHolder();
+                    if (!readBack.equals(mAppPackage)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Failed to grant the browser role to "
+                                        + mAppPackage
+                                        + " for user "
+                                        + mUserId
+                                        + ". Holder: \""
+                                        + readBack
+                                        + "\". Output: "
+                                        + output);
+                    }
+                });
+    }
+
+    /**
+     * Puts the previous role holder back. The app gives the role up first: adding another holder
+     * while the app still holds this exclusive role makes the OS evict the app without
+     * DONT_KILL_APP_FLAG, which can kill the test process.
+     */
+    private void restoreBrowserRole() {
+        String previous = mPreviousHolder;
+        if (previous == null) return;
+        mPreviousHolder = null;
+        runShellCommand(
+                "cmd role remove-role-holder --user "
+                        + mUserId
+                        + " "
+                        + BROWSER_ROLE
+                        + " "
+                        + mAppPackage
+                        + " "
+                        + DONT_KILL_APP_FLAG);
+        // Adding a holder below is only safe once the app no longer holds the role.
+        waitFor(
+                () -> {
+                    String readBack = readBrowserRoleHolder();
+                    if (readBack.equals(mAppPackage)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Failed to remove the browser role from "
+                                        + mAppPackage
+                                        + ": the holder is \""
+                                        + readBack
+                                        + "\"");
+                    }
+                });
+        if (!previous.isEmpty()) {
+            runShellCommand(
+                    "cmd role add-role-holder --user "
+                            + mUserId
+                            + " "
+                            + BROWSER_ROLE
+                            + " "
+                            + previous
+                            + " "
+                            + DONT_KILL_APP_FLAG);
+        }
+        waitFor(
+                () -> {
+                    String readBack = readBrowserRoleHolder();
+                    if (!readBack.equals(previous)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Failed to restore the browser role holder to \""
+                                        + previous
+                                        + "\": it is \""
+                                        + readBack
+                                        + "\"");
+                    }
+                });
+    }
+
     /**
      * Waits until none of {@code displayIds}, nor any overlay display, is left.
      *
@@ -267,6 +372,11 @@ public class SimulatedDisplayRule implements TestRule {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false;
         DisplayTopology topology = getDisplayManager().getDisplayTopology();
         return topology != null && topology.getAbsoluteBounds().indexOfKey(displayId) >= 0;
+    }
+
+    /** The browser role holder for the current user, or empty if nobody holds the role. */
+    private String readBrowserRoleHolder() {
+        return runShellCommand("cmd role get-role-holders --user " + mUserId + " " + BROWSER_ROLE);
     }
 
     private @Nullable String readSecureSetting(String name) {
