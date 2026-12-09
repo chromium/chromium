@@ -47,16 +47,12 @@
 #include "ui/base/cocoa/bubble_closer.h"
 #endif
 
-class AccountChooserDialogView;
 class AppDialogView;
 class BruschettaUninstallerView;
 class ChromeLabsBubbleView;
-class ColorPickerViewTest;
 class ContentSettingBubbleContents;
 class CriticalNotificationBubbleView;
-class CrostiniExpiredContainerWarningView;
 class CrostiniForceCloseView;
-class CrostiniPackageInstallFailureView;
 class CrostiniRecoveryView;
 class CrostiniUninstallerView;
 class CrostiniUpdateFilesystemView;
@@ -134,8 +130,6 @@ class SharesheetBubbleView;
 namespace autofill {
 class CardUnmaskAuthenticationSelectionDialogView;
 class CardUnmaskPromptViews;
-class LocalCardMigrationDialogView;
-class LocalCardMigrationErrorDialogView;
 }  // namespace autofill
 
 namespace captions {
@@ -157,7 +151,6 @@ class LensRegionSearchInstructionsView;
 
 namespace media_router {
 class CastDialogView;
-class MediaRemotingDialogView;
 }  // namespace media_router
 
 namespace toasts {
@@ -180,10 +173,6 @@ namespace test {
 class TestCustomHelpBubbleView;
 }
 }  // namespace user_education
-
-namespace webid {
-class AccountSelectionBubbleView;
-}
 
 namespace views {
 
@@ -724,9 +713,6 @@ class VIEWS_EXPORT BubbleDialogDelegate
   friend class BubbleWidgetObserver;
   friend class TestBubbleUmaLogger;
 
-  friend class BubbleBorderDelegate;
-  friend class BubbleWindowTargeter;
-
   // Notify the BubbleDialogDelegate about changes in the anchor Widget. You do
   // not need to call these yourself.
   void OnAnchorWidgetDestroying();
@@ -919,22 +905,15 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   gfx::Size GetMaximumSize() const final;
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(BubbleDelegateTest, CreateDelegate);
-  FRIEND_TEST_ALL_PREFIXES(BubbleDelegateTest, NonClientHitTest);
-
   // DO NOT ADD TO THIS LIST!
   // These existing cases are "grandfathered in", but there shouldn't be more.
   // See comments atop class.
-  friend class ::AccountChooserDialogView;
   friend class ::AppDialogView;
   friend class ::BruschettaUninstallerView;
   friend class ::ChromeLabsBubbleView;
-  friend class ::ColorPickerViewTest;
   friend class ::ContentSettingBubbleContents;
   friend class ::CriticalNotificationBubbleView;
-  friend class ::CrostiniExpiredContainerWarningView;
   friend class ::CrostiniForceCloseView;
-  friend class ::CrostiniPackageInstallFailureView;
   friend class ::CrostiniRecoveryView;
   friend class ::CrostiniUninstallerView;
   friend class ::CrostiniUpdateFilesystemView;
@@ -1001,14 +980,11 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::ash::sharesheet::SharesheetBubbleView;
   friend class ::autofill::CardUnmaskAuthenticationSelectionDialogView;
   friend class ::autofill::CardUnmaskPromptViews;
-  friend class ::autofill::LocalCardMigrationDialogView;
-  friend class ::autofill::LocalCardMigrationErrorDialogView;
   friend class ::captions::CaptionBubble;
   friend class ::chromeos::MultitaskMenu;
   friend class ::lens::LensPreselectionBubble;
   friend class ::lens::LensRegionSearchInstructionsView;
   friend class ::media_router::CastDialogView;
-  friend class ::media_router::MediaRemotingDialogView;
   friend class ::toasts::ToastView;
   friend class ::ui::ime::AnnouncementView;
   friend class ::ui::ime::CandidateWindowView;
@@ -1018,7 +994,6 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::ui::ime::UndoWindow;
   friend class ::user_education::HelpBubbleView;
   friend class ::user_education::test::TestCustomHelpBubbleView;
-  friend class ::webid::AccountSelectionBubbleView;
   friend class AnchorTestBubbleDialogDelegateView;
   friend class FocusManagerTestBubbleDialogDelegateView;
   friend class FrameViewTestBubbleDialogDelegateView;
