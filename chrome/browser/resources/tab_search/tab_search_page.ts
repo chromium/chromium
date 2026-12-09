@@ -867,11 +867,11 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
       e.preventDefault();
 
     } else if (e.key === 'Enter') {
-      if (this.$.tabsList.selectedItem) {
-        const itemData = (this.$.tabsList.selectedItem as TabSearchItemElement |
-                          TabSearchGroupItemElement)
-                             .data;
-        this.tabItemAction_(itemData, this.getSelectedTabIndex());
+      const selectedItem =
+          this.$.tabsList.selectedItem as TabSearchItemElement |
+          TabSearchGroupItemElement | TabSearchSplitItemElement | null;
+      if (selectedItem?.data) {
+        this.tabItemAction_(selectedItem.data, this.getSelectedTabIndex());
       }
       e.stopPropagation();
     }
@@ -995,6 +995,8 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
           (isMedia || filteredMediaTabs.length === 0) ?
           1 :
           filteredMediaTabs.length + 2;
+    } else {
+      this.initiallySelectedIndex_ = 1;
     }
 
     if (this.searchText_.length === 0) {

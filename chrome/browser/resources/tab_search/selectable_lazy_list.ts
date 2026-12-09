@@ -111,6 +111,8 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
           this.getPreviousSelectableIndex_(this.items.length);
       if (this.selected > this.lastSelectableIndex_) {
         this.selected = this.lastSelectableIndex_;
+      } else if (this.selected !== NO_SELECTION) {
+        this.selected = this.getNearestSelectableIndex_(this.selected);
       }
     }
   }
@@ -143,6 +145,16 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
     return index < 0 ? NO_SELECTION :
                        this.items.slice(0, index).findLastIndex(
                            item => this.isSelectable(item));
+  }
+
+  private getNearestSelectableIndex_(index: number): number {
+    if (index >= 0 && index < this.items.length &&
+        this.isSelectable(this.items[index]!)) {
+      return index;
+    }
+    const next = this.getNextSelectableIndex_(index);
+    return next !== NO_SELECTION ? next :
+                                   this.getPreviousSelectableIndex_(index);
   }
 
   private getDomItem_(index: number): HTMLElement|null {
@@ -278,18 +290,27 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
    * to the one selected, if existing.
    */
   private async onSelectedChanged_() {
-    if (this.selected === undefined) {
+    if (this.selected === undefined || this.selected === NO_SELECTION) {
       return;
     }
 
     const selectedIndex = this.selected;
+    if (!this.selectedItem_) {
+      await this.lazyList_().ensureItemRendered(selectedIndex);
+      if (this.selected !== selectedIndex) {
+        return;
+      }
+      this.updateSelectedItem_();
+    }
+    assert(this.selectedItem_);
+
     if (selectedIndex === this.firstSelectableIndex_) {
       this.scrollTo({top: 0, behavior: this.scrollBehavior});
       return;
     }
 
     if (selectedIndex === this.lastSelectableIndex_) {
-      this.selectedItem_!.scrollIntoView({behavior: this.scrollBehavior});
+      this.selectedItem_.scrollIntoView({behavior: this.scrollBehavior});
       return;
     }
 
@@ -321,6 +342,14 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
     if (index === NO_SELECTION) {
       this.resetSelected();
       return;
+    }
+
+    if (index >= 0 && index < this.items.length) {
+      index = this.getNearestSelectableIndex_(index);
+      if (index === NO_SELECTION) {
+        this.resetSelected();
+        return;
+      }
     }
 
     if (index !== this.selected) {

@@ -7,7 +7,7 @@ import 'chrome://tab-search.top-chrome/tab_search.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {MetricsReporterImpl} from 'chrome://resources/js/metrics_reporter/metrics_reporter.js';
 import type {PageRemote, ProfileData, RecentlyClosedTab, Tab, TabSearchItemElement, TabSearchPageElement} from 'chrome://tab-search.top-chrome/tab_search.js';
-import {browserProxyFactory, SEARCH_QUERY_MAX_LENGTH, SearchApiProxyImpl, SplitTabLayout, SplitViewData, TabGroupColor, TabSearchApiProxyImpl, TabSearchUserAction} from 'chrome://tab-search.top-chrome/tab_search.js';
+import {browserProxyFactory, SEARCH_QUERY_MAX_LENGTH, SearchApiProxyImpl, SplitTabLayout, SplitViewData, TabAlertState, TabGroupColor, TabSearchApiProxyImpl, TabSearchUserAction} from 'chrome://tab-search.top-chrome/tab_search.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -869,6 +869,59 @@ suite('TabSearchAppTest', () => {
     // Assert switchToTab() was called appropriately for an unfiltered tab list.
     const [tabInfo] = await testProxy.whenCalled('switchToTab');
     assertEquals(1, tabInfo.tabId);
+  });
+
+  test('KeyPressEnterAfterSectionHeaderShiftsToSelectedIndex', async () => {
+    const tabs = [
+      createTab({
+        tabId: 1,
+        title: 'First Tab',
+        url: 'https://www.first.com',
+        lastActiveTimeTicks: {internalValue: BigInt(5)},
+      }),
+      createTab({
+        tabId: 2,
+        title: 'Second Tab',
+        url: 'https://www.second.com',
+        lastActiveTimeTicks: {internalValue: BigInt(4)},
+      }),
+    ];
+    await setupTest(createProfileData({
+      windows: [{
+        active: true,
+        isHostWindow: true,
+        height: SAMPLE_WINDOW_HEIGHT,
+        tabs,
+      }],
+    }));
+
+    // Select the second tab (list index 2: [Title(0), Tab1(1), Tab2(2)]).
+    keyDownOn(tabSearchPage.$.searchField, 0, [], 'ArrowDown');
+    await microtasksFinished();
+    assertEquals(2, tabSearchPage.$.tabsList.selected);
+
+    // Tab 1 starts playing audio, shifting the "Open Tabs" header to index 2:
+    // [AudioTitle(0), Tab1(1), OpenTitle(2), Tab2(3)].
+    const viewportFilled =
+        eventToPromise('viewport-filled', tabSearchPage.$.tabsList);
+    callbackRouterRemote.tabUpdated({
+      inActiveWindow: true,
+      inHostWindow: true,
+      tab: createTab({
+        tabId: 1,
+        title: 'First Tab',
+        url: 'https://www.first.com',
+        alertStates: [TabAlertState.kAudioPlaying],
+        lastActiveTimeTicks: {internalValue: BigInt(5)},
+      }),
+    });
+    await viewportFilled;
+    await microtasksFinished();
+
+    // Pressing Enter must not throw and must switch to the selectable tab.
+    keyDownOn(tabSearchPage.getSearchInput(), 0, [], 'Enter');
+    const [tabInfo] = await testProxy.whenCalled('switchToTab');
+    assertEquals(2, tabInfo.tabId);
   });
 
   test('KeyPressOnItemTriggersActions', async () => {

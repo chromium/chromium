@@ -253,6 +253,31 @@ suite('SelectableLazyListTest', () => {
     assertEquals(0, queryRows().length);
   });
 
+  test('SelectionMovesOffNonSelectableItemOnListUpdate', async () => {
+    const tabItems = sampleTabItems(sampleSiteNames(2));
+    // Initially: [Title 1 (0), Tab 1 (1), Tab 2 (2)].
+    await setupTest([new TitleItem('Title 1'), ...tabItems]);
+    await selectableList.setSelected(2);
+    assertEquals(2, selectableList.selected);
+
+    // Update list so index 2 becomes a non-selectable TitleItem:
+    // [Title 1 (0), Tab 1 (1), Title 2 (2), Tab 2 (3)].
+    const viewportFilled = eventToPromise('viewport-filled', selectableList);
+    selectableList.items = [
+      new TitleItem('Title 1'),
+      tabItems[0]!,
+      new TitleItem('Title 2'),
+      tabItems[1]!,
+    ];
+    await viewportFilled;
+    await microtasksFinished();
+
+    assertEquals(3, selectableList.selected);
+    assertTrue(!!selectableList.selectedItem);
+    const item = selectableList.selectedItem as TabSearchItemElement;
+    assertTrue(item.data instanceof TabData);
+  });
+
   test('FillCurrentViewHeightRendersOnlySomeItems', async () => {
     const tabItems = sampleTabItems(sampleSiteNames(10));
     await setupTest(tabItems);
