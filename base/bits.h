@@ -84,20 +84,6 @@ template <typename T>
       AlignUp(reinterpret_cast<uintptr_t>(ptr), alignment));
 }
 
-// Returns the integer i such as 2^(i-1) < n <= 2^i.
-//
-// A common use for this function is to measure the number of bits required to
-// contain a value; for that case use std::bit_width().
-//
-// A common use for this function is to take its result and use it to left-shift
-// a bit; instead of doing so, use std::bit_ceil().
-[[nodiscard]] constexpr int Log2Ceiling(uint32_t n) {
-  // When n == 0, we want the function to return -1.
-  // When n == 0, (n - 1) will underflow to 0xFFFFFFFF, which is
-  // why the statement below starts with (n ? 32 : -1).
-  return (n ? 32 : -1) - std::countl_zero(n - 1);
-}
-
 // Returns a value of type T with a single bit set in the left-most position.
 // Can be used instead of manually shifting a 1 to the left. Unlike the other
 // functions in this file, usable for any integral type.
