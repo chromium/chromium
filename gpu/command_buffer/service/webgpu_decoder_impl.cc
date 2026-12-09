@@ -1531,12 +1531,13 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
   // fallback (Swiftshader) instead of OpenGLES Adapter can still be
   // selected.
   // Make sure the adapter backend type is OpenGLES.
-  // Then if on Desktop GL via ANGLE, require GL texture sharing.
+  // Then request ANGLETextureSharing regardless of the ANGLE implementation,
+  // to keep texture names consistent between Dawn's context and the shared GL
+  // context.
   wgpu::AdapterInfo adapter_info = {};
   adapter_obj.GetInfo(&adapter_info);
   if (adapter_info.backendType == wgpu::BackendType::OpenGLES &&
-      gl::GetANGLEImplementation() == gl::ANGLEImplementation::kOpenGL) {
-    DCHECK(adapter_obj.HasFeature(wgpu::FeatureName::ANGLETextureSharing));
+      adapter_obj.HasFeature(wgpu::FeatureName::ANGLETextureSharing)) {
     required_features.push_back(wgpu::FeatureName::ANGLETextureSharing);
   }
 #endif
