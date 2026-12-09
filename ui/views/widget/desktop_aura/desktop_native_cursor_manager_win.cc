@@ -25,6 +25,10 @@ namespace views {
 namespace {
 
 constexpr int kDefaultCursorSize = 32;
+// Upper bound for `CursorBaseSize` read from the registry. The Windows Settings
+// slider (1..15) maps to 32..480 px; 1024 leaves generous headroom while
+// rejecting corrupted or pointer-like DWORD values (> INT_MAX).
+constexpr DWORD kMaxCursorSize = 1024;
 
 // DesktopNativeCursorManager(Win) operates as a singleton through
 // aura::client::SetCursorShapeClient(). These global variables points to the
@@ -87,8 +91,13 @@ void DesktopNativeCursorManagerWin::SetSystemCursorSize() {
   if (hkcu_cursor_regkey_.Valid() &&
       hkcu_cursor_regkey_.ReadValueDW(L"CursorBaseSize", &cursor_base_size) ==
           ERROR_SUCCESS) {
-    int size = base::checked_cast<int>(cursor_base_size);
-    system_cursor_size_ = gfx::Size(size, size);
+    if (cursor_base_size > 0 && cursor_base_size <= kMaxCursorSize) {
+      int size = base::checked_cast<int>(cursor_base_size);
+      system_cursor_size_ = gfx::Size(size, size);
+    } else {
+      LOG(WARNING) << "Ignoring out-of-range CursorBaseSize from registry: "
+                   << cursor_base_size;
+    }
   }
 
   // Report cursor size.
