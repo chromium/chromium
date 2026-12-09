@@ -277,7 +277,6 @@ found in the LICENSE file.
     <item type="id" name="open_file_id" />
     <item type="id" name="open_history_menu_id" />
     <item type="id" name="open_in_app_menu_id" />
-    <item type="id" name="open_webapk_id" />
     <item type="id" name="open_with_id" />
     <item type="id" name="page_info_divider_line_id" />
     <item type="id" name="page_zoom_id" />

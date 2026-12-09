@@ -103,7 +103,6 @@ public abstract class AppMenuFacility<HostStationT extends Station<?>>
     public static final @IdRes int TRANSLATE_ID = R.id.translate_id;
     public static final @IdRes int READER_MODE_ID = R.id.reader_mode_menu_id;
     public static final @IdRes int ADD_TO_HOME_SCREEN_UNIVERSAL_INSTALL_ID = R.id.universal_install;
-    public static final @IdRes int OPEN_WEBAPK_ID = R.id.open_webapk_id;
     public static final @IdRes int DESKTOP_SITE_ID = R.id.request_desktop_site_id;
     public static final @IdRes int SETTINGS_ID = R.id.preferences_id;
     public static final @IdRes int HELP_AND_FEEDBACK_ID = R.id.help_id;

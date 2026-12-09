@@ -22742,14 +22742,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="MobileMenuOpenWebApk">
-  <owner>hanxi@chromium.org</owner>
-  <owner>pkotwicz@chromium.org</owner>
-  <description>
-    User successfully opened a WebAPK by pressing 'Open WebAPK' in the app menu.
-  </description>
-</action>
-
 <action name="MobileMenuPaintPreview">
   <owner>massan@google.com</owner>
   <description>

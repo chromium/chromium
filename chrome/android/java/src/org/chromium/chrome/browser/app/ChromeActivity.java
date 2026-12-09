@@ -3701,11 +3701,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                     this, windowAndroid, modalDialogManager, currentTab);
         }
 
-        if (id == R.id.open_webapk_id) {
-            RecordUserAction.record("MobileMenuOpenWebApk");
-            return AppInstallMenuHandler.doOpenWebApp(this, currentTab);
-        }
-
         if (id == R.id.managed_by_menu_id) {
             openChromeManagementPage();
             return true;

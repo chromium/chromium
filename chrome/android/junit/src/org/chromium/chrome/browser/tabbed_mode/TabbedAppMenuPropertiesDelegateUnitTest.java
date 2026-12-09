@@ -2610,10 +2610,6 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         assertTrue(
                 isMenuVisibleInSubmenu(
                         modelList, R.id.save_and_share_parent_menu_id, R.id.universal_install));
-
-        assertFalse(
-                isMenuVisibleInSubmenu(
-                        modelList, R.id.save_and_share_parent_menu_id, R.id.open_webapk_id));
     }
 
     @Test
