@@ -12,6 +12,7 @@ import type {AppElement, NtpSearchboxElement, PageRemote, PresetDetails, WidgetP
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
+import type {ComposeboxFileInputsElement} from 'chrome://resources/cr_components/composebox/composebox_file_inputs.js';
 import {ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import {WindowProxy as ComposeboxWindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
 import {browserProxyFactory as mostVisitedProxyFactory, MostVisitedPageHandlerRemote} from 'chrome://resources/cr_components/most_visited/most_visited.mojom-webui.js';
@@ -3868,7 +3869,7 @@ suite('NewTabPageAppTest', () => {
   suite('ActionChips', () => {
     let actionChipsPageRemote: ActionChipsPageRemote;
 
-    setup(async () => {
+    suiteSetup(() => {
       loadTimeData.overrideValues({
         ntpNextFeaturesEnabled: true,
         ntpRealboxNextEnabled: true,
@@ -3876,10 +3877,6 @@ suite('NewTabPageAppTest', () => {
         addTabUploadDelayOnActionChipClick: true,
         searchboxShowComposebox: true,
       });
-      await recreateApp();
-      await actionChipsPageRemote.$.flushForTesting();
-    });
-    suiteSetup(() => {
       const actionChipshandler = installMock(ActionChipsHandlerRemote, mock => {
         const {instance, remote} = actionChipsProxyFactory.createForTest(mock);
         actionChipsProxyFactory.setInstance(instance);
@@ -3936,410 +3933,120 @@ suite('NewTabPageAppTest', () => {
       });
     });
 
-    // Testing Action Chips visibility on initial flag load values.
-    [true, false].forEach(
-        (actionChipsEnabled) => [true, false].forEach(
-            (ntpNextFeaturesEnabled) => suite(
-                'Action Chips settings rendered with actionChipsEnabled: ' +
-                    actionChipsEnabled +
-                    ' and ntpNextFeaturesEnabled: ' + ntpNextFeaturesEnabled,
-                () => {
-                  setup(async () => {
-                    loadTimeData.overrideValues({
-                      ntpNextFeaturesEnabled,
-                      actionChipsEnabled,
-                    });
-                    await recreateApp();
-                  });
-
-                  // Assert.
-                  test('Show action chips when appropriate', () => {
-                    const expectedVisibility =
-                        ntpNextFeaturesEnabled && actionChipsEnabled;
-                    const chips = $$<HTMLElement>(app, 'ntp-action-chips');
-                    assertEquals(!!chips, expectedVisibility);
-                  });
-                })));
-
-    test(
-        'action chip click opens composebox and passes fuseboxAction',
-        async () => {
-          const handledRequests: ComposeboxFuseboxActionRequest[] = [];
-          const originalHandleFuseboxAction =
-              NtpComposeboxElement.prototype.handleFuseboxAction;
-          NtpComposeboxElement.prototype.handleFuseboxAction = function(
-              request: ComposeboxFuseboxActionRequest) {
-            handledRequests.push(request);
-            return originalHandleFuseboxAction.call(this, request);
-          };
-          try {
-            const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-            let setInputTextCallCount = 0;
-            searchbox.setInputText = () => setInputTextCallCount++;
-
-            const action: FuseboxAction = createFuseboxAction({
-              preselectedTool: ToolMode.kDeepSearch,
-              preferredInventory: SuggestInventory.kBrainstorm,
-              preselectedModel: ModelMode.kGeminiPro,
-              queryActionOverride: QueryActionOverride.kPaste,
-              preselectedInputSource: InputSource.kInputSourceGallery,
-              searchboxOverride: SearchboxOverride.kComposebox,
-            });
-            const firstRequest: ActionChipClickDetail = {
-              suggestion: 'paste suggestion',
-              files: [{
-                tabId: 1,
-                url: 'https://example.com/test',
-                title: 'Test Title',
-                delayUpload: true,
-                origin: TabAttachmentSource.kActionChip,
-              }],
-              fuseboxAction: action,
-            };
-
-            const actionChips = $$(app, 'ntp-action-chips')!;
-            actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-              detail: firstRequest,
-            }));
-            await microtasksFinished();
-
-            const composebox =
-                app.shadowRoot.querySelector<NtpComposeboxElement>(
-                    '#composebox');
-            assertTrue(!!composebox);
-            assertDeepEquals([firstRequest], handledRequests);
-            assertEquals('paste suggestion', composebox.input);
-            const state = composebox.state;
-            assertTrue(!!state);
-            assertEquals(SuggestInventory.kBrainstorm, state.suggestInventory);
-            assertEquals(1, searchboxHandler.getCallCount('setActiveToolMode'));
-            assertEquals(
-                ToolMode.kDeepSearch,
-                searchboxHandler.getArgs('setActiveToolMode')[0][0]);
-            assertEquals(
-                1, searchboxHandler.getCallCount('setActiveModelMode'));
-            assertEquals(
-                ModelMode.kGeminiPro,
-                searchboxHandler.getArgs('setActiveModelMode')[0][0]);
-            assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
-            const [tabId, delayUpload] =
-                searchboxHandler.getArgs('addTabContext')[0];
-            assertEquals(1, tabId);
-            assertEquals(true, delayUpload);
-            assertEquals(
-                1, handler.getCallCount('onContextualSearchIPHEngaged'));
-            assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-            assertEquals(0, windowProxy.getCallCount('navigate'));
-            assertEquals(0, setInputTextCallCount);
-
-            const secondRequest: ActionChipClickDetail = {
-              suggestion: 'second suggestion',
-              files: [],
-              fuseboxAction: createFuseboxAction({
-                queryActionOverride: QueryActionOverride.kPaste,
-                searchboxOverride: SearchboxOverride.kComposebox,
-              }),
-            };
-            actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-              detail: secondRequest,
-            }));
-            await microtasksFinished();
-
-            assertEquals(
-                composebox,
-                app.shadowRoot.querySelector<NtpComposeboxElement>(
-                    '#composebox'));
-            assertEquals('second suggestion', composebox.input);
-            assertDeepEquals([firstRequest, secondRequest], handledRequests);
-          } finally {
-            NtpComposeboxElement.prototype.handleFuseboxAction =
-                originalHandleFuseboxAction;
-          }
-        });
-
-    test('Already-open hint action keeps user input', async () => {
-      const actionChips = $$(app, 'ntp-action-chips')!;
-      actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-        detail: {
-          suggestion: 'initial suggestion',
-          files: [],
-          fuseboxAction: createFuseboxAction({
-            queryActionOverride: QueryActionOverride.kPaste,
-            searchboxOverride: SearchboxOverride.kComposebox,
-          }),
-        },
-      }));
+    setup(async () => {
+      await actionChipsPageRemote.$.flushForTesting();
       await microtasksFinished();
-
-      const composebox =
-          app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
-      assertTrue(!!composebox);
-      composebox.input = 'user input';
-      await composebox.updateComplete;
-      assertEquals('user input', composebox.input);
-
-      actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-        detail: {
-          suggestion: 'hint suggestion',
-          files: [],
-          fuseboxAction: createFuseboxAction({
-            queryActionOverride: QueryActionOverride.kHint,
-            searchboxOverride: SearchboxOverride.kComposebox,
-          }),
-        },
-      }));
-      await microtasksFinished();
-
-      assertEquals(
-          composebox,
-          app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox'));
-      assertEquals('user input', composebox.input);
-      assertEquals('hint suggestion', composebox.inputPlaceholder);
     });
 
-    test(
-        'Action hint does not replay state from a closed Realbox', async () => {
-          const searchbox = $$(app, '#searchbox')!;
-          searchbox.dispatchEvent(new CustomEvent('open-composebox', {
-            detail: {
-              text: 'realbox text',
-              files: [],
-              mode: ToolMode.kUnspecified,
-              model: ModelMode.kUnspecified,
-              smartTabSharingActive: false,
-            },
-          }));
-          await microtasksFinished();
+    suite('Visibility', () => {
+      test('Show background when non-GM3 theme', async () => {
+        // Arrange.
+        const theme = createTheme({isGm3: false});
+        callbackRouterRemote.setTheme(theme);
+        await callbackRouterRemote.$.flushForTesting();
 
-          const realboxComposebox =
-              app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
-          assertTrue(!!realboxComposebox);
-          assertEquals('realbox text', realboxComposebox.input);
-          realboxComposebox.fire('close-composebox', {composeboxText: ''});
-          await microtasksFinished();
-          assertFalse(!!app.shadowRoot.querySelector<NtpComposeboxElement>(
-              '#composebox'));
-
-          const actionChips = $$(app, 'ntp-action-chips')!;
-          actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-            detail: {
-              suggestion: 'hint suggestion',
-              files: [],
-              fuseboxAction: createFuseboxAction({
-                queryActionOverride: QueryActionOverride.kHint,
-                searchboxOverride: SearchboxOverride.kComposebox,
-              }),
-            },
-          }));
-          await microtasksFinished();
-
-          const actionComposebox =
-              app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
-          assertTrue(!!actionComposebox);
-          await actionComposebox.updateComplete;
-          await actionComposebox.getInputElement().updateComplete;
-          assertEquals('', actionComposebox.input);
-          assertEquals('hint suggestion', actionComposebox.inputPlaceholder);
-        });
-
-    test('Add tab chip click calls searchbox.handleFuseboxAction', async () => {
-      const actionChips = $$(app, 'ntp-action-chips')!;
-      let handleFuseboxActionCalled = false;
-      let passedAction: FuseboxAction|undefined;
-      const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-      assertTrue(!!searchbox);
-      searchbox.handleFuseboxAction = (action?: FuseboxAction) => {
-        handleFuseboxActionCalled = true;
-        passedAction = action;
-        return Promise.resolve();
-      };
-
-      const fuseboxAction: FuseboxAction = createFuseboxAction({
-        preselectedInputSource: InputSource.kInputSourceTabPicker,
-        searchboxOverride: SearchboxOverride.kRealbox,
+        // Assert.
+        const chips = $$(app, 'ntp-action-chips')!;
+        assertTrue(chips.showBackground);
       });
 
-      actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-        detail: {
-          suggestion: '',
-          files: [],
-          fuseboxAction: fuseboxAction,
-        },
-      }));
-      await microtasksFinished();
+      test('Show background when background image', async () => {
+        // Arrange.
+        const theme = createTheme({isGm3: true});
+        theme.backgroundImage = createBackgroundImage('https://img.png');
+        callbackRouterRemote.setTheme(theme);
+        await callbackRouterRemote.$.flushForTesting();
 
-      assertTrue(handleFuseboxActionCalled);
-      assertDeepEquals(fuseboxAction, passedAction);
+        // Assert.
+        const chips = $$(app, 'ntp-action-chips')!;
+        assertTrue(chips.showBackground);
+      });
+
+      test(
+          'Do not show background when GM2 w/ no background image',
+          async () => {
+            // Arrange.
+            const theme = createTheme({isGm3: true});
+            callbackRouterRemote.setTheme(theme);
+            await callbackRouterRemote.$.flushForTesting();
+
+            // Assert.
+            const chips = $$(app, 'ntp-action-chips')!;
+            assertFalse(chips.showBackground);
+          });
+
+      // Testing Action Chips visibility on initial flag load values.
+      [true, false].forEach(
+          (actionChipsEnabled) => [true, false].forEach(
+              (ntpNextFeaturesEnabled) => suite(
+                  'Action Chips settings rendered with actionChipsEnabled: ' +
+                      actionChipsEnabled +
+                      ' and ntpNextFeaturesEnabled: ' + ntpNextFeaturesEnabled,
+                  () => {
+                    suiteSetup(() => {
+                      loadTimeData.overrideValues({
+                        ntpNextFeaturesEnabled,
+                        actionChipsEnabled,
+                      });
+                    });
+
+                    suiteTeardown(() => {
+                      loadTimeData.overrideValues({
+                        ntpNextFeaturesEnabled: true,
+                        actionChipsEnabled: true,
+                      });
+                    });
+
+                    // Assert.
+                    test('Show action chips when appropriate', () => {
+                      const expectedVisibility =
+                          ntpNextFeaturesEnabled && actionChipsEnabled;
+                      const chips = $$<HTMLElement>(app, 'ntp-action-chips');
+                      assertEquals(!!chips, expectedVisibility);
+                    });
+                  })));
     });
 
-    test('Show background when non-GM3 theme', async () => {
-      // Arrange.
-      const theme = createTheme({isGm3: false});
-      callbackRouterRemote.setTheme(theme);
-      await callbackRouterRemote.$.flushForTesting();
+    suite('Composebox', () => {
+      test(
+          'action chip click opens composebox and passes fuseboxAction',
+          async () => {
+            // Stub `openImagePicker()` so `kInputSourceGallery` does not launch
+            // a native OS file chooser dialog.
+            const fileInputsCtor =
+                customElements.get('cr-composebox-file-inputs') as
+                typeof ComposeboxFileInputsElement;
+            assertTrue(!!fileInputsCtor);
 
-      // Assert.
-      const chips = $$(app, 'ntp-action-chips')!;
-      assertTrue(chips.showBackground);
-    });
+            const handledRequests: ComposeboxFuseboxActionRequest[] = [];
+            const originalHandleFuseboxAction =
+                NtpComposeboxElement.prototype.handleFuseboxAction;
+            let openImagePickerCallCount = 0;
+            const originalOpenImagePicker =
+                fileInputsCtor.prototype.openImagePicker;
+            NtpComposeboxElement.prototype.handleFuseboxAction = function(
+                request: ComposeboxFuseboxActionRequest) {
+              handledRequests.push(request);
+              return originalHandleFuseboxAction.call(this, request);
+            };
+            fileInputsCtor.prototype.openImagePicker = () => {
+              openImagePickerCallCount++;
+            };
+            try {
+              const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+              let setInputTextCallCount = 0;
+              searchbox.setInputText = () => setInputTextCallCount++;
 
-    test('Show background when background image', async () => {
-      // Arrange.
-      const theme = createTheme({isGm3: true});
-      theme.backgroundImage = createBackgroundImage('https://img.png');
-      callbackRouterRemote.setTheme(theme);
-      await callbackRouterRemote.$.flushForTesting();
-
-      // Assert.
-      const chips = $$(app, 'ntp-action-chips')!;
-      assertTrue(chips.showBackground);
-    });
-
-    test('Do not show background when GM2 w/ no background image', async () => {
-      // Arrange.
-      const theme = createTheme({isGm3: true});
-      callbackRouterRemote.setTheme(theme);
-      await callbackRouterRemote.$.flushForTesting();
-
-      // Assert.
-      const chips = $$(app, 'ntp-action-chips')!;
-      assertFalse(chips.showBackground);
-    });
-
-    test(
-        'Nano Banana chip click opens composebox create image mode',
-        async () => {
-          searchboxHandler.setPromiseResolveFor('getRecentTabs', {tabs: []});
-          const actionChipsElement =
-              app.shadowRoot.querySelector('ntp-action-chips');
-          assertTrue(!!actionChipsElement);
-          const nanoBananaChip =
-              actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
-                  '.icon-type-banana');
-          assertTrue(!!nanoBananaChip);
-
-          // Act.
-          nanoBananaChip.click();
-          await microtasksFinished();
-
-          // Assert.
-          const composebox = app.shadowRoot.getElementById('composebox');
-          assertTrue(!!composebox);
-          assertEquals(1, searchboxHandler.getCallCount('setActiveToolMode'));
-          assertEquals(
-              ToolMode.kImageGen,
-              searchboxHandler.getArgs('setActiveToolMode')[0][0]);
-        });
-    test(
-        'Deep search chip click opens composebox deep search mode',
-        async () => {
-          const actionChipsElement =
-              app.shadowRoot.querySelector('ntp-action-chips');
-          assertTrue(!!actionChipsElement);
-
-          // Setup.
-          const deepSearchChip =
-              actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
-                  '.icon-type-globe-with-search-loop');
-          assertTrue(!!deepSearchChip);
-          deepSearchChip.click();
-          await microtasksFinished();
-
-          // Assert.
-          const composebox = app.shadowRoot.getElementById('composebox');
-          assertTrue(!!composebox);
-          assertEquals(1, searchboxHandler.getCallCount('setActiveToolMode'));
-          assertEquals(
-              ToolMode.kDeepSearch,
-              searchboxHandler.getArgs('setActiveToolMode')[0][0]);
-        });
-    test('Recent tab chip click opens composebox with context', async () => {
-      const actionChipsElement =
-          app.shadowRoot.querySelector('ntp-action-chips');
-      assertTrue(!!actionChipsElement);
-
-      // Setup.
-      const tabChip =
-          actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
-              '.icon-type-favicon');
-      assertTrue(!!tabChip);
-      tabChip.click();
-      await microtasksFinished();
-
-      // Assert.
-      const composebox = app.shadowRoot.getElementById('composebox');
-      assertTrue(!!composebox);
-      assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
-      const [tabId, delayUpload] = searchboxHandler.getArgs('addTabContext')[0];
-      assertEquals(1, tabId);
-      assertEquals(true, delayUpload);
-    });
-    test(
-        'Action chip click sets preselected model in composebox state',
-        async () => {
-          actionChipsPageRemote.onActionChipsChanged([{
-            suggestion: 'test suggestion',
-            suggestTemplateInfo: createSuggestTemplateInfo({
-              typeIcon: IconType.kSubArrowRight,
-              primaryText: 'Model test',
-              secondaryText: 'subtitle',
-              fuseboxAction: createFuseboxAction({
-                preselectedTool: ToolMode.kUnspecified,
+              const action: FuseboxAction = createFuseboxAction({
+                preselectedTool: ToolMode.kDeepSearch,
+                preferredInventory: SuggestInventory.kBrainstorm,
                 preselectedModel: ModelMode.kGeminiPro,
-              }),
-            }),
-            tab: null,
-          }]);
-          await microtasksFinished();
-          const actionChipsElement =
-              app.shadowRoot.querySelector('ntp-action-chips');
-          assertTrue(!!actionChipsElement);
-          const button =
-              actionChipsElement.shadowRoot.querySelector<HTMLButtonElement>(
-                  'button');
-          assertTrue(!!button);
-
-          button.click();
-          await microtasksFinished();
-
-          assertTrue(!!app.shadowRoot.querySelector('#composebox'));
-          assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
-          assertEquals(
-              ModelMode.kGeminiPro,
-              searchboxHandler.getArgs('setActiveModelMode')[0][0]);
-        });
-
-    test(
-        'Explicit hint and composebox click passes the action and suggestion',
-        async () => {
-          let handleFuseboxActionCallCount = 0;
-          let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|null =
-              null;
-          const originalHandleFuseboxAction =
-              NtpComposeboxElement.prototype.handleFuseboxAction;
-          NtpComposeboxElement.prototype.handleFuseboxAction = function(
-              request: ComposeboxFuseboxActionRequest) {
-            handleFuseboxActionCallCount++;
-            handleFuseboxActionRequest = request;
-            return originalHandleFuseboxAction.call(this, request);
-          };
-          try {
-            const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-            let setInputTextCallCount = 0;
-            searchbox.setInputText = () => setInputTextCallCount++;
-            const action: FuseboxAction = createFuseboxAction({
-              preselectedTool: ToolMode.kDeepSearch,
-              preferredInventory: SuggestInventory.kBrainstorm,
-              preselectedModel: ModelMode.kGeminiPro,
-              queryActionOverride: QueryActionOverride.kHint,
-              searchboxOverride: SearchboxOverride.kComposebox,
-            });
-
-            // Act.
-            const actionChips = $$(app, 'ntp-action-chips')!;
-            actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-              detail: {
-                suggestion: 'hint suggestion',
+                queryActionOverride: QueryActionOverride.kPaste,
+                preselectedInputSource: InputSource.kInputSourceGallery,
+                searchboxOverride: SearchboxOverride.kComposebox,
+              });
+              const firstRequest: ActionChipClickDetail = {
+                suggestion: 'paste suggestion',
                 files: [{
                   tabId: 1,
                   url: 'https://example.com/test',
@@ -4348,191 +4055,531 @@ suite('NewTabPageAppTest', () => {
                   origin: TabAttachmentSource.kActionChip,
                 }],
                 fuseboxAction: action,
-              },
-            }));
-            await microtasksFinished();
-
-            // Assert: The composebox opened with an empty input and the child
-            // received the full action and raw suggestion once, without
-            // submitting or navigating.
-            const composebox =
-                app.shadowRoot.querySelector<NtpComposeboxElement>(
-                    '#composebox');
-            assertTrue(!!composebox);
-            assertEquals('', composebox.input);
-            assertEquals(1, handleFuseboxActionCallCount);
-            assertDeepEquals(action, handleFuseboxActionRequest!.fuseboxAction);
-            assertEquals(
-                'hint suggestion', handleFuseboxActionRequest!.suggestion);
-            assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
-            assertEquals(
-                1, handler.getCallCount('onContextualSearchIPHEngaged'));
-            assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-            assertEquals(0, windowProxy.getCallCount('navigate'));
-            assertEquals(0, setInputTextCallCount);
-          } finally {
-            NtpComposeboxElement.prototype.handleFuseboxAction =
-                originalHandleFuseboxAction;
-          }
-        });
-
-    // Any click with a missing override field keeps the existing
-    // open-Composebox behavior instead of being treated as an explicit zero
-    // value or as an unsupported combination.
-    const missingOverrideCases:
-        Array<{caseName: string, fuseboxAction: FuseboxAction | undefined}> = [
-          {caseName: 'action missing', fuseboxAction: undefined},
-          {
-            caseName: 'query action override missing',
-            fuseboxAction: createFuseboxAction({
-              searchboxOverride: SearchboxOverride.kComposebox,
-            }),
-          },
-          {
-            caseName: 'searchbox override missing',
-            fuseboxAction: createFuseboxAction({
-              queryActionOverride: QueryActionOverride.kPaste,
-            }),
-          },
-        ];
-    missingOverrideCases.forEach(
-        ({caseName, fuseboxAction}) => test(
-            'Click with ' + caseName + ' keeps composebox behavior',
-            async () => {
-              const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-              let setInputTextCallCount = 0;
-              searchbox.setInputText = () => setInputTextCallCount++;
-              let handleFuseboxActionCallCount = 0;
-              let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|
-                  null = null;
-              const originalHandleFuseboxAction =
-                  NtpComposeboxElement.prototype.handleFuseboxAction;
-              NtpComposeboxElement.prototype.handleFuseboxAction = function(
-                  request: ComposeboxFuseboxActionRequest) {
-                handleFuseboxActionCallCount++;
-                handleFuseboxActionRequest = request;
-                return originalHandleFuseboxAction.call(this, request);
               };
-              try {
-                // Act.
-                const actionChips = $$(app, 'ntp-action-chips')!;
-                actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
-                  detail: {
-                    suggestion: 'compat suggestion',
-                    files: [],
-                    fuseboxAction,
-                  },
-                }));
-                await microtasksFinished();
 
-                const composebox =
-                    app.shadowRoot.querySelector<NtpComposeboxElement>(
-                        '#composebox');
-                assertTrue(!!composebox);
-                assertEquals('compat suggestion', composebox.input);
-                assertEquals(
-                    1, handler.getCallCount('onContextualSearchIPHEngaged'));
-                assertEquals(1, handleFuseboxActionCallCount);
-                assertEquals(
-                    fuseboxAction, handleFuseboxActionRequest!.fuseboxAction);
-                assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-                assertEquals(0, windowProxy.getCallCount('navigate'));
-                assertEquals(0, setInputTextCallCount);
-              } finally {
-                NtpComposeboxElement.prototype.handleFuseboxAction =
-                    originalHandleFuseboxAction;
-              }
-            }));
+              const actionChips = $$(app, 'ntp-action-chips')!;
+              actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+                detail: firstRequest,
+              }));
+              await microtasksFinished();
 
-    test('Explicit unsupported override combination is a no-op', async () => {
-      const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-      let setInputTextCallCount = 0;
-      searchbox.setInputText = () => setInputTextCallCount++;
-      let handleFuseboxActionCallCount = 0;
-      const originalHandleFuseboxAction =
-          NtpComposeboxElement.prototype.handleFuseboxAction;
-      NtpComposeboxElement.prototype.handleFuseboxAction = function(
-          request: ComposeboxFuseboxActionRequest) {
-        handleFuseboxActionCallCount++;
-        return originalHandleFuseboxAction.call(this, request);
-      };
-      try {
+              const composebox =
+                  app.shadowRoot.querySelector<NtpComposeboxElement>(
+                      '#composebox');
+              assertTrue(!!composebox);
+              assertDeepEquals([firstRequest], handledRequests);
+              assertEquals(1, openImagePickerCallCount);
+              assertEquals('paste suggestion', composebox.input);
+              const state = composebox.state;
+              assertTrue(!!state);
+              assertEquals(
+                  SuggestInventory.kBrainstorm, state.suggestInventory);
+              assertEquals(
+                  1, searchboxHandler.getCallCount('setActiveToolMode'));
+              assertEquals(
+                  ToolMode.kDeepSearch,
+                  searchboxHandler.getArgs('setActiveToolMode')[0][0]);
+              assertEquals(
+                  1, searchboxHandler.getCallCount('setActiveModelMode'));
+              assertEquals(
+                  ModelMode.kGeminiPro,
+                  searchboxHandler.getArgs('setActiveModelMode')[0][0]);
+              assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
+              const [tabId, delayUpload] =
+                  searchboxHandler.getArgs('addTabContext')[0];
+              assertEquals(1, tabId);
+              assertEquals(true, delayUpload);
+              assertEquals(
+                  1, handler.getCallCount('onContextualSearchIPHEngaged'));
+              assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+              assertEquals(0, windowProxy.getCallCount('navigate'));
+              assertEquals(0, setInputTextCallCount);
+
+              const secondRequest: ActionChipClickDetail = {
+                suggestion: 'second suggestion',
+                files: [],
+                fuseboxAction: createFuseboxAction({
+                  queryActionOverride: QueryActionOverride.kPaste,
+                  searchboxOverride: SearchboxOverride.kComposebox,
+                }),
+              };
+              actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+                detail: secondRequest,
+              }));
+              await microtasksFinished();
+
+              assertEquals(
+                  composebox,
+                  app.shadowRoot.querySelector<NtpComposeboxElement>(
+                      '#composebox'));
+              assertEquals('second suggestion', composebox.input);
+              assertDeepEquals([firstRequest, secondRequest], handledRequests);
+            } finally {
+              fileInputsCtor.prototype.openImagePicker =
+                  originalOpenImagePicker;
+              NtpComposeboxElement.prototype.handleFuseboxAction =
+                  originalHandleFuseboxAction;
+            }
+          });
+
+      test('Already-open hint action keeps user input', async () => {
         const actionChips = $$(app, 'ntp-action-chips')!;
-
-        // Act: The searchbox override is explicitly set to surfaces other than
-        // the Composebox.
         actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
           detail: {
-            suggestion: 'unsupported suggestion',
+            suggestion: 'initial suggestion',
             files: [],
             fuseboxAction: createFuseboxAction({
               queryActionOverride: QueryActionOverride.kPaste,
-              searchboxOverride: SearchboxOverride.kUnspecified,
+              searchboxOverride: SearchboxOverride.kComposebox,
             }),
           },
         }));
         await microtasksFinished();
 
-        // Assert: No surface opens and no side effects run.
-        assertFalse(!!app.shadowRoot.querySelector('#composebox'));
-        assertEquals(0, handler.getCallCount('onContextualSearchIPHEngaged'));
-        assertEquals(0, handleFuseboxActionCallCount);
-        assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-        assertEquals(0, windowProxy.getCallCount('navigate'));
-        assertEquals(0, setInputTextCallCount);
-      } finally {
-        NtpComposeboxElement.prototype.handleFuseboxAction =
-            originalHandleFuseboxAction;
-      }
-    });
+        const composebox =
+            app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
+        assertTrue(!!composebox);
+        composebox.input = 'user input';
+        await composebox.updateComplete;
+        assertEquals('user input', composebox.input);
 
-    test(
-        'Action chip event while composebox is unavailable is a no-op',
-        async () => {
-          const actionChips = $$(app, 'ntp-action-chips');
-          assertTrue(!!actionChips);
-          const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-          let setInputTextCallCount = 0;
-          searchbox.setInputText = () => setInputTextCallCount++;
-          let handleFuseboxActionCallCount = 0;
-          const originalHandleFuseboxAction =
-              NtpComposeboxElement.prototype.handleFuseboxAction;
-          NtpComposeboxElement.prototype.handleFuseboxAction = function(
-              request: ComposeboxFuseboxActionRequest) {
-            handleFuseboxActionCallCount++;
-            return originalHandleFuseboxAction.call(this, request);
-          };
-          try {
-            // Act: Availability flips after the chips were rendered, then a
-            // stale click for the supported combination arrives.
-            app.composeboxEnabled = false;
+        actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+          detail: {
+            suggestion: 'hint suggestion',
+            files: [],
+            fuseboxAction: createFuseboxAction({
+              queryActionOverride: QueryActionOverride.kHint,
+              searchboxOverride: SearchboxOverride.kComposebox,
+            }),
+          },
+        }));
+        await microtasksFinished();
+
+        assertEquals(
+            composebox,
+            app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox'));
+        assertEquals('user input', composebox.input);
+        assertEquals('hint suggestion', composebox.inputPlaceholder);
+      });
+
+      test(
+          'Action hint does not replay state from a closed Realbox',
+          async () => {
+            const searchbox = $$(app, '#searchbox')!;
+            searchbox.dispatchEvent(new CustomEvent('open-composebox', {
+              detail: {
+                text: 'realbox text',
+                files: [],
+                mode: ToolMode.kUnspecified,
+                model: ModelMode.kUnspecified,
+                smartTabSharingActive: false,
+              },
+            }));
             await microtasksFinished();
-            assertFalse(!!$$(app, 'ntp-action-chips'));
+
+            const realboxComposebox =
+                app.shadowRoot.querySelector<NtpComposeboxElement>(
+                    '#composebox');
+            assertTrue(!!realboxComposebox);
+            assertEquals('realbox text', realboxComposebox.input);
+            realboxComposebox.fire('close-composebox', {composeboxText: ''});
+            await microtasksFinished();
+            assertFalse(!!app.shadowRoot.querySelector<NtpComposeboxElement>(
+                '#composebox'));
+
+            const actionChips = $$(app, 'ntp-action-chips')!;
             actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
               detail: {
-                suggestion: 'stale suggestion',
+                suggestion: 'hint suggestion',
                 files: [],
                 fuseboxAction: createFuseboxAction({
-                  queryActionOverride: QueryActionOverride.kPaste,
+                  queryActionOverride: QueryActionOverride.kHint,
                   searchboxOverride: SearchboxOverride.kComposebox,
                 }),
               },
             }));
             await microtasksFinished();
 
-            // Assert: No surface opens and no side effects run.
-            assertFalse(!!app.shadowRoot.querySelector('#composebox'));
+            const actionComposebox =
+                app.shadowRoot.querySelector<NtpComposeboxElement>(
+                    '#composebox');
+            assertTrue(!!actionComposebox);
+            await actionComposebox.updateComplete;
+            await actionComposebox.getInputElement().updateComplete;
+            assertEquals('', actionComposebox.input);
+            assertEquals('hint suggestion', actionComposebox.inputPlaceholder);
+          });
+
+      test(
+          'Add tab chip click calls searchbox.handleFuseboxAction',
+          async () => {
+            const actionChips = $$(app, 'ntp-action-chips')!;
+            let handleFuseboxActionCalled = false;
+            let passedAction: FuseboxAction|undefined;
+            const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+            assertTrue(!!searchbox);
+            searchbox.handleFuseboxAction = (action?: FuseboxAction) => {
+              handleFuseboxActionCalled = true;
+              passedAction = action;
+              return Promise.resolve();
+            };
+
+            const fuseboxAction: FuseboxAction = createFuseboxAction({
+              preselectedInputSource: InputSource.kInputSourceTabPicker,
+              searchboxOverride: SearchboxOverride.kRealbox,
+            });
+
+            actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+              detail: {
+                suggestion: '',
+                files: [],
+                fuseboxAction: fuseboxAction,
+              },
+            }));
+            await microtasksFinished();
+
+            assertTrue(handleFuseboxActionCalled);
+            assertDeepEquals(fuseboxAction, passedAction);
+          });
+
+      test(
+          'Nano Banana chip click opens composebox create image mode',
+          async () => {
+            searchboxHandler.setPromiseResolveFor('getRecentTabs', {tabs: []});
+            const actionChipsElement =
+                app.shadowRoot.querySelector('ntp-action-chips');
+            assertTrue(!!actionChipsElement);
+            const nanoBananaChip =
+                actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
+                    '.icon-type-banana');
+            assertTrue(!!nanoBananaChip);
+
+            // Act.
+            nanoBananaChip.click();
+            await microtasksFinished();
+
+            // Assert.
+            const composebox = app.shadowRoot.getElementById('composebox');
+            assertTrue(!!composebox);
+            assertEquals(1, searchboxHandler.getCallCount('setActiveToolMode'));
             assertEquals(
-                0, handler.getCallCount('onContextualSearchIPHEngaged'));
-            assertEquals(0, handleFuseboxActionCallCount);
-            assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-            assertEquals(0, windowProxy.getCallCount('navigate'));
-            assertEquals(0, setInputTextCallCount);
-          } finally {
-            NtpComposeboxElement.prototype.handleFuseboxAction =
-                originalHandleFuseboxAction;
-          }
-        });
+                ToolMode.kImageGen,
+                searchboxHandler.getArgs('setActiveToolMode')[0][0]);
+          });
+
+      test(
+          'Deep search chip click opens composebox deep search mode',
+          async () => {
+            const actionChipsElement =
+                app.shadowRoot.querySelector('ntp-action-chips');
+            assertTrue(!!actionChipsElement);
+
+            // Setup.
+            const deepSearchChip =
+                actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
+                    '.icon-type-globe-with-search-loop');
+            assertTrue(!!deepSearchChip);
+            deepSearchChip.click();
+            await microtasksFinished();
+
+            // Assert.
+            const composebox = app.shadowRoot.getElementById('composebox');
+            assertTrue(!!composebox);
+            assertEquals(1, searchboxHandler.getCallCount('setActiveToolMode'));
+            assertEquals(
+                ToolMode.kDeepSearch,
+                searchboxHandler.getArgs('setActiveToolMode')[0][0]);
+          });
+
+      test('Recent tab chip click opens composebox with context', async () => {
+        const actionChipsElement =
+            app.shadowRoot.querySelector('ntp-action-chips');
+        assertTrue(!!actionChipsElement);
+
+        // Setup.
+        const tabChip =
+            actionChipsElement.shadowRoot.querySelector<HTMLDivElement>(
+                '.icon-type-favicon');
+        assertTrue(!!tabChip);
+        tabChip.click();
+        await microtasksFinished();
+
+        // Assert.
+        const composebox = app.shadowRoot.getElementById('composebox');
+        assertTrue(!!composebox);
+        assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
+        const [tabId, delayUpload] =
+            searchboxHandler.getArgs('addTabContext')[0];
+        assertEquals(1, tabId);
+        assertEquals(true, delayUpload);
+      });
+    });
+
+    suite('Overrides', () => {
+      test(
+          'Action chip click sets preselected model in composebox state',
+          async () => {
+            actionChipsPageRemote.onActionChipsChanged([{
+              suggestion: 'test suggestion',
+              suggestTemplateInfo: createSuggestTemplateInfo({
+                typeIcon: IconType.kSubArrowRight,
+                primaryText: 'Model test',
+                secondaryText: 'subtitle',
+                fuseboxAction: createFuseboxAction({
+                  preselectedTool: ToolMode.kUnspecified,
+                  preselectedModel: ModelMode.kGeminiPro,
+                }),
+              }),
+              tab: null,
+            }]);
+            await microtasksFinished();
+            const actionChipsElement =
+                app.shadowRoot.querySelector('ntp-action-chips');
+            assertTrue(!!actionChipsElement);
+            const button =
+                actionChipsElement.shadowRoot.querySelector<HTMLButtonElement>(
+                    'button');
+            assertTrue(!!button);
+
+            button.click();
+            await microtasksFinished();
+
+            assertTrue(!!app.shadowRoot.querySelector('#composebox'));
+            assertEquals(
+                1, searchboxHandler.getCallCount('setActiveModelMode'));
+            assertEquals(
+                ModelMode.kGeminiPro,
+                searchboxHandler.getArgs('setActiveModelMode')[0][0]);
+          });
+
+      test(
+          'Explicit hint and composebox click passes the action and suggestion',
+          async () => {
+            let handleFuseboxActionCallCount = 0;
+            let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|
+                null = null;
+            const originalHandleFuseboxAction =
+                NtpComposeboxElement.prototype.handleFuseboxAction;
+            NtpComposeboxElement.prototype.handleFuseboxAction = function(
+                request: ComposeboxFuseboxActionRequest) {
+              handleFuseboxActionCallCount++;
+              handleFuseboxActionRequest = request;
+              return originalHandleFuseboxAction.call(this, request);
+            };
+            try {
+              const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+              let setInputTextCallCount = 0;
+              searchbox.setInputText = () => setInputTextCallCount++;
+              const action: FuseboxAction = createFuseboxAction({
+                preselectedTool: ToolMode.kDeepSearch,
+                preferredInventory: SuggestInventory.kBrainstorm,
+                preselectedModel: ModelMode.kGeminiPro,
+                queryActionOverride: QueryActionOverride.kHint,
+                searchboxOverride: SearchboxOverride.kComposebox,
+              });
+
+              // Act.
+              const actionChips = $$(app, 'ntp-action-chips')!;
+              actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+                detail: {
+                  suggestion: 'hint suggestion',
+                  files: [{
+                    tabId: 1,
+                    url: 'https://example.com/test',
+                    title: 'Test Title',
+                    delayUpload: true,
+                    origin: TabAttachmentSource.kActionChip,
+                  }],
+                  fuseboxAction: action,
+                },
+              }));
+              await microtasksFinished();
+
+              // Assert: The composebox opened with an empty input and the child
+              // received the full action and raw suggestion once, without
+              // submitting or navigating.
+              const composebox =
+                  app.shadowRoot.querySelector<NtpComposeboxElement>(
+                      '#composebox');
+              assertTrue(!!composebox);
+              assertEquals('', composebox.input);
+              assertEquals(1, handleFuseboxActionCallCount);
+              assertDeepEquals(
+                  action, handleFuseboxActionRequest!.fuseboxAction);
+              assertEquals(
+                  'hint suggestion', handleFuseboxActionRequest!.suggestion);
+              assertEquals(1, searchboxHandler.getCallCount('addTabContext'));
+              assertEquals(
+                  1, handler.getCallCount('onContextualSearchIPHEngaged'));
+              assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+              assertEquals(0, windowProxy.getCallCount('navigate'));
+              assertEquals(0, setInputTextCallCount);
+            } finally {
+              NtpComposeboxElement.prototype.handleFuseboxAction =
+                  originalHandleFuseboxAction;
+            }
+          });
+
+      // Any click with a missing override field keeps the existing
+      // open-Composebox behavior instead of being treated as an explicit zero
+      // value or as an unsupported combination.
+      const missingOverrideCases:
+          Array<{caseName: string, fuseboxAction: FuseboxAction | undefined}> =
+              [
+                {caseName: 'action missing', fuseboxAction: undefined},
+                {
+                  caseName: 'query action override missing',
+                  fuseboxAction: createFuseboxAction({
+                    searchboxOverride: SearchboxOverride.kComposebox,
+                  }),
+                },
+                {
+                  caseName: 'searchbox override missing',
+                  fuseboxAction: createFuseboxAction({
+                    queryActionOverride: QueryActionOverride.kPaste,
+                  }),
+                },
+              ];
+      missingOverrideCases.forEach(
+          ({caseName, fuseboxAction}) => test(
+              'Click with ' + caseName + ' keeps composebox behavior',
+              async () => {
+                const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+                let setInputTextCallCount = 0;
+                searchbox.setInputText = () => setInputTextCallCount++;
+                let handleFuseboxActionCallCount = 0;
+                let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|
+                    null = null;
+                const originalHandleFuseboxAction =
+                    NtpComposeboxElement.prototype.handleFuseboxAction;
+                NtpComposeboxElement.prototype.handleFuseboxAction = function(
+                    request: ComposeboxFuseboxActionRequest) {
+                  handleFuseboxActionCallCount++;
+                  handleFuseboxActionRequest = request;
+                  return originalHandleFuseboxAction.call(this, request);
+                };
+                try {
+                  // Act.
+                  const actionChips = $$(app, 'ntp-action-chips')!;
+                  actionChips.dispatchEvent(
+                      new CustomEvent('action-chip-click', {
+                        detail: {
+                          suggestion: 'compat suggestion',
+                          files: [],
+                          fuseboxAction,
+                        },
+                      }));
+                  await microtasksFinished();
+
+                  const composebox =
+                      app.shadowRoot.querySelector<NtpComposeboxElement>(
+                          '#composebox');
+                  assertTrue(!!composebox);
+                  assertEquals('compat suggestion', composebox.input);
+                  assertEquals(
+                      1, handler.getCallCount('onContextualSearchIPHEngaged'));
+                  assertEquals(1, handleFuseboxActionCallCount);
+                  assertEquals(
+                      fuseboxAction, handleFuseboxActionRequest!.fuseboxAction);
+                  assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+                  assertEquals(0, windowProxy.getCallCount('navigate'));
+                  assertEquals(0, setInputTextCallCount);
+                } finally {
+                  NtpComposeboxElement.prototype.handleFuseboxAction =
+                      originalHandleFuseboxAction;
+                }
+              }));
+
+      test('Explicit unsupported override combination is a no-op', async () => {
+        const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+        let setInputTextCallCount = 0;
+        searchbox.setInputText = () => setInputTextCallCount++;
+        let handleFuseboxActionCallCount = 0;
+        const originalHandleFuseboxAction =
+            NtpComposeboxElement.prototype.handleFuseboxAction;
+        NtpComposeboxElement.prototype.handleFuseboxAction = function(
+            request: ComposeboxFuseboxActionRequest) {
+          handleFuseboxActionCallCount++;
+          return originalHandleFuseboxAction.call(this, request);
+        };
+        try {
+          const actionChips = $$(app, 'ntp-action-chips')!;
+
+          // Act: The searchbox override is explicitly set to surfaces other
+          // than the Composebox.
+          actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+            detail: {
+              suggestion: 'unsupported suggestion',
+              files: [],
+              fuseboxAction: createFuseboxAction({
+                queryActionOverride: QueryActionOverride.kPaste,
+                searchboxOverride: SearchboxOverride.kUnspecified,
+              }),
+            },
+          }));
+          await microtasksFinished();
+
+          // Assert: No surface opens and no side effects run.
+          assertFalse(!!app.shadowRoot.querySelector('#composebox'));
+          assertEquals(0, handler.getCallCount('onContextualSearchIPHEngaged'));
+          assertEquals(0, handleFuseboxActionCallCount);
+          assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+          assertEquals(0, windowProxy.getCallCount('navigate'));
+          assertEquals(0, setInputTextCallCount);
+        } finally {
+          NtpComposeboxElement.prototype.handleFuseboxAction =
+              originalHandleFuseboxAction;
+        }
+      });
+
+      test(
+          'Action chip event while composebox is unavailable is a no-op',
+          async () => {
+            const actionChips = $$(app, 'ntp-action-chips');
+            assertTrue(!!actionChips);
+            const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+            let setInputTextCallCount = 0;
+            searchbox.setInputText = () => setInputTextCallCount++;
+            let handleFuseboxActionCallCount = 0;
+            const originalHandleFuseboxAction =
+                NtpComposeboxElement.prototype.handleFuseboxAction;
+            NtpComposeboxElement.prototype.handleFuseboxAction = function(
+                request: ComposeboxFuseboxActionRequest) {
+              handleFuseboxActionCallCount++;
+              return originalHandleFuseboxAction.call(this, request);
+            };
+            try {
+              // Act: Availability flips after the chips were rendered, then a
+              // stale click for the supported combination arrives.
+              app.composeboxEnabled = false;
+              await microtasksFinished();
+              assertFalse(!!$$(app, 'ntp-action-chips'));
+              actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+                detail: {
+                  suggestion: 'stale suggestion',
+                  files: [],
+                  fuseboxAction: createFuseboxAction({
+                    queryActionOverride: QueryActionOverride.kPaste,
+                    searchboxOverride: SearchboxOverride.kComposebox,
+                  }),
+                },
+              }));
+              await microtasksFinished();
+
+              // Assert: No surface opens and no side effects run.
+              assertFalse(!!app.shadowRoot.querySelector('#composebox'));
+              assertEquals(
+                  0, handler.getCallCount('onContextualSearchIPHEngaged'));
+              assertEquals(0, handleFuseboxActionCallCount);
+              assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+              assertEquals(0, windowProxy.getCallCount('navigate'));
+              assertEquals(0, setInputTextCallCount);
+            } finally {
+              NtpComposeboxElement.prototype.handleFuseboxAction =
+                  originalHandleFuseboxAction;
+            }
+          });
+    });
   });
 
   suite('LeftHandSide', () => {

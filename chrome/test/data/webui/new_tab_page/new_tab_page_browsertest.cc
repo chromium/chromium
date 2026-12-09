@@ -464,15 +464,21 @@ IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, RealboxNext) {
           "runMochaSuite('NewTabPageAppTest RealboxNext')");
 }
 
-// TODO(crbug.com/554367777): Disabled by Gardener due to flakiness.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_ActionChips DISABLED_ActionChips
-#else
-#define MAYBE_ActionChips ActionChips
-#endif
-IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, MAYBE_ActionChips) {
+// The ActionChips Mocha suite is split into smaller browser tests so that each
+// finishes well within the test launcher timeout on slower (e.g. debug) bots.
+IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, ActionChipsVisibility) {
   RunTest("new_tab_page/app_test.js",
-          "runMochaSuite('NewTabPageAppTest ActionChips')");
+          "runMochaSuite('NewTabPageAppTest ActionChips Visibility')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, ActionChipsComposebox) {
+  RunTest("new_tab_page/app_test.js",
+          "runMochaSuite('NewTabPageAppTest ActionChips Composebox')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, ActionChipsOverrides) {
+  RunTest("new_tab_page/app_test.js",
+          "runMochaSuite('NewTabPageAppTest ActionChips Overrides')");
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, ReducedMotion) {
