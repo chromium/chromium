@@ -18,6 +18,10 @@
 
 class PrefService;
 
+namespace user_manager {
+class User;
+}  // namespace user_manager
+
 namespace ash {
 
 class MarketingOptInScreenView;
@@ -114,19 +118,18 @@ class MarketingOptInScreen : public BaseScreen {
 
   void OnA11yShelfNavigationButtonPrefChanged();
   void OnUserAction(const base::ListValue& args) override;
-  // Checks whether this user is managed.
-  bool IsCurrentUserManaged();
 
   // Initializes the screen and determines if it should be visible based on the
-  // country.
-  void Initialize();
+  // country. `user` is the one being onboarded, which the screen cannot read
+  // off its context yet because this runs from MaybeSkip().
+  void Initialize(const user_manager::User& user);
 
   // Sets the country to be used if the feature is available in this region.
   void SetCountryFromTimezoneIfAvailable(const std::string& timezone);
 
   // Whether the screen should be shown depending if it was shown before and if
-  // the user had the option to subscribe to emails.
-  bool ShouldShowOptionToSubscribe();
+  // `user` had the option to subscribe to emails.
+  bool ShouldShowOptionToSubscribe(const user_manager::User& user);
 
   bool IsDefaultOptInCountry() {
     return kDefaultOptInCountries.contains(country_);

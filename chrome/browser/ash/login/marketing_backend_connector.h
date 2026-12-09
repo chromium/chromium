@@ -20,7 +20,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 
-class Profile;
+class AccountId;
 
 namespace signin {
 class IdentityManager;
@@ -37,8 +37,8 @@ class MarketingBackendConnector
 
   // A fire and forget method to be called on the marketing opt-in screen.
   // It will create an instance of  MarketingBackendConnectorthat calls the
-  // backend to update the user preferences.
-  static void UpdateEmailPreferences(Profile* profile,
+  // backend to update the preferences of `account_id`.
+  static void UpdateEmailPreferences(const AccountId& account_id,
                                      const std::string& country_code);
 
   // These values are persisted to logs. Entries should not be renumbered and

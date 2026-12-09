@@ -16,15 +16,16 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/signin/identity_manager_provider.h"
+#include "components/account_id/account_id.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
+#include "content/public/browser/browser_context.h"
 #include "google_apis/credentials_mode.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_request_headers.h"
@@ -79,9 +80,8 @@ base::RepeatingCallback<void(std::string)>*
 
 // static
 void MarketingBackendConnector::UpdateEmailPreferences(
-    Profile* profile,
+    const AccountId& account_id,
     const std::string& country_code) {
-  CHECK(profile, base::NotFatalUntil::M160);
   VLOG(1) << "Subscribing the user to all chromebook email campaigns.";
 
   // Early exit for testing
@@ -91,16 +91,19 @@ void MarketingBackendConnector::UpdateEmailPreferences(
     return;
   }
 
+  content::BrowserContext& browser_context = CHECK_DEREF(
+      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+          account_id));
+
   // No requests without a Gaia account
-  if (profile->IsOffTheRecord()) {
+  if (browser_context.IsOffTheRecord()) {
     return;
   }
 
   signin::IdentityManager& identity_manager =
-      CHECK_DEREF(ash::IdentityManagerProvider::Get().Find(
-          CHECK_DEREF(ash::AnnotatedAccountId::Get(profile))));
+      CHECK_DEREF(ash::IdentityManagerProvider::Get().Find(account_id));
   scoped_refptr<MarketingBackendConnector> ref = new MarketingBackendConnector(
-      profile->GetURLLoaderFactory(), identity_manager);
+      browser_context.GetURLLoaderFactory(), identity_manager);
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&MarketingBackendConnector::PerformRequest, ref,
                                 country_code));

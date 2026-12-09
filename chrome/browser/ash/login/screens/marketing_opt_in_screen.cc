@@ -30,11 +30,12 @@
 #include "chrome/browser/ash/system/timezone_util.h"
 #include "chrome/browser/prefs/pref_service_syncable_util.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/webui/ash/login/gesture_navigation_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/marketing_opt_in_screen_handler.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync_preferences/pref_service_syncable.h"
+#include "components/user_manager/user.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace ash {
@@ -44,6 +45,19 @@ namespace {
 constexpr char kUserActionGetStarted[] = "get-started";
 constexpr char kUserActionSetA11yNavigationButtonsEnabled[] =
     "set-a11y-button-enable";
+
+Profile& GetProfile(const user_manager::User& user) {
+  return CHECK_DEREF(Profile::FromBrowserContext(
+      BrowserContextHelper::Get()->GetBrowserContextByUser(&user)));
+}
+
+bool IsUserManaged(const user_manager::User& user) {
+  Profile& profile = GetProfile(user);
+  if (profile.IsOffTheRecord()) {
+    return false;
+  }
+  return apps::DetermineUserType(&profile) != apps::kUserTypeUnmanaged;
+}
 
 // Records the opt-in and opt-out rates for Chromebook emails. Differentiates
 // between users who have a default opt-in vs. a default opt-out option.
@@ -104,10 +118,11 @@ bool MarketingOptInScreen::MaybeSkip(WizardContext& context) {
     exit_callback_.Run(Result::NOT_APPLICABLE);
     return true;
   }
-  Initialize();
+  const user_manager::User& user = CHECK_DEREF(context.onboarding_user.get());
+  Initialize(user);
 
   if (chrome_user_manager_util::IsManagedGuestSessionOrEphemeralLogin() ||
-      IsCurrentUserManaged() || !context.is_branded_build) {
+      IsUserManaged(user) || !context.is_branded_build) {
     exit_callback_.Run(Result::NOT_APPLICABLE);
     return true;
   }
@@ -128,8 +143,10 @@ void MarketingOptInScreen::ShowImpl() {
                 /*legal_footer_visible=*/legal_footer_visible);
   }
 
-  // Mark the screen as shown for this user.
-  PrefService* prefs = ProfileManager::GetActiveUserProfile()->GetPrefs();
+  // Mark the screen as shown for this user. The context is only set while the
+  // screen is shown, which it is here.
+  PrefService* const prefs =
+      CHECK_DEREF(context()->onboarding_user.get()).GetProfilePrefs();
   prefs->SetBoolean(prefs::kOobeMarketingOptInScreenFinished, true);
 
   // Only show the link for accessibility settings if the gesture navigation
@@ -189,14 +206,15 @@ void MarketingOptInScreen::OnGetStarted(bool chromebook_email_opt_in) {
                               /*opt_in_by_default=*/IsDefaultOptInCountry(),
                               /*country=*/country_);
 
-    // Store the user's preference regarding marketing emails
-    Profile* profile = ProfileManager::GetActiveUserProfile();
-    CHECK(profile, base::NotFatalUntil::M161);
-    profile->GetPrefs()->SetBoolean(prefs::kOobeMarketingOptInChoice,
-                                    chromebook_email_opt_in);
+    // Store the user's preference regarding marketing emails. A user action
+    // only arrives while the screen is up, so the context is set.
+    user_manager::User& user = CHECK_DEREF(context()->onboarding_user.get());
+    CHECK_DEREF(user.GetProfilePrefs())
+        .SetBoolean(prefs::kOobeMarketingOptInChoice, chromebook_email_opt_in);
     if (chromebook_email_opt_in) {
       // Call Chromebook Email Service API
-      MarketingBackendConnector::UpdateEmailPreferences(profile, country_);
+      MarketingBackendConnector::UpdateEmailPreferences(user.GetAccountId(),
+                                                        country_);
     }
   }
 
@@ -212,20 +230,16 @@ void MarketingOptInScreen::SetA11yButtonVisibilityForTest(bool shown) {
 void MarketingOptInScreen::OnA11yShelfNavigationButtonPrefChanged() {
   if (!view_)
     return;
+  // The registrar that calls this is only alive between ShowImpl() and
+  // HideImpl(), so the context is set.
   view_->UpdateA11yShelfNavigationButtonToggle(
-      ProfileManager::GetActiveUserProfile()->GetPrefs()->GetBoolean(
-          prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled));
+      CHECK_DEREF(
+          CHECK_DEREF(context()->onboarding_user.get()).GetProfilePrefs())
+          .GetBoolean(
+              prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled));
 }
 
-bool MarketingOptInScreen::IsCurrentUserManaged() {
-  Profile* profile = ProfileManager::GetActiveUserProfile();
-  if (profile->IsOffTheRecord())
-    return false;
-  const std::string user_type = apps::DetermineUserType(profile);
-  return (user_type != apps::kUserTypeUnmanaged);
-}
-
-void MarketingOptInScreen::Initialize() {
+void MarketingOptInScreen::Initialize(const user_manager::User& user) {
   // Set the country to be used based on the timezone
   // and supported country list.
   SetCountryFromTimezoneIfAvailable(
@@ -233,7 +247,8 @@ void MarketingOptInScreen::Initialize() {
 
   // Only show the opt in option if this is a supported region, and if the user
   // never made a choice regarding emails.
-  email_opt_in_visible_ = !country_.empty() && ShouldShowOptionToSubscribe();
+  email_opt_in_visible_ =
+      !country_.empty() && ShouldShowOptionToSubscribe(user);
 
   initialized_ = true;
 }
@@ -261,15 +276,18 @@ void MarketingOptInScreen::SetCountryFromTimezoneIfAvailable(
 }
 
 void MarketingOptInScreen::SetA11yNavigationButtonsEnabled(bool enabled) {
-  ProfileManager::GetActiveUserProfile()->GetPrefs()->SetBoolean(
-      prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled, enabled);
+  // A user action only arrives while the screen is up, so the context is set.
+  CHECK_DEREF(CHECK_DEREF(context()->onboarding_user.get()).GetProfilePrefs())
+      .SetBoolean(prefs::kAccessibilityTabletModeShelfNavigationButtonsEnabled,
+                  enabled);
 }
 
-bool MarketingOptInScreen::ShouldShowOptionToSubscribe() {
+bool MarketingOptInScreen::ShouldShowOptionToSubscribe(
+    const user_manager::User& user) {
   // Directly access PrefServiceSyncable instead of PrefService because
   // we need to know whether the prefs have been loaded.
   sync_preferences::PrefServiceSyncable* prefs =
-      PrefServiceSyncableFromProfile(ProfileManager::GetActiveUserProfile());
+      PrefServiceSyncableFromProfile(&GetProfile(user));
   const bool sync_complete =
       ignore_pref_sync_for_testing_ || prefs->AreOsPrefsSyncing();
   // Do not show if the preferences cannot be synced
