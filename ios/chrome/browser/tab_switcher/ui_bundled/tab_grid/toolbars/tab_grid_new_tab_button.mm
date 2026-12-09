@@ -79,6 +79,7 @@ UIButtonConfigurationUpdateHandler ConfigurationUpdateHandler() {
   self = [super initWithFrame:CGRectZero];
   if (self) {
     _buttonColor = [UIColor colorNamed:kStaticBlue400Color];
+    self.accessibilityIdentifier = kTabGridNewTabButtonIdentifier;
 
     self.configuration = [UIButtonConfiguration filledButtonConfiguration];
     self.tintColor = UIColor.blackColor;

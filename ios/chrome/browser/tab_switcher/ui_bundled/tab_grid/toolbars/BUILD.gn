@@ -57,7 +57,13 @@ source_set("toolbars_ui") {
     "tab_grid_toolbars_utils.mm",
     "tab_grid_top_toolbar.h",
     "tab_grid_top_toolbar.mm",
+    "tab_grid_vertical_sidebar_configuration.h",
+    "tab_grid_vertical_sidebar_consumer.h",
+    "tab_grid_vertical_sidebar_view_controller.h",
+    "tab_grid_vertical_sidebar_view_controller.mm",
   ]
+
+  public_deps = [ "//ios/chrome/browser/shared/ui/elements" ]
 
   deps = [
     "//base",
@@ -86,14 +92,22 @@ source_set("toolbars_ui") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "tab_grid_toolbars_view_controllers_unittest.mm" ]
+  sources = [
+    "tab_grid_toolbars_mediator_unittest.mm",
+    "tab_grid_toolbars_view_controllers_unittest.mm",
+    "tab_grid_vertical_sidebar_view_controller_unittest.mm",
+  ]
   deps = [
+    ":toolbars",
     ":toolbars_ui",
     "//base",
     "//base/test:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/keyboard/ui_bundled",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid:tab_grid_mode",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid:tab_grid_paging",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid:tab_grid_ui_constants",
+    "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base",

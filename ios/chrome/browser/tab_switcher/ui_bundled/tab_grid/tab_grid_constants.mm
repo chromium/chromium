@@ -55,6 +55,10 @@ NSString* const kTabGridSearchTextFieldIdentifierPrefix = @"kSearchTextId_";
 NSString* const kTabGridScrimIdentifier = @"kTabGridScrimIdentifier";
 NSString* const kTabGridOverflowMenuButtonIdentifier =
     @"kTabGridOverflowMenuButtonIdentifier";
+NSString* const kTabGridNewTabButtonIdentifier =
+    @"TabGridNewTabButtonIdentifier";
+NSString* const kTabGridVerticalSidebarIdentifier =
+    @"TabGridVerticalSidebarIdentifier";
 
 NSString* const kTabCellActivityLabelIdentifier =
     @"TabCellActivityLabelIdentifier";

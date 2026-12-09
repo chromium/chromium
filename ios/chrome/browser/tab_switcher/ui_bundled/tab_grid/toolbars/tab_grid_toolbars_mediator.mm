@@ -15,6 +15,8 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_configuration.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_configuration.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_consumer.h"
 
 @interface TabGridToolbarsMediator () <TabGridModeObserving,
                                        WebStateListObserving>
@@ -116,12 +118,15 @@
 
   [self.topToolbarConsumer
       setCloseOtherTabsEnabled:_configuration.closeOtherTabsButton];
+
+  [self applyConfigurationToVerticalSidebar];
 }
 
 - (void)setToolbarsButtonsDelegate:(id<TabGridToolbarsGridDelegate>)delegate {
   _buttonsDelegate = delegate;
   self.topToolbarConsumer.buttonsDelegate = delegate;
   self.bottomToolbarConsumer.buttonsDelegate = delegate;
+  self.verticalSidebarConsumer.buttonsDelegate = delegate;
 }
 
 - (void)setButtonsEnabled:(BOOL)enabled {
@@ -137,9 +142,17 @@
     [self setToolbarConfiguration:_previousConfiguration];
   } else {
     _previousConfiguration = _configuration;
-    [self setToolbarConfiguration:
-              [TabGridToolbarsConfiguration
-                  disabledConfigurationForPage:TabGridPageRegularTabs]];
+    // Keep the current page, the tab count and Search's visibility, so that
+    // disabling the buttons doesn't restyle New Tab or show or hide buttons.
+    TabGridToolbarsConfiguration* disabledConfiguration =
+        [TabGridToolbarsConfiguration
+            disabledConfigurationForPage:_configuration
+                                             ? _configuration.page
+                                             : TabGridPageRegularTabs];
+    disabledConfiguration.tabCount = _configuration.tabCount;
+    disabledConfiguration.searchButtonHidden =
+        _configuration.searchButtonHidden;
+    [self setToolbarConfiguration:disabledConfiguration];
     // Set the disabled boolean after modifying the toolbar configuration
     // because the configuration setup is skipped when disabled.
     _isDisabled = YES;
@@ -188,6 +201,7 @@
 - (void)tabGridModeDidChange:(TabGridModeHolder*)modeHolder {
   self.topToolbarConsumer.mode = modeHolder.mode;
   self.bottomToolbarConsumer.mode = modeHolder.mode;
+  self.verticalSidebarConsumer.mode = modeHolder.mode;
 }
 
 #pragma mark - Setters
@@ -206,6 +220,17 @@
   }
   _bottomToolbarConsumer = bottomToolbarConsumer;
   _bottomToolbarConsumer.mode = _modeHolder.mode;
+}
+
+- (void)setVerticalSidebarConsumer:
+    (id<TabGridVerticalSidebarConsumer>)verticalSidebarConsumer {
+  if (_verticalSidebarConsumer == verticalSidebarConsumer) {
+    return;
+  }
+  _verticalSidebarConsumer = verticalSidebarConsumer;
+  _verticalSidebarConsumer.mode = _modeHolder.mode;
+  _verticalSidebarConsumer.buttonsDelegate = _buttonsDelegate;
+  [self applyConfigurationToVerticalSidebar];
 }
 
 - (void)setWebStateList:(WebStateList*)webStateList {
@@ -245,6 +270,29 @@
   [self.topToolbarConsumer
       setSelectAllButtonEnabled:_configuration.selectAllButton ||
                                 _configuration.deselectAllButton];
+}
+
+// Pushes `_configuration` to `verticalSidebarConsumer` in a single batched call
+// so pill layout and menu construction never run on intermediate states.
+- (void)applyConfigurationToVerticalSidebar {
+  if (!_configuration || !self.verticalSidebarConsumer) {
+    return;
+  }
+  TabGridVerticalSidebarConfiguration sidebarConfiguration;
+  sidebarConfiguration.page = _configuration.page;
+  sidebarConfiguration.search_button_enabled = _configuration.searchButton;
+  sidebarConfiguration.search_button_hidden = _configuration.searchButtonHidden;
+  sidebarConfiguration.new_tab_button_enabled = _configuration.newTabButton;
+  sidebarConfiguration.done_button_enabled = _configuration.exitTabGridButton;
+  sidebarConfiguration.tab_count = _configuration.tabCount;
+  sidebarConfiguration.overflow_menu_enabled =
+      _configuration.overflowMenuButton;
+  sidebarConfiguration.select_tabs_action_enabled =
+      _configuration.selectTabsButton;
+  sidebarConfiguration.close_all_action_enabled = _configuration.closeAllButton;
+  sidebarConfiguration.close_other_tabs_enabled =
+      _configuration.closeOtherTabsButton;
+  [self.verticalSidebarConsumer applyConfiguration:sidebarConfiguration];
 }
 
 @end

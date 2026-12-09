@@ -12,6 +12,7 @@
 @class TabGridBottomToolbar;
 @class TabGridModeHolder;
 @class TabGridTopToolbar;
+@protocol TabGridVerticalSidebarConsumer;
 class WebStateList;
 
 // Mediates between model layer and top and bottom toolbar UI layer.
@@ -22,6 +23,11 @@ class WebStateList;
 // object.
 @property(nonatomic, strong) TabGridTopToolbar* topToolbarConsumer;
 @property(nonatomic, strong) TabGridBottomToolbar* bottomToolbarConsumer;
+// The consumer of the buttons shown in the system vertical bar column (iPhone
+// Duo folded) instead of the toolbars'. Gets the same configuration as the
+// toolbars.
+@property(nonatomic, weak) id<TabGridVerticalSidebarConsumer>
+    verticalSidebarConsumer;
 
 // The WebStateList that this mediator listens for any changes on the total
 // number of Webstates.

@@ -42,6 +42,10 @@ extern NSString* const kTabGridSearchBarIdentifier;
 extern NSString* const kTabGridSearchTextFieldIdentifierPrefix;
 extern NSString* const kTabGridScrimIdentifier;
 extern NSString* const kTabGridOverflowMenuButtonIdentifier;
+extern NSString* const kTabGridNewTabButtonIdentifier;
+// Accessibility identifier of the sidebar hosting the tab grid buttons in the
+// iPhone Duo vertical bar column.
+extern NSString* const kTabGridVerticalSidebarIdentifier;
 
 // Accessibility identifier for the activity label on a tab cell.
 extern NSString* const kTabCellActivityLabelIdentifier;
