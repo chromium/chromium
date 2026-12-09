@@ -58,10 +58,6 @@
       "description": "Pre-filled repro.json to attach when the config is missing or has problems; <...> marks values the researcher must fill in. Null when the attached config passed.",
       "type": ["object", "null"]
     },
-    "checker_version": {
-      "description": "Version of vuln-report-check that produced the mechanical results.",
-      "type": "string"
-    },
     "findings": {
       "type": "array",
       "items": {

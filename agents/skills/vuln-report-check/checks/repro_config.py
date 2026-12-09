@@ -23,8 +23,9 @@ common = importlib.import_module(
 ORDER = 5
 CANONICAL_BINARIES = ('chrome', 'd8')
 ENVIRONMENT_BINARIES = (('chrome-desktop', 'chrome'), ('d8', 'd8'))
-MANUAL_BUILDS = ('dcheck', 'msan', 'ubsan', 'hwasan', 'official')
-BUILDS = ('asan', 'release') + MANUAL_BUILDS
+AUTOMATED_BUILDS = ('asan', 'release', 'dcheck')
+MANUAL_BUILDS = ('msan', 'ubsan', 'hwasan', 'official')
+BUILDS = AUTOMATED_BUILDS + MANUAL_BUILDS
 ARCHES = ('x64', 'arm64', 'x86', 'arm')
 # Chrome switches that turn off the sandbox for all or some processes. A bug
 # that only reproduces with one of these is not a security bug.
@@ -105,6 +106,17 @@ SANITIZER_RE = re.compile(
     r'ThreadSanitizer|HWAddressSanitizer|LeakSanitizer|'
     r'==\d+==(?:ERROR|WARNING):)',
     re.IGNORECASE,
+)
+# The line V8 prints when one of its DCHECKs fails.
+V8_DCHECK_FAILURE_RE = re.compile(r'Debug check failed:')
+# Build arguments (args.gn lines) quoted in a report. Only `= true` matches,
+# so a report that turns an argument off is not flagged.
+DEBUG_BUILD_ARG_RE = re.compile(r'\bis_debug\s*=\s*true\b')
+ASAN_BUILD_ARG_RE = re.compile(r'\bis_asan\s*=\s*true\b')
+DCHECK_BUILD_ARG_RE = re.compile(r'\b(?:v8_)?dcheck_always_on\s*=\s*true\b')
+DCHECK_BUILD_ARGS = (
+    '`is_asan=false is_debug=false dcheck_always_on=false'
+    ' v8_dcheck_always_on=true`'
 )
 CRASH_HEADER_RE = re.compile(
     r'(?:==\d+==(?:ERROR|WARNING):|CHECK failed:|DCHECK failed:|'
@@ -389,8 +401,10 @@ def _check_build(
     Debug builds (`is_debug=true`) are not supported for chrome or d8; V8
     DCHECK crashes use a `dcheck` build instead. A release, official, or
     dcheck build cannot produce a sanitizer trace (the detailed memory-error
-    report from tools like ASan), so that pair is a conflict. Builds other
-    than asan and release go to a human.
+    report from tools like ASan), so that pair is a conflict. An ASan build
+    with DCHECKs on is not supported either, so an `asan` build whose crash
+    log shows only a V8 DCHECK failure is also a conflict. Builds other than
+    asan, release and dcheck go to a human.
     """
     raw_build = values['build']
     build = raw_build.strip().lower()
@@ -403,8 +417,7 @@ def _check_build(
             'config.build',
             'Debug builds (`is_debug=true`) are not supported for chrome or'
             ' d8.',
-            'Use "dcheck" (`is_asan=false is_debug=false'
-            ' dcheck_always_on=false v8_dcheck_always_on=true`) for V8 DCHECK'
+            'Use "dcheck" (' + DCHECK_BUILD_ARGS + ') for V8 DCHECK'
             ' crashes, or "asan" / "release" otherwise.',
         )
     if build not in BUILDS:
@@ -423,7 +436,22 @@ def _check_build(
             f'Build "{build}" conflicts with the sanitizer trace in'
             ' "crash_log".',
             'Set "build": "asan" (or the matching sanitizer), or attach the'
-            ' trace from the build you named.',
+            ' trace from the build you named. A sanitizer build with DCHECKs'
+            ' on is not supported.',
+        )
+    if (
+        build == 'asan'
+        and V8_DCHECK_FAILURE_RE.search(crash_text)
+        and not SANITIZER_RE.search(crash_text)
+    ):
+        submission.set_field('build', common.CONFLICT, build)
+        return _fail_both(
+            'config.build',
+            'Build "asan" conflicts with "crash_log", which shows a V8 DCHECK'
+            ' failure and no sanitizer error. An ASan build with DCHECKs on'
+            ' is not supported.',
+            'Reproduce on a "dcheck" build (' + DCHECK_BUILD_ARGS + ') and'
+            ' set "build": "dcheck".',
         )
     submission.set_field('build', common.VALUE, build)
     checks = [
@@ -442,6 +470,53 @@ def _check_build(
             )
         )
     return checks
+
+
+def _check_report_build_args(report: str | None) -> list[common.Check]:
+    """Checks the build arguments (args.gn lines) quoted in the report.
+
+    Two builds are not accepted: a debug build (`is_debug=true`), and an
+    ASan build with DCHECKs on. Both fail report quality only: automated
+    reproduction still runs the build named in `repro.json`, but that build
+    is not the one the researcher saw the bug on.
+    """
+    if report is None:
+        return []
+    if DEBUG_BUILD_ARG_RE.search(report):
+        return [
+            common.Check(
+                'config.build_args',
+                common.FAIL,
+                'The report uses a debug build (`is_debug=true`), which is'
+                ' not supported for chrome or d8.',
+                fix='Reproduce with `is_debug=false`: use a "dcheck" build ('
+                + DCHECK_BUILD_ARGS
+                + ') for V8 DCHECK crashes, or "asan" / "release" otherwise.',
+                axis=common.AXIS_QUALITY,
+            )
+        ]
+    # A report may list two builds, for example an ASan build and a DCHECK
+    # build. Only arguments in the same block (no blank line between them)
+    # describe one build.
+    for block in re.split(r'\n\s*\n', report):
+        if ASAN_BUILD_ARG_RE.search(block) and DCHECK_BUILD_ARG_RE.search(
+            block
+        ):
+            return [
+                common.Check(
+                    'config.build_args',
+                    common.FAIL,
+                    'The report uses an ASan build with DCHECKs on'
+                    ' (`is_asan=true` with `dcheck_always_on=true`), which'
+                    ' is not supported.',
+                    fix='Set `dcheck_always_on=false` in the ASan build. For'
+                    ' a V8 DCHECK crash, reproduce on a "dcheck" build ('
+                    + DCHECK_BUILD_ARGS
+                    + ') instead.',
+                    axis=common.AXIS_QUALITY,
+                )
+            ]
+    return []
 
 
 def _is_sandbox_off_switch(flag: str) -> bool:
@@ -1087,7 +1162,7 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         'version': common.CONFIG_VERSION,
         'environment': env,
         'binary': pick('binary', dict(ENVIRONMENT_BINARIES).get(env)),
-        'build': pick('build', '<asan|release>'),
+        'build': pick('build', '<asan|release|dcheck>'),
         # Drop sandbox-off switches so copying the template fixes them.
         'flags': [
             flag
@@ -1206,6 +1281,7 @@ def _run_check(submission: common.Submission) -> list[common.Check]:
     checks += _check_environment(submission, config)
     checks += _check_binary(submission, values)
     checks += _check_build(submission, values, crash_text)
+    checks += _check_report_build_args(submission.report)
     checks += _check_flags(submission, values, poc_text)
     checks += _check_entry(submission, values, names)
     server = values['server']

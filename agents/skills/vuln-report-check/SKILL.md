@@ -11,7 +11,6 @@ description: >-
   amounts, or full exploit development.
 metadata:
   publisher: elklm
-  version: 0.9.5
   icon: 🧪
 ---
 

@@ -27,7 +27,6 @@ sys.modules.setdefault('common', sys.modules[__name__])
 sys.modules.setdefault('checks.common', sys.modules[__name__])
 
 MIN_PYTHON = (3, 10)
-VERSION = '0.9.5'
 # Largest attachment size the checker reads. Bigger files are cut off and
 # flagged as oversize, so a huge file cannot slow the checker down.
 MAX_FILE_BYTES = 1_000_000
@@ -848,7 +847,6 @@ def build_result(
         'summary': summary,
         'files_reviewed': reviewed,
         'suggested_repro_config': submission.suggested_repro_config,
-        'checker_version': VERSION,
         'findings': findings,
         'routine_reviews': routine_reviews,
         'checks': [c.to_dict() for c in final_checks],
