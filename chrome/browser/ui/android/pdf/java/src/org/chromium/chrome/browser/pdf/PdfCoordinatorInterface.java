@@ -52,6 +52,9 @@ public interface PdfCoordinatorInterface {
     /** Show pdf specific find in page UI. */
     boolean findInPage();
 
+    /** Advances or reverses the active find-in-page match ({@code forward} = next). */
+    boolean findNext(boolean forward);
+
     /** Retrieve uri of the pdf document. */
     @Nullable Uri getUri();
 

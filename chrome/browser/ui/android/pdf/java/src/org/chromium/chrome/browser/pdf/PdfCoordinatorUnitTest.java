@@ -57,6 +57,7 @@ import androidx.pdf.content.ExternalLink;
 import androidx.pdf.ink.EditablePdfViewerFragment;
 import androidx.pdf.ink.state.PdfEditMode;
 import androidx.pdf.view.PdfView;
+import androidx.pdf.view.search.PdfSearchView;
 import androidx.pdf.viewer.fragment.PdfViewerFragment;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
@@ -4266,6 +4267,60 @@ public class PdfCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    public void testFindNext() {
+        createPdfCoordinator();
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(mPdfView);
+        PdfSearchView searchView = new PdfSearchView(mActivity);
+        contentView.addView(searchView);
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.mPdfSearchView = searchView;
+
+        // Document not loaded: returns false.
+        assertFalse(mPdfCoordinator.findNext(/* forward= */ true));
+
+        // Search inactive or edit mode active: delegates to findInPage().
+        mPdfCoordinator.mChromePdfViewerFragment.mIsLoadDocumentSuccess = true;
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ true));
+        assertTrue(shadowFragment.isTextSearchActive());
+
+        mPdfCoordinator.onEditModeChanged(true);
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ true));
+        assertFalse(shadowFragment.isEditModeEnabled());
+        mPdfCoordinator.onEditModeChanged(false);
+
+        int[] clicks = new int[2];
+        var queryBox = searchView.getSearchQueryBox();
+        searchView.getFindNextButton().setOnClickListener(v -> clicks[0]++);
+        searchView.getFindPrevButton().setOnClickListener(v -> clicks[1]++);
+
+        // Search active with empty query: focuses query input without clicking buttons.
+        mPdfView.requestFocus();
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ true));
+        assertTrue(queryBox.hasFocus());
+        assertEquals(0, clicks[0]);
+
+        // Non-empty query with disabled buttons (0 matches): handled without clicking.
+        queryBox.setText("tax");
+        searchView.getFindNextButton().setEnabled(false);
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ true));
+        assertEquals(0, clicks[0]);
+
+        // Enabled buttons: moves focus to PdfView and steps forward/backward.
+        searchView.getFindNextButton().setEnabled(true);
+        searchView.getFindPrevButton().setEnabled(true);
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ true));
+        assertEquals(1, clicks[0]);
+        assertTrue(mPdfView.hasFocus());
+
+        assertTrue(mPdfCoordinator.findNext(/* forward= */ false));
+        assertEquals(1, clicks[1]);
+    }
+
+    @Test
     public void testHandleFindInPageKey_CtrlFPressed_TriggersFindInPage() {
         PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
         TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment(mockDelegate);
@@ -5234,6 +5289,12 @@ public class PdfCoordinatorUnitTest {
         private Uri mDocumentUri;
         private int mSetDocumentUriCallCount;
         private boolean mIsTextSearchActive;
+        @Nullable PdfSearchView mPdfSearchView;
+
+        @Implementation
+        protected PdfSearchView getPdfSearchView() {
+            return mPdfSearchView;
+        }
 
         @Implementation
         public void setTextSearchActive(boolean active) {

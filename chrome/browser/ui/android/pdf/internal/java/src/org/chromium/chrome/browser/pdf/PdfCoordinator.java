@@ -19,12 +19,15 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.system.Os;
+import android.text.TextUtils;
 import android.text.format.Formatter;
 import android.util.SparseArray;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -45,6 +48,7 @@ import androidx.pdf.content.ExternalLink;
 import androidx.pdf.ink.EditablePdfViewerFragment;
 import androidx.pdf.ink.state.PdfEditMode;
 import androidx.pdf.view.PdfView;
+import androidx.pdf.view.search.PdfSearchView;
 
 import kotlin.Lazy;
 import kotlin.Unit;
@@ -1600,6 +1604,25 @@ public class PdfCoordinator
             }
         }
 
+        // TODO(crbug.com/588470531): Replace PdfSearchView button-click workaround once
+        // PdfViewerFragment exposes public find-next/previous APIs.
+        void findNextMatch(boolean forward) {
+            PdfSearchView searchView = getPdfSearchView();
+            EditText queryBox = searchView.getSearchQueryBox();
+            if (TextUtils.isEmpty(queryBox.getText())) {
+                queryBox.requestFocus();
+                return;
+            }
+            ImageButton button =
+                    forward ? searchView.getFindNextButton() : searchView.getFindPrevButton();
+            if (button.isEnabled()) {
+                if (mPdfView != null) {
+                    mPdfView.requestFocus();
+                }
+                button.performClick();
+            }
+        }
+
         @VisibleForTesting
         float calculateFitToPageZoom(
                 PageInfo info, boolean fitToPage, PdfView pdfView, float zoomRatio) {
@@ -1770,6 +1793,18 @@ public class PdfCoordinator
             return true;
         }
         return false;
+    }
+
+    @Override
+    public boolean findNext(boolean forward) {
+        if (mChromePdfViewerFragment == null || !mChromePdfViewerFragment.mIsLoadDocumentSuccess) {
+            return false;
+        }
+        if (isEditModeActive() || !mChromePdfViewerFragment.isTextSearchActive()) {
+            return findInPage();
+        }
+        mChromePdfViewerFragment.findNextMatch(forward);
+        return true;
     }
 
     @VisibleForTesting

@@ -1958,7 +1958,9 @@ public class RootUiCoordinator
             NativePage nativePage = tab.getNativePage();
             if (nativePage != null && nativePage.isPdf()) {
                 assert nativePage instanceof PdfPage;
-                return ((PdfPage) nativePage).findInPage();
+                return id == R.id.find_in_page_id
+                        ? ((PdfPage) nativePage).findInPage()
+                        : ((PdfPage) nativePage).findNext(id == R.id.find_next_id);
             }
 
             FindToolbarManager findToolbarManager = getOrCreateFindToolbarManager();

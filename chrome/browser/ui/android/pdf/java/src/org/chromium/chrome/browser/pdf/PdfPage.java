@@ -358,6 +358,17 @@ public class PdfPage extends BasicNativePage {
     }
 
     /**
+     * Advances or reverses the active find-in-page match, activating the PDF find-in-page UI first
+     * if it is not yet active.
+     *
+     * @param forward {@code true} to find the next match, {@code false} to find the previous match.
+     * @return Whether the PDF find-in-page action was handled.
+     */
+    public boolean findNext(boolean forward) {
+        return mPdfCoordinator.findNext(forward);
+    }
+
+    /**
      * Retrieve uri of the pdf document.
      *
      * @return Uri of the pdf document. The uri might be null if the pdf is downloading.
