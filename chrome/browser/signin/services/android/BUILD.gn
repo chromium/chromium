@@ -7,6 +7,7 @@ import("//third_party/jni_zero/jni_zero.gni")
 
 generate_jni("jni_headers") {
   sources = [
+    "java/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridge.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataService.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewPreference.java",
     "java/src/org/chromium/chrome/browser/signin/services/IdentityServicesProvider.java",
@@ -19,6 +20,7 @@ generate_jni("jni_headers") {
 
 android_library("java") {
   sources = [
+    "java/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridge.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataService.java",
     "java/src/org/chromium/chrome/browser/signin/services/AccountPreviewPreference.java",
     "java/src/org/chromium/chrome/browser/signin/services/BadgeConfig.java",
@@ -119,6 +121,7 @@ robolectric_library("junit") {
   resources_package = "org.chromium.chrome.browser.signin.services"
   sources = [
     "java/src/org/chromium/chrome/browser/signin/services/SigninFlowTimestampsLoggerUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/signin/services/AccountManagerFacadeBridgeTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/AccountPreviewDataServiceUnitTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/BadgeConfigBuilderUnitTest.java",
     "junit/src/org/chromium/chrome/browser/signin/services/ChildAccountStatusSupplierTest.java",

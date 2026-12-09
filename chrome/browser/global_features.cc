@@ -50,6 +50,12 @@
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_info_provider.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/signin/android/account_manager_facade_android.h"
+#include "chrome/browser/signin/android/account_manager_facade_android_impl.h"
+#include "components/signin/public/base/signin_switches.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/child_module/child_module_manager.h"
 #include "chrome/browser/child_module/features.h"
@@ -339,6 +345,12 @@ void GlobalFeatures::PreMainMessageLoopRun() {
         enterprise_reporting::BrowserHistogramReportingCoordinator>(
         g_browser_process->local_state(), g_browser_process->profile_manager());
   }
+
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(switches::kAndroidAccountProfileMapper)) {
+    account_manager_facade_android_ = CreateAccountManagerFacadeAndroid();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void GlobalFeatures::PostMainMessageLoopRun() {
@@ -394,6 +406,9 @@ void GlobalFeatures::PostMainMessageLoopRun() {
 }
 
 void GlobalFeatures::PostDestroyThreads() {
+#if BUILDFLAG(IS_ANDROID)
+  account_manager_facade_android_.reset();
+#endif  // BUILDFLAG(IS_ANDROID)
 #if !BUILDFLAG(IS_ANDROID)
   // BrowserInfoBarManager should be destroyed before GlobalBrowserCollection
   // since it observes GlobalBrowserCollection.
@@ -422,6 +437,13 @@ std::unique_ptr<GlobalBrowserCollection>
 GlobalFeatures::CreateGlobalBrowserCollection() {
   return std::make_unique<GlobalBrowserCollection>();
 }
+
+#if BUILDFLAG(IS_ANDROID)
+std::unique_ptr<AccountManagerFacadeAndroid>
+GlobalFeatures::CreateAccountManagerFacadeAndroid() {
+  return std::make_unique<AccountManagerFacadeAndroidImpl>();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 std::unique_ptr<scheduled_restart::ScheduledRestartManager>

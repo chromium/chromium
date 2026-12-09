@@ -185,6 +185,32 @@ source_set("signin") {
   }
 }
 
+if (is_android) {
+  source_set("account_manager_facade") {
+    public = [
+      "android/account_manager_facade_android.h",
+      "android/account_manager_facade_android_impl.h",
+    ]
+    sources = [ "android/account_manager_facade_android_impl.cc" ]
+    public_deps = [
+      "//base",
+      "//components/signin/public/identity_manager",
+    ]
+    deps = [ "//chrome/browser/signin/services/android:jni_headers" ]
+  }
+
+  source_set("account_manager_facade_test_support") {
+    testonly = true
+    public = [ "android/test/fake_account_manager_facade_android.h" ]
+    sources = [ "android/test/fake_account_manager_facade_android.cc" ]
+    public_deps = [
+      ":account_manager_facade",
+      "//base",
+      "//components/signin/public/identity_manager",
+    ]
+  }
+}
+
 source_set("impl") {
   public = []
   sources = [
@@ -652,11 +678,14 @@ source_set("unit_tests") {
 
   if (is_android) {
     sources += [
+      "android/account_manager_facade_android_unittest.cc",
       "android/cross_device_signin_flow_navigation_throttle_unittest.cc",
       "android/signin_manager_android_unittest.cc",
       "signin_ui_delegate_impl_android_unittest.cc",
     ]
     deps += [
+      ":account_manager_facade",
+      ":account_manager_facade_test_support",
       "//chrome/browser/bookmarks",
       "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/offline_pages",

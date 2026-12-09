@@ -24,6 +24,10 @@ class BrowserInfoBarManager;
 
 class GlobalBrowserCollection;
 
+#if BUILDFLAG(IS_ANDROID)
+class AccountManagerFacadeAndroid;
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_ANDROID)
 namespace autofill {
 class CustomFormControlScriptIndex;
@@ -250,6 +254,14 @@ class GlobalFeatures {
     return global_browser_collection_.get();
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  // Null unless `switches::kAndroidAccountProfileMapper` is enabled. Created in
+  // `PreMainMessageLoopRun()`, before any profile.
+  AccountManagerFacadeAndroid* account_manager_facade_android() {
+    return account_manager_facade_android_.get();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_ANDROID)
   // Null unless `autofill::features::kAutofillCustomFormControlScripts` is
   // enabled. Desktop only.
@@ -324,6 +336,10 @@ class GlobalFeatures {
 #endif
   virtual std::unique_ptr<GlobalBrowserCollection>
   CreateGlobalBrowserCollection();
+#if BUILDFLAG(IS_ANDROID)
+  virtual std::unique_ptr<AccountManagerFacadeAndroid>
+  CreateAccountManagerFacadeAndroid();
+#endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   virtual std::unique_ptr<scheduled_restart::ScheduledRestartManager>
   CreateScheduledRestartManager();
@@ -438,6 +454,10 @@ class GlobalFeatures {
   std::unique_ptr<browser_actuator::LocalActuationService>
       local_actuation_service_;
 #endif
+
+#if BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<AccountManagerFacadeAndroid> account_manager_facade_android_;
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
   std::unique_ptr<request_header_integrity::ChromeCompaneroHost>
