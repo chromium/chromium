@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
@@ -188,6 +189,38 @@ IN_PROC_BROWSER_TEST_F(FedCmCUJTest, BubbleIsShownInactive) {
   EXPECT_FALSE(bubble_widget->IsActive());
   EXPECT_TRUE(
       ui::IsAlert(bubble_widget->widget_delegate()->GetAccessibleWindowRole()));
+}
+
+// Moving focus into the page, e.g. by clicking or tabbing into it, keeps the
+// bubble inactive.
+IN_PROC_BROWSER_TEST_F(FedCmCUJTest, FocusingPageKeepsBubbleInactive) {
+  views::Widget* bubble_widget = nullptr;
+  RunTestSequence(
+      // Move focus out of the page, so that the page takes focus again below.
+      SendAccelerator(kBrowserViewElementId,
+                      GetBrowserAccelerator(IDC_FOCUS_LOCATION)),
+      OpenAccountsBubble(), WaitForBubble(bubble_widget), Do([this]() {
+        browser()->GetActiveTabInterface()->GetContents()->Focus();
+      }));
+  WaitForAsyncActivation();
+
+  ASSERT_TRUE(bubble_widget);
+  EXPECT_FALSE(bubble_widget->IsActive());
+}
+
+// Showing the bubble again, e.g. after another tab-modal UI goes away, keeps it
+// inactive.
+IN_PROC_BROWSER_TEST_F(FedCmCUJTest, BubbleStaysInactiveWhenShownAgain) {
+  views::Widget* bubble_widget = nullptr;
+  RunTestSequence(
+      OpenAccountsBubble(), WaitForBubble(bubble_widget), ShowTabModalUI(),
+      WaitForHide(kFedCmAccountChooserDialogAccountElementId), HideTabModalUI(),
+      WaitForShow(kFedCmAccountChooserDialogAccountElementId));
+  WaitForAsyncActivation();
+
+  ASSERT_TRUE(bubble_widget);
+  EXPECT_TRUE(bubble_widget->IsVisible());
+  EXPECT_FALSE(bubble_widget->IsActive());
 }
 
 // With a screen reader, showing and updating the bubble keep it inactive.

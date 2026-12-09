@@ -7,6 +7,9 @@
 #include <memory>
 #include <utility>
 
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
 #include "build/buildflag.h"
@@ -17,6 +20,7 @@
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/interaction/interactive_test.h"
 #include "ui/base/models/dialog_model.h"
@@ -238,6 +242,60 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerDesktopWidgetUiTest,
 
   RunTestSequence(CheckResult([&]() { return widget && widget->IsActive(); },
                               false, "Verify widget is not active"));
+}
+
+// Tests that a dialog with `should_show_inactive` doesn't take focus when focus
+// moves into the web contents, e.g. when the user clicks in the page.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerDesktopWidgetUiTest,
+                       Params_should_show_inactive_true_WebContentsFocused) {
+  std::unique_ptr<views::Widget> widget;
+  RunTestSequence(Do([&, this]() {
+                    auto params =
+                        std::make_unique<tabs::TabDialogManager::Params>();
+                    params->disable_input = false;
+                    params->should_show_inactive = true;
+                    widget = CreateAndShowTestDialog(std::move(params));
+                  }),
+                  WaitForShow(kDialogViewId), Do([this]() {
+                    browser()->GetActiveTabInterface()->GetContents()->Focus();
+                  }));
+
+  // Give any asynchronous activation a chance to run.
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::tiny_timeout());
+  run_loop.Run();
+
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_FALSE(widget->IsActive());
+}
+
+// Tests that a dialog with `should_show_inactive` doesn't take focus when it is
+// shown again, e.g. after another tab-modal UI goes away.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerDesktopWidgetUiTest,
+                       Params_should_show_inactive_true_ShownAgain) {
+  std::unique_ptr<views::Widget> widget;
+  RunTestSequence(
+      Do([&, this]() {
+        auto params = std::make_unique<tabs::TabDialogManager::Params>();
+        params->disable_input = false;
+        params->should_show_inactive = true;
+        widget = CreateAndShowTestDialog(std::move(params));
+      }),
+      WaitForShow(kDialogViewId),
+      Do([this]() { GetTabDialogManager()->UpdateDialogVisibility(false); }),
+      WaitForHide(kDialogViewId),
+      Do([this]() { GetTabDialogManager()->UpdateDialogVisibility(true); }),
+      WaitForShow(kDialogViewId));
+
+  // Give any asynchronous activation a chance to run.
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::tiny_timeout());
+  run_loop.Run();
+
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_FALSE(widget->IsActive());
 }
 #endif  // BUILDFLAG(!IS_CHROMEOS)
 

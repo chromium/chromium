@@ -89,8 +89,10 @@ class TabDialogManager final : public content::WebContentsObserver,
 
     // If true, the dialog will be shown without activating it, regardless of
     // whether the primary window widget is active, preventing it from taking
-    // focus. Note that this is not needed to prevent focus stealing if another
-    // window is active.
+    // focus. This also applies when the dialog is shown again, e.g. after its
+    // tab returns to the foreground, and when focus moves into the tab, e.g.
+    // when the user clicks in the page. Note that this is not needed to prevent
+    // focus stealing if another window is active.
     bool should_show_inactive = false;
   };
 
@@ -123,6 +125,8 @@ class TabDialogManager final : public content::WebContentsObserver,
   // Activates the dialog if applicable. Returns true if the dialog was
   // activated. This returns false in a few cases:
   //  * If there is no dialog.
+  //  * If the dialog is configured to show inactive, see
+  //    `Params::should_show_inactive`.
   //  * If the associated tab is not active.
   //  * If the browser window is minimized.
   bool MaybeActivateDialog();

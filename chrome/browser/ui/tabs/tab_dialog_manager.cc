@@ -426,6 +426,12 @@ bool TabDialogManager::MaybeActivateDialog() {
     return false;
   }
 
+  // A dialog that is configured to show inactive doesn't take focus when focus
+  // moves into the tab, e.g. when the user clicks in the page.
+  if (params_->should_show_inactive) {
+    return false;
+  }
+
   if (UpdateDialogVisibility()) {
     widget_->Activate();
     return true;
@@ -542,8 +548,16 @@ void TabDialogManager::UpdateModalDialogHost() {
 bool TabDialogManager::UpdateDialogVisibility(
     std::optional<bool> requested_visibility) {
   if (widget_) {
-    widget_->SetVisible(GetDialogWidgetVisibility() &&
-                        requested_visibility.value_or(true));
+    const bool visible =
+        GetDialogWidgetVisibility() && requested_visibility.value_or(true);
+    // `Widget::SetVisible()` activates the widget when it shows it, e.g. after
+    // another tab-modal UI goes away, so show a dialog that is configured to
+    // show inactive with `ShowInactive()` instead.
+    if (visible && params_->should_show_inactive && !widget_->IsVisible()) {
+      widget_->ShowInactive();
+    } else {
+      widget_->SetVisible(visible);
+    }
     return widget_->IsVisible();
   }
   return false;
