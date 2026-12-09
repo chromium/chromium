@@ -2476,6 +2476,21 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<histogram name="Accessibility.PdfHeuristics.ImageBoundsRepetition"
+    enum="PdfAccessibilityImageBoundsRepetition" expires_after="2027-08-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    Records whether an image in an untagged, multi-page PDF has the same size
+    and position as an image on another page, e.g. a logo or watermark on every
+    page. Unlabeled images under 5px are filtered out, and images on pages that
+    Chrome OCRs aren't in the accessibility tree, so neither is counted or
+    matched. Recorded once per image when the final page of the PDF is added to
+    the accessibility tree.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.PdfHeuristics.ImageClassification"
     enum="PdfAccessibilityImageClassification" expires_after="2027-08-01">
   <owner>kristislee@google.com</owner>

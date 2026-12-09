@@ -24313,6 +24313,15 @@ Called by update_net_error_codes.py.-->
 
 <!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:HeadingClassifier) -->
 
+<!-- LINT.IfChange(PdfAccessibilityImageBoundsRepetition) -->
+
+<enum name="PdfAccessibilityImageBoundsRepetition">
+  <int value="0" label="Unique"/>
+  <int value="1" label="Repeating"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityImageBoundsRepetition) -->
+
 <!-- LINT.IfChange(PdfAccessibilityImageClassification) -->
 
 <enum name="PdfAccessibilityImageClassification">

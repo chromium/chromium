@@ -175,6 +175,19 @@ enum class ImageClassification {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityImageClassification)
 
+// LINT.IfChange(PdfAccessibilityImageBoundsRepetition)
+// Whether an image's page-relative bounds match an image on another page of a
+// multi-page untagged PDF.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum class ImageBoundsRepetition {
+  kUnique = 0,
+  kRepeating = 1,
+
+  kMaxValue = kRepeating,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityImageBoundsRepetition)
+
 }  // namespace pdf
 
 #endif  // COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_METRICS_H_

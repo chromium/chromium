@@ -12350,8 +12350,16 @@ class PdfAccessibilityTreeHeuristicImageMetricsTest
   void AddImageOnlyPage(
       uint32_t page_index,
       const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
+    AddImageOnlyPageWithBounds(
+        page_index, gfx::Rect(0, page_index * 1000, 800, 1000), images);
+  }
+
+  void AddImageOnlyPageWithBounds(
+      uint32_t page_index,
+      const gfx::Rect& page_bounds,
+      const std::vector<chrome_pdf::AccessibilityImageInfo>& images) {
     page_info_.page_index = page_index;
-    page_info_.bounds = gfx::Rect(0, page_index * 1000, 800, 1000);
+    page_info_.bounds = page_bounds;
     page_info_.text_run_count = 0;
     page_info_.char_count = 0;
     page_objects_.images = images;
@@ -12411,6 +12419,8 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
       "Accessibility.PdfHeuristics.ImageCountPerPage", 0);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.ImageCountPerDocument", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition", 0);
 }
 
 TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
@@ -12728,6 +12738,75 @@ TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.ImageCountPerDocument", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition", 0);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       RecordsImageBoundsRepetitionOnLastPage) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/3u, /*is_tagged=*/false);
+  // Image bounds are document-absolute, and page N starts at y = N * 1000.
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(50.0f, 20.0f, 100.0f, 40.0f))});
+  // An image at the logo's position but with a different size doesn't match.
+  AddImageOnlyPage(1u, {MakeImage(gfx::RectF(100.0f, 1300.0f, 200.0f, 150.0f)),
+                        MakeImage(gfx::RectF(50.0f, 1020.0f, 120.0f, 40.0f))});
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition", 0);
+
+  // Logo matching page 0.
+  AddImageOnlyPage(2u, {MakeImage(gfx::RectF(50.0f, 2020.0f, 100.0f, 40.0f))});
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition", 4);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition",
+      ImageBoundsRepetition::kRepeating, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition",
+      ImageBoundsRepetition::kUnique, 2);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       SkipsImageBoundsRepetitionForSinglePagePdf) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/1u, /*is_tagged=*/false);
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(50.0f, 200.0f, 100.0f, 80.0f)),
+                        MakeImage(gfx::RectF(250.0f, 200.0f, 100.0f, 80.0f))});
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition", 0);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       MatchesImageBoundsRepetitionAcrossPageOrigins) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/2u, /*is_tagged=*/false);
+  // The narrower first page is centered, so the pages start at different x.
+  // Both images are at (50, 20) relative to their page.
+  AddImageOnlyPageWithBounds(
+      0u, gfx::Rect(100, 0, 600, 800),
+      {MakeImage(gfx::RectF(150.0f, 20.0f, 100.0f, 40.0f))});
+  AddImageOnlyPageWithBounds(
+      1u, gfx::Rect(0, 810, 800, 600),
+      {MakeImage(gfx::RectF(50.0f, 830.0f, 100.0f, 40.0f))});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition",
+      ImageBoundsRepetition::kRepeating, 2);
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageMetricsTest,
+       DuplicateRectsOnSamePageCountAsUnique) {
+  base::HistogramTester histogram_tester;
+  CreateTreeWithPageCount(/*page_count=*/2u, /*is_tagged=*/false);
+  AddImageOnlyPage(0u, {MakeImage(gfx::RectF(100.0f, 200.0f, 80.0f, 60.0f)),
+                        MakeImage(gfx::RectF(100.0f, 200.0f, 80.0f, 60.0f))});
+  AddImageOnlyPage(1u, /*images=*/{});
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ImageBoundsRepetition",
+      ImageBoundsRepetition::kUnique, 2);
 }
 
 class PdfAccessibilityTreeStructuredModeTest

@@ -16,6 +16,7 @@
 
 #include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -56,6 +57,7 @@
 #include "ui/accessibility/null_ax_action_target.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/transform.h"
@@ -323,6 +325,39 @@ void RecordHeaderFooterRepetitionMetrics(const ui::AXNode* root) {
   RecordRepetition(
       "Accessibility.PdfHeuristics.FooterRepetition",
       GetPageChildTextsWithRole(*root, ax::mojom::Role::kSectionFooter));
+}
+
+// Records whether each image in a multi-page untagged PDF has the same
+// page-relative bounds as an image on another page.
+void RecordImageBoundsRepetitionMetrics(
+    const ui::AXTree& tree,
+    const std::map<int32_t, PdfAccessibilityTree::ImageInfo>&
+        node_id_to_image_info) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  std::vector<gfx::Rect> rects;
+  std::map<gfx::Rect, base::flat_set<uint32_t>> page_indices_by_rect;
+  for (const auto& [node_id, image_info] : node_id_to_image_info) {
+    const ui::AXNode* image = tree.GetFromId(node_id);
+    CHECK(image);
+    // Image bounds are document-absolute, so subtract the page's origin.
+    const ui::AXNode* page = image->GetParent();
+    while (page->GetRole() != ax::mojom::Role::kRegion) {
+      page = page->GetParent();
+    }
+    gfx::Rect rect = gfx::ToRoundedRect(
+        image->data().relative_bounds.bounds -
+        page->data().relative_bounds.bounds.OffsetFromOrigin());
+    page_indices_by_rect[rect].insert(image_info.page_index);
+    rects.push_back(rect);
+  }
+
+  for (const gfx::Rect& rect : rects) {
+    base::UmaHistogramEnumeration(
+        "Accessibility.PdfHeuristics.ImageBoundsRepetition",
+        page_indices_by_rect[rect].size() > 1
+            ? ImageBoundsRepetition::kRepeating
+            : ImageBoundsRepetition::kUnique);
+  }
 }
 
 }  // namespace
@@ -740,6 +775,7 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
         node_id_to_image_info_.size());
     if (page_count_ > 1) {
       RecordHeaderFooterRepetitionMetrics(tree_.root());
+      RecordImageBoundsRepetitionMetrics(tree_, node_id_to_image_info_);
     }
   }
 }
