@@ -145,6 +145,29 @@ TEST_F(GlicWayfindingControllerTest, LaterOtherOpenKeepsEligibility) {
   ExpectCueResult(WayfindingCueResult::kWouldCue);
 }
 
+TEST_F(GlicWayfindingControllerTest, ButtonToggleWhileShowingEndsEligibility) {
+  MakeEligible();
+  controller_.OnToggleWhileShowing(InvocationSource::kTopChromeButton);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest, OtherToggleWhileShowingKeepsEligibility) {
+  MakeEligible();
+  controller_.OnToggleWhileShowing(InvocationSource::kThreeDotsMenu);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
+}
+
+TEST_F(GlicWayfindingControllerTest, FirstOpenFromThreeDotsIsNotEligible) {
+  Invoke(InvocationSource::kThreeDotsMenu);
+  Invoke(InvocationSource::kWebContentsContextMenuPage);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest, TextSelectionRightClickIsEligible) {
+  Invoke(InvocationSource::kWebContentsContextMenuTextSelection);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
+}
+
 TEST_F(GlicWayfindingControllerTest, EligibleProfileWouldCue) {
   MakeEligible();
   EXPECT_TRUE(RecordCueResult(controller_,

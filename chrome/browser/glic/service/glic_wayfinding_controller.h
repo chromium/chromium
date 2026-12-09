@@ -47,6 +47,11 @@ class GlicWayfindingController {
   // Called on every Glic open.
   void OnInvoke(mojom::InvocationSource source);
 
+  // Called when the user toggles Glic from `source` while it's showing, which
+  // closes it, or keeps it open if closing isn't allowed. A toggle from the
+  // button or hotkey still shows the user knows where Glic lives.
+  void OnToggleWhileShowing(mojom::InvocationSource source);
+
   // Called when the user closes a Glic panel in `window` or switches away from
   // it. `reporter` records the result for the profile's provider. A cue that
   // the caps would allow is skipped, without counting it, if enterprise policy

@@ -3088,7 +3088,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
-                       ButtonToggleCloseIsNotReported) {
+                       ButtonToggleCloseEndsEligibility) {
   base::HistogramTester histograms;
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   coordinator().Show(tab->GetBrowserWindowInterface(),
@@ -3102,6 +3102,48 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
   base::RunLoop().RunUntilIdle();
 
   histograms.ExpectTotalCount("Glic.Wayfinding.CueResult", 0);
+
+  // Having used the button to toggle Glic off ends eligibility for later
+  // closes.
+  coordinator().Show(tab->GetBrowserWindowInterface(),
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+  instance->host().ClosePanel();
+  ASSERT_OK(WaitForGlicClose(instance));
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
+                                WayfindingCueResult::kNotEligible, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
+                       HotkeyToggleCloseEndsEligibility) {
+  base::HistogramTester histograms;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  BrowserWindowInterface* window = tab->GetBrowserWindowInterface();
+  coordinator().Show(window,
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+
+  coordinator().Toggle(window, /*prevent_close=*/false,
+                       mojom::InvocationSource::kOsHotkey);
+  ASSERT_OK(WaitForGlicClose(instance));
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectTotalCount("Glic.Wayfinding.CueResult", 0);
+
+  coordinator().Show(window,
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+  instance->host().ClosePanel();
+  ASSERT_OK(WaitForGlicClose(instance));
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
+                                WayfindingCueResult::kNotEligible, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,

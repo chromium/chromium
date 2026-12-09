@@ -93,6 +93,13 @@ void GlicWayfindingController::OnInvoke(mojom::InvocationSource source) {
   }
 }
 
+void GlicWayfindingController::OnToggleWhileShowing(
+    mojom::InvocationSource source) {
+  if (IsSelfStartedOpen(source)) {
+    pref_service_->SetBoolean(prefs::kGlicWayfindingUsedSelfStartedOpen, true);
+  }
+}
+
 void GlicWayfindingController::OnUserLeftPanel(
     const GlicMetricReporter& reporter,
     BrowserWindowInterface& window) {

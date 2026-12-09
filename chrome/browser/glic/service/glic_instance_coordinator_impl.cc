@@ -743,6 +743,13 @@ void GlicInstanceCoordinatorImpl::Toggle(BrowserWindowInterface* browser,
     return;
   }
 
+  // A toggle from the button or hotkey shows the user knows where Glic lives,
+  // even if it closes Glic. Toggles that open Glic reach the controller
+  // through OnInvoked().
+  if (wayfinding_controller_ && WouldToggleClose(browser)) {
+    wayfinding_controller_->OnToggleWhileShowing(source);
+  }
+
   if (MaybeInvoke(browser, source)) {
     return;
   }
