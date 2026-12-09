@@ -827,7 +827,8 @@ CaptionBubble::CaptionBubble(
     CaptionBubbleSettings* caption_bubble_settings,
     std::unique_ptr<TranslationViewWrapperBase> translation_view_wrapper,
     const std::string& application_locale,
-    base::OnceClosure destroyed_callback)
+    base::OnceClosure destroyed_callback,
+    base::RepeatingClosure live_caption_language_changed_callback)
     : views::BubbleDialogDelegateView(nullptr,
                                       views::BubbleBorder::TOP_LEFT,
                                       views::BubbleBorder::DIALOG_SHADOW,
@@ -835,6 +836,8 @@ CaptionBubble::CaptionBubble(
       caption_bubble_settings_(caption_bubble_settings),
       translation_view_wrapper_(std::move(translation_view_wrapper)),
       destroyed_callback_(std::move(destroyed_callback)),
+      live_caption_language_changed_callback_(
+          std::move(live_caption_language_changed_callback)),
       application_locale_(application_locale),
       is_expanded_(caption_bubble_settings_->GetLiveCaptionBubbleExpanded()),
       controls_animation_(this),
@@ -1402,13 +1405,13 @@ void CaptionBubble::SetModel(CaptionBubbleModel* model) {
   if (model_) {
     model_->SetObserver(this);
     back_to_tab_button_->SetVisible(model_->GetContext()->IsActivatable());
-    translation_view_wrapper_->UpdateLanguageLabel();
-  } else {
-    if (IsScrollabilityEnabled()) {
-      label_->SetText(std::u16string());
-    }
-    UpdateBubbleVisibility();
+  } else if (IsScrollabilityEnabled()) {
+    label_->SetText(std::u16string());
   }
+  // The translation view is shared by all models, so it has to be updated to
+  // the language of the new model. This redraws the bubble, which hides it if
+  // there is no model.
+  OnAutoDetectedLanguageChanged();
 }
 
 void CaptionBubble::AnimationProgressed(const gfx::Animation* animation) {
@@ -1488,10 +1491,8 @@ void CaptionBubble::OnLanguagePackInstalled() {
 }
 
 void CaptionBubble::OnAutoDetectedLanguageChanged() {
-  std::string auto_detected_language_code =
-      model_->GetAutoDetectedLanguageCode();
   translation_view_wrapper_->OnAutoDetectedLanguageChanged(
-      auto_detected_language_code);
+      model_ ? model_->GetAutoDetectedLanguageCode() : std::string());
 }
 
 bool CaptionBubble::ThemeColorsChanged() {
@@ -1846,6 +1847,17 @@ void CaptionBubble::UpdateLanguageDirection(
               base::i18n::TextDirection::RIGHT_TO_LEFT
           ? gfx::HorizontalAlignment::ALIGN_RIGHT
           : gfx::HorizontalAlignment::ALIGN_LEFT);
+}
+
+void CaptionBubble::OnLiveCaptionLanguageChanged() {
+  // Speech recognition restarts in the new Live Caption language, so the
+  // language that was detected before no longer applies. Clear without
+  // notifying the observer because TranslationViewWrapperBase updates the view
+  // immediately after this callback returns.
+  if (model_) {
+    model_->ClearAutoDetectedLanguage();
+  }
+  live_caption_language_changed_callback_.Run();
 }
 
 void CaptionBubble::RepositionInContextRect(CaptionBubbleModel::Id model_id,

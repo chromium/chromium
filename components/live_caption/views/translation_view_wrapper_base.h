@@ -50,6 +50,8 @@ class TranslationViewWrapperBase : public ui::SimpleMenuModel::Delegate,
     virtual void UpdateLanguageDirection(
         const std::string& display_language) = 0;
     virtual void CaptionSettingsButtonPressed() = 0;
+    // Called when the Live Caption language changes.
+    virtual void OnLiveCaptionLanguageChanged() {}
 
    protected:
     Delegate() = default;

@@ -199,12 +199,12 @@ void CaptionBubbleModel::CommitPartialText() {
 }
 
 void CaptionBubbleModel::SetLanguage(const std::string& language_code) {
-  if (!observer_) {
-    return;
-  }
-
   auto_detected_language_code_ = language_code;
   OnAutoDetectedLanguageChanged();
+}
+
+void CaptionBubbleModel::ClearAutoDetectedLanguage() {
+  auto_detected_language_code_.clear();
 }
 
 // static

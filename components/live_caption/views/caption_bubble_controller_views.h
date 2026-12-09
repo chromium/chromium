@@ -119,6 +119,12 @@ class CaptionBubbleControllerViews
   // CaptionBubble is destroyed.
   void OnCaptionBubbleDestroyed();
 
+  // A callback passed to the CaptionBubble which is called when the Live
+  // Caption language changes. Speech recognition restarts in the new language
+  // for every media stream, so this resets the auto-detected language of all
+  // CaptionBubbleModels, including the ones that are not displayed.
+  void OnLiveCaptionLanguageChanged();
+
   // Sets the active CaptionBubbleModel to the one corresponding to the given
   // media player id, and creates a new CaptionBubbleModel if one does not
   // already exist.

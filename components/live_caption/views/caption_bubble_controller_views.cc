@@ -51,7 +51,10 @@ CaptionBubbleControllerViews::CaptionBubbleControllerViews(
       caption_bubble_settings, std::move(translation_view_wrapper),
       application_locale,
       base::BindOnce(&CaptionBubbleControllerViews::OnCaptionBubbleDestroyed,
-                     base::Unretained(this)));
+                     base::Unretained(this)),
+      base::BindRepeating(
+          &CaptionBubbleControllerViews::OnLiveCaptionLanguageChanged,
+          base::Unretained(this)));
   caption_widget_ =
       views::BubbleDialogDelegateView::CreateBubble(caption_bubble_);
   caption_bubble_->SetCaptionBubbleStyle();
@@ -99,6 +102,12 @@ CaptionBubbleControllerViews::~CaptionBubbleControllerViews() {
 void CaptionBubbleControllerViews::OnCaptionBubbleDestroyed() {
   caption_bubble_ = nullptr;
   caption_widget_ = nullptr;
+}
+
+void CaptionBubbleControllerViews::OnLiveCaptionLanguageChanged() {
+  for (const auto& [context, model] : caption_bubble_models_) {
+    model->ClearAutoDetectedLanguage();
+  }
 }
 
 bool CaptionBubbleControllerViews::OnTranscription(

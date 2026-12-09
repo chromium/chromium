@@ -21,12 +21,16 @@
 #include "components/live_caption/caption_bubble_session_observer.h"
 #include "components/live_caption/live_caption_bubble_settings.h"
 #include "components/live_caption/pref_names.h"
+#include "components/live_caption/views/caption_bubble_controller_views.h"
 #include "components/live_caption/views/caption_bubble_model.h"
 #include "components/live_caption/views/format_constants.h"
 #include "components/live_caption/views/translation_view_wrapper.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/translate/core/browser/translate_download_manager.h"
 #include "media/base/media_switches.h"
+#include "media/mojo/mojom/speech_recognition.mojom.h"
+#include "media/mojo/mojom/speech_recognition_result.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_action_data.h"
@@ -92,8 +96,10 @@ class CaptionBubbleTest : public views::ViewsTestBase {
       const base::FieldTrialParams& scrollable_params = {})
       : views::ViewsTestBase(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        media::kLiveCaptionScrollable, scrollable_params);
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{media::kLiveCaptionScrollable, scrollable_params},
+         {media::kFeatureManagementLiveTranslateCrOS, {}}},
+        {});
     // The caption bubble is a top-level widget with no parent.
     set_native_widget_type(NativeWidgetType::kDesktop);
   }
@@ -102,6 +108,11 @@ class CaptionBubbleTest : public views::ViewsTestBase {
 
   void SetUp() override {
     views::ViewsTestBase::SetUp();
+    // The bubble shows language names in the application locale of Translate.
+    translate::TranslateDownloadManager* download_manager =
+        translate::TranslateDownloadManager::GetInstance();
+    original_translate_locale_ = download_manager->application_locale();
+    download_manager->set_application_locale("en-US");
     pref_service_.registry()->RegisterBooleanPref(
         prefs::kLiveCaptionBubbleExpanded, false);
     pref_service_.registry()->RegisterBooleanPref(prefs::kLiveTranslateEnabled,
@@ -150,6 +161,8 @@ class CaptionBubbleTest : public views::ViewsTestBase {
 #endif
     model_.reset();
     settings_.reset();
+    translate::TranslateDownloadManager::GetInstance()->set_application_locale(
+        original_translate_locale_);
     views::ViewsTestBase::TearDown();
   }
 
@@ -175,6 +188,7 @@ class CaptionBubbleTest : public views::ViewsTestBase {
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::string original_translate_locale_;
   TestingPrefServiceSimple pref_service_;
   FakeCaptionBubbleContext context_;
   std::unique_ptr<CaptionBubbleModel> model_;
@@ -197,6 +211,165 @@ TEST_F(CaptionBubbleTest, NoWiggleOnResize) {
 
   gfx::Point new_origin = widget_->GetWindowBoundsInScreen().origin();
   EXPECT_EQ(initial_origin, new_origin);
+}
+
+// The source language button is shared by all models, so it has to show the
+// language of the model being displayed rather than the language that was
+// detected last. Regression test for crbug.com/573614372.
+TEST_F(CaptionBubbleTest, SourceLanguageFollowsModel) {
+  views::MdTextButton* source_language_button =
+      bubble_->GetTranslationViewWrapperForTesting()
+          ->GetSourceLanguageButtonForTesting();
+  EXPECT_EQ(u"English", source_language_button->GetText());
+
+  CaptionBubbleModel french_model(&context_, base::DoNothing());
+  CaptionBubbleModel german_model(&context_, base::DoNothing());
+  CaptionBubbleModel undetected_model(&context_, base::DoNothing());
+
+  // A language that is detected while a model is not displayed is not lost.
+  french_model.SetLanguage("fr-FR");
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  bubble_->SetModel(&french_model);
+  EXPECT_EQ(u"French (auto-detected)", source_language_button->GetText());
+
+  // A model is in the Live Caption language until another one is detected.
+  bubble_->SetModel(&german_model);
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  german_model.SetLanguage("de-DE");
+  EXPECT_EQ(u"German (auto-detected)", source_language_button->GetText());
+
+  // Going back to a model shows its language without a new detection.
+  bubble_->SetModel(&french_model);
+  EXPECT_EQ(u"French (auto-detected)", source_language_button->GetText());
+  bubble_->SetModel(&undetected_model);
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  bubble_->SetModel(&german_model);
+  EXPECT_EQ(u"German (auto-detected)", source_language_button->GetText());
+
+  // The previous language is not kept while the bubble has no model.
+  bubble_->SetModel(nullptr);
+  EXPECT_EQ(u"English", source_language_button->GetText());
+
+  // Speech recognition restarts when the Live Caption language changes, so the
+  // language that was detected before no longer applies to the model.
+  bubble_->SetModel(&german_model);
+  EXPECT_EQ(u"German (auto-detected)", source_language_button->GetText());
+  pref_service_.SetString(prefs::kLiveCaptionLanguageCode, "es-ES");
+  EXPECT_EQ(u"Spanish", source_language_button->GetText());
+  bubble_->SetModel(&undetected_model);
+  EXPECT_EQ(u"Spanish", source_language_button->GetText());
+  bubble_->SetModel(&german_model);
+  EXPECT_EQ(u"Spanish", source_language_button->GetText());
+}
+
+// The Live Caption language applies to all media streams, so changing it also
+// resets the languages that were detected for the models that are not
+// displayed.
+TEST_F(CaptionBubbleTest, LiveCaptionLanguageChangeResetsAllModels) {
+  FakeCaptionBubbleContext other_context;
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/std::string(),
+      std::make_unique<TranslationViewWrapper>(&settings));
+  views::MdTextButton* source_language_button =
+      controller.GetCaptionBubbleForTesting()
+          ->GetTranslationViewWrapperForTesting()
+          ->GetSourceLanguageButtonForTesting();
+  const media::SpeechRecognitionResult result("Text", /*is_final=*/false);
+
+  // German is detected for a media stream before another one is displayed.
+  auto event = media::mojom::LanguageIdentificationEvent::New();
+  event->language = "de-DE";
+  event->asr_switch_result = media::mojom::AsrSwitchResult::kSwitchSucceeded;
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &context_, event);
+  EXPECT_EQ(u"German (auto-detected)", source_language_button->GetText());
+  controller.OnTranscription(/*rfh=*/nullptr, &other_context, result);
+  EXPECT_EQ(u"English", source_language_button->GetText());
+
+  pref_service_.SetString(prefs::kLiveCaptionLanguageCode, "es-ES");
+  EXPECT_EQ(u"Spanish", source_language_button->GetText());
+  controller.OnTranscription(/*rfh=*/nullptr, &context_, result);
+  EXPECT_EQ(u"Spanish", source_language_button->GetText());
+}
+
+// With Live Translate enabled, switching between models must update both the
+// language labels and the visibility of the translation header views when the
+// source language matches or differs from the target language.
+TEST_F(CaptionBubbleTest, LiveTranslateHeaderFollowsModel) {
+  TranslationViewWrapperBase* translation_view =
+      bubble_->GetTranslationViewWrapperForTesting();
+  views::MdTextButton* source_language_button =
+      translation_view->GetSourceLanguageButtonForTesting();
+  views::MdTextButton* target_language_button =
+      translation_view->GetTargetLanguageButtonForTesting();
+  views::View* translate_indicator =
+      translation_view->GetTranslateIconAndTextForTesting();
+  views::View* translate_arrow =
+      translation_view->GetTranslateArrowIconForTesting();
+
+  pref_service_.SetBoolean(prefs::kLiveTranslateEnabled, true);
+  EXPECT_FALSE(source_language_button->GetVisible());
+  EXPECT_FALSE(translate_indicator->GetVisible());
+  EXPECT_FALSE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English", target_language_button->GetText());
+
+  CaptionBubbleModel french_model(&context_, base::DoNothing());
+  CaptionBubbleModel undetected_model(&context_, base::DoNothing());
+  french_model.SetLanguage("fr-FR");
+
+  // Switching to an auto-detected model whose language differs from the target
+  // shows the full translation header.
+  bubble_->SetModel(&french_model);
+  EXPECT_TRUE(source_language_button->GetVisible());
+  EXPECT_EQ(u"French (auto-detected)", source_language_button->GetText());
+  EXPECT_TRUE(translate_indicator->GetVisible());
+  EXPECT_TRUE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English", target_language_button->GetText());
+
+  // Switching back to an undetected model matching the target hides the source
+  // language and translation indicator again.
+  bubble_->SetModel(&undetected_model);
+  EXPECT_FALSE(source_language_button->GetVisible());
+  EXPECT_FALSE(translate_indicator->GetVisible());
+  EXPECT_FALSE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English", target_language_button->GetText());
+
+  // When the Live Caption language differs from the target, an auto-detected
+  // model matching the target shows "(auto-detected)" on the target button,
+  // and switching back to an undetected model restores the full header.
+  pref_service_.SetString(prefs::kLiveCaptionLanguageCode, "fr-FR");
+  EXPECT_TRUE(source_language_button->GetVisible());
+  EXPECT_EQ(u"French", source_language_button->GetText());
+  EXPECT_TRUE(translate_indicator->GetVisible());
+  EXPECT_TRUE(translate_arrow->GetVisible());
+  EXPECT_EQ(u"English", target_language_button->GetText());
+
+  CaptionBubbleModel english_model(&context_, base::DoNothing());
+  bubble_->SetModel(&english_model);
+  english_model.SetLanguage("en-US");
+  EXPECT_FALSE(source_language_button->GetVisible());
+  EXPECT_FALSE(translate_indicator->GetVisible());
+  EXPECT_FALSE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English (auto-detected)", target_language_button->GetText());
+
+  bubble_->SetModel(&undetected_model);
+  EXPECT_TRUE(source_language_button->GetVisible());
+  EXPECT_EQ(u"French", source_language_button->GetText());
+  EXPECT_TRUE(translate_indicator->GetVisible());
+  EXPECT_TRUE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English", target_language_button->GetText());
+
+  bubble_->SetModel(&english_model);
+  EXPECT_FALSE(source_language_button->GetVisible());
+  EXPECT_FALSE(translate_indicator->GetVisible());
+  EXPECT_FALSE(translate_arrow->GetVisible());
+  EXPECT_TRUE(target_language_button->GetVisible());
+  EXPECT_EQ(u"English (auto-detected)", target_language_button->GetText());
 }
 
 // With scrolling enabled, a long transcript shows a vertical scroll bar that

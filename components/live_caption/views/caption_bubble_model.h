@@ -112,6 +112,9 @@ class CaptionBubbleModel {
 
   void SetLanguage(const std::string& language_code);
 
+  // Clears the auto-detected language without notifying the observer.
+  void ClearAutoDetectedLanguage();
+
  private:
   // Generates the next unique id.
   static Id GetNextId();

@@ -101,7 +101,9 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
       CaptionBubbleSettings* caption_bubble_settings,
       std::unique_ptr<TranslationViewWrapperBase> translation_view_wrapper,
       const std::string& application_locale,
-      base::OnceClosure destroyed_callback);
+      base::OnceClosure destroyed_callback,
+      base::RepeatingClosure live_caption_language_changed_callback =
+          base::DoNothing());
   CaptionBubble(const CaptionBubble&) = delete;
   CaptionBubble& operator=(const CaptionBubble&) = delete;
   ~CaptionBubble() override;
@@ -235,6 +237,7 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   // TranslationViewWrapperBase::Delegate:
   void OnLanguageChanged(const std::string& display_language) override;
   void UpdateLanguageDirection(const std::string& display_language) override;
+  void OnLiveCaptionLanguageChanged() override;
 
   // Places the bubble at the bottom center of the context widget for the active
   // model, ensuring that it's positioned where the user will spot it. If there
@@ -314,6 +317,7 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   OnErrorClickedCallback error_clicked_callback_;
   OnDoNotShowAgainClickedCallback error_silenced_callback_;
   base::ScopedClosureRunner destroyed_callback_;
+  base::RepeatingClosure live_caption_language_changed_callback_;
 
   const std::string application_locale_;
 
