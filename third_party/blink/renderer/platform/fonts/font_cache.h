@@ -298,6 +298,12 @@ class PLATFORM_EXPORT FontCache final {
                                    const FontFaceCreationParams&,
                                    std::string& name);
 
+#if !BUILDFLAG(IS_MAC)
+  static const FontPlatformData* CreateFontPlatformDataForTypeface(
+      sk_sp<SkTypeface>,
+      const FontDescription&);
+#endif
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
   // SkFontMgr_FCI::onMatchFamilyStyleCharacter always crashes.
   static const FontPlatformData* CreateFontPlatformDataForCharacter(

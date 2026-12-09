@@ -7,13 +7,24 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+#include "third_party/blink/renderer/platform/testing/font_test_base.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/scoped_default_locale.h"
 
 namespace blink {
 
-class FontCacheAndroidTest : public testing::Test {
+class FontCacheAndroidTest : public FontTestBase {
  protected:
+  void SetUp() override {
+    FontTestBase::SetUp();
+    FontCache::Get().Invalidate();
+  }
+
+  void TearDown() override {
+    FontCache::Get().Invalidate();
+    FontTestBase::TearDown();
+  }
+
   // Returns a locale-specific `serif` typeface, or `nullptr` if the system
   // does not have a locale-specific `serif`.
   sk_sp<SkTypeface> CreateSerifTypeface(const LayoutLocale* locale) {

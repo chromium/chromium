@@ -31,6 +31,7 @@
 #include <unicode/locid.h>
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/check_op.h"
@@ -72,16 +73,23 @@ AtomicString ToAtomicString(const SkString& str) {
   return AtomicString::FromUtf8(base::as_string_view(str));
 }
 
-namespace {
-const FontPlatformData* CreateFontPlatformDataForTypeface(
+// static
+const FontPlatformData* FontCache::CreateFontPlatformDataForTypeface(
     sk_sp<SkTypeface> typeface,
     const FontDescription& font_description) {
   if (!typeface) {
     return nullptr;
   }
 
-  SkString skia_family_name;
-  typeface->getFamilyName(&skia_family_name);
+  std::string family_name;
+  // FontPlatformData::QuerySystemRenderStyle() is a no-op on Android, Fuchsia,
+  // and iOS, so `family_name` is unused there.
+  if constexpr (!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) &&
+                !BUILDFLAG(IS_IOS)) {
+    SkString skia_family_name;
+    typeface->getFamilyName(&skia_family_name);
+    family_name.assign(skia_family_name.c_str(), skia_family_name.size());
+  }
 
   bool synthetic_bold = font_description.Weight() >= kBoldThreshold &&
                         !typeface->isBold() &&
@@ -91,12 +99,10 @@ const FontPlatformData* CreateFontPlatformDataForTypeface(
                           font_description.SyntheticItalicAllowed();
 
   return MakeGarbageCollected<FontPlatformData>(
-      std::move(typeface), skia_family_name.c_str(),
-      font_description.EffectiveFontSize(), synthetic_bold, synthetic_italic,
-      font_description.TextRendering(), ResolvedFontFeatures(),
-      font_description.Orientation());
+      std::move(typeface), family_name, font_description.EffectiveFontSize(),
+      synthetic_bold, synthetic_italic, font_description.TextRendering(),
+      ResolvedFontFeatures(), font_description.Orientation());
 }
-}  // namespace
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
 // static
