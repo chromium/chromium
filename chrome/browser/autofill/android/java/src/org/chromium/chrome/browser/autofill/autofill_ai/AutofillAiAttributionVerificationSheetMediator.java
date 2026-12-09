@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -13,6 +14,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetCoordinator.Delegate;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.List;
@@ -36,6 +38,7 @@ import java.util.List;
         mModel =
                 new PropertyModel.Builder(AutofillAiAttributionVerificationSheetProperties.ALL_KEYS)
                         .with(DISMISS_HANDLER, this::onDismissed)
+                        .with(ON_CONFIRM_CLICKED, () -> handleAction(mDelegate::onConfirmed))
                         .build();
     }
 
@@ -69,6 +72,16 @@ import java.util.List;
         }
         mIsShowing = false;
         mBottomSheetController.hideContent(mBottomSheetContent, /* animate= */ false);
+    }
+
+    private void handleAction(Runnable delegateAction) {
+        if (!mIsShowing) {
+            return;
+        }
+        mIsShowing = false;
+        mBottomSheetController.hideContent(
+                mBottomSheetContent, /* animate= */ true, StateChangeReason.INTERACTION_COMPLETE);
+        delegateAction.run();
     }
 
     private void onDismissed() {

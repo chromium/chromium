@@ -19,6 +19,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.R;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
+import org.chromium.ui.widget.ButtonCompat;
 
 import java.util.List;
 
@@ -35,6 +36,7 @@ import java.util.List;
     private final TextView mTitleView;
     private final TextView mSubtitleView;
     private final LinearLayout mAttributesCard;
+    private final ButtonCompat mConfirmButton;
     private @Nullable Runnable mDismissHandler;
 
     AutofillAiAttributionVerificationSheetView(Context context) {
@@ -51,10 +53,17 @@ import java.util.List;
         mAttributesCard =
                 mScrollView.findViewById(
                         R.id.autofill_ai_attribution_verification_sheet_attributes);
+        mConfirmButton =
+                mScrollView.findViewById(
+                        R.id.autofill_ai_attribution_verification_sheet_confirm_button);
     }
 
     void setDismissHandler(Runnable dismissHandler) {
         mDismissHandler = dismissHandler;
+    }
+
+    void setOnConfirmClicked(Runnable onConfirmClicked) {
+        mConfirmButton.setOnClickListener(_ -> onConfirmClicked.run());
     }
 
     void setTitle(String title) {

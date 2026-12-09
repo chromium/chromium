@@ -63,8 +63,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(4)
-                    .setDescription("Add sheet subtitle header below title")
+                    .setRevision(5)
+                    .setDescription("Add Confirm button below attributes card")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 

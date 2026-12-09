@@ -11,7 +11,9 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
+#include "base/functional/callback.h"
 #include "chrome/browser/autofill/android/entity_attribute_update_details_android.h"
+#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -30,11 +32,7 @@ AutofillAiAttributionVerificationSheetBridge::
 
 AutofillAiAttributionVerificationSheetBridge::
     ~AutofillAiAttributionVerificationSheetBridge() {
-  ResetJavaBridge();
-  if (decision_cb_) {
-    std::move(decision_cb_)
-        .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
-  }
+  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
 }
 
 void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
@@ -42,11 +40,7 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
     const std::u16string& subtitle,
     const std::vector<EntityAttributeUpdateDetails>& attributes,
     AutofillClient::AutofillAiVerificationDecisionCallback decision_cb) {
-  ResetJavaBridge();
-  if (decision_cb_) {
-    std::move(decision_cb_)
-        .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
-  }
+  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
 
   if (web_contents_->IsBeingDestroyed() ||
       web_contents_->GetVisibility() == content::Visibility::HIDDEN) {
@@ -76,11 +70,19 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
       env, bridge, title, subtitle, attributes);
 }
 
+void AutofillAiAttributionVerificationSheetBridge::OnConfirmed() {
+  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kConfirm);
+}
+
 void AutofillAiAttributionVerificationSheetBridge::OnDismissed() {
+  ResolveDecision(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+}
+
+void AutofillAiAttributionVerificationSheetBridge::ResolveDecision(
+    AutofillClient::AutofillAiVerificationDecision decision) {
   ResetJavaBridge();
   if (decision_cb_) {
-    std::move(decision_cb_)
-        .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+    std::move(decision_cb_).Run(decision);
   }
 }
 

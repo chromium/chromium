@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.autofill.R;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetCoordinator.Delegate;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 
 import java.util.List;
@@ -109,6 +110,29 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mDelegate, times(1)).onDismissed();
+    }
+
+    @Test
+    public void testConfirmButtonClicked_hidesSheetAndNotifiesDelegateOnce() {
+        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
+        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        View confirmButton =
+                view.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_confirm_button);
+        confirmButton.performClick();
+        confirmButton.performClick();
+        view.destroy();
+
+        verify(mBottomSheetController, times(1))
+                .hideContent(
+                        eq(view),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        verify(mDelegate, times(1)).onConfirmed();
+        verify(mDelegate, never()).onDismissed();
     }
 
     @Test

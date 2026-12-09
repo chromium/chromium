@@ -51,10 +51,7 @@ public class AutofillAiAttributionVerificationSheetBridge
         if (mNativeBridge == null) {
             return;
         }
-        if (mCoordinator != null) {
-            mCoordinator.destroy();
-            mCoordinator = null;
-        }
+        destroyCoordinator();
 
         Context context = mWindowAndroid.getContext().get();
         BottomSheetController bottomSheetController =
@@ -71,8 +68,17 @@ public class AutofillAiAttributionVerificationSheetBridge
     }
 
     @Override
+    public void onConfirmed() {
+        destroyCoordinator();
+        if (mNativeBridge == null) {
+            return;
+        }
+        AutofillAiAttributionVerificationSheetBridgeJni.get().onConfirmed(mNativeBridge);
+    }
+
+    @Override
     public void onDismissed() {
-        mCoordinator = null;
+        destroyCoordinator();
         if (mNativeBridge == null) {
             return;
         }
@@ -85,6 +91,10 @@ public class AutofillAiAttributionVerificationSheetBridge
             mNativeBridge.release();
             mNativeBridge = null;
         }
+        destroyCoordinator();
+    }
+
+    private void destroyCoordinator() {
         if (mCoordinator != null) {
             mCoordinator.destroy();
             mCoordinator = null;
@@ -97,6 +107,8 @@ public class AutofillAiAttributionVerificationSheetBridge
 
     @NativeMethods
     interface Natives {
+        void onConfirmed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
+
         void onDismissed(JniPtr<NativeAutofillAiAttributionVerificationSheetBridge> self);
     }
 }

@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -39,6 +40,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
+import org.chromium.ui.widget.ButtonCompat;
 
 import java.util.Collections;
 import java.util.List;
@@ -52,6 +54,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Runnable mDismissHandler;
+    @Mock private Runnable mOnConfirmClicked;
 
     private TestActivity mActivity;
     private PropertyModel mModel;
@@ -63,6 +66,7 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         mModel =
                 new PropertyModel.Builder(AutofillAiAttributionVerificationSheetProperties.ALL_KEYS)
                         .with(DISMISS_HANDLER, mDismissHandler)
+                        .with(ON_CONFIRM_CLICKED, mOnConfirmClicked)
                         .build();
         mView = new AutofillAiAttributionVerificationSheetView(mActivity);
         PropertyModelChangeProcessor.create(
@@ -221,6 +225,22 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         mModel.set(ATTRIBUTES, Collections.emptyList());
         assertEquals(View.GONE, attributesCard.getVisibility());
         assertEquals(0, attributesCard.getChildCount());
+    }
+
+    @Test
+    public void testConfirmButton_displaysLabelAndInvokesCallback() {
+        ButtonCompat confirmButton =
+                mView.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_confirm_button);
+        assertEquals(View.VISIBLE, confirmButton.getVisibility());
+        assertEquals(
+                mActivity.getString(R.string.autofill_ai_attribution_verification_sheet_confirm),
+                confirmButton.getText().toString());
+
+        confirmButton.performClick();
+
+        verify(mOnConfirmClicked, times(1)).run();
     }
 
     @Test

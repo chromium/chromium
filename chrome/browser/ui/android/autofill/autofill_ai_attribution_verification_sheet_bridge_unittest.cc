@@ -137,6 +137,17 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
 }
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
+       OnConfirmedRunsCallbackOnce) {
+  base::MockCallback<DecisionCallback> decision_cb;
+  EXPECT_CALL(decision_cb, Run(Decision::kConfirm)).Times(1);
+
+  test_api(*bridge_).SetDecisionCallback(decision_cb.Get());
+  bridge_->OnConfirmed();
+  bridge_->OnConfirmed();
+  bridge_->OnDismissed();
+}
+
+TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
        OnDismissedRunsCallbackOnce) {
   base::MockCallback<DecisionCallback> decision_cb;
   EXPECT_CALL(decision_cb, Run(Decision::kDismiss)).Times(1);

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -17,6 +18,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ON_CONFIRM_CLICKED;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
@@ -35,6 +37,7 @@ import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVer
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.List;
@@ -83,6 +86,7 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
     @Test
     public void testInitialModel() {
         assertNotNull(mModel.get(DISMISS_HANDLER));
+        assertNotNull(mModel.get(ON_CONFIRM_CLICKED));
         assertNull(mModel.get(TITLE));
         assertNull(mModel.get(SUBTITLE));
         assertNull(mModel.get(ATTRIBUTES));
@@ -137,6 +141,48 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
 
         verify(mBottomSheetController, never()).expandSheet();
         verify(mDelegate, times(1)).onDismissed();
+    }
+
+    @Test
+    public void testOnConfirmClicked_whenShowing_hidesSheetAndNotifiesDelegateOnce() {
+        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(true);
+        doAnswer(
+                        invocation -> {
+                            mModel.get(DISMISS_HANDLER).run();
+                            return null;
+                        })
+                .when(mBottomSheetController)
+                .hideContent(
+                        eq(mBottomSheetContent),
+                        eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        mModel.get(ON_CONFIRM_CLICKED).run();
+        mModel.get(ON_CONFIRM_CLICKED).run();
+        mModel.get(DISMISS_HANDLER).run();
+
+        InOrder inOrder = Mockito.inOrder(mBottomSheetController, mDelegate);
+        inOrder.verify(mBottomSheetController)
+                .hideContent(
+                        eq(mBottomSheetContent),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        inOrder.verify(mDelegate).onConfirmed();
+        verify(mBottomSheetController, times(1))
+                .hideContent(eq(mBottomSheetContent), anyBoolean(), anyInt());
+        verify(mDelegate, times(1)).onConfirmed();
+        verify(mDelegate, never()).onDismissed();
+    }
+
+    @Test
+    public void testOnConfirmClicked_ignoredWhenNotShowing() {
+        mModel.get(ON_CONFIRM_CLICKED).run();
+
+        verify(mBottomSheetController, never())
+                .hideContent(eq(mBottomSheetContent), anyBoolean(), anyInt());
+        verify(mDelegate, never()).onConfirmed();
     }
 
     @Test

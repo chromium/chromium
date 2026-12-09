@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -20,6 +21,8 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
+
+import android.view.View;
 
 import org.jni_zero.JniRawPtr;
 import org.junit.After;
@@ -33,8 +36,10 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.autofill.R;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetBridge.NativeAutofillAiAttributionVerificationSheetBridge;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -172,14 +177,52 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
     }
 
     @Test
-    public void testOnDismissed_notifiesNativeAndClearsCoordinator() {
+    public void testOnConfirmed_notifiesNativeAndClearsCoordinator() {
         mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
-        assertNotNull(mBridge.getCoordinatorForTesting());
+        AutofillAiAttributionVerificationSheetCoordinator coordinator =
+                mBridge.getCoordinatorForTesting();
+        assertNotNull(coordinator);
+        AutofillAiAttributionVerificationSheetView view = coordinator.getViewForTesting();
 
-        mBridge.onDismissed();
+        View confirmButton =
+                view.getContentView()
+                        .findViewById(
+                                R.id.autofill_ai_attribution_verification_sheet_confirm_button);
+        confirmButton.performClick();
 
         assertNull(mBridge.getCoordinatorForTesting());
+        verify(mBottomSheetController, times(1))
+                .hideContent(
+                        eq(view),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+        verify(mBottomSheetController, never()).hideContent(eq(view), anyBoolean());
+        verify(mBridgeNatives).onConfirmed(mNativeBridge);
+        verify(mBridgeNatives, never()).onDismissed(any());
+    }
+
+    @Test
+    public void testOnConfirmed_whenNativeDestroyed_doesNothing() {
+        mBridge.destroy();
+        mBridge.onConfirmed();
+
+        verifyNoInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testOnDismissed_notifiesNativeAndClearsCoordinator() {
+        mBridge.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+        AutofillAiAttributionVerificationSheetCoordinator coordinator =
+                mBridge.getCoordinatorForTesting();
+        assertNotNull(coordinator);
+        AutofillAiAttributionVerificationSheetView view = coordinator.getViewForTesting();
+
+        view.destroy();
+
+        assertNull(mBridge.getCoordinatorForTesting());
+        verify(mBottomSheetController, never()).hideContent(eq(view), anyBoolean());
         verify(mBridgeNatives).onDismissed(mNativeBridge);
+        verify(mBridgeNatives, never()).onConfirmed(any());
     }
 
     @Test

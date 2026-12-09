@@ -24,11 +24,18 @@ import java.util.List;
  */
 @NullMarked
 public class AutofillAiAttributionVerificationSheetCoordinator {
-    /** Delegate notified of user or lifecycle events from the verification bottom sheet. */
+    /**
+     * Delegate notified of user or lifecycle events from the verification bottom sheet. At most one
+     * callback is invoked per show session.
+     */
     public interface Delegate {
+        /** Invoked when the user taps the confirm button to accept the autofilled data. */
+        void onConfirmed();
+
         /**
-         * Invoked when the bottom sheet fails to show or is permanently dismissed (including when
-         * dropped from the bottom sheet queue before becoming active).
+         * Invoked when the bottom sheet fails to show or is permanently dismissed without an
+         * explicit button tap (including when dropped from the bottom sheet queue before becoming
+         * active).
          */
         void onDismissed();
     }
@@ -46,7 +53,7 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
      *     resources.
      * @param bottomSheetController The {@link BottomSheetController} used to show and hide the
      *     sheet.
-     * @param delegate The {@link Delegate} notified of sheet dismissal events.
+     * @param delegate The {@link Delegate} notified of user or lifecycle events from the sheet.
      */
     public AutofillAiAttributionVerificationSheetCoordinator(
             Context context, BottomSheetController bottomSheetController, Delegate delegate) {
@@ -77,8 +84,8 @@ public class AutofillAiAttributionVerificationSheetCoordinator {
     }
 
     /**
-     * Hides and tears down the attribution verification bottom sheet without invoking {@link
-     * Delegate#onDismissed()}.
+     * Hides and tears down the attribution verification bottom sheet without invoking any {@link
+     * Delegate} callbacks.
      */
     public void destroy() {
         mMediator.destroy();

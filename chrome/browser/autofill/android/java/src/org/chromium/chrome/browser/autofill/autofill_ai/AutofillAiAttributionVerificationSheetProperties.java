@@ -17,6 +17,9 @@ import java.util.List;
     static final ReadableObjectPropertyKey<Runnable> DISMISS_HANDLER =
             new ReadableObjectPropertyKey<>("dismiss_handler");
 
+    static final ReadableObjectPropertyKey<Runnable> ON_CONFIRM_CLICKED =
+            new ReadableObjectPropertyKey<>("on_confirm_clicked");
+
     static final WritableObjectPropertyKey<String> TITLE = new WritableObjectPropertyKey<>("title");
 
     static final WritableObjectPropertyKey<String> SUBTITLE =
@@ -25,7 +28,9 @@ import java.util.List;
     static final WritableObjectPropertyKey<List<EntityAttributeUpdateDetails>> ATTRIBUTES =
             new WritableObjectPropertyKey<>("attributes");
 
-    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, TITLE, SUBTITLE, ATTRIBUTES};
+    static final PropertyKey[] ALL_KEYS = {
+        DISMISS_HANDLER, ON_CONFIRM_CLICKED, TITLE, SUBTITLE, ATTRIBUTES
+    };
 
     private AutofillAiAttributionVerificationSheetProperties() {}
 }
