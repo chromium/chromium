@@ -120,6 +120,9 @@ BASE_FEATURE(kActorBindCreatedTabToTask, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicActorSkipScreenshot, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kGlicActorWithholdEnterpriseBlockedObservations,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kActorRestartObservationDelayControllerOnNavigate,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

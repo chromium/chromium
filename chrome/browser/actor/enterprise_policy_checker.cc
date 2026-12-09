@@ -13,9 +13,18 @@ namespace actor {
 NullEnterprisePolicyChecker::NullEnterprisePolicyChecker() = default;
 NullEnterprisePolicyChecker::~NullEnterprisePolicyChecker() = default;
 
+bool EnterprisePolicyChecker::IsBlockedByExplicitUrlFilter(
+    const GURL& url) const {
+  return false;
+}
+
 EnterprisePolicyChecker::UrlBlockReason NullEnterprisePolicyChecker::Evaluate(
     const GURL& url) const {
   return UrlBlockReason::kNotBlocked;
+}
+
+bool NullEnterprisePolicyChecker::HasUrlPolicy() const {
+  return false;
 }
 
 void NullEnterprisePolicyChecker::ValidateContentSentToRenderer(

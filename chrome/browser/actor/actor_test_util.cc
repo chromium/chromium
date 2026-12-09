@@ -1062,6 +1062,10 @@ EnterprisePolicyChecker::UrlBlockReason MockPolicyChecker::Evaluate(
   return reason_;
 }
 
+bool MockPolicyChecker::HasUrlPolicy() const {
+  return false;
+}
+
 void MockPolicyChecker::ValidateContentSentToRenderer(
     content::RenderFrameHost* frame,
     const std::string& content,

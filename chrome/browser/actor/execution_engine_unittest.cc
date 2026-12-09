@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -96,6 +97,7 @@
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 
@@ -3578,6 +3580,37 @@ TEST_F(ExecutionEngineUrlGatingTest, BlockNonHTTPScheme) {
   CheckUrl(GURL("file:///my_file"), false);
   CheckUrl(GURL("file://localhost/tmp"), false);
   CheckUrl(GURL(chrome::kChromeUIVersionURL), false);
+}
+
+TEST_F(ExecutionEngineUrlGatingTest, BlockBlobAndFilesystemWithHttpsOrigin) {
+  const GURL allowed_url("https://c.test/");
+  GetExecutionEngine().GetOriginGatingChecker().AllowNavigationTo(
+      url::Origin::Create(allowed_url), /*is_user_confirmed=*/true);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             allowed_url);
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
+
+  for (const GURL& scheme_url :
+       {GURL("blob:https://c.test/1234-5678"),
+        GURL("filesystem:https://c.test/temporary/file.html")}) {
+    content::NavigationSimulator::NavigateAndCommitFromDocument(scheme_url,
+                                                                main_rfh());
+    TestTabState tab_state(web_contents());
+    std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(&tab_state.tab);
+    ActResultFuture result;
+    GetTask().Act(ToRequestList(tool_request), result.GetCallback());
+    ASSERT_EQ(result.Get().size(), 1u);
+    EXPECT_EQ(result.Get()[0].tool_result.deprecated_action_result()->code,
+              mojom::ActionResultCode::kActionsBlockedForScheme)
+        << scheme_url;
+
+    base::test::TestFuture<MayActOnUrlBlockReason> nav_decision;
+    GetExecutionEngine().IsAcceptableNavigationDestination(
+        scheme_url, nav_decision.GetCallback());
+    EXPECT_EQ(nav_decision.Get(), MayActOnUrlBlockReason::kWrongScheme)
+        << scheme_url;
+  }
 }
 
 TEST_F(ExecutionEngineUrlGatingTest, BlockInsecureHTTP) {

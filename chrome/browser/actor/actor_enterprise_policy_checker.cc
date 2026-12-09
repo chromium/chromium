@@ -4,20 +4,32 @@
 
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/values.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/policy/core/browser/configuration_policy_handler.h"
+#include "components/policy/core/browser/url_list/url_blocklist_manager.h"
+#include "components/prefs/pref_service.h"
+#include "components/url_matcher/url_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/gaia_auth_util.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || \
     BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
@@ -27,6 +39,11 @@
 namespace actor {
 
 namespace {
+
+bool HasNonEmptyListPref(const PrefService* prefs, std::string_view pref_path) {
+  return prefs && prefs->HasPrefPath(pref_path) &&
+         !prefs->GetList(pref_path).empty();
+}
 
 bool IsActuationEnabledByManagedPolicy(Profile& profile) {
   const features::GlicActorEnterprisePrefDefault default_pref =
@@ -51,6 +68,11 @@ ActorEnterprisePolicyChecker::ActorEnterprisePolicyChecker(Profile* profile)
                              glic::prefs::kGlicActuationOnWebBlockedForURLs,
                              glic::prefs::kGlicActuationOnWebAllowedForURLs) {
   CHECK(profile_);
+  RebuildExplicitUrlBlocklist();
+  explicit_blocklist_subscription_ =
+      url_blocklist_manager_.AddObserver(base::BindRepeating(
+          &ActorEnterprisePolicyChecker::RebuildExplicitUrlBlocklist,
+          base::Unretained(this)));
 }
 
 ActorEnterprisePolicyChecker::~ActorEnterprisePolicyChecker() = default;
@@ -89,6 +111,64 @@ EnterprisePolicyChecker::UrlBlockReason ActorEnterprisePolicyChecker::Evaluate(
   }
 
   return UrlBlockReason::kNotBlocked;
+}
+
+bool ActorEnterprisePolicyChecker::HasUrlPolicy() const {
+  const PrefService* prefs = profile_->GetPrefs();
+  return HasNonEmptyListPref(prefs,
+                             glic::prefs::kGlicActuationOnWebBlockedForURLs) ||
+         HasNonEmptyListPref(prefs,
+                             glic::prefs::kGlicActuationOnWebAllowedForURLs);
+}
+
+bool ActorEnterprisePolicyChecker::IsBlockedByExplicitUrlFilter(
+    const GURL& url) const {
+  return explicit_url_blocklist_ &&
+         explicit_url_blocklist_->GetURLBlocklistState(url) ==
+             policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST;
+}
+
+void ActorEnterprisePolicyChecker::RebuildExplicitUrlBlocklist() {
+  const PrefService* prefs = profile_->GetPrefs();
+  if (!prefs ||
+      !prefs->HasPrefPath(glic::prefs::kGlicActuationOnWebBlockedForURLs)) {
+    explicit_url_blocklist_.reset();
+    return;
+  }
+
+  const base::ListValue& raw_blocklist =
+      prefs->GetList(glic::prefs::kGlicActuationOnWebBlockedForURLs);
+  base::ListValue non_wildcard_blocklist;
+  const size_t limit =
+      std::min(policy::kMaxUrlFiltersPerPolicy, raw_blocklist.size());
+  for (size_t i = 0; i < limit; ++i) {
+    if (!raw_blocklist[i].is_string()) {
+      continue;
+    }
+    const std::string& pattern = raw_blocklist[i].GetString();
+    std::optional<url_matcher::util::FilterComponents> components =
+        url_matcher::util::FilterToComponents(pattern);
+    if (components && !components->IsWildcard()) {
+      non_wildcard_blocklist.Append(pattern);
+    }
+  }
+
+  if (non_wildcard_blocklist.empty()) {
+    explicit_url_blocklist_.reset();
+    return;
+  }
+
+  auto blocklist = std::make_unique<policy::URLBlocklist>();
+  blocklist->SetDowngradeAllowlistWildcardToNeutral(true);
+  blocklist->Block(non_wildcard_blocklist);
+  if (prefs->HasPrefPath(glic::prefs::kGlicActuationOnWebAllowedForURLs)) {
+    const base::ListValue& allowlist =
+        prefs->GetList(glic::prefs::kGlicActuationOnWebAllowedForURLs);
+    if (!allowlist.empty()) {
+      blocklist->Allow(allowlist);
+    }
+  }
+  explicit_url_blocklist_ = std::move(blocklist);
 }
 
 void ActorEnterprisePolicyChecker::ValidateContentSentToRenderer(

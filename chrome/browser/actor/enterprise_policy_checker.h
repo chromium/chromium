@@ -48,6 +48,14 @@ class EnterprisePolicyChecker {
   // Returns whether or not the actor is allowed to act on the provided URL.
   virtual UrlBlockReason Evaluate(const GURL& url) const = 0;
 
+  // Returns whether any URL blocklist or allowlist policy rules are configured.
+  virtual bool HasUrlPolicy() const = 0;
+
+  // Returns whether `url` is blocked by an explicit URL filter (such as a
+  // scheme wildcard like `blob:*` or a `data:` prefix) rather than only a bare
+  // `*` blocklist wildcard or managed-profile default block.
+  virtual bool IsBlockedByExplicitUrlFilter(const GURL& url) const;
+
   // Validates async whether the provided content is allowed to be injected into
   // the renderer by enterprise policy.
   virtual void ValidateContentSentToRenderer(
@@ -62,7 +70,9 @@ class NullEnterprisePolicyChecker : public EnterprisePolicyChecker {
   NullEnterprisePolicyChecker();
   ~NullEnterprisePolicyChecker() override;
 
+  // EnterprisePolicyChecker:
   UrlBlockReason Evaluate(const GURL& url) const override;
+  bool HasUrlPolicy() const override;
   void ValidateContentSentToRenderer(
       content::RenderFrameHost* frame,
       const std::string& content,

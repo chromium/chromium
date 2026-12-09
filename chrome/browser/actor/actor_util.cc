@@ -5,10 +5,16 @@
 #include "chrome/browser/actor/actor_util.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -20,7 +26,13 @@
 #include "components/actor/core/task_source_info.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/url_constants.h"
+#include "net/base/filename_util.h"
+#include "net/base/url_util.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -28,6 +40,14 @@
 #include "third_party/skia/include/core/SkPaint.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/scheme_host_port.h"
+#include "url/url_constants.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/android/tab_android.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace actor {
 
@@ -42,6 +62,40 @@ content::WebContents* GetWebContentsIfSurfaceAlive(
     return tab ? tab->GetContents() : nullptr;
   }
   return actor_surface->GetWebContents();
+}
+
+PrimaryMainFrameUrlChangeObserver::PrimaryMainFrameUrlChangeObserver(
+    content::WebContents& web_contents)
+    : content::WebContentsObserver(&web_contents),
+      initial_url_without_ref_(
+          web_contents.GetLastCommittedURL().GetWithoutRef()) {}
+
+PrimaryMainFrameUrlChangeObserver::~PrimaryMainFrameUrlChangeObserver() =
+    default;
+
+bool PrimaryMainFrameUrlChangeObserver::HasUrlChanged() const {
+  return url_changed_ ||
+         (web_contents() &&
+          web_contents()->GetLastCommittedURL().GetWithoutRef() !=
+              initial_url_without_ref_);
+}
+
+void PrimaryMainFrameUrlChangeObserver::PrimaryPageChanged(
+    content::Page& page) {
+  url_changed_ = true;
+}
+
+void PrimaryMainFrameUrlChangeObserver::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (url_changed_ || !navigation_handle->HasCommitted() ||
+      !navigation_handle->IsInPrimaryMainFrame()) {
+    return;
+  }
+  if (!navigation_handle->IsSameDocument() || !web_contents() ||
+      web_contents()->GetLastCommittedURL().GetWithoutRef() !=
+          initial_url_without_ref_) {
+    url_changed_ = true;
+  }
 }
 
 glic::GlicInstance* GetGlicInstanceForTask(const ActorTask& task) {
@@ -237,6 +291,147 @@ std::optional<std::vector<uint8_t>> GetScreenshotWithIframeBoundingBoxes(
     return std::nullopt;
   }
   return *encoded;
+}
+
+namespace {
+
+constexpr char kAndroidPdfHost[] = "pdf";
+constexpr char kAndroidPdfUrlQueryParam[] = "url";
+
+bool IsUrlWithOriginBlockedByEnterprisePolicy(
+    const EnterprisePolicyChecker& policy_checker,
+    const GURL& raw_url,
+    const url::Origin& effective_origin) {
+  if (effective_origin.opaque()) {
+    return policy_checker.Evaluate(raw_url) ==
+           EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked;
+  }
+  const GURL effective_url = effective_origin.GetURL();
+  // `URLSchemeListPolicyHandler` / `FilterToComponents` supports hostless
+  // scheme wildcards (such as `blob:*`, `filesystem:*`, `about:*`, `data:*`)
+  // and `data:` prefix filters. Evaluate host/origin rules against
+  // `effective_url` for virtual/inherited-origin URLs, and also check `raw_url`
+  // against explicit non-wildcard filters so scheme rules apply without letting
+  // a bare `*` wildcard block documents whose inherited origin is allowlisted.
+  const GURL primary_url =
+      (raw_url.SchemeIsBlob() || raw_url.SchemeIsFileSystem() ||
+       OriginOrPrecursorIfOpaque(url::Origin::Create(raw_url)) !=
+           effective_origin)
+          ? effective_url
+          : raw_url;
+  if (policy_checker.Evaluate(primary_url) ==
+      EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked) {
+    return true;
+  }
+  return primary_url != raw_url &&
+         policy_checker.IsBlockedByExplicitUrlFilter(raw_url);
+}
+
+bool IsAndroidPdfBlockedByEnterprisePolicy(
+    const EnterprisePolicyChecker& policy_checker,
+    const GURL& web_contents_url,
+    const url::Origin& main_frame_origin,
+    std::string_view canonical_filepath) {
+  GURL pdf_url = web_contents_url;
+  if (pdf_url.SchemeIs(content::kChromeNativeScheme) &&
+      pdf_url.host() == kAndroidPdfHost) {
+    std::string decoded_url;
+    if (net::GetValueForKeyInQuery(pdf_url, kAndroidPdfUrlQueryParam,
+                                   &decoded_url)) {
+      if (GURL candidate(decoded_url); candidate.is_valid()) {
+        pdf_url = std::move(candidate);
+      }
+    }
+  }
+  if ((!pdf_url.is_valid() || pdf_url.SchemeIs(content::kChromeNativeScheme)) &&
+      !canonical_filepath.empty()) {
+    GURL candidate(canonical_filepath);
+    if (candidate.is_valid() &&
+        (candidate.SchemeIsFile() || candidate.SchemeIs(url::kContentScheme))) {
+      pdf_url = std::move(candidate);
+    } else {
+      pdf_url = net::FilePathToFileURL(
+          base::FilePath::FromUTF8Unsafe(canonical_filepath));
+    }
+  }
+  if (!pdf_url.is_valid() || pdf_url.SchemeIs(content::kChromeNativeScheme)) {
+    // `chrome-native` bypasses the `*` blocklist wildcard in `URLBlocklist`, so
+    // fail closed when a URL policy is configured rather than evaluating an
+    // unresolved `chrome-native://` URL.
+    return policy_checker.HasUrlPolicy() ||
+           policy_checker.Evaluate(pdf_url) ==
+               EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked;
+  }
+  url::Origin effective_origin =
+      OriginOrPrecursorIfOpaque(url::Origin::Create(pdf_url));
+  if (effective_origin.opaque() && pdf_url == web_contents_url) {
+    effective_origin = OriginOrPrecursorIfOpaque(main_frame_origin);
+  }
+  return IsUrlWithOriginBlockedByEnterprisePolicy(policy_checker, pdf_url,
+                                                  effective_origin);
+}
+
+}  // namespace
+
+url::Origin OriginOrPrecursorIfOpaque(const url::Origin& origin) {
+  if (!origin.opaque()) {
+    return origin;
+  }
+
+  return url::Origin::Create(
+      origin.GetTupleOrPrecursorTupleIfOpaque().GetURL());
+}
+
+GURL GetEffectiveUrlForGating(const GURL& url_to_commit,
+                              const url::Origin& origin_to_commit) {
+  const url::Origin effective_origin =
+      OriginOrPrecursorIfOpaque(origin_to_commit);
+  if (effective_origin.opaque()) {
+    return url_to_commit;
+  }
+  if (OriginOrPrecursorIfOpaque(url::Origin::Create(url_to_commit)) ==
+      effective_origin) {
+    return url_to_commit;
+  }
+  return effective_origin.GetURL();
+}
+
+bool IsAndroidPdfBlockedByEnterprisePolicyForTesting(
+    const EnterprisePolicyChecker& policy_checker,
+    const GURL& web_contents_url,
+    const url::Origin& main_frame_origin,
+    std::string_view canonical_filepath) {
+  return IsAndroidPdfBlockedByEnterprisePolicy(
+      policy_checker, web_contents_url, main_frame_origin, canonical_filepath);
+}
+
+bool IsWebContentsBlockedByEnterprisePolicy(
+    const EnterprisePolicyChecker& policy_checker,
+    const content::WebContents& web_contents) {
+  const content::RenderFrameHost* main_frame =
+      web_contents.GetPrimaryMainFrame();
+  if (!main_frame) {
+    return true;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, PDFs commit an opaque `chrome-native://pdf/...` document URL
+  // while `WebContents::GetLastCommittedURL()` holds the virtual download URL
+  // for web/inline PDFs, and `TabAndroid::GetCanonicalFilepath()` backs local
+  // PDFs.
+  if (const TabAndroid* tab_android =
+          TabAndroid::FromWebContents(&web_contents);
+      tab_android && tab_android->IsPdf()) {
+    return IsAndroidPdfBlockedByEnterprisePolicy(
+        policy_checker, web_contents.GetLastCommittedURL(),
+        main_frame->GetLastCommittedOrigin(),
+        tab_android->GetCanonicalFilepath());
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+  const GURL& last_committed_url = main_frame->GetLastCommittedURL();
+  const url::Origin effective_origin =
+      OriginOrPrecursorIfOpaque(main_frame->GetLastCommittedOrigin());
+  return IsUrlWithOriginBlockedByEnterprisePolicy(
+      policy_checker, last_committed_url, effective_origin);
 }
 
 }  // namespace actor

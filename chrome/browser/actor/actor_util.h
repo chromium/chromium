@@ -11,8 +11,12 @@
 
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "url/gurl.h"
 
 namespace content {
+class NavigationHandle;
+class Page;
 class WebContents;
 }
 
@@ -20,15 +24,47 @@ namespace glic {
 class GlicInstance;
 }
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace actor {
 
 class ActorSurface;
 class ActorTask;
+class EnterprisePolicyChecker;
 
 // Resolves the current WebContents for `actor_surface` without CHECK-failing if
 // a tab-backed surface's TabInterface has already been destroyed.
 content::WebContents* GetWebContentsIfSurfaceAlive(
     const ActorSurface* actor_surface);
+
+// Observes `web_contents` as a WebContentsObserver so mid-fetch A -> B -> A
+// same-document transitions are caught even when the final URL matches the
+// initial URL. Latches `HasUrlChanged()` whenever its primary page changes or a
+// primary main frame navigation commits (either cross-document or same-document
+// to a URL differing, ignoring fragment, from the URL at construction time).
+class PrimaryMainFrameUrlChangeObserver : public content::WebContentsObserver {
+ public:
+  explicit PrimaryMainFrameUrlChangeObserver(
+      content::WebContents& web_contents);
+  PrimaryMainFrameUrlChangeObserver(const PrimaryMainFrameUrlChangeObserver&) =
+      delete;
+  PrimaryMainFrameUrlChangeObserver& operator=(
+      const PrimaryMainFrameUrlChangeObserver&) = delete;
+  ~PrimaryMainFrameUrlChangeObserver() override;
+
+  bool HasUrlChanged() const;
+
+  // content::WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
+
+ private:
+  const GURL initial_url_without_ref_;
+  bool url_changed_ = false;
+};
 
 // Returns the GlicInstance associated with `task`, or nullptr if `task` is not
 // associated with a Glic instance.
@@ -62,6 +98,43 @@ std::optional<std::vector<uint8_t>> GetScreenshotWithIframeBoundingBoxes(
     const std::vector<uint8_t>& screenshot_data,
     std::string_view mime_type,
     const optimization_guide::proto::ScreenshotInfo& screenshot_info);
+
+// When operating on an opaque site, we choose to use the precursor's origin
+// when judging whether a user confirmation should be triggered or not. We are
+// effectively using `url::Origin::Create(rfh.GetLastCommittedUrl())` in lieu of
+// `rfh.GetLastCommittedOrigin()` for this "security" purpose, contrary to the
+// guidance here (docs/security/origin-vs-url.md).
+//
+// This is an intentional decision since it relates to user confirmations and it
+// would be confusing to ask the user to distinguish between opaque domains.
+url::Origin OriginOrPrecursorIfOpaque(const url::Origin& origin);
+
+// Returns `url_to_commit` if its origin/precursor already matches
+// `origin_to_commit`'s tuple or precursor (preserving path/query for URL-level
+// policy checks), or if `origin_to_commit` has no tuple/precursor (e.g.
+// browser-initiated about:blank). Otherwise (e.g. renderer-initiated
+// about:blank or about:srcdoc that inherited a tuple/precursor origin), returns
+// the precursor/tuple origin's GURL so gating evaluates the true security
+// principal rather than "about:blank".
+GURL GetEffectiveUrlForGating(const GURL& url_to_commit,
+                              const url::Origin& origin_to_commit);
+
+// Evaluates enterprise policy against an Android PDF tab's `web_contents_url`,
+// `main_frame_origin`, and `canonical_filepath`. Exposed for unit testing on
+// non-Android platforms.
+bool IsAndroidPdfBlockedByEnterprisePolicyForTesting(
+    const EnterprisePolicyChecker& policy_checker,
+    const GURL& web_contents_url,
+    const url::Origin& main_frame_origin,
+    std::string_view canonical_filepath);
+
+// Returns true if `web_contents`'s primary main frame effective URL (including
+// inner origin resolution for `blob:`/`filesystem:` and opaque precursors, as
+// well as hostless scheme/prefix filters) is explicitly blocked by
+// `policy_checker` (fails closed if the main frame is unavailable).
+bool IsWebContentsBlockedByEnterprisePolicy(
+    const EnterprisePolicyChecker& policy_checker,
+    const content::WebContents& web_contents);
 
 }  // namespace actor
 

@@ -105,6 +105,10 @@ BASE_DECLARE_FEATURE(kActorBindCreatedTabToTask);
 // is completed.
 BASE_DECLARE_FEATURE(kGlicActorSkipScreenshot);
 
+// Kill switch for withholding actor observations and context on URLs blocked by
+// enterprise policy. Remove after M163 if no issues are reported.
+BASE_DECLARE_FEATURE(kGlicActorWithholdEnterpriseBlockedObservations);
+
 BASE_DECLARE_FEATURE(kActorRestartObservationDelayControllerOnNavigate);
 
 BASE_DECLARE_FEATURE(kActorLoginObservationStartDelay);

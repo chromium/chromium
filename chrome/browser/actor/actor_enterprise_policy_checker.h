@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_ACTOR_ENTERPRISE_POLICY_CHECKER_H_
 #define CHROME_BROWSER_ACTOR_ACTOR_ENTERPRISE_POLICY_CHECKER_H_
 
+#include <memory>
 #include <string>
 
 #include "base/callback_list.h"
@@ -39,14 +40,20 @@ class ActorEnterprisePolicyChecker : public EnterprisePolicyChecker {
 
   // EnterprisePolicyChecker:
   UrlBlockReason Evaluate(const GURL& url) const override;
+  bool HasUrlPolicy() const override;
+  bool IsBlockedByExplicitUrlFilter(const GURL& url) const override;
   void ValidateContentSentToRenderer(
       content::RenderFrameHost* frame,
       const std::string& content,
       ContentValidationCallback callback) const override;
 
  private:
+  void RebuildExplicitUrlBlocklist();
+
   raw_ptr<Profile> profile_;
   policy::URLBlocklistManager url_blocklist_manager_;
+  base::CallbackListSubscription explicit_blocklist_subscription_;
+  std::unique_ptr<policy::URLBlocklist> explicit_url_blocklist_;
 };
 
 }  // namespace actor

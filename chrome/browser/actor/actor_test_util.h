@@ -507,8 +507,11 @@ class MockPolicyChecker : public EnterprisePolicyChecker {
           ContentValidationReason::kAllowed);
   ~MockPolicyChecker() override;
 
-  UrlBlockReason Evaluate(const GURL& url) const override;
   void set_reason(UrlBlockReason reason) { reason_ = reason; }
+
+  // EnterprisePolicyChecker:
+  UrlBlockReason Evaluate(const GURL& url) const override;
+  bool HasUrlPolicy() const override;
   void ValidateContentSentToRenderer(
       content::RenderFrameHost* frame,
       const std::string& content,
