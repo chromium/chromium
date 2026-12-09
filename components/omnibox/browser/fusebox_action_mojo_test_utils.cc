@@ -35,12 +35,8 @@ void PrintImpl(const FuseboxAction& action, int indent, std::ostream* os) {
   } else {
     *os << ind << "  preselected_model: null,\n";
   }
-  if (action.query_action_override) {
-    *os << ind << "  query_action_override: "
-        << static_cast<int>(*action.query_action_override) << ",\n";
-  } else {
-    *os << ind << "  query_action_override: null,\n";
-  }
+  *os << ind << "  query_action_override: "
+      << static_cast<int>(action.query_action_override) << ",\n";
   if (action.preselected_input_source) {
     *os << ind << "  preselected_input_source: "
         << static_cast<int>(*action.preselected_input_source) << ",\n";

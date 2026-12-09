@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {BackgroundImage, FuseboxAction, Theme} from 'chrome://new-tab-page/new_tab_page.js';
-import {NtpBackgroundImageSource} from 'chrome://new-tab-page/new_tab_page.js';
+import {NtpBackgroundImageSource, QueryActionOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertLE, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
@@ -116,7 +116,7 @@ export function createFuseboxAction(overrides: Partial<FuseboxAction> = {}):
     preselectedTool: null,
     preferredInventory: null,
     preselectedModel: null,
-    queryActionOverride: null,
+    queryActionOverride: QueryActionOverride.kPaste,
     preselectedInputSource: null,
     searchboxOverride: null,
     searchboxTutorial: null,

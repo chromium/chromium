@@ -83,8 +83,10 @@ struct FuseboxAction {
   SuggestInventory? preferred_inventory;
   // The model mode to preselect, if specified.
   composebox_query.mojom.ModelMode? preselected_model;
-  // How to handle the suggestion query, if specified.
-  QueryActionOverride? query_action_override;
+  // What clicking the suggestion text does. If the server doesn't set it,
+  // Chrome uses kPaste (open the composebox with the query), matching Chrome's
+  // existing behavior. Only kDefault submits.
+  QueryActionOverride query_action_override = QueryActionOverride.kPaste;
   // The source that should be opened, if available.
   InputSource? preselected_input_source;
   // Whether and which searchbox to open, if specified.

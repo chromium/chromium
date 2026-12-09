@@ -52,7 +52,7 @@ async function pollUntil(
 function createFuseboxActionRequest(
     overrides: Partial<FuseboxAction> = {}, suggestion = '') {
   const fuseboxAction: FuseboxAction = {
-    queryActionOverride: null,
+    queryActionOverride: QueryActionOverride.kPaste,
     preferredInventory: null,
     preselectedInputSource: null,
     preselectedModel: null,

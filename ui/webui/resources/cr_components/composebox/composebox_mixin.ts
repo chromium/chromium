@@ -1723,7 +1723,7 @@ export const ComposeboxEmbedderMixin =
         async handleFuseboxAction(request: ComposeboxFuseboxActionRequest) {
           const action = request.fuseboxAction;
           let text = request.suggestion;
-          if (action?.queryActionOverride) {
+          if (action) {
             switch (action.queryActionOverride) {
               case QueryActionOverride.kHint:
                 // An empty suggestion keeps the default placeholder instead of
@@ -1735,8 +1735,10 @@ export const ComposeboxEmbedderMixin =
               case QueryActionOverride.kPaste:
                 this.focusInput();
                 break;
-              default:
+              case QueryActionOverride.kDefault:
                 break;
+              default:
+                assertNotReachedCase(action.queryActionOverride);
             }
           }
           const fuseboxActionState: ComposeboxState = {

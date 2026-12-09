@@ -4,6 +4,7 @@
 
 #include "components/omnibox/browser/fusebox_action_mojo_utils.h"
 
+#include "base/logging.h"
 #include "base/notreached.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 
@@ -32,13 +33,15 @@ mojom::FuseboxActionPtr SyncFuseboxActionProtoToMojo(
                    << proto.preselected_input_source();
     }
   }
+  // Unset and unknown values keep the Mojo default, kPaste, which opens the
+  // composebox with the query as Chrome already did for unset values.
   if (proto.has_query_action_override()) {
     auto maybe_valid_query_action_override =
         static_cast<mojom::QueryActionOverride>(proto.query_action_override());
     if (mojom::IsKnownEnumValue(maybe_valid_query_action_override)) {
       mojo_action->query_action_override = maybe_valid_query_action_override;
     } else {
-      NOTREACHED() << "Unknown QueryActionOverride "
+      DLOG(WARNING) << "Unknown QueryActionOverride "
                     << proto.query_action_override();
     }
   }

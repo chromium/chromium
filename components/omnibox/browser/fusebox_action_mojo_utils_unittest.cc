@@ -5,6 +5,7 @@
 #include "components/omnibox/browser/fusebox_action_mojo_utils.h"
 
 #include <sstream>
+#include <string>
 
 #include "components/omnibox/browser/fusebox_action_mojo_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -55,9 +56,30 @@ TEST(FuseboxActionMojoUtilsTest, MissingProtoFieldsStayNull) {
   EXPECT_FALSE(mojo_action->preferred_inventory);
   EXPECT_FALSE(mojo_action->preselected_model);
   EXPECT_FALSE(mojo_action->preselected_input_source);
-  EXPECT_FALSE(mojo_action->query_action_override);
   EXPECT_FALSE(mojo_action->searchbox_override);
   EXPECT_FALSE(mojo_action->searchbox_tutorial);
+}
+
+TEST(FuseboxActionMojoUtilsTest, MissingQueryActionOverrideIsPaste) {
+  omnibox::SuggestTemplateInfo::FuseboxAction proto;
+
+  mojom::FuseboxActionPtr mojo_action = SyncFuseboxActionProtoToMojo(proto);
+  ASSERT_TRUE(mojo_action);
+  EXPECT_EQ(mojo_action->query_action_override,
+            mojom::QueryActionOverride::kPaste);
+}
+
+TEST(FuseboxActionMojoUtilsTest, UnknownQueryActionOverrideIsPaste) {
+  // Field 5 (query_action_override) with an out-of-range varint value. proto2
+  // keeps unknown enum values out of the typed field.
+  omnibox::SuggestTemplateInfo::FuseboxAction proto;
+  ASSERT_TRUE(proto.ParseFromString(std::string("\x28\x63", 2)));
+  EXPECT_FALSE(proto.has_query_action_override());
+
+  mojom::FuseboxActionPtr mojo_action = SyncFuseboxActionProtoToMojo(proto);
+  ASSERT_TRUE(mojo_action);
+  EXPECT_EQ(mojo_action->query_action_override,
+            mojom::QueryActionOverride::kPaste);
 }
 
 TEST(FuseboxActionMojoUtilsTest, MapsInputSourceValuesToMojo) {
@@ -213,7 +235,7 @@ TEST(FuseboxActionMojoUtilsTest, DebugPrintFuseboxAction) {
             "  preselected_tool: 2,\n"
             "  preferred_inventory: 0,\n"
             "  preselected_model: null,\n"
-            "  query_action_override: null,\n"
+            "  query_action_override: 1,\n"
             "  preselected_input_source: null,\n"
             "  searchbox_override: 2,\n"
             "  searchbox_tutorial: null,\n"
