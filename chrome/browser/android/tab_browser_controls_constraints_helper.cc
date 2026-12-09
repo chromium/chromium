@@ -59,7 +59,9 @@ JNI_TabBrowserControlsConstraintsHelper_StartBrowserControlsAnimation(
     float curve_y1,
     float curve_x2,
     float curve_y2) {
-  CHECK(base::FeatureList::IsEnabled(::features::kControlsInBrowser));
+  if (!base::FeatureList::IsEnabled(::features::kControlsInBrowser)) {
+    return;
+  }
   CHECK(std::isfinite(target_top_controls_visible_height));
   CHECK(std::isfinite(target_bottom_controls_visible_height));
   CHECK_GE(duration_ms, 0);

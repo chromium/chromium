@@ -399,6 +399,22 @@ public interface TabObserver {
             boolean isScrollEndOrInertial) {}
 
     /**
+     * Called after the browser sends renderer a browser controls constraints update for this tab,
+     * see TabBrowserControlsConstraintsHelper#update.
+     *
+     * @param tab The notifying {@link Tab}.
+     * @param constraints The allowed states for the controls.
+     * @param current The desired current state for the controls. {@link BrowserControlsState#BOTH}
+     *     preserves the current position.
+     * @param animate Whether the controls should animate to the new state.
+     */
+    default void onBrowserControlsStateUpdated(
+            Tab tab,
+            @BrowserControlsState int constraints,
+            @BrowserControlsState int current,
+            boolean animate) {}
+
+    /**
      * @see BrowserControlsStateProvider.Observer#onOffsetTagsInfoChanged
      */
     default void onOffsetTagsInfoChanged(

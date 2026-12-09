@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.tab;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
@@ -121,12 +123,12 @@ public class TabBrowserControlsConstraintsHelper implements UserData {
     }
 
     /**
-     * Starts an animation of the browser controls visible heights in the renderer. Only valid when
-     * ControlsInBrowser is enabled. The animation eases along the cubic bezier from (0, 0) to (1,
-     * 1) with control points (x1, y1) and (x2, y2).
+     * Starts an animation of the browser controls visible heights in the renderer. Does nothing
+     * when ControlsInBrowser is disabled. The animation eases along the cubic bezier from (0, 0) to
+     * (1, 1) with control points (x1, y1) and (x2, y2).
      *
-     * <p>Calling this with ControlsInBrowser disabled, or with arguments that violate the
-     * constraints below, crashes the browser process.
+     * <p>Calling this with arguments that violate the constraints below crashes the browser
+     * process.
      *
      * @param tab The tab whose renderer should animate.
      * @param targetTopVisibleHeight Top controls visible height at the end of the animation, in
@@ -339,6 +341,15 @@ public class TabBrowserControlsConstraintsHelper implements UserData {
                         current,
                         animate,
                         offsetTagModifications);
+
+        // Without CIB, the state update reaches the renderer, it decides whether the
+        // controls offsets need to be updated. With CIB, the browser owns the controls, so we
+        // forward the state update so the browser can decide what to do.
+        if (BrowserControlsUtils.isBrowserPositioningControls()) {
+            for (TabObserver observer : mTab.getTabObservers()) {
+                observer.onBrowserControlsStateUpdated(mTab, constraints, current, animate);
+            }
+        }
     }
 
     private @BrowserControlsState int getConstraints() {
@@ -350,7 +361,8 @@ public class TabBrowserControlsConstraintsHelper implements UserData {
     }
 
     @NativeMethods
-    interface Natives {
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    public interface Natives {
         void updateState(
                 @JniType("content::WebContents*") WebContents webContents,
                 int contraints,

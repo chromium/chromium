@@ -369,6 +369,29 @@ public class TabBrowserControlsConstraintsHelperTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdate_notifiesObservers() {
+        initHelper();
+        mRegisteredTabObserver.onInitialized(mTab);
+
+        mVisibilityDelegate.set(BrowserControlsState.SHOWN);
+        Mockito.verify(mTabObserver, Mockito.atLeastOnce())
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.SHOWN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ true);
+
+        mHelper.update(BrowserControlsState.SHOWN, /* animate= */ false);
+        Mockito.verify(mTabObserver)
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.SHOWN,
+                        BrowserControlsState.SHOWN,
+                        /* animate= */ false);
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.BROWSER_CONTROLS_HIDING_TOKEN)
     public void testUpdateVisibilityDelegate_staticHelper() {
         initHelper();
