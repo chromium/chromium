@@ -48,6 +48,7 @@
 #include "third_party/skia/include/core/SkPaint.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkScalar.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
@@ -1085,34 +1086,33 @@ SkBitmap GetWin2xAvatarImage(ProfileAttributesEntry* entry) {
 
 SkBitmap GetBadgedWinIconBitmapForAvatar(const SkBitmap& app_icon_bitmap,
                                          const SkBitmap& avatar_bitmap) {
-  // TODO(dfried): This function often doesn't actually do the thing it claims
-  // to. We should probably fix it.
-  // Avatars should be square now that the legacy (non-square) avatar icons are
-  // gone.
-  // TODO(crbug.com/579578807): CHECK-exclusion: Convert to a CHECK once we
-  // are confident it won't be triggered.
-  DCHECK_EQ(avatar_bitmap.width(), avatar_bitmap.height());
+  if (avatar_bitmap.drawsNothing()) {
+    return app_icon_bitmap;
+  }
 
-  int avatar_badge_width = kProfileAvatarBadgeSizeWin;
+  int avatar_badge_size = kProfileAvatarBadgeSizeWin;
   if (app_icon_bitmap.width() != kShortcutIconSizeWin) {
-    avatar_badge_width = std::ceilf(
+    avatar_badge_size = base::ClampCeil(
         app_icon_bitmap.width() *
         (float{kProfileAvatarBadgeSizeWin} / float{kShortcutIconSizeWin}));
   }
 
-  // Resize the avatar image down to the desired badge size, maintaining aspect
-  // ratio (but prefer more square than rectangular when rounding).
-  const int avatar_badge_height = base::ClampCeil(
-      avatar_badge_width *
-      (static_cast<float>(avatar_bitmap.height()) / avatar_bitmap.width()));
-  SkBitmap sk_icon = skia::ImageOperations::Resize(
-      avatar_bitmap, skia::ImageOperations::RESIZE_LANCZOS3, avatar_badge_width,
-      avatar_badge_height);
+  // Center-crop non-square avatars (e.g. non-square GAIA pictures or custom
+  // images on disk) to a square so the badge fills the circular cutout without
+  // distortion.
+  SkBitmap square_avatar = avatar_bitmap;
+  if (avatar_bitmap.width() != avatar_bitmap.height()) {
+    const int side = std::min(avatar_bitmap.width(), avatar_bitmap.height());
+    const int left = (avatar_bitmap.width() - side) / 2;
+    const int top = (avatar_bitmap.height() - side) / 2;
+    avatar_bitmap.extractSubset(&square_avatar,
+                                SkIRect::MakeXYWH(left, top, side, side));
+  }
 
-  // Sanity check - avatars shouldn't be taller than they are wide.
-  // TODO(crbug.com/587307947): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK_GE(sk_icon.width(), sk_icon.height());
+  // Resize the square avatar down to the desired badge size.
+  SkBitmap sk_icon = skia::ImageOperations::Resize(
+      square_avatar, skia::ImageOperations::RESIZE_LANCZOS3, avatar_badge_size,
+      avatar_badge_size);
 
   // Overlay the avatar on the icon, anchoring it to the bottom-right of the
   // icon on Win 10 and earlier, and the top right on Win 11. Win 11 moved the
@@ -1125,22 +1125,16 @@ SkBitmap GetBadgedWinIconBitmapForAvatar(const SkBitmap& app_icon_bitmap,
   offscreen_canvas.clear(SK_ColorTRANSPARENT);
   offscreen_canvas.drawImage(app_icon_bitmap.asImage(), 0, 0);
 
-  // Render the avatar in a cutout circle. If the avatar is not square, center
-  // it in the circle but favor pushing it further down.
-  const int cutout_size = avatar_badge_width;
-  const int cutout_left = app_icon_bitmap.width() - cutout_size;
+  // Render the avatar in a cutout circle.
+  const int cutout_left = app_icon_bitmap.width() - avatar_badge_size;
   const int cutout_top = base::win::GetVersion() >= base::win::Version::WIN11
                              ? 0
-                             : app_icon_bitmap.height() - cutout_size;
-  const int icon_left = cutout_left;
-
-  const int icon_top =
-      cutout_top + base::ClampCeil((cutout_size - avatar_badge_height) / 2.0f);
-  const SkRRect clip_circle = SkRRect::MakeOval(
-      SkRect::MakeXYWH(cutout_left, cutout_top, cutout_size, cutout_size));
+                             : app_icon_bitmap.height() - avatar_badge_size;
+  const SkRRect clip_circle = SkRRect::MakeOval(SkRect::MakeXYWH(
+      cutout_left, cutout_top, avatar_badge_size, avatar_badge_size));
 
   offscreen_canvas.clipRRect(clip_circle, true);
-  offscreen_canvas.drawImage(sk_icon.asImage(), icon_left, icon_top);
+  offscreen_canvas.drawImage(sk_icon.asImage(), cutout_left, cutout_top);
   return badged_bitmap;
 }
 #endif  // BUILDFLAG(IS_WIN)

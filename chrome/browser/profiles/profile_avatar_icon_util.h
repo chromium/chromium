@@ -248,8 +248,10 @@ void SetGaiaPictureAsAvatar(PrefService* pref_service);
 // Get the 2x avatar image for a ProfileAttributesEntry.
 SkBitmap GetWin2xAvatarImage(ProfileAttributesEntry* entry);
 
-// Badges |app_icon_bitmap| with |avatar_bitmap| at the bottom right corner and
-// returns the resulting SkBitmap.
+// Badges `app_icon_bitmap` with a circular `avatar_bitmap` (top-right on Win11,
+// bottom-right on earlier versions) and returns the resulting SkBitmap.
+// Non-square avatars are center-cropped; empty avatars return
+// `app_icon_bitmap`.
 SkBitmap GetBadgedWinIconBitmapForAvatar(const SkBitmap& app_icon_bitmap,
                                          const SkBitmap& avatar_bitmap);
 #endif  // BUILDFLAG(IS_WIN)

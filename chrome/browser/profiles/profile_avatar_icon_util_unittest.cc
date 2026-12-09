@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 
+#include "build/build_config.h"
 #include "chrome/grit/theme_resources.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -11,6 +12,15 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_unittest_util.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <algorithm>
+
+#include "base/win/windows_version.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkRect.h"
+#endif
 
 namespace {
 
@@ -113,5 +123,63 @@ TEST(ProfileInfoUtilTest, ValidAvatarIndices) {
       profiles::GetDefaultAvatarIconCount()));
   EXPECT_EQ(placeholder_index, profiles::GetSanitizedAvatarIndex(-1));
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST(ProfileInfoUtilTest, GetBadgedWinIconBitmapForAvatarHandlesNonSquare) {
+  SkBitmap app_icon;
+  app_icon.allocN32Pixels(profiles::kShortcutIconSizeWin,
+                          profiles::kShortcutIconSizeWin);
+  app_icon.eraseColor(SK_ColorBLUE);
+
+  // Paint the outer non-square margins green and the centered square red so
+  // pixel checks prove center-cropping rather than stretching or letterboxing.
+  auto make_avatar = [](int width, int height) {
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(width, height);
+    bitmap.eraseColor(SK_ColorGREEN);
+    const int side = std::min(width, height);
+    bitmap.erase(
+        SK_ColorRED,
+        SkIRect::MakeXYWH((width - side) / 2, (height - side) / 2, side, side));
+    return bitmap;
+  };
+
+  const int badge_size = profiles::kProfileAvatarBadgeSizeWin;
+  const int cutout_left = app_icon.width() - badge_size;
+  const int cutout_top = base::win::GetVersion() >= base::win::Version::WIN11
+                             ? 0
+                             : app_icon.height() - badge_size;
+
+  constexpr struct {
+    int width;
+    int height;
+  } kTestCases[] = {{64, 64}, {64, 128}, {128, 64}};
+
+  for (const auto& [width, height] : kTestCases) {
+    SCOPED_TRACE(testing::Message() << width << "x" << height);
+    SkBitmap badged = profiles::GetBadgedWinIconBitmapForAvatar(
+        app_icon, make_avatar(width, height));
+    ASSERT_EQ(badged.width(), app_icon.width());
+    ASSERT_EQ(badged.height(), app_icon.height());
+
+    // Center, left-interior, and top-interior of the circular cutout should all
+    // come from the centered red square (not green margins or blue background).
+    EXPECT_EQ(badged.getColor(cutout_left + badge_size / 2,
+                              cutout_top + badge_size / 2),
+              SK_ColorRED);
+    EXPECT_EQ(badged.getColor(cutout_left + 3, cutout_top + badge_size / 2),
+              SK_ColorRED);
+    EXPECT_EQ(badged.getColor(cutout_left + badge_size / 2, cutout_top + 3),
+              SK_ColorRED);
+    // Corner outside the circular clip remains the blue app icon.
+    EXPECT_EQ(badged.getColor(cutout_left, cutout_top), SK_ColorBLUE);
+  }
+
+  // An empty avatar should return the unbadged app icon unchanged.
+  SkBitmap unbadged =
+      profiles::GetBadgedWinIconBitmapForAvatar(app_icon, SkBitmap());
+  EXPECT_TRUE(gfx::test::AreBitmapsEqual(unbadged, app_icon));
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace
