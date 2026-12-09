@@ -1,0 +1,7 @@
+Tests "Bypass for network" (Network.setBypassServiceWorker) shouldn't be served by ServiceWorker-controlled speculation rules prefetches.
+
+Prefetch fromServiceWorker: true
+Navigation fromServiceWorker: false
+Navigation fromPrefetchCache: false
+From the server
+
