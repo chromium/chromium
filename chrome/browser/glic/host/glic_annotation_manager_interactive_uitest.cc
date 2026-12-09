@@ -242,7 +242,8 @@ class GlicAnnotationManagerUiTestBase : public InteractiveGlicTest {
                 run_loop.Quit();
               }),
           /*progress_listener=*/nullptr,
-          /*is_screenshot_annotated=*/false);
+          /*is_screenshot_annotated=*/false,
+          UrlChangePolicy::kAllowSameDocument);
 
       run_loop.Run();
     }));

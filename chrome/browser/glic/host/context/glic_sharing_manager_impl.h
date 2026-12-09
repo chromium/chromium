@@ -8,10 +8,12 @@
 #include <memory>
 #include <variant>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager.h"
 #include "chrome/browser/glic/host/context/glic_focused_tab_manager_interface.h"
+#include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -139,7 +141,8 @@ class GlicSharingManagerImpl : public GlicSharingManagerInternal {
   void GetContextFromTabImpl(
       tabs::TabInterface* tab,
       const mojom::TabContextOptions& options,
-      base::OnceCallback<void(GlicGetContextResult)> callback);
+      base::OnceCallback<void(GlicGetContextResult)> callback,
+      UrlChangePolicy url_change_policy);
 
   GlicFocusedBrowserManager* focused_browser_manager() const;
   GlicPinnedTabManager* pinned_tab_manager() const;

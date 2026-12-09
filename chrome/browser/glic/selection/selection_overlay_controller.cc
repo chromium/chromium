@@ -37,6 +37,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
+#include "chrome/browser/glic/host/context/glic_page_context_fetcher.h"
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -1506,7 +1507,8 @@ void SelectionOverlayController::StartScreenshotFlow() {
                    base::BindOnce(&SelectionOverlayController::PageContextReady,
                                   session_weak_factory_.GetWeakPtr()),
                    std::move(progress_listener),
-                   /*is_screenshot_annotated=*/true);
+                   /*is_screenshot_annotated=*/true,
+                   UrlChangePolicy::kAllowSameDocument);
 }
 
 void SelectionOverlayController::NotifyOverlayClosing() {}

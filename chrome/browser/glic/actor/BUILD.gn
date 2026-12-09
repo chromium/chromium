@@ -85,8 +85,15 @@ source_set("browser_tests") {
     ]
     deps += [
       "//chrome/browser/actor/ui",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/test/base:ui_test_utils",
+      "//components/actor/core",
+      "//components/actor/core:features",
+      "//components/optimization_guide/content/browser:test_support",
       "//components/policy/core/common:test_support",
+      "//components/prefs",
+      "//services/service_manager/public/cpp",
     ]
   }
 }

@@ -313,7 +313,8 @@ void FetchPageContext(
     FetchPageContextCallback callback,
     std::unique_ptr<page_content_annotations::FetchPageProgressListener>
         progress_listener,
-    bool is_screenshot_annotated) {
+    bool is_screenshot_annotated,
+    UrlChangePolicy url_change_policy) {
   CHECK(tab);
   CHECK(callback);
 
@@ -403,6 +404,9 @@ void FetchPageContext(
         url::Origin::Create(web_contents->GetLastCommittedURL());
   }
 #endif
+
+  options.fail_on_same_document_url_change =
+      url_change_policy == UrlChangePolicy::kFailOnChange;
 
   FetchContextState state{
       .tab = tab->GetWeakPtr(),
