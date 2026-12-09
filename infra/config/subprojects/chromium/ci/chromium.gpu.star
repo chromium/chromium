@@ -490,6 +490,15 @@ ci.thin_tester(
             # TODO(crbug.com/331756538): Specify the puppet_production mixin
             # once testing is moved to Ubuntu 22.
         ],
+        per_test_modifications = {
+            "webgl_conformance_tests": targets.mixin(
+                swarming = targets.swarming(
+                    # TODO(crbug.com/592268894): Remove this override once WebGL
+                    # sharding is audited across the entire fleet.
+                    shards = 1,
+                ),
+            ),
+        },
     ),
     targets_settings = targets.settings(
         browser_config = targets.browser_config.RELEASE,
@@ -862,6 +871,13 @@ ci.thin_tester(
                         # now since we are manually applying the number of jobs above.
                         targets.magic_args.GPU_PARALLEL_JOBS: None,
                     },
+                ),
+            ),
+            "webgl_conformance_d3d11_passthrough_tests": targets.mixin(
+                swarming = targets.swarming(
+                    # TODO(crbug.com/592268894): Remove this override once WebGL
+                    # sharding is audited across the entire fleet.
+                    shards = 1,
                 ),
             ),
         },

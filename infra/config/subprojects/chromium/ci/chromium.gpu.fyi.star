@@ -3263,6 +3263,13 @@ ci.thin_tester(
                     shards = 2,
                 ),
             ),
+            "webgl2_conformance_d3d11_passthrough_tests": targets.mixin(
+                swarming = targets.swarming(
+                    # TODO(crbug.com/592268894): Remove this override once WebGL
+                    # sharding is audited across the entire fleet.
+                    shards = 4,
+                ),
+            ),
         },
     ),
     targets_settings = targets.settings(
