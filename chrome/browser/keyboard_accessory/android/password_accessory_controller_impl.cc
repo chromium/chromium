@@ -414,7 +414,11 @@ void PasswordAccessoryControllerImpl::OnOptionSelected(
                 WebAuthnCredentialsDelegate* credentials_delegate =
                     password_client_->GetWebAuthnCredentialsDelegateForDriver(
                         driver)) {
-          CHECK(credentials_delegate->IsSecurityKeyOrHybridFlowAvailable());
+          // The option was built for the frame focused at that time. The frame
+          // that is focused now may not offer the flow.
+          if (!credentials_delegate->IsSecurityKeyOrHybridFlowAvailable()) {
+            return;
+          }
           credentials_delegate->LaunchSecurityKeyOrHybridFlow();
         }
       }

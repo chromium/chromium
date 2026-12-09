@@ -1742,8 +1742,11 @@ TEST_F(PasswordAccessoryControllerTest, ShowAndSelectCredManReentryOption) {
 // Verify that when
 // WebAuthnCredentialsDelegate::IsSecurityKeyOrHybridFlowAvailable returns true,
 // the hybrid passkey option shows on the sheet, and selecting it triggers
-// hybrid passkey sign-in invocation.
-TEST_F(PasswordAccessoryControllerTest, ShowAndSelectHybridPasskeyOption) {
+// hybrid passkey sign-in invocation. Also verify that selecting the stale
+// option is ignored if the flow is no longer available when the option is
+// tapped (e.g. focus moved to a frame without the flow).
+TEST_F(PasswordAccessoryControllerTest,
+       ShowAndSelectOrIgnoreUnavailableHybridPasskeyOption) {
   ON_CALL(*webauthn_credentials_delegate(), IsSecurityKeyOrHybridFlowAvailable)
       .WillByDefault(Return(true));
   CreateSheetController();
@@ -1765,6 +1768,18 @@ TEST_F(PasswordAccessoryControllerTest, ShowAndSelectHybridPasskeyOption) {
           .Build());
 
   EXPECT_CALL(*webauthn_credentials_delegate(), LaunchSecurityKeyOrHybridFlow);
+
+  controller()->OnOptionSelected(
+      autofill::AccessoryAction::CROSS_DEVICE_PASSKEY);
+
+  // Verify the previous expectation before switching to the unavailable flow:
+  // the delegate of the frame that is focused now doesn't offer the flow, so
+  // tapping the stale option must not crash or launch the flow.
+  Mock::VerifyAndClearExpectations(webauthn_credentials_delegate());
+  ON_CALL(*webauthn_credentials_delegate(), IsSecurityKeyOrHybridFlowAvailable)
+      .WillByDefault(Return(false));
+  EXPECT_CALL(*webauthn_credentials_delegate(), LaunchSecurityKeyOrHybridFlow)
+      .Times(0);
 
   controller()->OnOptionSelected(
       autofill::AccessoryAction::CROSS_DEVICE_PASSKEY);
