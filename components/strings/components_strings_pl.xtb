@@ -3158,7 +3158,7 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="6246868321321344665">Twoja organizacja może wyświetlać dane przeglądania, takie jak hasła i historia, zarówno w profilu służbowym, jak i osobistym</translation>
 <translation id="6247135136978128662">Urządzenie dołączone</translation>
 <translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> zmienił(a) tę kartę, <ph name="TAB_TITLE" /></translation>
-<translation id="6248988683584659830">Ustawienia wyszukiwania</translation>
+<translation id="6248988683584659830">Wyszukaj w ustawieniach</translation>
 <translation id="6251906504834538140">{0,plural, =1{Przenoszenie pliku zostało zablokowane}few{Przenoszenie <ph name="FILE_COUNT" /> plików zostało zablokowane}many{Przenoszenie <ph name="FILE_COUNT" /> plików zostało zablokowane}other{Przenoszenie <ph name="FILE_COUNT" /> pliku zostało zablokowane}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />; aby zarządzać pobranymi plikami w Chrome, naciśnij Tab, a potem Enter</translation>
 <translation id="6253380015872250643">Zapisz kartę w Portfelu Google</translation>

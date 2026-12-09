@@ -4772,7 +4772,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="6243774244933267674">Serwer niedostępny</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Okno przeglądania prywatnego nie otworzy się ponownie.}few{# okna przeglądania prywatnego nie otworzą się ponownie.}many{# okien przeglądania prywatnego nie otworzy się ponownie.}other{# okna przeglądania prywatnego nie otworzy się ponownie.}}</translation>
 <translation id="6247557882553405851">Menedżer haseł Google</translation>
-<translation id="6248988683584659830">Ustawienia wyszukiwania</translation>
+<translation id="6248988683584659830">Wyszukaj w ustawieniach</translation>
 <translation id="6250186368828697007">Gdy udostępniasz ekran, szczegóły są ukryte</translation>
 <translation id="6250887692313997958">Wybierz kartę, którą chcesz dodać do widoku dzielonego</translation>
 <translation id="6251870443722440887">Uchwyty GDI</translation>
