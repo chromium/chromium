@@ -62,25 +62,18 @@ const ::testing::Matcher<const ScrollJankV4Result&> kHasNoMissedVsyncs =
 
 struct FutureRealUpdates {
   static constexpr ScrollUpdates::Real kSlow = {
-      .has_inertial_input = false,
       .total_raw_delta_pixels = 0.1,
-      .max_abs_inertial_raw_delta_pixels = 0,
   };
 
   static constexpr ScrollUpdates::Real kFastPositive = {
-      .has_inertial_input = false,
       .total_raw_delta_pixels = 10,
-      .max_abs_inertial_raw_delta_pixels = 0,
   };
 
   static constexpr ScrollUpdates::Real kFastNegative = {
-      .has_inertial_input = false,
       .total_raw_delta_pixels = -10,
-      .max_abs_inertial_raw_delta_pixels = 0,
   };
 
   static constexpr ScrollUpdates::Real kSufficientlyFastFling = {
-      .has_inertial_input = true,
       .total_raw_delta_pixels = 10,
       .max_abs_inertial_raw_delta_pixels = 10,
   };
@@ -337,9 +330,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(103),
                           .last_input_generation_ts = MillisSinceEpoch(111),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(116),
                         .has_inertial_input = false},
@@ -355,9 +346,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(119),
                           .last_input_generation_ts = MillisSinceEpoch(127),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(132),
                         .has_inertial_input = false},
@@ -375,9 +364,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(135),
                           .last_input_generation_ts = MillisSinceEpoch(143),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = -5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = -5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(148),
                         .has_inertial_input = false},
@@ -393,9 +380,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(151),
                           .last_input_generation_ts = MillisSinceEpoch(159),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = -5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = -5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(164),
                         .has_inertial_input = false},
@@ -413,9 +398,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(167),
                           .last_input_generation_ts = MillisSinceEpoch(175),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(180),
                         .has_inertial_input = false},
@@ -431,9 +414,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(183),
                           .last_input_generation_ts = MillisSinceEpoch(191),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 5.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 5.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(196),
                         .has_inertial_input = false},
@@ -469,9 +450,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(103),
                           .last_input_generation_ts = MillisSinceEpoch(111),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(116),
                         .has_inertial_input = false},
@@ -487,9 +466,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(135),
                           .last_input_generation_ts = MillisSinceEpoch(143),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(148),
                         .has_inertial_input = false},
@@ -507,9 +484,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(167),
                           .last_input_generation_ts = MillisSinceEpoch(175),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(180),
                         .has_inertial_input = false},
@@ -525,9 +500,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(199),
                           .last_input_generation_ts = MillisSinceEpoch(207),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(212),
                         .has_inertial_input = false},
@@ -545,9 +518,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(231),
                           .last_input_generation_ts = MillisSinceEpoch(239),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(244),
                         .has_inertial_input = false},
@@ -563,9 +534,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(263),
                           .last_input_generation_ts = MillisSinceEpoch(271),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 1.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 1.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(276),
                         .has_inertial_input = false},
@@ -593,9 +562,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(148)},
       CreateBeginFrameArgs(MillisSinceEpoch(132)));
@@ -606,9 +573,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(119),
                           .last_input_generation_ts = MillisSinceEpoch(127),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(148),
                         .has_inertial_input = false},
@@ -628,9 +593,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(135),
                           .last_input_generation_ts = MillisSinceEpoch(143),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(196),
                         .has_inertial_input = false},
@@ -654,9 +617,7 @@ TEST_F(ScrollJankV4DeciderTest, ScrollWithZeroVsyncs) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(148)}},
       CreateBeginFrameArgs(MillisSinceEpoch(132)));
@@ -667,9 +628,7 @@ TEST_F(ScrollJankV4DeciderTest, ScrollWithZeroVsyncs) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(149)}},
       CreateBeginFrameArgs(MillisSinceEpoch(133)));
@@ -681,9 +640,7 @@ TEST_F(ScrollJankV4DeciderTest, ScrollWithHugeNumberOfMissedVsyncs) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(3),
                          .last_input_generation_ts = MillisSinceEpoch(11),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(32)}},
       CreateBeginFrameArgs(MillisSinceEpoch(16)));
@@ -692,9 +649,7 @@ TEST_F(ScrollJankV4DeciderTest, ScrollWithHugeNumberOfMissedVsyncs) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(19),
                          .last_input_generation_ts = MillisSinceEpoch(27),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(16032)}},
       {.frame_time = MillisSinceEpoch(16016),
@@ -733,9 +688,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparately) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(108),
                          .last_input_generation_ts = MillisSinceEpoch(108),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(116)}},
       CreateBeginFrameArgs(MillisSinceEpoch(100)));
@@ -748,9 +701,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparately) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(124),
                          .last_input_generation_ts = MillisSinceEpoch(124),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(164)}},
       CreateBeginFrameArgs(MillisSinceEpoch(148)));
@@ -758,9 +709,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparately) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(140),
                          .last_input_generation_ts = MillisSinceEpoch(140),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(180)}},
       CreateBeginFrameArgs(MillisSinceEpoch(164)));
@@ -776,9 +725,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollStartOnly) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(108),
                          .last_input_generation_ts = MillisSinceEpoch(108),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(116)}},
       CreateBeginFrameArgs(MillisSinceEpoch(100)));
@@ -790,9 +737,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollStartOnly) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(124),
                          .last_input_generation_ts = MillisSinceEpoch(124),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(164)}},
       CreateBeginFrameArgs(MillisSinceEpoch(148)));
@@ -800,9 +745,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollStartOnly) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(140),
                          .last_input_generation_ts = MillisSinceEpoch(140),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(180)}},
       CreateBeginFrameArgs(MillisSinceEpoch(164)));
@@ -818,9 +761,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollEndOnly) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(108),
                          .last_input_generation_ts = MillisSinceEpoch(108),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(116)}},
       CreateBeginFrameArgs(MillisSinceEpoch(100)));
@@ -832,9 +773,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollEndOnly) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(124),
                          .last_input_generation_ts = MillisSinceEpoch(124),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(164)}},
       CreateBeginFrameArgs(MillisSinceEpoch(148)));
@@ -842,9 +781,7 @@ TEST_F(ScrollJankV4DeciderTest, EvaluatesEachScrollSeparatelyScrollEndOnly) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(140),
                          .last_input_generation_ts = MillisSinceEpoch(140),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 4.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 4.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(180)}},
       CreateBeginFrameArgs(MillisSinceEpoch(164)));
@@ -878,9 +815,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(108),
                          .last_input_generation_ts = MillisSinceEpoch(108),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(116)}},
       CreateBeginFrameArgs(MillisSinceEpoch(100)));
@@ -896,9 +831,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
                 Real{
                     .first_input_generation_ts = MillisSinceEpoch(116) + offset,
                     .last_input_generation_ts = MillisSinceEpoch(116) + offset,
-                    .has_inertial_input = false,
-                    .total_raw_delta_pixels = 2.0f,
-                    .max_abs_inertial_raw_delta_pixels = 0.0f},
+                    .total_raw_delta_pixels = 2.0f},
             .if_synthetic = Synthetic{.first_input_begin_frame_ts =
                                           MillisSinceEpoch(116) + offset,
                                       .has_inertial_input = false},
@@ -921,9 +854,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
           ScrollUpdates(
               Real{.first_input_generation_ts = MillisSinceEpoch(1132),
                    .last_input_generation_ts = MillisSinceEpoch(1132),
-                   .has_inertial_input = false,
-                   .total_raw_delta_pixels = 2.0f,
-                   .max_abs_inertial_raw_delta_pixels = 0.0f},
+                   .total_raw_delta_pixels = 2.0f},
               /* synthetic= */ std::nullopt, kScrollId),
           ScrollDamage{
               DamagingFrame{.presentation_ts = MillisSinceEpoch(1156)}},
@@ -965,9 +896,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
                 Real{
                     .first_input_generation_ts = MillisSinceEpoch(100) + offset,
                     .last_input_generation_ts = MillisSinceEpoch(100) + offset,
-                    .has_inertial_input = false,
-                    .total_raw_delta_pixels = 2.0f,
-                    .max_abs_inertial_raw_delta_pixels = 0.0f},
+                    .total_raw_delta_pixels = 2.0f},
             .if_synthetic = Synthetic{.first_input_begin_frame_ts =
                                           MillisSinceEpoch(100) + offset,
                                       .has_inertial_input = false},
@@ -986,9 +915,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
           ScrollUpdates(
               Real{.first_input_generation_ts = MillisSinceEpoch(1116),
                    .last_input_generation_ts = MillisSinceEpoch(1116),
-                   .has_inertial_input = false,
-                   .total_raw_delta_pixels = 2.0f,
-                   .max_abs_inertial_raw_delta_pixels = 0.0f},
+                   .total_raw_delta_pixels = 2.0f},
               /* synthetic= */ std::nullopt, kScrollId),
           ScrollDamage{
               DamagingFrame{.presentation_ts = MillisSinceEpoch(1124)}},
@@ -1005,9 +932,7 @@ TEST_P(SinglyParameterizedScrollJankV4DeciderTest,
           ScrollUpdates(
               Real{.first_input_generation_ts = MillisSinceEpoch(1132),
                    .last_input_generation_ts = MillisSinceEpoch(1132),
-                   .has_inertial_input = false,
-                   .total_raw_delta_pixels = 2.0f,
-                   .max_abs_inertial_raw_delta_pixels = 0.0f},
+                   .total_raw_delta_pixels = 2.0f},
               /* synthetic= */ std::nullopt, kScrollId),
           ScrollDamage{
               DamagingFrame{.presentation_ts = MillisSinceEpoch(1156)}},
@@ -1046,9 +971,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(324),
                         .has_inertial_input = false},
@@ -1065,9 +988,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(340),
                         .has_inertial_input = false},
@@ -1086,9 +1007,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(148),
                           .last_input_generation_ts = MillisSinceEpoch(148),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(372),
                         .has_inertial_input = false},
@@ -1112,9 +1031,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(388),
                         .has_inertial_input = false},
@@ -1133,9 +1050,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(260),
                           .last_input_generation_ts = MillisSinceEpoch(260),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(484),
                         .has_inertial_input = false},
@@ -1169,9 +1084,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(324),
                         .has_inertial_input = false},
@@ -1188,9 +1101,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(340),
                         .has_inertial_input = false},
@@ -1210,9 +1121,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(148),
                           .last_input_generation_ts = MillisSinceEpoch(148),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = -4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = -4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(372),
                         .has_inertial_input = false},
@@ -1229,9 +1138,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = -4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = -4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(388),
                         .has_inertial_input = false},
@@ -1252,9 +1159,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(260),
                           .last_input_generation_ts = MillisSinceEpoch(260),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(484),
                         .has_inertial_input = false},
@@ -1300,9 +1205,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(324),
                         .has_inertial_input = false},
@@ -1319,9 +1222,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(340),
                         .has_inertial_input = false},
@@ -1340,9 +1241,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(148),
                           .last_input_generation_ts = MillisSinceEpoch(148),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(372),
                         .has_inertial_input = false},
@@ -1359,9 +1258,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(388),
                         .has_inertial_input = false},
@@ -1380,9 +1277,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(260),
                           .last_input_generation_ts = MillisSinceEpoch(260),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(484),
                         .has_inertial_input = false},
@@ -1417,9 +1312,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(164),
                         .has_inertial_input = false},
@@ -1438,7 +1331,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1482,9 +1374,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 2.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 2.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(164),
                         .has_inertial_input = false},
@@ -1503,7 +1393,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1540,9 +1429,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(164),
                         .has_inertial_input = false},
@@ -1561,7 +1448,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.1f,
                           .max_abs_inertial_raw_delta_pixels = 0.1f},
           .if_synthetic =
@@ -1596,9 +1482,7 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = false,
-                          .total_raw_delta_pixels = 4.0f,
-                          .max_abs_inertial_raw_delta_pixels = 0.0f},
+                          .total_raw_delta_pixels = 4.0f},
           .if_synthetic =
               Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(164),
                         .has_inertial_input = false},
@@ -1616,7 +1500,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest,
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1655,7 +1538,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringFastFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1674,7 +1556,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringFastFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1694,7 +1575,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringFastFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(148),
                           .last_input_generation_ts = MillisSinceEpoch(148),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1713,7 +1593,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringFastFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.1f,
                           .max_abs_inertial_raw_delta_pixels = 0.1f},
           .if_synthetic =
@@ -1734,7 +1613,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringFastFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(260),
                           .last_input_generation_ts = MillisSinceEpoch(260),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1775,7 +1653,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringSlowFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(100),
                           .last_input_generation_ts = MillisSinceEpoch(100),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1794,7 +1671,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringSlowFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(116),
                           .last_input_generation_ts = MillisSinceEpoch(116),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.5f,
                           .max_abs_inertial_raw_delta_pixels = 0.5f},
           .if_synthetic =
@@ -1815,7 +1691,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringSlowFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(148),
                           .last_input_generation_ts = MillisSinceEpoch(148),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.1f,
                           .max_abs_inertial_raw_delta_pixels = 0.1f},
           .if_synthetic =
@@ -1834,7 +1709,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringSlowFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(164),
                           .last_input_generation_ts = MillisSinceEpoch(164),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.1f,
                           .max_abs_inertial_raw_delta_pixels = 0.1f},
           .if_synthetic =
@@ -1855,7 +1729,6 @@ TEST_P(DoublyParameterizedScrollJankV4DeciderTest, MissedVsyncDuringSlowFling) {
       {
           .if_real = Real{.first_input_generation_ts = MillisSinceEpoch(260),
                           .last_input_generation_ts = MillisSinceEpoch(260),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = 0.1f,
                           .max_abs_inertial_raw_delta_pixels = 0.1f},
           .if_synthetic =
@@ -1927,9 +1800,7 @@ TEST_P(ScrollJankV4DeciderRunningConsistentyTests,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(100),
                          .last_input_generation_ts = MicrosSinceEpoch(108100),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(164)}},
       CreateBeginFrameArgs(MillisSinceEpoch(148)));
@@ -1939,9 +1810,7 @@ TEST_P(ScrollJankV4DeciderRunningConsistentyTests,
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(116),
                          .last_input_generation_ts = MillisSinceEpoch(124),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(180)}},
       CreateBeginFrameArgs(MillisSinceEpoch(164)));
@@ -1951,9 +1820,7 @@ TEST_P(ScrollJankV4DeciderRunningConsistentyTests,
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(132),
                          .last_input_generation_ts = MicrosSinceEpoch(139800),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(196)}},
       CreateBeginFrameArgs(MillisSinceEpoch(180)));
@@ -1992,9 +1859,7 @@ TEST_P(ScrollJankV4DeciderRunningConsistentyTests,
   ScrollJankV4Result result4 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = params.input_ts,
                          .last_input_generation_ts = params.input_ts,
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(260)}},
       CreateBeginFrameArgs(MillisSinceEpoch(244)));
@@ -2082,9 +1947,7 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(148)}},
       CreateBeginFrameArgs(MillisSinceEpoch(132)));
@@ -2093,9 +1956,7 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{NonDamagingFrame{}},
       CreateBeginFrameArgs(MillisSinceEpoch(148)));
@@ -2104,9 +1965,7 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(151),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{NonDamagingFrame{}},
       CreateBeginFrameArgs(MillisSinceEpoch(180)));
@@ -2116,7 +1975,6 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result4 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(196),
                          .last_input_generation_ts = MillisSinceEpoch(196),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 2.0f,
                          .max_abs_inertial_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
@@ -2127,7 +1985,6 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result5 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(244),
                          .last_input_generation_ts = MillisSinceEpoch(244),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 2.0f,
                          .max_abs_inertial_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
@@ -2138,7 +1995,6 @@ TEST_F(ScrollJankV4DeciderTest, JankyNonDamagingFrames) {
   ScrollJankV4Result result6 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(260),
                          .last_input_generation_ts = MillisSinceEpoch(260),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 2.0f,
                          .max_abs_inertial_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
@@ -2170,9 +2026,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.1f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.1f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(148)}},
       CreateBeginFrameArgs(MillisSinceEpoch(132)));
@@ -2181,9 +2035,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.1f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.1f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{NonDamagingFrame{}},
       CreateBeginFrameArgs(MillisSinceEpoch(164)));
@@ -2195,7 +2047,6 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(151),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 0.1f,
                          .max_abs_inertial_raw_delta_pixels = 0.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
@@ -2206,9 +2057,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result4 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(167),
                          .last_input_generation_ts = MillisSinceEpoch(175),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.1f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.1f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{NonDamagingFrame{}},
       CreateBeginFrameArgs(MillisSinceEpoch(196)));
@@ -2217,9 +2066,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result5 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(183),
                          .last_input_generation_ts = MillisSinceEpoch(191),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 0.1f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 0.1f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{NonDamagingFrame{}},
       CreateBeginFrameArgs(MillisSinceEpoch(244)));
@@ -2252,9 +2099,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(132)},
       CreateBeginFrameArgs(MillisSinceEpoch(116)));
@@ -2264,9 +2109,7 @@ TEST_F(ScrollJankV4DeciderTest,
       ScrollUpdates(
           Real{.first_input_generation_ts = MillisSinceEpoch(119),
                .last_input_generation_ts = MillisSinceEpoch(127),
-               .has_inertial_input = false,
-               .total_raw_delta_pixels = 2.0f,
-               .max_abs_inertial_raw_delta_pixels = 0.0f},
+               .total_raw_delta_pixels = 2.0f},
           Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(148)},
           kScrollId),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)},
@@ -2304,9 +2147,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
                          .last_input_generation_ts = MillisSinceEpoch(111),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 2.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 2.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(132)},
       CreateBeginFrameArgs(MillisSinceEpoch(116)));
@@ -2316,9 +2157,7 @@ TEST_F(ScrollJankV4DeciderTest,
       ScrollUpdates(
           Real{.first_input_generation_ts = MillisSinceEpoch(135),
                .last_input_generation_ts = MillisSinceEpoch(143),
-               .has_inertial_input = false,
-               .total_raw_delta_pixels = 2.0f,
-               .max_abs_inertial_raw_delta_pixels = 0.0f},
+               .total_raw_delta_pixels = 2.0f},
           Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(132)},
           kScrollId),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)},
@@ -2337,9 +2176,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(95),
                          .last_input_generation_ts = MillisSinceEpoch(95),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
       {.frame_time = MillisSinceEpoch(100), .interval = kOldInterval});
@@ -2350,9 +2187,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(127),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(140)}},
       {.frame_time = MillisSinceEpoch(132), .interval = kNewInterval});
@@ -2365,9 +2200,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(159),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(172)}},
       {.frame_time = MillisSinceEpoch(164), .interval = kNewInterval});
@@ -2384,9 +2217,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(95),
                          .last_input_generation_ts = MillisSinceEpoch(95),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
       {.frame_time = MillisSinceEpoch(100), .interval = kOldInterval});
@@ -2397,9 +2228,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(127),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(140)}},
       {.frame_time = MillisSinceEpoch(132), .interval = kNewInterval});
@@ -2412,9 +2241,7 @@ TEST_F(ScrollJankV4DeciderTest,
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(159),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(172)}},
       {.frame_time = MillisSinceEpoch(164), .interval = kNewInterval});
@@ -2431,9 +2258,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(95),
                          .last_input_generation_ts = MillisSinceEpoch(95),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
       {.frame_time = MillisSinceEpoch(100),
@@ -2448,9 +2273,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(127),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(140)}},
       {.frame_time = MillisSinceEpoch(132),
@@ -2468,9 +2291,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(159),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(172)}},
       {.frame_time = MillisSinceEpoch(164),
@@ -2492,9 +2313,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
   ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(95),
                          .last_input_generation_ts = MillisSinceEpoch(95),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
       {.frame_time = MillisSinceEpoch(100),
@@ -2509,9 +2328,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(127),
                          .last_input_generation_ts = MillisSinceEpoch(127),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(140)}},
       {.frame_time = MillisSinceEpoch(132),
@@ -2529,9 +2346,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(159),
                          .last_input_generation_ts = MillisSinceEpoch(159),
-                         .has_inertial_input = false,
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                         .total_raw_delta_pixels = 5.0f},
                     /* synthetic= */ std::nullopt, kScrollId),
       ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(172)}},
       {.frame_time = MillisSinceEpoch(164),
@@ -2543,6 +2358,44 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
   EXPECT_EQ(result3.vsync_interval, kNewDerivedInterval);
   EXPECT_EQ(result3.vsync_interval_type,
             VsyncIntervalType::kPreviousDeadlineDerived);
+}
+
+TEST_F(ScrollJankV4DeciderTest, ZeroDeltaRealInertialFrame) {
+  // F1: Fast regular scroll frame.
+  ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(100),
+                         .last_input_generation_ts = MillisSinceEpoch(100),
+                         .total_raw_delta_pixels = 5.0f},
+                    /* synthetic= */ std::nullopt, kScrollId),
+      DamagingFrame{.presentation_ts = MillisSinceEpoch(132)},
+      CreateBeginFrameArgs(MillisSinceEpoch(116)));
+  EXPECT_THAT(result1, kHasNoMissedVsyncs);
+
+  // F2: 1 VSync missed, real inertial frame with 0.0f raw delta. Below the
+  // fling threshold so F2 itself is not janky, but it must still record
+  // `has_inertial_input == true` for subsequent frames.
+  ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(148),
+                         .last_input_generation_ts = MillisSinceEpoch(148),
+                         .total_raw_delta_pixels = 0.0f,
+                         .max_abs_inertial_raw_delta_pixels = 0.0f},
+                    /* synthetic= */ std::nullopt, kScrollId),
+      DamagingFrame{.presentation_ts = MillisSinceEpoch(164)},
+      CreateBeginFrameArgs(MillisSinceEpoch(148)));
+  EXPECT_THAT(result2, kHasNoMissedVsyncs);
+
+  // F3: 1 VSync missed, fast real inertial frame. Because F2 was inertial, F3
+  // must be classified as `kMissedVsyncDuringFling` (even though F2 had 0
+  // delta and `kSlow` velocity).
+  ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(180),
+                         .last_input_generation_ts = MillisSinceEpoch(180),
+                         .total_raw_delta_pixels = 0.5f,
+                         .max_abs_inertial_raw_delta_pixels = 0.5f},
+                    /* synthetic= */ std::nullopt, kScrollId),
+      DamagingFrame{.presentation_ts = MillisSinceEpoch(196)},
+      CreateBeginFrameArgs(MillisSinceEpoch(180)));
+  EXPECT_THAT(result3, HasMissedVsyncs(JankReason::kMissedVsyncDuringFling, 1));
 }
 
 TEST_F(ScrollJankV4DeciderTest, IsValidFrame) {

@@ -107,9 +107,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 10,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1001));
@@ -137,9 +135,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
                 ElementsAre(ScrollJankV4Frame::Stage{ScrollUpdates(
                     Real{.first_input_generation_ts = MillisecondsTicks(120),
                          .last_input_generation_ts = MillisecondsTicks(120),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 20,
-                         .max_abs_inertial_raw_delta_pixels = 0,
                          .first_input_trace_id = TraceId(2)},
                     /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1002));
@@ -176,9 +172,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
                         Real{
                             .first_input_generation_ts = MillisecondsTicks(140),
                             .last_input_generation_ts = MillisecondsTicks(140),
-                            .has_inertial_input = false,
                             .total_raw_delta_pixels = 30,
-                            .max_abs_inertial_raw_delta_pixels = 0,
                             .first_input_trace_id = TraceId(3),
                         },
                         /* synthetic= */ std::nullopt, scroll2_id)}));
@@ -229,9 +223,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
                 ElementsAre(ScrollJankV4Frame::Stage{ScrollUpdates(
                     Real{.first_input_generation_ts = MillisecondsTicks(155),
                          .last_input_generation_ts = MillisecondsTicks(160),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 90,
-                         .max_abs_inertial_raw_delta_pixels = 0,
                          .first_input_trace_id = TraceId(4)},
                     /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1005));
@@ -265,9 +257,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
                         Real{
                             .first_input_generation_ts = MillisecondsTicks(175),
                             .last_input_generation_ts = MillisecondsTicks(175),
-                            .has_inertial_input = false,
                             .total_raw_delta_pixels = 60,
-                            .max_abs_inertial_raw_delta_pixels = 0,
                             .first_input_trace_id = TraceId(6),
                         },
                         /* synthetic= */ std::nullopt, scroll2_id)},
@@ -316,9 +306,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(205),
                      .last_input_generation_ts = MillisecondsTicks(205),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 70,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(7)},
                 /* synthetic= */ std::nullopt, scroll3_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1008));
@@ -346,9 +334,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RegularScrolls) {
                 ElementsAre(ScrollJankV4Frame::Stage{ScrollUpdates(
                     Real{.first_input_generation_ts = MillisecondsTicks(220),
                          .last_input_generation_ts = MillisecondsTicks(220),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 80,
-                         .max_abs_inertial_raw_delta_pixels = 0,
                          .first_input_trace_id = TraceId(8)},
                     /* synthetic= */ std::nullopt, scroll3_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1009));
@@ -398,9 +384,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 100,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1001));
@@ -439,9 +423,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrolls) {
                         Real{
                             .first_input_generation_ts = MillisecondsTicks(125),
                             .last_input_generation_ts = MillisecondsTicks(125),
-                            .has_inertial_input = false,
                             .total_raw_delta_pixels = 50,
-                            .max_abs_inertial_raw_delta_pixels = 0,
                             .first_input_trace_id = TraceId(3),
                         },
                         /* synthetic= */ std::nullopt, scroll1_id)},
@@ -475,9 +457,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(135),
                      .last_input_generation_ts = MillisecondsTicks(135),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 300,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(4)},
                 /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1003));
@@ -516,9 +496,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest,
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 100,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)},
             ScrollJankV4Frame::Stage{ScrollEnd{}}));
@@ -576,9 +554,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreUpdatesFromPreviousScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 100,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1001));
@@ -611,9 +587,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreUpdatesFromPreviousScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(115),
                      .last_input_generation_ts = MillisecondsTicks(115),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 200,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(2)},
                 /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1002));
@@ -665,9 +639,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreUpdatesFromPreviousScrolls) {
                 ElementsAre(ScrollJankV4Frame::Stage{ScrollUpdates(
                     Real{.first_input_generation_ts = MillisecondsTicks(125),
                          .last_input_generation_ts = MillisecondsTicks(125),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 400,
-                         .max_abs_inertial_raw_delta_pixels = 0,
                          .first_input_trace_id = TraceId(4)},
                     /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1004));
@@ -701,9 +673,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreEndsFromPreviousScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 100,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1001));
@@ -736,9 +706,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreEndsFromPreviousScrolls) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(115),
                      .last_input_generation_ts = MillisecondsTicks(115),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 200,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(2)},
                 /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1002));
@@ -784,9 +752,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, IgnoreEndsFromPreviousScrolls) {
                 ElementsAre(ScrollJankV4Frame::Stage{ScrollUpdates(
                     Real{.first_input_generation_ts = MillisecondsTicks(125),
                          .last_input_generation_ts = MillisecondsTicks(125),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 400,
-                         .max_abs_inertial_raw_delta_pixels = 0,
                          .first_input_trace_id = TraceId(4)},
                     /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1004));
@@ -820,9 +786,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrollsAndLateUpdates) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(105),
                      .last_input_generation_ts = MillisecondsTicks(105),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 10,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(1)},
                 /* synthetic= */ std::nullopt, scroll1_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1001));
@@ -855,9 +819,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrollsAndLateUpdates) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(115),
                      .last_input_generation_ts = MillisecondsTicks(115),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 20,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(2)},
                 /* synthetic= */ std::nullopt, scroll2_id)}));
     EXPECT_THAT(events_metrics, AllHaveResultId(1002));
@@ -902,9 +864,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, OverlappingScrollsAndLateUpdates) {
             ScrollJankV4Frame::Stage{ScrollUpdates(
                 Real{.first_input_generation_ts = MillisecondsTicks(130),
                      .last_input_generation_ts = MillisecondsTicks(130),
-                     .has_inertial_input = false,
                      .total_raw_delta_pixels = 40,
-                     .max_abs_inertial_raw_delta_pixels = 0,
                      .first_input_trace_id = TraceId(4)},
                 /* synthetic= */ std::nullopt, scroll2_id)},
             ScrollJankV4Frame::Stage{ScrollEnd{}}));
@@ -944,9 +904,8 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RealUpdatesOnly) {
                       Real{
                           .first_input_generation_ts = MillisecondsTicks(105),
                           .last_input_generation_ts = MillisecondsTicks(120),
-                          .has_inertial_input = false,
                           .total_raw_delta_pixels = 500,
-                          .max_abs_inertial_raw_delta_pixels = 0,
+                          .max_abs_inertial_raw_delta_pixels = std::nullopt,
                           .first_input_trace_id = TraceId(2),
                       },
                       /* synthetic= */ std::nullopt, scroll1_id)}));
@@ -979,9 +938,35 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, RealUpdatesOnlyInertial) {
                       Real{
                           .first_input_generation_ts = MillisecondsTicks(110),
                           .last_input_generation_ts = MillisecondsTicks(130),
-                          .has_inertial_input = true,
                           .total_raw_delta_pixels = -50,
-                          .max_abs_inertial_raw_delta_pixels = 30,
+                          .max_abs_inertial_raw_delta_pixels = 30.0f,
+                          .first_input_trace_id = TraceId(3),
+                      },
+                      /* synthetic= */ std::nullopt, scroll1_id)}));
+}
+
+TEST_F(ScrollJankV4FrameStageCalculatorTest, RealUpdatesOnlyInertialZeroDelta) {
+  base::TimeTicks scroll1_id = MillisecondsTicks(100);
+
+  EventMetrics::List events_metrics;
+  events_metrics.push_back(metrics_creator_.InertialGestureScrollUpdateBuilder()
+                               .SetTimestamp(MillisecondsTicks(110))
+                               .SetScrollBeginArrivalTimestamp(scroll1_id)
+                               .SetDelta(0.0f)
+                               .SetIsSynthetic(false)
+                               .SetTraceId(TraceId(3))
+                               .Build());
+
+  auto stages = calculator_.CalculateStages(events_metrics, kResultId);
+  EXPECT_THAT(
+      stages,
+      ElementsAre(ScrollJankV4Frame::Stage{ScrollStart{}},
+                  ScrollJankV4Frame::Stage{ScrollUpdates(
+                      Real{
+                          .first_input_generation_ts = MillisecondsTicks(110),
+                          .last_input_generation_ts = MillisecondsTicks(110),
+                          .total_raw_delta_pixels = 0.0f,
+                          .max_abs_inertial_raw_delta_pixels = 0.0f,
                           .first_input_trace_id = TraceId(3),
                       },
                       /* synthetic= */ std::nullopt, scroll1_id)}));
@@ -1088,9 +1073,7 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, StatsRealAndSyntheticUpdates) {
                       Real{
                           .first_input_generation_ts = MillisecondsTicks(105),
                           .last_input_generation_ts = MillisecondsTicks(105),
-                          .has_inertial_input = false,
                           .total_raw_delta_pixels = 200,
-                          .max_abs_inertial_raw_delta_pixels = 0,
                           .first_input_trace_id = TraceId(2),
                       },
                       Synthetic{

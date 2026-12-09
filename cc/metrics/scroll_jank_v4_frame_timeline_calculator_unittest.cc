@@ -183,7 +183,6 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, OneNonDamagingFrame) {
                Real{
                    .first_input_generation_ts = MillisecondsTicks(10),
                    .last_input_generation_ts = MillisecondsTicks(13),
-                   .has_inertial_input = true,
                    .total_raw_delta_pixels = 10.0f,
                    .max_abs_inertial_raw_delta_pixels = 4.0f,
                },
@@ -284,9 +283,7 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
                    Real{
                        .first_input_generation_ts = MillisecondsTicks(10),
                        .last_input_generation_ts = MillisecondsTicks(11),
-                       .has_inertial_input = false,
                        .total_raw_delta_pixels = 3.0f,
-                       .max_abs_inertial_raw_delta_pixels = 0.0f,
                    },
                    /* synthetic= */ std::nullopt,
                    /* scroll_begin_arrival_timestamp= */
@@ -300,9 +297,7 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
                   Real{
                       .first_input_generation_ts = MillisecondsTicks(12),
                       .last_input_generation_ts = MillisecondsTicks(13),
-                      .has_inertial_input = false,
                       .total_raw_delta_pixels = 30.0f,
-                      .max_abs_inertial_raw_delta_pixels = 0.0f,
                   },
                   /* synthetic= */ std::nullopt,
                   /* scroll_begin_arrival_timestamp= */
@@ -316,7 +311,6 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
                   Real{
                       .first_input_generation_ts = MillisecondsTicks(14),
                       .last_input_generation_ts = MillisecondsTicks(15),
-                      .has_inertial_input = true,
                       .total_raw_delta_pixels = 300.0f,
                       .max_abs_inertial_raw_delta_pixels = 200.0f,
                   },
@@ -428,7 +422,6 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, OneDamagingFrame) {
                Real{
                    .first_input_generation_ts = MillisecondsTicks(10),
                    .last_input_generation_ts = MillisecondsTicks(15),
-                   .has_inertial_input = true,
                    .total_raw_delta_pixels = 333.0f,
                    .max_abs_inertial_raw_delta_pixels = 200.0f,
                },
@@ -580,9 +573,7 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest,
                    Real{
                        .first_input_generation_ts = MillisecondsTicks(11),
                        .last_input_generation_ts = MillisecondsTicks(12),
-                       .has_inertial_input = false,
                        .total_raw_delta_pixels = 3.0f,
-                       .max_abs_inertial_raw_delta_pixels = 0.0f,
                    },
                    /* synthetic= */ std::nullopt,
                    /* scroll_begin_arrival_timestamp= */
@@ -603,7 +594,6 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest,
                    Real{
                        .first_input_generation_ts = MillisecondsTicks(14),
                        .last_input_generation_ts = MillisecondsTicks(19),
-                       .has_inertial_input = true,
                        .total_raw_delta_pixels = 3330.0f,
                        .max_abs_inertial_raw_delta_pixels = 2000.0f,
                    },

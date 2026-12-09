@@ -194,7 +194,7 @@ ScrollJankV4Result ScrollJankV4Decider::DecideJankForFrameWithScrollUpdates(
   // Finally, update internal state for the next iteration.
   prev_frame_data_ = {
       .has_inertial_input = updates.real().has_value()
-                                ? updates.real()->has_inertial_input
+                                ? updates.real()->has_inertial_input()
                                 : updates.synthetic()->has_inertial_input,
       .most_recent_real_frame_velocity =
           [&]() {
@@ -322,8 +322,9 @@ bool ScrollJankV4Decider::IsSufficientlyFastFling(
     const ScrollUpdates::Real& real_updates) {
   static const double kFlingContinuityThreshold =
       features::kScrollJankV4MetricFlingContinuityThreshold.Get();
-  return real_updates.max_abs_inertial_raw_delta_pixels >=
-         kFlingContinuityThreshold;
+  return real_updates.max_abs_inertial_raw_delta_pixels.has_value() &&
+         *real_updates.max_abs_inertial_raw_delta_pixels >=
+             kFlingContinuityThreshold;
 }
 
 // static

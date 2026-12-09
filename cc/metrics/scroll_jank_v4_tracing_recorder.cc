@@ -72,9 +72,9 @@ void PopulateScrollUpdatesRealProto(
     out.set_first_event_latency_id(real.first_input_trace_id->value());
   }
   out.set_total_raw_delta_pixels(real.total_raw_delta_pixels);
-  if (real.has_inertial_input) {
+  if (real.max_abs_inertial_raw_delta_pixels.has_value()) {
     out.set_max_abs_inertial_raw_delta_pixels(
-        real.max_abs_inertial_raw_delta_pixels);
+        *real.max_abs_inertial_raw_delta_pixels);
   }
 }
 

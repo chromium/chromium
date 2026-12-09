@@ -172,7 +172,6 @@ TEST_F(ScrollJankV4RecorderTest, IrrelevantTracingCategory) {
   ScrollJankV4TracingRecorder::RecordTraceEvents(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
                          .last_input_generation_ts = MillisSinceEpoch(30),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 5.0f,
                          .max_abs_inertial_raw_delta_pixels = 4.0f,
                          .first_input_trace_id = TraceId(99)},
@@ -245,7 +244,6 @@ TEST_F(ScrollJankV4RecorderTest, RealDamagingFrame) {
   ScrollJankV4TracingRecorder::RecordTraceEvents(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
                          .last_input_generation_ts = MillisSinceEpoch(30),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = 5.0f,
                          .max_abs_inertial_raw_delta_pixels = 4.0f,
                          .first_input_trace_id = TraceId(99)},
@@ -388,7 +386,6 @@ TEST_F(ScrollJankV4RecorderTest,
   ScrollJankV4TracingRecorder::RecordTraceEvents(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
                          .last_input_generation_ts = MillisSinceEpoch(30),
-                         .has_inertial_input = true,
                          .total_raw_delta_pixels = -5.0f,
                          .max_abs_inertial_raw_delta_pixels = 4.0f,
                          .first_input_trace_id = TraceId(99)},
@@ -793,9 +790,7 @@ TEST_F(ScrollJankV4RecorderTest, RealNonDamagingFrameWithInputAfterBeginFrame) {
   ScrollJankV4TracingRecorder::RecordTraceEvents(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(55),
                          .last_input_generation_ts = MillisSinceEpoch(60),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = -5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f,
                          .first_input_trace_id = TraceId(99)},
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
@@ -836,9 +831,7 @@ TEST_F(ScrollJankV4RecorderTest, DeadlineDerivedInterval) {
   ScrollJankV4TracingRecorder::RecordTraceEvents(
       ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
                          .last_input_generation_ts = MillisSinceEpoch(30),
-                         .has_inertial_input = false,
                          .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 0.0f,
                          .first_input_trace_id = TraceId(99)},
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),

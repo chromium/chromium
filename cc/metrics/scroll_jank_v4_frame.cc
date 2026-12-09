@@ -55,6 +55,10 @@ ScrollJankV4Frame::Stage::ScrollUpdates::ScrollUpdates(
       synthetic_(std::move(synthetic)),
       scroll_begin_arrival_timestamp_(scroll_begin_arrival_timestamp) {
   CHECK(real_.has_value() || synthetic_.has_value());
+  if (real_.has_value() &&
+      real_->max_abs_inertial_raw_delta_pixels.has_value()) {
+    CHECK_GE(*real_->max_abs_inertial_raw_delta_pixels, 0.0f);
+  }
 }
 
 ScrollJankV4Frame::Stage::Stage(

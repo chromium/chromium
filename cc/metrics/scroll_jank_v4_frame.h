@@ -6,6 +6,7 @@
 #define CC_METRICS_SCROLL_JANK_V4_FRAME_H_
 
 #include <concepts>
+#include <optional>
 #include <ostream>
 #include <variant>
 
@@ -101,10 +102,16 @@ struct CC_EXPORT ScrollJankV4Frame {
       struct CC_EXPORT Real {
         base::TimeTicks first_input_generation_ts;
         base::TimeTicks last_input_generation_ts;
-        bool has_inertial_input;
         float total_raw_delta_pixels;
-        float max_abs_inertial_raw_delta_pixels;
-        std::optional<EventMetrics::TraceId> first_input_trace_id;
+        // Maximum absolute raw delta of all real inertial scroll updates in
+        // this frame. Empty iff there were no real inertial scroll updates.
+        std::optional<float> max_abs_inertial_raw_delta_pixels = std::nullopt;
+        std::optional<EventMetrics::TraceId> first_input_trace_id =
+            std::nullopt;
+
+        constexpr bool has_inertial_input() const {
+          return max_abs_inertial_raw_delta_pixels.has_value();
+        }
 
         bool operator==(const Real&) const = default;
       };
@@ -192,7 +199,8 @@ template <typename T>
                    ScrollJankV4Frame::Stage::ScrollUpdates::Real,
                    ScrollJankV4Frame::Stage::ScrollUpdates::Synthetic,
                    EventMetrics::TraceId,
-                   base::TimeDelta>
+                   base::TimeDelta,
+                   float>
 inline std::ostream& operator<<(std::ostream& os,
                                 const std::optional<T>& value) {
   if (value.has_value()) {
@@ -237,7 +245,6 @@ inline std::ostream& operator<<(
             << real_updates.first_input_generation_ts
             << ", last_input_generation_ts: "
             << real_updates.last_input_generation_ts
-            << ", has_inertial_input: " << real_updates.has_inertial_input
             << ", total_raw_delta_pixels: "
             << real_updates.total_raw_delta_pixels
             << ", max_abs_inertial_raw_delta_pixels: "

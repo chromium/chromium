@@ -38,12 +38,6 @@ bool ScrollJankV4DecisionQueue::ProcessFrameWithScrollUpdates(
     const ScrollUpdates& updates,
     const ScrollDamage& damage,
     const ScrollJankV4Frame::BeginFrameArgsForScrollJank& args) {
-  // TODO(crbug.com/464210135): Enforce the below invariant about
-  // `has_inertial_input` and `max_abs_inertial_raw_delta_pixels` in
-  // `ScrollUpdates::Real`.
-  CHECK(!updates.real().has_value() || updates.real()->has_inertial_input ||
-        updates.real()->max_abs_inertial_raw_delta_pixels == 0);
-
   if (!AcceptFrameIfValidAndChronological(updates, damage, args)) {
     return false;
   }
