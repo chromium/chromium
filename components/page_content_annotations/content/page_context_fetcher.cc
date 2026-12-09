@@ -1178,8 +1178,7 @@ BASE_FEATURE(kGlicScreenshotPasswordRedaction,
 BASE_FEATURE(kGlicScreenshotSensitivePaymentRedaction,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicEmbeddedPdfBytesExtraction,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kGlicEmbeddedPdfBytesExtraction, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPageContextFetcherPdfExtraction,
              base::FEATURE_ENABLED_BY_DEFAULT);
