@@ -13,6 +13,8 @@ source_set("search") {
     "appearance_section.h",
     "people_section.cc",
     "people_section.h",
+    "performance_section.cc",
+    "performance_section.h",
     "privacy_section.cc",
     "privacy_section.h",
     "security_section.cc",
@@ -44,6 +46,7 @@ source_set("search") {
     "//components/spellcheck/browser",
     "//components/strings",
     "//third_party/blink/public:buildflags",
+    "//third_party/blink/public/common",
     "//ui/base",
   ]
 
@@ -75,6 +78,7 @@ source_set("unit_tests") {
   sources = [
     "appearance_section_unittest.cc",
     "people_section_unittest.cc",
+    "performance_section_unittest.cc",
     "privacy_section_unittest.cc",
     "security_section_unittest.cc",
     "settings_search_handler_unittest.cc",
