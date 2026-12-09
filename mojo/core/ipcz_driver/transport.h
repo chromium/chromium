@@ -301,10 +301,16 @@ class MOJO_SYSTEM_IMPL_EXPORT Transport : public Object<Transport>,
   base::Lock lock_;
   scoped_refptr<Channel> channel_ GUARDED_BY(lock_);
 
-  // Transmissions prior to activation must be queued, as the Channel is not
-  // created until then. Queued messages are stored here. Once the Transport has
-  // been activated, this is no longer used.
+  // Transmissions prior to and during activation must be queued until the
+  // Channel is created, started, and flushed of earlier queued messages. Once
+  // Activate() completes, this is no longer used.
   std::vector<PendingTransmission> pending_transmissions_ GUARDED_BY(lock_);
+
+  // True from when Activate() creates the Channel until it has started the
+  // Channel and written `pending_transmissions_` to it. Transmit() keeps
+  // queueing in the meantime, so that no transmission overtakes the queued
+  // ones.
+  bool is_activating_ GUARDED_BY(lock_) = false;
 
   // NOTE: Channel does not retain a reference to its Delegate (this Transport,
   // in our case) and it may call back into us from any thread as long as it's

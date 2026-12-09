@@ -42,6 +42,8 @@
 -InvitationTest.BrokenIsolatedInvitationTransportBreaksAttachedPipe
 -InvitationTest.MultiBrokerNetwork
 -InvitationTest.NonBrokerToNonBroker
+-InvitationTest.NonBrokerToNonBrokerInviteeWriteWhileConnecting
+-InvitationTest.NonBrokerToNonBrokerWriteWhileConnecting
 -InvitationTest.ProcessErrors
 -InvitationTest.SendInvitation
 -InvitationTest.SendInvitationMultiplePipes

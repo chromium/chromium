@@ -28,11 +28,14 @@
 #include "base/process/process.h"
 #include "base/process/process_metrics.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_timeouts.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "mojo/buildflags.h"
@@ -100,6 +103,20 @@ class MAYBE_InvitationTest : public test::MojoTestBase {
     base::WaitForMultiprocessTestChildExit(
         process, TestTimeouts::action_timeout(), &wait_result);
     EXPECT_EQ(0, wait_result);
+    process.Close();
+  }
+
+  static void WaitForProcessToTerminateOrKill(
+      base::Process& process,
+      base::TimeDelta timeout,
+      std::string_view timeout_message) {
+    int exit_code = -1;
+    if (base::WaitForMultiprocessTestChildExit(process, timeout, &exit_code)) {
+      EXPECT_EQ(0, exit_code);
+    } else {
+      ADD_FAILURE() << timeout_message;
+      base::TerminateMultiProcessTestChild(process, 1, /*wait=*/true);
+    }
     process.Close();
   }
 
@@ -798,6 +815,152 @@ DEFINE_TEST_CLIENT(NonBrokerToNonBrokerClient) {
   EXPECT_EQ("bye", ReadMessage(host));
   MojoClose(host);
   MojoClose(pipe_to_test);
+}
+
+// Bounds the number of messages that a test client writes while it connects to
+// another one, in case that takes a long time.
+#if BUILDFLAG(IS_FUCHSIA)
+// Keep unread messages well below Zircon's per-channel pending message limit
+// (ChannelFuchsia has no user-space write queue).
+constexpr uint32_t kMaxMessagesWhileConnecting = 1000;
+#else
+constexpr uint32_t kMaxMessagesWhileConnecting = 20000;
+#endif
+
+void WriteMessagesWhileConnecting(MojoHandle peer) {
+  // The IO thread connects to `peer` in the meantime. The peer's greeting can
+  // only arrive once it has done so.
+  uint32_t num_messages = 0;
+  while (num_messages < kMaxMessagesWhileConnecting &&
+         !(test::MojoTestBase::GetSignalsState(peer).satisfied_signals &
+           MOJO_HANDLE_SIGNAL_READABLE)) {
+    test::MojoTestBase::WriteMessage(peer,
+                                     base::NumberToString(num_messages++));
+  }
+  EXPECT_EQ("hello", test::MojoTestBase::ReadMessage(peer));
+  test::MojoTestBase::WriteMessage(peer, "bye");
+  test::MojoTestBase::WriteMessage(peer, base::NumberToString(num_messages));
+}
+
+void ReadMessagesUntilBye(MojoHandle peer) {
+  test::MojoTestBase::WriteMessage(peer, "hello");
+
+  uint32_t num_messages = 0;
+  for (std::string message = test::MojoTestBase::ReadMessage(peer);
+       message != "bye"; message = test::MojoTestBase::ReadMessage(peer)) {
+    ASSERT_EQ(base::NumberToString(num_messages++), message);
+  }
+  EXPECT_EQ(base::NumberToString(num_messages),
+            test::MojoTestBase::ReadMessage(peer));
+}
+
+// TODO(crbug.com/407060377): Fails on Android when run in isolation.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_NonBrokerToNonBrokerWriteWhileConnecting \
+  DISABLED_NonBrokerToNonBrokerWriteWhileConnecting
+#define MAYBE_NonBrokerToNonBrokerInviteeWriteWhileConnecting \
+  DISABLED_NonBrokerToNonBrokerInviteeWriteWhileConnecting
+#else
+#define MAYBE_NonBrokerToNonBrokerWriteWhileConnecting \
+  NonBrokerToNonBrokerWriteWhileConnecting
+#define MAYBE_NonBrokerToNonBrokerInviteeWriteWhileConnecting \
+  NonBrokerToNonBrokerInviteeWriteWhileConnecting
+#endif
+
+TEST_F(MAYBE_InvitationTest, MAYBE_NonBrokerToNonBrokerWriteWhileConnecting) {
+  // Tests that no message is lost when a non-broker writes to the pipe which
+  // it attached to an invitation for another non-broker, while the two
+  // connect.
+  MojoHandle host;
+  base::Process host_process = LaunchChildTestClient(
+      "WriteWhileConnectingHost", base::span_from_ref(host),
+      MOJO_SEND_INVITATION_FLAG_NONE);
+
+  // The host exits once its invitee has read all its messages. This process
+  // only has to be their broker until they are done. Use action_max_timeout()
+  // so the host's inner action_timeout() fires first if the invitee stalls.
+  WaitForProcessToTerminateOrKill(
+      host_process, TestTimeouts::action_max_timeout(),
+      "Timed out waiting for host and invitee to finish.");
+  MojoClose(host);
+}
+
+DEFINE_TEST_CLIENT(WriteWhileConnectingHost) {
+  MojoHandle invitation = AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_NONE);
+  MojoHandle test = ExtractPipeFromInvitation(invitation);
+
+  MojoHandle client;
+  base::Process client_process = LaunchChildTestClient(
+      "ReadWhileConnectingInvitee", base::span_from_ref(client),
+      MOJO_SEND_INVITATION_FLAG_SHARE_BROKER);
+
+  WriteMessagesWhileConnecting(client);
+
+  // The invitee exits once it has read all the messages.
+  WaitForProcessToTerminateOrKill(
+      client_process, TestTimeouts::action_timeout(),
+      "Timed out waiting for invitee to receive messages.");
+
+  MojoClose(client);
+  MojoClose(test);
+}
+
+DEFINE_TEST_CLIENT(ReadWhileConnectingInvitee) {
+  MojoHandle invitation =
+      AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_INHERIT_BROKER);
+  MojoHandle host = ExtractPipeFromInvitation(invitation);
+  ReadMessagesUntilBye(host);
+  MojoClose(host);
+}
+
+TEST_F(MAYBE_InvitationTest,
+       MAYBE_NonBrokerToNonBrokerInviteeWriteWhileConnecting) {
+  // Like NonBrokerToNonBrokerWriteWhileConnecting, except that the invited
+  // non-broker is the one which writes while the two connect.
+  MojoHandle host;
+  base::Process host_process = LaunchChildTestClient(
+      "ReadWhileConnectingHost", base::span_from_ref(host),
+      MOJO_SEND_INVITATION_FLAG_NONE);
+
+  // The host exits once it has read all its invitee's messages. If it stalls,
+  // terminate it so that its invitee sees the disconnect and exits too. Use
+  // action_max_timeout() so the host's inner wait expires first if only the
+  // invitee stalls on exit.
+  WaitForProcessToTerminateOrKill(
+      host_process, TestTimeouts::action_max_timeout(),
+      "Timed out waiting for host to receive invitee's messages.");
+  MojoClose(host);
+}
+
+DEFINE_TEST_CLIENT(ReadWhileConnectingHost) {
+  MojoHandle invitation = AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_NONE);
+  MojoHandle test = ExtractPipeFromInvitation(invitation);
+
+  MojoHandle client;
+  base::Process client_process = LaunchChildTestClient(
+      "WriteWhileConnectingInvitee", base::span_from_ref(client),
+      MOJO_SEND_INVITATION_FLAG_SHARE_BROKER);
+  ReadMessagesUntilBye(client);
+
+  // Closing the pipe lets the invitee exit.
+  MojoClose(client);
+  WaitForProcessToTerminateOrKill(client_process,
+                                  TestTimeouts::action_timeout(),
+                                  "Timed out waiting for invitee to exit.");
+  MojoClose(test);
+}
+
+DEFINE_TEST_CLIENT(WriteWhileConnectingInvitee) {
+  MojoHandle invitation =
+      AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_INHERIT_BROKER);
+  MojoHandle host = ExtractPipeFromInvitation(invitation);
+
+  WriteMessagesWhileConnecting(host);
+
+  // The host closes the pipe once it has read all the messages. Exiting any
+  // earlier could drop messages which the Channel has yet to write.
+  WaitForSignals(host, MOJO_HANDLE_SIGNAL_PEER_CLOSED);
+  MojoClose(host);
 }
 
 TEST_F(MAYBE_InvitationTest, MultiBrokerNetwork) {

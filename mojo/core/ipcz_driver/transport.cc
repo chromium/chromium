@@ -349,7 +349,6 @@ void Transport::ReportBadActivity(const std::string& error_message) {
 bool Transport::Activate(IpczHandle transport,
                          IpczTransportActivityHandler activity_handler) {
   scoped_refptr<Channel> channel;
-  std::vector<PendingTransmission> pending_transmissions;
   {
     base::AutoLock lock(lock_);
     if (channel_ || !inactive_endpoint_.is_valid()) {
@@ -369,9 +368,9 @@ bool Transport::Activate(IpczHandle transport,
               channel_));
     }
 
-    if (!pending_transmissions_.empty()) {
-      pending_transmissions_.swap(pending_transmissions);
-    }
+    // Transmit() must not write to the Channel ahead of the transmissions
+    // queued so far, which are only written once the Channel has started.
+    is_activating_ = true;
 
     channel = channel_;
   }
@@ -393,14 +392,24 @@ bool Transport::Activate(IpczHandle transport,
       (source_type() == EndpointType::kNonBroker &&
        destination_type() == EndpointType::kNonBroker &&
        Channel::SupportsChannelUpgradeBetweenNonBrokers());
-  if (should_offer_upgrade) {
+  std::vector<PendingTransmission> pending_transmissions;
+  {
+    // Holding `lock_` keeps Transmit() from writing to the Channel on another
+    // thread until every queued transmission has been written.
     base::AutoLock lock(lock_);
-    channel->OfferChannelUpgrade();
-  }
-
-  for (auto& transmission : pending_transmissions) {
-    channel->WriteNextIpczMessage(base::span(transmission.bytes),
-                                  std::move(transmission.handles));
+    pending_transmissions_.swap(pending_transmissions);
+    // Check `channel_` again in case Deactivate() ran while `lock_` was
+    // released during Start().
+    if (channel_) {
+      if (should_offer_upgrade) {
+        channel_->OfferChannelUpgrade();
+      }
+      for (auto& transmission : pending_transmissions) {
+        channel_->WriteNextIpczMessage(base::span(transmission.bytes),
+                                       std::move(transmission.handles));
+      }
+    }
+    is_activating_ = false;
   }
 
   return true;
@@ -446,7 +455,7 @@ bool Transport::Transmit(base::span<const uint8_t> data,
   scoped_refptr<Channel> channel;
   {
     base::AutoLock lock(lock_);
-    if (inactive_endpoint_.is_valid()) {
+    if (inactive_endpoint_.is_valid() || (channel_ && is_activating_)) {
       PendingTransmission transmission;
       transmission.bytes = std::vector<uint8_t>(data.begin(), data.end());
       transmission.handles = std::move(platform_handles);
