@@ -5,10 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
 
-#include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
-#include "base/scoped_observation.h"
-#include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
@@ -17,18 +13,18 @@ class BrowserWindowInterface;
 
 namespace agents {
 
+class AgentService;
 class AgentToolbarButton;
 
 // Holds one AgentToolbarButton per agent, and the window's agent flyout so
 // that at most one flyout is open or loading at a time. Self-contained so that
 // it can be placed anywhere in the browser chrome.
-class AgentToolbarButtonsContainer : public views::View,
-                                     public AgentService::Observer {
+class AgentToolbarButtonsContainer : public views::View {
   METADATA_HEADER(AgentToolbarButtonsContainer, views::View)
 
  public:
   AgentToolbarButtonsContainer(BrowserWindowInterface* browser,
-                               AgentService& agent_service);
+                               const AgentService& agent_service);
   AgentToolbarButtonsContainer(const AgentToolbarButtonsContainer&) = delete;
   AgentToolbarButtonsContainer& operator=(const AgentToolbarButtonsContainer&) =
       delete;
@@ -54,18 +50,7 @@ class AgentToolbarButtonsContainer : public views::View,
   // anchors to an invisible button.
   void MaybeCloseFlyoutWhenHidden();
 
-  // AgentService::Observer:
-  void OnAgentsChanged() override;
-
-  // Recreates the buttons if the set of agents changed, and otherwise updates
-  // them in place so that an open flyout isn't disturbed.
-  void UpdateButtons();
-
-  const raw_ptr<BrowserWindowInterface> browser_;
-  const raw_ref<AgentService> agent_service_;
   AgentFlyoutBubbleController flyout_;
-  base::ScopedObservation<AgentService, AgentService::Observer>
-      agent_service_observation_{this};
 };
 
 }  // namespace agents

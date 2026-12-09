@@ -25,7 +25,6 @@ AgentToolbarButton::AgentToolbarButton(BrowserWindowInterface* browser,
                                         base::Unretained(this))),
       browser_(browser),
       extension_id_(agent.extension_id),
-      title_(agent.title),
       icon_(agent.icon),
       container_(container) {
   SetTooltipText(agent.title);
@@ -38,21 +37,6 @@ AgentToolbarButton::AgentToolbarButton(BrowserWindowInterface* browser,
 }
 
 AgentToolbarButton::~AgentToolbarButton() = default;
-
-void AgentToolbarButton::UpdateFromAgent(const Agent& agent) {
-  CHECK_EQ(extension_id_, agent.extension_id);
-  if (agent.title != title_) {
-    title_ = agent.title;
-    SetTooltipText(title_);
-    GetViewAccessibility().SetName(title_);
-  }
-  // Rasterizing and resizing the icon isn't free, so skip it if the icon
-  // didn't change.
-  if (agent.icon != icon_) {
-    icon_ = agent.icon;
-    UpdateIcon();
-  }
-}
 
 void AgentToolbarButton::UpdateIcon() {
   if (!GetColorProvider()) {

@@ -47,14 +47,11 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_tracker.h"
-#include "ui/base/models/image_model.h"
-#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
-#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
@@ -673,26 +670,19 @@ class ToolbarViewAgentsTest : public InProcessBrowserTest {
   }
 
  protected:
-  static agents::Agent MakeAgent(const char* id, const char16_t* title) {
-    agents::Agent agent(id);
-    agent.title = title;
-    agent.icon = agents::Agent::GetPlaceholderIcon();
-    return agent;
-  }
-
-  agents::AgentService* agent_service() {
-    return agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
-  }
-
-  // Gives the profile two agents, which the open window picks up.
-  BrowserWindowInterface* SetTwoAgents() {
+  // Gives the profile two agents and opens a new window, since existing
+  // windows don't pick up agent changes yet.
+  BrowserWindowInterface* CreateBrowserWithTwoAgents() {
     std::vector<agents::Agent> agents;
-    agents.push_back(MakeAgent(kAgentIdA, u"Agent A"));
-    agents.push_back(MakeAgent(kAgentIdB, u"Agent B"));
-    agent_service()->SetAgentsForTesting(std::move(agents));
-    views::test::RunScheduledLayout(
-        BrowserView::GetBrowserViewForBrowser(browser()));
-    return browser();
+    agents.emplace_back(kAgentIdA);
+    agents.back().title = u"Agent A";
+    agents.back().icon = agents::Agent::GetPlaceholderIcon();
+    agents.emplace_back(kAgentIdB);
+    agents.back().title = u"Agent B";
+    agents.back().icon = agents::Agent::GetPlaceholderIcon();
+    agents::AgentServiceFactory::GetForProfile(browser()->GetProfile())
+        ->SetAgentsForTesting(std::move(agents));
+    return CreateBrowser(browser()->GetProfile());
   }
 
  private:
@@ -701,7 +691,7 @@ class ToolbarViewAgentsTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
                        ShowsAgentButtonsLeftOfLocationBar) {
-  BrowserWindowInterface* browser = SetTwoAgents();
+  BrowserWindowInterface* browser = CreateBrowserWithTwoAgents();
   ToolbarView* toolbar = GetToolbar(browser);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
   ASSERT_TRUE(container);
@@ -733,7 +723,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, NoAgentButtonsInPopup) {
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, IsPositionInWindowCaption) {
-  BrowserWindowInterface* browser = SetTwoAgents();
+  BrowserWindowInterface* browser = CreateBrowserWithTwoAgents();
   ToolbarView* toolbar = GetToolbar(browser);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
   ASSERT_TRUE(container);
@@ -762,7 +752,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, HidesAgentButtonsWhenNarrow) {
     GTEST_SKIP() << "C++ ToolbarController and FlexLayout overflow are "
                     "disabled when WebUIToolbar is fully enabled.";
   }
-  BrowserWindowInterface* browser = SetTwoAgents();
+  BrowserWindowInterface* browser = CreateBrowserWithTwoAgents();
   ToolbarView* toolbar = GetToolbar(browser);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
   ASSERT_TRUE(container);
@@ -798,51 +788,6 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, HidesAgentButtonsWhenNarrow) {
   // The agent buttons come back when there is room again.
   toolbar->SetSize(gfx::Size(all_fit_width, height));
   EXPECT_TRUE(is_visible());
-}
-
-IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, OpenWindowPicksUpAgents) {
-  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
-  ASSERT_TRUE(container);
-  EXPECT_TRUE(container->children().empty());
-
-  SetTwoAgents();
-  EXPECT_EQ(2u, container->children().size());
-  EXPECT_TRUE(container->GetVisible());
-  EXPECT_FALSE(container->bounds().IsEmpty());
-}
-
-IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
-                       ChangingTheAgentsClosesTheFlyout) {
-  SetTwoAgents();
-  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
-  ASSERT_TRUE(container);
-  container->ShowFlyout(
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]));
-  ASSERT_TRUE(container->flyout_for_testing().IsShowing());
-
-  std::vector<agents::Agent> agents;
-  agents.push_back(MakeAgent(kAgentIdB, u"Agent B"));
-  agent_service()->SetAgentsForTesting(std::move(agents));
-  EXPECT_EQ(1u, container->children().size());
-  EXPECT_FALSE(container->flyout_for_testing().IsShowing());
-}
-
-IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
-                       UpdatingAnAgentKeepsTheFlyoutOpen) {
-  SetTwoAgents();
-  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
-  ASSERT_TRUE(container);
-  views::View* button = container->children()[0];
-  container->ShowFlyout(views::AsViewClass<agents::AgentToolbarButton>(button));
-  ASSERT_TRUE(container->flyout_for_testing().IsShowing());
-
-  std::vector<agents::Agent> agents = agent_service()->agents();
-  agents[0].title = u"Renamed";
-  agents[0].icon =
-      ui::ImageModel::FromImageSkia(gfx::test::CreateImageSkia(32));
-  agent_service()->SetAgentsForTesting(std::move(agents));
-  EXPECT_EQ(button, container->children()[0]);
-  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
 }
 
 class ToolbarViewAgentsDisabledTest : public InProcessBrowserTest {

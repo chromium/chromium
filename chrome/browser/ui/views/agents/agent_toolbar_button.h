@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
 
-#include <string>
-
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
@@ -45,10 +43,6 @@ class AgentToolbarButton : public ToolbarButton {
   // Stops a pending hover from showing the flyout.
   void CancelPendingFlyout();
 
-  // Updates the icon, tooltip and accessible name from `agent`, which must be
-  // backed by the same extension.
-  void UpdateFromAgent(const Agent& agent);
-
   // ToolbarButton:
   void UpdateIcon() override;
   void OnMouseEntered(const ui::MouseEvent& event) override;
@@ -64,8 +58,7 @@ class AgentToolbarButton : public ToolbarButton {
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const extensions::ExtensionId extension_id_;
-  std::u16string title_;
-  ui::ImageModel icon_;
+  const ui::ImageModel icon_;
   const raw_ref<AgentToolbarButtonsContainer> container_;
   base::OneShotTimer show_flyout_timer_;
 };
