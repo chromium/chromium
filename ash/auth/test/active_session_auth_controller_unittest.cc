@@ -9,7 +9,6 @@
 #include "ash/constants/ash_pref_names.h"
 #include "ash/public/cpp/auth/active_session_fingerprint_client.h"
 #include "ash/public/cpp/shell_window_ids.h"
-#include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/test/ash_test_base.h"
@@ -138,14 +137,12 @@ class ActiveSessionAuthControllerTest
 
     NoSessionAshTestBase::SetUp();
 
-    ClearLogin();
     SimulateUserLogin({.account_id = AccountId::FromUserEmail(kUserEmail),
                        .user_type = user_manager::UserType::kRegular});
   }
 
   void TearDown() override {
     gfx::Animation::SetPrefersReducedMotionForTesting(false);
-    Shell::Get()->session_controller()->ClearUserSessionsForTest();
     NoSessionAshTestBase::TearDown();
 
     user_session_test_environment_.reset();

@@ -145,8 +145,6 @@ class FocusModeControllerMultiUserTest : public NoSessionAshTestBase {
   void SetUp() override {
     CHECK(test_web_view_factory_.get());
     NoSessionAshTestBase::SetUp();
-
-    ClearLogin();
   }
 
   AccountId GetUser1AccountId() const {

@@ -27,14 +27,21 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chromeos/ash/components/login/auth/auth_events_recorder.h"
+#include "components/account_id/account_id.h"
+#include "components/account_id/account_id_literal.h"
 #include "components/user_manager/user_type.h"
 #include "components/version_info/channel.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/view_utils.h"
 
 namespace ash {
 namespace {
+
+constexpr AccountId::Literal kUserAccountId =
+    AccountId::Literal::FromUserEmailGaiaId("user@gmail.com",
+                                            GaiaId::Literal("fakegaia_user"));
 
 EnterpriseDomainModel* GetEnterpriseDomainModel() {
   return Shell::Get()->system_tray_model()->enterprise_domain();
@@ -133,7 +140,7 @@ TEST_F(QuickSettingsHeaderTest, ShowChannelViewBeforeLoginOnNonStable) {
 
 TEST_F(QuickSettingsHeaderTest, ShowsChannelViewAfterLogin) {
   test_shell_delegate_->set_channel(version_info::Channel::BETA);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   CreateQuickSettingsHeader();
 
@@ -146,7 +153,7 @@ TEST_F(QuickSettingsHeaderTest, ShowsChannelViewAfterLogin) {
 
 TEST_F(QuickSettingsHeaderTest, EolNoticeVisible) {
   Shell::Get()->system_tray_model()->SetShowEolNotice(true);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   CreateQuickSettingsHeader();
   // Header is shown.
@@ -178,7 +185,7 @@ TEST_F(QuickSettingsHeaderTest, EolNoticeNotVisibleBeforeLogin) {
 
 TEST_F(QuickSettingsHeaderTest, ChannelIndicatorNotShownWithEolNotice) {
   test_shell_delegate_->set_channel(version_info::Channel::BETA);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   Shell::Get()->system_tray_model()->SetShowEolNotice(true);
 
@@ -196,7 +203,7 @@ TEST_F(QuickSettingsHeaderTest, ChannelIndicatorNotShownWithEolNotice) {
 
 TEST_F(QuickSettingsHeaderTest, ExtendedUpdatesNoticeVisible) {
   Shell::Get()->system_tray_model()->SetShowExtendedUpdatesNotice(true);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   base::HistogramTester histogram_tester;
   CreateQuickSettingsHeader();
@@ -238,7 +245,7 @@ TEST_F(QuickSettingsHeaderTest, ExtendedUpdatesNoticeNotVisibleBeforeLogin) {
 TEST_F(QuickSettingsHeaderTest,
        ChannelIndicatorNotShownWithExtendedUpdatesNotice) {
   test_shell_delegate_->set_channel(version_info::Channel::BETA);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   Shell::Get()->system_tray_model()->SetShowExtendedUpdatesNotice(true);
 
@@ -260,7 +267,7 @@ TEST_F(QuickSettingsHeaderTest,
 }
 
 TEST_F(QuickSettingsHeaderTest, ExtendedUpdatesNoticeNotShownWithEolNotice) {
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   Shell::Get()->system_tray_model()->SetShowEolNotice(true);
   Shell::Get()->system_tray_model()->SetShowExtendedUpdatesNotice(true);
@@ -316,7 +323,7 @@ TEST_F(QuickSettingsHeaderTest, BothChannelAndEnterpriseVisible) {
   test_shell_delegate_->set_channel(version_info::Channel::BETA);
   GetEnterpriseDomainModel()->SetDeviceEnterpriseInfo(DeviceEnterpriseInfo{
       "example.com", ManagementDeviceMode::kChromeEnterprise});
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   CreateQuickSettingsHeader();
 
@@ -333,7 +340,7 @@ TEST_F(QuickSettingsHeaderTest, BothEolNoticeAndEnterpriseVisible) {
   GetEnterpriseDomainModel()->SetDeviceEnterpriseInfo(DeviceEnterpriseInfo{
       "example.com", ManagementDeviceMode::kChromeEnterprise});
   Shell::Get()->system_tray_model()->SetShowEolNotice(true);
-  SimulateUserLogin(AccountId::FromUserEmail("user@gmail.com"));
+  SimulateUserLogin(kUserAccountId);
 
   CreateQuickSettingsHeader();
 
@@ -388,8 +395,8 @@ TEST_F(QuickSettingsHeaderTest, ShowManagementDisclosure) {
   std::unique_ptr<AuthEventsRecorder> auth_events_recorder =
       AuthEventsRecorder::CreateForTesting();
 
-  // Setup to lock screen.
-  ClearLogin();
+  // Log in and lock the screen.
+  SimulateUserLogin(kUserAccountId);
   TestSessionControllerClient* client = GetSessionControllerClient();
   client->set_show_lock_screen_views(true);
   client->LockScreen();
@@ -412,8 +419,8 @@ TEST_F(QuickSettingsHeaderTest, DoNotShowManagementDisclosure) {
   std::unique_ptr<AuthEventsRecorder> auth_events_recorder =
       AuthEventsRecorder::CreateForTesting();
 
-  // Setup to lock screen.
-  ClearLogin();
+  // Log in and lock the screen.
+  SimulateUserLogin(kUserAccountId);
   TestSessionControllerClient* client = GetSessionControllerClient();
   client->set_show_lock_screen_views(true);
   client->LockScreen();
