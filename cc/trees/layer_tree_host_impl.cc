@@ -778,7 +778,8 @@ LayerTreeHostImpl::LayerTreeHostImpl(
           base::BindRepeating(&LayerTreeHostImpl::ResetHasInputForFrameInterval,
                               base::Unretained(this)),
           kHasInputResetDelay),
-      contains_srgb_cache_(kContainsSrgbCacheSize) {
+      contains_srgb_cache_(kContainsSrgbCacheSize),
+      low_latency_decider_(settings_.trees_in_viz_in_viz_process) {
   if (!settings_.trees_in_viz_in_viz_process) {
     image_animation_controller_ = std::make_unique<ImageAnimationController>(
         GetTaskRunner(), this, settings_.enable_image_animation_resync);
@@ -1118,6 +1119,7 @@ void LayerTreeHostImpl::NotifyInputEvent(bool is_fling) {
   has_input_for_frame_interval_ = true;
   has_input_resetter_.Schedule();
   has_non_fling_input_since_last_frame_ |= (!is_fling);
+  low_latency_decider_.OnInputEvent();
   delegate_->NotifyInputEvent();
 }
 
@@ -2730,6 +2732,7 @@ viz::CompositorFrameMetadata LayerTreeHostImpl::MakeCompositorFrameMetadata(
       active_tree_->TakeSuccessfulPresentationCallbacks());
 
   metadata.is_handling_interaction = IsHandlingInteraction();
+  metadata.prefers_low_latency = UpdateAndQueryPrefersLowLatency();
 
   auto active_types = FrameSequenceTrackerActiveTypes();
   metadata.is_handling_animation = HasMainThreadAnimation(active_types) ||
@@ -4015,6 +4018,21 @@ bool LayerTreeHostImpl::IsHandlingInteraction() const {
   }
 
   return false;
+}
+
+void LayerTreeHostImpl::SetLowLatencyDeadlineState(
+    scoped_refptr<LowLatencyDeadlineState> deadline_state) {
+  low_latency_decider_.SetDeadlineState(std::move(deadline_state));
+}
+
+std::optional<base::TimeTicks>
+LayerTreeHostImpl::UpdateAndQueryLowLatencyUntil() {
+  return low_latency_decider_.UpdateAndQueryLowLatencyUntil(
+      GetActivelyScrollingType() != ActivelyScrollingType::kNone);
+}
+
+bool LayerTreeHostImpl::UpdateAndQueryPrefersLowLatency() {
+  return UpdateAndQueryLowLatencyUntil().has_value();
 }
 
 bool LayerTreeHostImpl::IsCurrentScrollMainRepainted() const {

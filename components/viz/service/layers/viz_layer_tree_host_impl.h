@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/time/time.h"
 #include "cc/trees/layer_tree_host_impl.h"
 #include "components/viz/common/quads/frame_interval_inputs.h"
 #include "components/viz/service/viz_service_export.h"
@@ -58,6 +59,10 @@ class VIZ_SERVICE_EXPORT VizLayerTreeHostImpl : public cc::LayerTreeHostImpl {
 
   void set_is_handling_interaction_from_client(bool is_handling_interaction) {
     is_handling_interaction_from_client_ = is_handling_interaction;
+  }
+
+  void set_low_latency_until_from_client(base::TimeTicks low_latency_until) {
+    low_latency_decider_.SetLowLatencyUntilFromClient(low_latency_until);
   }
 
   // The FrameIntervalInputs of the frame the client drew for its latest

@@ -1552,6 +1552,7 @@ base::TimeTicks VizLayerContext::UpdateDisplayTreeFrom(
   update->page_scale_transform = property_ids.page_scale_transform;
   update->display_transform_hint = tree.display_transform_hint();
   update->is_handling_interaction = host_impl_->IsHandlingInteraction();
+  update->low_latency_until = host_impl_->UpdateAndQueryLowLatencyUntil();
   if (tree.delegated_ink_metadata()) {
     update->delegated_ink_metadata =
         std::make_unique<gfx::DelegatedInkMetadata>(

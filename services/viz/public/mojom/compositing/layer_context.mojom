@@ -9,6 +9,7 @@ import "cc/mojom/browser_controls_offset_tag_modifications.mojom";
 import "cc/mojom/layer_selection_bound.mojom";
 import "cc/mojom/layer_tree_debug_state.mojom";
 import "cc/mojom/ui_resource_id.mojom";
+import "mojo/public/mojom/base/time.mojom";
 import "services/viz/public/mojom/compositing/animation.mojom";
 import "services/viz/public/mojom/compositing/begin_frame_args.mojom";
 import "services/viz/public/mojom/compositing/frame_interval_inputs.mojom";
@@ -233,6 +234,10 @@ struct LayerTreeUpdate {
   // This includes during the touch interaction just prior to the initiation of
   // gesture scroll events.
   bool is_handling_interaction;
+
+  // Deadline until which the client prefers low-latency frame deadlines (for
+  // example during an Android page load). Null when disarmed or expired.
+  mojo_base.mojom.TimeTicks? low_latency_until;
 
   // Metadata for delegated ink trails.
   gfx.mojom.DelegatedInkMetadata? delegated_ink_metadata;

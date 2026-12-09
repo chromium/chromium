@@ -18193,4 +18193,67 @@ TEST_P(LayerTreeHostImplTest, NormalizedInvalidatedAreaWithHugeOutputRect) {
   draw_with_viewport(gfx::Size(26000, 21000), false);
 }
 
+TEST_P(CompositorFrameProducingLayerTreeHostImplTest,
+       LowLatencyMetadata_TightensExpiresAndDisarmsOnInputAndScroll) {
+  base::SimpleTestTickClock clock;
+  clock.Advance(base::Seconds(10));
+  CreateHostImpl(DefaultSettings(), CreateLayerTreeFrameSink());
+  SetupViewportLayersOuterScrolls(gfx::Size(50, 50), gfx::Size(100, 100));
+  auto* frame_sink =
+      static_cast<FakeLayerTreeFrameSink*>(host_impl_->layer_tree_frame_sink());
+  auto draw_and_get_prefers_low_latency = [&]() {
+    host_impl_->SetFullViewportDamage();
+    DrawFrame();
+    CHECK(frame_sink->last_sent_frame());
+    return frame_sink->last_sent_frame()->metadata.prefers_low_latency;
+  };
+  if (host_impl_->settings().trees_in_viz_in_viz_process) {
+    EXPECT_FALSE(draw_and_get_prefers_low_latency());
+    return;
+  }
+  auto& low_latency_decider = host_impl_->low_latency_decider_for_testing();
+  low_latency_decider.SetTickClockForTesting(&clock);
+  base::ScopedClosureRunner reset_clock(
+      base::BindOnce(&LowLatencyDecider::SetTickClockForTesting,
+                     base::Unretained(&low_latency_decider), nullptr));
+
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(10));
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(1),
+                                         /*tighten_only=*/true);
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(10),
+                                         /*tighten_only=*/true);
+  EXPECT_TRUE(draw_and_get_prefers_low_latency());
+
+  clock.Advance(base::Milliseconds(1001));
+  EXPECT_FALSE(draw_and_get_prefers_low_latency());
+
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(5),
+                                         /*tighten_only=*/true);
+  EXPECT_FALSE(draw_and_get_prefers_low_latency());
+
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(10));
+  host_impl_->NotifyInputEvent(/*is_fling=*/false);
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(1),
+                                         /*tighten_only=*/true);
+  EXPECT_FALSE(draw_and_get_prefers_low_latency());
+
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(10));
+  GetInputHandler().ScrollBegin(BeginState(gfx::Point(), gfx::Vector2dF(0, 10),
+                                           ui::ScrollInputType::kTouchscreen)
+                                    .get(),
+                                ui::ScrollInputType::kTouchscreen);
+  GetInputHandler().ScrollUpdate(UpdateState(
+      gfx::Point(), gfx::Vector2d(0, 10), ui::ScrollInputType::kTouchscreen));
+  EXPECT_FALSE(draw_and_get_prefers_low_latency());
+
+  GetInputHandler().ScrollEnd(/*should_snap=*/false,
+                              /*compensated_scroll_delta=*/std::nullopt);
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(1),
+                                         /*tighten_only=*/true);
+  EXPECT_FALSE(draw_and_get_prefers_low_latency());
+
+  low_latency_decider.SetUntilForTesting(clock.NowTicks() + base::Seconds(5));
+  EXPECT_TRUE(draw_and_get_prefers_low_latency());
+}
+
 }  // namespace cc

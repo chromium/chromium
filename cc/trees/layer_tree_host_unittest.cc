@@ -12982,5 +12982,55 @@ class LayerTreeHostTestResizeCoalescesProxyMainCommitRequests
 
 MULTI_THREAD_TEST_F(LayerTreeHostTestResizeCoalescesProxyMainCommitRequests);
 
+class LayerTreeHostTestLowLatencyMetadata : public LayerTreeHostTest {
+ public:
+  void BeginTest() override {
+    armed_deadline_ = base::TimeTicks::Now() + base::Seconds(10);
+    layer_tree_host()->SetLowLatencyUntil(armed_deadline_);
+    observed_armed_deadline_ =
+        layer_tree_host()->GetLowLatencyUntilForTesting();
+    PostSetNeedsCommitToMainThread();
+  }
+
+  void DidCommitAndDrawFrame() override {
+    if (!cleared_) {
+      cleared_ = true;
+      layer_tree_host()->SetLowLatencyUntil(base::TimeTicks());
+      observed_cleared_deadline_ =
+          layer_tree_host()->GetLowLatencyUntilForTesting();
+      layer_tree_host()->SetNeedsCommitWithForcedRedraw();
+    }
+  }
+
+  void DisplayReceivedCompositorFrameOnThread(
+      const viz::CompositorFrame& frame) override {
+    ++num_swaps_;
+    if (num_swaps_ == 1) {
+      first_frame_prefers_low_latency_ = frame.metadata.prefers_low_latency;
+      return;
+    }
+    second_frame_prefers_low_latency_ = frame.metadata.prefers_low_latency;
+    EndTest();
+  }
+
+  void AfterTest() override {
+    EXPECT_EQ(observed_armed_deadline_, armed_deadline_);
+    EXPECT_TRUE(observed_cleared_deadline_.is_null());
+    EXPECT_TRUE(first_frame_prefers_low_latency_);
+    EXPECT_FALSE(second_frame_prefers_low_latency_);
+  }
+
+ private:
+  base::TimeTicks armed_deadline_;
+  base::TimeTicks observed_armed_deadline_;
+  base::TimeTicks observed_cleared_deadline_;
+  bool cleared_ = false;
+  int num_swaps_ = 0;
+  bool first_frame_prefers_low_latency_ = false;
+  bool second_frame_prefers_low_latency_ = true;
+};
+
+SINGLE_AND_MULTI_THREAD_TEST_F(LayerTreeHostTestLowLatencyMetadata);
+
 }  // namespace
 }  // namespace cc

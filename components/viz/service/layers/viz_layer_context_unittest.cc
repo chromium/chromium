@@ -6,7 +6,11 @@
 
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/run_until.h"
+#include "base/test/simple_test_tick_clock.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "cc/layers/layer_impl.h"
 #include "cc/layers/picture_layer_impl.h"
@@ -203,6 +207,28 @@ TEST_F(VizLayerContextTest, FrameIntervalInputs) {
   UpdateDisplayTreeAndWait();
   ASSERT_TRUE(fake_layer_context_.last_update_);
   EXPECT_FALSE(fake_layer_context_.last_update_->frame_interval_inputs);
+}
+
+TEST_F(VizLayerContextTest, LowLatencyUntil) {
+  SetupRootLayer();
+  base::SimpleTestTickClock clock;
+  clock.Advance(base::Seconds(10));
+  auto& low_latency_decider = host_impl_->low_latency_decider_for_testing();
+  low_latency_decider.SetTickClockForTesting(&clock);
+  base::ScopedClosureRunner reset_clock(
+      base::BindOnce(&cc::LowLatencyDecider::SetTickClockForTesting,
+                     base::Unretained(&low_latency_decider), nullptr));
+
+  const base::TimeTicks deadline = clock.NowTicks() + base::Seconds(10);
+  low_latency_decider.SetUntilForTesting(deadline);
+  UpdateDisplayTreeAndWait();
+  ASSERT_TRUE(fake_layer_context_.last_update_);
+  EXPECT_EQ(fake_layer_context_.last_update_->low_latency_until, deadline);
+
+  low_latency_decider.SetUntilForTesting(base::TimeTicks());
+  UpdateDisplayTreeAndWait();
+  ASSERT_TRUE(fake_layer_context_.last_update_);
+  EXPECT_FALSE(fake_layer_context_.last_update_->low_latency_until.has_value());
 }
 
 TEST_F(VizLayerContextTest, MultipleUpdates) {

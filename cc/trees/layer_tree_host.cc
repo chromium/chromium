@@ -64,6 +64,7 @@
 #include "cc/trees/layer_tree_host_delegate.h"
 #include "cc/trees/layer_tree_host_impl.h"
 #include "cc/trees/layer_tree_impl.h"
+#include "cc/trees/low_latency_decider.h"
 #include "cc/trees/mobile_optimized_viewport_util.h"
 #include "cc/trees/mutator_host.h"
 #include "cc/trees/paint_holding_reason.h"
@@ -161,7 +162,9 @@ LayerTreeHost::LayerTreeHost(InitParams params, CompositorMode mode)
       task_graph_runner_(params.task_graph_runner),
       mutator_host_(params.mutator_host),
       dark_mode_filter_(params.dark_mode_filter),
-      property_tree_delegate_(params.property_tree_delegate) {
+      property_tree_delegate_(params.property_tree_delegate),
+      low_latency_deadline_state_(
+          base::MakeRefCounted<LowLatencyDeadlineState>()) {
   DCHECK(task_graph_runner_);
   DCHECK(!settings_.enable_checker_imaging || image_worker_task_runner_);
 
@@ -716,11 +719,15 @@ std::unique_ptr<ClientLayerTreeHostImpl> LayerTreeHost::CreateLayerTreeHostImpl(
   // the main thread is blocked, it's safe to access member variables directly.
   DCHECK(IsImplThread());
   DCHECK(task_runner_provider_->IsMainThreadBlocked());
-  return CreateLayerTreeHostImplInternal(
-      delegate, thread_unsafe_commit_state_.mutator_host, settings_,
-      task_runner_provider_.get(), dark_mode_filter_, id_, task_graph_runner_,
-      image_worker_task_runner_, scheduling_delegate_,
-      rendering_stats_instrumentation_.get(), compositor_delegate_weak_ptr_);
+  std::unique_ptr<ClientLayerTreeHostImpl> host_impl =
+      CreateLayerTreeHostImplInternal(
+          delegate, thread_unsafe_commit_state_.mutator_host, settings_,
+          task_runner_provider_.get(), dark_mode_filter_, id_,
+          task_graph_runner_, image_worker_task_runner_, scheduling_delegate_,
+          rendering_stats_instrumentation_.get(),
+          compositor_delegate_weak_ptr_);
+  host_impl->SetLowLatencyDeadlineState(low_latency_deadline_state_);
+  return host_impl;
 }
 
 std::unique_ptr<ClientLayerTreeHostImpl>
@@ -1771,6 +1778,16 @@ void LayerTreeHost::SetMayThrottleIfUndrawnFrames(
 
 bool LayerTreeHost::GetMayThrottleIfUndrawnFramesForTesting() const {
   return pending_commit_state()->may_throttle_if_undrawn_frames;
+}
+
+void LayerTreeHost::SetLowLatencyUntil(base::TimeTicks until,
+                                       bool tighten_only) {
+  DCHECK(IsMainThread());
+  low_latency_deadline_state_->SetUntil(until, tighten_only);
+}
+
+base::TimeTicks LayerTreeHost::GetLowLatencyUntilForTesting() const {
+  return low_latency_deadline_state_->LoadUntil();
 }
 
 void LayerTreeHost::SetExternalPageScaleFactor(

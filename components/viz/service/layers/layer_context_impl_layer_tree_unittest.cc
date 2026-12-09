@@ -5,6 +5,10 @@
 #include <limits>
 #include <optional>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/simple_test_tick_clock.h"
+#include "base/time/time.h"
 #include "cc/debug/layer_tree_debug_state.h"
 #include "cc/input/browser_controls_offset_manager_interface.h"
 #include "cc/trees/latency_info_swap_promise.h"
@@ -577,6 +581,47 @@ TEST_F(LayerContextImplLayerTreePropertiesTest, UpdateIsHandlingInteraction) {
   EXPECT_TRUE(
       layer_context_impl_->DoUpdateDisplayTree(std::move(update3)).has_value());
   EXPECT_FALSE(host_impl->IsHandlingInteraction());
+}
+
+TEST_F(LayerContextImplLayerTreePropertiesTest, UpdateLowLatencyUntil) {
+  cc::LayerTreeHostImpl* host_impl = layer_context_impl_->host_impl();
+  base::SimpleTestTickClock clock;
+  clock.Advance(base::Seconds(10));
+  auto& low_latency_decider = host_impl->low_latency_decider_for_testing();
+  low_latency_decider.SetTickClockForTesting(&clock);
+  base::ScopedClosureRunner reset_clock(
+      base::BindOnce(&cc::LowLatencyDecider::SetTickClockForTesting,
+                     base::Unretained(&low_latency_decider), nullptr));
+
+  // Initial update with no deadline.
+  auto update1 = CreateDefaultUpdate();
+  update1->low_latency_until = std::nullopt;
+  EXPECT_TRUE(
+      layer_context_impl_->DoUpdateDisplayTree(std::move(update1)).has_value());
+  EXPECT_FALSE(host_impl->UpdateAndQueryPrefersLowLatency());
+
+  // Arm with a deadline and verify it expires in Viz without another update.
+  auto update2 = CreateDefaultUpdate();
+  update2->low_latency_until = clock.NowTicks() + base::Seconds(1);
+  EXPECT_TRUE(
+      layer_context_impl_->DoUpdateDisplayTree(std::move(update2)).has_value());
+  EXPECT_TRUE(host_impl->UpdateAndQueryPrefersLowLatency());
+
+  clock.Advance(base::Milliseconds(1001));
+  EXPECT_FALSE(host_impl->UpdateAndQueryPrefersLowLatency());
+
+  // Re-arm and verify an explicit clear disarms before expiry.
+  auto update3 = CreateDefaultUpdate();
+  update3->low_latency_until = clock.NowTicks() + base::Seconds(5);
+  EXPECT_TRUE(
+      layer_context_impl_->DoUpdateDisplayTree(std::move(update3)).has_value());
+  EXPECT_TRUE(host_impl->UpdateAndQueryPrefersLowLatency());
+
+  auto update4 = CreateDefaultUpdate();
+  update4->low_latency_until = std::nullopt;
+  EXPECT_TRUE(
+      layer_context_impl_->DoUpdateDisplayTree(std::move(update4)).has_value());
+  EXPECT_FALSE(host_impl->UpdateAndQueryPrefersLowLatency());
 }
 
 TEST_F(LayerContextImplLayerTreePropertiesTest,
