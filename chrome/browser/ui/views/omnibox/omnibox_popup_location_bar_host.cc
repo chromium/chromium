@@ -21,6 +21,10 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "content/public/browser/render_widget_host_view.h"
+#endif
+
 OmniboxPopupLocationBarHost::OmniboxPopupLocationBarHost(
     LocationBarView& location_bar,
     OmniboxController& controller)
@@ -216,18 +220,26 @@ void OmniboxPopupLocationBarHost::ClearFocusFromContent() {
   }
   if (focused_in_content) {
     focus_manager->ClearFocus();
+    return;
   }
 #if BUILDFLAG(IS_MAC)
-  if (!focused_in_content && stored_in_content &&
-      !focus_manager->GetFocusedView()) {
-    // On deactivation this runs inside `FocusManager::SetFocusedView(nullptr)`
-    // (from `OnViewBlurred()`): views focus is already cleared, but `content_`
-    // is still the stored focus view, since `FocusManager` stores each view it
-    // focuses and resets that only after `Blur()` returns. AppKit walks the
-    // key-view loop for a new first responder when the first responder's view
-    // is hidden, which would move it to the page and re-activate the window
-    // (see `WebContentsNSViewBridge::SetVisible()`), so clear native focus
-    // first.
+  content::WebContents* web_contents = content_->GetWrappedWebContents();
+  const bool native_focus_in_content =
+      web_contents && web_contents->GetRenderWidgetHostView() &&
+      web_contents->GetRenderWidgetHostView()->HasFocus();
+  // Clear native focus if `content_` still holds Cocoa first responder, or as
+  // a fallback if `content_` is still the stored focus view (for instance,
+  // after `RenderWidgetHostViewMac::HasFocus()` flips to false on window
+  // deactivation, or inside `Blur()` during `SetFocusedViewWithReason()` before
+  // the target view's `Focus()`). Skip the fallback when `kFocusNativeView`
+  // changed focus, since another WebView (e.g. a click in the tab contents)
+  // already took Cocoa first responder. Clearing native focus before
+  // `SetVisible(false)` prevents AppKit from walking the key-view loop onto
+  // the tab's WebView when hiding the first responder.
+  if (native_focus_in_content ||
+      (stored_in_content &&
+       focus_manager->focus_change_reason() !=
+           views::FocusManager::FocusChangeReason::kFocusNativeView)) {
     focus_manager->ClearNativeFocus();
   }
 #endif

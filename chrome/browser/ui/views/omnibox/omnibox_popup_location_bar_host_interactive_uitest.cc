@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+#include "chrome/browser/ui/views/toolbar/reload_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
@@ -1187,4 +1188,54 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostShadowTest,
     const app = document.querySelector('omnibox-full-app');
     return !sb.hasAttribute('webui-shadow-enabled_') &&
            !app.hasAttribute('webui-shadow-enabled_');)"));
+}
+
+// Moving Views focus programmatically from the hosted omnibox to another view
+// keeps focus on that view instead of letting hiding `content_` bounce native
+// focus to the tab contents.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostTest,
+    SetFocusedViewAwayFromHostedOmniboxPreservesTargetFocus) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  ToolbarView* toolbar = browser_view()->toolbar();
+  views::FocusManager* focus_manager = browser_view()->GetFocusManager();
+  ASSERT_EQ(web_view(), focus_manager->GetFocusedView());
+
+  focus_manager->SetFocusedView(toolbar->reload_button());
+  EXPECT_EQ(toolbar->reload_button(), focus_manager->GetFocusedView())
+      << "actual focused view: "
+      << (focus_manager->GetFocusedView()
+              ? focus_manager->GetFocusedView()->GetClassName()
+              : "null");
+  EXPECT_FALSE(edit_model()->has_focus());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(OmniboxPopupState::kNone, popup_state());
+}
+
+// Focusing the active tab's WebContents directly while the hosted omnibox is
+// focused must not have its Cocoa first responder cleared by
+// `ClearFocusFromContent()`.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostTest,
+    NativeWebContentsFocusFromHostedOmniboxKeepsNativeFocus) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  views::FocusManager* focus_manager = browser_view()->GetFocusManager();
+  ASSERT_EQ(web_view(), focus_manager->GetFocusedView());
+
+  active_tab()->Focus();
+  views::View* contents_view = browser_view()->GetActiveContentsWebView();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return focus_manager->GetFocusedView() == contents_view &&
+           active_tab()->GetRenderWidgetHostView() &&
+           active_tab()->GetRenderWidgetHostView()->HasFocus();
+  }));
+  EXPECT_FALSE(edit_model()->has_focus());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(OmniboxPopupState::kNone, popup_state());
 }
