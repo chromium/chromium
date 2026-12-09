@@ -4690,7 +4690,6 @@ ci.builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
-        run_tests_serially = True,
     ),
     gn_args = gn_args.config(
         configs = [

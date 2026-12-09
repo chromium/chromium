@@ -33,8 +33,7 @@
                   "android"
                 ],
                 "config": "chromium"
-              },
-              "run_tests_serially": true
+              }
             }
           }
         ]
