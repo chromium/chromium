@@ -622,13 +622,6 @@ public final class ChromePreferenceKeys {
     public static final String PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP =
             "Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp";
 
-    /**
-     * Save the serialized timestamps of the previously shown chrome-managed price drop
-     * notifications.
-     */
-    public static final String PRICE_TRACKING_CHROME_MANAGED_NOTIFICATIONS_TIMESTAMPS =
-            "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps";
-
     /** Save the tab IDs of tabs that might have price drops now. */
     public static final String PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP =
             "Chrome.PriceTracking.IDsForTabsWithPriceDrop";
@@ -644,12 +637,6 @@ public final class ChromePreferenceKeys {
     /** Whether users turn on the feature track prices on tabs. */
     public static final String PRICE_TRACKING_TRACK_PRICES_ON_TABS =
             "Chrome.PriceTracking.TrackPricesOnTabs";
-
-    /**
-     * Save the serialized timestamps of the previously shown user-managed price drop notifications.
-     */
-    public static final String PRICE_TRACKING_USER_MANAGED_NOTIFICATIONS_TIMESTAMPS =
-            "Chrome.PriceTracking.UserManagedNotificationsTimestamps";
 
     /** Is this client in a metrics reporting group. */
     public static final String PRIVACY_IN_SAMPLE_FOR_METRICS = "in_metrics_sample";
@@ -1071,12 +1058,14 @@ public final class ChromePreferenceKeys {
                 PERSISTENT_OFFLINE_CONTENT_AVAILABILITY_STATUS,
                 POLICY_USER_FEEDBACK_ALLOWED,
                 PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
-                PRICE_TRACKING_CHROME_MANAGED_NOTIFICATIONS_TIMESTAMPS,
+                // Migrated 12/2026 to prefs::kPriceTrackingChromeManagedNotificationsTimestamps.
+                "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
                 PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
                 PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD,
                 PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT,
                 PRICE_TRACKING_TRACK_PRICES_ON_TABS,
-                PRICE_TRACKING_USER_MANAGED_NOTIFICATIONS_TIMESTAMPS,
+                // Migrated 12/2026 to prefs::kPriceTrackingUserManagedNotificationsTimestamps.
+                "Chrome.PriceTracking.UserManagedNotificationsTimestamps",
                 PRIVACY_IN_SAMPLE_FOR_CRASHES,
                 PRIVACY_METRICS_REPORTING_PERMITTED_BY_USER,
                 PRIVACY_METRICS_REPORTING_PERMITTED_BY_POLICY,

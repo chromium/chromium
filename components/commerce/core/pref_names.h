@@ -46,6 +46,20 @@ inline constexpr char kShoppingListEnabledPrefName[] = "shopping_list_enabled";
 // "Chrome.CommerceSubscriptions.ChromeManagedTimestamp".
 inline constexpr char kCommerceSubscriptionsChromeManagedTimestamp[] =
     "commerce_subscriptions.chrome_managed_timestamp";
+
+// String containing a serialized JSON array of the times (in milliseconds
+// since the Unix epoch) at which recent Chrome-managed price drop notifications
+// were shown. Migrated from the Android SharedPreferences key
+// "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps".
+inline constexpr char kPriceTrackingChromeManagedNotificationsTimestamps[] =
+    "price_tracking.chrome_managed_notifications_timestamps";
+
+// String containing a serialized JSON array of the times (in milliseconds
+// since the Unix epoch) at which recent user-managed price drop notifications
+// were shown. Migrated from the Android SharedPreferences key
+// "Chrome.PriceTracking.UserManagedNotificationsTimestamps".
+inline constexpr char kPriceTrackingUserManagedNotificationsTimestamps[] =
+    "price_tracking.user_managed_notifications_timestamps";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace commerce

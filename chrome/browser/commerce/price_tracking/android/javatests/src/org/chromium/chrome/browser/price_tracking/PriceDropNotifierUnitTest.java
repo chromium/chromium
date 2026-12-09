@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,8 @@ import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 import org.chromium.components.browser_ui.notifications.NotificationWrapperBuilder;
 import org.chromium.components.browser_ui.notifications.PendingIntentProvider;
 import org.chromium.components.image_fetcher.ImageFetcher;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -116,6 +119,10 @@ public class PriceDropNotifierUnitTest {
 
     @Before
     public void setUp() {
+        lenient().when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        lenient().when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
+        UserPrefs.setPrefServiceForTesting(mOtherProfile, PrefService.createForTesting());
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mNotificationManagerProxy);
         mPriceDropNotifier =
                 new TestPriceDropNotifier(mProfile, mImageFetcher, mNotificationBuilder);

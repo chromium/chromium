@@ -96,6 +96,7 @@ public class CommerceSubscriptionsServiceUnitTest {
 
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
+        doReturn(mProfile).when(mProfile).getOriginalProfile();
 
         mPriceDropNotificationManager = PriceDropNotificationManagerFactory.create(mProfile);
         mService =

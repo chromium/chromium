@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -45,7 +46,6 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -56,7 +56,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationType;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerImpl.DismissNotificationChromeActivity;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerImpl.TrampolineActivity;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -74,6 +73,8 @@ import org.chromium.components.commerce.core.CommerceSubscription;
 import org.chromium.components.commerce.core.IdentifierType;
 import org.chromium.components.commerce.core.ManagementType;
 import org.chromium.components.commerce.core.ShoppingService;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.test.util.MockitoHelper;
 
 import java.nio.charset.StandardCharsets;
@@ -106,11 +107,15 @@ public class PriceDropNotificationManagerUnitTest {
     @Mock private ProfileResolver.Natives mProfileResolverJniMock;
     @Mock private ChromeBrowserInitializer mChromeBrowserInitializer;
     @Mock private Profile mMockProfile;
+    private PrefService mPrefService;
     @Mock private BookmarkModel mBookmarkModel;
     @Captor private ArgumentCaptor<CommerceSubscription> mSubscriptionCaptor;
 
     @Before
     public void setUp() {
+        mPrefService = PrefService.createForTesting();
+        lenient().doReturn(mMockProfile).when(mMockProfile).getOriginalProfile();
+        UserPrefs.setPrefServiceForTesting(mMockProfile, mPrefService);
         CommerceFeatureUtilsJni.setInstanceForTesting(mCommerceFeatureUtilsJniMock);
         doReturn(true).when(mCommerceFeatureUtilsJniMock).isShoppingListEligible(anyLong());
 
@@ -463,7 +468,6 @@ public class PriceDropNotificationManagerUnitTest {
 
     @Test
     public void testUpdateNotificationTimestamps() {
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
         int mockType = SystemNotificationType.PRICE_DROP_ALERTS_USER_MANAGED;
         long mockTimestamp =
                 System.currentTimeMillis()
@@ -472,7 +476,7 @@ public class PriceDropNotificationManagerUnitTest {
                                         .getNotificationTimestampsStoreWindowMs();
         JSONArray jsonArray = new JSONArray();
         jsonArray.put(mockTimestamp);
-        preferencesManager.writeString(
+        mPrefService.setString(
                 PriceDropNotificationManagerImpl.USER_MANAGED_TIMESTAMPS, jsonArray.toString());
         assertEquals(
                 0, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, false));
@@ -480,7 +484,7 @@ public class PriceDropNotificationManagerUnitTest {
         mockTimestamp = System.currentTimeMillis();
         jsonArray = new JSONArray();
         jsonArray.put(mockTimestamp);
-        preferencesManager.writeString(
+        mPrefService.setString(
                 PriceDropNotificationManagerImpl.USER_MANAGED_TIMESTAMPS, jsonArray.toString());
         assertEquals(
                 1, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, false));
@@ -488,8 +492,7 @@ public class PriceDropNotificationManagerUnitTest {
         assertEquals(2, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, true));
         assertEquals(3, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, true));
 
-        preferencesManager.writeString(
-                PriceDropNotificationManagerImpl.USER_MANAGED_TIMESTAMPS, "");
+        mPrefService.setString(PriceDropNotificationManagerImpl.USER_MANAGED_TIMESTAMPS, "");
         assertEquals(
                 0, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, false));
         assertEquals(1, mPriceDropNotificationManager.updateNotificationTimestamps(mockType, true));

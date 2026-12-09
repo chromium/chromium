@@ -26,7 +26,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -40,8 +39,7 @@ import org.chromium.chrome.browser.notifications.NotificationIntentInterceptor;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationType;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
@@ -55,6 +53,7 @@ import org.chromium.components.commerce.core.IdentifierType;
 import org.chromium.components.commerce.core.ManagementType;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.commerce.core.SubscriptionType;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Locale;
 
@@ -77,9 +76,9 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
             "org.chromium.chrome.browser.price_tracking.NOTIFICATION_ID";
 
     static final String CHROME_MANAGED_TIMESTAMPS =
-            ChromePreferenceKeys.PRICE_TRACKING_CHROME_MANAGED_NOTIFICATIONS_TIMESTAMPS;
+            Pref.PRICE_TRACKING_CHROME_MANAGED_NOTIFICATIONS_TIMESTAMPS;
     static final String USER_MANAGED_TIMESTAMPS =
-            ChromePreferenceKeys.PRICE_TRACKING_USER_MANAGED_NOTIFICATIONS_TIMESTAMPS;
+            Pref.PRICE_TRACKING_USER_MANAGED_NOTIFICATIONS_TIMESTAMPS;
 
     @VisibleForTesting
     public static final String NOTIFICATION_ENABLED_HISTOGRAM =
@@ -188,7 +187,6 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
 
     private final Context mContext;
     private final Profile mProfile;
-    private final SharedPreferencesManager mPreferencesManager;
     private final BaseNotificationManagerProxy mNotificationManagerProxy =
             BaseNotificationManagerProxyFactory.create();
 
@@ -203,7 +201,6 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
     public PriceDropNotificationManagerImpl(Profile profile) {
         mContext = ContextUtils.getApplicationContext();
         mProfile = profile;
-        mPreferencesManager = ChromeSharedPreferences.getInstance();
     }
 
     @Override
@@ -549,9 +546,12 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
     private String getStoredNotificationTimestamps(@SystemNotificationType int type) {
         String serializedTimestamps = "";
         if (type == SystemNotificationType.PRICE_DROP_ALERTS_CHROME_MANAGED) {
-            serializedTimestamps = mPreferencesManager.readString(CHROME_MANAGED_TIMESTAMPS, "");
+            serializedTimestamps =
+                    UserPrefs.get(mProfile.getOriginalProfile())
+                            .getString(CHROME_MANAGED_TIMESTAMPS);
         } else if (type == SystemNotificationType.PRICE_DROP_ALERTS_USER_MANAGED) {
-            serializedTimestamps = mPreferencesManager.readString(USER_MANAGED_TIMESTAMPS, "");
+            serializedTimestamps =
+                    UserPrefs.get(mProfile.getOriginalProfile()).getString(USER_MANAGED_TIMESTAMPS);
         }
         return serializedTimestamps;
     }
@@ -559,9 +559,11 @@ public class PriceDropNotificationManagerImpl implements PriceDropNotificationMa
     private void writeSerializedNotificationTimestamps(
             @SystemNotificationType int type, String serializedTimestamps) {
         if (type == SystemNotificationType.PRICE_DROP_ALERTS_CHROME_MANAGED) {
-            mPreferencesManager.writeString(CHROME_MANAGED_TIMESTAMPS, serializedTimestamps);
+            UserPrefs.get(mProfile.getOriginalProfile())
+                    .setString(CHROME_MANAGED_TIMESTAMPS, serializedTimestamps);
         } else if (type == SystemNotificationType.PRICE_DROP_ALERTS_USER_MANAGED) {
-            mPreferencesManager.writeString(USER_MANAGED_TIMESTAMPS, serializedTimestamps);
+            UserPrefs.get(mProfile.getOriginalProfile())
+                    .setString(USER_MANAGED_TIMESTAMPS, serializedTimestamps);
         }
     }
 

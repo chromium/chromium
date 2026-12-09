@@ -122,6 +122,8 @@ robolectric_library("junit") {
     "//components/browser_ui/notifications/android:utils_java",
     "//components/browser_ui/styles/android:java",
     "//components/commerce/core/android:core_java",
+    "//components/prefs/android:java",
+    "//components/user_prefs/android:java",
     "//components/webapps/browser/android:webapps_jni_headers_java",
     "//content/public/android:content_full_java",
     "//content/public/test/android:content_java_test_support",

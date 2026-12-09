@@ -50,6 +50,12 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(prefs::kImageDescriptionsJustOnceCount, 0);
   registry->RegisterBooleanPref(prefs::kIncognitoReauthPromoCardEnabled, true);
   registry->RegisterIntegerPref(prefs::kIncognitoReauthPromoShowCount, 0);
+  registry->RegisterStringPref(
+      commerce::kPriceTrackingChromeManagedNotificationsTimestamps,
+      std::string());
+  registry->RegisterStringPref(
+      commerce::kPriceTrackingUserManagedNotificationsTimestamps,
+      std::string());
   registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
   registry->RegisterIntegerPref(prefs::kReaderModeActionShowCount, 0);
   registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
@@ -104,6 +110,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.IncognitoReauth.PromoShowCount",
        prefs::kIncognitoReauthPromoShowCount, kInt},
+      // Added 12/2026.
+      {"Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
+       commerce::kPriceTrackingChromeManagedNotificationsTimestamps, kString},
+      // Added 12/2026.
+      {"Chrome.PriceTracking.UserManagedNotificationsTimestamps",
+       commerce::kPriceTrackingUserManagedNotificationsTimestamps, kString},
       // Added 12/2026.
       {"Chrome.ReaderMode.ActionFirstShownTimestamp",
        prefs::kReaderModeActionFirstShownTimestamp, kLong},
