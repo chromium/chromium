@@ -22,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -106,7 +107,7 @@ namespace {
 constexpr int kMinOmniboxContextMenuRecentTabsCommandId = 33000;
 // Default limit for the maximum number of files if the input state is
 // uninitialized.
-constexpr int kDefaultMaxNumFiles = 10;
+constexpr size_t kDefaultMaxNumFiles = 10;
 
 std::u16string GetSmartTabSharingMegaplusMenuLabel() {
   switch (contextual_tasks::kSmartTabSharingMegaplusStringOption.Get()) {
@@ -901,29 +902,8 @@ bool OmniboxContextMenuController::IsTabContextEnabled() const {
     return true;
   }
 
-  if (base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
-    auto it = input_type_info_.find(omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-    return it != input_type_info_.end() && it->second.enabled;
-  }
-
-  auto* omnibox_controller = GetOmniboxController();
-  if (!omnibox_controller) {
-    return false;
-  }
-  auto* contextual_searchbox_handler = GetContextualSearchboxHandler();
-  if (!contextual_searchbox_handler ||
-      !contextual_searchbox_handler->input_state_model()) {
-    return false;
-  }
-
-  auto* model = contextual_searchbox_handler->input_state_model();
-  const auto& disabled_types = model->GetInputState().disabled_input_types;
-  if (std::ranges::contains(disabled_types,
-                            omnibox::InputType::INPUT_TYPE_BROWSER_TAB)) {
-    return false;
-  }
-
-  return true;
+  auto it = input_type_info_.find(omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  return it != input_type_info_.end() && it->second.enabled;
 }
 
 void OmniboxContextMenuController::AddTabFavicon(int command_id,
@@ -1992,106 +1972,74 @@ bool OmniboxContextMenuController::IsCommandIdEnabled(int command_id) const {
     return false;
   }
 
-  const OmniboxPopupState popup_state =
-      IsAimPopupOpen() ? OmniboxPopupState::kAim : OmniboxPopupState::kClassic;
-  if (base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
-    const std::string prefix = IsAimPopupOpen()
-                                   ? kAimContextTypeHistogramPrefix
-                                   : kClassicContextTypeHistogramPrefix;
-    const std::string sliced_prefix = base::StrCat({prefix, ".Shown"});
+  const std::string prefix = IsAimPopupOpen()
+                                 ? kAimContextTypeHistogramPrefix
+                                 : kClassicContextTypeHistogramPrefix;
+  const std::string sliced_prefix = base::StrCat({prefix, ".Shown"});
 
-    // Command ID corresponds to tabs section/submenu item.
-    if (IsTabCommandId(command_id)) {
-      std::vector<OmniboxContextMenuController::TabInfo> tabs = GetRecentTabs();
-      int tab_index_in_menu =
-          command_id - kMinOmniboxContextMenuRecentTabsCommandId;
-      if (static_cast<size_t>(tab_index_in_menu) < tabs.size()) {
-        const auto& tab_info = tabs[tab_index_in_menu];
-        if (tab_info.is_checked) {
-          base::UmaHistogramEnumeration(sliced_prefix,
-                                        CommandIdToEnum(command_id));
-          return true;
-        }
-      }
-      bool tab_context_enabled = IsTabContextEnabled();
-      if (tab_context_enabled) {
-        int max_num_files = input_state_.allowed_models.empty()
-                                ? kDefaultMaxNumFiles
-                                : input_state_.max_total_inputs;
-        // Count tokens rather than `FileInfo`s, since a tab whose page context
-        // is still being fetched has a token but no `FileInfo` yet.
-        size_t num_inputs = 0;
-        if (auto* session_handle = GetOrCreateContextualSessionHandle()) {
-          num_inputs = session_handle->GetUploadedContextTokens().size();
-        }
-        if (static_cast<int>(num_inputs) >= max_num_files) {
-          return false;
-        }
-
+  // Command ID corresponds to tabs section/submenu item.
+  if (IsTabCommandId(command_id)) {
+    std::vector<OmniboxContextMenuController::TabInfo> tabs = GetRecentTabs();
+    const size_t tab_index_in_menu = base::checked_cast<size_t>(
+        command_id - kMinOmniboxContextMenuRecentTabsCommandId);
+    if (tab_index_in_menu < tabs.size()) {
+      const auto& tab_info = tabs[tab_index_in_menu];
+      if (tab_info.is_checked) {
         base::UmaHistogramEnumeration(sliced_prefix,
                                       CommandIdToEnum(command_id));
+        return true;
       }
-      return tab_context_enabled;
     }
-
-    if (auto it = input_type_for_command_id_.find(command_id);
-        it != input_type_for_command_id_.end()) {
-      bool input_type_enabled = input_type_info_.at(it->second).enabled;
-      if (input_type_enabled) {
-        base::UmaHistogramEnumeration(sliced_prefix,
-                                      CommandIdToEnum(command_id));
+    bool tab_context_enabled = IsTabContextEnabled();
+    if (tab_context_enabled) {
+      const size_t max_num_files =
+          input_state_.allowed_models.empty()
+              ? kDefaultMaxNumFiles
+              : base::saturated_cast<size_t>(input_state_.max_total_inputs);
+      // Count tokens rather than `FileInfo`s, since a tab whose page context
+      // is still being fetched has a token but no `FileInfo` yet.
+      size_t num_inputs = 0;
+      if (auto* session_handle = GetOrCreateContextualSessionHandle()) {
+        num_inputs = session_handle->GetUploadedContextTokens().size();
       }
-      return input_type_enabled;
-    }
-
-    if (auto it = tool_for_command_id_.find(command_id);
-        it != tool_for_command_id_.end()) {
-      bool tool_enabled = tool_info_.at(it->second).enabled;
-      if (tool_enabled) {
-        base::UmaHistogramEnumeration(sliced_prefix,
-                                      CommandIdToEnum(command_id));
+      if (num_inputs >= max_num_files) {
+        return false;
       }
-      return tool_enabled;
-    }
 
-    if (auto it = model_for_command_id_.find(command_id);
-        it != model_for_command_id_.end()) {
-      bool model_enabled = model_info_.at(it->second).enabled;
-      if (model_enabled) {
-        base::UmaHistogramEnumeration(sliced_prefix,
-                                      CommandIdToEnum(command_id));
-      }
-      return model_enabled;
+      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
     }
-
-    base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
-    return true;
+    return tab_context_enabled;
   }
 
-  ContextualSearchboxHandler* contextual_searchbox_handler =
-      GetContextualSearchboxHandler();
-  if (!contextual_searchbox_handler ||
-      !contextual_searchbox_handler->input_state_model()) {
-    return false;
+  if (auto it = input_type_for_command_id_.find(command_id);
+      it != input_type_for_command_id_.end()) {
+    bool input_type_enabled = input_type_info_.at(it->second).enabled;
+    if (input_type_enabled) {
+      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
+    }
+    return input_type_enabled;
   }
 
-  const auto& input_state =
-      contextual_searchbox_handler->input_state_model()->GetInputState();
-  const omnibox::ToolKey aim_tool_mode = input_state.active_tool;
-  // If `allowed_models` is empty, the `input_state` is uninitialized and we
-  // fallback to a default limit of 10. Otherwise, we use the limit provided by
-  // the `input_state` even if it is 0.
-  const int max_num_files = input_state.allowed_models.empty()
-                                ? kDefaultMaxNumFiles
-                                : input_state.max_total_inputs;
-
-  std::vector<contextual_search::FileInfo> file_infos;
-  if (auto* session_handle = GetOrCreateContextualSessionHandle()) {
-    file_infos = session_handle->GetUploadedContextFileInfos();
+  if (auto it = tool_for_command_id_.find(command_id);
+      it != tool_for_command_id_.end()) {
+    bool tool_enabled = tool_info_.at(it->second).enabled;
+    if (tool_enabled) {
+      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
+    }
+    return tool_enabled;
   }
 
-  return IsCommandIdEnabledHelper(command_id, aim_tool_mode, file_infos,
-                                  max_num_files, popup_state);
+  if (auto it = model_for_command_id_.find(command_id);
+      it != model_for_command_id_.end()) {
+    bool model_enabled = model_info_.at(it->second).enabled;
+    if (model_enabled) {
+      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
+    }
+    return model_enabled;
+  }
+
+  base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
+  return true;
 }
 
 bool OmniboxContextMenuController::IsCommandIdEnabledHelper(
@@ -2194,35 +2142,8 @@ bool OmniboxContextMenuController::IsCommandIdVisible(int command_id) const {
                           GetIsSmartTabSharingEnabled(profile);
   }
 
-  // When using the PEC API, whether or not an item is visible is controlled
-  // purely by server-side logic (see `InitializeMenuItemInfo()` for details).
-  if (base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
-    return true;
-  }
-
-  // Command ID corresponds to tab section/submenu item.
-  if (IsTabCommandId(command_id)) {
-    return true;
-  }
-
-  if (command_id == IDC_OMNIBOX_CONTEXT_ADD_IMAGE ||
-      command_id == IDC_OMNIBOX_CONTEXT_ADD_FILE ||
-      command_id == IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH ||
-      command_id == IDC_OMNIBOX_CONTEXT_CREATE_IMAGES) {
-    if (!profile) {
-      return false;
-    }
-
-    if (command_id == IDC_OMNIBOX_CONTEXT_ADD_IMAGE ||
-        command_id == IDC_OMNIBOX_CONTEXT_ADD_FILE) {
-      return IsContentSharingEnabled();
-    } else if (command_id == IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH) {
-      return omnibox::IsDeepSearchEnabled(profile);
-    } else if (command_id == IDC_OMNIBOX_CONTEXT_CREATE_IMAGES) {
-      return omnibox::IsCreateImagesEnabled(profile);
-    }
-  }
-
+  // Whether or not an item is visible is controlled by server-side logic (see
+  // `InitializeMenuItemInfo()` for details).
   return true;
 }
 

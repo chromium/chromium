@@ -2467,13 +2467,6 @@ bool LocationBarView::HasAllowedInputs() {
     return false;
   }
 
-  if (!base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
-    return omnibox::IsContentSharingEnabled(
-               profile_, popup_ui->GetOrCreateContextualSessionHandle()) ||
-           omnibox::IsCreateImagesEnabled(profile_) ||
-           omnibox::IsDeepSearchEnabled(profile_);
-  }
-
   ComposeboxHandler* handler = popup_ui->composebox_handler();
   if (!handler) {
     return false;
