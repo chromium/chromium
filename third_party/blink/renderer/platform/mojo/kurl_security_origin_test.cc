@@ -2,10 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <cstdint>
+#include <string>
+
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/mojom/url_test.mojom-blink.h"
 #include "url/url_constants.h"
@@ -32,6 +37,16 @@ class UrlTestImpl : public url::mojom::blink::UrlTest {
  private:
   mojo::Receiver<UrlTest> receiver_;
 };
+
+// Returns a URL string whose canonicalized spec is `canonical_length`
+// characters long. The string itself is two characters shorter, because
+// canonicalization escapes its space as "%20".
+String MakeUrlStringWithCanonicalLength(size_t canonical_length) {
+  std::string url_string = "http://example.org/";
+  url_string.append(canonical_length - url_string.size() - 4, 'a');
+  url_string.append(" b");
+  return String::FromUtf8(url_string);
+}
 
 }  // namespace
 
@@ -89,4 +104,78 @@ TEST(KURLSecurityOriginStructTraitsTest, Basic) {
   EXPECT_TRUE(output->IsOpaque());
 }
 
-}  // namespace url
+// Test that a URL whose canonicalized spec is exactly kMaxURLChars long is
+// accepted, even though canonicalization lengthened it.
+TEST(KURLSecurityOriginStructTraitsTest, CanonicalizedSpecAtMaxURLChars) {
+  String url_string = MakeUrlStringWithCanonicalLength(url::kMaxURLChars);
+  KURL expected(NullUrl(), url_string);
+  ASSERT_LT(url_string.length(), url::kMaxURLChars);
+  ASSERT_EQ(expected.GetString().length(), url::kMaxURLChars);
+
+  url::mojom::blink::UrlPtr input = url::mojom::blink::Url::New(url_string);
+  KURL output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<url::mojom::blink::Url>(
+      input, output));
+  EXPECT_TRUE(output == expected);
+}
+
+// Test that deserialization rejects a URL string within kMaxURLChars whose
+// canonicalized spec is longer than kMaxURLChars.
+TEST(KURLSecurityOriginStructTraitsTest, CanonicalizedSpecExceedsMaxURLChars) {
+  String url_string = MakeUrlStringWithCanonicalLength(url::kMaxURLChars + 2);
+  ASSERT_LE(url_string.length(), url::kMaxURLChars);
+  ASSERT_GT(KURL(NullUrl(), url_string).GetString().length(),
+            url::kMaxURLChars);
+
+  url::mojom::blink::UrlPtr input = url::mojom::blink::Url::New(url_string);
+  KURL output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<url::mojom::blink::Url>(
+      input, output));
+}
+
+// Test that deserialization rejects a non-ASCII URL string within
+// kMaxURLChars UTF-8 bytes whose canonicalized spec is longer than
+// kMaxURLChars. Each U+4E00 is 3 UTF-8 bytes but canonicalizes to the
+// nine characters "%E4%B8%80".
+TEST(KURLSecurityOriginStructTraitsTest,
+     NonAsciiCanonicalizedSpecExceedsMaxURLChars) {
+  std::string utf8_url_string = "http://example.org/";
+  for (size_t i = 0; i < url::kMaxURLChars / 9 + 1; ++i) {
+    utf8_url_string.append("\xE4\xB8\x80");
+  }
+  ASSERT_LE(utf8_url_string.size(), url::kMaxURLChars);
+  String url_string = String::FromUtf8(utf8_url_string);
+  ASSERT_GT(KURL(NullUrl(), url_string).GetString().length(),
+            url::kMaxURLChars);
+
+  url::mojom::blink::UrlPtr input = url::mojom::blink::Url::New(url_string);
+  KURL output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<url::mojom::blink::Url>(
+      input, output));
+}
+
+// Test that deserialization rejects invalid UTF-8 wire bytes rather than
+// silently producing an empty KURL.
+TEST(KURLSecurityOriginStructTraitsTest, InvalidUtf8) {
+  url::mojom::blink::UrlPtr input =
+      url::mojom::blink::Url::New("http://example.org/X");
+  Vector<uint8_t> bytes = url::mojom::blink::Url::Serialize(&input);
+  auto it = std::ranges::find(bytes, static_cast<uint8_t>('X'));
+  ASSERT_NE(it, bytes.end());
+  *it = 0xFF;
+
+  KURL output;
+  EXPECT_FALSE(url::mojom::blink::Url::Deserialize(bytes, &output));
+}
+
+// Test that an empty wire string deserializes to an empty, non-null KURL.
+TEST(KURLSecurityOriginStructTraitsTest, EmptyUrlIsNonNull) {
+  url::mojom::blink::UrlPtr input = url::mojom::blink::Url::New(g_empty_string);
+  KURL output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<url::mojom::blink::Url>(
+      input, output));
+  EXPECT_TRUE(output.IsEmpty());
+  EXPECT_FALSE(output.IsNull());
+}
+
+}  // namespace blink

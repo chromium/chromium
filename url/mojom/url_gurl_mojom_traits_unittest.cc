@@ -104,6 +104,42 @@ TEST_F(MojoGURLStructTraitsTest, ExcessivelyLongUrl) {
   EXPECT_TRUE(output.is_empty());
 }
 
+// Returns a URL string whose canonicalized spec is `canonical_length`
+// characters long. The string itself is two characters shorter, because
+// canonicalization escapes its space as "%20".
+std::string MakeUrlStringWithCanonicalLength(size_t canonical_length) {
+  std::string url_string = "http://example.org/";
+  url_string.append(canonical_length - url_string.size() - 4, 'a');
+  url_string.append(" b");
+  return url_string;
+}
+
+// Test that a URL whose canonicalized spec is exactly kMaxURLChars long is
+// accepted, even though canonicalization lengthened it.
+TEST_F(MojoGURLStructTraitsTest, CanonicalizedSpecAtMaxURLChars) {
+  std::string url_string = MakeUrlStringWithCanonicalLength(kMaxURLChars);
+  GURL expected(url_string);
+  ASSERT_LT(url_string.size(), kMaxURLChars);
+  ASSERT_EQ(expected.possibly_invalid_spec().length(), kMaxURLChars);
+
+  mojom::UrlPtr input = mojom::Url::New(std::move(url_string));
+  GURL output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::Url>(input, output));
+  EXPECT_TRUE(output == expected);
+}
+
+// Test that deserialization rejects a URL string within kMaxURLChars whose
+// canonicalized spec is longer than kMaxURLChars.
+TEST_F(MojoGURLStructTraitsTest, CanonicalizedSpecExceedsMaxURLChars) {
+  std::string url_string = MakeUrlStringWithCanonicalLength(kMaxURLChars + 2);
+  ASSERT_LE(url_string.size(), kMaxURLChars);
+  ASSERT_GT(GURL(url_string).possibly_invalid_spec().length(), kMaxURLChars);
+
+  mojom::UrlPtr input = mojom::Url::New(std::move(url_string));
+  GURL output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::Url>(input, output));
+}
+
 // Test for the GURL testcase based on https://crbug.com/1214098 (which in turn
 // was based on ContentSecurityPolicyBrowserTest.FileURLs).
 TEST_F(MojoGURLStructTraitsTest, WindowsDriveInPathReplacement) {

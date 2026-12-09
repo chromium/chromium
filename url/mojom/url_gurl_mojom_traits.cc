@@ -27,12 +27,18 @@ bool StructTraits<url::mojom::UrlDataView, GURL>::Read(
     return false;
   }
 
+  // Bound the raw wire string before parsing, then re-check after
+  // canonicalization since encoding (e.g. percent-encoding) can expand it past
+  // `url::kMaxURLChars`.
   if (url_string.length() > url::kMaxURLChars)
     return false;
 
   *out = GURL(url_string);
-  if (!url_string.empty() && !out->is_valid())
+  if (!url_string.empty() &&
+      (!out->is_valid() ||
+       out->possibly_invalid_spec().length() > url::kMaxURLChars)) {
     return false;
+  }
 
   return true;
 }

@@ -9,6 +9,7 @@
 #include "base/pickle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -42,6 +43,16 @@ void ExpectSerializationRoundtrips(const GURL& input) {
   EXPECT_EQ(input.GetRef(), output.GetRef());
 }
 
+// Returns a URL string whose canonicalized spec is `canonical_length`
+// characters long. The string itself is two characters shorter, because
+// canonicalization escapes its space as "%20".
+std::string MakeUrlStringWithCanonicalLength(size_t canonical_length) {
+  std::string url_string = "http://example.org/";
+  url_string.append(canonical_length - url_string.size() - 4, 'a');
+  url_string.append(" b");
+  return url_string;
+}
+
 }  // namespace
 
 // Tests that serialize/deserialize correctly understand each other.
@@ -64,6 +75,41 @@ TEST(IPCMessageTest, SerializeGurl_ExcessivelyLong) {
       std::string("http://example.org/").append(url::kMaxURLChars + 1, 'a');
   GURL input(url.c_str());
   GURL output = BounceUrl(input);
+  EXPECT_TRUE(output.is_empty());
+}
+
+// Test that a URL whose canonicalized spec is exactly kMaxURLChars long is
+// accepted, even though canonicalization lengthened it.
+TEST(IPCMessageTest, SerializeGurl_CanonicalizedSpecAtMaxURLChars) {
+  std::string url_string = MakeUrlStringWithCanonicalLength(url::kMaxURLChars);
+  GURL expected(url_string);
+  ASSERT_LT(url_string.size(), url::kMaxURLChars);
+  ASSERT_EQ(expected.possibly_invalid_spec().length(), url::kMaxURLChars);
+
+  base::Pickle msg;
+  msg.WriteString(url_string);
+
+  GURL output;
+  base::PickleIterator iter(msg);
+  EXPECT_TRUE(IPC::ParamTraits<GURL>::Read(&msg, &iter, &output));
+  EXPECT_TRUE(output == expected);
+}
+
+// Test that deserialization rejects a URL string within kMaxURLChars whose
+// canonicalized spec is longer than kMaxURLChars.
+TEST(IPCMessageTest, SerializeGurl_CanonicalizedSpecExceedsMaxURLChars) {
+  std::string url_string =
+      MakeUrlStringWithCanonicalLength(url::kMaxURLChars + 2);
+  ASSERT_LE(url_string.size(), url::kMaxURLChars);
+  ASSERT_GT(GURL(url_string).possibly_invalid_spec().length(),
+            url::kMaxURLChars);
+
+  base::Pickle msg;
+  msg.WriteString(url_string);
+
+  GURL output("http://initial.example.org/");
+  base::PickleIterator iter(msg);
+  EXPECT_FALSE(IPC::ParamTraits<GURL>::Read(&msg, &iter, &output));
   EXPECT_TRUE(output.is_empty());
 }
 

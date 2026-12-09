@@ -36,13 +36,17 @@ void ParamTraits<GURL>::Write(base::Pickle* m, const GURL& p) {
 bool ParamTraits<GURL>::Read(const base::Pickle* m,
                              base::PickleIterator* iter,
                              GURL* p) {
+  // Bound the raw wire string before parsing, then re-check after
+  // canonicalization since encoding (e.g. percent-encoding) can expand it past
+  // `url::kMaxURLChars`.
   std::string s;
   if (!iter->ReadString(&s) || s.length() > url::kMaxURLChars) {
     *p = GURL();
     return false;
   }
   *p = GURL(s);
-  if (!s.empty() && !p->is_valid()) {
+  if (!s.empty() && (!p->is_valid() ||
+                     p->possibly_invalid_spec().length() > url::kMaxURLChars)) {
     *p = GURL();
     return false;
   }

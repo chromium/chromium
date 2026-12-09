@@ -11,6 +11,15 @@ module url.mojom;
 // a bad message, unless there's a length check before sending the GURL over a
 // Mojo pipe.
 //
+// On the receiving side, the C++ GURL and blink::KURL typemaps (and the legacy
+// IPC::ParamTraits<GURL>) fail deserialization, rather than producing an empty
+// URL, if a non-empty `Url.url` is not a valid URL or is longer than this
+// limit either as received or after canonicalization. This is intentional:
+// the C++ and Java serializers only send canonical specs within the limit, so
+// only a sender that builds `Url.url` from an arbitrary string can trigger it.
+// Do not relax this to silently return an empty URL, since that would let a
+// URL that is accepted on one hop be replaced with an empty URL on the next.
+//
 // 2 * 1024 * 1024
 const uint32 kMaxURLChars = 2097152;
 

@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_MOJO_KURL_MOJOM_TRAITS_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_MOJO_KURL_MOJOM_TRAITS_H_
 
+#include <string_view>
+
+#include "mojo/public/cpp/bindings/string_traits_string_piece.h"
 #include "mojo/public/cpp/bindings/string_traits_wtf.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -24,16 +27,32 @@ struct StructTraits<url::mojom::UrlDataView, ::blink::KURL> {
     return blinkUrl.GetString();
   }
   static bool Read(url::mojom::UrlDataView data, ::blink::KURL* out) {
-    blink::String urlString;
-    if (!data.ReadUrl(&urlString))
+    std::string_view url_string;
+    if (!data.ReadUrl(&url_string)) {
       return false;
+    }
 
-    if (urlString.length() > url::kMaxURLChars)
+    // Bound the raw UTF-8 wire string before decoding/parsing to match GURL
+    // traits, then re-check after canonicalization since encoding (e.g.
+    // percent-encoding) can expand it past `url::kMaxURLChars`.
+    if (url_string.length() > url::kMaxURLChars) {
       return false;
+    }
 
-    *out = ::blink::KURL(::blink::KURL(), urlString);
-    if (!urlString.empty() && !out->IsValid())
+    if (url_string.empty()) {
+      *out = ::blink::KURL(::blink::KURL(), blink::g_empty_string);
+      return true;
+    }
+
+    blink::String blink_url_string = blink::String::FromUtf8(url_string);
+    if (blink_url_string.IsNull()) {
       return false;
+    }
+
+    *out = ::blink::KURL(::blink::KURL(), blink_url_string);
+    if (!out->IsValid() || out->GetString().length() > url::kMaxURLChars) {
+      return false;
+    }
 
     return true;
   }
