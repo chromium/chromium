@@ -1337,10 +1337,10 @@ void Resource::DidChangePriority(ResourceLoadPriority load_priority,
 
 void Resource::UpdateResourceWidth(const AtomicString& resource_width) {
   if (resource_width) {
-    resource_request_.SetHttpHeaderField(AtomicString("sec-ch-width"),
+    resource_request_.SetHttpHeaderField(http_names::kResourceWidth,
                                          resource_width);
   } else {
-    resource_request_.ClearHttpHeaderField(AtomicString("sec-ch-width"));
+    resource_request_.ClearHttpHeaderField(http_names::kResourceWidth);
   }
 }
 
