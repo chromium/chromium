@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 
+#include <algorithm>
+#include <array>
 #include <tuple>
 #include <vector>
 
@@ -26,6 +28,7 @@
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
@@ -33,6 +36,7 @@
 #include "chrome/browser/ui/views/toolbar/home_button.h"
 #include "chrome/browser/ui/views/toolbar/overflow_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_divider.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
@@ -427,6 +431,74 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewResponsiveTest,
   if (avatar && avatar->GetVisible()) {
     EXPECT_GT(avatar->bounds().height(), 0);
   }
+}
+
+// Ensures every direct ToolbarButton child of ToolbarView is either managed by
+// ToolbarController for responsive overflow or explicitly allowlisted as
+// non-overflowing, so newly added toolbar buttons cannot silently omit
+// responsive toolbar support (crbug.com/466419496).
+IN_PROC_BROWSER_TEST_F(ToolbarViewResponsiveTest,
+                       AllToolbarButtonsSupportResponsiveToolbar) {
+  if (features::IsWebUIToolbarFullyEnabled()) {
+    GTEST_SKIP() << "C++ ToolbarController and FlexLayout overflow are "
+                    "disabled when WebUIToolbar is fully enabled.";
+  }
+
+  ToolbarView* toolbar =
+      BrowserView::GetBrowserViewForBrowser(browser())->toolbar();
+  ASSERT_TRUE(toolbar);
+  const ToolbarController* toolbar_controller = toolbar->toolbar_controller();
+  ASSERT_TRUE(toolbar_controller);
+
+  // Direct ToolbarButton children that intentionally never overflow into the
+  // responsive toolbar overflow menu.
+  const std::array<ui::ElementIdentifier, 6> kNonOverflowingButtonIds = {
+      kToolbarBackButtonElementId,
+      kReloadButtonElementId,
+      kToolbarPerformanceInterventionButtonElementId,
+      kToolbarOverflowButtonElementId,
+      kToolbarAppMenuButtonElementId,
+      ContextualTasksCloseTabButton::kContextualTasksCloseTabButton,
+  };
+
+  const auto& responsive_buttons =
+      toolbar_controller->pop_out_state_for_testing();
+  size_t responsive_button_count = 0;
+
+  for (const views::View* child : toolbar->children()) {
+    if (!views::IsViewClass<ToolbarButton>(child)) {
+      continue;
+    }
+
+    const ui::ElementIdentifier element_id =
+        child->GetProperty(views::kElementIdentifierKey);
+    EXPECT_TRUE(element_id)
+        << "ToolbarButton '" << child->GetClassName()
+        << "' is missing views::kElementIdentifierKey and cannot be handled by "
+           "ToolbarController. Add responsive toolbar support in "
+           "OverflowMenu::GetDefaultResponsiveElements() and "
+           "ToolbarController::GetDefaultOverflowOrder().";
+    if (!element_id) {
+      continue;
+    }
+
+    const bool is_responsive = responsive_buttons.contains(element_id);
+    if (is_responsive) {
+      ++responsive_button_count;
+      continue;
+    }
+
+    EXPECT_TRUE(std::ranges::contains(kNonOverflowingButtonIds, element_id))
+        << "ToolbarButton '" << child->GetClassName() << "' ("
+        << element_id.GetName()
+        << ") is not handled by responsive toolbar. Add it to "
+           "OverflowMenu::GetDefaultResponsiveElements() and "
+           "ToolbarController::GetDefaultOverflowOrder(), or explicitly "
+           "allowlist it in kNonOverflowingButtonIds if it must never "
+           "overflow.";
+  }
+
+  EXPECT_GT(responsive_button_count, 0u);
 }
 
 class ToolbarViewInteriorMarginBrowserTestBase
