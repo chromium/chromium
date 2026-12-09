@@ -175,11 +175,6 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
                                "ContextualTasksEnableLensInContextualTasks",
                                "ContextualTasksTabAutoSuggestionChipEnabled"});
 
-  // NTP Photos module opt-out survey.
-  survey_configs.emplace_back(
-      &features::kHappinessTrackingSurveysForNtpPhotosOptOut,
-      kHatsSurveyTriggerNtpPhotosModuleOptOut);
-
   // Trust & Safety Sentiment surveys.
   survey_configs.emplace_back(
       &features::kTrustSafetySentimentSurvey,

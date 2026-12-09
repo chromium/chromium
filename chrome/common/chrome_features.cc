@@ -1164,10 +1164,6 @@ BASE_FEATURE(kHappinessTrackingSurveysForDesktopNtpModules,
 BASE_FEATURE(kHappinessTrackingSurveysForDesktopNextPanel,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kHappinessTrackingSurveysForNtpPhotosOptOut,
-             "HappinessTrackingSurveysForrNtpPhotosOptOut",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables or disables the Happiness Tracking System for Wallpaper Search.
 BASE_FEATURE(kHappinessTrackingSurveysForWallpaperSearch,
              base::FEATURE_DISABLED_BY_DEFAULT);
