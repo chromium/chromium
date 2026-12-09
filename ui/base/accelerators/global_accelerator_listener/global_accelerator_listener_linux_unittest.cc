@@ -973,8 +973,6 @@ class GlobalAcceleratorListenerLinuxBindTest : public testing::Test {
     bind_calls_.clear();
   }
 
-  base::test::ScopedFeatureList feature_list_{
-      features::kGlobalShortcutsPortalPreferredTrigger};
   content::BrowserTaskEnvironment task_environment_;
   scoped_refptr<dbus::MockBus> mock_bus_;
   scoped_refptr<dbus::MockObjectProxy> global_shortcuts_proxy_;

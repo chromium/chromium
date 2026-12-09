@@ -56,12 +56,6 @@ std::string GetShortcutPrefix(const std::string& accelerator_group_id,
       .substr(0, 32);
 }
 
-bool ShouldSetPreferredTrigger() {
-  return base::FeatureList::GetStateIfOverridden(
-             features::kGlobalShortcutsPortalPreferredTrigger)
-      .value_or(true);
-}
-
 std::string GetDescription(const ui::Command& command) {
   // Some portal backends ignore shortcuts without a description, so fall back
   // to the command name.
@@ -89,7 +83,8 @@ GlobalAcceleratorListenerLinux::GlobalAcceleratorListenerLinux(
     const std::string& session_token)
     : bus_(std::move(bus)),
       session_token_(session_token),
-      set_preferred_trigger_(ShouldSetPreferredTrigger()) {
+      set_preferred_trigger_(base::FeatureList::IsEnabled(
+          features::kGlobalShortcutsPortalPreferredTrigger)) {
   if (!bus_) {
     bus_ = dbus_thread_linux::GetSharedSessionBus();
   }
