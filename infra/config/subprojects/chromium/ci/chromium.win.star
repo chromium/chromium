@@ -300,6 +300,9 @@ ci.builder(
             target_bits = 32,
             target_platform = builder_config.target_platform.WIN,
         ),
+        # Also enables the check on try/win_chromium_compile_dbg_ng, which
+        # mirrors this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

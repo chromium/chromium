@@ -233,6 +233,8 @@ shared_gpu.ci.mac_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        # Also enables the check on try/mac-gpu-rel, which mirrors this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

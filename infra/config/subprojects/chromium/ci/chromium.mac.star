@@ -241,6 +241,9 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        # Also enables the check on try/mac_chromium_compile_dbg_ng,
+        # try/mac_chromium_dbg_ng, which mirror this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

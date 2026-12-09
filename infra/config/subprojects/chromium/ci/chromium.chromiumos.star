@@ -353,6 +353,9 @@ ci.builder(
             target_platform = builder_config.target_platform.CHROMEOS,
             cros_boards_with_qemu_images = ["arm64-generic-vm"],
         ),
+        # Also enables the check on try/chromeos-arm64-generic-rel, which
+        # mirrors this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -409,6 +412,9 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.CHROMEOS,
         ),
+        # Also enables the check on try/linux-chromeos-compile-dbg, try/linux-
+        # chromeos-dbg, which mirror this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

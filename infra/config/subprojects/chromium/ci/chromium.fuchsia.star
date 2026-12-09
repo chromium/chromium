@@ -310,6 +310,9 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.FUCHSIA,
         ),
+        # Also enables the check on try/fuchsia-x64-cast-receiver-rel, which
+        # mirrors this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
