@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Attribute takes the realm of the element's node document when it is added
+  assert_true: added after adoption expected true got false
+Harness: the test ran to completion.
+

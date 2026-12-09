@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] tspan override of inherited dominant-baseline works correctly
+  assert_approx_equals: tspan overriding inherited middle to auto should position same as default auto expected -32 +/- 1 but got -23.734375
+Harness: the test ran to completion.
+
