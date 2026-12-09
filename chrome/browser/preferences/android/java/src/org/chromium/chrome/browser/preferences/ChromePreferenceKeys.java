@@ -139,9 +139,6 @@ public final class ChromePreferenceKeys {
     public static final String CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT =
             "contextual_search_tap_triggered_promo_count";
 
-    public static final String CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED =
-            "Chrome.ContextMenu.SearchTabWithGoogleLensClicked";
-
     public static final String NTP_CUSTOMIZATION_BACKGROUND_ENABLED =
             "Chrome.Policy.NtpCustomBackgroundEnabled";
 
@@ -952,7 +949,8 @@ public final class ChromePreferenceKeys {
                 CLOUD_MANAGEMENT_DM_TOKEN,
                 // Migrated 12/2026 to prefs::kCommerceSubscriptionsChromeManagedTimestamp.
                 "Chrome.CommerceSubscriptions.ChromeManagedTimestamp",
-                CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED,
+                // Migrated 12/2026 to prefs::kContextMenuSearchTabWithGoogleLensClicked.
+                "Chrome.ContextMenu.SearchTabWithGoogleLensClicked",
                 // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedNonNtpSettings.
                 "Chrome.CrossDeviceImport.FinishedBottomOmnibox",
                 // Migrated 12/2026 to prefs::kCrossDeviceImportFinishedNonNtpSettings.

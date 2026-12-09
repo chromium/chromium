@@ -277,6 +277,7 @@ public class ChromeContextMenuPopulatorTest {
         when(mProfileNatives.fromWebContents(eq(mWebContents))).thenReturn(mProfile);
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
         when(mGlicMetricsJni.getMetricsInfix(any())).thenReturn("Consumer");
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(any())).thenReturn(mIdentityManager);

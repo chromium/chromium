@@ -13,18 +13,17 @@ import androidx.annotation.StringRes;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.DefaultBrowserMenuUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.translate.TranslateBridge;
 import org.chromium.components.browser_ui.styles.NewLabelUtils;
 import org.chromium.components.search_engines.TemplateUrl;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -360,8 +359,7 @@ class ChromeContextMenuItem {
                 return addOrRemoveNewLabel(
                         context,
                         item,
-                        ChromePreferenceKeys.CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED,
-                        showInProductHelp);
+                        showInProductHelp && !wasSearchTabWithGoogleLensClicked(profile));
             case Item.OPEN_IN_CHROME_INCOGNITO_TAB:
                 if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
                     return context.getString(R.string.contextmenu_open_in_incognito_window);
@@ -391,15 +389,22 @@ class ChromeContextMenuItem {
     }
 
     /**
-     * Returns the menu title with a "New" badge on it, or with the badge text taken out if the item
-     * has already been used.
+     * Returns whether the "Search tab with Google Lens" item has been clicked. The state is shared
+     * with incognito, so it is stored in the original profile's prefs.
+     */
+    private static boolean wasSearchTabWithGoogleLensClicked(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.CONTEXT_MENU_SEARCH_TAB_WITH_GOOGLE_LENS_CLICKED);
+    }
+
+    /**
+     * Returns the menu title with a "New" badge on it, or with the badge text taken out if {@code
+     * showNewLabel} is false (e.g. the item has already been used).
      */
     private static CharSequence addOrRemoveNewLabel(
-            Context context, @Item int item, @Nullable String prefKey, boolean showNewLabel) {
+            Context context, @Item int item, boolean showNewLabel) {
         String menuTitle = context.getString(getStringId(item));
-        if (!showNewLabel
-                || (prefKey != null
-                        && ChromeSharedPreferences.getInstance().readBoolean(prefKey, false))) {
+        if (!showNewLabel) {
             return NewLabelUtils.withoutBadge(menuTitle);
         }
         return NewLabelUtils.withBadge(context, menuTitle);

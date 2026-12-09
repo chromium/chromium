@@ -18,6 +18,13 @@ namespace prefs {
 inline constexpr char kClearBrowsingDataOtherFormsOfHistoryDialogShown[] =
     "browser.clear_data.other_forms_of_history_dialog_shown";
 
+// Boolean that is true once the user has clicked the "Search tab with Google
+// Lens" context menu item, so it no longer shows a "New" badge. Migrated from
+// the Android SharedPreferences key
+// "Chrome.ContextMenu.SearchTabWithGoogleLensClicked".
+inline constexpr char kContextMenuSearchTabWithGoogleLensClicked[] =
+    "lens.context_menu_search_tab_with_google_lens_clicked";
+
 // Boolean that is false while the Synced Set Up cross-device setting import
 // (for all settings, including NTP settings) is still pending after the First
 // Run Experience, and true once it has finished. Migrated from the Android

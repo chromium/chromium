@@ -38,6 +38,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterInt64Pref(
       commerce::kCommerceSubscriptionsChromeManagedTimestamp, -1);
   registry->RegisterBooleanPref(ntp_prefs::kContentSuggestionsShown, false);
+  registry->RegisterBooleanPref(
+      prefs::kContextMenuSearchTabWithGoogleLensClicked, false);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
@@ -82,6 +84,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.CommerceSubscriptions.ChromeManagedTimestamp",
        commerce::kCommerceSubscriptionsChromeManagedTimestamp, kLong},
+      // Added 12/2026.
+      {"Chrome.ContextMenu.SearchTabWithGoogleLensClicked",
+       prefs::kContextMenuSearchTabWithGoogleLensClicked, kBoolean},
       // Added 12/2026.
       {"Chrome.CrossDeviceImport.FinishedAllSettings",
        prefs::kCrossDeviceImportFinishedAllSettings, kBoolean},
