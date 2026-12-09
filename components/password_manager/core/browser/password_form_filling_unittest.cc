@@ -101,6 +101,7 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
   MOCK_METHOD(bool, IsPasswordChangeOngoing, (), (override));
 #if !BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(bool, IsActorTaskActive, (), (const, override));
+  MOCK_METHOD(bool, HasActorTaskOnTab, (), (const, override));
 #endif
   MOCK_METHOD(const GURL&, GetLastCommittedURL, (), (const, override));
   MOCK_METHOD(PasswordStoreInterface*,
@@ -558,7 +559,8 @@ TEST_F(PasswordFormFillingTest, NoFillOnPageLoadWhileActorTaskIsActive) {
   base::HistogramTester histogram_tester;
   std::vector<PasswordForm> best_matches = {saved_match_};
   const std::vector<PasswordForm> federated_matches = {};
-  EXPECT_CALL(client_, IsActorTaskActive).WillOnce(Return(true));
+  ON_CALL(client_, IsActorTaskActive).WillByDefault(Return(false));
+  EXPECT_CALL(client_, HasActorTaskOnTab).WillOnce(Return(true));
   LikelyFormFilling likely_form_filling = SendFillInformationToRenderer(
       &client_, &driver_, observed_form_, best_matches, federated_matches,
       &saved_match_, metrics_recorder_.get(),
