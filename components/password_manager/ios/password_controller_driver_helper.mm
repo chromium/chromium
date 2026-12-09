@@ -4,11 +4,13 @@
 
 #import "components/password_manager/ios/password_controller_driver_helper.h"
 
-#import "base/memory/raw_ptr.h"
+#import "base/check.h"
+#import "base/memory/weak_ptr.h"
 #import "components/password_manager/ios/ios_password_manager_driver_factory.h"
+#import "ios/web/public/web_state.h"
 
 @implementation PasswordControllerDriverHelper {
-  raw_ptr<web::WebState> _webState;
+  base::WeakPtr<web::WebState> _webState;
 }
 #pragma mark - Initialization
 
@@ -16,7 +18,8 @@
   self = [super init];
 
   if (self) {
-    _webState = webState;
+    CHECK(webState);
+    _webState = webState->GetWeakPtr();
   }
   return self;
 }
@@ -24,13 +27,14 @@
 #pragma mark - Public methods
 
 - (IOSPasswordManagerDriver*)PasswordManagerDriver:(web::WebFrame*)frame {
-  return IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(_webState,
-                                                                  frame);
+  return IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+      _webState.get(), frame);
 }
 
 - (password_manager::PasswordGenerationFrameHelper*)PasswordGenerationHelper:
     (web::WebFrame*)frame {
-  return [self PasswordManagerDriver:frame]->GetPasswordGenerationHelper();
+  IOSPasswordManagerDriver* driver = [self PasswordManagerDriver:frame];
+  return driver ? driver->GetPasswordGenerationHelper() : nullptr;
 }
 
 @end

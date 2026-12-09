@@ -28,6 +28,7 @@
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
+#import "components/password_manager/core/browser/password_manager_interface.h"
 #import "components/password_manager/ios/account_select_fill_data.h"
 #import "components/password_manager/ios/ios_password_manager_driver.h"
 #import "components/password_manager/ios/ios_password_manager_driver_factory.h"
@@ -318,13 +319,15 @@ bool HandleGeneratedPasswordFillResult(
   // are false to avoid skewing the PasswordManager.FillingAssistance histogram.
   // This is the status quo with how the field data used to be updated, before
   // crrev.com/c/5494354.
+  password_manager::PasswordManagerInterface* passwordManager =
+      driver ? driver->GetPasswordManager() : nullptr;
   if (fillData.username_element_id && success) {
     manager->UpdateFieldDataMap(fillData.username_element_id,
                                 fillData.username_value,
                                 FieldPropertiesFlags::kAutofilledOnUserTrigger);
 
-    if (*did_fill_username) {
-      driver->GetPasswordManager()->UpdateStateOnUserInput(
+    if (*did_fill_username && passwordManager) {
+      passwordManager->UpdateStateOnUserInput(
           driver, *manager, fillData.form_id, fillData.username_element_id,
           fillData.username_value);
     }
@@ -333,8 +336,8 @@ bool HandleGeneratedPasswordFillResult(
     manager->UpdateFieldDataMap(fillData.password_element_id,
                                 fillData.password_value,
                                 FieldPropertiesFlags::kAutofilledOnUserTrigger);
-    if (*did_fill_password) {
-      driver->GetPasswordManager()->UpdateStateOnUserInput(
+    if (*did_fill_password && passwordManager) {
+      passwordManager->UpdateStateOnUserInput(
           driver, *manager, fillData.form_id, fillData.password_element_id,
           fillData.password_value);
     }

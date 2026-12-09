@@ -427,6 +427,54 @@ TEST_F(PasswordFormHelperTest, FillPasswordFormWithFillData_Success) {
   test_recorder.ExpectEntryMetric(entries[0], "FillingSuccess", true);
 }
 
+// Tests that filling password forms succeeds and skips updating password
+// manager user-input state when the driver factory has been removed.
+TEST_F(PasswordFormHelperTest,
+       FillPasswordFormWithFillData_MissingDriverFactory) {
+  LoadHtml(@"<form><input id='u1' type='text' name='un1'>"
+            "<input id='p1' type='password' name='pw1'></form>");
+
+  ASSERT_TRUE(SetUpUniqueIDs());
+  const std::string base_url = BaseUrl();
+  FormRendererId form_id(1);
+  FieldRendererId username_field_id(2);
+  FieldRendererId password_field_id(3);
+  FillData fill_data;
+  SetFillData(base_url, form_id.value(), username_field_id.value(),
+              "john.doe@gmail.com", password_field_id.value(), "super!secret",
+              &fill_data);
+
+  web::WebFrame* frame = GetMainFrame();
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(web_state());
+  EXPECT_CALL(password_manager_, UpdateStateOnUserInput).Times(0);
+
+  __block bool called = false;
+  __block bool succeeded = false;
+  [helper_ fillPasswordFormWithFillData:fill_data
+                                inFrame:frame
+                       triggeredOnField:username_field_id
+                      triggerSubmission:NO
+                      completionHandler:^(BOOL success) {
+                        called = true;
+                        succeeded = success;
+                      }];
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return called;
+  }));
+  EXPECT_TRUE(succeeded);
+
+  id result = ExecuteJavaScript(kInputFieldValueVerificationScript);
+  EXPECT_NSEQ(@"u1=john.doe@gmail.com;p1=super!secret;", result);
+
+  autofill::FieldDataManager* field_data_manager =
+      autofill::FieldDataManagerFactoryIOS::FromWebFrame(frame);
+  EXPECT_TRUE(
+      field_data_manager->WasAutofilledOnUserTrigger(username_field_id));
+  EXPECT_TRUE(
+      field_data_manager->WasAutofilledOnUserTrigger(password_field_id));
+}
+
 // Tests that filling password form data can succeeds while not filling
 // anything.
 TEST_F(PasswordFormHelperTest, FillPasswordFormWithFillData_Success_NoFill) {

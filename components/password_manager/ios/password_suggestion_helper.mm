@@ -219,6 +219,9 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
 
 - (NSArray<FormSuggestion*>*)retrieveSuggestionsWithForm:
     (FormSuggestionProviderQuery*)formQuery {
+  if (!_webState) {
+    return @[];
+  }
   const std::string frameId = SysNSStringToUTF8(formQuery.frameID);
   AccountSelectFillData* fillData = [self fillDataForFrameId:frameId].first;
 
@@ -307,11 +310,17 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
   // Otherwise, -suggestionHelperShouldTriggerFormExtraction: will be called
   // and `completion` will not be called until
   // -processWithPasswordFormFillData: is called.
-  DCHECK(_webState.get());
+  if (!_webState) {
+    completion(NO);
+    return;
+  }
 
   const std::string frame_id = SysNSStringToUTF8(formQuery.frameID);
   web::WebFrame* frame = [self frameWithId:frame_id];
-  DCHECK(frame);
+  if (!frame) {
+    completion(NO);
+    return;
+  }
 
   BOOL isPasswordField = [self isPasswordFieldOnForm:formQuery webFrame:frame];
   PendingFormQuery* query =
@@ -435,7 +444,9 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
                              forFrameId:(const std::string&)frameId
                             isMainFrame:(BOOL)isMainFrame
                       forSecurityOrigin:(const url::Origin&)origin {
-  DCHECK(_webState.get());
+  if (!_webState) {
+    return;
+  }
   [self fillDataForFrameId:frameId].first->Add(
       formData, [self shouldAlwaysPopulateRealmForFrame:frameId
                                             isMainFrame:isMainFrame
@@ -555,7 +566,9 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
 - (web::WebFrame*)frameWithId:(const std::string&)frameId {
   password_manager::PasswordManagerJavaScriptFeature* feature =
       password_manager::PasswordManagerJavaScriptFeature::GetInstance();
-  return feature->GetWebFramesManager(_webState.get())->GetFrameWithId(frameId);
+  web::WebFramesManager* framesManager =
+      feature->GetWebFramesManager(_webState.get());
+  return framesManager ? framesManager->GetFrameWithId(frameId) : nullptr;
 }
 
 // Returns whether to add the form's url as the Credential's realm if the realm
@@ -688,8 +701,9 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
   password_manager::PasswordManagerDriver* driver =
       IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(_webState.get(),
                                                                webFrame);
-  // There must be a driver if there is a frame.
-  CHECK(driver);
+  if (!driver) {
+    return NO;
+  }
 
   const password_manager::PasswordForm* form =
       _passwordManager->GetPasswordFormCache()->GetPasswordForm(

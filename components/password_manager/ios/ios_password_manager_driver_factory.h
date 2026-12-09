@@ -20,7 +20,8 @@ class WebState;
 class IOSPasswordManagerDriverFactory
     : public web::WebStateUserData<IOSPasswordManagerDriverFactory> {
  public:
-  // This method is used to retrieve the correspondent driver of a web frame.
+  // Returns the driver tied to `web_frame`, or nullptr if `web_state` is null
+  // or being destroyed, `web_frame` is null, or no factory is attached.
   static IOSPasswordManagerDriver* FromWebStateAndWebFrame(
       web::WebState* web_state,
       web::WebFrame* web_frame);
@@ -32,8 +33,9 @@ class IOSPasswordManagerDriverFactory
 
   ~IOSPasswordManagerDriverFactory() override;
 
-  // Gets a retainable driver object which will still exist after the frame is
-  // destroyed.
+  // Returns a retainable driver object that outlives `web_frame`, or nullptr if
+  // `web_state` is null or being destroyed, `web_frame` is null, or no factory
+  // is attached.
   static scoped_refptr<IOSPasswordManagerDriver> GetRetainableDriver(
       web::WebState* web_state,
       web::WebFrame* web_frame);

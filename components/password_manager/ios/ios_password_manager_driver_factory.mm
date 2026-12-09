@@ -5,6 +5,7 @@
 #import "components/password_manager/ios/ios_password_manager_driver_factory.h"
 
 #import "components/password_manager/core/browser/password_manager.h"
+#import "ios/web/public/web_state.h"
 #import "third_party/abseil-cpp/absl/memory/memory.h"
 
 // static
@@ -12,9 +13,13 @@ IOSPasswordManagerDriver*
 IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
     web::WebState* web_state,
     web::WebFrame* web_frame) {
-  return !web_frame ? nullptr
-                    : IOSPasswordManagerDriverFactory::FromWebState(web_state)
-                          ->IOSPasswordManagerDriver(web_frame, web_state);
+  if (!web_state || web_state->IsBeingDestroyed() || !web_frame) {
+    return nullptr;
+  }
+  IOSPasswordManagerDriverFactory* factory =
+      IOSPasswordManagerDriverFactory::FromWebState(web_state);
+  return factory ? factory->IOSPasswordManagerDriver(web_frame, web_state)
+                 : nullptr;
 }
 
 IOSPasswordManagerDriver*
@@ -24,10 +29,8 @@ IOSPasswordManagerDriverFactory::IOSPasswordManagerDriver(
   IOSPasswordManagerWebFrameDriverHelper::CreateForWebFrame(
       web_state, bridge_, password_manager_, web_frame,
       id_generator_.GenerateNextId());
-  return !web_frame
-             ? nullptr
-             : IOSPasswordManagerWebFrameDriverHelper::FromWebFrame(web_frame)
-                   ->driver();
+  return IOSPasswordManagerWebFrameDriverHelper::FromWebFrame(web_frame)
+      ->driver();
 }
 
 IOSPasswordManagerDriverFactory::IOSPasswordManagerDriverFactory(
@@ -42,9 +45,8 @@ IOSPasswordManagerDriverFactory::~IOSPasswordManagerDriverFactory() = default;
 scoped_refptr<IOSPasswordManagerDriver>
 IOSPasswordManagerDriverFactory::GetRetainableDriver(web::WebState* web_state,
                                                      web::WebFrame* web_frame) {
-  if (!IOSPasswordManagerWebFrameDriverHelper::FromWebFrame(web_frame)) {
-    IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(web_state,
-                                                             web_frame);
+  if (!FromWebStateAndWebFrame(web_state, web_frame)) {
+    return nullptr;
   }
   return IOSPasswordManagerWebFrameDriverHelper::FromWebFrame(web_frame)
       ->RetainableDriver();

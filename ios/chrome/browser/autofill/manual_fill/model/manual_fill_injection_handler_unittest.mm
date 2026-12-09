@@ -161,16 +161,15 @@ class ManualFillInjectionHandlerTest : public PlatformTest {
   }
 
  protected:
-  // Registers a parsed login form, simulates focus on its username field,
-  // triggers manual password credential filling, and returns the captured
-  // asynchronous completion handler.
-  PasswordFillCompletionHandler TriggerPasswordFill() {
+  // Registers a parsed login form and simulates user focus on its username
+  // field. Returns false if setup prerequisites are unavailable.
+  bool PrepareFocusedLoginForm() {
     const GURL test_url(kTestUrl);
     web::WebState* web_state = web_state_list_.GetActiveWebState();
     PasswordTabHelper* password_tab_helper =
         PasswordTabHelper::FromWebState(web_state);
     if (!web_state || !password_tab_helper) {
-      return nil;
+      return false;
     }
 
     constexpr autofill::FormRendererId kFormRendererId(1);
@@ -198,7 +197,7 @@ class ManualFillInjectionHandlerTest : public PlatformTest {
         IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(web_state,
                                                                  main_frame_);
     if (!driver) {
-      return nil;
+      return false;
     }
     password_tab_helper->GetPasswordManager()->OnPasswordFormsParsed(
         driver, {form_data});
@@ -214,7 +213,19 @@ class ManualFillInjectionHandlerTest : public PlatformTest {
     focus_params.has_user_gesture = true;
     test_form_activity_tab_helper_->FormActivityRegistered(main_frame_,
                                                            focus_params);
+    return true;
+  }
 
+  // Registers a parsed login form, simulates focus on its username field,
+  // triggers manual password credential filling, and returns the captured
+  // asynchronous completion handler.
+  PasswordFillCompletionHandler TriggerPasswordFill() {
+    if (!PrepareFocusedLoginForm()) {
+      return nil;
+    }
+    const GURL test_url(kTestUrl);
+    PasswordTabHelper* password_tab_helper =
+        PasswordTabHelper::FromWebState(web_state_list_.GetActiveWebState());
     SharedPasswordController* shared_password_controller =
         password_tab_helper->GetSharedPasswordController();
     if (!shared_password_controller) {
@@ -315,6 +326,23 @@ TEST_F(ManualFillInjectionHandlerTest,
   captured_completion(YES);
 
   EXPECT_EQ(PasswordsAutofilledStatCount(), 0);
+}
+
+// Tests that `isActiveFormAPasswordForm` returns NO when the driver is
+// unavailable due to WebState teardown or factory removal.
+TEST_F(ManualFillInjectionHandlerTest,
+       IsActiveFormAPasswordFormReturnsFalseWhenDriverUnavailable) {
+  ASSERT_TRUE(PrepareFocusedLoginForm());
+  ASSERT_TRUE([injection_handler_ isActiveFormAPasswordForm]);
+
+  web_state_->set_is_being_destroyed(true);
+  EXPECT_FALSE([injection_handler_ isActiveFormAPasswordForm]);
+
+  web_state_->set_is_being_destroyed(false);
+  ASSERT_TRUE([injection_handler_ isActiveFormAPasswordForm]);
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(web_state_);
+  EXPECT_FALSE([injection_handler_ isActiveFormAPasswordForm]);
 }
 
 }  // namespace

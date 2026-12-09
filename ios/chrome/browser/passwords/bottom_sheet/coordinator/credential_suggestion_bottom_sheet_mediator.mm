@@ -719,6 +719,9 @@ void LogSuggestionAcceptedMetrics(autofill::SuggestionType suggestion_type,
 
   password_manager::PasswordManagerDriver* driver =
       IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(webState, frame);
+  if (!driver) {
+    return;
+  }
   const base::span<const password_manager::StoredCredential> credentials =
       passwordManager->GetBestMatches(driver, formId);
 

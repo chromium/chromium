@@ -4,6 +4,8 @@
 
 #import "components/password_manager/ios/password_controller_driver_helper.h"
 
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
 #import "components/password_manager/core/browser/password_generation_frame_helper.h"
 #import "components/password_manager/core/browser/password_manager.h"
@@ -76,4 +78,46 @@ TEST_F(PasswordControllerDriverHelperTest, PasswordGenerationHelper) {
   password_manager::PasswordGenerationFrameHelper* generation_helper =
       [password_controller_helper_ PasswordGenerationHelper:frame];
   ASSERT_TRUE(generation_helper != nullptr);
+}
+
+// Tests that driver and generation helper lookups return nullptr for a null
+// frame.
+TEST_F(PasswordControllerDriverHelperTest, ReturnsNullForNullFrame) {
+  EXPECT_EQ([password_controller_helper_ PasswordManagerDriver:nullptr],
+            nullptr);
+  EXPECT_EQ([password_controller_helper_ PasswordGenerationHelper:nullptr],
+            nullptr);
+}
+
+// Tests that driver and generation helper lookups return nullptr when the
+// WebState has no driver factory attached.
+TEST_F(PasswordControllerDriverHelperTest, ReturnsNullWhenFactoryMissing) {
+  web::FakeWebState web_state_without_factory;
+  PasswordControllerDriverHelper* helper =
+      [[PasswordControllerDriverHelper alloc]
+          initWithWebState:&web_state_without_factory];
+
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  EXPECT_EQ([helper PasswordManagerDriver:web_frame.get()], nullptr);
+  EXPECT_EQ([helper PasswordGenerationHelper:web_frame.get()], nullptr);
+}
+
+// Tests that driver and generation helper lookups return nullptr after the
+// observed WebState is destroyed.
+TEST_F(PasswordControllerDriverHelperTest, ReturnsNullAfterWebStateDestroyed) {
+  std::optional<web::FakeWebState> ephemeral_web_state(std::in_place);
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &*ephemeral_web_state, password_controller_, &password_manager_);
+  PasswordControllerDriverHelper* helper =
+      [[PasswordControllerDriverHelper alloc]
+          initWithWebState:&*ephemeral_web_state];
+
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  ASSERT_NE([helper PasswordManagerDriver:web_frame.get()], nullptr);
+  ASSERT_NE([helper PasswordGenerationHelper:web_frame.get()], nullptr);
+
+  ephemeral_web_state.reset();
+
+  EXPECT_EQ([helper PasswordManagerDriver:web_frame.get()], nullptr);
+  EXPECT_EQ([helper PasswordGenerationHelper:web_frame.get()], nullptr);
 }

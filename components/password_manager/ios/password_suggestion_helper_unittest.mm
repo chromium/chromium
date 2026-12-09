@@ -1283,3 +1283,74 @@ TEST_F(PasswordSuggestionHelperTest,
   // `PendingFormQuery`'s strong reference back to the helper was broken.
   EXPECT_EQ(nil, weak_helper);
 }
+
+// Verifies that availability queries targeting a missing frame complete with NO
+// without triggering form extraction.
+TEST_F(PasswordSuggestionHelperTest,
+       CheckIfSuggestionsAvailableCompletesFalseForMissingFrame) {
+  FormSuggestionProviderQuery* missing_frame_query =
+      BuildQuery(@"pwd1", FieldType::kObfuscated, @"missing_frame");
+  OCMReject([[delegate_ ignoringNonObjectArgs]
+      suggestionHelperShouldTriggerFormExtraction:helper_
+                                          inFrame:main_frame_]);
+  __block bool completion_called = false;
+  __block bool suggestions_available = true;
+  [helper_ checkIfSuggestionsAvailableForForm:missing_frame_query
+                            completionHandler:^(BOOL available) {
+                              completion_called = true;
+                              suggestions_available = available;
+                            }];
+  EXPECT_TRUE(completion_called);
+  EXPECT_FALSE(suggestions_available);
+  EXPECT_OCMOCK_VERIFY(delegate_);
+}
+
+// Verifies that suggestion lookups, availability checks, and fill data
+// processing after `-disconnect` are safe no-ops and do not repopulate
+// `_fillDataMap`.
+TEST_F(PasswordSuggestionHelperTest, PostDisconnectCallsAreSafeNoOps) {
+  [helper_ disconnect];
+
+  FormSuggestionProviderQuery* main_frame_query =
+      BuildQuery(@"pwd1", FieldType::kObfuscated, NSFrameId(main_frame_));
+  EXPECT_EQ(0u, [helper_ retrieveSuggestionsWithForm:main_frame_query].count);
+
+  __block bool completion_called = false;
+  __block bool suggestions_available = true;
+  [helper_ checkIfSuggestionsAvailableForForm:main_frame_query
+                            completionHandler:^(BOOL available) {
+                              completion_called = true;
+                              suggestions_available = available;
+                            }];
+  EXPECT_TRUE(completion_called);
+  EXPECT_FALSE(suggestions_available);
+
+  PasswordFormFillData form_fill_data = CreatePasswordFillData(
+      main_frame_query.formRendererID, autofill::test::MakeFieldRendererId(),
+      main_frame_query.fieldRendererID);
+  [helper_ processWithPasswordFormFillData:form_fill_data
+                                forFrameId:main_frame_->GetFrameId()
+                               isMainFrame:main_frame_->IsMainFrame()
+                         forSecurityOrigin:main_frame_->GetSecurityOrigin()];
+  password_manager::FillDataRetrievalResult result =
+      [helper_ passwordFillDataForUsername:SysUTF8ToNSString(kFillDataUsername)
+                        isBackupCredential:NO
+                                forFrameId:main_frame_->GetFrameId()];
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(password_manager::FillDataRetrievalStatus::kNoFrame,
+            result.error());
+  EXPECT_OCMOCK_VERIFY(delegate_);
+}
+
+// Verifies that `isPasswordFieldOnForm:webFrame:` handles a missing driver
+// factory without failing.
+TEST_F(PasswordSuggestionHelperTest,
+       IsPasswordFieldHandlesMissingDriverFactory) {
+  FormSuggestionProviderQuery* query =
+      BuildQuery(@"pwd1", FieldType::kObfuscated, NSFrameId(main_frame_));
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  EXPECT_CALL(password_form_cache_, GetPasswordForm(_, query.formRendererID))
+      .Times(0);
+  EXPECT_TRUE([helper_ isPasswordFieldOnForm:query webFrame:main_frame_]);
+}

@@ -481,7 +481,9 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
 
   password_manager::PasswordManagerDriver* driver =
       IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(webState, frame);
-  CHECK(driver);
+  if (!driver) {
+    return nullptr;
+  }
 
   return passwordManager->GetParsedObservedForm(driver, context.field_id);
 }

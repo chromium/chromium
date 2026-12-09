@@ -31,13 +31,14 @@ class WebState;
 
 - (instancetype)init NS_UNAVAILABLE;
 
-// Returns the IOSPasswordManagerDriver tied to the frame.
-- (IOSPasswordManagerDriver*)PasswordManagerDriver:(web::WebFrame*)frame;
+// Returns the driver tied to the frame, or nullptr if unavailable.
+- (nullable IOSPasswordManagerDriver*)PasswordManagerDriver:
+    (nullable web::WebFrame*)frame;
 
-// Returns the PasswordGenerationFrameHelper correspondent to the
-// IOSPasswordManagerDriver attached to the frame.
-- (password_manager::PasswordGenerationFrameHelper*)PasswordGenerationHelper:
-    (web::WebFrame*)frame;
+// Returns the generation helper corresponding to the driver attached to the
+// frame, or nullptr if unavailable.
+- (nullable password_manager::PasswordGenerationFrameHelper*)
+    PasswordGenerationHelper:(nullable web::WebFrame*)frame;
 
 @end
 

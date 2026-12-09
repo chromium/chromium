@@ -4,6 +4,8 @@
 
 #import "components/password_manager/ios/shared_password_controller.h"
 
+#import <utility>
+
 #import "base/base64.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
@@ -241,7 +243,8 @@ FormSuggestionProviderQuery* CreateFormSuggestionQuery(
       field.renderer_id());
 }
 
-// FakeWebState allowing tests to simulate untrusted committed URLs.
+// FakeWebState allowing tests to simulate untrusted committed URLs and
+// teardown state.
 class ConfigurableTrustFakeWebState : public web::FakeWebState {
  public:
   std::optional<GURL> GetLastCommittedURLIfTrusted() const override {
@@ -250,12 +253,19 @@ class ConfigurableTrustFakeWebState : public web::FakeWebState {
                : std::nullopt;
   }
 
+  bool IsBeingDestroyed() const override { return is_being_destroyed_; }
+
   void set_trust_last_committed_url(bool trust) {
     trust_last_committed_url_ = trust;
   }
 
+  void set_is_being_destroyed(bool is_being_destroyed) {
+    is_being_destroyed_ = is_being_destroyed;
+  }
+
  private:
   bool trust_last_committed_url_ = true;
+  bool is_being_destroyed_ = false;
 };
 
 }  // namespace
@@ -1679,6 +1689,30 @@ class SharedPasswordControllerTestWithRealSuggestionHelper
     web_frames_manager_->AddWebFrame(std::move(frame));
   }
 
+  // Creates and registers a `FakeWebFrame` with the expected initial password
+  // form extraction call, returning a non-owning pointer.
+  web::FakeWebFrame* AddFakeWebFrame(const std::string& frame_id,
+                                     bool is_main_frame) {
+    auto web_frame =
+        web::FakeWebFrame::Create(frame_id, is_main_frame, GURL(kTestURL));
+    web::FakeWebFrame* frame = web_frame.get();
+    [[form_helper_ expect] findPasswordFormsInFrame:frame
+                                  completionHandler:[OCMArg any]];
+    AddWebFrame(std::move(web_frame));
+    return frame;
+  }
+
+  // Returns a `FormSuggestion` representing password generation entry.
+  FormSuggestion* CreateGeneratePasswordSuggestion() {
+    return [FormSuggestion
+        suggestionWithValue:@"test-value"
+         displayDescription:@"test-description"
+                       icon:nil
+                       type:autofill::SuggestionType::kGeneratePasswordEntry
+                    payload:autofill::Suggestion::Payload()
+             requiresReauth:NO];
+  }
+
  protected:
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<autofill::TestAutofillClientIOS> autofill_client_;
@@ -2759,7 +2793,8 @@ TEST_F(SharedPasswordControllerTest,
 }
 
 // Verifies that `-disconnect` stops observing the web state, tears down helper
-// links, and is safe to call multiple times or before `-webStateDestroyed:`.
+// links, removes the driver factory, clears the delegate, and is safe to call
+// multiple times or before `-webStateDestroyed:`.
 TEST_F(SharedPasswordControllerTest, DisconnectStopsObservingAndIsIdempotent) {
   OCMExpect([form_helper_ setDelegate:nil]);
   OCMExpect([suggestion_helper_ disconnect]);
@@ -2767,6 +2802,9 @@ TEST_F(SharedPasswordControllerTest, DisconnectStopsObservingAndIsIdempotent) {
   [controller_ disconnect];
   EXPECT_OCMOCK_VERIFY(form_helper_);
   EXPECT_OCMOCK_VERIFY(suggestion_helper_);
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::FromWebState(&web_state_),
+            nullptr);
+  EXPECT_EQ(controller_.delegate, nil);
 
   // Subsequent `-disconnect` and `-webStateDestroyed:` calls must be no-ops
   // (strict helper mocks would fail if called again).
@@ -3058,6 +3096,548 @@ TEST_F(SharedPasswordControllerTest, IgnoresGenerationDataWithInvalidFrameId) {
                                   fieldIdentifier:FieldRendererId(2)
                                           inFrame:invalid_frame->AsWeakPtr()
                                         proactive:NO];
+}
+
+// Tests that retrieving suggestions skips password generation when the driver
+// factory has been removed from the WebState.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       RetrieveSuggestionsSkipsGenerationWhenDriverFactoryMissing) {
+  FormSuggestionProviderQuery* form_query = CreateFormSuggestionQuery(
+      FieldType::kObfuscated, ActivityType::kFocus, kTestFrameID);
+
+  web::FakeWebFrame* frame = AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID),
+                                             /*is_main_frame=*/true);
+
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_query.formRendererID, form_query.fieldRendererID,
+      form_query.fieldRendererID};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:frame->GetFrameId()];
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  base::test::TestFuture<NSArray<FormSuggestion*>*, id<FormSuggestionProvider>>
+      future;
+  [controller_
+      retrieveSuggestionsForForm:form_query
+                        webState:&web_state_
+               completionHandler:base::CallbackToBlock(future.GetCallback())];
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(0UL, future.Get<0>().count);
+  EXPECT_EQ(controller_, future.Get<1>());
+}
+
+// Tests that password generation aborts before extraction or notifying the
+// password manager when the driver factory is already missing.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       GeneratePasswordStopsWhenDriverFactoryMissing) {
+  FormData form_data = test_helpers::MakeSimpleFormData();
+  form_data.set_renderer_id(FormRendererId(1));
+  test_api(form_data).field(1).set_renderer_id(FieldRendererId(2));
+  const autofill::FormRendererId form_id = form_data.renderer_id();
+  const autofill::FieldRendererId field_id =
+      form_data.fields().back().renderer_id();
+
+  web::FakeWebFrame* frame = AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID),
+                                             /*is_main_frame=*/true);
+
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_id, field_id, autofill::FieldRendererId(0)};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:frame->GetFrameId()];
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  OCMReject([[delegate_ ignoringNonObjectArgs]
+            sharedPasswordController:controller_
+      showGeneratedPotentialPassword:[OCMArg any]
+                           proactive:NO
+                               frame:frame->AsWeakPtr()
+                     decisionHandler:[OCMArg any]]);
+  // `form_helper_` and `password_manager_` are strict mocks, so neither form
+  // extraction nor `SetGenerationElementAndTypeForForm` may run.
+  [controller_ didSelectSuggestion:CreateGeneratePasswordSuggestion()
+                           atIndex:0
+                              form:@"test-form-name"
+                    formRendererID:form_id
+                   fieldIdentifier:@"test-field-id"
+                   fieldRendererID:field_id
+                           frameID:kTestFrameID
+                 completionHandler:nil];
+}
+
+// Tests that password generation stops without calling
+// `OnPasswordNoLongerGenerated` if the driver factory is removed while form
+// data extraction is in flight.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       GeneratePasswordStopsWhenDriverFactoryRemovedMidExtraction) {
+  FormData form_data = test_helpers::MakeSimpleFormData();
+  form_data.set_renderer_id(FormRendererId(1));
+  test_api(form_data).field(1).set_renderer_id(FieldRendererId(2));
+  const autofill::FormRendererId form_id = form_data.renderer_id();
+  const autofill::FieldRendererId field_id =
+      form_data.fields().back().renderer_id();
+
+  web::FakeWebFrame* frame = AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID),
+                                             /*is_main_frame=*/true);
+
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_id, field_id, autofill::FieldRendererId(0)};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:frame->GetFrameId()];
+
+  __block void (^captured_extract_handler)(BOOL, const FormData&) = nil;
+  OCMExpect([form_helper_ extractPasswordFormData:form_id
+                                          inFrame:frame
+                                completionHandler:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        __unsafe_unretained void (^handler)(BOOL, const FormData&) = nil;
+        [invocation getArgument:&handler atIndex:4];
+        captured_extract_handler = [handler copy];
+      });
+  EXPECT_CALL(password_manager_, SetGenerationElementAndTypeForForm);
+
+  [controller_ didSelectSuggestion:CreateGeneratePasswordSuggestion()
+                           atIndex:0
+                              form:@"test-form-name"
+                    formRendererID:form_id
+                   fieldIdentifier:@"test-field-id"
+                   fieldRendererID:field_id
+                           frameID:kTestFrameID
+                 completionHandler:nil];
+  ASSERT_TRUE(captured_extract_handler);
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  OCMReject([[delegate_ ignoringNonObjectArgs]
+            sharedPasswordController:controller_
+      showGeneratedPotentialPassword:[OCMArg any]
+                           proactive:NO
+                               frame:frame->AsWeakPtr()
+                     decisionHandler:[OCMArg any]]);
+  // `password_manager_` is a strict mock, so `OnPasswordNoLongerGenerated`
+  // must not be called.
+  captured_extract_handler(/*found=*/YES, form_data);
+}
+
+// Tests that main-frame and subframe submissions are skipped when the driver
+// factory is missing.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       MissingDriverSkipsSubmission) {
+  web::FakeWebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+  web::FakeWebFrame* subframe = AddFakeWebFrame(
+      SysNSStringToUTF8(kTestRemoteFrameID), /*is_main_frame=*/false);
+  FormData form = test_helpers::MakeSimpleFormData();
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  [controller_ formHelper:form_helper_ didSubmitForm:form inFrame:main_frame];
+  [controller_ formHelper:form_helper_ didSubmitForm:form inFrame:subframe];
+}
+
+// Tests that form extraction with a missing driver skips `password_manager_`
+// callbacks, completes pending suggestion queries even when forms are
+// non-empty, and preserves the frameless non-HTML `OnPasswordFormsRendered`
+// path.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       MissingDriverSkipsExtractionAndCompletesPendingQuery) {
+  web::FakeWebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+  web::FakeWebFrame* subframe = AddFakeWebFrame(
+      SysNSStringToUTF8(kTestRemoteFrameID), /*is_main_frame=*/false);
+  FormData form = test_helpers::MakeSimpleFormData();
+
+  // Queue a pending focus query on `main_frame`.
+  FormSuggestionProviderQuery* focus_query = CreateFormSuggestionQuery(
+      FieldType::kText, ActivityType::kFocus, kTestFrameID);
+  [[form_helper_ expect] findPasswordFormsInFrame:main_frame
+                                completionHandler:[OCMArg any]];
+  base::test::TestFuture<BOOL> available_future;
+  [controller_
+      checkIfSuggestionsAvailableForForm:focus_query
+                          hasUserGesture:NO
+                                webState:&web_state_
+                       completionHandler:base::CallbackToBlock(
+                                             available_future.GetCallback())];
+  ASSERT_FALSE(available_future.IsReady());
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  // Non-empty extraction on a real frame with a missing driver completes the
+  // pending query with NO without notifying `password_manager_`.
+  [controller_ didFinishPasswordFormExtraction:{form}
+                         triggeredByFormChange:NO
+                                       inFrame:main_frame];
+  ASSERT_TRUE(available_future.IsReady());
+  EXPECT_FALSE(available_future.Get());
+
+  // Empty extraction on a subframe with a missing driver must not call
+  // `password_manager_` (so subframe filtering in `OnPasswordFormsRendered()`
+  // is not skipped).
+  [controller_ didFinishPasswordFormExtraction:{}
+                         triggeredByFormChange:NO
+                                       inFrame:subframe];
+
+  // Frameless empty extraction (non-HTML page) still notifies
+  // `OnPasswordFormsRendered(nullptr, {})`.
+  EXPECT_CALL(password_manager_,
+              OnPasswordFormsRendered(nullptr, testing::IsEmpty()));
+  [controller_ didFinishPasswordFormExtraction:{}
+                         triggeredByFormChange:NO
+                                       inFrame:nullptr];
+}
+
+// Tests that user input updates skip `UpdateStateOnUserInput` when the driver
+// factory is missing.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       MissingDriverSkipsUserInputUpdate) {
+  web::FakeWebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  FormSuggestionProviderQuery* input_query = CreateFormSuggestionQuery(
+      FieldType::kText, ActivityType::kInput, kTestFrameID);
+  [[form_helper_ expect] updateFieldDataOnUserInput:input_query.fieldRendererID
+                                            inFrame:main_frame
+                                         inputValue:input_query.typedValue];
+  base::test::TestFuture<BOOL> available_future;
+  [controller_
+      checkIfSuggestionsAvailableForForm:input_query
+                          hasUserGesture:YES
+                                webState:&web_state_
+                       completionHandler:base::CallbackToBlock(
+                                             available_future.GetCallback())];
+  ASSERT_TRUE(available_future.IsReady());
+}
+
+// Tests that generated password presaving skips `OnPresaveGeneratedPassword`
+// and leaves `isPasswordGenerated` false when the driver factory is missing.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       MissingDriverSkipsPresave) {
+  web::FakeWebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+
+  FormData form = test_helpers::MakeSimpleFormData();
+  form.set_renderer_id(FormRendererId(1));
+  test_api(form).field(0).set_renderer_id(FieldRendererId(2));
+  test_api(form).field(1).set_renderer_id(FieldRendererId(3));
+  const autofill::FormRendererId form_id = form.renderer_id();
+  const autofill::FieldRendererId password_field_id =
+      form.fields()[1].renderer_id();
+  const LocalFrameToken frame_token = GetLocalFrameToken(main_frame);
+  form.set_host_frame(frame_token);
+  for (auto& field : test_api(form).fields()) {
+    field.set_host_frame(frame_token);
+  }
+  [controller_ formEligibleForGenerationFound:{form_id, password_field_id,
+                                               password_field_id}
+                                   forFrameId:main_frame->GetFrameId()];
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  OCMExpect([form_helper_ fillPasswordForm:form_id
+                                   inFrame:main_frame
+                     newPasswordIdentifier:password_field_id
+                 confirmPasswordIdentifier:password_field_id
+                         generatedPassword:@"generated"
+                         completionHandler:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        __unsafe_unretained void (^handler)(BOOL) = nil;
+        [invocation getArgument:&handler atIndex:7];
+        handler(/*success=*/YES);
+      });
+  OCMExpect([form_helper_ extractPasswordFormData:form_id
+                                          inFrame:main_frame
+                                completionHandler:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        __unsafe_unretained void (^handler)(BOOL, const FormData&) = nil;
+        [invocation getArgument:&handler atIndex:4];
+        handler(/*found=*/YES, form);
+      });
+  [controller_ injectGeneratedPasswordForFormId:form_id
+                                        inFrame:main_frame
+                              generatedPassword:@"generated"
+                              completionHandler:nil];
+  EXPECT_FALSE(controller_.isPasswordGenerated);
+}
+
+// Tests that `webState:didRegisterFormRemoval:inFrame:` ignores a null frame
+// and a missing driver without notifying `password_manager_`.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       DidRegisterFormRemovalIgnoresNullFrameAndMissingDriver) {
+  web::FakeWebFrame* frame = AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID),
+                                             /*is_main_frame=*/true);
+
+  autofill::FormRemovalParams params;
+  params.removed_forms = {autofill::FormRendererId(1)};
+
+  // Null frame must be ignored.
+  [controller_ webState:&web_state_
+      didRegisterFormRemoval:params
+                     inFrame:nullptr];
+
+  // Missing driver factory must also be ignored.
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+  [controller_ webState:&web_state_
+      didRegisterFormRemoval:params
+                     inFrame:frame];
+}
+
+// Tests that iframe detachment ignores a missing driver without notifying
+// `password_manager_`.
+TEST_F(SharedPasswordControllerTestWithRealSuggestionHelper,
+       FrameBecameUnavailableIgnoresMissingDriver) {
+  web::FakeWebFrame* frame = AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID),
+                                             /*is_main_frame=*/false);
+  const std::string frame_id = frame->GetFrameId();
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+  web_frames_manager_->RemoveWebFrame(frame_id);
+}
+
+// Tests that `PasswordAutofillAgent::DidFillField()` is a no-op when the
+// driver factory has been removed from the WebState.
+TEST_F(SharedPasswordControllerTest, DidFillFieldIgnoresMissingDriver) {
+  auto frame = web::FakeWebFrame::Create("frameID", /*is_main_frame=*/true,
+                                         GURL(kTestURL));
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  auto* agent = autofill::PasswordAutofillAgent::FromWebState(&web_state_);
+  ASSERT_TRUE(agent);
+  agent->DidFillField(frame.get(), autofill::FormRendererId(1),
+                      autofill::FieldRendererId(2), u"value");
+}
+
+// Tests that `didFinishPasswordFormExtraction:` is ignored while the WebState
+// is being destroyed, including on the frameless non-HTML path.
+TEST_F(SharedPasswordControllerTest,
+       ExtractionIgnoredWhileWebStateIsBeingDestroyed) {
+  web_state_.set_is_being_destroyed(true);
+  [controller_ didFinishPasswordFormExtraction:{}
+                         triggeredByFormChange:NO
+                                       inFrame:nullptr];
+  web_state_.set_is_being_destroyed(false);
+}
+
+// Tests that server autofill predictions are skipped when the driver factory
+// has been removed from the WebState.
+TEST_F(SharedPasswordControllerTest,
+       ServerPredictionsSkippedWhenDriverFactoryMissing) {
+  const LocalFrameToken frame_token(MakeLocalFrameToken());
+  const GURL url(kTestURL);
+
+  auto main_frame = web::FakeWebFrame::Create(frame_token.ToString(),
+                                              /*is_main_frame=*/true, url);
+  web::WebFrame* main_frame_ptr = main_frame.get();
+  AddWebFrame(std::move(main_frame));
+
+  FormData main_form = CreateFormDataForRenderFrameHost(
+      main_frame_ptr, url, frame_token,
+      {CreateTestFormField("Username", "username", "",
+                           autofill::FormControlType::kInputText)});
+  AutofillDriverIOS::FromWebStateAndWebFrame(&web_state_, main_frame_ptr)
+      ->FormsSeen(/*updated_forms=*/{main_form}, /*removed_forms=*/{});
+  TestBrowserAutofillManager* manager =
+      autofill_manager_injector_->GetForFrame(main_frame_ptr);
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(manager->FindCachedFormById(main_form.global_id()));
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+
+  using Observer = autofill::AutofillManager::Observer;
+  manager->NotifyObservers(&Observer::OnFieldTypesDetermined,
+                           main_form.global_id(),
+                           Observer::FieldTypeSource::kAutofillServer,
+                           /*small_forms_were_parsed=*/false);
+}
+
+// Tests that public, bridge, observer, and async generation entry points are
+// safe no-ops after `-disconnect` has cleared the controller's references.
+TEST_F(SharedPasswordControllerTest, PostDisconnectCallsAreSafeNoOps) {
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
+  web::FakeWebFrame* frame = web_frame.get();
+  AddWebFrame(std::move(web_frame));
+
+  // Prepare in-flight fill and extraction callbacks to fire after disconnect.
+  FormData form_data = CreateSignupForm(GetLocalFrameToken(frame));
+  const autofill::FormRendererId form_id = form_data.renderer_id();
+  const autofill::FieldRendererId password_field_id =
+      form_data.fields()[1].renderer_id();
+  [controller_ formEligibleForGenerationFound:{form_id, password_field_id,
+                                               password_field_id}
+                                   forFrameId:frame->GetFrameId()];
+
+  __block void (^captured_fill_handler)(BOOL) = nil;
+  OCMExpect([form_helper_ fillPasswordForm:form_id
+                                   inFrame:frame
+                     newPasswordIdentifier:password_field_id
+                 confirmPasswordIdentifier:password_field_id
+                         generatedPassword:@"generated"
+                         completionHandler:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        __unsafe_unretained void (^handler)(BOOL) = nil;
+        [invocation getArgument:&handler atIndex:7];
+        captured_fill_handler = [handler copy];
+      });
+  [controller_ injectGeneratedPasswordForFormId:form_id
+                                        inFrame:frame
+                              generatedPassword:@"generated"
+                              completionHandler:nil];
+  ASSERT_TRUE(captured_fill_handler);
+
+  __block void (^captured_extract_handler)(BOOL, const FormData&) = nil;
+  OCMExpect([form_helper_ extractPasswordFormData:form_id
+                                          inFrame:frame
+                                completionHandler:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        __unsafe_unretained void (^handler)(BOOL, const FormData&) = nil;
+        [invocation getArgument:&handler atIndex:4];
+        captured_extract_handler = [handler copy];
+      });
+  captured_fill_handler(/*success=*/YES);
+  ASSERT_TRUE(captured_extract_handler);
+
+  OCMExpect([form_helper_ setDelegate:nil]);
+  OCMExpect([suggestion_helper_ disconnect]);
+  [controller_ disconnect];
+  EXPECT_OCMOCK_VERIFY(form_helper_);
+  EXPECT_OCMOCK_VERIFY(suggestion_helper_);
+
+  std::vector<autofill::FieldRendererId> empty_renderer_ids;
+  OCMReject([[delegate_ ignoringNonObjectArgs]
+      attachListenersForPasswordGenerationBottomSheet:empty_renderer_ids
+                                           forFrameId:""]);
+
+  // Late async generation callbacks firing after disconnect must not trigger
+  // extraction, presaving, or state mutation.
+  captured_fill_handler(/*success=*/YES);
+  captured_extract_handler(/*found=*/YES, form_data);
+  EXPECT_FALSE(controller_.isPasswordGenerated);
+
+  base::test::TestFuture<void> inject_future;
+  [controller_
+      injectGeneratedPasswordForFormId:form_id
+                               inFrame:frame
+                     generatedPassword:@"generated"
+                     completionHandler:base::CallbackToBlock(
+                                           inject_future.GetCallback())];
+  EXPECT_TRUE(inject_future.IsReady());
+
+  base::test::TestFuture<void> rescan_future;
+  [controller_
+      actorLoginToolRescansFormsInWebState:&web_state_
+                       noFormsFoundHandler:base::CallbackToBlock(
+                                               rescan_future.GetCallback())];
+  EXPECT_TRUE(rescan_future.IsReady());
+
+  autofill::FormActivityParams activity_params;
+  activity_params.type = ActivityType::kFocus;
+  [controller_ webState:&web_state_
+      didRegisterFormActivity:activity_params
+                      inFrame:frame];
+
+  autofill::FormRemovalParams removal_params;
+  removal_params.removed_forms = {autofill::FormRendererId(1)};
+  [controller_ webState:&web_state_
+      didRegisterFormRemoval:removal_params
+                     inFrame:frame];
+
+  PasswordFormFillData fill_data;
+  fill_data.wait_for_username = true;
+  [controller_ processPasswordFormFillData:fill_data
+                                forFrameId:frame->GetFrameId()
+                               isMainFrame:YES
+                         forSecurityOrigin:frame->GetSecurityOrigin()];
+  [controller_ onNoSavedCredentialsWithFrameId:frame->GetFrameId()];
+  [controller_ formEligibleForGenerationFound:{form_id, password_field_id,
+                                               password_field_id}
+                                   forFrameId:frame->GetFrameId()];
+  [controller_
+      attachListenersForPasswordGenerationFields:{form_id, password_field_id,
+                                                  password_field_id}
+                                      forFrameId:frame->GetFrameId()];
+
+  base::test::TestFuture<BOOL> scroll_future;
+  [controller_ scrollAndCheckViewAreaVisible:autofill::FieldRendererId(1)
+                                  forFrameId:frame->GetFrameId()
+                           completionHandler:base::CallbackToBlock(
+                                                 scroll_future.GetCallback())];
+  ASSERT_TRUE(scroll_future.IsReady());
+  EXPECT_FALSE(scroll_future.Get());
+
+  base::test::TestFuture<BOOL> fill_field_future;
+  [controller_
+              fillField:autofill::FieldRendererId(1)
+              withValue:u"secret"
+             forFrameId:frame->GetFrameId()
+      completionHandler:base::CallbackToBlock(fill_field_future.GetCallback())];
+  ASSERT_TRUE(fill_field_future.IsReady());
+  EXPECT_FALSE(fill_field_future.Get());
+
+  FormSuggestion* suggestion = [FormSuggestion
+      suggestionWithValue:@"test-value"
+       displayDescription:nil
+                     icon:nil
+                     type:autofill::SuggestionType::kPasswordEntry
+                  payload:autofill::Suggestion::Payload()
+           requiresReauth:NO];
+  base::test::TestFuture<void> select_future;
+  [controller_
+      didSelectSuggestion:suggestion
+                  atIndex:0
+                     form:@"test-form"
+           formRendererID:form_id
+          fieldIdentifier:@"test-field"
+          fieldRendererID:password_field_id
+                  frameID:kTestFrameID
+        completionHandler:base::CallbackToBlock(select_future.GetCallback())];
+  EXPECT_TRUE(select_future.IsReady());
+
+  [controller_ didSelectSuggestion:suggestion
+                           atIndex:0
+                              form:@"test-form"
+                    formRendererID:form_id
+                   fieldIdentifier:@"test-field"
+                   fieldRendererID:password_field_id
+                           frameID:kTestFrameID
+                 completionHandler:nil];
+
+  FormSuggestionProviderQuery* form_query = CreateFormSuggestionQuery(
+      FieldType::kObfuscated, ActivityType::kFocus, kTestFrameID);
+  base::test::TestFuture<BOOL> available_future;
+  [controller_
+      checkIfSuggestionsAvailableForForm:form_query
+                          hasUserGesture:YES
+                                webState:&web_state_
+                       completionHandler:base::CallbackToBlock(
+                                             available_future.GetCallback())];
+  ASSERT_TRUE(available_future.IsReady());
+  EXPECT_FALSE(available_future.Get());
+
+  base::test::TestFuture<NSArray<FormSuggestion*>*, id<FormSuggestionProvider>>
+      retrieve_future;
+  [controller_ retrieveSuggestionsForForm:form_query
+                                 webState:&web_state_
+                        completionHandler:base::CallbackToBlock(
+                                              retrieve_future.GetCallback())];
+  ASSERT_TRUE(retrieve_future.IsReady());
+  EXPECT_EQ(0UL, retrieve_future.Get<0>().count);
+  EXPECT_EQ(controller_, retrieve_future.Get<1>());
+
+  [controller_ triggerPasswordGenerationForFormId:FormRendererId(1)
+                                  fieldIdentifier:FieldRendererId(2)
+                                          inFrame:frame->AsWeakPtr()
+                                        proactive:YES];
+
+  [controller_ formHelper:form_helper_ didSubmitForm:form_data inFrame:frame];
+
+  [controller_ webFramesManager:web_frames_manager_
+         frameBecameUnavailable:frame->GetFrameId()];
+  EXPECT_OCMOCK_VERIFY(delegate_);
 }
 
 // TODO(crbug.com/40701292): Finish unit testing the rest of the public API.

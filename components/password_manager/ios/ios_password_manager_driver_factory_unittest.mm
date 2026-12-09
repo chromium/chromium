@@ -4,6 +4,9 @@
 
 #import "components/password_manager/ios/ios_password_manager_driver_factory.h"
 
+#import <memory>
+#import <utility>
+
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/password_manager/core/browser/password_manager.h"
@@ -96,4 +99,114 @@ TEST_F(IOSPasswordManagerDriverFactoryTest,
 
   // If everything worked, the driver should exist and have an id equal to 1.
   ASSERT_EQ(retainable_driver.get()->GetId(), password_manager::DriverId(1));
+}
+
+// Tests that driver lookups return nullptr when no factory is attached to the
+// WebState.
+TEST_F(IOSPasswordManagerDriverFactoryTest, ReturnsNullWhenFactoryMissing) {
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  web::FakeWebFrame* frame = web_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(web_frame));
+
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &web_state_, frame),
+            nullptr);
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(&web_state_, frame),
+      nullptr);
+}
+
+// Tests that driver lookups return nullptr for a null WebState or null
+// WebFrame, including after a driver is already attached to the frame.
+TEST_F(IOSPasswordManagerDriverFactoryTest, ReturnsNullForNullInputs) {
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  web::FakeWebFrame* frame = web_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(web_frame));
+
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(nullptr, frame),
+      nullptr);
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(nullptr, frame),
+      nullptr);
+
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &web_state_, password_controller_, password_manager_.get());
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &web_state_, nullptr),
+            nullptr);
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::GetRetainableDriver(&web_state_,
+                                                                 nullptr),
+            nullptr);
+
+  ASSERT_NE(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &web_state_, frame),
+            nullptr);
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(nullptr, frame),
+      nullptr);
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(nullptr, frame),
+      nullptr);
+}
+
+// Tests that driver lookups return nullptr after the factory is removed from
+// the WebState, even if a driver was already attached to the frame.
+TEST_F(IOSPasswordManagerDriverFactoryTest, ReturnsNullAfterFactoryRemoved) {
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  web::FakeWebFrame* frame = web_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(web_frame));
+
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &web_state_, password_controller_, password_manager_.get());
+  ASSERT_NE(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &web_state_, frame),
+            nullptr);
+
+  IOSPasswordManagerDriverFactory::RemoveFromWebState(&web_state_);
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &web_state_, frame),
+            nullptr);
+  EXPECT_EQ(
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(&web_state_, frame),
+      nullptr);
+}
+
+// Tests that driver lookups return nullptr when the WebState is being
+// destroyed, even if a driver was previously attached to the frame.
+TEST_F(IOSPasswordManagerDriverFactoryTest,
+       ReturnsNullWhenWebStateIsBeingDestroyed) {
+  class DestroyingFakeWebState : public web::FakeWebState {
+   public:
+    bool IsBeingDestroyed() const override { return is_being_destroyed_; }
+    void set_is_being_destroyed(bool value) { is_being_destroyed_ = value; }
+
+   private:
+    bool is_being_destroyed_ = false;
+  };
+
+  DestroyingFakeWebState destroying_web_state;
+  auto web_frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* frames_manager_ptr = web_frames_manager.get();
+  destroying_web_state.SetWebFramesManager(std::move(web_frames_manager));
+
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &destroying_web_state, password_controller_, password_manager_.get());
+
+  auto web_frame = web::FakeWebFrame::CreateMainWebFrame();
+  web::FakeWebFrame* frame = web_frame.get();
+  frames_manager_ptr->AddWebFrame(std::move(web_frame));
+
+  ASSERT_NE(IOSPasswordManagerDriverFactory::GetRetainableDriver(
+                &destroying_web_state, frame),
+            nullptr);
+
+  destroying_web_state.set_is_being_destroyed(true);
+
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+                &destroying_web_state, frame),
+            nullptr);
+  EXPECT_EQ(IOSPasswordManagerDriverFactory::GetRetainableDriver(
+                &destroying_web_state, frame),
+            nullptr);
 }

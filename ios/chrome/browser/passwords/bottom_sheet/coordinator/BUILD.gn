@@ -116,6 +116,7 @@ source_set("unit_tests") {
     "//components/autofill/ios/form_util",
     "//components/autofill/ios/form_util:child_frame_registrar",
     "//components/keyed_service/core",
+    "//components/password_manager/core/browser",
     "//components/password_manager/core/browser:password_form",
     "//components/password_manager/core/browser:password_string",
     "//components/password_manager/core/browser:test_support",
