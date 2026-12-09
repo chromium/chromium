@@ -8651,6 +8651,22 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Current page
       </message>
 
+      <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_TITLE" desc="Title shown on the empty-state Browse Widgets card on the New Tab Page when no widgets are enabled.">
+        Make this page yours
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DESCRIPTION" desc="Body description shown on the empty-state Browse Widgets card on the New Tab Page inviting the user to add widgets.">
+        Keep your research, plans and notes a glance away.
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_BUTTON" desc="Primary call-to-action button label on the empty-state Browse Widgets card that opens Customize Chrome to browse and enable widgets.">
+        Browse widgets
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DISMISS_ARIA_LABEL" desc="Accessibility label for the close button that hides the Browse Widgets empty-state suggestion card on the New Tab Page.">
+        Hide this suggestion
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DISMISSED_TOAST" desc="Toast message shown after dismissing the Browse Widgets empty-state suggestion card on the New Tab Page, informing the user where to find widgets later.">
+        Hidden. Find widgets in Customize Chrome
+      </message>
+
       <!-- Mobile NTP Middle Slot Promo -->
       <message name="IDS_NTP_MOBILE_PROMO_HEADER" desc="Header for a promo that shows on the Desktop NTP prompting user to scan a QR code with their mobile device">
         Get Chrome on your mobile device

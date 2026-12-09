@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 widget_platform_test_files = [
+  "modules/widget_platform/browse_widgets_test.ts",
   "modules/widget_platform/onboarding_banner_test.ts",
   "modules/widget_platform/widget_drag_controller_test.ts",
   "modules/widget_platform/widget_platform_test.ts",

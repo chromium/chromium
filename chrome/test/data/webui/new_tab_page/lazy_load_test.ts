@@ -88,6 +88,7 @@ const LAZY_ELEMENTS = [
   'individual-promos',
   'localized-link',
   'ntp-action-chips',
+  'ntp-browse-widgets',
   'ntp-calendar',
   'ntp-calendar-event',
   'ntp-composebox',

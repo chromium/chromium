@@ -345,6 +345,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, LaunchpadWidget) {
           "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, BrowseWidgets) {
+  RunTest("new_tab_page/modules/widget_platform/browse_widgets_test.js",
+          "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, OnboardingBanner) {
   RunTest("new_tab_page/modules/widget_platform/onboarding_banner_test.js",
           "mocha.run()");

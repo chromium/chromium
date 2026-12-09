@@ -1,0 +1,198 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #include=cr-icons-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  container-name: aetile;
+  container-type: inline-size;
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+#wrapper {
+  height: 100%;
+  position: relative;
+  width: 100%;
+}
+
+#container {
+  background: transparent;
+  border: 1.5px dashed color-mix(
+      in srgb, var(--color-new-tab-page-primary-foreground) 26%, transparent);
+  border-radius: 24px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: grid;
+  height: 100%;
+  min-height: 200px;
+  place-items: center;
+  transition: background 150ms, border-color 150ms;
+  width: 100%;
+}
+
+#wrapper:hover #container {
+  background: var(--color-new-tab-page-control-background-hovered);
+}
+
+#container:focus-visible {
+  outline: 2px solid var(--color-new-tab-page-focus-ring);
+  outline-offset: 2px;
+}
+
+#closeButton {
+  --cr-icon-button-fill-color: var(--color-new-tab-page-secondary-foreground);
+  --cr-icon-button-hover-background-color:
+      var(--color-new-tab-page-control-background-hovered);
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  opacity: 0;
+  position: absolute;
+  transition: opacity 150ms;
+}
+
+#wrapper:hover #closeButton,
+#wrapper:focus-within #closeButton {
+  opacity: 1;
+}
+
+#inner {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 40px;
+  padding: 24px 56px;
+}
+
+#art {
+  display: block;
+  flex: none;
+  height: auto;
+  width: 200px;
+}
+
+#copy {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#heading {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 28px;
+}
+
+#description {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  max-width: 220px;
+}
+
+#browseButton {
+  align-items: center;
+  background: var(--color-button-background-prominent);
+  border-radius: 100px;
+  color: var(--color-button-foreground-prominent);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+#browseIcon {
+  --iron-icon-height: 18px;
+  --iron-icon-width: 18px;
+  flex-shrink: 0;
+  height: 18px;
+  width: 18px;
+}
+
+@container aetile (max-width: 520px) {
+  #inner {
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+
+  #art {
+    width: 150px;
+  }
+
+  #copy {
+    align-items: center;
+  }
+}
+
+:host([show-background-image]) #container {
+  backdrop-filter: blur(48px) saturate(1.2);
+  background: color-mix(in srgb, var(--color-sys-white) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-sys-white) 55%, transparent);
+}
+
+:host([show-background-image]) #wrapper:hover #container {
+  background: color-mix(in srgb, var(--color-sys-white) 26%, transparent);
+}
+
+:host([show-background-image]) #heading {
+  color: var(--color-sys-white);
+}
+
+:host([show-background-image]) #description {
+  color: color-mix(in srgb, var(--color-sys-white) 92%, transparent);
+  text-shadow: var(--ntp-theme-text-shadow);
+}
+
+:host([show-background-image]) #closeButton {
+  --cr-icon-button-fill-color: var(--color-sys-white);
+  --cr-icon-button-hover-background-color:
+      color-mix(in srgb, var(--color-sys-white) 20%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #container,
+  #closeButton {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  #container,
+  :host([show-background-image]) #container {
+    background: Canvas;
+    border-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  #wrapper:hover #container,
+  :host([show-background-image]) #wrapper:hover #container {
+    border-color: Highlight;
+  }
+
+  #heading,
+  #description,
+  :host([show-background-image]) #heading,
+  :host([show-background-image]) #description {
+    color: CanvasText;
+    text-shadow: none;
+  }
+
+  #browseButton {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

@@ -566,6 +566,17 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"widgetPlatformOnboardingTryPresetButton",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TRY_PRESET_BUTTON},
 
+      // Widget platform browse widgets empty state.
+      {"browseWidgetsTitle", IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_TITLE},
+      {"browseWidgetsDescription",
+       IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DESCRIPTION},
+      {"browseWidgetsButtonLabel",
+       IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_BUTTON},
+      {"browseWidgetsDismissAriaLabel",
+       IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DISMISS_ARIA_LABEL},
+      {"browseWidgetsDismissedToast",
+       IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DISMISSED_TOAST},
+
       {"mobilePromoDescription", IDS_NTP_MOBILE_PROMO_DESCRIPTION},
       {"mobilePromoHeader", IDS_NTP_MOBILE_PROMO_HEADER},
       {"mobilePromoQrCode", IDS_NTP_MOBILE_PROMO_QR_CODE_LABEL},

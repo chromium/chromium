@@ -3,6 +3,9 @@
 # found in the LICENSE file.
 
 widget_platform_ts_files = [
+  "modules/widget_platform/browse_widgets.html.ts",
+  "modules/widget_platform/browse_widgets.ts",
+  "modules/widget_platform/browse_widgets_icons.html.ts",
   "modules/widget_platform/onboarding_banner.html.ts",
   "modules/widget_platform/onboarding_banner.ts",
   "modules/widget_platform/widget_drag_controller.ts",
@@ -12,6 +15,7 @@ widget_platform_web_component_files =
     [ "modules/widget_platform/widget_platform.ts" ]
 
 widget_platform_css_files = [
+  "modules/widget_platform/browse_widgets.css",
   "modules/widget_platform/onboarding_banner.css",
   "modules/widget_platform/widget_platform.css",
 ]
