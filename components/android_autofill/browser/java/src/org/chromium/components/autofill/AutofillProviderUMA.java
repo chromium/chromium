@@ -235,6 +235,10 @@ public class AutofillProviderUMA {
             mState |= event;
         }
 
+        public boolean hasEvent(int event) {
+            return (mState & event) != 0;
+        }
+
         public void setSuggestionTimeMillis(long suggestionTimeMillis) {
             // Only record first suggestion.
             if (mSuggestionTimeMillis == null) {
@@ -426,6 +430,17 @@ public class AutofillProviderUMA {
     public void setCurrentProvider(boolean isAwGCurrentAutofillService, String packageName) {
         mIsAwGCurrentAutofillService = isAwGCurrentAutofillService;
         mCurrentProvider = getCurrentProvider(packageName);
+        if (mIsAwGCurrentAutofillService
+                && mRecorder != null
+                && mServerPredictionRecorder == null) {
+            mServerPredictionRecorder = new ServerPredictionRecorder();
+            if (mRecorder.hasEvent(SessionRecorder.EVENT_SUGGESTION_DISPLAYED)) {
+                mServerPredictionRecorder.onSuggestionDisplayed();
+            }
+            if (mRecorder.hasEvent(SessionRecorder.EVENT_FORM_AUTOFILLED)) {
+                mServerPredictionRecorder.onAutofill();
+            }
+        }
     }
 
     public void onFormSubmitted(int submissionSource) {

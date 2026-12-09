@@ -234,4 +234,26 @@ public class AutofillProviderUMATest {
         mAutofillUMA.onServerTypeAvailable(formData, /* afterSessionStarted= */ false);
         watcher.assertExpected();
     }
+
+    @Test
+    public void testSetCurrentProviderDuringActiveSessionRecordsAwGSuggestionAvailability() {
+        AutofillProviderUMA uma =
+                new AutofillProviderUMA(
+                        mContext, /* isAwGCurrentAutofillService= */ false, /* packageName= */ "");
+        uma.onSessionStarted(/* autofillDisabled= */ false);
+        uma.onVirtualStructureProvided();
+        uma.onSuggestionDisplayed(/* suggestionTimeMillis= */ 100);
+        uma.onAutofill();
+
+        uma.setCurrentProvider(
+                /* isAwGCurrentAutofillService= */ true,
+                /* packageName= */ "com.google.android.gms");
+
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        AutofillProviderUMA.UMA_AUTOFILL_AWG_SUGGESTION_AVAILABILITY,
+                        AutofillProviderUMA.AWG_HAS_SUGGESTION_AUTOFILLED);
+        uma.onFormSubmitted(SubmissionSource.FORM_SUBMISSION);
+        watcher.assertExpected();
+    }
 }

@@ -143,12 +143,20 @@ public class AutofillProvider {
 
     private void initializeFrameworkWrapper() {
         if (mAutofillManager != null) return;
-        mAutofillManager =
+        AutofillManagerWrapper wrapper =
                 sAutofillManagerFactoryForTesting != null
                         ? sAutofillManagerFactoryForTesting.create(getContext())
                         : new AutofillManagerWrapper(getContext());
+        mAutofillManager = wrapper;
         maybeInitializeUmaRecorder();
         maybeInitializeInputObserver();
+        wrapper.setOnServiceInfoUpdated(
+                () -> {
+                    if (mAutofillManager == wrapper && mAutofillUMA != null) {
+                        mAutofillUMA.setCurrentProvider(
+                                wrapper.isAwGCurrentAutofillService(), wrapper.getPackageName());
+                    }
+                });
     }
 
     private void maybeInitializeUmaRecorder() {

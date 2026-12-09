@@ -25,6 +25,7 @@ constexpr std::array kFeaturesExposedToJava = {
     &kAndroidAutofillSuppressOffscreenDatalist,
     &kAndroidAutofillIncludeSelectOptionValues,
     &kAndroidAutofillRefetchManagerIfDisabled,
+    &kAndroidAutofillFetchServiceInfoAsync,
 };
 
 }  // namespace
@@ -86,6 +87,12 @@ BASE_FEATURE(kAndroidAutofillSkipPrefillKeyboardSuppression,
 // Android version and even if the bottom sheet is shown. Keyboard suppression
 // for CredMan is not affected.
 BASE_FEATURE(kAndroidAutofillDisablePrefillKeyboardSuppression,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+// If enabled, `AutofillManagerWrapper` queries
+// `AutofillManager.getAutofillServiceComponentName()` on a background thread
+// instead of blocking the UI thread in its constructor.
+BASE_FEATURE(kAndroidAutofillFetchServiceInfoAsync,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 static int64_t JNI_AndroidAutofillFeatures_GetFeature(JNIEnv* env,

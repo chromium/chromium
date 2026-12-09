@@ -26,6 +26,8 @@ BASE_DECLARE_FEATURE(kAndroidAutofillRefetchManagerIfDisabled);
 BASE_DECLARE_FEATURE(kAndroidAutofillSkipPrefillKeyboardSuppression);
 
 BASE_DECLARE_FEATURE(kAndroidAutofillDisablePrefillKeyboardSuppression);
+
+BASE_DECLARE_FEATURE(kAndroidAutofillFetchServiceInfoAsync);
 }  // namespace autofill::features
 
 #endif  // COMPONENTS_ANDROID_AUTOFILL_BROWSER_ANDROID_AUTOFILL_FEATURES_H_

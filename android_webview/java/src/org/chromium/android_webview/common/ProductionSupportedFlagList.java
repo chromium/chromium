@@ -239,6 +239,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, disables keyboard suppression for prefill bottom sheets on all"
                         + " Android versions while keeping CredMan suppression."),
         Flag.baseFeature(
+                AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME,
+                "When enabled, fetches the Android autofill service component name on a"
+                        + " background thread instead of blocking the UI thread."),
+        Flag.baseFeature(
                 AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME,
                 "Enable updating autofill field origin on select control change."),
         Flag.baseFeature(
