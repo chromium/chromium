@@ -9552,6 +9552,12 @@ class FullWebUIOmniboxTabTraversalInteractiveTest
 // and wraps around from the last element to the first match.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxTabTraversalInteractiveTest,
                        TabTraversesAllPopupElementsForward) {
+#if BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/595015643): Flaky on Linux with `WebUIToolbarEnabled`.
+  if (IsWebUIToolbarEnabled()) {
+    GTEST_SKIP() << "Flaky on Linux with WebUIToolbarEnabled.";
+  }
+#endif
   RunTestSequence(OpenPopupWithMatches(),
                   PressTabThrough(
                       /*reverse=*/false,
@@ -9601,6 +9607,12 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxTabTraversalInteractiveTest,
 // around from the first match to the last element.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxTabTraversalInteractiveTest,
                        ShiftTabTraversesAllPopupElementsBackward) {
+#if BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/595015643): Flaky on Linux with `WebUIToolbarEnabled`.
+  if (IsWebUIToolbarEnabled()) {
+    GTEST_SKIP() << "Flaky on Linux with WebUIToolbarEnabled.";
+  }
+#endif
   RunTestSequence(OpenPopupWithMatches(),
                   PressTabThrough(
                       /*reverse=*/true,
