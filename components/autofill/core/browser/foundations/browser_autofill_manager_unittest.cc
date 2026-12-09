@@ -7613,31 +7613,103 @@ class BrowserAutofillManagerOtpTypedValueTest
         features::kAutofillNewSuggestionGeneration, GetParam());
   }
 
+ protected:
+  FormData SetUpOtpFormWithTokens(
+      std::vector<one_time_tokens::OneTimeToken> tokens) {
+    FormData form = CreateAndSeeOtpForm();
+    ON_CALL(otp_manager(), GetOtpSuggestions)
+        .WillByDefault(
+            base::test::RunOnceCallbackRepeatedly<2>(std::move(tokens)));
+    ON_CALL(autocomplete_history_manager(), OnGetSingleFieldSuggestions)
+        .WillByDefault(
+            [](const FormData& form, const FormStructure* form_structure,
+               const FormFieldData& field, const AutofillField* autofill_field,
+               const AutofillClient& client,
+               SingleFieldFillRouter::OnSuggestionsReturnedCallback
+                   on_suggestions_returned) {
+              std::move(on_suggestions_returned).Run(field.global_id(), {});
+            });
+    return form;
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
 
-// Tests that OTP suggestions are matched against the value that the user types
-// into the OTP field: An OTP that completes the typed value is offered, while
-// an OTP that contradicts it is not.
+// Tests that OTP suggestions (both SMS and Gmail) and the resulting suggestion
+// availability state are unaffected by the trigger field's value or
+// renderer-reported autofilled state on both legacy and new suggestion
+// generation paths, and that no suggestions are returned when no OTPs exist.
 TEST_P(BrowserAutofillManagerOtpTypedValueTest,
-       OtpSuggestionsAreMatchedAgainstTypedValue) {
-  FormData form = CreateAndSeeOtpForm();
+       OtpSuggestionsIgnoreFieldValue) {
+  FormData form = SetUpOtpFormWithTokens(
+      {one_time_tokens::OneTimeToken(one_time_tokens::OneTimeTokenType::kSmsOtp,
+                                     "083203", base::TimeTicks::Now()),
+       one_time_tokens::OneTimeToken(one_time_tokens::OneTimeTokenType::kGmail,
+                                     "083203", base::TimeTicks::Now(),
+                                     "sender@example.com")});
+
+  for (const auto& [field_value, is_autofilled] :
+       std::vector<std::pair<std::u16string, bool>>{{u"", false},
+                                                    {u"08", false},
+                                                    {u"12", false},
+                                                    {u"083203", false},
+                                                    {u"083203", true},
+                                                    {u"083-203", true}}) {
+    SCOPED_TRACE(testing::Message()
+                 << "field_value=" << base::UTF16ToUTF8(field_value)
+                 << ", is_autofilled=" << is_autofilled);
+    external_delegate()->OnAutofillAvailabilityEvent(
+        mojom::AutofillSuggestionAvailability::kNoSuggestions);
+    ASSERT_FALSE(
+        external_delegate()->has_suggestions_available_on_field_focus());
+    test_api(form).field(0).set_value(field_value);
+    test_api(form).field(0).set_is_autofilled_according_to_renderer(
+        is_autofilled);
+    OnAskForValuesToFill(
+        form, form.fields()[0],
+        AutofillSuggestionTriggerSource::kTextFieldValueChanged);
+    EXPECT_TRUE(external_delegate()->on_suggestions_returned_seen());
+    EXPECT_TRUE(autofill_client().IsShowingAutofillPopup());
+    EXPECT_THAT(
+        external_delegate()->suggestions(),
+        ElementsAre(
+            EqualsSuggestion(SuggestionType::kOneTimePasswordEntry, u"083203"),
+            EqualsSuggestion(SuggestionType::kGmailOneTimePasswordEntry,
+                             u"083203"),
+            EqualsSuggestion(SuggestionType::kSeparator),
+            EqualsSuggestion(SuggestionType::kOpenGmailForOtps)));
+    external_delegate()->OnSuggestionsShown(external_delegate()->suggestions(),
+                                            {});
+    EXPECT_TRUE(
+        external_delegate()->has_suggestions_available_on_field_focus());
+  }
+
+  // When no OTP is available, no suggestions are returned and availability is
+  // cleared.
   ON_CALL(otp_manager(), GetOtpSuggestions)
       .WillByDefault(base::test::RunOnceCallbackRepeatedly<2>(
-          std::vector<one_time_tokens::OneTimeToken>{
-              one_time_tokens::OneTimeToken(
-                  one_time_tokens::OneTimeTokenType::kSmsOtp, "083203",
-                  base::TimeTicks::Now())}));
-  ON_CALL(autocomplete_history_manager(), OnGetSingleFieldSuggestions)
-      .WillByDefault(
-          [](const FormData& form, const FormStructure* form_structure,
-             const FormFieldData& field, const AutofillField* autofill_field,
-             const AutofillClient& client,
-             SingleFieldFillRouter::OnSuggestionsReturnedCallback
-                 on_suggestions_returned) {
-            std::move(on_suggestions_returned).Run(field.global_id(), {});
-          });
+          std::vector<one_time_tokens::OneTimeToken>{}));
+  test_api(form).field(0).set_value(u"08");
+  test_api(form).field(0).set_is_autofilled_according_to_renderer(false);
+  OnAskForValuesToFill(form, form.fields()[0],
+                       AutofillSuggestionTriggerSource::kTextFieldValueChanged);
+  external_delegate()->CheckNoSuggestions(form.fields()[0].global_id());
+  EXPECT_FALSE(external_delegate()->has_suggestions_available_on_field_focus());
+}
+
+// Tests that when `kAutofillSkipOtpFieldValueMatching` is disabled, OTP
+// suggestions and suggestion availability depend on the trigger field's typed
+// value: an OTP completing the prefix is offered, while a contradicting value
+// clears suggestions and availability.
+TEST_P(BrowserAutofillManagerOtpTypedValueTest,
+       OtpSuggestionsAreMatchedAgainstTypedValue) {
+  base::test::ScopedFeatureList disable_skip_matching;
+  disable_skip_matching.InitAndDisableFeature(
+      features::kAutofillSkipOtpFieldValueMatching);
+  FormData form = SetUpOtpFormWithTokens(
+      {one_time_tokens::OneTimeToken(one_time_tokens::OneTimeTokenType::kSmsOtp,
+                                     "083203", base::TimeTicks::Now())});
 
   test_api(form).field(0).set_value(u"08");
   OnAskForValuesToFill(form, form.fields()[0],
@@ -7645,11 +7717,15 @@ TEST_P(BrowserAutofillManagerOtpTypedValueTest,
   EXPECT_THAT(external_delegate()->suggestions(),
               ElementsAre(EqualsSuggestion(
                   SuggestionType::kOneTimePasswordEntry, u"083203")));
+  external_delegate()->OnSuggestionsShown(external_delegate()->suggestions(),
+                                          {});
+  EXPECT_TRUE(external_delegate()->has_suggestions_available_on_field_focus());
 
   test_api(form).field(0).set_value(u"12");
   OnAskForValuesToFill(form, form.fields()[0],
                        AutofillSuggestionTriggerSource::kTextFieldValueChanged);
   external_delegate()->CheckNoSuggestions(form.fields()[0].global_id());
+  EXPECT_FALSE(external_delegate()->has_suggestions_available_on_field_focus());
 }
 
 INSTANTIATE_TEST_SUITE_P(,

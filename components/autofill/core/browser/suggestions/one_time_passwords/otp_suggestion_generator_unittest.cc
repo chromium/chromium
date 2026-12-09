@@ -5,11 +5,13 @@
 #include "components/autofill/core/browser/suggestions/one_time_passwords/otp_suggestion_generator.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -22,6 +24,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
 #include "components/autofill/core/browser/suggestions/suggestion_test_helpers.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/one_time_tokens/core/browser/one_time_token.h"
@@ -283,11 +286,15 @@ TEST_F(OtpSuggestionGeneratorTest, GenerateOtpSuggestions_FieldValueIsPrefix) {
                                   suggestions_generated_callback.Get());
 }
 
-// Tests that no OTP suggestions (including the "Open Gmail" footer) are
-// generated if the available OTP contradicts the value the user is typing into
-// the trigger field.
+// Tests that when `kAutofillSkipOtpFieldValueMatching` is disabled, no OTP
+// suggestions (including the "Open Gmail" footer) are generated if the
+// available OTP contradicts the value the user is typing into the trigger
+// field.
 TEST_F(OtpSuggestionGeneratorTest,
        GenerateOtpSuggestions_FieldValueContradictsOtp) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillSkipOtpFieldValueMatching);
   FormData form =
       test::GetFormData({.fields = {{.role = ONE_TIME_CODE, .value = u"12"}}});
   FormStructure form_structure(form);
@@ -313,9 +320,95 @@ TEST_F(OtpSuggestionGeneratorTest,
                                   suggestions_generated_callback.Get());
 }
 
-// Tests that `GetOtpsToSuggest()` matches every OTP independently against the
-// value of the trigger field.
+// Tests that OTP suggestions (both SMS and Gmail) are still generated when the
+// trigger field contains a contradicting value or exact match, regardless of
+// the renderer-reported autofilled state.
+TEST_F(OtpSuggestionGeneratorTest, GenerateOtpSuggestions_IgnoresFieldValue) {
+  for (const auto& [field_value, is_autofilled] :
+       std::vector<std::pair<std::u16string, bool>>{{u"12", false},
+                                                    {u"083203", false},
+                                                    {u"083-203", true},
+                                                    {u"999999", true}}) {
+    SCOPED_TRACE(testing::Message()
+                 << "field_value=" << base::UTF16ToUTF8(field_value)
+                 << ", is_autofilled=" << is_autofilled);
+    FormData form = test::GetFormData(
+        {.fields = {{.role = ONE_TIME_CODE,
+                     .value = field_value,
+                     .is_autofilled_according_to_renderer = is_autofilled}}});
+    FormStructure form_structure(form);
+    form_structure.field(0)->SetTypeTo(AutofillType(ONE_TIME_CODE),
+                                       /*source=*/std::nullopt);
+
+    EXPECT_CALL(otp_manager(), GetOtpSuggestions)
+        .WillOnce(RunOnceCallback<2>(std::vector<OneTimeToken>{
+            OneTimeToken(OneTimeTokenType::kSmsOtp, "083203",
+                         base::TimeTicks::Now()),
+            OneTimeToken(OneTimeTokenType::kGmail, "083203",
+                         base::TimeTicks::Now(), "sender@example.com")}));
+
+    base::MockCallback<
+        base::OnceCallback<void(SuggestionGenerator::ReturnedSuggestions)>>
+        suggestions_generated_callback;
+
+    EXPECT_CALL(
+        suggestions_generated_callback,
+        Run(Pair(
+            SuggestionGenerator::SuggestionDataSource::kOneTimePassword,
+            ElementsAre(IsSmsOtpSuggestion(u"083203"),
+                        IsGmailOtpSuggestion(u"083203", u"sender@example.com"),
+                        EqualsSuggestion(SuggestionType::kSeparator),
+                        IsOpenGmailForOtpsSuggestion()))));
+
+    generator().GenerateSuggestions(form, form.fields()[0], &form_structure,
+                                    form_structure.field(0), client(),
+                                    suggestions_generated_callback.Get());
+  }
+}
+
+// Tests that `GetOtpsToSuggest()` returns all tokens unchanged regardless of
+// the trigger field's value or renderer-reported autofilled state.
+TEST(GetOtpsToSuggestTest, DoesNotFilterByFieldValueByDefault) {
+  const std::vector<OneTimeToken> tokens = {
+      OneTimeToken(OneTimeTokenType::kSmsOtp, "111111", base::TimeTicks::Now()),
+      OneTimeToken(OneTimeTokenType::kGmail, "222222", base::TimeTicks::Now(),
+                   "sender@example.com"),
+  };
+
+  for (const auto& [field_value, is_autofilled] :
+       std::vector<std::pair<std::u16string, bool>>{{u"", false},
+                                                    {u"11", false},
+                                                    {u"99", false},
+                                                    {u"111111", false},
+                                                    {u"111-111", false},
+                                                    {u"1111119", false},
+                                                    {u"\u0661\u0662", false},
+                                                    {u"111111", true},
+                                                    {u"222222", true},
+                                                    {u"999999", true}}) {
+    SCOPED_TRACE(testing::Message()
+                 << "field_value=" << base::UTF16ToUTF8(field_value)
+                 << ", is_autofilled=" << is_autofilled);
+    FormFieldData field;
+    field.set_value(field_value);
+    field.set_is_autofilled_according_to_renderer(is_autofilled);
+    EXPECT_THAT(GetOtpsToSuggest(tokens, field),
+                ElementsAre(Property(&OneTimeToken::value, "111111"),
+                            Property(&OneTimeToken::value, "222222")));
+  }
+
+  FormFieldData non_empty_field;
+  non_empty_field.set_value(u"111111");
+  EXPECT_THAT(GetOtpsToSuggest({}, non_empty_field), IsEmpty());
+}
+
+// Tests that when `kAutofillSkipOtpFieldValueMatching` is disabled,
+// `GetOtpsToSuggest()` matches every OTP independently against the value of the
+// trigger field.
 TEST(GetOtpsToSuggestTest, MatchesEachOtpAgainstFieldValue) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillSkipOtpFieldValueMatching);
   FormFieldData field;
   field.set_value(u"2");
   EXPECT_THAT(GetOtpsToSuggest(
@@ -338,10 +431,20 @@ struct GetOtpsToSuggestTestCase {
 };
 
 class GetOtpsToSuggestParamTest
-    : public TestWithParam<GetOtpsToSuggestTestCase> {};
+    : public TestWithParam<GetOtpsToSuggestTestCase> {
+ public:
+  GetOtpsToSuggestParamTest() {
+    feature_list_.InitAndDisableFeature(
+        features::kAutofillSkipOtpFieldValueMatching);
+  }
 
-// Tests whether `GetOtpsToSuggest()` keeps an OTP given the value and the
-// autofill state of the trigger field.
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests that when `kAutofillSkipOtpFieldValueMatching` is disabled,
+// `GetOtpsToSuggest()` keeps or drops an OTP given the value and the autofill
+// state of the trigger field.
 TEST_P(GetOtpsToSuggestParamTest, MatchesOtpAgainstFieldValue) {
   const GetOtpsToSuggestTestCase& test_case = GetParam();
   FormFieldData field;

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/notreached.h"
@@ -24,6 +25,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/one_time_tokens/core/browser/one_time_token.h"
@@ -118,6 +120,10 @@ std::vector<Suggestion> BuildOtpSuggestions(
 std::vector<one_time_tokens::OneTimeToken> GetOtpsToSuggest(
     std::vector<one_time_tokens::OneTimeToken> one_time_tokens,
     const FormFieldData& trigger_field) {
+  if (base::FeatureList::IsEnabled(
+          features::kAutofillSkipOtpFieldValueMatching)) {
+    return one_time_tokens;
+  }
   const std::u16string field_value =
       NormalizeOtpForComparison(trigger_field.value());
   if (field_value.empty()) {

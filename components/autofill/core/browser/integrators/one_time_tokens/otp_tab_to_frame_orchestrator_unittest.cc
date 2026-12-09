@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -41,6 +43,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
+#include "components/autofill/core/browser/ui/test_autofill_external_delegate.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_data.h"
@@ -52,6 +55,7 @@
 #include "components/one_time_tokens/core/browser/one_time_token_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -556,5 +560,52 @@ TEST_F(OtpTabToFrameOrchestratorTest,
   EXPECT_THAT(QuerySuggestions(form, *same_origin_field), HasValue("123456"));
 }
 
+// Tests that the full `BrowserAutofillManager` -> `OtpTabToFrameOrchestrator`
+// -> `OtpCoordinator` suggestion pipeline ignores the trigger field's value and
+// autofilled state.
+TEST_F(OtpTabToFrameOrchestratorTest,
+       BrowserAutofillManagerSuggestionsIgnoreFieldValue) {
+  auto external_delegate =
+      std::make_unique<TestAutofillExternalDelegate>(&autofill_manager());
+  TestAutofillExternalDelegate* external_delegate_ptr = external_delegate.get();
+  test_api(autofill_manager())
+      .SetExternalDelegate(std::move(external_delegate));
+
+  FormData form = AddOtpForm().ToFormData();
+  SendSmsOtp("654321");
+
+  for (const auto& [field_value, is_autofilled] :
+       std::vector<std::pair<std::u16string, bool>>{{u"", false},
+                                                    {u"65", false},
+                                                    {u"99", false},
+                                                    {u"654321", false},
+                                                    {u"654321", true},
+                                                    {u"654-321", true}}) {
+    SCOPED_TRACE(testing::Message()
+                 << "field_value=" << base::UTF16ToUTF8(field_value)
+                 << ", is_autofilled=" << is_autofilled);
+    external_delegate_ptr->OnAutofillAvailabilityEvent(
+        mojom::AutofillSuggestionAvailability::kNoSuggestions);
+    ASSERT_FALSE(
+        external_delegate_ptr->has_suggestions_available_on_field_focus());
+    test_api(form).field(0).set_value(field_value);
+    test_api(form).field(0).set_is_autofilled_according_to_renderer(
+        is_autofilled);
+    autofill_manager().OnAskForValuesToFill(
+        form, form.fields()[0].global_id(), gfx::Rect(),
+        AutofillSuggestionTriggerSource::kTextFieldValueChanged,
+        /*password_request=*/std::nullopt, AutofillManagerTestApi::pass_key());
+    ASSERT_TRUE(external_delegate_ptr->on_suggestions_returned_seen());
+    ASSERT_EQ(external_delegate_ptr->suggestions().size(), 1u);
+    EXPECT_EQ(external_delegate_ptr->suggestions()[0].type,
+              SuggestionType::kOneTimePasswordEntry);
+    EXPECT_EQ(external_delegate_ptr->suggestions()[0].main_text.value,
+              u"654321");
+    external_delegate_ptr->OnSuggestionsShown(
+        external_delegate_ptr->suggestions(), {});
+    EXPECT_TRUE(
+        external_delegate_ptr->has_suggestions_available_on_field_focus());
+  }
+}
 }  // namespace
 }  // namespace autofill

@@ -32,8 +32,14 @@ class OtpManager;
 std::vector<Suggestion> BuildOtpSuggestions(
     base::span<const one_time_tokens::OneTimeToken> one_time_tokens);
 
-// Returns the OTPs from `one_time_tokens` that are worth suggesting on
-// `trigger_field`, given the field's current value:
+// Returns the OTPs from `one_time_tokens` to suggest on `trigger_field`.
+//
+// When `kAutofillSkipOtpFieldValueMatching` is enabled, returns
+// `one_time_tokens` unchanged without filtering by `trigger_field` value or
+// autofilled state.
+//
+// When `kAutofillSkipOtpFieldValueMatching` is disabled, tokens are filtered
+// against the field's current value:
 // - OTPs equal to the field's value are dropped because filling them would not
 //   change the field.
 // - Unless the field is autofilled (in which case a different OTP, e.g. a

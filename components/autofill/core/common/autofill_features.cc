@@ -1142,6 +1142,12 @@ BASE_FEATURE(kAutofillServerUploadMoreData, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kAutofillShowGmailOtpSuggestions,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch: When enabled, OTP suggestions are not filtered against the
+// trigger field's value or autofilled state.
+// TODO(crbug.com/593970001): Remove once safely rolled out.
+BASE_FEATURE(kAutofillSkipOtpFieldValueMatching,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, the PHONE_EXTENSION regex only matches "ext" as a token
 // (e.g. "Ext.", "phone_ext", "phoneExt") and no longer matches words that
 // merely contain it (e.g. "text-8", "next", "extra", "exterior"). Such fields

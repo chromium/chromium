@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -24,18 +26,25 @@
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
 #include "components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.h"
+#include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/form_cache_query_util.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
+#include "components/autofill/core/browser/single_field_fillers/autocomplete/mock_autocomplete_history_manager.h"
+#include "components/autofill/core/browser/single_field_fillers/single_field_fill_router.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/browser/ui/test_autofill_external_delegate.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
+#include "components/autofill/core/common/form_data.h"
+#include "components/autofill/core/common/form_data_test_api.h"
+#include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/one_time_tokens/core/browser/fake_gmail_otp_backend.h"
 #include "components/one_time_tokens/core/browser/fake_sms_otp_service.h"
@@ -53,6 +62,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/switches.h"
+#include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
 namespace autofill {
@@ -453,6 +463,175 @@ IN_PROC_BROWSER_TEST_P(OtpManagerWithWebOtpApiBrowserTest,
     EXPECT_EQ(suggestions.size(), 0u);
   } else {
     ASSERT_EQ(suggestions.size(), 1u);
+    EXPECT_EQ(suggestions[0].main_text.value, u"123456");
+  }
+}
+
+struct OtpManagerSmsFieldValueTestConfig {
+  bool show_gmail_otp_suggestions = false;
+  bool otp_coordinator_enabled = false;
+};
+
+// Test fixture for SMS OTP field-value matching behavior across all three
+// `OtpManager` implementations: `OtpManagerLegacyImpl`, `OtpManagerImpl`, and
+// `OtpTabToFrameOrchestrator` (`OtpCoordinator`).
+class OtpManagerSmsFieldValueBrowserTest
+    : public OtpManagerBrowserTest,
+      public testing::WithParamInterface<OtpManagerSmsFieldValueTestConfig> {
+ public:
+  OtpManagerSmsFieldValueBrowserTest() {
+    feature_list_.InitWithFeatureStates(
+        {{features::kAutofillShowGmailOtpSuggestions,
+          GetParam().show_gmail_otp_suggestions},
+         {features::kAutofillOtpCoordinator,
+          GetParam().otp_coordinator_enabled}});
+  }
+
+ protected:
+  bool is_otp_coordinator_enabled() const {
+    return GetParam().otp_coordinator_enabled;
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    OtpManagerSmsFieldValueBrowserTest,
+    testing::Values(
+        OtpManagerSmsFieldValueTestConfig{.show_gmail_otp_suggestions = false,
+                                          .otp_coordinator_enabled = false},
+        OtpManagerSmsFieldValueTestConfig{.show_gmail_otp_suggestions = true,
+                                          .otp_coordinator_enabled = false},
+        OtpManagerSmsFieldValueTestConfig{.show_gmail_otp_suggestions = false,
+                                          .otp_coordinator_enabled = true}));
+
+// Tests that SMS OTP suggestions do not depend on the trigger field's value or
+// autofilled state, both end-to-end via DOM interaction and via
+// `ContentAutofillDriver::renderer_events().AskForValuesToFill()`.
+IN_PROC_BROWSER_TEST_P(OtpManagerSmsFieldValueBrowserTest,
+                       SmsOtpSuggestionsIgnoreFieldValue) {
+  const GURL url =
+      embedded_test_server()->GetURL("/autofill/sms_otp_form.html");
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), url));
+  ASSERT_TRUE(autofill_manager().WaitForFormsSeen(1));
+  ASSERT_EQ(autofill_client().sms_otp_service().num_subscribers(), 1u);
+
+  // Ensure the mock autocomplete fallback invokes its callback with empty
+  // suggestions so negative checks are non-vacuous on both legacy and new
+  // suggestion generation paths.
+  ON_CALL(*static_cast<MockAutocompleteHistoryManager*>(
+              autofill_client().GetAutocompleteHistoryManager()),
+          OnGetSingleFieldSuggestions)
+      .WillByDefault(
+          [](const FormData& form, const FormStructure* form_structure,
+             const FormFieldData& field, const AutofillField* autofill_field,
+             const AutofillClient& client,
+             SingleFieldFillRouter::OnSuggestionsReturnedCallback
+                 on_suggestions_returned) {
+            std::move(on_suggestions_returned).Run(field.global_id(), {});
+          });
+
+  ContentAutofillDriver* driver = ContentAutofillDriver::GetForRenderFrameHost(
+      web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(driver);
+
+  const std::vector<const FormStructure*> forms =
+      test_api(autofill_manager()).form_structures();
+  ASSERT_EQ(forms.size(), 1u);
+  FormData form = forms[0]->ToFormData();
+  ASSERT_EQ(form.fields().size(), 1u);
+
+  // When `OtpCoordinator` is enabled, `GetOtpSuggestions()` resolves
+  // synchronously even before any OTP arrives; verify no OTP suggestions are
+  // returned. (`OtpManagerLegacyImpl` and `OtpManagerImpl` intentionally keep
+  // the callback pending until an SMS arrives.)
+  if (is_otp_coordinator_enabled()) {
+    driver->renderer_events().AskForValuesToFill(
+        form, form.fields()[0].renderer_id(), gfx::Rect(),
+        AutofillSuggestionTriggerSource::kTextFieldValueChanged,
+        /*password_request=*/std::nullopt);
+    ASSERT_TRUE(autofill_manager().WaitForSuggestionsShown(1));
+    const TestAutofillExternalDelegate& external_delegate =
+        autofill_manager().external_delegate();
+    EXPECT_TRUE(external_delegate.on_suggestions_returned_seen());
+    EXPECT_EQ(external_delegate.trigger_source(),
+              AutofillSuggestionTriggerSource::kTextFieldValueChanged);
+    EXPECT_TRUE(external_delegate.suggestions().empty());
+    EXPECT_FALSE(external_delegate.has_suggestions_available_on_field_focus());
+  }
+
+  // Set a contradicting value in the DOM so the full Blink -> AutofillAgent ->
+  // Mojo -> BrowserAutofillManager pipeline exercises a non-matching field
+  // value (either via the proactive trigger on desktop with `OtpCoordinator`,
+  // or via an explicit click otherwise).
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "document.getElementById('otp').value = '99';"));
+
+  autofill_client().sms_otp_service().SimulateOtpArrived(
+      one_time_tokens::OneTimeToken(one_time_tokens::OneTimeTokenType::kSmsOtp,
+                                    "123456", base::TimeTicks::Now()));
+
+#if BUILDFLAG(IS_ANDROID)
+  const bool expects_proactive_trigger = false;
+#else
+  const bool expects_proactive_trigger = is_otp_coordinator_enabled();
+#endif
+  const AutofillSuggestionTriggerSource expected_dom_trigger_source =
+      expects_proactive_trigger
+          ? AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable
+          : AutofillSuggestionTriggerSource::kFormControlElementClicked;
+  if (!expects_proactive_trigger) {
+    content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
+    content::MainThreadFrameObserver(
+        web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost())
+        .Wait();
+    content::SimulateMouseClickOrTapElementWithId(web_contents(), "otp");
+  }
+  ASSERT_TRUE(autofill_manager().WaitForSuggestionsShown(1));
+  {
+    const TestAutofillExternalDelegate& external_delegate =
+        autofill_manager().external_delegate();
+    EXPECT_TRUE(external_delegate.on_suggestions_returned_seen());
+    EXPECT_EQ(external_delegate.trigger_source(), expected_dom_trigger_source);
+    EXPECT_TRUE(autofill_client().IsShowingAutofillPopup());
+    const std::vector<Suggestion>& suggestions =
+        external_delegate.suggestions();
+    ASSERT_EQ(suggestions.size(), 1u);
+    EXPECT_EQ(suggestions[0].type, SuggestionType::kOneTimePasswordEntry);
+    EXPECT_EQ(suggestions[0].main_text.value, u"123456");
+  }
+
+  for (const auto& [field_value, is_autofilled] :
+       std::vector<std::pair<std::u16string, bool>>{{u"", false},
+                                                    {u"12", false},
+                                                    {u"99", false},
+                                                    {u"123456", false},
+                                                    {u"123456", true},
+                                                    {u"123-456", true}}) {
+    SCOPED_TRACE(testing::Message()
+                 << "field_value=" << base::UTF16ToUTF8(field_value)
+                 << ", is_autofilled=" << is_autofilled);
+    test_api(form).field(0).set_value(field_value);
+    test_api(form).field(0).set_is_autofilled_according_to_renderer(
+        is_autofilled);
+    driver->renderer_events().AskForValuesToFill(
+        form, form.fields()[0].renderer_id(), gfx::Rect(),
+        AutofillSuggestionTriggerSource::kTextFieldValueChanged,
+        /*password_request=*/std::nullopt);
+    ASSERT_TRUE(autofill_manager().WaitForSuggestionsShown(1));
+
+    const TestAutofillExternalDelegate& external_delegate =
+        autofill_manager().external_delegate();
+    EXPECT_TRUE(external_delegate.on_suggestions_returned_seen());
+    EXPECT_EQ(external_delegate.trigger_source(),
+              AutofillSuggestionTriggerSource::kTextFieldValueChanged);
+    EXPECT_TRUE(autofill_client().IsShowingAutofillPopup());
+    const std::vector<Suggestion>& suggestions =
+        external_delegate.suggestions();
+    ASSERT_EQ(suggestions.size(), 1u);
+    EXPECT_EQ(suggestions[0].type, SuggestionType::kOneTimePasswordEntry);
     EXPECT_EQ(suggestions[0].main_text.value, u"123456");
   }
 }
