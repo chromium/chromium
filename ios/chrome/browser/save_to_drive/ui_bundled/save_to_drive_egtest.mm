@@ -2,11 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <atomic>
+
+#import "base/functional/bind.h"
+#import "base/location.h"
+#import "base/memory/ref_counted.h"
+#import "base/memory/scoped_refptr.h"
+#import "base/memory/weak_ptr.h"
+#import "base/notreached.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/single_thread_task_runner.h"
 #import "base/test/ios/wait_util.h"
+#import "base/time/time.h"
+#import "components/enterprise/connectors/core/cloud_content_scanning/upload_request_test_server.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/policy/policy_constants.h"
+#import "components/safe_browsing/core/common/safebrowsing_switches.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_confirmation/account_picker_confirmation_screen_constants.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_constants.h"
@@ -20,6 +32,7 @@
 #import "ios/chrome/browser/drive/model/drive_metrics.h"
 #import "ios/chrome/browser/drive/model/drive_policy.h"
 #import "ios/chrome/browser/drive/model/test_constants.h"
+#import "ios/chrome/browser/enterprise/connectors/analysis/test/analysis_connectors_app_interface.h"
 #import "ios/chrome/browser/google_one/test/constants.h"
 #import "ios/chrome/browser/google_one/test/google_one_app_interface.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
@@ -39,6 +52,7 @@
 #import "ios/testing/embedded_test_server_handlers.h"
 #import "net/base/url_util.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
+#import "net/test/embedded_test_server/http_response.h"
 #import "net/test/embedded_test_server/request_handler_util.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -178,14 +192,109 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
   return result;
 }
 
+// Histogram and `kWarn` bucket recorded synchronously before
+// `HandleScanDecision` runs on the UI thread.
+NSString* const kDownloadProtectionEventResultHistogram =
+    @"Enterprise.IOS.DownloadProtection.ScanTriggered.EventResult";
+constexpr int kDownloadProtectionWarnBucket = 0;
+
+// Half and total byte sizes and poll interval for the gated download response.
+// Sending the first chunk with headers lets WebKit initiate the download while
+// holding completion until the test hides tab 0.
+constexpr size_t kGatedDownloadChunkSize = 1024;
+constexpr size_t kGatedDownloadTotalSize = kGatedDownloadChunkSize * 2;
+constexpr base::TimeDelta kGatedDownloadPollInterval = base::Milliseconds(50);
+
+using DownloadReleaseFlag = base::RefCountedData<std::atomic<bool>>;
+
+// HTTP response that sends headers and the first half of the body immediately,
+// then polls `released` on the `EmbeddedTestServer` IO thread before sending
+// the remaining bytes and finishing. Unlike `ControllableHttpResponse`, this
+// does not require a `base::SingleThreadTaskRunner` or `base::RunLoop` on the
+// EarlGrey2 test runner thread.
+class GatedDownloadResponse : public net::test_server::HttpResponse {
+ public:
+  explicit GatedDownloadResponse(scoped_refptr<DownloadReleaseFlag> released)
+      : released_(std::move(released)) {}
+
+  GatedDownloadResponse(const GatedDownloadResponse&) = delete;
+  GatedDownloadResponse& operator=(const GatedDownloadResponse&) = delete;
+  ~GatedDownloadResponse() override = default;
+
+  void SendResponse(
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) override {
+    std::string initial_payload = base::StringPrintf(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: %s\r\n"
+        "Content-Length: %zu\r\n"
+        "\r\n",
+        testing::kTestDownloadMimeType, kGatedDownloadTotalSize);
+    initial_payload.append(kGatedDownloadChunkSize, 'a');
+    delegate->SendContents(
+        initial_payload,
+        base::BindOnce(&FinishWhenReleased, released_, delegate));
+  }
+
+ private:
+  static void FinishWhenReleased(
+      scoped_refptr<DownloadReleaseFlag> released,
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) {
+    if (!delegate) {
+      return;
+    }
+    if (!released->data.load()) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+          FROM_HERE,
+          base::BindOnce(&FinishWhenReleased, std::move(released), delegate),
+          kGatedDownloadPollInterval);
+      return;
+    }
+    delegate->SendContentsAndFinish(std::string(kGatedDownloadChunkSize, 'b'));
+  }
+
+  scoped_refptr<DownloadReleaseFlag> released_;
+};
+
+// Request handler returning a `GatedDownloadResponse` gated on `released`.
+std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
+    scoped_refptr<DownloadReleaseFlag> released,
+    const net::test_server::HttpRequest& request) {
+  return std::make_unique<GatedDownloadResponse>(std::move(released));
+}
+
 }  // namespace
 
 @interface SaveToDriveTestCase : ChromeTestCase
 @end
 
-@implementation SaveToDriveTestCase
+@implementation SaveToDriveTestCase {
+  std::unique_ptr<enterprise_connectors::test::UploadRequestTestServer>
+      _uploadServer;
+  scoped_refptr<DownloadReleaseFlag> _downloadReleased;
+}
 
 - (void)setUp {
+  const BOOL isHiddenTabWarningTest =
+      [self isRunningTest:@selector(testSaveToDriveHiddenTabWarningClosed)];
+  if ([self isEnterpriseDownloadTest]) {
+    _uploadServer = std::make_unique<
+        enterprise_connectors::test::UploadRequestTestServer>();
+    if (isHiddenTabWarningTest) {
+      _uploadServer->SetScanResultWarn();
+    } else {
+      _uploadServer->SetScanResultSuccess();
+    }
+    // `Start()` must be called before `[super setUp]` as the server URL is
+    // passed in `appConfigurationForTestCase`.
+    if (!_uploadServer->Start()) {
+      NOTREACHED();
+    }
+    __weak __typeof(self) weakSelf = self;
+    [self addTeardownBlock:^{
+      [weakSelf resetUploadServer];
+    }];
+  }
+
   [super setUp];
 
   self.testServer->RegisterRequestHandler(
@@ -196,6 +305,24 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
       &net::test_server::HandlePrefixedRequest, "/download-example",
       base::BindRepeating(&testing::HandleDownload)));
 
+  if (isHiddenTabWarningTest) {
+    _downloadReleased = base::MakeRefCounted<DownloadReleaseFlag>();
+    scoped_refptr<DownloadReleaseFlag> downloadReleased = _downloadReleased;
+    __weak __typeof(self) weakSelf = self;
+    [self addTeardownBlock:^{
+      downloadReleased->data.store(true);
+      [weakSelf resetDownloadReleased];
+    }];
+    self.testServer->RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/gated-download-page",
+        base::BindRepeating(
+            &testing::HandlePageWithHtml,
+            "<a id='download' href='/gated-download'>Download</a>")));
+    self.testServer->RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/gated-download",
+        base::BindRepeating(&HandleGatedDownload, _downloadReleased)));
+  }
+
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
 
   chrome_test_util::GREYAssertErrorNil(
@@ -203,6 +330,10 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
 }
 
 - (void)tearDownHelper {
+  if ([self isEnterpriseDownloadTest]) {
+    [AnalysisConnectorsAppInterface clearBrowserDMToken];
+    [AnalysisConnectorsAppInterface clearDownloadProtectionRules];
+  }
   [GoogleOneAppInterface restoreGoogleOneController];
   [super tearDownHelper];
 }
@@ -225,6 +356,11 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
         std::string(kTestDriveFileUploaderCommandLineSwitchFullStorage);
     configuration.additional_args.push_back(base::StringPrintf(
         "--%s=%s", commandLineSwitch.c_str(), commandLineValue.c_str()));
+  }
+  if ([self isEnterpriseDownloadTest]) {
+    configuration.additional_args.push_back(base::StringPrintf(
+        "--%s=%s", safe_browsing::switches::kCloudBinaryUploadServiceUrlFlag,
+        _uploadServer->GetServiceURL().spec().c_str()));
   }
   return configuration;
 }
@@ -935,6 +1071,113 @@ std::unique_ptr<net::test_server::HttpResponse> GetResponse(
       waitForUIElementToAppearWithMatcher:DownloadManagerGetTheAppButton()
                                   timeout:base::test::ios::
                                               kWaitForDownloadTimeout];
+}
+
+// Tests that Save to Drive proceeds with uploading to Drive while a
+// non-blocking DLP scan runs asynchronously in the background.
+- (void)testSaveToDriveNonBlockingDLPScan {
+  [AnalysisConnectorsAppInterface setNonBlockingDownloadProtectionRules];
+  [AnalysisConnectorsAppInterface setBrowserDMToken];
+
+  [self startSaveToDriveDownloadAtPath:"/?size=5000"];
+
+  // Upload to Drive proceeds after the non-blocking file clone completes.
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:DownloadManagerGetTheAppButton()
+                                  timeout:base::test::ios::
+                                              kWaitForDownloadTimeout];
+
+  // Background DLP scan request also completes.
+  enterprise_connectors::test::UploadRequestTestServer* uploadServer =
+      _uploadServer.get();
+  GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
+                 base::test::ios::kWaitForDownloadTimeout,
+                 ^{
+                   return uploadServer->GetRequestCount() == 1;
+                 }),
+             @"Expected 1 scan request but received %d request(s)",
+             _uploadServer->GetRequestCount());
+}
+
+// Tests that closing a hidden tab with a deferred Save to Drive DLP warning
+// cleans up safely without crashing.
+- (void)testSaveToDriveHiddenTabWarningClosed {
+  [AnalysisConnectorsAppInterface setDownloadProtectionRules];
+  [AnalysisConnectorsAppInterface setBrowserDMToken];
+
+  // Hold the second half of the download response until tab 0 is hidden so the
+  // blocking DLP scan cannot complete and present its alert while tab 0 is
+  // still visible.
+  [self startSaveToDriveDownloadAtPath:"/gated-download-page"];
+  [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey waitForMainTabCount:2];
+  _downloadReleased->data.store(true);
+
+  // Wait for Chrome to receive the WARN verdict and stash the deferred decision
+  // on the hidden tab. The histogram is recorded synchronously right before
+  // `HandleScanDecision` runs on the UI thread.
+  GREYAssert(
+      base::test::ios::WaitUntilConditionOrTimeout(
+          base::test::ios::kWaitForDownloadTimeout,
+          ^{
+            NSError* error = [MetricsAppInterface
+                expectUniqueSampleWithCount:1
+                                  forBucket:kDownloadProtectionWarnBucket
+                               forHistogram:
+                                   kDownloadProtectionEventResultHistogram];
+            return error == nil;
+          }),
+      @"Timed out waiting for deferred DLP warning verdict (scan requests: %d)",
+      _uploadServer->GetRequestCount());
+  GREYAssertEqual(_uploadServer->GetRequestCount(), 1,
+                  @"Expected 1 scan request but received %d request(s)",
+                  _uploadServer->GetRequestCount());
+
+  // Close the hidden tab carrying the deferred warning callback.
+  [ChromeEarlGrey closeTabAtIndex:0];
+  [ChromeEarlGrey waitForMainTabCount:1];
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::AlertItemWithAccessibilityLabelId(
+                     IDS_IOS_ENTERPRISE_FILE_DOWNLOAD_WARN_CONTINUE_BUTTON)]
+      assertWithMatcher:grey_nil()];
+}
+
+#pragma mark - Private
+
+// Returns YES if the current test exercises enterprise DLP download scanning.
+- (BOOL)isEnterpriseDownloadTest {
+  return [self isRunningTest:@selector(testSaveToDriveNonBlockingDLPScan)] ||
+         [self isRunningTest:@selector(testSaveToDriveHiddenTabWarningClosed)];
+}
+
+// Releases the fake enterprise upload test server created in `-setUp`.
+- (void)resetUploadServer {
+  _uploadServer.reset();
+}
+
+// Releases the download release flag created in `-setUp`.
+- (void)resetDownloadReleased {
+  _downloadReleased.reset();
+}
+
+// Signs in, loads the download page at `relativePath`, opens the Save to Drive
+// picker, selects Drive, and starts the download.
+- (void)startSaveToDriveDownloadAtPath:(const std::string&)relativePath {
+  [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL(relativePath)];
+  [ChromeEarlGrey waitForWebStateContainingText:"Download"];
+  [ChromeEarlGrey tapWebStateElementWithID:@"download"];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:SaveEllipsisButton()];
+  [[EarlGrey selectElementWithMatcher:SaveEllipsisButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:AccountPicker()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:FileDestinationDriveButton()];
+  [[EarlGrey selectElementWithMatcher:FileDestinationDriveButton()]
+      performAction:grey_tap()];
+  [[EarlGrey selectElementWithMatcher:AccountPickerPrimaryButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:AccountPicker()];
 }
 
 @end
