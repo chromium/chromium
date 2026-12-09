@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Looper;
 import android.view.ContextThemeWrapper;
@@ -27,6 +28,9 @@ import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.window.InputTransferToken;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.jni_zero.JniUniquePtr;
@@ -148,6 +152,29 @@ public class SuggestionsOmtOverlayViewUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
     }
 
+    private void enableRtlSupport() {
+        // chrome_junit_tests' merged manifest omits android:supportsRtl, so Android ignores
+        // setLayoutDirection(LAYOUT_DIRECTION_RTL) unless FLAG_SUPPORTS_RTL is set on the test app.
+        ApplicationInfo appInfo = mActivity.getApplicationInfo();
+        int previousFlags = appInfo.flags;
+        ResettersForTesting.register(() -> appInfo.flags = previousFlags);
+        appInfo.flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+    }
+
+    private void dispatchSystemGestureInsets(int leftZoneWidth, int rightZoneWidth) {
+        WindowInsetsCompat insets =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(
+                                WindowInsetsCompat.Type.systemGestures(),
+                                Insets.of(
+                                        leftZoneWidth,
+                                        /* top= */ 0,
+                                        rightZoneWidth,
+                                        /* bottom= */ 0))
+                        .build();
+        ViewCompat.dispatchApplyWindowInsets(mParent, insets);
+    }
+
     @Test
     public void testOverlayLifecycle_threadAndAttachment() throws Exception {
         assertNotNull(mOverlayView.getInputThreadForTesting());
@@ -169,6 +196,7 @@ public class SuggestionsOmtOverlayViewUnitTest {
 
     @Test
     public void testOverlayBounds_initialAttachmentAndBoundsUpdate() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
         mParent.addView(mDropdown, new FrameLayout.LayoutParams(0, 0));
         mOverlayView.attachToParent(mParent);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -184,7 +212,7 @@ public class SuggestionsOmtOverlayViewUnitTest {
         mDropdown.layout(10, 20, 110, 220);
 
         layoutParams = mOverlayView.getLayoutParams();
-        assertEquals(100, layoutParams.width);
+        assertEquals(100 - endInset, layoutParams.width);
         assertEquals(200, layoutParams.height);
         assertEquals(10f, mOverlayView.getTranslationX(), /* delta= */ 0f);
         assertEquals(20f, mOverlayView.getTranslationY(), /* delta= */ 0f);
@@ -193,23 +221,25 @@ public class SuggestionsOmtOverlayViewUnitTest {
 
     @Test
     public void testOverlayBounds_synchronizesOnDropdownResize() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
         configureVisibleStationaryDropdown(mDropdown);
 
         var layoutParams = mOverlayView.getLayoutParams();
         assertNotNull(layoutParams);
-        assertEquals(100, layoutParams.width);
+        assertEquals(100 - endInset, layoutParams.width);
         assertEquals(200, layoutParams.height);
 
         mDropdown.layout(0, 0, 300, 450);
 
         layoutParams = mOverlayView.getLayoutParams();
         assertNotNull(layoutParams);
-        assertEquals(300, layoutParams.width);
+        assertEquals(300 - endInset, layoutParams.width);
         assertEquals(450, layoutParams.height);
     }
 
     @Test
     public void testOverlayBounds_synchronizesWhenDropdownCollapses() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
         configureVisibleStationaryDropdown(mDropdown);
         assertEquals(View.VISIBLE, mOverlayView.getVisibility());
 
@@ -217,7 +247,7 @@ public class SuggestionsOmtOverlayViewUnitTest {
 
         var layoutParams = mOverlayView.getLayoutParams();
         assertNotNull(layoutParams);
-        assertEquals(100, layoutParams.width);
+        assertEquals(100 - endInset, layoutParams.width);
         assertEquals(0, layoutParams.height);
         assertEquals(View.GONE, mOverlayView.getVisibility());
 
@@ -230,6 +260,141 @@ public class SuggestionsOmtOverlayViewUnitTest {
         assertEquals(0, layoutParams.width);
         assertEquals(200, layoutParams.height);
         assertEquals(View.GONE, mOverlayView.getVisibility());
+    }
+
+    @Test
+    public void testOverlayBounds_insetsForSystemGesturesAndUpdatesDynamically() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
+        int smallGestureZoneWidth = endInset / 2;
+        int largeGestureZoneWidth = endInset + 24;
+        int rootWidth = mParent.getRootView().getWidth();
+        configureVisibleStationaryDropdown(mDropdown);
+        mDropdown.layout(0, 0, rootWidth, 200);
+
+        // Pre-condition: with no system gesture zones, only the end action-button strip is inset.
+        assertEquals(0f, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(rootWidth - endInset, mOverlayView.getLayoutParams().width);
+
+        // Gesture zone narrower than endInset: left uses zone width, right keeps wider endInset.
+        dispatchSystemGestureInsets(smallGestureZoneWidth, smallGestureZoneWidth);
+        assertEquals(
+                (float) smallGestureZoneWidth, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(
+                rootWidth - smallGestureZoneWidth - endInset, mOverlayView.getLayoutParams().width);
+
+        // Gesture zone wider than endInset dominates both edges.
+        dispatchSystemGestureInsets(largeGestureZoneWidth, largeGestureZoneWidth);
+        assertEquals(
+                (float) largeGestureZoneWidth, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(
+                rootWidth - largeGestureZoneWidth - largeGestureZoneWidth,
+                mOverlayView.getLayoutParams().width);
+
+        // Clearing gesture zones (e.g., 3-button nav) restores the endInset-only bounds.
+        dispatchSystemGestureInsets(/* leftZoneWidth= */ 0, /* rightZoneWidth= */ 0);
+        assertEquals(0f, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(rootWidth - endInset, mOverlayView.getLayoutParams().width);
+    }
+
+    @Test
+    public void testOverlayBounds_projectsSystemGesturesRelativeToDropdownPosition() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
+        int leftGestureZoneWidth = 40;
+        int rightGestureZoneWidth = endInset + 30;
+        int clearedMargin = rightGestureZoneWidth + 10;
+        int partialLeftMargin = 20;
+        int partialRightMargin = 10;
+        int rootWidth = mParent.getRootView().getWidth();
+        configureVisibleStationaryDropdown(mDropdown);
+
+        // Dropdown inset past both gesture zones: window gesture zones project to 0 on both sides.
+        mDropdown.layout(clearedMargin, 0, rootWidth - clearedMargin, 200);
+        int clearedWidth = rootWidth - 2 * clearedMargin;
+        dispatchSystemGestureInsets(leftGestureZoneWidth, rightGestureZoneWidth);
+        assertEquals((float) clearedMargin, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(clearedWidth - endInset, mOverlayView.getLayoutParams().width);
+
+        // Dropdown partially overlapping both zones: pre-condition before inset dispatch.
+        mDropdown.layout(partialLeftMargin, 0, rootWidth - partialRightMargin, 200);
+        int partialWidth = rootWidth - partialLeftMargin - partialRightMargin;
+        assertEquals((float) partialLeftMargin, mOverlayView.getTranslationX(), /* delta= */ 0f);
+        assertEquals(partialWidth - endInset, mOverlayView.getLayoutParams().width);
+
+        // Dispatch projects only the overlapping portion of each edge zone into dropdown space.
+        dispatchSystemGestureInsets(leftGestureZoneWidth, rightGestureZoneWidth);
+        int expectedLeftOverlap = leftGestureZoneWidth - partialLeftMargin;
+        int expectedRightOverlap = rightGestureZoneWidth - partialRightMargin;
+        assertEquals(
+                (float) (partialLeftMargin + expectedLeftOverlap),
+                mOverlayView.getTranslationX(),
+                /* delta= */ 0f);
+        assertEquals(
+                partialWidth - expectedLeftOverlap - expectedRightOverlap,
+                mOverlayView.getLayoutParams().width);
+    }
+
+    @Test
+    public void testOverlayBounds_rtlAppliesActionButtonInsetOnLeftSide() {
+        enableRtlSupport();
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
+        int smallGestureZoneWidth = endInset / 2;
+        int largeGestureZoneWidth = endInset + 24;
+        int rootWidth = mParent.getRootView().getWidth();
+        configureVisibleStationaryDropdown(mDropdown);
+
+        // Put the FrameLayout parent itself in RTL and run a real layout traversal so
+        // FrameLayout's child gravity (pinned to physical LEFT) is exercised.
+        mParent.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        mDropdown.setLayoutParams(new FrameLayout.LayoutParams(rootWidth, 200));
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(View.LAYOUT_DIRECTION_RTL, mParent.getLayoutDirection());
+        assertEquals(View.LAYOUT_DIRECTION_RTL, mDropdown.getLayoutDirection());
+
+        // Narrower gesture zone: left keeps endInset (action buttons on left in RTL), right uses
+        // zone width.
+        dispatchSystemGestureInsets(smallGestureZoneWidth, smallGestureZoneWidth);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(0, mOverlayView.getLeft());
+        assertEquals((float) endInset, mOverlayView.getX(), /* delta= */ 0f);
+        assertEquals(
+                rootWidth - endInset - smallGestureZoneWidth, mOverlayView.getLayoutParams().width);
+
+        // Gesture zone wider than endInset dominates the left side as well.
+        dispatchSystemGestureInsets(largeGestureZoneWidth, largeGestureZoneWidth);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(0, mOverlayView.getLeft());
+        assertEquals((float) largeGestureZoneWidth, mOverlayView.getX(), /* delta= */ 0f);
+        assertEquals(
+                rootWidth - largeGestureZoneWidth - largeGestureZoneWidth,
+                mOverlayView.getLayoutParams().width);
+    }
+
+    @Test
+    public void testOverlayVisibility_hiddenWhenInsetsConsumeEntireDropdownWidth() {
+        int endInset = mOverlayView.getEndActionButtonInsetPx();
+        int rootWidth = mParent.getRootView().getWidth();
+        configureVisibleStationaryDropdown(mDropdown);
+        mDropdown.layout(0, 0, rootWidth, 200);
+        assertEquals(View.VISIBLE, mOverlayView.getVisibility());
+
+        // Dropdown narrower than endInset clamps width to 0 (never negative) and hides overlay.
+        mDropdown.layout(0, 0, endInset - 1, 200);
+        assertEquals(0, mOverlayView.getLayoutParams().width);
+        assertEquals(View.GONE, mOverlayView.getVisibility());
+
+        // Restoring full width shows the overlay again.
+        mDropdown.layout(0, 0, rootWidth, 200);
+        assertEquals(View.VISIBLE, mOverlayView.getVisibility());
+
+        // Gesture zone widths strictly exceeding dropdown width clamp width to 0 and hide overlay.
+        int overHalfGestureZoneWidth = rootWidth / 2 + 10;
+        dispatchSystemGestureInsets(overHalfGestureZoneWidth, overHalfGestureZoneWidth);
+        assertEquals(0, mOverlayView.getLayoutParams().width);
+        assertEquals(View.GONE, mOverlayView.getVisibility());
+
+        // Clearing gesture zones restores overlay visibility.
+        dispatchSystemGestureInsets(/* leftZoneWidth= */ 0, /* rightZoneWidth= */ 0);
+        assertEquals(View.VISIBLE, mOverlayView.getVisibility());
     }
 
     @Test

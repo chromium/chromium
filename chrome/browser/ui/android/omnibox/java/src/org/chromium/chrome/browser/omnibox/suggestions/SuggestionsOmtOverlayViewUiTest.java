@@ -20,6 +20,9 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.window.InputTransferToken;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.test.filters.SmallTest;
 
 import org.jni_zero.JniPtr;
@@ -64,7 +67,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @MinAndroidSdkLevel(Build.VERSION_CODES.BAKLAVA)
 public class SuggestionsOmtOverlayViewUiTest {
     private static final long LATCH_TIMEOUT_MS = ScalableTimeout.scaleTimeout(5_000);
-    private static final int DROPDOWN_SIZE_PX = 300;
+    private static final int DROPDOWN_HEIGHT_PX = 300;
 
     @ClassRule
     public static final BaseActivityTestRule<BlankUiTestActivity> sActivityTestRule =
@@ -115,7 +118,8 @@ public class SuggestionsOmtOverlayViewUiTest {
                     mDropdown.setVisibility(View.GONE);
                     sContentView.addView(
                             mDropdown,
-                            new FrameLayout.LayoutParams(DROPDOWN_SIZE_PX, DROPDOWN_SIZE_PX));
+                            new FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT, DROPDOWN_HEIGHT_PX));
                     mOverlayView = new SuggestionsOmtOverlayView(themedContext, mDropdown);
                     mOverlayView.attachToParent(sContentView);
                     mDropdown.setOmtOverlayView(mOverlayView);
@@ -182,6 +186,25 @@ public class SuggestionsOmtOverlayViewUiTest {
         CountDownLatch latch = new CountDownLatch(1);
         mOverlayView.getInputHandlerForTesting().post(latch::countDown);
         return latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void dispatchDropdownEdgeGestureZonesOnUiThread(int leftOverlap, int rightOverlap) {
+        int[] dropdownLocation = new int[2];
+        mDropdown.getLocationInWindow(dropdownLocation);
+        int leftOffset = dropdownLocation[0];
+        int rightOffset =
+                Math.max(
+                        0,
+                        mDropdown.getRootView().getWidth() - (leftOffset + mDropdown.getWidth()));
+        int left = leftOverlap > 0 ? leftOffset + leftOverlap : 0;
+        int right = rightOverlap > 0 ? rightOffset + rightOverlap : 0;
+        WindowInsetsCompat insets =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(
+                                WindowInsetsCompat.Type.systemGestures(),
+                                Insets.of(left, /* top= */ 0, right, /* bottom= */ 0))
+                        .build();
+        ViewCompat.dispatchApplyWindowInsets(sContentView, insets);
     }
 
     /**
@@ -269,6 +292,56 @@ public class SuggestionsOmtOverlayViewUiTest {
         unblockInputThread.countDown();
         assertTrue(awaitInputHandlerIdle());
         assertEquals(0, barrier.mRegisterCallCount.get());
+    }
+
+    @Test
+    @SmallTest
+    @Feature("Omnibox")
+    public void testOverlayBounds_updatesDynamicallyWithSystemGestures() {
+        setDropdownVisibilityOnUiThread(View.VISIBLE);
+        CriteriaHelper.pollUiThread(() -> mDropdown.getWidth() > 0);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    int dropdownWidth = mDropdown.getWidth();
+                    int dropdownLeft = mDropdown.getLeft();
+                    int endInset = mOverlayView.getEndActionButtonInsetPx();
+                    int smallGestureZoneWidth = endInset / 2;
+                    int largeGestureZoneWidth = endInset + 40;
+                    boolean isRtl = mDropdown.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+
+                    assertEquals(View.VISIBLE, mOverlayView.getVisibility());
+
+                    // Gesture zone narrower than endInset: end edge keeps wider endInset.
+                    dispatchDropdownEdgeGestureZonesOnUiThread(
+                            smallGestureZoneWidth, smallGestureZoneWidth);
+                    assertEquals(
+                            (float) (dropdownLeft + (isRtl ? endInset : smallGestureZoneWidth)),
+                            mOverlayView.getTranslationX(),
+                            /* delta= */ 0f);
+                    assertEquals(
+                            dropdownWidth - smallGestureZoneWidth - endInset,
+                            mOverlayView.getLayoutParams().width);
+
+                    // Gesture zone wider than endInset dominates both edges.
+                    dispatchDropdownEdgeGestureZonesOnUiThread(
+                            largeGestureZoneWidth, largeGestureZoneWidth);
+                    assertEquals(
+                            (float) (dropdownLeft + largeGestureZoneWidth),
+                            mOverlayView.getTranslationX(),
+                            /* delta= */ 0f);
+                    assertEquals(
+                            dropdownWidth - largeGestureZoneWidth - largeGestureZoneWidth,
+                            mOverlayView.getLayoutParams().width);
+
+                    // Clearing gesture zones (e.g., 3-button nav) leaves only the endInset margin.
+                    dispatchDropdownEdgeGestureZonesOnUiThread(
+                            /* leftOverlap= */ 0, /* rightOverlap= */ 0);
+                    assertEquals(
+                            (float) (dropdownLeft + (isRtl ? endInset : 0)),
+                            mOverlayView.getTranslationX(),
+                            /* delta= */ 0f);
+                    assertEquals(dropdownWidth - endInset, mOverlayView.getLayoutParams().width);
+                });
     }
 
     /**
