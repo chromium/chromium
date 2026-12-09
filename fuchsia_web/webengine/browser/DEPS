@@ -24,7 +24,6 @@ include_rules = [
   "+content/public/browser",
   "+gpu/config",
   "+media/base",
-  "+media/capabilities",
   "+media/mojo/common",
   "+media/mojo/mojom",
   "+media/mojo/services",

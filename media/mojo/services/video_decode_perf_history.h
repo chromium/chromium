@@ -15,7 +15,6 @@
 #include "base/supports_user_data.h"
 #include "media/base/video_codecs.h"
 #include "media/capabilities/video_decode_stats_db.h"
-#include "media/capabilities/video_decode_stats_db_provider.h"
 #include "media/mojo/mojom/video_decode_perf_history.mojom.h"
 #include "media/mojo/services/media_mojo_export.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -47,7 +46,6 @@ namespace media {
 // sequence.
 class MEDIA_MOJO_EXPORT VideoDecodePerfHistory
     : public mojom::VideoDecodePerfHistory,
-      public VideoDecodeStatsDBProvider,
       public base::SupportsUserData::Data {
  public:
   static const char kMaxSmoothDroppedFramesPercentParamName[];
@@ -85,10 +83,6 @@ class MEDIA_MOJO_EXPORT VideoDecodePerfHistory
   // Clear all history from the underlying database. Run |clear_done_cb| when
   // complete.
   void ClearHistory(base::OnceClosure clear_done_cb);
-
-  // From VideoDecodeStatsDBProvider. |cb| receives a pointer to the
-  // *initialized* VideoDecodeStatsDB, or null in case of error.
-  void GetVideoDecodeStatsDB(GetCB cb) override;
 
  private:
   friend class VideoDecodePerfHistoryTest;
@@ -174,9 +168,7 @@ class MEDIA_MOJO_EXPORT VideoDecodePerfHistory
   void OnClearedHistory(base::OnceClosure clear_done_cb);
 
   // Underlying database for managing/coalescing decode stats. Const to enforce
-  // assignment during construction and never cleared. We hand out references to
-  // the db via GetVideoDecodeStatsDB(), so clearing or reassigning breaks those
-  // dependencies.
+  // assignment during construction and never cleared.
   const std::unique_ptr<VideoDecodeStatsDB> db_;
 
   // Tracks whether we've received OnDatabaseIniti() callback. All database

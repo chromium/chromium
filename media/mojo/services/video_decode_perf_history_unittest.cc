@@ -27,7 +27,6 @@
 #include "url/origin.h"
 
 using UkmEntry = ukm::builders::Media_VideoDecodePerfRecord;
-using testing::IsNull;
 using testing::_;
 
 namespace {
@@ -183,8 +182,6 @@ class VideoDecodePerfHistoryTest : public testing::Test {
   // Tests should EXPECT_CALL this method prior to ClearHistory() to know that
   // the operation has completed.
   MOCK_METHOD0(MockOnClearedHistory, void());
-
-  MOCK_METHOD1(MockGetVideoDecodeStatsDBCB, void(VideoDecodeStatsDB* db));
 
   // Internal check that the UKM verification is complete before the test exits.
   MOCK_METHOD0(UkmVerifyDoneCb, void());
@@ -636,70 +633,6 @@ TEST_P(VideoDecodePerfHistoryParamTest, AppendAndDestroyStats) {
   // Complete successful deferred DB initialization (see comment at top of test)
   if (params.defer_initialize) {
     GetFakeDB()->CompleteInitialize(true);
-
-    // Allow initialize-deferred API calls to complete.
-    task_environment_.RunUntilIdle();
-  }
-}
-
-TEST_P(VideoDecodePerfHistoryParamTest, GetVideoDecodeStatsDB) {
-  // NOTE: The when the DB initialization is deferred, All EXPECT_CALLs are then
-  // delayed until we db_->CompleteInitialize(). testing::InSequence enforces
-  // that EXPECT_CALLs arrive in top-to-bottom order.
-  PerfHistoryTestParams params = GetParam();
-  testing::InSequence dummy;
-
-  // Complete initialization in advance of API calls when not asked to defer.
-  if (!params.defer_initialize)
-    PreInitializeDB(/* success */ true);
-
-  // Request a pointer to VideoDecodeStatsDB and verify the callback.
-  EXPECT_CALL(*this, MockGetVideoDecodeStatsDBCB(_))
-      .WillOnce([&](const auto* db_ptr) {
-        // Not able to simply use a matcher because the DB does not exist at the
-        // time we setup the EXPECT_CALL.
-        EXPECT_EQ(GetFakeDB(), db_ptr);
-      });
-
-  perf_history_->GetVideoDecodeStatsDB(base::BindOnce(
-      &VideoDecodePerfHistoryParamTest::MockGetVideoDecodeStatsDBCB,
-      base::Unretained(this)));
-
-  task_environment_.RunUntilIdle();
-
-  // Complete successful deferred DB initialization (see comment at top of test)
-  if (params.defer_initialize) {
-    GetFakeDB()->CompleteInitialize(true);
-
-    // Allow initialize-deferred API calls to complete.
-    task_environment_.RunUntilIdle();
-  }
-}
-
-TEST_P(VideoDecodePerfHistoryParamTest,
-       GetVideoDecodeStatsDB_FailedInitialize) {
-  // NOTE: The when the DB initialization is deferred, All EXPECT_CALLs are then
-  // delayed until we db_->CompleteInitialize(). testing::InSequence enforces
-  // that EXPECT_CALLs arrive in top-to-bottom order.
-  PerfHistoryTestParams params = GetParam();
-  testing::InSequence dummy;
-
-  // Complete initialization in advance of API calls when not asked to defer.
-  if (!params.defer_initialize)
-    PreInitializeDB(/* success */ false);
-
-  // Request a pointer to VideoDecodeStatsDB and verify the callback provides
-  // a nullptr due to failed initialization.
-  EXPECT_CALL(*this, MockGetVideoDecodeStatsDBCB(IsNull()));
-  perf_history_->GetVideoDecodeStatsDB(
-      base::BindOnce(&VideoDecodePerfHistoryTest::MockGetVideoDecodeStatsDBCB,
-                     base::Unretained(this)));
-
-  task_environment_.RunUntilIdle();
-
-  // Complete failed deferred DB initialization (see comment at top of test)
-  if (params.defer_initialize) {
-    GetFakeDB()->CompleteInitialize(false);
 
     // Allow initialize-deferred API calls to complete.
     task_environment_.RunUntilIdle();

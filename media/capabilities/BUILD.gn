@@ -30,8 +30,6 @@ source_set("capabilities") {
     "video_decode_stats_db.h",
     "video_decode_stats_db_impl.cc",
     "video_decode_stats_db_impl.h",
-    "video_decode_stats_db_provider.cc",
-    "video_decode_stats_db_provider.h",
     "webrtc_video_stats_db.cc",
     "webrtc_video_stats_db.h",
     "webrtc_video_stats_db_impl.cc",

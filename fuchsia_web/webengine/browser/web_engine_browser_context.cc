@@ -26,8 +26,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "fuchsia_web/webengine/browser/web_engine_net_log_observer.h"
 #include "fuchsia_web/webengine/switches.h"
-#include "media/capabilities/in_memory_video_decode_stats_db_impl.h"
-#include "media/mojo/services/video_decode_perf_history.h"
 #include "net/base/switches.h"
 
 namespace {
@@ -152,20 +150,6 @@ WebEngineBrowserContext::GetBackgroundSyncController() {
 content::BrowsingDataRemoverDelegate*
 WebEngineBrowserContext::GetBrowsingDataRemoverDelegate() {
   return nullptr;
-}
-
-std::unique_ptr<media::VideoDecodePerfHistory>
-WebEngineBrowserContext::CreateVideoDecodePerfHistory() {
-  if (!IsOffTheRecord()) {
-    // Delegate to the base class for stateful VideoDecodePerfHistory DB
-    // creation.
-    return BrowserContext::CreateVideoDecodePerfHistory();
-  }
-
-  // Return in-memory VideoDecodePerfHistory.
-  return std::make_unique<media::VideoDecodePerfHistory>(
-      std::make_unique<media::InMemoryVideoDecodeStatsDBImpl>(
-          nullptr /* seed_db_provider */));
 }
 
 base::RepeatingCallback<bool(const GURL&)> IsJavaScriptAllowedCallback() {

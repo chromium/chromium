@@ -68,8 +68,6 @@ class WebEngineBrowserContext final : public content::BrowserContext {
   content::BackgroundSyncController* GetBackgroundSyncController() override;
   content::BrowsingDataRemoverDelegate* GetBrowsingDataRemoverDelegate()
       override;
-  std::unique_ptr<media::VideoDecodePerfHistory> CreateVideoDecodePerfHistory()
-      override;
 
  private:
   explicit WebEngineBrowserContext(

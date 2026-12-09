@@ -7,36 +7,21 @@
 
 #include <map>
 #include <memory>
+#include <string>
 
-#include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "components/leveldb_proto/public/proto_database.h"
 #include "media/base/media_export.h"
-#include "media/base/video_codecs.h"
 #include "media/capabilities/video_decode_stats_db.h"
-#include "ui/gfx/geometry/size.h"
 
 namespace media {
-
-class VideoDecodeStatsDBProvider;
 
 // The in-memory database disappears with profile shutdown to preserve the
 // privacy of off-the-record (OTR) browsing profiles (Guest and Incognito). It
 // also allows the MediaCapabilities API to behave the same both on and
 // off-the-record which prevents sites from detecting when users are OTR modes.
-// An optional VideoDecodeStatsDBProvider supplies a read-only "seed" DB that is
-// queried for keys missing from the in-memory DB. Off-the-record
-// BrowserContexts pass no seed, so their predictions never reflect another
-// context's playback.
-// TODO(crbug.com/592511780): Remove seeding support; no caller passes a seed.
 class MEDIA_EXPORT InMemoryVideoDecodeStatsDBImpl : public VideoDecodeStatsDB {
  public:
-  // |seed_db_provider| provides access to a seed (read-only) DB instance.
-  // Callers must ensure the |seed_db_provider| outlives this object.
-  // |seed_db_provider| may be null when no seed DB is available.
-  explicit InMemoryVideoDecodeStatsDBImpl(
-      VideoDecodeStatsDBProvider* seed_db_provider);
+  InMemoryVideoDecodeStatsDBImpl();
 
   InMemoryVideoDecodeStatsDBImpl(const InMemoryVideoDecodeStatsDBImpl&) =
       delete;
@@ -55,50 +40,15 @@ class MEDIA_EXPORT InMemoryVideoDecodeStatsDBImpl : public VideoDecodeStatsDB {
   void ClearStats(base::OnceClosure destroy_done_cb) override;
 
  private:
-  // Called when the |seed_db_provider_| returns an initialized seed DB. Will
-  // run |init_cb|, marking the completion of Initialize().
-  void OnGotSeedDB(base::OnceCallback<void(bool)> init_cb,
-                   VideoDecodeStatsDB* seed_db);
-
-  // Passed as the callback for |OnGotDecodeStats| by |AppendDecodeStats| to
-  // update the database once we've read the existing stats entry.
-  void CompleteAppendWithSeedData(const VideoDescKey& key,
-                                  const DecodeStatsEntry& entry,
-                                  AppendDecodeStatsCB append_done_cb,
-                                  bool read_success,
-                                  std::unique_ptr<DecodeStatsEntry> seed_entry);
-
-  // Called when GetDecodeStats() operation was performed. |get_stats_cb|
-  // will be run with |success| and a |DecodeStatsEntry| created from
-  // |stats_proto| or nullptr if no entry was found for the requested key.
-  void OnGotSeedEntry(const VideoDescKey& key,
-                      GetDecodeStatsCB get_stats_cb,
-                      bool success,
-                      std::unique_ptr<DecodeStatsEntry> seed_entry);
-
   // Indicates whether initialization is completed.
   bool db_init_ = false;
 
-  // Lazily provides |seed_db_|. Owned by the caller and may be null.
-  raw_ptr<VideoDecodeStatsDBProvider> seed_db_provider_ = nullptr;
-
-  // Read-only DB from |seed_db_provider_|, or null when no seed is provided.
-  // See |in_memory_db_|.
-  raw_ptr<VideoDecodeStatsDB> seed_db_ = nullptr;
-
-  // In-memory DB, mapping VideoDescKey strings -> DecodeStatsEntries. This is
-  // the primary storage (read and write) for this class. The |seed_db_| is
-  // read-only, and  will only be queried when the |in_memory_db_| lacks an
-  // entry for a given key.
+  // In-memory DB, mapping VideoDescKey strings -> DecodeStatsEntries.
   std::map<std::string, DecodeStatsEntry> in_memory_db_;
 
   // Ensures all access to class members come on the same sequence. API calls
   // and callbacks should occur on the same sequence used during construction.
-  // LevelDB operations happen on a separate task runner, but all LevelDB
-  // callbacks to this happen on the checked sequence.
   SEQUENCE_CHECKER(sequence_checker_);
-
-  base::WeakPtrFactory<InMemoryVideoDecodeStatsDBImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace media
