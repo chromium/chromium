@@ -91,7 +91,7 @@ updater_mac_builder(
     name = "mac-updater-try-builder-dbg",
     mirrors = [
         "ci/mac-updater-builder-arm64-dbg",
-        "ci/mac13-arm64-updater-tester-dbg",
+        "ci/mac26-arm64-updater-tester-dbg",
     ],
     gn_args = gn_args.config(
         configs = [
