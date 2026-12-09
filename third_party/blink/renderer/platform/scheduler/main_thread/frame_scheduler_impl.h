@@ -40,6 +40,7 @@
 #include "third_party/perfetto/include/perfetto/tracing/traced_value_forward.h"
 
 namespace base {
+class LazyNow;
 namespace sequence_manager {
 class TaskQueue;
 }  // namespace sequence_manager
@@ -160,6 +161,11 @@ class PLATFORM_EXPORT FrameSchedulerImpl : public FrameScheduler,
   scoped_refptr<base::SingleThreadTaskRunner> ControlTaskRunner();
 
   void UpdatePolicy();
+
+  // Re-evaluates scroll throttling for this frame without triggering lifecycle
+  // observers. No-op for frames that are not cross-origin to the nearest main
+  // frame.
+  void OnScrollStateChanged();
 
   // Whether the frame is opted-out from CPU time throttling and intensive wake
   // up throttling.
@@ -288,6 +294,14 @@ class PLATFORM_EXPORT FrameSchedulerImpl : public FrameScheduler,
 
   // Whether the frame is considered important.
   bool IsImportant() const;
+
+  // Whether this cross-origin frame should be throttled because a scroll is in
+  // progress elsewhere.
+  bool ShouldThrottleForScroll() const;
+
+  void UpdateThrottlingForTaskQueue(MainThreadTaskQueue* task_queue,
+                                    ThrottlingType previous_throttling_type,
+                                    base::LazyNow* lazy_now);
 
   // Whether the frame and parent page are visible (note: unlike
   // `IsFrameVisible()`, this always returns false when the parent page is

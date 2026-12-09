@@ -117,5 +117,32 @@ BASE_FEATURE(kMemoryPurgeResetPressureOnForeground,
 
 BASE_FEATURE(kFreezePageOnDefaultTaskQueue, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Throttles throttleable task queues (JS timers) on cross-origin subframes
+// while a scroll is in progress.
+BASE_FEATURE(kThrottleCrossOriginFrameTasksOnScroll,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// Wake-up alignment interval for throttleable queues (JS timers) on
+// cross-origin subframes during scroll. Setting <= 0 disables wake-up
+// throttling.
+BASE_FEATURE_PARAM(int,
+                   kCrossOriginFrameScrollThrottledWakeUpIntervalMillis,
+                   &kThrottleCrossOriginFrameTasksOnScroll,
+                   "wake_up_interval_millis",
+                   100);
+// When true, skips scroll throttling on cross-origin subframes that have
+// received user activation.
+BASE_FEATURE_PARAM(bool,
+                   kThrottleCrossOriginFrameTasksOnScrollSkipUserActivated,
+                   &kThrottleCrossOriginFrameTasksOnScroll,
+                   "skip_user_activated",
+                   true);
+// When true, skips scroll throttling on cross-origin subframes whose visible
+// area is considered large (e.g. primary embedded widgets/maps).
+BASE_FEATURE_PARAM(bool,
+                   kThrottleCrossOriginFrameTasksOnScrollSkipLargeFrames,
+                   &kThrottleCrossOriginFrameTasksOnScroll,
+                   "skip_large_frames",
+                   false);
+
 }  // namespace scheduler
 }  // namespace blink

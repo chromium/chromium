@@ -123,6 +123,19 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
   // Return a number of child web frame schedulers for this PageScheduler.
   size_t FrameCount() const;
 
+  // Returns true if this page hosts an outermost local main frame in this
+  // process.
+  bool HasOutermostLocalMainFrame() const {
+    return outermost_local_main_frame_count_ > 0;
+  }
+
+  // Re-evaluates scroll throttling for cross-origin frames in this page.
+  void OnScrollStateChanged();
+
+  base::TimeDelta UnimportantTimersThrottledWakeUpInterval() const {
+    return unimportant_timers_throttled_wake_up_interval_;
+  }
+
   void SetUpIPCTaskDetection();
   // This flag tracks whether or not IPC tasks are tracked if they are posted to
   // frames or pages that are stored in the back-forward cache
@@ -221,11 +234,12 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
                          base::MemoryReductionTaskContext called_from);
 
   // Returns all WakeUpBudgetPools owned by this PageSchedulerImpl.
-  static constexpr int kNumWakeUpBudgetPools = 4;
+  static constexpr int kNumWakeUpBudgetPools = 5;
   std::array<WakeUpBudgetPool*, kNumWakeUpBudgetPools> AllWakeUpBudgetPools();
 
   TraceableVariableController tracing_controller_;
   HashSet<FrameSchedulerImpl*> frame_schedulers_;
+  size_t outermost_local_main_frame_count_ = 0;
   raw_ptr<MainThreadSchedulerImpl, DanglingUntriaged> main_thread_scheduler_;
   Persistent<AgentGroupSchedulerImpl> agent_group_scheduler_;
 
@@ -252,6 +266,7 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
   // For foreground pages:
   //   Visible small & non user activated cross-origin frame (unimportant)    1
   //   Hidden cross-origin frame                                              2
+  //   Visible cross-origin frame while scrolling                             5
   //
   // Task queues attched to these pools will be updated when:
   //    * Page background state changes
@@ -259,6 +274,7 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
   //    * Frame origin changes
   //    * Cross-origin frame size proportion of page's visible area changes
   //    * Cross-origin frame user activation state changes
+  //    * Scroll state changes
   //
   // 1: This pool allows |unimportant_timers_throttled_wake_up_interval_|
   //    aligned wake ups for unimportant frames (visible small and no user
@@ -281,6 +297,9 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
   //    MaybeInitializeWakeUpBudgetPools() does not invoke
   //    AllowUnalignedWakeUpIfNoRecentWakeUp() on this pool.
   std::unique_ptr<WakeUpBudgetPool> cross_origin_intensive_wake_up_budget_pool_;
+  // 5: This pool allows scroll-throttled aligned wake ups for cross-origin
+  //    frames in foreground pages while a scroll is in progress.
+  std::unique_ptr<WakeUpBudgetPool> scroll_wake_up_budget_pool_;
 
   raw_ptr<PageScheduler::Delegate> delegate_;
   CancelableClosureHolder do_throttle_cpu_time_callback_;

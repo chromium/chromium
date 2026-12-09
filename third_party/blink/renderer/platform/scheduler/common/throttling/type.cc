@@ -12,6 +12,8 @@ perfetto::StaticString ThrottlingTypeToString(ThrottlingType type) {
       return nullptr;
     case ThrottlingType::kForegroundUnimportant:
       return "foreground-unimportant";
+    case ThrottlingType::kForegroundScroll:
+      return "foreground-scroll";
     case ThrottlingType::kBackground:
       return "background";
     case ThrottlingType::kBackgroundIntensive:

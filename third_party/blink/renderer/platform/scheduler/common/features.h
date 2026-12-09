@@ -75,6 +75,19 @@ PLATFORM_EXPORT BASE_DECLARE_FEATURE(kMemoryPurgeResetPressureOnForeground);
 // queue.
 PLATFORM_EXPORT BASE_DECLARE_FEATURE(kFreezePageOnDefaultTaskQueue);
 
+// Throttles throttleable task queues (JS timers) on cross-origin subframes
+// while a scroll is in progress.
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kThrottleCrossOriginFrameTasksOnScroll);
+PLATFORM_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kCrossOriginFrameScrollThrottledWakeUpIntervalMillis);
+PLATFORM_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kThrottleCrossOriginFrameTasksOnScrollSkipUserActivated);
+PLATFORM_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kThrottleCrossOriginFrameTasksOnScrollSkipLargeFrames);
+
 }  // namespace scheduler
 }  // namespace blink
 

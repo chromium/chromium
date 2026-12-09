@@ -128,6 +128,12 @@ base::TimeDelta GetDelayForBackgroundTabFreezing() {
   return base::Milliseconds(kDelayForBackgroundTabFreezingMillis.Get());
 }
 
+bool IsOutermostLocalMainFrame(const FrameSchedulerImpl* frame_scheduler) {
+  return !frame_scheduler->IsInEmbeddedFrameTree() &&
+         frame_scheduler->GetFrameType() ==
+             FrameScheduler::FrameType::kMainFrame;
+}
+
 }  // namespace
 
 constexpr base::TimeDelta PageSchedulerImpl::kDefaultThrottledWakeUpInterval;
@@ -341,6 +347,9 @@ void PageSchedulerImpl::RegisterFrameSchedulerImpl(
   MaybeInitializeBackgroundCPUTimeBudgetPool(&lazy_now);
 
   frame_schedulers_.insert(frame_scheduler);
+  if (IsOutermostLocalMainFrame(frame_scheduler)) {
+    ++outermost_local_main_frame_count_;
+  }
   frame_scheduler->UpdatePolicy();
 }
 
@@ -358,6 +367,21 @@ std::unique_ptr<blink::FrameScheduler> PageSchedulerImpl::CreateFrameScheduler(
 void PageSchedulerImpl::Unregister(FrameSchedulerImpl* frame_scheduler) {
   DCHECK(frame_schedulers_.Contains(frame_scheduler));
   frame_schedulers_.erase(frame_scheduler);
+  if (IsOutermostLocalMainFrame(frame_scheduler)) {
+    CHECK_GT(outermost_local_main_frame_count_, 0u);
+    --outermost_local_main_frame_count_;
+    if (outermost_local_main_frame_count_ == 0 &&
+        main_thread_scheduler_->scheduling_settings()
+            .cross_origin_scroll_throttling_settings &&
+        main_thread_scheduler_->IsLocalScrollInProgress()) {
+      // If an outermost local main frame (e.g. a provisional main frame on an
+      // OOPIF page) is removed mid-scroll, ensure surviving cross-origin
+      // subframes do not stay stuck in kForegroundScroll.
+      for (FrameSchedulerImpl* remaining_frame : frame_schedulers_) {
+        remaining_frame->OnScrollStateChanged();
+      }
+    }
+  }
 }
 
 void PageSchedulerImpl::AudioStateChanged(bool is_audio_playing) {
@@ -534,6 +558,11 @@ void PageSchedulerImpl::WriteIntoTrace(perfetto::TracedValue context,
                    std::move(context), now);
              });
   }
+  if (scroll_wake_up_budget_pool_) {
+    dict.Add("scroll_wake_up_budget_pool", [&](perfetto::TracedValue context) {
+      scroll_wake_up_budget_pool_->WriteIntoTrace(std::move(context), now);
+    });
+  }
 
   dict.Add("frame_schedulers", frame_schedulers_);
 }
@@ -570,6 +599,9 @@ WakeUpBudgetPool* PageSchedulerImpl::GetWakeUpBudgetPool(
     }
     case ThrottlingType::kForegroundUnimportant: {
       return unimportant_wake_up_budget_pool_.get();
+    }
+    case ThrottlingType::kForegroundScroll: {
+      return scroll_wake_up_budget_pool_.get();
     }
     case ThrottlingType::kBackground: {
       return hidden_wake_up_budget_pool_.get();
@@ -636,6 +668,9 @@ void PageSchedulerImpl::MaybeInitializeWakeUpBudgetPools(
   cross_origin_intensive_wake_up_budget_pool_ =
       std::make_unique<WakeUpBudgetPool>(
           "Page - Intensive Wake Up Throttling - Cross-Origin to Main Frame");
+  scroll_wake_up_budget_pool_ = std::make_unique<WakeUpBudgetPool>(
+      "Page - Scroll Wake Up Throttling - Visible Cross-Origin to Main "
+      "Frame");
 
   // The Wake Up Duration and Unaligned Wake Ups Allowance are constant and set
   // here. The Wake Up Interval is set in UpdateWakeUpBudgetPools(), based on
@@ -752,6 +787,12 @@ void PageSchedulerImpl::UpdateWakeUpBudgetPools(base::LazyNow* lazy_now) {
 
   unimportant_wake_up_budget_pool_->SetWakeUpInterval(
       lazy_now->Now(), unimportant_timers_throttled_wake_up_interval_);
+  const auto& scroll_settings =
+      main_thread_scheduler_->scheduling_settings()
+          .cross_origin_scroll_throttling_settings;
+  scroll_wake_up_budget_pool_->SetWakeUpInterval(
+      lazy_now->Now(),
+      scroll_settings ? scroll_settings->wake_up_interval : base::TimeDelta());
   hidden_wake_up_budget_pool_->SetWakeUpInterval(
       lazy_now->Now(), kDefaultThrottledWakeUpInterval);
   same_origin_intensive_wake_up_budget_pool_->SetWakeUpInterval(
@@ -771,6 +812,15 @@ void PageSchedulerImpl::UpdatePolicy() {
 
 size_t PageSchedulerImpl::FrameCount() const {
   return frame_schedulers_.size();
+}
+
+void PageSchedulerImpl::OnScrollStateChanged() {
+  if (!HasOutermostLocalMainFrame()) {
+    return;
+  }
+  for (FrameSchedulerImpl* frame_scheduler : frame_schedulers_) {
+    frame_scheduler->OnScrollStateChanged();
+  }
 }
 
 MainThreadSchedulerImpl* PageSchedulerImpl::GetMainThreadScheduler() const {
@@ -801,6 +851,7 @@ bool PageSchedulerImpl::HasWakeUpBudgetPools() const {
             !!same_origin_intensive_wake_up_budget_pool_);
   DCHECK_EQ(!!unimportant_wake_up_budget_pool_,
             !!cross_origin_intensive_wake_up_budget_pool_);
+  DCHECK_EQ(!!unimportant_wake_up_budget_pool_, !!scroll_wake_up_budget_pool_);
 
   return !!unimportant_wake_up_budget_pool_;
 }
@@ -874,7 +925,8 @@ PageSchedulerImpl::AllWakeUpBudgetPools() {
   return {unimportant_wake_up_budget_pool_.get(),
           hidden_wake_up_budget_pool_.get(),
           same_origin_intensive_wake_up_budget_pool_.get(),
-          cross_origin_intensive_wake_up_budget_pool_.get()};
+          cross_origin_intensive_wake_up_budget_pool_.get(),
+          scroll_wake_up_budget_pool_.get()};
 }
 
 }  // namespace scheduler
