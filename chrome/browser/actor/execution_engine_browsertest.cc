@@ -556,7 +556,8 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineBrowserTest, HistoryBackIsChecked) {
 
   actor_task().AddTab(active_tab()->GetHandle(),
                       /*stop_task_on_detach=*/true, base::DoNothing());
-  ASSERT_TRUE(actor_task().IsActingOnTab(active_tab()->GetHandle()));
+  ASSERT_TRUE(actor_task().IsActingOnActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
   // A `history.back()` navigation should be classified as renderer-initiated
   // (even though the initiator is std::nullopt), and should be blocked by

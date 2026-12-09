@@ -908,7 +908,8 @@ IN_PROC_BROWSER_TEST_F(
   // Pause the task so that it is under user control.
   actor_task().Pause(/*from_actor=*/true);
   ASSERT_TRUE(actor_task().IsUnderUserControl());
-  ASSERT_FALSE(actor_task().IsActingOnTab(active_tab()->GetHandle()));
+  ASSERT_FALSE(actor_task().IsActingOnActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -960,7 +961,8 @@ IN_PROC_BROWSER_TEST_F(
   // Pause the task so that it is under user control.
   actor_task().Pause(/*from_actor=*/true);
   ASSERT_TRUE(actor_task().IsUnderUserControl());
-  ASSERT_FALSE(actor_task().IsActingOnTab(active_tab()->GetHandle()));
+  ASSERT_FALSE(actor_task().IsActingOnActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -3039,7 +3041,8 @@ IN_PROC_BROWSER_TEST_P(OutOfTurnNavigationBrowserTest,
   // Pause the task so that it is in user control / paused state.
   actor_task().Pause(/*from_actor=*/true);
   ASSERT_TRUE(actor_task().IsUnderUserControl());
-  ASSERT_FALSE(actor_task().IsActingOnTab(active_tab()->GetHandle()));
+  ASSERT_FALSE(actor_task().IsActingOnActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 

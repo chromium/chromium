@@ -717,13 +717,15 @@ TEST_F(ActorTaskTest, ObserveActorSurfaceOnceAndActing) {
   tabs::MockTabInterface mock_tab;
 
   // Before adding, it's not acting.
-  EXPECT_FALSE(task_->IsActingOnTab(mock_tab.GetHandle()));
+  EXPECT_FALSE(task_->IsActingOnActorSurface(
+      ActorSurfaceHandle::From(mock_tab.GetHandle())));
 
   // Add tab.
   AddTabAndVerify(mock_tab);
 
   // Under actor control, it is acting on the tab.
-  EXPECT_TRUE(task_->IsActingOnTab(mock_tab.GetHandle()));
+  EXPECT_TRUE(task_->IsActingOnActorSurface(
+      ActorSurfaceHandle::From(mock_tab.GetHandle())));
 
   // Transitively verify ObserveActorSurfaceOnce does not double add if already
   // present.
@@ -1906,7 +1908,8 @@ TEST_F(ActorTaskTest, Act_RemovesTabsOnCompletionWhenNotRetainingTabs) {
                                          std::move(strategy));
           }));
   ASSERT_TRUE(on_invoke_future.Wait());
-  EXPECT_TRUE(non_retaining_task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(non_retaining_task->IsActingOnActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(web_contents->IsBeingCaptured());
   EXPECT_EQ(AddTabAndGetCode(*task_, tab_handle),
             mojom::ActionResultCode::kTabOwnedByAnotherTask);

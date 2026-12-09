@@ -325,10 +325,9 @@ class ActorTask : public base::SupportsUserData {
   // Returns true if the given surface is part of this task's set.
   bool HasActorSurface(ActorSurfaceHandle actor_surface_handle) const;
 
-  // Returns true if the given surface or tab is part of this task's controlled
-  // set and the task is under actor control.
+  // Returns true if the given surface is part of this task's controlled set
+  // and the task is under actor control.
   bool IsActingOnActorSurface(ActorSurfaceHandle actor_surface_handle) const;
-  bool IsActingOnTab(tabs::TabHandle tab) const;
 
   // Returns true if the surface's page was on `entry`, at its current URL,
   // while the actor controlled it, i.e. the entry was shared with the actor.

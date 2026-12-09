@@ -1122,10 +1122,6 @@ bool ActorTask::HasActorSurface(ActorSurfaceHandle actor_surface_handle) const {
   return controlled_tabs_.contains(actor_surface_handle);
 }
 
-bool ActorTask::IsActingOnTab(tabs::TabHandle tab) const {
-  return IsActingOnActorSurface(ActorSurfaceHandle::From(tab));
-}
-
 bool ActorTask::IsActingOnActorSurface(
     ActorSurfaceHandle actor_surface_handle) const {
   if (!IsUnderActorControl()) {

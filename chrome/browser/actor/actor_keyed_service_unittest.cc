@@ -188,7 +188,8 @@ TEST_F(ActorKeyedServiceTest, StopActiveTask) {
                }));
   loop.Run();
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
   actor_service->StopTask(id, ActorTask::StoppedReason::kTaskComplete);
 
@@ -245,7 +246,8 @@ TEST_F(ActorKeyedServiceTest, AddTabToPausedOrStoppedTask) {
                  }));
     loop.Run();
   }
-  EXPECT_FALSE(task->IsActingOnTab(tab_handle));
+  EXPECT_FALSE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_FALSE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   // Stop the task and ensure it is gone.
@@ -275,17 +277,20 @@ TEST_F(ActorKeyedServiceTest, PausedTaskTabs) {
   // The tab should be both part of the task and actively acting on it when in a
   // created or acting state.
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   task->SetState(ActorTask::State::kActing);
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   task->SetState(ActorTask::State::kReflecting);
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   // Pausing the task should keep the tab in the task but it should no longer be
@@ -293,22 +298,26 @@ TEST_F(ActorKeyedServiceTest, PausedTaskTabs) {
 
   task->Pause(true);
 
-  EXPECT_FALSE(task->IsActingOnTab(tab_handle));
+  EXPECT_FALSE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   task->Resume();
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   task->Pause(false);
 
-  EXPECT_FALSE(task->IsActingOnTab(tab_handle));
+  EXPECT_FALSE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   task->Resume();
 
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
 
   // Stop the task. This should (asynchronously) remove the tab from the task.
@@ -370,7 +379,8 @@ TEST_F(ActorKeyedServiceTest, InitialTabAssociationOnCreate) {
   ActorTask* task = actor_service->GetTask(id);
   ASSERT_TRUE(task);
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
-  EXPECT_TRUE(task->IsActingOnTab(tab_handle));
+  EXPECT_TRUE(
+      task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_EQ(task->GetTabs().size(), 1u);
   EXPECT_TRUE(task->GetTabs().contains(tab_handle));
 }
