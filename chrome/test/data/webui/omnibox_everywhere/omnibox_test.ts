@@ -6618,8 +6618,7 @@ suite('OmniboxEverywhereContextMenuTest', () => {
     }
   });
 
-  // TODO(crbug.com/588125780): Re-enable once crrev.com/c/8857464 lands.
-  test.skip(
+  test(
       'resolves dark mode tokens across omnibox, most visited, and composebox',
       async () => {
         const rootStyle = document.documentElement.style;
