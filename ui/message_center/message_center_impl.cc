@@ -10,10 +10,13 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "ash/constants/ash_features.h"
 #include "base/command_line.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
@@ -157,8 +160,12 @@ void MessageCenterImpl::SetVisibility(Visibility visibility) {
       observer_list_.Notify(&MessageCenterObserver::OnNotificationUpdated, id);
     }
 
-    for (Notification* notification : GetPopupNotifications()) {
-      MarkSinglePopupAsShown(notification->id(), false);
+    // Snapshot IDs before marking popups as shown because observers or removal
+    // callbacks can destroy other notifications during iteration.
+    const std::vector<std::string> popup_ids =
+        base::ToVector(GetPopupNotifications(), &Notification::id);
+    for (const std::string& id : popup_ids) {
+      MarkSinglePopupAsShown(id, false);
     }
   }
 
@@ -434,16 +441,18 @@ void MessageCenterImpl::RemoveNotification(const std::string& id,
   scoped_refptr<NotificationDelegate> delegate =
       notification_list_->GetNotificationDelegate(copied_id);
 
-  // Remove notification before calling the Close method in case it calls
-  // RemoveNotification reentrantly.
+  // Clear `visible_notifications_`, remove the notification, and refresh
+  // `visible_notifications_` before calling `Close()` in case it calls
+  // `RemoveNotification()` or inspects visible notifications reentrantly.
+  visible_notifications_.clear();
   notification_list_->RemoveNotification(copied_id);
+  visible_notifications_ =
+      notification_list_->GetVisibleNotifications(blockers_);
 
   if (delegate.get()) {
     delegate->Close(by_user);
   }
 
-  visible_notifications_ =
-      notification_list_->GetVisibleNotifications(blockers_);
   for (MessageCenterObserver& observer : observer_list_) {
     observer.OnNotificationRemoved(copied_id, by_user);
   }
@@ -452,12 +461,16 @@ void MessageCenterImpl::RemoveNotification(const std::string& id,
 void MessageCenterImpl::RemoveNotificationsForNotifierId(
     const NotifierId& notifier_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  NotificationList::Notifications notifications =
-      notification_list_->GetNotificationsByNotifierId(notifier_id);
-  for (Notification* notification : notifications) {
-    RemoveNotification(notification->id(), false);
+  // Snapshot IDs before removing any notification because `Close()` or
+  // `OnNotificationRemoved()` callbacks can synchronously remove other
+  // notifications sharing `notifier_id` (for example, grouped notifications).
+  const std::vector<std::string> ids = base::ToVector(
+      notification_list_->GetNotificationsByNotifierId(notifier_id),
+      &Notification::id);
+  for (const std::string& id : ids) {
+    RemoveNotification(id, false);
   }
-  if (!notifications.empty()) {
+  if (!ids.empty()) {
     visible_notifications_ =
         notification_list_->GetVisibleNotifications(blockers_);
   }
@@ -471,31 +484,38 @@ void MessageCenterImpl::RemoveAllNotifications(bool by_user, RemoveType type) {
       remove_pinned ? NotificationBlockers() /* empty blockers */
                     : blockers_;             /* use default blockers */
 
-  const NotificationList::Notifications notifications =
-      notification_list_->GetVisibleNotifications(blockers);
-  std::set<std::string> ids;
-  for (Notification* notification : notifications) {
-    if (!remove_pinned && notification->pinned()) {
+  // Snapshot IDs before closing delegates because `Close()` can reentrantly
+  // remove other notifications from `notification_list_`.
+  const std::vector<std::string> ids_to_remove = base::ToVector(
+      notification_list_->GetVisibleNotifications(blockers), &Notification::id);
+
+  std::set<std::string> removed_ids;
+  for (const std::string& id : ids_to_remove) {
+    Notification* notification = notification_list_->GetNotificationById(id);
+    if (!notification || (!remove_pinned && notification->pinned())) {
       continue;
     }
 
-    ids.insert(notification->id());
+    removed_ids.insert(id);
     scoped_refptr<NotificationDelegate> delegate = notification->delegate();
 
-    // Remove notification before calling the Close method in case it calls
-    // RemoveNotification reentrantly.
-    notification_list_->RemoveNotification(notification->id());
-
+    // Clear `visible_notifications_`, remove the notification, and refresh
+    // `visible_notifications_` before calling `Close()` in case it calls
+    // `RemoveNotification()` or inspects visible notifications reentrantly.
+    visible_notifications_.clear();
+    notification_list_->RemoveNotification(id);
+    visible_notifications_ =
+        notification_list_->GetVisibleNotifications(blockers_);
     if (delegate.get()) {
       delegate->Close(by_user);
     }
   }
 
-  if (!ids.empty()) {
+  if (!removed_ids.empty()) {
     visible_notifications_ =
         notification_list_->GetVisibleNotifications(blockers_);
   }
-  for (const auto& id : ids) {
+  for (const auto& id : removed_ids) {
     for (MessageCenterObserver& observer : observer_list_) {
       observer.OnNotificationRemoved(id, by_user);
     }
@@ -584,35 +604,38 @@ void MessageCenterImpl::ClickOnNotificationUnlocked(
     const std::optional<int>& button_index,
     const std::optional<std::u16string>& reply) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // Copy `id` because observers or `delegate->Click()` can remove the
+  // notification (or destroy a view owning `id`) before this method returns.
+  const std::string copied_id(id);
 
   // This method must be called under unlocked screen or if the notification is
   // allowed on the lock screen.
-  CHECK(lock_screen_controller_->IsNotificationAllowedOnLockScreen(id) ||
+  CHECK(lock_screen_controller_->IsNotificationAllowedOnLockScreen(copied_id) ||
             !lock_screen_controller_->IsScreenLocked(),
         base::NotFatalUntil::M163);
 
   // Ensure the notification is still visible.
-  if (!FindVisibleNotificationById(id)) {
+  if (!FindVisibleNotificationById(copied_id)) {
     return;
   }
 
   if (HasMessageCenterView() && HasPopupNotifications()) {
-    MarkSinglePopupAsShown(id, true);
+    MarkSinglePopupAsShown(copied_id, true);
   }
   for (MessageCenterObserver& observer : observer_list_) {
-    observer.OnNotificationClicked(id, button_index, reply);
+    observer.OnNotificationClicked(copied_id, button_index, reply);
   }
 
   scoped_refptr<NotificationDelegate> delegate =
-      notification_list_->GetNotificationDelegate(id);
+      notification_list_->GetNotificationDelegate(copied_id);
   if (delegate) {
     delegate->Click(button_index, reply);
   }
 
   if (const Notification* notification =
-          notification_list_->GetNotificationById(id);
+          notification_list_->GetNotificationById(copied_id);
       notification && notification->rich_notification_data().remove_on_click) {
-    RemoveNotification(id, /*by_user=*/true);
+    RemoveNotification(copied_id, /*by_user=*/true);
   }
 }
 
@@ -649,12 +672,14 @@ void MessageCenterImpl::ClickOnSettingsButton(const std::string& id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Notification* notification = notification_list_->GetNotificationById(id);
 
+  scoped_refptr<NotificationDelegate> delegate =
+      notification ? notification->delegate() : nullptr;
   bool handled_by_delegate =
-      notification && notification->delegate() &&
+      delegate &&
       (notification->rich_notification_data().settings_button_handler ==
        SettingsButtonHandler::DELEGATE);
   if (handled_by_delegate) {
-    notification->delegate()->SettingsClick();
+    delegate->SettingsClick();
   }
 
   for (MessageCenterObserver& observer : observer_list_) {
@@ -664,12 +689,10 @@ void MessageCenterImpl::ClickOnSettingsButton(const std::string& id) {
 
 void MessageCenterImpl::ClickOnSnoozeButton(const std::string& id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Notification* notification = notification_list_->GetNotificationById(id);
-
-  bool handled_by_delegate =
-      notification && notification_list_->GetNotificationDelegate(id);
-  if (handled_by_delegate) {
-    notification->delegate()->SnoozeButtonClicked();
+  scoped_refptr<NotificationDelegate> delegate =
+      notification_list_->GetNotificationDelegate(id);
+  if (delegate) {
+    delegate->SnoozeButtonClicked();
   }
 }
 
@@ -677,9 +700,12 @@ void MessageCenterImpl::DisableNotification(const std::string& id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Notification* notification = notification_list_->GetNotificationById(id);
 
-  if (notification && notification->delegate()) {
-    notification->delegate()->DisableNotification();
-    RemoveNotificationsForNotifierId(notification->notifier_id());
+  scoped_refptr<NotificationDelegate> delegate =
+      notification ? notification->delegate() : nullptr;
+  if (delegate) {
+    const NotifierId notifier_id = notification->notifier_id();
+    delegate->DisableNotification();
+    RemoveNotificationsForNotifierId(notifier_id);
   }
 }
 
@@ -690,14 +716,18 @@ void MessageCenterImpl::MarkSinglePopupAsShown(const std::string& id,
     return;
   }
 
+  // Copy `id` because observers or `RemoveNotification()` may destroy its
+  // owner before this method finishes notifying observers.
+  const std::string copied_id(id);
   if (HasMessageCenterView()) {
-    notification_list_->MarkSinglePopupAsShown(id, mark_notification_as_read);
+    notification_list_->MarkSinglePopupAsShown(copied_id,
+                                               mark_notification_as_read);
     for (MessageCenterObserver& observer : observer_list_) {
-      observer.OnNotificationUpdated(id);
-      observer.OnNotificationPopupShown(id, mark_notification_as_read);
+      observer.OnNotificationUpdated(copied_id);
+      observer.OnNotificationPopupShown(copied_id, mark_notification_as_read);
     }
   } else {
-    RemoveNotification(id, false);
+    RemoveNotification(copied_id, false);
   }
 }
 

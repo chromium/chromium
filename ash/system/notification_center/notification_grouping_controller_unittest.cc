@@ -946,4 +946,38 @@ TEST_F(NotificationGroupingControllerTest, PWANotificationUpdate) {
   EXPECT_NE(parent_notification0, parent_notification1);
 }
 
+TEST_F(NotificationGroupingControllerTest,
+       RemoveNotificationsForNotifierIdRemovesGroup) {
+  auto* message_center = MessageCenter::Get();
+  const GURL url("http://test-url.com/");
+
+  const std::string id0 = AddNotificationWithOriginUrl(url);
+  const std::string id1 = AddNotificationWithOriginUrl(url);
+  const std::string id2 = AddNotificationWithOriginUrl(url);
+  const std::string other_id =
+      AddNotificationWithOriginUrl(GURL("http://other-url.com/"));
+
+  auto* notification0 = message_center->FindNotificationById(id0);
+  ASSERT_TRUE(notification0);
+  const message_center::NotifierId notifier_id = notification0->notifier_id();
+
+  // The generated group parent has the oldest timestamp (`id0` minus 1ms), so
+  // `RemoveNotificationsForNotifierId` removes the children first; removing the
+  // last child synchronously removes the parent via `RemoveGroupedChild()`.
+  const std::string parent_id =
+      id0 + message_center_utils::GenerateGroupParentNotificationIdSuffix(
+                notifier_id);
+  auto* parent = message_center->FindNotificationById(parent_id);
+  ASSERT_TRUE(parent);
+  EXPECT_TRUE(parent->group_parent());
+
+  message_center->RemoveNotificationsForNotifierId(notifier_id);
+
+  EXPECT_FALSE(message_center->FindNotificationById(parent_id));
+  EXPECT_FALSE(message_center->FindNotificationById(id0));
+  EXPECT_FALSE(message_center->FindNotificationById(id1));
+  EXPECT_FALSE(message_center->FindNotificationById(id2));
+  EXPECT_TRUE(message_center->FindNotificationById(other_id));
+}
+
 }  // namespace ash
