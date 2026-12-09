@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <vector>
 
 #include "ash/ash_export.h"
@@ -17,7 +18,6 @@
 #include "chromeos/ui/base/window_state_type.h"
 #include "ui/aura/window.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
-#include "ui/views/window/dialog_delegate.h"
 #include "ui/wm/core/window_util.h"
 
 class PrefRegistrySimple;
@@ -42,6 +42,7 @@ class LocatedEvent;
 
 namespace views {
 class BubbleDialogDelegate;
+class DialogDelegate;
 class View;
 }  // namespace views
 
