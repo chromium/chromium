@@ -87,8 +87,7 @@ class ToolController {
 
   // Tool implementations. Please keep sorted, with a tool's completion
   // callbacks directly after it.
-  void ClickElement(const base::DictValue& arguments,
-                    ToolResponseCallback callback);
+  void Click(const base::DictValue& arguments, ToolResponseCallback callback);
 #if !BUILDFLAG(IS_ANDROID)
   void OnClickPageContentFetched(
       actor::ActorSurfaceHandle surface_handle,

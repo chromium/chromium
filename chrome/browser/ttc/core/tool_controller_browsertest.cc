@@ -44,6 +44,7 @@
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tab_annotation_manager.h"
+#include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/find_and_highlight_tool_request.h"
 #include "chrome/browser/actor/tools/gemini_panel_tool_request.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
@@ -55,6 +56,7 @@
 #include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
+#include "chrome/browser/actor/tools/scroll_tool_request.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
@@ -1735,7 +1737,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerFullscreenBrowserTest,
   }
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickElement) {
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, Click) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -1756,10 +1758,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickElement) {
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *button_id));
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", *button_id));
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -1800,10 +1803,11 @@ class ToolControllerBatchBrowserTest : public ToolControllerBrowserTest {
 
   ToolRequest MakeClickRequest() {
     ToolRequest tool_request;
-    tool_request.name = "click_element";
-    tool_request.arguments.Set("node_id", base::DictValue()
-                                              .Set("document_id", document_id_)
-                                              .Set("dom_node_id", button_id_));
+    tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+    tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                               base::DictValue()
+                                   .Set("document_id", document_id_)
+                                   .Set("dom_node_id", button_id_));
     return tool_request;
   }
 
@@ -2051,10 +2055,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerSkipObservationDelayBrowserTest,
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *button_id));
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", *button_id));
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2094,14 +2099,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerSkipObservationDelayBrowserTest,
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), target_url);
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickElementMissingNodeId) {
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickMissingNodeId) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2115,7 +2120,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickElementMissingNodeId) {
 // document, but carrying the document ID of a previously navigated-away-from
 // document, is rejected.
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
-                       ClickElementStaleDocumentIdAfterNavigation) {
+                       ClickStaleDocumentIdAfterNavigation) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -2149,10 +2154,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", old_document_id)
-                                            .Set("dom_node_id", *button_id));
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", old_document_id)
+                                 .Set("dom_node_id", *button_id));
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2446,8 +2452,8 @@ class ToolControllerScrollPageBrowserTest : public ToolControllerBrowserTest {
   }
 
  protected:
-  // Returns the `node_id` argument for the element matching `selector` in the
-  // main frame, or for the main viewport if `selector` is not set.
+  // Returns the `dom_node_id` argument for the element matching `selector` in
+  // the main frame, or for the main viewport if `selector` is not set.
   base::DictValue MakeNodeId(std::optional<std::string_view> selector) {
     content::RenderFrameHost* main_frame =
         web_contents()->GetPrimaryMainFrame();
@@ -2467,7 +2473,8 @@ class ToolControllerScrollPageBrowserTest : public ToolControllerBrowserTest {
   ToolResponse ScrollPage(base::DictValue arguments) {
     base::test::TestFuture<ToolResponse> future;
     ToolRequest tool_request;
-    tool_request.name = "scroll_page";
+    tool_request.name =
+        std::string(actor::ScrollPageToolRequest::kModelFacingName);
     tool_request.arguments = std::move(arguments);
     ProcessToolCall(ttc_service().session_controller(), std::move(tool_request),
                     future.GetCallback());
@@ -2477,10 +2484,12 @@ class ToolControllerScrollPageBrowserTest : public ToolControllerBrowserTest {
   ToolResponse ScrollPage(std::string_view granularity,
                           std::string_view direction,
                           std::optional<std::string_view> selector) {
-    return ScrollPage(base::DictValue()
-                          .Set("granularity", granularity)
-                          .Set("direction", direction)
-                          .Set("node_id", MakeNodeId(selector)));
+    return ScrollPage(
+        base::DictValue()
+            .Set(actor::ScrollPageToolRequest::kGranularityParam, granularity)
+            .Set(actor::ScrollPageToolRequest::kDirectionParam, direction)
+            .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                 MakeNodeId(selector)));
   }
 
   // Evaluates `script` and returns the result rounded to an int, since scroll
@@ -2575,24 +2584,30 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest, InvalidArguments) {
   } kCases[] = {
       {"Missing granularity",
        base::DictValue()
-           .Set("direction", "down")
-           .Set("node_id", MakeNodeId(/*selector=*/std::nullopt))},
+           .Set(actor::ScrollPageToolRequest::kDirectionParam, "down")
+           .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                MakeNodeId(/*selector=*/std::nullopt))},
       {"Invalid granularity",
        base::DictValue()
-           .Set("granularity", "line")
-           .Set("direction", "down")
-           .Set("node_id", MakeNodeId(/*selector=*/std::nullopt))},
+           .Set(actor::ScrollPageToolRequest::kGranularityParam, "line")
+           .Set(actor::ScrollPageToolRequest::kDirectionParam, "down")
+           .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                MakeNodeId(/*selector=*/std::nullopt))},
       {"Missing direction",
        base::DictValue()
-           .Set("granularity", "page")
-           .Set("node_id", MakeNodeId(/*selector=*/std::nullopt))},
+           .Set(actor::ScrollPageToolRequest::kGranularityParam, "page")
+           .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                MakeNodeId(/*selector=*/std::nullopt))},
       {"Invalid direction",
        base::DictValue()
-           .Set("granularity", "page")
-           .Set("direction", "sideways")
-           .Set("node_id", MakeNodeId(/*selector=*/std::nullopt))},
-      {"Missing node_id",
-       base::DictValue().Set("granularity", "page").Set("direction", "down")},
+           .Set(actor::ScrollPageToolRequest::kGranularityParam, "page")
+           .Set(actor::ScrollPageToolRequest::kDirectionParam, "sideways")
+           .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                MakeNodeId(/*selector=*/std::nullopt))},
+      {"Missing dom_node_id",
+       base::DictValue()
+           .Set(actor::ScrollPageToolRequest::kGranularityParam, "page")
+           .Set(actor::ScrollPageToolRequest::kDirectionParam, "down")},
   };
   for (const auto& test_case : kCases) {
     SCOPED_TRACE(test_case.name);
@@ -2615,11 +2630,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest,
   ASSERT_NE(*old_node_id.FindString("document_id"),
             *MakeNodeId(/*selector=*/std::nullopt).FindString("document_id"));
 
-  EXPECT_FALSE(ScrollPage(base::DictValue()
-                              .Set("granularity", "page")
-                              .Set("direction", "down")
-                              .Set("node_id", std::move(old_node_id)))
-                   .Ok());
+  EXPECT_FALSE(
+      ScrollPage(
+          base::DictValue()
+              .Set(actor::ScrollPageToolRequest::kGranularityParam, "page")
+              .Set(actor::ScrollPageToolRequest::kDirectionParam, "down")
+              .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
+                   std::move(old_node_id)))
+          .Ok());
   EXPECT_EQ(0, EvalInt("window.scrollY"));
 }
 
@@ -3021,6 +3039,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor::ToolId::kSiteBasedSearch,
       actor::ToolId::kGetScreenshot,
       actor::ToolId::kUndoCloseTab,
+      actor::ToolId::kClick,
+      actor::ToolId::kScrollPage,
   };
   actor::ToolIdSet expected_tool_ids = kExpectedToolIds;
   if (window_tools_supported) {
@@ -3031,11 +3051,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor_service->tool_registry().GetToolsByIds(expected_tool_ids);
   ASSERT_EQ(expected_tools.size(), expected_tool_ids.size());
 
-  // click_element, set_text, select_option, scroll_page,
-  // close_voice_interface, and close_window where window tools are supported.
-  const size_t num_legacy_tools = window_tools_supported ? 6 : 5;
+  // set_text, select_option, close_voice_interface, and close_window where
+  // window tools are supported.
+  const size_t num_local_tools = window_tools_supported ? 4 : 3;
   std::vector<ToolDefinition> tools = session_controller->GetToolDefinitions();
-  ASSERT_EQ(tools.size(), expected_tools.size() + num_legacy_tools);
+  ASSERT_EQ(tools.size(), expected_tools.size() + num_local_tools);
 
   // Verify the tool definitions queried from `actor::ToolRegistry`.
   for (size_t i = 0; i < expected_tools.size(); ++i) {
@@ -3045,6 +3065,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
               expected_tools[i]->declaration.description);
     EXPECT_EQ(tools[i].declaration.parameters_json_schema,
               expected_tools[i]->declaration.parameters_json_schema);
+    EXPECT_EQ(tools[i].declaration.resolved_arguments,
+              expected_tools[i]->declaration.resolved_arguments);
     EXPECT_EQ(tools[i].behavior, ToolDefinition::Behavior::kBlocking);
     const auto expected_verbalization =
         (expected_tools[i]->id == actor::ToolId::kFindAndHighlight ||
@@ -3054,36 +3076,16 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
     EXPECT_EQ(tools[i].verbalization, expected_verbalization);
   }
 
-  // Verify the remaining legacy tool definitions that have not yet been
-  // migrated to `actor::ToolRegistry`.
-  const ToolDefinition& click_element = tools[expected_tools.size()];
-  EXPECT_EQ(click_element.declaration.name, "click_element");
-  EXPECT_FALSE(click_element.declaration.description.empty());
-  EXPECT_EQ(click_element.behavior, ToolDefinition::Behavior::kBlocking);
-  EXPECT_EQ(click_element.verbalization,
-            ToolDefinition::Verbalization::kSilentAction);
-
-  const base::DictValue& click_schema =
-      click_element.declaration.parameters_json_schema;
-  const std::string* click_schema_type = click_schema.FindString("type");
-  ASSERT_TRUE(click_schema_type);
-  EXPECT_EQ(*click_schema_type, "object");
-
-  const std::string* node_id_type =
-      click_schema.FindStringByDottedPath("properties.node_id.type");
-  ASSERT_TRUE(node_id_type);
-  EXPECT_EQ(*node_id_type, "integer");
-
-  const base::ListValue* click_required = click_schema.FindList("required");
-  ASSERT_TRUE(click_required);
-  EXPECT_EQ(*click_required, base::ListValue().Append("node_id"));
-
-  const ToolDefinition& set_text = tools[expected_tools.size() + 1];
+  // Verify the remaining locally defined tool definitions.
+  const ToolDefinition& set_text = tools[expected_tools.size()];
   EXPECT_EQ(set_text.declaration.name, "set_text");
   EXPECT_FALSE(set_text.declaration.description.empty());
   EXPECT_EQ(set_text.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(set_text.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
+  EXPECT_THAT(set_text.declaration.resolved_arguments,
+              testing::UnorderedElementsAre(testing::Pair(
+                  "node_id", actor::ArgumentResolution::kDomNode)));
 
   const base::DictValue& set_text_schema =
       set_text.declaration.parameters_json_schema;
@@ -3107,12 +3109,15 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(*set_text_required,
             base::ListValue().Append("node_id").Append("text"));
 
-  const ToolDefinition& select_option = tools[expected_tools.size() + 2];
+  const ToolDefinition& select_option = tools[expected_tools.size() + 1];
   EXPECT_EQ(select_option.declaration.name, "select_option");
   EXPECT_FALSE(select_option.declaration.description.empty());
   EXPECT_EQ(select_option.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(select_option.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
+  EXPECT_THAT(select_option.declaration.resolved_arguments,
+              testing::UnorderedElementsAre(testing::Pair(
+                  "node_id", actor::ArgumentResolution::kDomNode)));
 
   const base::DictValue& select_schema =
       select_option.declaration.parameters_json_schema;
@@ -3135,54 +3140,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(*select_required,
             base::ListValue().Append("node_id").Append("text"));
 
-  const ToolDefinition& scroll_page = tools[expected_tools.size() + 3];
-  EXPECT_EQ(scroll_page.declaration.name, "scroll_page");
-  EXPECT_FALSE(scroll_page.declaration.description.empty());
-  EXPECT_EQ(scroll_page.behavior, ToolDefinition::Behavior::kBlocking);
-  EXPECT_EQ(scroll_page.verbalization,
-            ToolDefinition::Verbalization::kSilentAction);
-
-  const base::DictValue& scroll_schema =
-      scroll_page.declaration.parameters_json_schema;
-  const std::string* scroll_schema_type = scroll_schema.FindString("type");
-  ASSERT_TRUE(scroll_schema_type);
-  EXPECT_EQ(*scroll_schema_type, "object");
-
-  const std::string* scroll_granularity_type =
-      scroll_schema.FindStringByDottedPath("properties.granularity.type");
-  ASSERT_TRUE(scroll_granularity_type);
-  EXPECT_EQ(*scroll_granularity_type, "string");
-  const base::ListValue* scroll_granularity_enum =
-      scroll_schema.FindListByDottedPath("properties.granularity.enum");
-  ASSERT_TRUE(scroll_granularity_enum);
-  EXPECT_EQ(*scroll_granularity_enum,
-            base::ListValue().Append("page").Append("document"));
-
-  const std::string* scroll_direction_type =
-      scroll_schema.FindStringByDottedPath("properties.direction.type");
-  ASSERT_TRUE(scroll_direction_type);
-  EXPECT_EQ(*scroll_direction_type, "string");
-  const base::ListValue* scroll_direction_enum =
-      scroll_schema.FindListByDottedPath("properties.direction.enum");
-  ASSERT_TRUE(scroll_direction_enum);
-  EXPECT_EQ(*scroll_direction_enum,
-            base::ListValue().Append("up").Append("down").Append("left").Append(
-                "right"));
-
-  const std::string* scroll_node_id_type =
-      scroll_schema.FindStringByDottedPath("properties.node_id.type");
-  ASSERT_TRUE(scroll_node_id_type);
-  EXPECT_EQ(*scroll_node_id_type, "integer");
-
-  const base::ListValue* scroll_required = scroll_schema.FindList("required");
-  ASSERT_TRUE(scroll_required);
-  EXPECT_EQ(*scroll_required, base::ListValue()
-                                  .Append("granularity")
-                                  .Append("direction")
-                                  .Append("node_id"));
-
   const ToolDefinition& close_voice_interface =
-      tools[expected_tools.size() + 4];
+      tools[expected_tools.size() + 2];
   EXPECT_EQ(close_voice_interface.declaration.name, "close_voice_interface");
   EXPECT_FALSE(close_voice_interface.declaration.description.empty());
   EXPECT_EQ(close_voice_interface.behavior,
@@ -3190,9 +3149,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(close_voice_interface.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
   EXPECT_TRUE(close_voice_interface.declaration.parameters_json_schema.empty());
+  EXPECT_TRUE(close_voice_interface.declaration.resolved_arguments.empty());
 
   if (window_tools_supported) {
-    const ToolDefinition& close_window = tools[expected_tools.size() + 5];
+    const ToolDefinition& close_window = tools[expected_tools.size() + 3];
     EXPECT_EQ(close_window.declaration.name,
               actor::CloseWindowToolRequest::kModelFacingName);
     EXPECT_FALSE(close_window.declaration.description.empty());
@@ -3202,6 +3162,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
     // TTC closes the window containing the tracked tab, so unlike the registry
     // definition this one takes no window_id.
     EXPECT_TRUE(close_window.declaration.parameters_json_schema.empty());
+    EXPECT_TRUE(close_window.declaration.resolved_arguments.empty());
   }
 }
 

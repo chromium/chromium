@@ -20,6 +20,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
+#include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/profiles/profile.h"
@@ -217,7 +218,7 @@ class TtcSitePolicyNavigationGatingBrowserTest
 // search result, navigates to it rather than being blocked by navigation
 // gating.
 IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
-                       ClickElementNavigatesToNewOrigin) {
+                       ClickNavigatesToNewOrigin) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -240,10 +241,11 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *link_id));
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", *link_id));
 
   content::TestNavigationObserver navigation_observer(new_origin_url);
   navigation_observer.WatchExistingWebContents();
@@ -387,7 +389,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
 // Ensures that a page action on a sensitive site, which the session started on,
 // runs, granting the user confirmation without asking the user.
 IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
-                       ClickElementOnSensitiveSite) {
+                       ClickOnSensitiveSite) {
   const GURL sensitive_url = embedded_https_test_server().GetURL(
       "foo.com", "/actor/page_with_clickable_element.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), sensitive_url));
@@ -408,10 +410,11 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "click_element";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *button_id));
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", *button_id));
   ProcessToolCall(&session_controller, std::move(tool_request),
                   future.GetCallback());
 

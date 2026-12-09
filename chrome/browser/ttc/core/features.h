@@ -61,7 +61,7 @@ BASE_DECLARE_FEATURE(kTtcDebugTools);
 BASE_DECLARE_FEATURE(kTtcInMemoryJournal);
 
 // Enables Human-on-the-Loop (HOTL) local user confirmation before executing
-// click_element tool actions.
+// click tool actions.
 BASE_DECLARE_FEATURE(kTtcHotlClickConfirmation);
 
 // Finch-configurable timeout waiting for the user to respond to a HOTL

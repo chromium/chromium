@@ -24,6 +24,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -125,7 +126,7 @@ class HotlClickConfirmationBrowserTest : public TtcCoreBrowserTestBase {
         ttc_service().session_controller());
   }
 
-  ToolRequest MakeClickElementRequest() {
+  ToolRequest MakeClickRequest() {
     content::RenderFrameHost* main_frame =
         web_contents()->GetPrimaryMainFrame();
     std::optional<int> dom_node_id =
@@ -135,10 +136,11 @@ class HotlClickConfirmationBrowserTest : public TtcCoreBrowserTestBase {
                                   GetOrCreateForCurrentDocument(main_frame)
                                       ->serialized_token();
     ToolRequest request;
-    request.name = "click_element";
-    request.arguments.Set("node_id", base::DictValue()
-                                         .Set("document_id", document_id)
-                                         .Set("dom_node_id", *dom_node_id));
+    request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+    request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                          base::DictValue()
+                              .Set("document_id", document_id)
+                              .Set("dom_node_id", *dom_node_id));
     return request;
   }
 
@@ -205,7 +207,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationDisabledBrowserTest,
       actor::ActorKeyedService::Get(profile())->GetJournal());
 
   base::test::TestFuture<ToolResponse> future;
-  ProcessToolCall(&controller, MakeClickElementRequest(), future.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), future.GetCallback());
   EXPECT_TRUE(future.Take().Ok());
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_EQ(chime_count_, 0);
@@ -234,8 +236,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   // Clicking Yes executes the DOM click. Before approval, the page stays
   // untouched and the actor task waits on the user.
   base::test::TestFuture<ToolResponse> approved;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  approved.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), approved.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
             nullptr);
   actor::ActorTask* task = actor::ActorKeyedService::Get(profile())->GetTask(
@@ -252,7 +253,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
 
   // Clicking No cancels without clicking the DOM element.
   base::test::TestFuture<ToolResponse> denied;
-  ProcessToolCall(&controller, MakeClickElementRequest(), denied.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), denied.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kNoButtonElementId);
   ExpectToolError(denied, actor::mojom::ActionResultCode::kActionsCancelled);
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kReflecting);
@@ -295,8 +296,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
           }));
 
   base::test::TestFuture<ToolResponse> approved;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  approved.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), approved.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
             nullptr);
   ASSERT_TRUE(on_transcript_);
@@ -311,7 +311,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_FALSE(IsConfirmationVisible());
 
   base::test::TestFuture<ToolResponse> denied;
-  ProcessToolCall(&controller, MakeClickElementRequest(), denied.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), denied.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kNoButtonElementId),
             nullptr);
   ASSERT_TRUE(on_transcript_);
@@ -337,8 +337,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
                       "b.style.position = 'absolute'; b.style.top = '1800px';"
                       "window.scrollTo(0, 0);"));
   base::test::TestFuture<ToolResponse> offscreen;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  offscreen.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), offscreen.GetCallback());
   ExpectToolError(offscreen, actor::mojom::ActionResultCode::kActionsCancelled);
   EXPECT_EQ(GetClickCount(), 0);
   EXPECT_EQ(chime_count_, 0);
@@ -347,8 +346,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   // Scrolling the button into view refreshes actionable APC and succeeds.
   ASSERT_TRUE(content::ExecJs(web_contents(), "window.scrollTo(0, 1750);"));
   base::test::TestFuture<ToolResponse> scrolled;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  scrolled.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), scrolled.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kYesButtonElementId);
   EXPECT_TRUE(scrolled.Take().Ok());
   EXPECT_EQ(GetClickCount(), 1);
@@ -361,7 +359,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
       web_contents(),
       "document.getElementById('search-button').style.display = 'none';"));
   base::test::TestFuture<ToolResponse> hidden;
-  ProcessToolCall(&controller, MakeClickElementRequest(), hidden.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), hidden.GetCallback());
   ExpectToolError(hidden, actor::mojom::ActionResultCode::kElementOffscreen);
   EXPECT_EQ(chime_count_, chimes_before);
   EXPECT_EQ(GetClickCount(), 1);
@@ -381,8 +379,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
 
   // Switching tabs cancels the pending click confirmation.
   base::test::TestFuture<ToolResponse> switched;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  switched.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), switched.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
             nullptr);
   tabs::TabInterface* second_tab =
@@ -398,10 +395,9 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_EQ(GetClickCount(), 0);
 
   // Stopping the actor task externally clears the pending confirmation so the
-  // next click_element succeeds on a replacement task.
+  // next click succeeds on a replacement task.
   base::test::TestFuture<ToolResponse> stopped;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  stopped.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), stopped.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
             nullptr);
   actor::ActorKeyedService::Get(profile())->StopTask(
@@ -412,8 +408,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_FALSE(IsConfirmationVisible());
 
   base::test::TestFuture<ToolResponse> next_click;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  next_click.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), next_click.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kYesButtonElementId);
   EXPECT_TRUE(next_click.Take().Ok());
   EXPECT_EQ(GetClickCount(), 1);
@@ -438,8 +433,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationShortTimeoutBrowserTest,
   SessionControllerImpl& controller = StartSession();
 
   base::test::TestFuture<ToolResponse> timed_out;
-  ProcessToolCall(&controller, MakeClickElementRequest(),
-                  timed_out.GetCallback());
+  ProcessToolCall(&controller, MakeClickRequest(), timed_out.GetCallback());
   ExpectToolError(timed_out, actor::mojom::ActionResultCode::kToolTimeout);
   EXPECT_EQ(chime_count_, 1);
   EXPECT_EQ(GetClickCount(), 0);

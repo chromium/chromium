@@ -25,6 +25,7 @@
 #include "base/strings/to_string.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/values.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/tool_declaration.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
@@ -870,6 +871,18 @@ void TtcMesClient::LogClientFrame(
                  EnumToString(tool.verbalization(),
                               &optimization_guide::proto::
                                   ToolDefinition_VerbalizationBehavior_Name));
+        if (!decl.resolved_arguments().empty()) {
+          base::DictValue resolved_args;
+          for (const auto& [param, resolution] : decl.resolved_arguments()) {
+            resolved_args.Set(
+                param,
+                EnumToString(resolution,
+                             &optimization_guide::proto::
+                                 ToolDeclaration_ArgumentResolution_Name));
+          }
+          details.Add(base::StrCat({prefix, "resolved_arguments"}),
+                      base::WriteJson(resolved_args).value_or(""));
+        }
       }
       break;
     }

@@ -145,20 +145,24 @@ bool SupportsWindowManagementTools() {
 #endif
 }
 
-// Parses the `node_id` argument sent by the server. The model sees `node_id`
-// as an integer, but the server post-processes it into a dictionary of the
-// form {"document_id": <serialized_token>, "dom_node_id": <int>}.
+// Parses a DOM node ID argument (`param_name`) sent by the server. The model
+// sees the argument as an integer, but the server post-processes it into a
+// dictionary of the form
+// {"document_id": <serialized_token>, "dom_node_id": <int>}.
 base::expected<actor::PageTarget, std::string> ParseNodeIdArgument(
-    const base::DictValue& arguments) {
-  const base::DictValue* node_id = arguments.FindDict("node_id");
+    const base::DictValue& arguments,
+    std::string_view param_name) {
+  const base::DictValue* node_id = arguments.FindDict(param_name);
   if (!node_id) {
-    return base::unexpected("Missing node_id argument");
+    return base::unexpected(
+        base::StrCat({"Missing ", param_name, " argument"}));
   }
 
   std::optional<int> dom_node_id = node_id->FindInt("dom_node_id");
   const std::string* document_id = node_id->FindString("document_id");
   if (!dom_node_id || !document_id) {
-    return base::unexpected("node_id must contain dom_node_id and document_id");
+    return base::unexpected(base::StrCat(
+        {param_name, " must contain dom_node_id and document_id"}));
   }
 
   return actor::PageTarget(actor::DomNode{.node_id = *dom_node_id,
@@ -422,17 +426,15 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
       case actor::ToolId::kUndoCloseTab:
         UndoCloseTab(std::move(callback));
         return;
+      case actor::ToolId::kClick:
+        Click(tool_request.arguments, std::move(callback));
+        return;
+      case actor::ToolId::kScrollPage:
+        ScrollPage(tool_request.arguments, std::move(callback));
+        return;
       default:
         break;
     }
-  }
-
-  // TODO(b/573150754): Migrate click_element, set_text, select_option, and
-  // scroll_page to kClick, kType, kSelectOption, and kScrollPage once MES
-  // supports rewriting dom_node_id for TOCTOU checks.
-  if (tool_request.name == "click_element") {
-    ClickElement(tool_request.arguments, std::move(callback));
-    return;
   }
 
   if (tool_request.name == "set_text") {
@@ -442,11 +444,6 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
 
   if (tool_request.name == "select_option") {
     SelectOption(tool_request.arguments, std::move(callback));
-    return;
-  }
-
-  if (tool_request.name == "scroll_page") {
-    ScrollPage(tool_request.arguments, std::move(callback));
     return;
   }
 
@@ -464,9 +461,6 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor::ActorKeyedService::Get(GetProfile());
   CHECK(actor_service);
 
-  // TODO(b/573150754): Add kClick, kType, and kSelectOption once MES supports
-  // rewriting dom_node_id for TOCTOU checks and RunToolCall() dispatches
-  // their registry names.
   static constexpr actor::ToolIdSet kSupportedToolIds = {
       actor::ToolId::kPerformSearch,    actor::ToolId::kGoBack,
       actor::ToolId::kGoForward,        actor::ToolId::kReloadPage,
@@ -478,7 +472,8 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor::ToolId::kOpenUrl,          actor::ToolId::kEnterFullscreen,
       actor::ToolId::kExitFullscreen,   actor::ToolId::kOpenKnownPage,
       actor::ToolId::kSiteBasedSearch,  actor::ToolId::kGetScreenshot,
-      actor::ToolId::kUndoCloseTab,
+      actor::ToolId::kUndoCloseTab,     actor::ToolId::kClick,
+      actor::ToolId::kScrollPage,
   };
 
   actor::ToolIdSet supported_tool_ids = kSupportedToolIds;
@@ -491,39 +486,19 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   std::vector<const actor::ToolDefinition*> actor_tools =
       actor_service->tool_registry().GetToolsByIds(supported_tool_ids);
 
-  // Tools defined below rather than taken from the registry: the legacy
-  // click_element, set_text, select_option, scroll_page, and
-  // close_voice_interface; close_window where window tools are supported.
-  constexpr size_t kNumLocalTools = 6;
+  // Tools defined below rather than taken from the registry: set_text,
+  // select_option, and close_voice_interface; close_window where window tools
+  // are supported.
+  constexpr size_t kNumLocalTools = 4;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
     tools.push_back(FromActorToolDefinition(*actor_tool));
   }
 
-  // TODO(b/573150754): Remove legacy click_element, set_text, select_option,
-  // and scroll_page definitions once MES supports rewriting dom_node_id for
-  // TOCTOU checks and RunToolCall() dispatches kClick, kType,
-  // kSelectOption, and kScrollPage.
-  actor::ToolDeclaration click_element(
-      "click_element",
-      "Click or toggle an interactive element (such as a button, radio "
-      "button, or checkbox) on the active webpage.",
-      base::DictValue()
-          .Set("type", "object")
-          .Set("properties",
-               base::DictValue().Set("node_id",
-                                     base::DictValue()
-                                         .Set("type", "integer")
-                                         .Set("description",
-                                              "The numeric node ID of the "
-                                              "target element (e.g. 101).")))
-          .Set("required", base::ListValue().Append("node_id")),
-      {});
-  tools.emplace_back(std::move(click_element),
-                     ToolDefinition::Behavior::kBlocking,
-                     ToolDefinition::Verbalization::kSilentAction);
-
+  // Defined here rather than taken from the registry: the registry's type tool
+  // exposes a follow_by_enter parameter that TTC omits, and server prompts
+  // reference set_text by name.
   actor::ToolDeclaration set_text(
       "set_text",
       "Replace the contents of a text input field (such as a text box or "
@@ -544,10 +519,13 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                                          "The text to enter into the input "
                                          "field.")))
           .Set("required", base::ListValue().Append("node_id").Append("text")),
-      {});
+      {{"node_id", actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(set_text), ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
 
+  // Defined here rather than taken from the registry: the registry's
+  // select_option asks for an option's HTML value attribute, which isn't in
+  // TTC's page context; TTC matches by visible option text instead.
   actor::ToolDeclaration select_option(
       "select_option",
       "Select an option from a dropdown (<select>) element on the active "
@@ -567,51 +545,8 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                                          "The text of the <option> element to "
                                          "select.")))
           .Set("required", base::ListValue().Append("node_id").Append("text")),
-      {});
+      {{"node_id", actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(select_option),
-                     ToolDefinition::Behavior::kBlocking,
-                     ToolDefinition::Verbalization::kSilentAction);
-
-  actor::ToolDeclaration scroll_page(
-      "scroll_page",
-      "Scrolls the page or a specific scrollable element in the given "
-      "direction by one page, or all the way to its start or end.",
-      base::DictValue()
-          .Set("type", "object")
-          .Set(
-              "properties",
-              base::DictValue()
-                  .Set("granularity",
-                       base::DictValue()
-                           .Set("type", "string")
-                           .Set("description",
-                                "The units to scroll by. \"page\" scrolls "
-                                "by one page of the scroller. \"document\" "
-                                "scrolls to the start or end of the "
-                                "scroller.")
-                           .Set("enum", base::ListValue().Append("page").Append(
-                                            "document")))
-                  .Set("direction",
-                       base::DictValue()
-                           .Set("type", "string")
-                           .Set("description", "The direction to scroll.")
-                           .Set("enum", base::ListValue()
-                                            .Append("up")
-                                            .Append("down")
-                                            .Append("left")
-                                            .Append("right")))
-                  .Set("node_id", base::DictValue()
-                                      .Set("type", "integer")
-                                      .Set("description",
-                                           "The DOM node ID of the scrollable "
-                                           "element, or 0 to scroll the main "
-                                           "viewport.")))
-          .Set("required", base::ListValue()
-                               .Append("granularity")
-                               .Append("direction")
-                               .Append("node_id")),
-      {});
-  tools.emplace_back(std::move(scroll_page),
                      ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
 
@@ -645,10 +580,10 @@ Profile* ToolController::GetProfile() {
   return session_controller_->GetProfile();
 }
 
-void ToolController::ClickElement(const base::DictValue& arguments,
-                                  ToolResponseCallback callback) {
+void ToolController::Click(const base::DictValue& arguments,
+                           ToolResponseCallback callback) {
   base::expected<actor::PageTarget, std::string> page_target =
-      ParseNodeIdArgument(arguments);
+      ParseNodeIdArgument(arguments, actor::ClickToolRequest::kDomNodeIdParam);
   if (!page_target.has_value()) {
     std::move(callback).Run(
         ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
@@ -1161,7 +1096,8 @@ void ToolController::ScrollPage(const base::DictValue& arguments,
   }
 
   base::expected<actor::PageTarget, std::string> page_target =
-      ParseNodeIdArgument(arguments);
+      ParseNodeIdArgument(arguments,
+                          actor::ScrollPageToolRequest::kDomNodeIdParam);
   if (!page_target.has_value()) {
     std::move(callback).Run(
         ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
@@ -1210,7 +1146,7 @@ void ToolController::SeekToTimestamp(const base::DictValue& arguments,
 void ToolController::SelectOption(const base::DictValue& arguments,
                                   ToolResponseCallback callback) {
   base::expected<actor::PageTarget, std::string> page_target =
-      ParseNodeIdArgument(arguments);
+      ParseNodeIdArgument(arguments, "node_id");
   if (!page_target.has_value()) {
     std::move(callback).Run(
         ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
@@ -1259,7 +1195,7 @@ void ToolController::SetFullscreen(bool fullscreen,
 void ToolController::SetText(const base::DictValue& arguments,
                              ToolResponseCallback callback) {
   base::expected<actor::PageTarget, std::string> page_target =
-      ParseNodeIdArgument(arguments);
+      ParseNodeIdArgument(arguments, "node_id");
   if (!page_target.has_value()) {
     std::move(callback).Run(
         ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
