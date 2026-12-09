@@ -61,6 +61,20 @@ VP9 Video with Opus Audio.
 #### bear-opus.webm
 Opus Audio only WebM file.
 
+#### vorbis-midstream-discard-padding.webm
+0.3 second, 48kHz mono Vorbis-only WebM (CodecDelay 128 frames) whose 8th and
+9th blocks are BlockGroups with negative DiscardPadding of -21354167ns (1025
+frames, one more than the block) and -20833ns (1 frame). Used to verify that
+mid-stream front discard padding doesn't crash or mute playback
+(https://crbug.com/573668356). Created with:
+```
+ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=0.3" \
+  -c:a libvorbis -b:a 64k base.webm
+```
+followed by a small EBML rewrite that turns those two SimpleBlocks into
+BlockGroup { Block, DiscardPadding } (Block flags masked to the lacing bits)
+and drops SeekHead, Cues and Void elements, since element offsets change.
+
 #### bear-vp8-webvtt.webm
 WebM VP8 video with WebVTT subtitle track.
 

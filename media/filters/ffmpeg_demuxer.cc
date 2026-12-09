@@ -553,6 +553,16 @@ void FFmpegDemuxerStream::EnqueuePacket(ScopedAVPacket packet) {
   }
 
   if (discard_padding) {
+    // Only keep finite front discard padding on the first packet after a start
+    // or seek; whole-packet (`kInfiniteDuration`) discards are still allowed
+    // anywhere. FFmpeg only emits finite front skip samples for the first MP4
+    // edit list (later edits use `AV_PKT_FLAG_DISCARD`). Mid-stream finite
+    // values come from negative Matroska DiscardPadding (not honored by Firefox
+    // or Safari) or chained Ogg Opus.
+    if (is_audio && last_packet_timestamp_ != kNoTimestamp &&
+        discard_padding->first != kInfiniteDuration) {
+      discard_padding->first = base::TimeDelta();
+    }
     buffer->set_discard_padding(*discard_padding);
   }
 

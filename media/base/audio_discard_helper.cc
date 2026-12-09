@@ -159,10 +159,12 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
       // If we have a |decoder_delay_| and have already discarded frames from
       // this buffer, the |discard_start| must be adjusted by the number of
       // frames already discarded.
+      // Note: a carried over discard can be larger than `decoder_delay_`
+      //       (e.g. a front discard larger than its buffer), in which case
+      //       the discard starts at the front of what's left.
       const size_t frames_discarded_so_far =
           original_frame_count - decoded_buffer->frame_count();
-      CHECK_LE(frames_discarded_so_far, decoder_delay_);
-      discard_start -= frames_discarded_so_far;
+      discard_start -= std::min(frames_discarded_so_far, decoder_delay_);
     }
 
     // For simplicity require the start of the discard to be within the current

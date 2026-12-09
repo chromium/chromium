@@ -969,6 +969,18 @@ TEST_F(PipelineIntegrationTest, BasicPlaybackHashed) {
   EXPECT_TRUE(demuxer_->GetTimelineOffset().is_null());
 }
 
+// Makes sure a WebM/Vorbis file with CodecDelay and negative DiscardPadding on
+// two consecutive mid-stream blocks, the first larger than its block, plays to
+// the end. The mid-stream padding is ignored, so the output matches the
+// unpadded stream. See https://crbug.com/573668356.
+TEST_F(PipelineIntegrationTest, BasicPlaybackVorbisMidStreamDiscardPadding) {
+  ASSERT_EQ(PIPELINE_OK,
+            Start("vorbis-midstream-discard-padding.webm", kHashed));
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+  EXPECT_AUDIO_HASH("0.13,0.42,0.39,0.07,-0.32,-0.50,");
+}
+
 base::TimeDelta TimestampMs(int milliseconds) {
   return base::Milliseconds(milliseconds);
 }

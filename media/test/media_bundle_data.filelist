@@ -530,6 +530,7 @@ data/trailing-garbage.mp3
 data/trun_overflow.mp4
 data/tulip2.webm
 data/vorbis-extradata
+data/vorbis-midstream-discard-padding.webm
 data/vorbis-packet-0
 data/vorbis-packet-1
 data/vorbis-packet-2

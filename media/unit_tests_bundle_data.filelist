@@ -542,6 +542,7 @@
 //media/test/data/trun_overflow.mp4
 //media/test/data/tulip2.webm
 //media/test/data/vorbis-extradata
+//media/test/data/vorbis-midstream-discard-padding.webm
 //media/test/data/vorbis-packet-0
 //media/test/data/vorbis-packet-1
 //media/test/data/vorbis-packet-2

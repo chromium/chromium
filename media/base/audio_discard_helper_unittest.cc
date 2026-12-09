@@ -612,4 +612,81 @@ TEST(AudioDiscardHelperTest,
   EXPECT_EQ(kDuration - (-kNegativeTimestamp), decoded_buffer->duration());
 }
 
+// The tests below use frame counts directly, since the interesting cases are
+// all about how discards line up with a decoder delay measured in frames.
+static base::TimeDelta FramesToTime(int frames) {
+  return AudioTimestampHelper::FramesToTime(frames, kSampleRate);
+}
+
+// Processes one buffer of `frames` frames with discard padding and returns the
+// decoded buffer, or nullptr if ProcessBuffers() fails.
+static scoped_refptr<AudioBuffer> Process(AudioDiscardHelper& discard_helper,
+                                          base::TimeDelta timestamp,
+                                          int frames,
+                                          int front_discard = 0,
+                                          int end_discard = 0) {
+  AudioDiscardHelper::TimeInfo time_info =
+      CreateTimeInfo(timestamp, FramesToTime(frames));
+  time_info.discard_padding =
+      std::make_pair(FramesToTime(front_discard), FramesToTime(end_discard));
+  scoped_refptr<AudioBuffer> decoded_buffer = CreateDecodedBuffer(frames);
+  return discard_helper.ProcessBuffers(time_info, decoded_buffer.get())
+             ? decoded_buffer
+             : nullptr;
+}
+
+// Processes one buffer of `frames` frames with no discard padding after a
+// Reset(decoder_delay) so that later buffers start from a steady state, and
+// returns the timestamp of the next buffer.
+static base::TimeDelta PrimeDecoderDelay(AudioDiscardHelper& discard_helper,
+                                         int decoder_delay,
+                                         int frames) {
+  discard_helper.Reset(decoder_delay);
+  scoped_refptr<AudioBuffer> decoded_buffer =
+      Process(discard_helper, base::TimeDelta(), frames);
+  EXPECT_TRUE(decoded_buffer);
+  EXPECT_EQ(frames - decoder_delay, decoded_buffer->frame_count());
+  return FramesToTime(frames);
+}
+
+TEST(AudioDiscardHelperTest, FrontDiscardCarryoverLargerThanDecoderDelay) {
+  // Makes sure a front discard which carries over more than `kDecoderDelay`
+  // frames into the next buffer doesn't crash when that buffer also has a
+  // front discard (https://crbug.com/573668356). The numbers match a WebM
+  // Vorbis stream with CodecDelay 128 and negative DiscardPadding on two
+  // consecutive blocks.
+  constexpr int kDecoderDelay = 128;
+  constexpr int kFramesA = 576;
+  constexpr int kFrontDiscardA = kFramesA + 1;
+  constexpr int kFramesB = 1024;
+  constexpr int kFrontDiscardB = 1;
+
+  AudioDiscardHelper discard_helper(kSampleRate, kDecoderDelay, false);
+  base::TimeDelta timestamp =
+      PrimeDecoderDelay(discard_helper, kDecoderDelay, kFramesB);
+  // The primed buffer output kFramesB - kDecoderDelay frames.
+  constexpr int kPrimedFrames = kFramesB - kDecoderDelay;
+
+  // Buffer A asks to discard one frame more than it has. Only the frames past
+  // the decoder delay can be trimmed, the rest carries over.
+  scoped_refptr<AudioBuffer> decoded_buffer =
+      Process(discard_helper, timestamp, kFramesA, kFrontDiscardA);
+  ASSERT_TRUE(decoded_buffer);
+  EXPECT_EQ(FramesToTime(kPrimedFrames), decoded_buffer->timestamp());
+  EXPECT_EQ(kDecoderDelay, decoded_buffer->frame_count());
+
+  // Buffer B gets the carried over discard (kDecoderDelay + 1 frames) on top
+  // of the single frame it asks to discard itself.
+  timestamp += FramesToTime(kFramesA);
+  decoded_buffer = Process(discard_helper, timestamp, kFramesB, kFrontDiscardB);
+  ASSERT_TRUE(decoded_buffer);
+  constexpr int kCarryover = kFrontDiscardA - (kFramesA - kDecoderDelay);
+  constexpr int kDiscardedB = kCarryover + kFrontDiscardB;
+  EXPECT_EQ(FramesToTime(kPrimedFrames + kDecoderDelay),
+            decoded_buffer->timestamp());
+  EXPECT_EQ(kFramesB - kDiscardedB, decoded_buffer->frame_count());
+  ASSERT_FLOAT_EQ(kDiscardedB * kDataStep,
+                  ExtractDecodedData(*decoded_buffer, 0));
+}
+
 }  // namespace media
