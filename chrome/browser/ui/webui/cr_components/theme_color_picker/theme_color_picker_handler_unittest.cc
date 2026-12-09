@@ -574,6 +574,18 @@ TEST_F(ThemeColorPickerHandlerTest, SetSeedColor) {
   EXPECT_EQ(ui::mojom::BrowserColorVariant::kTonalSpot, variant);
 }
 
+TEST_F(ThemeColorPickerHandlerTest, SetDefaultColorSafeWhenDestroyedInline) {
+  EXPECT_CALL(mock_theme_service(), UseDeviceTheme(false)).Times(1);
+  EXPECT_CALL(mock_theme_service(), SetUserColor(std::optional<SkColor>()))
+      .WillOnce([this]() {
+        ntp_custom_background_service_observer_ = nullptr;
+        handler_.reset();
+      });
+
+  handler().SetDefaultColor();
+  EXPECT_FALSE(handler_);
+}
+
 TEST_F(ThemeColorPickerHandlerTest, RemoveBackgroundImage) {
   EXPECT_CALL(mock_ntp_custom_background_service_, ResetCustomBackgroundInfo)
       .Times(1);

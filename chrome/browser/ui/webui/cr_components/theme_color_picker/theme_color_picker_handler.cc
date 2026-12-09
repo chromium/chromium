@@ -102,23 +102,23 @@ void ThemeColorPickerHandler::RegisterProfilePrefs(
 }
 
 void ThemeColorPickerHandler::SetDefaultColor() {
-  theme_service_->SetUserColor(std::nullopt);
-  theme_service_->UseDeviceTheme(false);
   MaybeIncrementSeedColorChangeCount();
+  theme_service_->UseDeviceTheme(false);
+  theme_service_->SetUserColor(std::nullopt);
 }
 
 void ThemeColorPickerHandler::SetGreyDefaultColor() {
-  theme_service_->SetIsGrayscale(true);
-  theme_service_->UseDeviceTheme(false);
   MaybeIncrementSeedColorChangeCount();
+  theme_service_->UseDeviceTheme(false);
+  theme_service_->SetIsGrayscale(true);
 }
 
 void ThemeColorPickerHandler::SetSeedColor(
     SkColor seed_color,
     ui::mojom::BrowserColorVariant variant) {
-  theme_service_->SetUserColorAndBrowserColorVariant(seed_color, variant);
-  theme_service_->UseDeviceTheme(false);
   MaybeIncrementSeedColorChangeCount();
+  theme_service_->UseDeviceTheme(false);
+  theme_service_->SetUserColorAndBrowserColorVariant(seed_color, variant);
 }
 
 void ThemeColorPickerHandler::SetSeedColorFromHue(float hue) {
