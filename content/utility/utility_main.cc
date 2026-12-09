@@ -352,7 +352,10 @@ int UtilityMain(MainFunctionParams parameters) {
       break;
     case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
       on_device_model::AddSandboxLinuxOptions(sandbox_options);
-      pre_sandbox_hook = base::BindOnce(&on_device_model::PreSandboxHook);
+      pre_sandbox_hook = base::BindOnce(
+          &on_device_model::PreSandboxHook,
+          /*run_pre_sandbox_init=*/utility_sub_type ==
+              on_device_model::mojom::OnDeviceModelService::Name_);
       break;
     case sandbox::mojom::Sandbox::kSpeechRecognition:
       pre_sandbox_hook =
