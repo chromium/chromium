@@ -4,9 +4,11 @@
 
 #include "services/network/public/cpp/ip_address_space_util.h"
 
+#include <array>
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
@@ -185,125 +187,90 @@ std::optional<IPAddressSpace> ApplyOverrides(
 }
 
 // Represents a single entry of the form: subnet -> address space.
-class AddressSpaceMapEntry {
- public:
-  AddressSpaceMapEntry(IPAddress prefix,
-                       size_t prefix_length,
-                       IPAddressSpace space)
-      : prefix_(std::move(prefix)),
-        prefix_length_(prefix_length),
-        space_(space) {}
-
-  // Returns the assigned address space if `address` belongs to this instance's
-  // subnet. Returns nullopt otherwise.
-  std::optional<IPAddressSpace> Apply(const IPAddress& address) const;
-
- private:
-  IPAddress prefix_;
-  size_t prefix_length_ = 0;
-  IPAddressSpace space_ = IPAddressSpace::kUnknown;
+struct AddressSpaceMapEntry {
+  IPAddress prefix;
+  size_t prefix_length;
+  IPAddressSpace space;
 };
 
-std::optional<IPAddressSpace> AddressSpaceMapEntry::Apply(
-    const IPAddress& address) const {
-  if (net::IPAddressMatchesPrefix(address, prefix_, prefix_length_)) {
-    return space_;
-  }
+// Default non-public IPv4 subnets, checked in sequential order (first match
+// wins).
+constexpr auto kNonPublicIPv4AddressSpaces =
+    std::to_array<AddressSpaceMapEntry>({
+        // IPv4 Loopback (RFC 1122): 127.0.0.0/8
+        {IPAddress(127, 0, 0, 0), 8, IPAddressSpace::kLoopback},
+        // IPv4 Private use (RFC 1918): 10.0.0.0/8, 172.16.0.0/12,
+        // 192.168.0.0/16
+        {IPAddress(10, 0, 0, 0), 8, IPAddressSpace::kLocal},
+        {IPAddress(172, 16, 0, 0), 12, IPAddressSpace::kLocal},
+        {IPAddress(192, 168, 0, 0), 16, IPAddressSpace::kLocal},
+        // IPv4 Link-local (RFC 3927): 169.254.0.0/16
+        {IPAddress(169, 254, 0, 0), 16, IPAddressSpace::kLocal},
+        // IPv4 Null IP (RFC 5735): 0.0.0.0/32 is "this host on this network".
+        // Other addresses in 0.0.0.0/8 may refer to "specified hosts on this
+        // network". This is somewhat under-defined for the purposes of
+        // assigning local vs loopback address space but we assign 0.0.0.0/32 to
+        // "loopback" and the rest of the block to "local". Note that this
+        // mapping can be overridden by a killswitch feature flag in
+        // IPAddressToIPAddressSpace() since these addresses were previously
+        // treated as public. See https://crbug.com/40058874.
+        {IPAddress(0, 0, 0, 0), 32, IPAddressSpace::kLoopback},
+        {IPAddress(0, 0, 0, 0), 8, IPAddressSpace::kLocal},
+        // Carrier Grade NAT (RFC 6598): 100.64.0.0/10
+        {IPAddress(100, 64, 0, 0), 10, IPAddressSpace::kLocal},
+    });
 
-  return std::nullopt;
-}
+// Default non-public IPv6 subnets, checked in sequential order (first match
+// wins).
+constexpr auto kNonPublicIPv6AddressSpaces =
+    std::to_array<AddressSpaceMapEntry>({
+        // IPv6 Loopback (RFC 4291): ::1/128
+        {IPAddress(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1), 128,
+         IPAddressSpace::kLoopback},
+        // IPv6 Unique-local (RFC 4193, RFC 8190): fc00::/7
+        {IPAddress(0xfc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 7,
+         IPAddressSpace::kLocal},
+        // IPv6 Link-local unicast (RFC 4291): fe80::/10
+        {IPAddress(0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 10,
+         IPAddressSpace::kLocal},
+        // IPv6 Null IP (RFC 1884): ::/128 is the unspecified address, but many
+        // documentation sources consider it to be treated the same as
+        // 0.0.0.0/32, so we map it to "loopback" out of an abundance of
+        // caution. RFC 1884 specifies that the unspecified address "must never
+        // be assigned to any node" and "must not be used as the destination
+        // address of IPv6 datagrams".
+        {IPAddress(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 128,
+         IPAddressSpace::kLoopback},
+        // IPv6 Documentation Address Prefixes (RFC 3849, RFC 9637):
+        // 2001:db8::/32 and 3fff::/20 are reserved for documentation purposes,
+        // and they *must not* be routed to the public (and in general should
+        // not be used for production traffic). We include them for
+        // completeness. See
+        // https://github.com/WICG/local-network-access/issues/15.
+        {IPAddress(0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+         32, IPAddressSpace::kLocal},
+        {IPAddress(0x3f, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 20,
+         IPAddressSpace::kLocal},
+        // IPv6 Site Local Unicast (RFC 3513): fec0::/10
+        // These are deprecated by RFC3879 but still allowed to be used.
+        // See https://github.com/WICG/local-network-access/issues/15
+        {IPAddress(0xfe, 0xc0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 10,
+         IPAddressSpace::kLocal},
+    });
 
-// Maps IP addresses to IP address spaces.
-class AddressSpaceMap {
- public:
-  explicit AddressSpaceMap(std::vector<AddressSpaceMapEntry> entries)
-      : entries_(std::move(entries)) {}
-
-  // Applies entries in this map to `address`, in sequential order.
-  // Returns the address space of the first matching entry.
-  // Returns nullopt if no match is found.
-  std::optional<IPAddressSpace> Apply(const IPAddress& address) const;
-
- private:
-  std::vector<AddressSpaceMapEntry> entries_;
-};
-
-std::optional<IPAddressSpace> AddressSpaceMap::Apply(
-    const IPAddress& address) const {
-  std::optional<IPAddressSpace> space;
-
-  for (const AddressSpaceMapEntry& entry : entries_) {
-    space = entry.Apply(address);
-    if (space.has_value()) {
-      break;
+// Applies `entries` to `address` in sequential order, returning the address
+// space of the first matching subnet, or `IPAddressSpace::kPublic` if none
+// match.
+IPAddressSpace LookupAddressSpace(
+    const IPAddress& address,
+    base::span<const AddressSpaceMapEntry> entries) {
+  for (const AddressSpaceMapEntry& entry : entries) {
+    if (net::IPAddressMatchesPrefix(address, entry.prefix,
+                                    entry.prefix_length)) {
+      return entry.space;
     }
   }
-
-  // If we never found a match, `space` is still `nullopt`.
-  return space;
-}
-
-// Returns a map containing all default-non-public subnets.
-const AddressSpaceMap& NonPublicAddressSpaceMap() {
-  // For brevity below, otherwise entries do not fit on single lines.
-  using Entry = AddressSpaceMapEntry;
-
-  // Have to repeat `AddressSpaceMap` because perfect forwarding does not deal
-  // well with initializer lists.
-  static const base::NoDestructor<AddressSpaceMap> kMap(AddressSpaceMap({
-      // IPv6 Loopback (RFC 4291): ::1/128
-      Entry(IPAddress::IPv6Localhost(), 128, IPAddressSpace::kLoopback),
-      // IPv6 Unique-local (RFC 4193, RFC 8190): fc00::/7
-      Entry(IPAddress(0xfc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 7,
-            IPAddressSpace::kLocal),
-      // IPv6 Link-local unicast (RFC 4291): fe80::/10
-      Entry(IPAddress(0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 10,
-            IPAddressSpace::kLocal),
-      // IPv4 Loopback (RFC 1122): 127.0.0.0/8
-      Entry(IPAddress(127, 0, 0, 0), 8, IPAddressSpace::kLoopback),
-      // IPv4 Private use (RFC 1918): 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
-      Entry(IPAddress(10, 0, 0, 0), 8, IPAddressSpace::kLocal),
-      Entry(IPAddress(172, 16, 0, 0), 12, IPAddressSpace::kLocal),
-      Entry(IPAddress(192, 168, 0, 0), 16, IPAddressSpace::kLocal),
-      // IPv4 Link-local (RFC 3927): 169.254.0.0/16
-      Entry(IPAddress(169, 254, 0, 0), 16, IPAddressSpace::kLocal),
-      // IPv4 Null IP (RFC 5735): 0.0.0.0/32 is "this host on this network".
-      // Other addresses in 0.0.0.0/8 may refer to "specified hosts on this
-      // network". This is somewhat under-defined for the purposes of assigning
-      // local vs loopback address space but we assign 0.0.0.0/32 to "loopback"
-      // and the rest of the block to "local". Note that this mapping can be
-      // overridden by a killswitch feature flag in IPAddressToIPAddressSpace()
-      // since these addresses were previously treated as public. See
-      // https://crbug.com/40058874.
-      Entry(IPAddress(0, 0, 0, 0), 32, IPAddressSpace::kLoopback),
-      Entry(IPAddress(0, 0, 0, 0), 8, IPAddressSpace::kLocal),
-      // IPv6 Null IP (RFC 1884): ::/128 is the unspecified address, but many
-      // documentation sources consider it to be treated the same as 0.0.0.0/32,
-      // so we map it to "loopback" out of an abundance of caution. RFC 1884
-      // specifies that the unspecified address "must never be assigned to any
-      // node" and "must not be used as the destination address of IPv6
-      // datagrams".
-      Entry(IPAddress(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 128,
-            IPAddressSpace::kLoopback),
-      // Carrier Grade NAT (RFC 6598): 100.64.0.0/10
-      Entry(IPAddress(100, 64, 0, 0), 10, IPAddressSpace::kLocal),
-      // IPv6 Documentation Address Prefixes (RFC 3849, RFC 9637): 2001:db8::/32
-      // and 3fff::/20 are reserved for documrentation purposes, and they *must
-      // not* be routed to the public (and in general should not be used for
-      // production traffic). We include them for completeness. See
-      // https://github.com/WICG/local-network-access/issues/15.
-      Entry(
-          IPAddress(0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-          32, IPAddressSpace::kLocal),
-      Entry(IPAddress(0x3f, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 20,
-            IPAddressSpace::kLocal),
-      // IPv6 Site Local Unicast (RFC 3513): fec0::/10
-      // These are deprecated by RFC3879 but still allowed to be used.
-      // See https://github.com/WICG/local-network-access/issues/15
-      Entry(IPAddress(0xfe, 0xc0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 10,
-            IPAddressSpace::kLocal),
-  }));
-  return *kMap;
+  return IPAddressSpace::kPublic;
 }
 
 }  // namespace
@@ -313,8 +280,17 @@ bool IsAddressSpaceOverrideValid(std::string_view str) {
 }
 
 IPAddressSpace IPAddressToIPAddressSpace(const IPAddress& address) {
-  return NonPublicAddressSpaceMap().Apply(address).value_or(
-      IPAddressSpace::kPublic);
+  if (address.IsIPv4()) {
+    return LookupAddressSpace(address, kNonPublicIPv4AddressSpaces);
+  }
+  if (address.IsIPv4MappedIPv6()) {
+    return LookupAddressSpace(net::ConvertIPv4MappedIPv6ToIPv4(address),
+                              kNonPublicIPv4AddressSpaces);
+  }
+  if (address.IsIPv6()) {
+    return LookupAddressSpace(address, kNonPublicIPv6AddressSpaces);
+  }
+  return IPAddressSpace::kUnknown;
 }
 
 IPAddressSpace IPEndPointToIPAddressSpace(const IPEndPoint& endpoint) {

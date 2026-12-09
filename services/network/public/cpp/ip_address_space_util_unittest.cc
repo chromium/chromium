@@ -71,6 +71,8 @@ IPAddressSpace IPAddressToIPAddressSpace(const IPAddress& address) {
 // Verifies that the address space of an invalid IP address is `unknown`.
 TEST(IPAddressSpaceTest, IPEndPointToIPAddressSpaceInvalid) {
   EXPECT_EQ(IPAddressToIPAddressSpace(IPAddress()), IPAddressSpace::kUnknown);
+  EXPECT_EQ(network::IPAddressToIPAddressSpace(IPAddress()),
+            IPAddressSpace::kUnknown);
 }
 
 // Verifies that the address space of a regular IP address is `public`.
@@ -338,6 +340,14 @@ TEST(IPAddressSpaceTest, IPEndPointToAddressSpaceIPv4MappedIPv6) {
   EXPECT_EQ(IPAddressToIPAddressSpace(
                 net::ConvertIPv4ToIPv4MappedIPv6(IPAddress::IPv4Localhost())),
             IPAddressSpace::kLoopback);
+
+  EXPECT_EQ(IPAddressToIPAddressSpace(
+                net::ConvertIPv4ToIPv4MappedIPv6(IPAddress(0, 0, 0, 0))),
+            IPAddressSpace::kLoopback);
+
+  EXPECT_EQ(IPAddressToIPAddressSpace(
+                net::ConvertIPv4ToIPv4MappedIPv6(IPAddress(0, 0, 0, 4))),
+            IPAddressSpace::kLocal);
 }
 
 // Verifies that 0.0.0.0/8 is mapped to non-public address spaces.
