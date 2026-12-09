@@ -25,9 +25,6 @@ class TestPersonalContextFirstRunService
   void MarkPersonalContextAmbientAutofillNoticeAsAcknowledged() override;
   bool ShouldShowPersonalContextAmbientAutofillNotice() const override;
   void RecordAmbientAutofillNoticeImpression(uint32_t session_id) override;
-  void MarkPersonalContextInAtMemoryNoticeAsAcknowledged() override;
-  bool ShouldShowPersonalContextAtMemoryNotice() const override;
-  void RecordAtMemoryNoticeImpression(uint32_t session_id) override;
 
   void set_should_show_ambient_autofill_notice(bool should_show) {
     should_show_ambient_autofill_notice_ = should_show;
@@ -39,26 +36,11 @@ class TestPersonalContextFirstRunService
     return ambient_autofill_notice_impressions_;
   }
 
-  void set_should_show_at_memory_notice(bool should_show) {
-    should_show_at_memory_notice_ = should_show;
-  }
-  bool is_at_memory_notice_acknowledged() const {
-    return is_at_memory_notice_acknowledged_;
-  }
-  int at_memory_notice_impressions() const {
-    return at_memory_notice_impressions_;
-  }
-
  private:
   bool should_show_ambient_autofill_notice_ = false;
   bool is_ambient_autofill_notice_acknowledged_ = false;
   int ambient_autofill_notice_impressions_ = 0;
   std::optional<uint32_t> last_ambient_autofill_session_id_;
-
-  bool should_show_at_memory_notice_ = false;
-  bool is_at_memory_notice_acknowledged_ = false;
-  int at_memory_notice_impressions_ = 0;
-  std::optional<uint32_t> last_at_memory_session_id_;
 };
 
 }  // namespace personal_context

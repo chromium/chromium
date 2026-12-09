@@ -89,15 +89,11 @@ TEST_F(PersonalContextFirstRunServiceImplTest, ClearsPrefOnSignout) {
   SignIn("test@gmail.com");
   pref_service()->SetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, false);
-  pref_service()->SetBoolean(prefs::kPersonalContextAtMemoryNoticeShouldBeShown,
-                             false);
   pref_service()->SetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus, false);
   identity_test_env()->ClearPrimaryAccount();
   EXPECT_TRUE(pref_service()->GetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown));
-  EXPECT_TRUE(pref_service()->GetBoolean(
-      prefs::kPersonalContextAtMemoryNoticeShouldBeShown));
   EXPECT_TRUE(pref_service()->GetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus));
 }
@@ -106,8 +102,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest, ClearsPrefOnSignout) {
 TEST_F(PersonalContextFirstRunServiceImplTest, ResetsNoticePrefsOnStartup) {
   pref_service()->SetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, false);
-  pref_service()->SetBoolean(prefs::kPersonalContextAtMemoryNoticeShouldBeShown,
-                             false);
   pref_service()->SetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus, false);
 
@@ -121,8 +115,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest, ResetsNoticePrefsOnStartup) {
   EXPECT_TRUE(pref_service()->GetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown));
   EXPECT_TRUE(pref_service()->GetBoolean(
-      prefs::kPersonalContextAtMemoryNoticeShouldBeShown));
-  EXPECT_TRUE(pref_service()->GetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus));
 }
 
@@ -130,8 +122,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest,
        DoesNotResetNoticePrefsOnStartup) {
   pref_service()->SetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, false);
-  pref_service()->SetBoolean(prefs::kPersonalContextAtMemoryNoticeShouldBeShown,
-                             false);
   pref_service()->SetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus, false);
 
@@ -145,8 +135,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest,
 
   EXPECT_FALSE(pref_service()->GetBoolean(
       prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown));
-  EXPECT_FALSE(pref_service()->GetBoolean(
-      prefs::kPersonalContextAtMemoryNoticeShouldBeShown));
   EXPECT_FALSE(pref_service()->GetBoolean(
       prefs::kPersonalContextInAutofillSettingsToggleStatus));
 }
@@ -189,41 +177,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest,
 }
 
 TEST_F(PersonalContextFirstRunServiceImplTest,
-       MarkPersonalContextInAtMemoryNoticeAsAcknowledgedSetsPrefs) {
-  pref_service()->SetBoolean(
-      prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, true);
-  pref_service()->SetBoolean(prefs::kPersonalContextAtMemoryNoticeShouldBeShown,
-                             true);
-
-  service()->MarkPersonalContextInAtMemoryNoticeAsAcknowledged();
-
-  EXPECT_FALSE(pref_service()->GetBoolean(
-      prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown));
-  EXPECT_FALSE(pref_service()->GetBoolean(
-      prefs::kPersonalContextAtMemoryNoticeShouldBeShown));
-}
-
-TEST_F(PersonalContextFirstRunServiceImplTest,
-       ShouldShowPersonalContextAtMemoryNotice) {
-  // Test kEligible (and prefs true by default)
-  EXPECT_CALL(*eligibility_service(), GetEligibilityState())
-      .WillOnce(Return(PersonalContextEligibilityState::kEligible));
-  EXPECT_TRUE(service()->ShouldShowPersonalContextAtMemoryNotice());
-
-  // Test kEligible (with pref false)
-  EXPECT_CALL(*eligibility_service(), GetEligibilityState())
-      .WillOnce(Return(PersonalContextEligibilityState::kEligible));
-  pref_service()->SetBoolean(prefs::kPersonalContextAtMemoryNoticeShouldBeShown,
-                             false);
-  EXPECT_FALSE(service()->ShouldShowPersonalContextAtMemoryNotice());
-
-  // Test kDisabledNotEligible (should be false)
-  EXPECT_CALL(*eligibility_service(), GetEligibilityState())
-      .WillOnce(Return(PersonalContextEligibilityState::kDisabledNotEligible));
-  EXPECT_FALSE(service()->ShouldShowPersonalContextAtMemoryNotice());
-}
-
-TEST_F(PersonalContextFirstRunServiceImplTest,
        RecordsAmbientAutofillNoticeImpression) {
   EXPECT_EQ(pref_service()->GetInteger(
                 prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
@@ -249,31 +202,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest,
 }
 
 TEST_F(PersonalContextFirstRunServiceImplTest,
-       RecordsAtMemoryNoticeImpression) {
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
-            0);
-
-  // First impression in session 0 should increment
-  service()->RecordAtMemoryNoticeImpression(0);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
-            1);
-
-  // Second impression in same session 0 should NOT increment.
-  service()->RecordAtMemoryNoticeImpression(0);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
-            1);
-
-  // Impression in new session 1 should increment.
-  service()->RecordAtMemoryNoticeImpression(1);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
-            2);
-}
-
-TEST_F(PersonalContextFirstRunServiceImplTest,
        AmbientAutofillNoticeAcknowledgementLogsAndClears) {
   pref_service()->SetInteger(
       prefs::kPersonalContextAmbientAutofillNoticeImpressionCount, 3);
@@ -285,55 +213,6 @@ TEST_F(PersonalContextFirstRunServiceImplTest,
       "PersonalContext.NoticeImpressionsBeforeAck.AmbientAutofill", 3, 1);
   EXPECT_EQ(pref_service()->GetInteger(
                 prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            0);
-}
-
-TEST_F(PersonalContextFirstRunServiceImplTest,
-       AtMemoryNoticeAcknowledgementLogsAndClears) {
-  pref_service()->SetInteger(
-      prefs::kPersonalContextAtMemoryNoticeImpressionCount, 4);
-  pref_service()->SetInteger(
-      prefs::kPersonalContextAmbientAutofillNoticeImpressionCount, 2);
-
-  base::HistogramTester histogram_tester;
-  service()->MarkPersonalContextInAtMemoryNoticeAsAcknowledged();
-
-  histogram_tester.ExpectUniqueSample(
-      "PersonalContext.NoticeImpressionsBeforeAck.AtMemory", 4, 1);
-  histogram_tester.ExpectUniqueSample(
-      "PersonalContext.NoticeImpressionsBeforeImplicitAck.AmbientAutofill", 2,
-      1);
-  histogram_tester.ExpectTotalCount(
-      "PersonalContext.NoticeImpressionsBeforeAck.AmbientAutofill", 0);
-
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
-            0);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            0);
-}
-
-TEST_F(PersonalContextFirstRunServiceImplTest,
-       AtMemoryNoticeAcknowledgementLogsImplicitAmbientAutofillIfZero) {
-  pref_service()->SetInteger(
-      prefs::kPersonalContextAtMemoryNoticeImpressionCount, 4);
-  pref_service()->SetInteger(
-      prefs::kPersonalContextAmbientAutofillNoticeImpressionCount, 0);
-
-  base::HistogramTester histogram_tester;
-  service()->MarkPersonalContextInAtMemoryNoticeAsAcknowledged();
-
-  histogram_tester.ExpectUniqueSample(
-      "PersonalContext.NoticeImpressionsBeforeAck.AtMemory", 4, 1);
-  histogram_tester.ExpectUniqueSample(
-      "PersonalContext.NoticeImpressionsBeforeImplicitAck.AmbientAutofill", 0,
-      1);
-  histogram_tester.ExpectTotalCount(
-      "PersonalContext.NoticeImpressionsBeforeAck.AmbientAutofill", 0);
-
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAtMemoryNoticeImpressionCount),
             0);
 }
 

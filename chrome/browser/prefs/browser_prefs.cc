@@ -1281,6 +1281,12 @@ constexpr char kPrintingOAuth2AuthorizationServers[] =
     "printing.oauth2_authorization_servers";
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+// Deprecated 12/2026.
+constexpr char kPersonalContextAtMemoryNoticeShouldBeShown[] =
+    "autofill.personal_context.at_memory_notice_should_be_shown";
+constexpr char kPersonalContextAtMemoryNoticeImpressionCount[] =
+    "autofill.personal_context.at_memory_notice_impression_count";
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1870,6 +1876,12 @@ void RegisterProfilePrefsForMigration(
                                 0);
   registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchClicks, 0);
   registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchDismissals,
+                                0);
+
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kPersonalContextAtMemoryNoticeShouldBeShown,
+                                true);
+  registry->RegisterIntegerPref(kPersonalContextAtMemoryNoticeImpressionCount,
                                 0);
 }
 
@@ -3444,6 +3456,10 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 12/2026.
   contextual_cueing::prefs::MigrateObsoleteProfilePrefs(profile_prefs);
+
+  // Added 12/2026.
+  profile_prefs->ClearPref(kPersonalContextAtMemoryNoticeShouldBeShown);
+  profile_prefs->ClearPref(kPersonalContextAtMemoryNoticeImpressionCount);
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

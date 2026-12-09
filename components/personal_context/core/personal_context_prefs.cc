@@ -19,12 +19,6 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterTimePref(kAmbientAutofillNoticeAcknowledgedTimestamp,
                              base::Time());
 
-  registry->RegisterBooleanPref(kPersonalContextAtMemoryNoticeShouldBeShown,
-                                true);
-
-  registry->RegisterIntegerPref(kPersonalContextAtMemoryNoticeImpressionCount,
-                                0);
-
   registry->RegisterBooleanPref(kPersonalContextInAutofillSettingsToggleStatus,
                                 true);
 

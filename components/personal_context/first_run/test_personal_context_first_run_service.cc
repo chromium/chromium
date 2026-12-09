@@ -31,24 +31,4 @@ void TestPersonalContextFirstRunService::RecordAmbientAutofillNoticeImpression(
   }
 }
 
-void TestPersonalContextFirstRunService::
-    MarkPersonalContextInAtMemoryNoticeAsAcknowledged() {
-  is_at_memory_notice_acknowledged_ = true;
-  is_ambient_autofill_notice_acknowledged_ = true;
-}
-
-bool TestPersonalContextFirstRunService::
-    ShouldShowPersonalContextAtMemoryNotice() const {
-  return should_show_at_memory_notice_;
-}
-
-void TestPersonalContextFirstRunService::RecordAtMemoryNoticeImpression(
-    uint32_t session_id) {
-  if (!last_at_memory_session_id_ ||
-      session_id != *last_at_memory_session_id_) {
-    at_memory_notice_impressions_++;
-    last_at_memory_session_id_ = session_id;
-  }
-}
-
 }  // namespace personal_context
