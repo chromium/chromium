@@ -354,6 +354,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/content_suggestions/ui:unit_tests",
     "//ios/chrome/browser/content_suggestions/ui/cells:unit_tests",
     "//ios/chrome/browser/context_menu/ui_bundled:unit_tests",
+    "//ios/chrome/browser/context_menu/ui_bundled/link_preview:unit_tests",
     "//ios/chrome/browser/contextual_panel/entrypoint/coordinator:unit_tests",
     "//ios/chrome/browser/contextual_panel/model:unit_tests",
     "//ios/chrome/browser/contextual_panel/sample/model:unit_tests",

@@ -8,9 +8,12 @@ source_set("link_preview") {
     "link_preview_coordinator.mm",
     "link_preview_mediator.h",
     "link_preview_mediator.mm",
+    "link_preview_web_state_delegate.h",
+    "link_preview_web_state_delegate.mm",
   ]
   deps = [
     ":link_preview_ui",
+    "//base",
     "//components/url_formatter",
     "//ios/chrome/browser/history/model:tab_helper",
     "//ios/chrome/browser/ntp/ui_bundled:constants",
@@ -47,5 +50,19 @@ source_set("constants") {
   sources = [
     "link_preview_constants.h",
     "link_preview_constants.mm",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "link_preview_web_state_delegate_unittest.mm" ]
+  deps = [
+    ":link_preview",
+    "//base",
+    "//ios/web/public",
+    "//ios/web/public/navigation",
+    "//ios/web/public/permissions",
+    "//testing/gtest",
+    "//url",
   ]
 }

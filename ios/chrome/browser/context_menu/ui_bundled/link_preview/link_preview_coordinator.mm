@@ -9,6 +9,7 @@
 #import "components/url_formatter/url_formatter.h"
 #import "ios/chrome/browser/context_menu/ui_bundled/link_preview/link_preview_mediator.h"
 #import "ios/chrome/browser/context_menu/ui_bundled/link_preview/link_preview_view_controller.h"
+#import "ios/chrome/browser/context_menu/ui_bundled/link_preview/link_preview_web_state_delegate.h"
 #import "ios/chrome/browser/history/model/history_tab_helper.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/policy/model/reporting/saas_usage/saas_usage_tab_helper.h"
@@ -23,6 +24,8 @@
 @interface LinkPreviewCoordinator () {
   // The WebState used for loading the preview.
   std::unique_ptr<web::WebState> _previewWebState;
+  // The WebStateDelegate used for the preview WebState.
+  std::unique_ptr<LinkPreviewWebStateDelegate> _previewWebStateDelegate;
 }
 
 // Mediator that updates the UI when loading the preview.
@@ -66,7 +69,11 @@
 
 - (void)stop {
   self.viewController = nil;
-  _previewWebState.reset();
+  if (_previewWebState) {
+    _previewWebState->SetDelegate(nullptr);
+    _previewWebState.reset();
+  }
+  _previewWebStateDelegate.reset();
 }
 
 - (UIViewController*)linkPreviewViewController {
@@ -91,6 +98,11 @@
   // Reset auto layout for preview before expanding it to a tab.
   [self.viewController resetAutoLayoutForPreview];
 
+  // The preview is over. The delegate of the browser is set on the WebState
+  // when it is inserted in the WebStateList.
+  _previewWebState->SetDelegate(nullptr);
+  _previewWebStateDelegate.reset();
+
   web_state_list->ReplaceWebStateAt(web_state_list->active_index(),
                                     std::move(_previewWebState));
 }
@@ -107,6 +119,12 @@
   // the previewed tab, clone the tab that will be replaced, and start
   // the navigation in the new tab.
   _previewWebState = activeWebState->Clone();
+
+  // The delegate is not cloned and the WebState is not in a WebStateList, so
+  // it has no delegate. Set one that denies what cannot be handled during the
+  // preview.
+  _previewWebStateDelegate = std::make_unique<LinkPreviewWebStateDelegate>();
+  _previewWebState->SetDelegate(_previewWebStateDelegate.get());
 
   // Attach tab helpers to use _previewWebState as a browser tab. It ensures
   // _previewWebState has all the expected tab helpers, including the
