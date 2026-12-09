@@ -69,6 +69,8 @@ public class DeprecatedChromePreferenceKeys {
                 "Chrome.Glic.MicrophoneSettingEnabled",
                 "Chrome.Glic.PreciseLocationSettingEnabled",
                 "Chrome.Glic.ShareCurrentTabDefaultAccessEnabled",
+                "Chrome.HomeModules.FreshnessCount.*",
+                "Chrome.HomeModules.FreshnessScoreTimeStamp.*",
                 "Chrome.IsolatedSplits.VersionCode",
                 "Chrome.MultiInstance.ClosedByUser.*",
                 "Chrome.MultiWindow.RestorationMessageShown",

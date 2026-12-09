@@ -617,21 +617,6 @@ public final class ChromePreferenceKeys {
      * The number at the end should be consistent with {@link
      * org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType}
      */
-    public static final KeyPrefix HOME_MODULES_FRESHNESS_COUNT =
-            new KeyPrefix("Chrome.HomeModules.FreshnessCount.*");
-
-    /**
-     * The timestamp of the last time when a freshness store was logged for the module type. The
-     * number at the end should be consistent with {@link
-     * org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType}
-     */
-    public static final KeyPrefix HOME_MODULES_FRESHNESS_TIMESTAMP_MS =
-            new KeyPrefix("Chrome.HomeModules.FreshnessScoreTimeStamp.*");
-
-    /**
-     * The number at the end should be consistent with {@link
-     * org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType}
-     */
     public static final KeyPrefix HOME_MODULES_IMPRESSION_COUNT_BEFORE_INTERACTION =
             new KeyPrefix("Chrome.HomeModules.ImpressionCountBeforeInteraction.*");
 
@@ -1051,8 +1036,6 @@ public final class ChromePreferenceKeys {
                 HOME_MODULE_CARDS_ENABLED,
                 HOME_MODULES_MODULE_TYPE.pattern(),
                 NTP_CUSTOMIZATION_SYNC_HISTORY_DATA.pattern(),
-                HOME_MODULES_FRESHNESS_COUNT.pattern(),
-                HOME_MODULES_FRESHNESS_TIMESTAMP_MS.pattern(),
                 HOMEPAGE_CUSTOM_GURL,
                 HOMEPAGE_LOCATION_POLICY_GURL,
                 HOMEPAGE_USE_CHROME_NTP,

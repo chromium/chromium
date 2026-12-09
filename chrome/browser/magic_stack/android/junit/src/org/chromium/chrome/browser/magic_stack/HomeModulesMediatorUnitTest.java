@@ -19,12 +19,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.INVALID_FRESHNESS_SCORE;
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.INVALID_IMPRESSION_COUNT_BEFORE_INTERACTION;
 
-import android.text.TextUtils;
-
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -103,14 +99,6 @@ public class HomeModulesMediatorUnitTest {
                         mModuleDelegateHost,
                         mHomeModulesConfigManager);
         HomeModulesRankingHelperJni.setInstanceForTesting(mHomeModulesRankingHelperJniMock);
-    }
-
-    @After
-    public void tearDown() {
-        for (int i = 0; i < ModuleType.NUM_ENTRIES; i++) {
-            HomeModulesUtils.resetFreshnessCountAsFresh(i);
-            HomeModulesUtils.resetFreshnessTimeStampForTesting(i);
-        }
     }
 
     @Test
@@ -678,15 +666,6 @@ public class HomeModulesMediatorUnitTest {
     }
 
     @Test
-    public void testInput() {
-        @ModuleType int moduleType = ModuleType.SINGLE_TAB;
-        String expectedFreshnessString = "single_tab_freshness";
-        TextUtils.equals(
-                expectedFreshnessString,
-                HomeModulesUtils.getFreshnessInputContextString(moduleType));
-    }
-
-    @Test
     public void testGetSortedManuallyRankedModules_OrderingAndTabTracking() {
         // Mock module registry with a mix of manual and segmentation modules.
         when(mModuleRegistry.getAllRegisteredModuleTypes())
@@ -782,7 +761,7 @@ public class HomeModulesMediatorUnitTest {
         ModuleProviderBuilder singleTabBuilder = mock(ModuleProviderBuilder.class);
         when(singleTabBuilder.getManualRank()).thenReturn(null);
         // Registers a solid module.
-        InputContext singleTabContext = HomeModulesUtils.createInputContext(ModuleType.SINGLE_TAB);
+        InputContext singleTabContext = new InputContext();
         singleTabContext.addEntry("single_tab", ProcessedValue.fromString("st_value"));
         when(singleTabBuilder.createInputContext(mProfile)).thenReturn(singleTabContext);
         when(mModuleRegistry.getModuleProviderBuilder(ModuleType.SINGLE_TAB))
@@ -817,13 +796,6 @@ public class HomeModulesMediatorUnitTest {
         InputContext resultContext = mMediator.createInputContextForSegmentation();
 
         // Assertions: Only signals from non-manual modules are present.
-        assertEquals(
-                INVALID_FRESHNESS_SCORE,
-                resultContext.getEntryValue(
-                                HomeModulesUtils.getFreshnessInputContextString(
-                                        ModuleType.SINGLE_TAB))
-                        .floatValue,
-                0.01);
         assertEquals(1.0f, resultContext.getEntryValue("price_change").floatValue, 0.01);
         assertEquals("st_value", resultContext.getEntryValue("single_tab").stringValue);
         assertNull(resultContext.getEntryValue("ENHANCED_SAFE_BROWSING_PROMO"));
