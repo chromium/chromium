@@ -1184,7 +1184,6 @@
 <translation id="229524410604268773">[設定] でオフにする</translation>
 <translation id="2295864384543949385">検索結果 <ph name="NUM_RESULTS" /> 件</translation>
 <translation id="2296218178174497398">デバイス検出</translation>
-<translation id="2297822946037605517">このページを共有</translation>
 <translation id="229871422646860597">ツールバーの固定を解除する</translation>
 <translation id="2299734369537008228">スライダー: <ph name="MIN_LABEL" /> から <ph name="MAX_LABEL" /> まで</translation>
 <translation id="2300332192655962933">サイトでファイルを取得できませんでした</translation>
@@ -1302,7 +1301,6 @@
 <translation id="2438853563451647815">プリンタに接続されていません</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> を読み込んでいます</translation>
 <translation id="2440604414813129000">ソースを表示(&amp;O)</translation>
-<translation id="244071666433939959">アプリはウィンドウで開かれます</translation>
 <translation id="2442916515643169563">テキストの影</translation>
 <translation id="2443487764245141020">サイトで識別子を使用したデバイスの認識も必要となる場合があります</translation>
 <translation id="2444282212665587861">更新, アップデート, アップグレード, バージョン, ビルド, 情報, アップデートを確認</translation>
@@ -2014,6 +2012,7 @@
 <translation id="3195773549050092642">Gemini がタスクを停止します</translation>
 <translation id="3199637719075529971">このタブはシリアルポートに接続しています</translation>
 <translation id="3201237270673604992">降順</translation>
+<translation id="3201749168732432347">特典とポイントカード</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> への画面のキャストを一時停止する</translation>
 <translation id="3202578601642193415">新しい順</translation>
 <translation id="3207344462385471911">最近のアクティビティに基づいて、興味のありそうな検索候補とショッピングの割引が表示されています。
@@ -2172,7 +2171,6 @@
 <translation id="3359465538772230055">タスクはありません</translation>
 <translation id="3360297538363969800">印刷できませんでした。プリンタを確認してもう一度お試しください。</translation>
 <translation id="3360306038446926262">ウィンドウ</translation>
-<translation id="3361954577771524115">アプリから</translation>
 <translation id="3362915550009543917">静謐さと知的な雰囲気をたたえる黄色の草地を描いた穏やかな油絵。</translation>
 <translation id="3363202073972776113">この新しいプロフィールは組織によって管理されます。<ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl キーまたは Alt キーのいずれかを使用してください</translation>
@@ -2321,7 +2319,6 @@
 <translation id="3519014757432845220">通知の内容とサイトの URL を Google と共有して、スパム対策の改善にご協力ください。人間のレビュアーがコンテンツを確認する場合があります。</translation>
 <translation id="3519382402703204668">タブを選択</translation>
 <translation id="3519564332031442870">バックエンドの印刷サービス</translation>
-<translation id="3519938335881974273">ページを別名で保存...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> で続行できません</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> の保存済みデータを削除します</translation>
 <translation id="3523447078673133727">サイトにハンド トラッキングを許可しない</translation>
@@ -3144,7 +3141,6 @@
 <translation id="4381997246130185847">外出先で、前回使用したタブグループを開いたり、新しいタブグループを作成したりできます</translation>
 <translation id="4384652540891215547">拡張機能を有効にする</translation>
 <translation id="438503109373656455">サラトガ</translation>
-<translation id="4385146930797718821">スクリーンショットをクリップボードにコピーしました</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{この拡張機能はサポートが終了したため、オフになりました}other{これらの拡張機能はサポートが終了したため、オフになりました}}</translation>
 <translation id="4386435410933281983">保存できません。もう一度お試しください</translation>
 <translation id="4387890294700445764">不正使用されたパスワード</translation>
@@ -4410,7 +4406,6 @@
 <translation id="5820751560028604030">ローカルへのダウンロードがブロックされました</translation>
 <translation id="5821565227679781414">ショートカットを作成</translation>
 <translation id="5826993284769733527">半透明</translation>
-<translation id="5827056944126565928">プロモーション コードとポイントカード</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">スキルは Google アカウントに保存されます</translation>
 <translation id="5828181959764767444">日の入り</translation>
@@ -4615,7 +4610,6 @@
 <translation id="6057312498756061228">このファイルはセキュリティ チェックには大きすぎます。開けるファイルは 50 MB までです。</translation>
 <translation id="6057381398996433816">このサイトではモーション センサーと光センサーの使用がブロックされています。</translation>
 <translation id="6059652578941944813">証明書の階層</translation>
-<translation id="6063284707309177505">QR コードを作成</translation>
 <translation id="606449270532897041">サイトデータを管理</translation>
 <translation id="6065289257230303064">証明書のサブジェクトのディレクトリ属性</translation>
 <translation id="6069799426896362048">ビューを分離</translation>
@@ -5840,7 +5834,6 @@
 <translation id="7362387053578559123">サイトが Bluetooth デバイスへの接続を要求できるようにする</translation>
 <translation id="7363349185727752629">プライバシー設定のガイド</translation>
 <translation id="7364591875953874521">アクセスを要求しました</translation>
-<translation id="7364745943115323529">キャスト...</translation>
 <translation id="7364796246159120393">ファイルを選択</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - 固定済み</translation>
 <translation id="7366415735885268578">サイトの追加</translation>
@@ -6676,6 +6669,7 @@
 <translation id="8284326494547611709">字幕</translation>
 <translation id="8285625579699113397">お客様のアカウント</translation>
 <translation id="8286036467436129157">ログイン</translation>
+<translation id="8287009018010202411">仕事効率化</translation>
 <translation id="8287902281644548111">API 呼び出しまたは URL で検索</translation>
 <translation id="8288032458496410887">「<ph name="APP" />」をアンインストール...</translation>
 <translation id="8291415872436043161">Chrome をダウンロードする</translation>

@@ -1184,7 +1184,6 @@
 <translation id="229524410604268773">Отключить в настройках</translation>
 <translation id="2295864384543949385">Результатов: <ph name="NUM_RESULTS" /></translation>
 <translation id="2296218178174497398">Обнаружение устройств</translation>
-<translation id="2297822946037605517">Поделиться этой страницей</translation>
 <translation id="229871422646860597">Открепить от панели инструментов</translation>
 <translation id="2299734369537008228">Ползунок с минимальным значением "<ph name="MIN_LABEL" />" и максимальным значением "<ph name="MAX_LABEL" />"</translation>
 <translation id="2300332192655962933">Файл недоступен на сайте</translation>
@@ -1302,7 +1301,6 @@
 <translation id="2438853563451647815">Нет соединения с принтером</translation>
 <translation id="2439626940657133600">Загрузка страницы <ph name="WINDOW_TITLE" />…</translation>
 <translation id="2440604414813129000">Просмотреть и&amp;сходный код</translation>
-<translation id="244071666433939959">Приложения открываются в новом окне.</translation>
 <translation id="2442916515643169563">Тень текста</translation>
 <translation id="2443487764245141020">Возможно, сайтам потребуется распознавать ваше устройство с помощью идентификатора.</translation>
 <translation id="2444282212665587861">обновление, обновления, обновить, версия, сборка, информация, проверить наличие обновлений</translation>
@@ -2016,6 +2014,7 @@
 <translation id="3195773549050092642">Gemini перестанет выполнять задачу</translation>
 <translation id="3199637719075529971">Эта вкладка подключена к последовательному порту</translation>
 <translation id="3201237270673604992">в обратном алфавитном порядке</translation>
+<translation id="3201749168732432347">Предложения и карты постоянного клиента</translation>
 <translation id="3202499879214571401">Приостановить трансляцию экрана на устройство "<ph name="DEVICE_NAME" />"</translation>
 <translation id="3202578601642193415">Самая новая страница</translation>
 <translation id="3207344462385471911">На основании ваших недавних действий мы показываем варианты поисковых запросов и скидки, которые могут вас заинтересовать.
@@ -2174,7 +2173,6 @@
 <translation id="3359465538772230055">Задач нет.</translation>
 <translation id="3360297538363969800">Не удалось распечатать документ. Проверьте, всё ли в порядке с принтером, и повторите попытку.</translation>
 <translation id="3360306038446926262">Окна</translation>
-<translation id="3361954577771524115">Из приложения</translation>
 <translation id="3362915550009543917">Луг в желтых тонах. Картина маслом, вызывающая чувство покоя и задумчивое настроение.</translation>
 <translation id="3363202073972776113">Новым профилем будет управлять ваша организация. <ph name="BEGIN_LINK" />Подробнее…<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Необходимо использовать Ctrl или Alt</translation>
@@ -2323,7 +2321,6 @@
 <translation id="3519014757432845220">Отправляйте контент уведомлений и URL сайтов в Google. Это поможет нам улучшать защиту от спама. Контент могут проверять специалисты.</translation>
 <translation id="3519382402703204668">Выберите вкладку</translation>
 <translation id="3519564332031442870">Серверная служба печати</translation>
-<translation id="3519938335881974273">Сохранить страницу как…</translation>
 <translation id="3521388823983121502">Не удалось войти через <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Удалить сохраненные данные для <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Запретить сайтам отслеживать движения рук</translation>
@@ -3146,7 +3143,6 @@
 <translation id="4381997246130185847">Вы можете прямо на ходу продолжать работу со своими группами вкладок или создавать новые.</translation>
 <translation id="4384652540891215547">Активация расширения</translation>
 <translation id="438503109373656455">Скачки</translation>
-<translation id="4385146930797718821">Скриншот скопирован в буфер обмена</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Это расширение отключено, потому что оно больше не поддерживается}one{Эти расширения отключены, потому что они больше не поддерживаются}few{Эти расширения отключены, потому что они больше не поддерживаются}many{Эти расширения отключены, потому что они больше не поддерживаются}other{Эти расширения отключены, потому что они больше не поддерживаются}}</translation>
 <translation id="4386435410933281983">Не удалось сохранить. Попробуйте ещё раз.</translation>
 <translation id="4387890294700445764">Раскрытые пароли</translation>
@@ -4414,7 +4410,6 @@
 <translation id="5820751560028604030">Скачивание на устройство заблокировано</translation>
 <translation id="5821565227679781414">Создать ярлык</translation>
 <translation id="5826993284769733527">Полупрозрачный</translation>
-<translation id="5827056944126565928">Промокоды и карты постоянного клиента</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Специализированные действия сохраняются в аккаунте Google</translation>
 <translation id="5828181959764767444">Закат</translation>
@@ -4619,7 +4614,6 @@
 <translation id="6057312498756061228">Этот файл слишком большой для проверки безопасности. Можно открывать файлы до 50 МБ.</translation>
 <translation id="6057381398996433816">Этому сайту запрещено использовать датчики движения и освещенности</translation>
 <translation id="6059652578941944813">Иерархия сертификатов</translation>
-<translation id="6063284707309177505">Создать QR-код</translation>
 <translation id="606449270532897041">Управление данными сайтов</translation>
 <translation id="6065289257230303064">Атрибуты каталога субъекта сертификата</translation>
 <translation id="6069799426896362048">Выйти из параллельного просмотра</translation>
@@ -5849,7 +5843,6 @@
 <translation id="7362387053578559123">Разрешить сайтам отправлять запрос на подключение к устройствам Bluetooth</translation>
 <translation id="7363349185727752629">Все о настройках конфиденциальности</translation>
 <translation id="7364591875953874521">Расширения, запросившие доступ</translation>
-<translation id="7364745943115323529">Транслировать...</translation>
 <translation id="7364796246159120393">Выберите файл</translation>
 <translation id="7365995455115045224">Вкладка "<ph name="WINDOW_TITLE" />" закреплена</translation>
 <translation id="7366415735885268578">Добавление сайта</translation>
@@ -6685,6 +6678,7 @@
 <translation id="8284326494547611709">Субтитры</translation>
 <translation id="8285625579699113397">Ваш аккаунт</translation>
 <translation id="8286036467436129157">Войти</translation>
+<translation id="8287009018010202411">Работа</translation>
 <translation id="8287902281644548111">Поиск по URL или запросу к API</translation>
 <translation id="8288032458496410887">Удалить приложение "<ph name="APP" />"...</translation>
 <translation id="8291415872436043161">Скачать Chrome</translation>

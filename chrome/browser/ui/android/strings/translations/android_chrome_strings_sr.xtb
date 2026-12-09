@@ -498,6 +498,7 @@
 <translation id="2909615210195135082">Google платформа за обавештења</translation>
 <translation id="2912247081180973411">Затвори прозоре</translation>
 <translation id="2912345083818861431">Користите откључавање екрана да бисте видели отворене картице без архивирања</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Иди на подешавања</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, картица са искљученим звуком</translation>
 <translation id="2923908459366352541">Назив је неважећи</translation>
@@ -1065,6 +1066,7 @@ Google налог можда има друге облике историје п�
 <translation id="5075939510584558547">Сачувајте без шифровања</translation>
 <translation id="5078638979202084724">Обележавање свих картица</translation>
 <translation id="5085038751173179818">Пријавите се на овај сајт и у Chrome да би вам обележивачи и други садржај били доступни на свим уређајима</translation>
+<translation id="5086082738160935172">Уређај са интерфејсом за људе</translation>
 <translation id="509429900233858213">Дошло је до грешке.</translation>
 <translation id="5096775069898886423">За сајтове који не подржавају безбедне везе, добијајте упозорење пре него што посетите сајт</translation>
 <translation id="510275257476243843">Још 1 сат</translation>
@@ -1566,6 +1568,7 @@ Google налог можда има друге облике историје п�
 <translation id="6944854424004126054">Вратите прозор</translation>
 <translation id="6945221475159498467">Изабери</translation>
 <translation id="6955535239952325894">Ово подешавање је онемогућено у прегледачима којима се управља</translation>
+<translation id="6958021969402497717">Организација не дозвољава додатне налоге</translation>
 <translation id="6963766334940102469">Избриши обележиваче</translation>
 <translation id="6964300328304469089">Тренутно је изабрано <ph name="NAME" />, <ph name="EMAIL" />. Одаберите налог.</translation>
 <translation id="696447261358045621">Изађи из режима без архивирања</translation>

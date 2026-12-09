@@ -1196,7 +1196,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="229524410604268773">Izklopi v nastavitvah</translation>
 <translation id="2295864384543949385">Št. rezultati: <ph name="NUM_RESULTS" /></translation>
 <translation id="2296218178174497398">Odkrivanje naprav</translation>
-<translation id="2297822946037605517">Skupna raba te strani</translation>
 <translation id="229871422646860597">Odpni iz orodne vrstice</translation>
 <translation id="2299734369537008228">Drsnik: od <ph name="MIN_LABEL" /> do <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Datoteka ni bila na voljo na spletnem mestu</translation>
@@ -1314,7 +1313,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2438853563451647815">Povezava s tiskalnikom ni vzpostavljena</translation>
 <translation id="2439626940657133600">Nalaganje: <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Ogled v&amp;ira</translation>
-<translation id="244071666433939959">Aplikacije se odprejo v oknu</translation>
 <translation id="2442916515643169563">Senčenje besedila</translation>
 <translation id="2443487764245141020">Spletna mesta bodo morda morala tudi prepoznati napravo z identifikatorjem.</translation>
 <translation id="2444282212665587861">posodobitev, posodobitve, nadgradnja, različica, gradnja, informacije, preveri, ali so na voljo posodobitve</translation>
@@ -2028,6 +2026,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3195773549050092642">Gemini bo ustavil opravilo</translation>
 <translation id="3199637719075529971">Ta zavihek je povezan s serijskimi vrati</translation>
 <translation id="3201237270673604992">Od Ž do A</translation>
+<translation id="3201749168732432347">Ponudbe in kartice zvestobe</translation>
 <translation id="3202499879214571401">Začasno zaustavi predvajanje zaslona v napravi <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Najnovejše</translation>
 <translation id="3207344462385471911">Prikazani so predlagani iskanja in popusti za nakupovanje, ki bi vas glede na nedavno dejavnost morda zanimali.
@@ -2186,7 +2185,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3359465538772230055">Ni opravil</translation>
 <translation id="3360297538363969800">Tiskanje ni uspelo. Preverite tiskalnik in poskusite znova.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">Iz aplikacije</translation>
 <translation id="3362915550009543917">Spokojna oljna slika s travnikom v rumenih odtenkih, ki vzbuja občutek mirnosti in intelektualnega premisleka.</translation>
 <translation id="3363202073972776113">Ta novi profil bo upravljala vaša organizacija. <ph name="BEGIN_LINK" />Več o tem<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Uporabite Ctrl ali Alt</translation>
@@ -2335,7 +2333,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3519014757432845220">S pošiljanjem vsebine obvestil in URL-ja spletnega mesta Googlu lahko pomagate izboljšati zaščito pred neželeno vsebino. Vsebino bodo morda pregledali ljudje.</translation>
 <translation id="3519382402703204668">Izberite zavihek</translation>
 <translation id="3519564332031442870">Zaledna storitev za tiskanje</translation>
-<translation id="3519938335881974273">Shrani stran kot …</translation>
 <translation id="3521388823983121502">Z računom ponudnika identitete <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ni mogoče nadaljevati</translation>
 <translation id="3521405806571557477">Izbris shranjenih podatkov za <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Spletnim mestom ni dovoljeno sledenje potezam z dlanmi</translation>
@@ -3158,7 +3155,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4381997246130185847">Na poti lahko nadaljujete, kjer ste končali, ali ustvarjate nove skupine zavihkov</translation>
 <translation id="4384652540891215547">Aktivirajte razširitev</translation>
 <translation id="438503109373656455">Kovačeva kobila</translation>
-<translation id="4385146930797718821">Posnetek zaslona je bil kopiran v odložišče</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Ta razširitev je bila izklopljena, ker ni več podprta}one{Te razširitve so bile izklopljene, ker niso več podprte}two{Te razširitve so bile izklopljene, ker niso več podprte}few{Te razširitve so bile izklopljene, ker niso več podprte}other{Te razširitve so bile izklopljene, ker niso več podprte}}</translation>
 <translation id="4386435410933281983">Ni mogoče shraniti. Poskusite znova</translation>
 <translation id="4387890294700445764">Ogrožena gesla</translation>
@@ -4428,7 +4424,6 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="5820751560028604030">Lokalni prenos je blokiran</translation>
 <translation id="5821565227679781414">Ustvari bližnjico</translation>
 <translation id="5826993284769733527">Polprosojno</translation>
-<translation id="5827056944126565928">Promocijske kode in kartice zvestobe</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Veščine so shranjene v računu Google</translation>
 <translation id="5828181959764767444">Sončni zahod</translation>
@@ -4633,7 +4628,6 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6057312498756061228">Ta datoteka je prevelika za varnostno preverjanje. Odpreti je mogoče datoteke do 50 MB.</translation>
 <translation id="6057381398996433816">Temu spletnemu mestu je preprečena uporaba tipal gibanja in svetlobe.</translation>
 <translation id="6059652578941944813">Hierarhija potrdil</translation>
-<translation id="6063284707309177505">Ustvari kodo QR</translation>
 <translation id="606449270532897041">Upravljanje podatkov spletnih mest</translation>
 <translation id="6065289257230303064">Atributi imenika subjekta potrdila</translation>
 <translation id="6069799426896362048">Ločeni pogledi</translation>
@@ -5863,7 +5857,6 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7362387053578559123">Spletna mesta lahko zahtevajo vzpostavitev povezave z napravami Bluetooth.</translation>
 <translation id="7363349185727752629">Vodnik po vaših izbirah zasebnosti</translation>
 <translation id="7364591875953874521">Zahteva za dostop</translation>
-<translation id="7364745943115323529">Predvajaj ...</translation>
 <translation id="7364796246159120393">Izberite datoteko</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – pripeto</translation>
 <translation id="7366415735885268578">Dodajanje spletnega mesta</translation>
@@ -6699,6 +6692,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8284326494547611709">Napisi</translation>
 <translation id="8285625579699113397">Vaš račun</translation>
 <translation id="8286036467436129157">Prijava</translation>
+<translation id="8287009018010202411">Storilnost</translation>
 <translation id="8287902281644548111">Iskanje po klicu API-jul/URL-ju</translation>
 <translation id="8288032458496410887">Odmeščanje aplikacije <ph name="APP" /> …</translation>
 <translation id="8291415872436043161">Prenesi Chrome</translation>

@@ -844,6 +844,7 @@
 <translation id="3610866916973186448">Oo, i-delete</translation>
 <translation id="3616161326314492065">Kumuha ng mga larawan at i-share sa Gemini para makagawa at mag-remix ng mga larawan.</translation>
 <translation id="3622175633937495219">History ng Paghahanap (<ph name="COUNT" /> ang nakita)</translation>
+<translation id="3622367523017909177">Kailangan ng Gemini ang tulong mo sa hakbang na ito</translation>
 <translation id="3625008969091706597">Puwede mong i-swipe ang gilid na bahagi para bumalik.</translation>
 <translation id="362709345066740529">I-customize dito ang iyong mga card, feed, at higit pa</translation>
 <translation id="3630104167004786843">Huwag tumanggap ng mga update</translation>
@@ -2634,7 +2635,6 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="9090979472668095374">Sabihin ang mga tugon</translation>
 <translation id="9094033019050270033">I-update ang password</translation>
 <translation id="9098541895599151034">Mag-delete ng <ph name="NUMBER_OF_ACCOUNTS" /> (na) Password?</translation>
-<translation id="909874878420399003">Awtomatikong pagsusumite</translation>
 <translation id="9099233023029360602">Tanungin palagi kung aling account ang gagamitin</translation>
 <translation id="9099821309562615674">Tiyaking malinaw at nasa frame ang text na tina-translate mo.</translation>
 <translation id="9100610230175265781">Kinakailangan ang passphrase</translation>

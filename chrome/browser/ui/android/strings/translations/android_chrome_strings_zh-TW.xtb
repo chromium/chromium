@@ -498,6 +498,7 @@
 <translation id="2909615210195135082">Google 通知平台</translation>
 <translation id="2912247081180973411">關閉視窗</translation>
 <translation id="2912345083818861431">透過螢幕鎖定畫面查看開啟的無痕分頁</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />，<ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">前往設定</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />，已設為靜音的分頁</translation>
 <translation id="2923908459366352541">名稱無效</translation>
@@ -1065,6 +1066,7 @@
 <translation id="5075939510584558547">不加密直接儲存</translation>
 <translation id="5078638979202084724">將所有分頁加入書籤</translation>
 <translation id="5085038751173179818">登入這個網站和 Chrome，即可在所有裝置上存取書籤和其他設定。</translation>
+<translation id="5086082738160935172">HID</translation>
 <translation id="509429900233858213">發生錯誤。</translation>
 <translation id="5096775069898886423">如果網站不支援安全連線，系統會在造訪前發出警告</translation>
 <translation id="510275257476243843">還剩 1 小時</translation>

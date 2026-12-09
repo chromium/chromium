@@ -799,6 +799,13 @@ Si no estableces la política, su comportamiento se determina según la polític
       Para obtener información detallada sobre los patrones de <ph name="URL_LABEL" /> válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />).</translation>
 <translation id="1539343118617844331">Institución educativa</translation>
 <translation id="154021430160122148">Configurar la URL de la aplicación web de <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> (BETA)</translation>
+<translation id="1541482833074577368">Esta política dejó de estar disponible en la versión M156. En su lugar, usa <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />.
+
+Para conservar el comportamiento actual de inhabilitar <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />, configura <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> con "url_pattern" establecido en "*" y "blocked_types" establecido en ["payments", "deals_and_rewards"]. "deals_and_rewards" es compatible a partir de Chrome 161. Chrome 157 a 160 lo ignoran, pero Chrome 154 a 156 rechazan toda la política si está presente, así que usa ["payments"] para esas versiones.
+
+Si estableces la política como verdadera o no la estableces, los usuarios podrán controlar las sugerencias de Autocompletar para las tarjetas de crédito en la IU.
+
+Si la estableces como falsa, la función Autocompletar nunca sugerirá ni completará información de las tarjetas de crédito, ni guardará información adicional relacionada que envíen los usuarios cuando navegan por la Web.</translation>
 <translation id="1542491165152947087">Permitir que los usuarios activen o desactiven la configuración de <ph name="PRIVACY_SANDBOX_NAME" /> de temas de anuncios en sus dispositivos</translation>
 <translation id="1542958897137600427">Habilitar el aprovisionamiento de certificados de cliente</translation>
 <translation id="1550295162561011575">Si estableces esta política, los administradores podrán configurar la automatización de la ejecución de apps en dispositivos <ph name="PRODUCT_NAME" />. Estas apps se pueden ejecutar con el acceso del usuario, o los usuarios pueden ejecutarlas juntas desde el selector.</translation>
@@ -1945,11 +1952,6 @@ agente de resolución asociado al agente de resolución configurado por el usuar
 Si la inhabilitas, estos documentos se abrirán automáticamente en <ph name="BASIC_EDITOR_NAME" />.
 
 Si no estableces la política para los usuarios generales, equivale a habilitarla (se descargarán archivos). Si no la estableces para los usuarios empresariales, equivale a inhabilitarla (los archivos se abrirán en <ph name="BASIC_EDITOR_NAME" />).</translation>
-<translation id="2160336427036785721">Configura la cantidad de memoria que puede usar una única instancia de <ph name="PRODUCT_NAME" /> antes de que se empiecen a descartar las pestañas (es decir que se liberará la memoria que utiliza la pestaña, la cual se deberá volver a cargar cuando se seleccione), a fin de ahorrar memoria.
-
-      Si estableces la política, el navegador comenzará a descartar pestañas para ahorrar memoria cuando se supere el límite. Sin embargo, no hay garantía de que el navegador se ejecute siempre por debajo del límite. Se redondeará a 1024 cualquier valor por debajo de 1024.
-
-      Si no estableces esta política, el navegador solo comenzará a ahorrar memoria cuando detecte que queda poca cantidad de memoria física disponible en la máquina.</translation>
 <translation id="2161348910646846717">Permitir que los usuarios cambien el canal de versiones</translation>
 <translation id="2162703823039992020">Integraciones contextuales de los servicios de Google en <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2166155400701622446"><ph name="PRODUCT_NAME" /> incluye una lista de puertos restringidos. Las conexiones a esos puertos no podrán completarse. Esta configuración permite omitir esa lista. El valor es una lista separada por comas que incluye cero o más puertos en los que se permiten las conexiones de salida.
@@ -3698,6 +3700,15 @@ Si la inhabilitas o no la estableces, nunca se mostrará el menú de accesibilid
 Cuando esta política se establezca en 1, se aplicarán las políticas <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> y <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> en el permiso del usuario, incluso si no está afiliado.</translation>
 <translation id="3152135410085709340">Permitir el acceso de archivo local a las URLs de file:// para estos sitios en el Lector de PDF</translation>
 <translation id="3152425128389603870">Habilitar el modo de escritorio unificado y activarlo de forma predeterminada</translation>
+<translation id="3159066598097162633">Esta política configura el certificado de cliente administrado que se aprovisiona cuando se habilita <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />.
+
+El campo <ph name="COMMON_NAME_SOURCE_FIELD" /> especifica la fuente del nombre común (CN) del asunto del certificado:
+
+- Si no se establece o se establece en <ph name="DEVICE_ID_VALUE" />, el nombre común del asunto del certificado se especifica como el ID de dispositivo virtual del navegador administrado.
+
+- Si se establece en <ph name="COMPUTER_NAME_VALUE" />, el nombre común del asunto del certificado se especifica como el nombre de host de la máquina. En <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> usa el nombre del dispositivo (se usa el modelo de hardware si el nombre no está configurado o <ph name="DEVICE_ID_VALUE" /> si el modelo no está disponible). En <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> usa la clave <ph name="DEVICE_NAME_KEY" /> de la configuración de la app administrada por MDM (recurre a <ph name="DEVICE_ID_VALUE" /> cuando la clave no está configurada o está vacía).
+
+Esta política no tiene efecto si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> está inhabilitada o no se estableció.</translation>
 <translation id="3159375329008977062">El usuario está habilitado para exportar o importar contenedores de Crostini mediante la IU</translation>
 <translation id="3163880369487075383">Esta política controla si se puede borrar window.name para las navegaciones de nivel superior
 entre sitios que dan como resultado la creación de un nuevo
@@ -4323,6 +4334,15 @@ Si no estableces esta política para un sitio, se aplicará la política de <ph 
 
 Esto reemplaza la política <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />, que dejó de estar disponible.</translation>
 <translation id="3568762199045490351">Si setTimeout() de JavaScript tiene un tiempo de espera de 0 ms, se restringirá a 1 ms.</translation>
+<translation id="3571041729497998928">Esta política configura el certificado de cliente administrado que se aprovisiona cuando se habilita <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />.
+
+El campo <ph name="COMMON_NAME_SOURCE_FIELD" /> especifica la fuente del nombre común (CN) del sujeto del certificado:
+
+- Si no se establece o se establece en <ph name="PROFILE_ID_VALUE" />, el nombre común del sujeto del certificado se especifica como el ID del perfil del navegador.
+
+- Si se establece en <ph name="COMPUTER_NAME_VALUE" />, el nombre común del asunto del certificado se especifica como el nombre de host de la máquina cuando el usuario dio su consentimiento para compartir los indicadores del dispositivo o está afiliado al navegador administrado. De lo contrario, se usa el ID del perfil del navegador (<ph name="PROFILE_ID_VALUE" />). En <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> usa el nombre del dispositivo (se usa el modelo de hardware si no se establece un nombre o <ph name="PROFILE_ID_VALUE" /> si el modelo no está disponible) cuando se permite. En <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> usa la clave <ph name="DEVICE_NAME_KEY" /> de la configuración de la app administrada por MDM (recurre a <ph name="PROFILE_ID_VALUE" /> cuando la clave no está configurada o está vacía). Nota: Si estableces esta propiedad en <ph name="COMPUTER_NAME_VALUE" />, se usará una propiedad a nivel del dispositivo en un certificado con alcance de perfil, lo que tiene implicaciones de privacidad en dispositivos compartidos o no administrados, ya que el nombre de host de la máquina (o el nombre del dispositivo en <ph name="ANDROID_NAME" /> o el nombre del dispositivo MDM en <ph name="IOS_NAME" />) se incluirá en el certificado.
+
+Esta política no tiene efecto si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> está inhabilitada o no se estableció.</translation>
 <translation id="3574450691573438824">Inhabilitar la carga de registros del sistema del dispositivo</translation>
 <translation id="357461884473178606">Lista de servidores proxy que permiten todos los esquemas de autenticación de HTTP</translation>
 <translation id="3575011234198230041">Autenticación HTTP</translation>
@@ -4533,21 +4553,6 @@ También se debe habilitar la transferencia de datos con Takeout para que la app
 <translation id="370314752761795411">Iniciar <ph name="PRODUCT_NAME" /> con <ph name="MS_WIN_NAME" /></translation>
 <translation id="3711895659073496551">Suspender</translation>
 <translation id="3712861436661566358">Aplicar de manera forzosa la separación de perfiles</translation>
-<translation id="3715589988915487768">Configura una lista de dominios de aprovisionamiento (PvD) que <ph name="PRODUCT_NAME" /> usará para recuperar la configuración del proxy de forma dinámica.
-
-Esta política permite especificar una lista de nombres de dominio o URI de recursos que representan dominios de aprovisionamiento, tal como se define en RFC 8801 ("Descubrimiento de nombres de dominio y datos de aprovisionamiento"). Para cada PvD, el navegador resuelve la configuración JSON correspondiente haciendo una solicitud HTTPS a la ruta de acceso del extremo conocido: "https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />]/.well-known/pvd".
-
-Cada entrada de la lista especifica lo siguiente:
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: El identificador del dominio de aprovisionamiento (un nombre de dominio).
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: La configuración de autenticación opcional. Si no se configura o se establece como "ninguna", no se realiza ninguna autenticación. Cuando se establece en "profile_bearer_token", el navegador recupera un token de acceso de OAuth2 con el permiso proporcionado para la cuenta principal con la que se accedió y lo adjunta en el encabezado "Authorization" como un token "Bearer".
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Una lista opcional de encabezados HTTP personalizados para incluir cuando se consulta el extremo de PvD. Se pueden inyectar valores dinámicos, como "profile_id" (que representa un identificador único y estable del perfil del navegador en el dispositivo, lo que permite la segmentación de la configuración por perfil) o "accept_language" (que representa los idiomas preferidos del navegador).
-
-Las configuraciones recuperadas se analizan según el esquema RFC 8801. Solo se aplican las reglas de enrutamiento y los proxies relacionados con la configuración del proxy de la carga útil JSON del PvD. Si no estableces esta política, no se consultará ni se usará ningún dominio de aprovisionamiento para recuperar la configuración del proxy.
-
-Esta política se puede establecer a nivel del usuario solo si el usuario está afiliado al navegador, si el navegador no está administrado o si la política <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> se establece en 1.</translation>
 <translation id="3719826155360621982">Página principal</translation>
 <translation id="3724039569609354541">Utilizar el comportamiento predeterminado al decidir si los sitios web pueden hacer solicitudes a extremos de red</translation>
 <translation id="3726715125055227414">Esta política configura <ph name="PRODUCT_OS_NAME" /> para ordenar sus algoritmos de acuerdo de claves preferidos (grupos admitidos) en TLS 1.3 para reflejar una preferencia por los algoritmos que fueron aprobados por un régimen de cumplimiento específico cuando se realizan solicitudes de red desde la pantalla de acceso.
@@ -5709,6 +5714,29 @@ Ahora, la presencia de estos caracteres hará que se ignore toda la cadena de co
 Si estableces la política como verdadera (configuración predeterminada), se habilitará el nuevo comportamiento.
 
 Si la estableces como falsa, se habilitará el comportamiento anterior.</translation>
+<translation id="4489261656264197196">Si estableces esta política, podrás especificar qué tipos de datos de Autocompletar se bloquean en patrones de URL específicos.
+
+La política se estructura como una lista de diccionarios. Cada diccionario debe contener lo siguiente:
+* "url_pattern": Un patrón de URL de configuración de contenido para el marco principal (p. ej., "https://[*.]example.com").
+* "blocked_types": Una lista de cadenas que representan las categorías de datos de Autocompletar que se bloquearán.
+
+Los valores admitidos para "blocked_types" son los siguientes:
+* "contact_info": Bloquea la posibilidad de guardar y completar la información de contacto.
+* "payments": Bloquea la posibilidad de guardar y completar tarjetas de crédito y formas de pago.
+* "identity_docs": Bloquea la posibilidad de guardar y completar documentos de identidad (p. ej., pasaporte, licencia de conducir, documento nacional de identidad).
+* "travel": Bloquea la posibilidad de guardar y completar información de viajes (p. ej., reservas de vuelos, registro de vehículos).
+* "shopping": Bloquea la posibilidad de guardar y completar información de compras (p. ej., pedidos en línea, envíos).
+* "deals_and_rewards": Bloquea la posibilidad de completar ofertas de la Billetera de Google (p. ej., códigos promocionales) y tarjetas de lealtad (se admite a partir de Chrome 161 en Windows, macOS, Linux y ChromeOS, pero aún no se admite en Android ni iOS).
+* "all": Bloquea la posibilidad de guardar y completar todos los tipos de datos de Autocompletar.
+
+Si se bloquea un tipo de datos para un sitio, se inhabilitan tanto la generación de sugerencias como la instrucción para guardar o importar datos nuevos de ese tipo en el sitio.
+
+Si una URL coincide con varias entradas de patrones en la lista, se combinan los tipos bloqueados de todas las entradas coincidentes (unión combinada). Se ignorarán los patrones de URL no válidos de la lista.
+
+Si no estableces esta política, no se bloqueará ningún tipo de datos de Autocompletar por dominio.
+
+Para obtener información detallada sobre los patrones de URL válidos, consulta:
+https://chromeenterprise.google/policies/url-patterns. Se admite el comodín *, este patrón busca coincidencias entre una URL y cualquier esquema, puerto y ruta de acceso.</translation>
 <translation id="4491607814095953976">Elegir si se puede inhabilitar la configuración de <ph name="PRIVACY_SANDBOX_NAME" /> de medición de anuncios</translation>
 <translation id="4492287494009043413">Inhabilitar la toma de capturas de pantalla</translation>
 <translation id="4494132853995232608">DTC wilco</translation>
@@ -6076,17 +6104,6 @@ Esta política está limitada a 1,000 entradas.</translation>
       Si no estableces esta política, se mostrarán todos los servidores de impresión ya que no se filtrará ninguno.
 
       Esta política es obsoleta; usa la política <ph name="EXTERNAL_PRINT_SERVERS_ALLOWLIST" /> en su lugar.</translation>
-<translation id="4667462525936265103">Esta política controla si los usuarios pueden incorporar datos de navegación existentes en un perfil administrado que se crea después de que acceda una cuenta administrada al área de contenido.
-
-Si no estableces esta política o la estableces como <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (valor 1), el usuario podrá incorporar los datos de navegación existentes en el perfil administrado si lo desea. La casilla de verificación del diálogo de creación del perfil estará visible y desmarcada de forma predeterminada.
-
-Si estableces esta política como <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (valor 2), el usuario podrá incorporar los datos de navegación existentes en el perfil administrado si lo desea. La casilla de verificación del diálogo de creación del perfil estará visible y marcada de forma predeterminada. Esta opción solo se permite en dispositivos administrados.
-
-Si estableces esta política como <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (valor 3), el usuario no podrá incorporar ningún dato de navegación existente al perfil administrado. La casilla de verificación del diálogo de creación del perfil no estará visible.
-
-Si se incorporan los datos de navegación existentes al perfil administrado, el perfil actual pasará a ser administrado. No se creará un perfil nuevo.
-
-Si no se incorporan los datos de navegación existentes al perfil administrado, se creará un nuevo perfil sin datos. Los datos de navegación existentes permanecerán en un perfil no administrado al que el usuario seguirá teniendo acceso a través del selector de perfiles.</translation>
 <translation id="4668325077104657568">Configuración de imágenes predeterminadas</translation>
 <translation id="4669292863736266737">A menos que establezcas la política <ph name="DEFAULT_GEOLOCATION_SETTING_POLICY_NAME" /> como <ph name="BLOCK_GEOLOCATION_SETTING" />, el parámetro de configuración <ph name="GLS_ENABLED" /> activará los Servicios de ubicación de Google durante la configuración inicial. Si la estableces como <ph name="GLS_DISABLED" /> o no la estableces, los Servicios de ubicación se mantendrán desactivados durante la configuración.
 
@@ -8136,11 +8153,6 @@ Si ninguna de las entradas tiene un valor de <ph name="CHROMEOS_VERSION_PROPERTY
 <translation id="5882345429632338713">Retraso antes de ejecutar otro navegador (milisegundos)</translation>
 <translation id="5883015257301027298">Configuración de cookies predeterminada</translation>
 <translation id="5883631290631802010">Habilitar la Traducción instantánea</translation>
-<translation id="5883955715467031292">El valor del encabezado, que puede contener marcadores de posición que el navegador expandirá de forma dinámica:
-
-* "${profile_id}": Se expande a un identificador único y estable que representa el perfil de navegador específico en el dispositivo (generado por el servicio de ID de perfil del navegador).
-
-* "${accept_language}": Se expande a los idiomas preferidos actuales del navegador.</translation>
 <translation id="5886280631293123880">Esta política proporciona una opción temporal para volver a habilitar un conjunto de eventos de la plataforma que ya no están disponibles y se quitaron, llamados eventos de mutación.
 Si habilitas esta política, se seguirán activando los eventos de mutación, incluso si se inhabilitaron de forma predeterminada para los usuarios normales de la Web. Si la inhabilitas o no la estableces, no se podrán activar estos eventos.
 Esta política es una solución temporal y ya no funcionará en la versión M137.</translation>
@@ -10027,7 +10039,6 @@ Si estableces la política como "<ph name="DISALLOWED_NAME" />", el usuario no p
 Si estableces la política como "<ph name="AUTOMATED_NAME" />", se configurará automáticamente el flujo de <ph name="CLOUD_UPLOAD_NAME" /> para <ph name="MICROSOFT_ONE_DRIVE_NAME" /> y <ph name="MICROSOFT_365_NAME" />, de modo que los archivos cuyos formatos coincidan se moverán a <ph name="MICROSOFT_ONE_DRIVE_NAME" /> de forma predeterminada y la app de <ph name="MICROSOFT_365_NAME" /> los controlará cuando el usuario intente abrirlos.
 
 Si no estableces la política, su función será equivalente a establecerla como "<ph name="ALLOWED_NAME" />" para los usuarios generales. Para los usuarios empresariales, se establecerá como "<ph name="DISALLOWED_NAME" />" de forma predeterminada.</translation>
-<translation id="6995141039241855398">El ID de PvD del dominio de aprovisionamiento. La URL completa del PvD será https://[ID-del-PvD]/.well-known/pvd.</translation>
 <translation id="6999948519306285655">Esta política no está disponible; usa <ph name="PROXY_SETTINGS_POLICY_NAME" /> en su lugar.
 
        Si configuras la política, podrás especificar una dirección URL para el archivo de proxy en formato .pac. Esta política solo tendrá efecto si no se especifica la política <ph name="PROXY_SETTINGS_POLICY_NAME" /> y si seleccionas <ph name="PROXY_MODE_ENUM_PAC_SCRIPT" /> con <ph name="PROXY_MODE_POLICY_NAME" />.
@@ -12409,11 +12420,6 @@ las configuren.</translation>
 <translation id="8433186206711564395">Opciones de red</translation>
 <translation id="8433769814000220721">Habilita el contenido sugerido</translation>
 <translation id="8435304381855818385">Configuración predeterminada del código dinámico</translation>
-<translation id="843609873781525167">Si estableces la política como verdadera, <ph name="PRODUCT_NAME" /> revisará siempre al iniciarse si es el navegador predeterminado, y se registrará automáticamente en caso de ser posible. Si la estableces como falsa, <ph name="PRODUCT_NAME" /> dejará de revisar si es el navegador predeterminado, y se desactivarán los controles del usuario para esta opción.
-
-      Si no la estableces, <ph name="PRODUCT_NAME" /> permitirá que los usuarios decidan si será el navegador predeterminado y, en caso de no seleccionarlo, si se mostrarán las notificaciones para el usuario.
-
-      Nota para los administradores de <ph name="MS_WIN_NAME" />: Esta opción de configuración solo podrá habilitarse en máquinas con Windows 7. Para las versiones posteriores, el usuario debe implementar un archivo con "asociaciones de apps predeterminadas" que convierta a <ph name="PRODUCT_NAME" /> en el controlador de los protocolos <ph name="HTTPS_PROTOCOL" /> y <ph name="HTTP_PROTOCOL" /> (y, opcionalmente, el protocolo <ph name="FTP_PROTOCOL" /> y otros formatos de archivo). Consulta la Ayuda de Chrome ( https://support.google.com/chrome?p=make_chrome_default_win).</translation>
 <translation id="8437147918598002525">Habilitar el Modo solo HTTPS en el modo estricto</translation>
 <translation id="8441105784056442638">Habilitar la función de restauración completa</translation>
 <translation id="844322176712318428">Permitir la API de Translator</translation>

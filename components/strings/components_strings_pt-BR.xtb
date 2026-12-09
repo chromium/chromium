@@ -138,7 +138,6 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="1227224963052638717">Política desconhecida.</translation>
 <translation id="1227677022489889280">Explique o motivo da mudança (obrigatório)</translation>
 <translation id="1228893227497259893">Identificador de entidade incorreto</translation>
-<translation id="122989279399348496">Enquanto o login estiver feito, o domínio <ph name="DOMAIN" /> pode confirmar o e-mail <ph name="EMAIL" /> em sites compatíveis para que você não precise verificar sua caixa de entrada</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (detectado automaticamente)</translation>
 <translation id="1232569758102978740">Sem título</translation>
 <translation id="1234539281285007945">O campo <ph name="FIELD_1" /> é obrigatório</translation>

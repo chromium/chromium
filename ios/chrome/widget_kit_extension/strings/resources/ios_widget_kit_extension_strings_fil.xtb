@@ -3,6 +3,8 @@
 <translationbundle lang="fil">
 <translation id="1149198577555059081">Maghanap o mag-type ng URL</translation>
 <translation id="1324575488877808473">Buksan ang Chrome para makita ang mga site na pinakamadalas mong bisitahin.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> kumpleto</translation>
+<translation id="1733575483418126769">Welcome sa Chrome</translation>
 <translation id="1861587787412926934">Default</translation>
 <translation id="2378341468609349249">Maghanap ng mga password</translation>
 <translation id="2513892053093488070">Paghahanap Gamit ang Boses</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Larong Chrome Dino</translation>
 <translation id="2922313168575194078">Ligtas na maghanap ng iyong mga naka-save na password sa Google Password Manager</translation>
 <translation id="302608144225178783">Pumunta sa larong Chrome Dino mula sa iyong Home Screen.</translation>
+<translation id="3225461661985537006">Mag-sign in para makuha ang iyong mga bookmark at higit pa</translation>
 <translation id="3296938369177810197">Paghahanap Gamit ang Boses</translation>
 <translation id="3464120926993669599">Paghahanap na Incognito</translation>
 <translation id="3501428580460217920">Maghanap o mag-navigate sa bagong tab na Incognito sa Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Maghanap sa Chrome gamit ang iyong boses.</translation>
 <translation id="405442954313519726">Maghanap o mag-navigate sa bagong tab, sa Incognito mode, gamit ang iyong boses, o gamit ang isang QR code.</translation>
 <translation id="4557098988773644458">Pumunta sa Larong Chrome Dino</translation>
+<translation id="4577530973874109012">Tapusin ang pag-set up para masulit ang Chrome</translation>
 <translation id="4678859075583681103">Magsimula ng bagong paghahanap o buksan ang iyong mga pinakabinibisitang site mula sa homepage ng iPhone mo.</translation>
 <translation id="4962772945748414465">Buksan ang WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Maghanap sa Chrome gamit ang iyong paboritong search engine.</translation>
 <translation id="5277852985315196237">Maghanap o mag-type ng URL</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Walang account</translation>
+<translation id="5663795073875845683">I-access ang iyong mga tab at history sa iba't ibang device</translation>
 <translation id="5683557219437283801">Paghahanap Gamit ang Boses</translation>
 <translation id="6022659036123304283">Gawing iyo ang Chrome</translation>
 <translation id="6179961764474023795">Mga Mabilisang Pagkilos</translation>
@@ -41,11 +46,14 @@
 mag-type ng URL</translation>
 <translation id="7317302007099170473">I-scan ang QR Code</translation>
 <translation id="744668050028871192">Maghanap</translation>
+<translation id="7716555760202003175">Malapit na!</translation>
 <translation id="7730705312376865830">Mga Shortcut sa Chrome</translation>
 <translation id="8104498668011127805">Pumunta sa Larong Chrome Dino</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Paghahanap na Incognito</translation>
 <translation id="8310150944719146950">Account</translation>
+<translation id="8450805861012624275">Kumpletuhin ang isa pang hakbang para masulit ang Chrome</translation>
+<translation id="8545037963906753110">Pag-usad ng pag-set up ng Chrome</translation>
 <translation id="8564942608461410346">Maghanap sa Chrome gamit ang iyong paboritong search engine.</translation>
 <translation id="8858765528951093286">Inalis ang account na ginagamit sa widget. Para pumili ng ibang account, i-tap ang I-edit ang Widget.</translation>
 <translation id="9175676375569833962">Maghanap

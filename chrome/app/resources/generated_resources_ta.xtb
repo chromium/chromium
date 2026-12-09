@@ -1197,7 +1197,6 @@
 <translation id="229524410604268773">அமைப்புகளில் ஆஃப் செய்</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> முடிவுகள்</translation>
 <translation id="2296218178174497398">சாதன கண்டுபிடிப்பு</translation>
-<translation id="2297822946037605517">இந்த பக்கத்தைப் பகிர்</translation>
 <translation id="229871422646860597">கருவிப்பட்டியில் இருந்து பிரித்தெடுக்கும்</translation>
 <translation id="2299734369537008228">ஸ்லைடர்: <ph name="MIN_LABEL" /> - <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">தளத்தில் ஃபைல் இல்லை</translation>
@@ -1315,7 +1314,6 @@
 <translation id="2438853563451647815">பிரிண்டருடன் இணைக்கப்படவில்லை</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> ஐ ஏற்றுகிறது</translation>
 <translation id="2440604414813129000">ஆ&amp;தாரத்தைக் காண்பி</translation>
-<translation id="244071666433939959">ஆப்ஸ் ஒரு சாளரத்தில் திறக்கும்</translation>
 <translation id="2442916515643169563">டெக்ஸ்ட் ஷேடோ</translation>
 <translation id="2443487764245141020">அடையாளங்காட்டியைப் பயன்படுத்தி உங்கள் சாதனத்தைத் தளங்கள் அடையாளங்காண வேண்டியிருக்கும்</translation>
 <translation id="2444282212665587861">புதுப்பி, புதுப்பிப்புகள், மேம்படுத்து, பதிப்பு, பதிப்பு, தகவல், புதுப்பிப்புகள் உள்ளனவா எனச் சரிபார்</translation>
@@ -2029,6 +2027,7 @@
 <translation id="3195773549050092642">Gemini பணியை நிறுத்தும்</translation>
 <translation id="3199637719075529971">இந்தப் பக்கம் ஒரு சீரியல் போர்ட் உடன் இணைக்கப்பட்டுள்ளது</translation>
 <translation id="3201237270673604992">Z - A</translation>
+<translation id="3201749168732432347">ஆஃபர்கள் மற்றும் லாயல்டி கார்டுகள்</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />க்குத் திரையை அலைபரப்புவதை இடைநிறுத்தும்</translation>
 <translation id="3202578601642193415">புத்தம் புதிது</translation>
 <translation id="3207344462385471911">உங்கள் சமீபத்திய செயல்பாடுகளின் அடிப்படையில் பரிந்துரைக்கப்படும் தேடல்களும் ஷாப்பிங் தள்ளுபடிகளும் காட்டப்படுகின்றன.
@@ -2187,7 +2186,6 @@
 <translation id="3359465538772230055">பணிகள் இல்லை</translation>
 <translation id="3360297538363969800">அச்சிடுவதில் தோல்வி. உங்கள் பிரிண்டரைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">ஆப்ஸில் இருந்து</translation>
 <translation id="3362915550009543917">அமைதி மற்றும் ஆழமான சிந்தனை உணர்வைத் தூண்டும் மஞ்சள் நிறப் புல்வெளியின் ஆயில் பெயிண்டிங்.</translation>
 <translation id="3363202073972776113">இந்தப் புதிய சுயவிவரத்தை உங்கள் நிறுவனம் நிர்வகிக்கும். <ph name="BEGIN_LINK" />மேலும் அறிக<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">கன்ட்ரோல் அல்லது ஆல்ட் விசையைப் பயன்படுத்தவும்</translation>
@@ -2336,7 +2334,6 @@
 <translation id="3519014757432845220">அறிவிப்பின் உள்ளடக்கத்தையும் தளத்தின் URLலையும் Googleளுடன் பகிர்வதன் மூலம் ஸ்பேம் பாதுகாப்பை மேம்படுத்த உதவுங்கள். உள்ளடக்கத்தை மதிப்பாய்வாளர்கள் மதிப்பாய்வு செய்யலாம்.</translation>
 <translation id="3519382402703204668">பக்கத்தைத் தேர்வுசெய்யுங்கள்</translation>
 <translation id="3519564332031442870">பின்னணிப் பிரிண்ட் சேவை</translation>
-<translation id="3519938335881974273">பக்கத்தை இவ்வாறு சேமி...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> உடன் தொடர முடியவில்லை</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> தொடர்பாகச் சேமிக்கப்பட்ட டேட்டாவை நீக்கும்</translation>
 <translation id="3523447078673133727">கைகளைத் தளங்கள் டிராக் செய்யக்கூடாது</translation>
@@ -3159,7 +3156,6 @@
 <translation id="4381997246130185847">எங்கிருந்தும், நீங்கள் விட்ட இடத்தில் இருந்து தொடரலாம் அல்லது புதிய பக்கக் குழுக்களை உருவாக்கலாம்</translation>
 <translation id="4384652540891215547">நீட்டிப்பைச் செயல்படுத்து</translation>
 <translation id="438503109373656455">சரடோகா</translation>
-<translation id="4385146930797718821">ஸ்கிரீன்ஷாட் கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{இந்த நீட்டிப்பை இனிமேல் பயன்படுத்த முடியாது என்பதால் முடக்கப்பட்டது}other{இந்த நீட்டிப்புகளை இனிமேல் பயன்படுத்த முடியாது என்பதால் முடக்கப்பட்டன}}</translation>
 <translation id="4386435410933281983">சேமிக்க முடியவில்லை. மீண்டும் முயல்க</translation>
 <translation id="4387890294700445764">களவாடப்பட்ட கடவுச்சொற்கள்</translation>
@@ -4429,7 +4425,6 @@
 <translation id="5820751560028604030">சாதனத்தில் பதிவிறக்குதல் தடுக்கப்பட்டுள்ளது</translation>
 <translation id="5821565227679781414">ஷார்ட்கட்டை உருவாக்கு</translation>
 <translation id="5826993284769733527">ஓரளவு தெரியும்</translation>
-<translation id="5827056944126565928">புரோமோ குறியீடுகள் மற்றும் லாயல்டி கார்டுகள்</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">திறன்கள் உங்கள் Google கணக்கில் சேமிக்கப்படும்</translation>
 <translation id="5828181959764767444">சூரிய அஸ்தமனம்</translation>
@@ -4634,7 +4629,6 @@
 <translation id="6057312498756061228">இந்த ஃபைல் மிகவும் பெரிதாக இருப்பதால் பாதுகாப்புச் சோதனையை மேற்கொள்ள முடியவில்லை. 50 மெ.பை. வரையுள்ள ஃபைல்களையே நீங்கள் திறக்கலாம்.</translation>
 <translation id="6057381398996433816">நகர்வு மற்றும் ஒளி சென்சார்களைப் பயன்படுத்துவதிலிருந்து இந்தத் தளம் தடைசெய்யப்பட்டுள்ளது.</translation>
 <translation id="6059652578941944813">சான்றிதழ் படிநிலை</translation>
-<translation id="6063284707309177505">QR குறியீட்டை உருவாக்கு</translation>
 <translation id="606449270532897041">தளத் தரவை நிர்வகியுங்கள்</translation>
 <translation id="6065289257230303064">சான்றிதழ் பொருள் கோப்பக பண்புக்கூறுகள்</translation>
 <translation id="6069799426896362048">காட்சிகளைப் பிரி</translation>
@@ -5858,7 +5852,6 @@
 <translation id="7362387053578559123">புளூடூத் சாதனங்களுடன் தளங்கள் இணைய முயலும்போது அனுமதி கேட்க வேண்டும்</translation>
 <translation id="7363349185727752629">உங்கள் தனியுரிமை விருப்பங்களுக்கான வழிகாட்டி</translation>
 <translation id="7364591875953874521">அணுகல் கோரப்பட்டது</translation>
-<translation id="7364745943115323529">அனுப்பு...</translation>
 <translation id="7364796246159120393">ஃபைலைத் தேர்வு செய்க</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - பின் செய்யப்பட்டது</translation>
 <translation id="7366415735885268578">தளத்தைச் சேர்</translation>
@@ -6694,6 +6687,7 @@
 <translation id="8284326494547611709">வசனங்கள்</translation>
 <translation id="8285625579699113397">உங்கள் கணக்கு</translation>
 <translation id="8286036467436129157">உள்நுழை</translation>
+<translation id="8287009018010202411">பணிச் செயல்திறன்</translation>
 <translation id="8287902281644548111">API அழைப்பு/URLபடி தேடு</translation>
 <translation id="8288032458496410887"><ph name="APP" />ஐ நிறுவல்நீக்கு...</translation>
 <translation id="8291415872436043161">Chrome உலாவியைப் பதிவிறக்கு</translation>

@@ -3,6 +3,8 @@
 <translationbundle lang="zh-TW">
 <translation id="1149198577555059081">搜尋或輸入網址</translation>
 <translation id="1324575488877808473">開啟 Chrome 即可在這裡查看你最常造訪的網站。</translation>
+<translation id="1328693270000820865">已完成 <ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">歡迎使用 Chrome</translation>
 <translation id="1861587787412926934">預設</translation>
 <translation id="2378341468609349249">搜尋密碼</translation>
 <translation id="2513892053093488070">語音搜尋</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome 恐龍遊戲</translation>
 <translation id="2922313168575194078">在 Google 密碼管理工具中安全搜尋已儲存的密碼</translation>
 <translation id="302608144225178783">從主畫面進入 Chrome 恐龍遊戲。</translation>
+<translation id="3225461661985537006">登入即可存取書籤和其他資料</translation>
 <translation id="3296938369177810197">語音搜尋</translation>
 <translation id="3464120926993669599">無痕搜尋</translation>
 <translation id="3501428580460217920">在 Chrome 中使用全新無痕分頁搜尋或瀏覽內容。</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">在 Chrome 中使用語音進行搜尋。</translation>
 <translation id="405442954313519726">你可以用新分頁、無痕模式、語音操作或 QR code 來搜尋或瀏覽網頁。</translation>
 <translation id="4557098988773644458">進入 Chrome 恐龍遊戲</translation>
+<translation id="4577530973874109012">完成設定，盡情體驗 Chrome 的完整功能</translation>
 <translation id="4678859075583681103">透過 iPhone 首頁執行新的搜尋或開啟最常造訪的網站。</translation>
 <translation id="4962772945748414465">開啟 WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">在 Chrome 中使用你喜好的搜尋引擎進行搜尋。</translation>
 <translation id="5277852985315196237">搜尋或輸入網址</translation>
 <translation id="529497070985873480">Chrome 恐龍</translation>
 <translation id="5325847452011598583">沒有帳戶</translation>
+<translation id="5663795073875845683">跨裝置存取分頁和歷史記錄</translation>
 <translation id="5683557219437283801">語音搜尋</translation>
 <translation id="6022659036123304283">打造專屬的 Chrome</translation>
 <translation id="6179961764474023795">快速操作</translation>
@@ -41,11 +46,14 @@
 輸入網址</translation>
 <translation id="7317302007099170473">掃描 QR code</translation>
 <translation id="744668050028871192">搜尋</translation>
+<translation id="7716555760202003175">就快完成了！</translation>
 <translation id="7730705312376865830">Chrome 捷徑</translation>
 <translation id="8104498668011127805">進入 Chrome 恐龍遊戲</translation>
 <translation id="8150601371542319992">智慧鏡頭</translation>
 <translation id="8171952085734471362">無痕搜尋</translation>
 <translation id="8310150944719146950">帳戶</translation>
+<translation id="8450805861012624275">再完成一個步驟，即可盡情體驗 Chrome 的完整功能</translation>
+<translation id="8545037963906753110">Chrome 設定進度</translation>
 <translation id="8564942608461410346">在 Chrome 中使用你最喜愛的搜尋引擎進行搜尋。</translation>
 <translation id="8858765528951093286">與小工具搭配使用的帳戶已移除。如要選取其他帳戶，請輕觸「編輯小工具」。</translation>
 <translation id="9175676375569833962">搜尋密碼</translation>

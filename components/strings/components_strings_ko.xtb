@@ -138,7 +138,6 @@
 <translation id="1227224963052638717">알 수 없는 정책입니다.</translation>
 <translation id="1227677022489889280">이전 사유 입력(필수)</translation>
 <translation id="1228893227497259893">잘못된 개체 식별자</translation>
-<translation id="122989279399348496">로그인되어 있는 동안에는 사용자가 받은편지함을 확인할 필요가 없도록 <ph name="DOMAIN" /> 도메인이 지원되는 사이트에서 <ph name="EMAIL" /> 주소를 확인할 수 있습니다.</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" />(자동 감지됨)</translation>
 <translation id="1232569758102978740">제목 없음</translation>
 <translation id="1234539281285007945"><ph name="FIELD_1" /> 입력란은 필수 항목입니다.</translation>

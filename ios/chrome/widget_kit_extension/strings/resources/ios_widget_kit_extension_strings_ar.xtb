@@ -3,6 +3,8 @@
 <translationbundle lang="ar">
 <translation id="1149198577555059081">‏البحث أو إدخال عنوان URL</translation>
 <translation id="1324575488877808473">‏يمكنك فتح Chrome للاطّلاع على المواقع الإلكترونية الأكثر زيارة هنا.</translation>
+<translation id="1328693270000820865">‏اكتمل بنسبة ‎<ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">‏مرحبًا بك في Chrome</translation>
 <translation id="1861587787412926934">تلقائي</translation>
 <translation id="2378341468609349249">البحث عن كلمات المرور</translation>
 <translation id="2513892053093488070">البحث الصوتي</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">‏لعبة الديناصور في Chrome</translation>
 <translation id="2922313168575194078">‏يمكنك البحث بأمان عن كلمات المرور المحفوظة في "مدير كلمات المرور في Google".</translation>
 <translation id="302608144225178783">‏انتقِل إلى لعبة الديناصور في Chrome من الشاشة الرئيسية.</translation>
+<translation id="3225461661985537006">يمكنك تسجيل الدخول للوصول إلى إشاراتك المرجعية وغيرها</translation>
 <translation id="3296938369177810197">البحث الصوتي</translation>
 <translation id="3464120926993669599">البحث في وضع التصفُّح المتخفي</translation>
 <translation id="3501428580460217920">‏يمكنك استخدام متصفِّح Chrome للبحث أو التنقّل في علامة تبويب جديدة في وضع التصفُّح المتخفي.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">‏يمكنك البحث في متصفِّح Chrome باستخدام صوتك.</translation>
 <translation id="405442954313519726">البحث أو الانتقال إلى علامة تبويب جديدة في وضع التصفُّح المتخفي باستخدام صوتك أو رمز استجابة سريعة.</translation>
 <translation id="4557098988773644458">‏الانتقال إلى لعبة الديناصور في Chrome</translation>
+<translation id="4577530973874109012">‏ننصحك بإكمال عملية الإعداد للاستفادة إلى أقصى حدّ من Chrome</translation>
 <translation id="4678859075583681103">‏ابدأ عملية بحث جديدة أو افتح المواقع الإلكترونية الأكثر زيارة من خلال الصفحة الرئيسية على هاتف iPhone.</translation>
 <translation id="4962772945748414465">‏فتح WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">‏يمكنك البحث في متصفِّح Chrome باستخدام محرك البحث المفضَّل لديك.</translation>
 <translation id="5277852985315196237">‏البحث عن عنوان URL أو إدخاله</translation>
 <translation id="529497070985873480">‏لعبة الديناصور في Chrome</translation>
 <translation id="5325847452011598583">ما مِن حساب</translation>
+<translation id="5663795073875845683">علامات التبويب والسجلّ في متناولك على جميع الأجهزة</translation>
 <translation id="5683557219437283801">البحث الصوتي</translation>
 <translation id="6022659036123304283">‏اجعل Chrome متصفِّحك الدائم</translation>
 <translation id="6179961764474023795">إجراءات سريعة</translation>
@@ -41,11 +46,14 @@
 عنوان URL أو إدخاله</translation>
 <translation id="7317302007099170473">مسح رمز الاستجابة السريعة ضوئيًا</translation>
 <translation id="744668050028871192">بحث</translation>
+<translation id="7716555760202003175">لقد أوشكت على الانتهاء.</translation>
 <translation id="7730705312376865830">‏اختصارات Chrome</translation>
 <translation id="8104498668011127805">‏الانتقال إلى لعبة الديناصور في Chrome</translation>
 <translation id="8150601371542319992">‏عدسة Google</translation>
 <translation id="8171952085734471362">البحث في وضع التصفُّح المتخفي</translation>
 <translation id="8310150944719146950">الحساب</translation>
+<translation id="8450805861012624275">‏خطوة واحدة تفصلك عن الاستفادة إلى أقصى حدّ من Chrome</translation>
+<translation id="8545037963906753110">‏مستوى تقدّم إعداد Chrome</translation>
 <translation id="8564942608461410346">‏يمكنك البحث في متصفِّح Chrome باستخدام محرك البحث المفضَّل لديك.</translation>
 <translation id="8858765528951093286">تمت إزالة الحساب المستخدَم في التطبيق المصغّر. لاختيار حساب آخر، يُرجى النقر على "تعديل التطبيق المصغّر".</translation>
 <translation id="9175676375569833962">البحث

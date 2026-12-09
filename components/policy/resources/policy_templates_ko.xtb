@@ -1914,11 +1914,6 @@ AI 기록 검색은 사용자가 방문 기록을 검색하고 페이지 제목�
 정책을 사용 중지하면 이러한 문서가 <ph name="BASIC_EDITOR_NAME" />에서 자동으로 열립니다.
 
 일반 사용자의 정책을 설정하지 않는 것은 정책이 사용 설정되는 것과 기능적으로 동일합니다(파일이 다운로드됨). 기업 사용자의 정책을 설정하지 않는 것은 정책이 사용 중지되는 것과 기능적으로 동일합니다(파일이 <ph name="BASIC_EDITOR_NAME" />에서 열림).</translation>
-<translation id="2160336427036785721">메모리 절약을 위해 탭 삭제(탭에 사용된 메모리는 회수되며 전환 시 탭이 다시 로드됨)를 시작하기 전에 단일 <ph name="PRODUCT_NAME" /> 인스턴스에서 사용할 수 있는 메모리의 양을 설정합니다.
-
-      정책이 설정되면 브라우저가 메모리 절약을 위해 제한 초과 시 탭을 삭제하기 시작합니다. 하지만 브라우저가 항상 제한 하에서 실행된다고 보장하지 않습니다. 1,024 미만의 값은 1,024로 반올림됩니다.
-
-      이 정책이 설정되지 않으면 컴퓨터의 물리적 메모리양이 부족하다고 감지된 후에만 브라우저에서 메모리 절약을 시도하기 시작합니다.</translation>
 <translation id="2161348910646846717">사용자가 출시 채널을 변경할 수 있도록 허용</translation>
 <translation id="2162703823039992020"><ph name="PRODUCT_OS_NAME" />에서 Google 서비스의 컨텍스트 통합</translation>
 <translation id="2166155400701622446"><ph name="PRODUCT_NAME" />에는 제한된 포트 목록이 내장되어 있습니다. 이 포트에는 연결이 되지 않습니다. 이 설정은 제한된 포트 목록을 우회하는 것을 허용합니다. 값은 쉼표로 구분된 목록으로, 발신 연결이 허용될 0개 이상의 포트가 나열됩니다.
@@ -4455,21 +4450,6 @@ HTTPS용 RSA 인증서에 두 가지를 모두 포함해야 합니다.</translat
 <translation id="370314752761795411"><ph name="MS_WIN_NAME" />로 <ph name="PRODUCT_NAME" /> 시작</translation>
 <translation id="3711895659073496551">일시중지</translation>
 <translation id="3712861436661566358">프로필 분리 적용</translation>
-<translation id="3715589988915487768"><ph name="PRODUCT_NAME" />에서 프록시 구성을 동적으로 가져오는 데 사용할 프로비저닝 도메인(PvD) 목록을 구성합니다.
-
-이 정책을 사용하면 RFC 8801('프로비저닝 도메인 이름 및 데이터 검색')에 정의된 대로 프로비저닝 도메인을 나타내는 도메인 이름 또는 리소스 URI 목록을 지정할 수 있습니다. 각 PvD에 대해 브라우저는 잘 알려진 엔드포인트 경로("https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />]/.well-known/pvd")에 HTTPS 요청을 전송하여 해당 JSON 구성을 확인합니다.
-
-목록의 각 항목은 다음을 지정합니다.
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: 프로비저닝 도메인의 식별자(도메인 이름)입니다.
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: 선택적 인증 구성입니다. 구성되지 않았거나 '없음'으로 설정된 경우 인증이 수행되지 않습니다. 'profile_bearer_token'으로 설정하면 브라우저가 로그인된 기본 계정에 제공된 범위로 OAuth2 액세스 토큰을 가져와 'Authorization' 헤더에 'Bearer' 토큰으로 연결합니다.
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: PvD 엔드포인트를 쿼리할 때 포함할 선택적 커스텀 HTTP 헤더 목록입니다. 'profile_id'(프로필별 구성 타겟팅을 사용 설정하는 기기의 브라우저 프로필에 대한 안정적인 고유 식별자를 나타냄) 또는 'accept_language'(브라우저의 기본 언어를 나타냄)와 같은 동적 값을 삽입할 수 있습니다.
-
-가져온 구성은 RFC 8801 스키마에 따라 파싱됩니다. PvD의 JSON 페이로드에 있는 프록시 구성 관련 라우팅 규칙 및 프록시만 적용됩니다. 이 정책을 설정하지 않으면 프로비저닝 도메인이 쿼리되거나 프록시 구성을 가져오는 데 사용되지 않습니다.
-
-이 정책은 사용자가 브라우저와 연결되어 있거나, 브라우저가 관리되지 않거나, <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 정책이 1로 설정된 경우에만 사용자 수준에서 설정할 수 있습니다.</translation>
 <translation id="3719826155360621982">홈페이지</translation>
 <translation id="3724039569609354541">웹사이트에서 네트워크 엔드포인트에 요청할 수 있는지 여부를 결정할 때 기본 동작을 사용합니다.</translation>
 <translation id="3726715125055227414">이 정책은 로그인 화면에서 네트워크 요청을 할 때 특정 규정 준수 체계에서 승인한 알고리즘에 대한 선호도를 반영하기 위해 <ph name="PRODUCT_OS_NAME" /> 제품이 TLS 1.3에서 선호하는 키 계약 알고리즘(지원되는 그룹)을 우선하도록 설정합니다.
@@ -6013,17 +5993,6 @@ SpeculationRules 미리 가져오기가 허용되지 않습니다. 이는 기존
       정책을 설정하지 않으면 필터링이 생략되고 모든 프린터 서버가 고려됩니다.
 
       이 정책은 지원 중단되었으므로 <ph name="EXTERNAL_PRINT_SERVERS_ALLOWLIST" /> 정책을 대신 사용하세요.</translation>
-<translation id="4667462525936265103">이 정책은 사용자가 관리 계정으로 콘텐츠 영역에 로그인한 후 생성된 관리 프로필로 기존 인터넷 사용 기록을 가져올 수 있는지 제어합니다.
-
-이 정책을 설정하지 않거나 <ph name="USER_OPTIN_DATA_ENUM_NAME" />(값 1)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올지 선택할 수 있습니다. 프로필 만들기 대화상자의 체크박스가 표시되며, 기본적으로는 선택 해제되어 있습니다.
-
-이 정책을 <ph name="USER_OPTOUT_DATA_ENUM_NAME" />(값 2)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올지 선택할 수 있습니다. 프로필 만들기 대화상자의 체크박스가 표시되며, 기본적으로 선택되어 있습니다. 이 옵션은 관리 기기에서만 허용됩니다.
-
-이 정책을 <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" />(값 3)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올 수 없습니다. 프로필 만들기 대화상자의 체크박스가 표시되지 않습니다.
-
-기존 인터넷 사용 기록을 관리 프로필로 가져오면 현재 프로필이 관리됩니다. 새 프로필은 생성되지 않습니다.
-
-기존 인터넷 사용 기록을 관리 프로필로 가져오지 않으면 사용 기록이 없는 프로필이 새로 생성됩니다. 기존 인터넷 사용 기록은 관리되지 않는 프로필에 남아 있으므로, 사용자는 프로필 선택 도구를 통해 해당 프로필에 계속 액세스할 수 있습니다.</translation>
 <translation id="4668325077104657568">기본 이미지 설정</translation>
 <translation id="4669292863736266737"><ph name="DEFAULT_GEOLOCATION_SETTING_POLICY_NAME" /> 정책이 <ph name="BLOCK_GEOLOCATION_SETTING" />으로 설정되지 않은 이상, <ph name="GLS_ENABLED" />를 설정하면 초기 설정 중에 Google 위치 서비스가 사용 설정됩니다. 정책을 <ph name="GLS_DISABLED" />로 설정하거나 설정하지 않으면 설정 중에 위치 서비스가 사용 중지된 상태로 유지됩니다.
 
@@ -8049,11 +8018,6 @@ Microsoft SharePoint 및 OneDrive 카드에는 추가 관리자 구성이 필요
 <translation id="5882345429632338713">대체 브라우저 실행 전 대기 시간(밀리초)</translation>
 <translation id="5883015257301027298">기본 쿠키 설정</translation>
 <translation id="5883631290631802010">실시간 번역 사용 설정</translation>
-<translation id="5883955715467031292">헤더의 값으로, 브라우저에서 동적으로 확장되는 자리표시자를 포함할 수 있습니다.
-
-* '${profile_id}': 기기의 특정 브라우저 프로필을 나타내는 안정적인 고유 식별자로 확장됩니다(브라우저의 프로필 ID 서비스에서 생성됨).
-
-* '${accept_language}': 브라우저의 현재 기본 언어로 확장됩니다.</translation>
 <translation id="5886280631293123880">이 정책은 지원 중단 및 삭제된 변형 이벤트라는 플랫폼 이벤트를 일시적으로 다시 선택할 수 있습니다.
 정책을 사용 설정하면 일반 웹 사용자에 대해 기본적으로 사용 중지된 경우에도 변형 이벤트가 계속 실행됩니다. 정책을 사용 중지하거나 설정하지 않으면 이러한 이벤트가 실행되지 않을 수 있습니다.
 이 정책은 일시적인 해결 방법이며 M137에서는 더 이상 작동하지 않습니다.</translation>
@@ -9840,7 +9804,6 @@ SkyVault 사용자에게만 적용됩니다. 즉, LocalUserFilesAllowed가 false
 정책을 '<ph name="AUTOMATED_NAME" />'로 설정하면 <ph name="MICROSOFT_ONE_DRIVE_NAME" /> 및 <ph name="MICROSOFT_365_NAME" />의 <ph name="CLOUD_UPLOAD_NAME" /> 흐름이 자동으로 설정되므로, 일치하는 파일 형식의 파일이 기본적으로 <ph name="MICROSOFT_ONE_DRIVE_NAME" />로 옮겨지며 사용자가 파일을 열려고 할 때 <ph name="MICROSOFT_365_NAME" /> 앱에서 처리됩니다.
 
 정책을 설정하지 않으면 일반 사용자를 대상으로 정책을 '<ph name="ALLOWED_NAME" />'로 설정하는 것과 기능적으로 동일합니다. 엔터프라이즈 사용자의 정책을 설정하지 않은 경우 기본값은 '<ph name="DISALLOWED_NAME" />'입니다.</translation>
-<translation id="6995141039241855398">프로비저닝 도메인의 PvD ID입니다. PvD의 전체 URL은 https://[PvD-ID]/.well-known/pvd입니다.</translation>
 <translation id="6999948519306285655">이 정책은 지원 중단되었으므로 <ph name="PROXY_SETTINGS_POLICY_NAME" /> 정책을 대신 사용하세요.
 
        정책을 설정하면 프록시 .pac 파일 URL을 지정할 수 있습니다. 이 정책은 <ph name="PROXY_SETTINGS_POLICY_NAME" /> 정책을 지정하지 않고 <ph name="PROXY_MODE_POLICY_NAME" />에 <ph name="PROXY_MODE_ENUM_PAC_SCRIPT" /> 값을 선택한 경우에만 적용됩니다.
@@ -12162,11 +12125,6 @@ URL이 허용 목록 및 차단 목록과 모두 일치하는 경우 가장 구�
 <translation id="8433186206711564395">네트워크 설정</translation>
 <translation id="8433769814000220721">추천 콘텐츠 사용 설정</translation>
 <translation id="8435304381855818385">기본 동적 코드 설정</translation>
-<translation id="843609873781525167">정책을 True로 설정하면 <ph name="PRODUCT_NAME" />에서 시작 시 항상 기본 브라우저인지 확인하며 가능한 경우 자동으로 기본 브라우저로 등록합니다. 정책을 False로 설정하면 <ph name="PRODUCT_NAME" />에서 기본 브라우저인지 확인하지 않으며 사용자가 이 옵션을 사용 중지할 수 없습니다.
-
-      정책을 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 사용자가 기본 브라우저 여부를 제어하며 기본 브라우저가 아닌 경우 사용자 알림이 표시되어야 하는지를 제어할 수 있습니다.
-
-      참고: <ph name="MS_WIN_NAME" /> 관리자의 경우 Windows 7을 실행하는 기기에서만 이 설정을 사용 설정할 수 있습니다. 이후 버전의 경우 <ph name="PRODUCT_NAME" />을(를) <ph name="HTTPS_PROTOCOL" /> 및 <ph name="HTTP_PROTOCOL" /> 프로토콜(선택적으로 <ph name="FTP_PROTOCOL" /> 프로토콜 및 기타 파일 형식)의 핸들러로 설정하는 '기본 애플리케이션 연결' 파일을 배포해야 합니다. Chrome 도움말( https://support.google.com/chrome?p=make_chrome_default_win )을 참조하세요.</translation>
 <translation id="8437147918598002525">엄격 모드에서 HTTPS 우선 모드 사용 설정</translation>
 <translation id="8441105784056442638">전체 복원 기능 사용</translation>
 <translation id="844322176712318428">Translator API 허용</translation>

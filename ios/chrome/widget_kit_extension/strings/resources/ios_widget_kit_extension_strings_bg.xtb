@@ -3,6 +3,8 @@
 <translationbundle lang="bg">
 <translation id="1149198577555059081">Търсете или въведете URL адрес</translation>
 <translation id="1324575488877808473">Отворете Chrome, за да видите най-посещаваните от вас сайтове тук.</translation>
+<translation id="1328693270000820865">Завършено: <ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">Добре дошли в Chrome</translation>
 <translation id="1861587787412926934">Основно</translation>
 <translation id="2378341468609349249">Търсене в паролите</translation>
 <translation id="2513892053093488070">Гласово търсене</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Играта с динозавъра в Chrome</translation>
 <translation id="2922313168575194078">Търсете запазените си пароли безопасно в Google Мениджър на пароли</translation>
 <translation id="302608144225178783">Влизайте в играта с динозавъра в Chrome направо от началния си екран.</translation>
+<translation id="3225461661985537006">Влезте в профила си, за да получите достъп до отметките си и др.</translation>
 <translation id="3296938369177810197">Гласово търсене</translation>
 <translation id="3464120926993669599">Търсене в режим „инкогнито“</translation>
 <translation id="3501428580460217920">Търсете или навигирайте в нов раздел в режим „инкогнито“ в Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Търсете в Chrome посредством гласа си.</translation>
 <translation id="405442954313519726">Търсете или навигирайте в нов раздел, в режим „инкогнито“, като ползвате гласа си или чрез QR код.</translation>
 <translation id="4557098988773644458">Отваряне на играта с динозавъра в Chrome</translation>
+<translation id="4577530973874109012">Завършете настройването, за да се възползвате максимално от Chrome</translation>
 <translation id="4678859075583681103">Извършвайте ново търсене или отваряйте най-посещаваните от вас сайтове от началната страница на своя iPhone.</translation>
 <translation id="4962772945748414465">Отваряне на WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Търсете в Chrome с любимата си търсеща машина.</translation>
 <translation id="5277852985315196237">Търсете или въведете URL адрес</translation>
 <translation id="529497070985873480">Динозавърът в Chrome</translation>
 <translation id="5325847452011598583">Няма профил</translation>
+<translation id="5663795073875845683">Осъществявайте достъп до разделите и историята си на всички устройства</translation>
 <translation id="5683557219437283801">Гласово търсене</translation>
 <translation id="6022659036123304283">Персонализирайте Chrome според вкуса си</translation>
 <translation id="6179961764474023795">Бързи действия</translation>
@@ -41,11 +46,14 @@
 или въведете URL адрес</translation>
 <translation id="7317302007099170473">Сканиране на QR код</translation>
 <translation id="744668050028871192">Търсене</translation>
+<translation id="7716555760202003175">Почти приключихте!</translation>
 <translation id="7730705312376865830">Преки пътища за Chrome</translation>
 <translation id="8104498668011127805">Отваряне на играта с динозавъра в Chrome</translation>
 <translation id="8150601371542319992">Обектив</translation>
 <translation id="8171952085734471362">Търсене в режим „инкогнито“</translation>
 <translation id="8310150944719146950">Профил</translation>
+<translation id="8450805861012624275">Изпълнете още една стъпка, за да се възползвате максимално от Chrome</translation>
+<translation id="8545037963906753110">Напредък при настройването на Chrome</translation>
 <translation id="8564942608461410346">Търсете в Chrome с любимата си търсеща машина.</translation>
 <translation id="8858765528951093286">Профилът, използван с приспособлението, бе премахнат. За да изберете друг, докоснете „Редактиране на приспособлението“.</translation>
 <translation id="9175676375569833962">Търсене

@@ -1197,7 +1197,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="229524410604268773">Inaktivera i inställningarna</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> resultat</translation>
 <translation id="2296218178174497398">Enhetsidentifiering</translation>
-<translation id="2297822946037605517">Dela den här sidan</translation>
 <translation id="229871422646860597">Lossa från verktygsfältet</translation>
 <translation id="2299734369537008228">Skjutreglage <ph name="MIN_LABEL" /> till <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Filen var inte tillgänglig på webbplatsen</translation>
@@ -1315,7 +1314,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2438853563451647815">Inte ansluten till skrivaren</translation>
 <translation id="2439626940657133600">Läser in <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Visa &amp;källa</translation>
-<translation id="244071666433939959">Appar öppnas i ett fönster</translation>
 <translation id="2442916515643169563">Textskugga</translation>
 <translation id="2443487764245141020">Webbplatser kanske även känner igen din enhet med hjälp av en identifierare</translation>
 <translation id="2444282212665587861">uppdatera, uppdateringar, uppgradera, version, info, informaton, sök efter uppdateringar</translation>
@@ -2029,6 +2027,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3195773549050092642">Gemini stoppar uppgiften</translation>
 <translation id="3199637719075529971">Den här fliken är ansluten till en serieport</translation>
 <translation id="3201237270673604992">Ö till A</translation>
+<translation id="3201749168732432347">Erbjudanden och stamkundskort</translation>
 <translation id="3202499879214571401">Pausa castingen av skärmen till <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Senaste</translation>
 <translation id="3207344462385471911">Förslag på sökningar och shoppingrabatter som kan intressera dig (baserat på din senaste aktivitet) visas.
@@ -2187,7 +2186,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3359465538772230055">Inga uppgifter</translation>
 <translation id="3360297538363969800">Utskriften misslyckades. Kontrollera skrivaren och försök igen.</translation>
 <translation id="3360306038446926262">Fönster</translation>
-<translation id="3361954577771524115">Från appen</translation>
 <translation id="3362915550009543917">En fridfull oljemålning på en gulfärgad äng som ger en känsla av lugn och intellektuell reflektion.</translation>
 <translation id="3363202073972776113">Den nya profilen hanteras av organisationen. <ph name="BEGIN_LINK" />Läs mer<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Använd Ctrl eller Alt</translation>
@@ -2336,7 +2334,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3519014757432845220">Hjälp oss att förbättra skyddet mot spam genom att dela meddelandeinnehåll och webbplatsens webbadress med Google. Innehållet kan granskas av människor.</translation>
 <translation id="3519382402703204668">Välj en flik</translation>
 <translation id="3519564332031442870">Servertjänst för utskrift</translation>
-<translation id="3519938335881974273">Spara sida som …</translation>
 <translation id="3521388823983121502">Det går inte att fortsätta med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Radera sparad data för <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Tillåt inte att webbplatser spårar dina händer</translation>
@@ -3159,7 +3156,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4381997246130185847">Du kan fortsätta där du slutade eller skapa nya flikgrupper när du är på språng</translation>
 <translation id="4384652540891215547">Aktivera tillägget</translation>
 <translation id="438503109373656455">Brunte</translation>
-<translation id="4385146930797718821">Skärmbild har kopierats till Urklipp</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Tillägget har inaktiverats eftersom det inte längre stöds}other{Tilläggen har inaktiverats eftersom de inte längre stöds}}</translation>
 <translation id="4386435410933281983">Det gick inte att spara. Försök igen.</translation>
 <translation id="4387890294700445764">Utsatta lösenord</translation>
@@ -4428,7 +4424,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5820751560028604030">Lokal nedladdning har blockerats</translation>
 <translation id="5821565227679781414">Skapa genväg</translation>
 <translation id="5826993284769733527">Halvtransparent</translation>
-<translation id="5827056944126565928">Kampanjkoder och stamkundskort</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Färdigheter sparas i Google-kontot</translation>
 <translation id="5828181959764767444">Solnedgång</translation>
@@ -4633,7 +4628,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6057312498756061228">Den här filen är så stor att den inte går genom säkerhetskontrollen. Du kan öppna filer som är upp till 50 MB stora.</translation>
 <translation id="6057381398996433816">Den här webbplatsen får inte använda enhetens rörelse- och ljussensor.</translation>
 <translation id="6059652578941944813">Certifikathierarki</translation>
-<translation id="6063284707309177505">Skapa QR-kod</translation>
 <translation id="606449270532897041">Hantera webbplatsdata</translation>
 <translation id="6065289257230303064">Attribut för certifikatämneskatalog</translation>
 <translation id="6069799426896362048">Separera vyerna</translation>
@@ -5857,7 +5851,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7362387053578559123">Webbplatser får begära tillstånd att ansluta till enheter via Bluetooth</translation>
 <translation id="7363349185727752629">En guide över dina integritetsval</translation>
 <translation id="7364591875953874521">Åtkomst har begärts</translation>
-<translation id="7364745943115323529">Casta …</translation>
 <translation id="7364796246159120393">Välj fil</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – fäst</translation>
 <translation id="7366415735885268578">Lägg till en webbplats</translation>
@@ -6693,6 +6686,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8284326494547611709">Textning</translation>
 <translation id="8285625579699113397">Ditt konto</translation>
 <translation id="8286036467436129157">Logga in</translation>
+<translation id="8287009018010202411">Produktivitet</translation>
 <translation id="8287902281644548111">Sök efter API-anrop/webbadress</translation>
 <translation id="8288032458496410887">Avinstallera <ph name="APP" /> …</translation>
 <translation id="8291415872436043161">Ladda ned Chrome</translation>

@@ -1194,7 +1194,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="229524410604268773">Isključi u postavkama</translation>
 <translation id="2295864384543949385">Broj rezultata: <ph name="NUM_RESULTS" /></translation>
 <translation id="2296218178174497398">Otkrivanje uređaja</translation>
-<translation id="2297822946037605517">Dijeli ovu stranicu</translation>
 <translation id="229871422646860597">Otkačite s alatne trake</translation>
 <translation id="2299734369537008228">Klizač: od <ph name="MIN_LABEL" /> do <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Fajl nije bio dostupan na web lokaciji</translation>
@@ -1312,7 +1311,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="2438853563451647815">Niste povezani sa štampačem</translation>
 <translation id="2439626940657133600">Učitavanje prozora <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Prikaži i&amp;zvor</translation>
-<translation id="244071666433939959">Aplikacije se otvaraju u prozoru</translation>
 <translation id="2442916515643169563">Sjenka teksta</translation>
 <translation id="2443487764245141020">Web lokacijama također može biti potrebno da prepoznaju vaš uređaj pomoću identifikatora</translation>
 <translation id="2444282212665587861">ažuriranje, ažuriranja, nadogradnja, verzija, informacije, provjera ažuriranja</translation>
@@ -2026,6 +2024,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3195773549050092642">Gemini će zaustaviti zadatak</translation>
 <translation id="3199637719075529971">Ova kartica je povezana sa serijskim priključkom</translation>
 <translation id="3201237270673604992">Od Ž do A</translation>
+<translation id="3201749168732432347">Ponude i kartice lojalnosti</translation>
 <translation id="3202499879214571401">Pauziranje emitiranja ekrana na uređaju <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Najnovije</translation>
 <translation id="3207344462385471911">Vidite predložena pretraživanja i popuste za kupovinu koji vas mogu interesirati ovisno o vašoj nedavnoj aktivnosti.
@@ -2184,7 +2183,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3359465538772230055">Nema zadataka</translation>
 <translation id="3360297538363969800">Štampanje nije uspjelo. Provjerite štampač i pokušajte ponovo.</translation>
 <translation id="3360306038446926262">Prozori</translation>
-<translation id="3361954577771524115">Iz aplikacije</translation>
 <translation id="3362915550009543917">Uljana slika sa spokojnim prizorom žute livade, koja budi osjećaj smirenosti i intelektualnog razmišljanja.</translation>
 <translation id="3363202073972776113">Ovim novim profilom će upravljati vaša organizacija. <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Koristite Ctrl ili Alt</translation>
@@ -2333,7 +2331,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3519014757432845220">Pomozite nam da poboljšamo zaštitu od neželjenog sadržaja dijeljenjem sadržaja obavještenja i URL-a web lokacije s Googleom. Sadržaj će možda pregledati osobe koje vrše pregled.</translation>
 <translation id="3519382402703204668">Odaberite karticu</translation>
 <translation id="3519564332031442870">Pozadinska usluga štampanja</translation>
-<translation id="3519938335881974273">Sačuvaj stranicu kao...</translation>
 <translation id="3521388823983121502">Nije moguće nastaviti s pružaocem usluga <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Izbrišite sačuvane podatke za <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Nemoj dozvoliti web lokacijama da prate ruke</translation>
@@ -3156,7 +3153,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="4381997246130185847">Možete nastaviti tamo gdje ste stali ili kreirati nove grupe kartica u pokretu</translation>
 <translation id="4384652540891215547">Aktivirajte ekstenziju</translation>
 <translation id="438503109373656455">Saratoga</translation>
-<translation id="4385146930797718821">Snimak ekrana je kopiran u međumemoriju</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Ekstenzija je isključena jer više nije podržana}one{Ekstenzije su isključene jer više nisu podržane}few{Ekstenzije su isključene jer više nisu podržane}other{Ekstenzije su isključene jer više nisu podržane}}</translation>
 <translation id="4386435410933281983">Nije moguće sačuvati. Pokušajte ponovo</translation>
 <translation id="4387890294700445764">Ugrožene lozinke</translation>
@@ -3738,7 +3734,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="5020008942039547742">Odaberite drugi prozor</translation>
 <translation id="5020146655450187658">Offline ste. Provjerite internetsku vezu da upravljate web lokacijama na koje vas Gemini može prijaviti.</translation>
 <translation id="5021500396464456616">Kontaktirajte pošiljaoca ovog linka</translation>
-<translation id="5022002733221273941">Sadržaj web-stranice</translation>
+<translation id="5022002733221273941">Sadržaj stranice</translation>
 <translation id="5024511550058813796">Na svim vašim sinhroniziranim uređajima ćete imati historiju, pa možete nastaviti s onim što ste radili</translation>
 <translation id="5024992827689317672">Podaci su izbrisani</translation>
 <translation id="5026572062076949786">kontrole, prilagođavanje, jezik, privatnost, zadano, napredno</translation>
@@ -4425,7 +4421,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="5820751560028604030">Lokalno preuzimanje je blokirano</translation>
 <translation id="5821565227679781414">Kreiraj prečicu</translation>
 <translation id="5826993284769733527">Poluprovidno</translation>
-<translation id="5827056944126565928">Promotivni kodovi i kartice lojalnosti</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Vještine se pohranjuju na vašem Google računu</translation>
 <translation id="5828181959764767444">Zalazak sunca</translation>
@@ -4630,7 +4625,6 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="6057312498756061228">Ovaj fajl je prevelik za sigurnosnu provjeru. Možete otvoriti fajlove veličine do 50 MB.</translation>
 <translation id="6057381398996433816">Ovoj stranici je blokirano korištenje senzora pokreta i svjetla.</translation>
 <translation id="6059652578941944813">Hijerarhija potvrda</translation>
-<translation id="6063284707309177505">Kreirajte QR kôd</translation>
 <translation id="606449270532897041">Upravljajte podacima web lokacije</translation>
 <translation id="6065289257230303064">Atributi direktorija subjekta potvrde</translation>
 <translation id="6069799426896362048">Razdvoji prikaze</translation>
@@ -5858,7 +5852,6 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7362387053578559123">Web lokacije mogu tražiti da se povežu s Bluetooth uređajima</translation>
 <translation id="7363349185727752629">Vodič za vaše odabire u vezi s privatnošću</translation>
 <translation id="7364591875953874521">Zatražen je pristup</translation>
-<translation id="7364745943115323529">Emitirajte...</translation>
 <translation id="7364796246159120393">Odabir fajla</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – zakačeno</translation>
 <translation id="7366415735885268578">Dodajte web lokaciju</translation>
@@ -5929,7 +5922,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7425037327577270384">Pomozi mi da napišem</translation>
 <translation id="7427348830195639090">Pozadinska stranica: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">Profilom se upravlja</translation>
-<translation id="7428628421298269695">Koristi glasovni unos</translation>
+<translation id="7428628421298269695">Korištenje glasovnog unosa</translation>
 <translation id="7429568074268678162">Fajl <ph name="FILENAME" /> može biti opasan. Dodajte lozinku ako želite da ga Chrome potvrdi ili ga možete preuzeti direktno.</translation>
 <translation id="7431719494109538750">Nije pronađen nijedan HID uređaj</translation>
 <translation id="7431991332293347422">Kontrolirajte kako se koristi vaša historija pregledanja za personalizaciju Pretraživanja i još mnogo toga</translation>
@@ -6603,7 +6596,7 @@ Fajl ključa: <ph name="KEY_FILE" />
 <translation id="8189257540098107776">Nije moguće dosegnuti Google upravitelj lozinki</translation>
 <translation id="8191230140820435481">Upravljajte aplikacijama, ekstenzijama i temama</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> želi dijeliti sadržaj vašeg ekrana.</translation>
-<translation id="8192987867137903606">Zaustavi glasovni unos</translation>
+<translation id="8192987867137903606">Zaustavljanje glasovnog unosa</translation>
 <translation id="8193195501228940758">Ukloni web lokaciju <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">Dodajte naziv ili oznaku, kao što je Posao ili Lično</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>
@@ -6694,6 +6687,7 @@ Fajl ključa: <ph name="KEY_FILE" />
 <translation id="8284326494547611709">Titlovi</translation>
 <translation id="8285625579699113397">Vaš račun</translation>
 <translation id="8286036467436129157">Prijava</translation>
+<translation id="8287009018010202411">Produktivnost</translation>
 <translation id="8287902281644548111">Pretražujte prema API pozivu/URL-u</translation>
 <translation id="8288032458496410887">Deinstaliranje aplikacije <ph name="APP" />...</translation>
 <translation id="8291415872436043161">Preuzmi Chrome</translation>

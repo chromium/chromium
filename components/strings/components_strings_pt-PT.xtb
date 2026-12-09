@@ -138,7 +138,6 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="1227224963052638717">Política desconhecida.</translation>
 <translation id="1227677022489889280">Indique o motivo da mudança (obrigatório)</translation>
 <translation id="1228893227497259893">Identificador de entidade errado</translation>
-<translation id="122989279399348496">Enquanto tiver sessão iniciada, o domínio <ph name="DOMAIN" /> pode confirmar o endereço <ph name="EMAIL" /> em sites compatíveis para que não tenha de verificar a sua caixa de entrada</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (detetado automaticamente)</translation>
 <translation id="1232569758102978740">Sem nome</translation>
 <translation id="1234539281285007945">O campo <ph name="FIELD_1" /> é obrigatório</translation>

@@ -3,6 +3,8 @@
 <translationbundle lang="my">
 <translation id="1149198577555059081">ရှာရန် (သို့) URL ထည့်ရန်</translation>
 <translation id="1324575488877808473">သင်အများဆုံးဝင်ကြည့်သော ဝဘ်ဆိုက်များကို ဤနေရာတွင် ကြည့်ရန် Chrome ဖွင့်ပါ။</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> ပြီးပါပြီ</translation>
+<translation id="1733575483418126769">Chrome က ကြိုဆိုပါသည်</translation>
 <translation id="1861587787412926934">မူရင်း</translation>
 <translation id="2378341468609349249">စကားဝှက်များ ရှာပါ</translation>
 <translation id="2513892053093488070">အသံဖြင့်ရှာဖွေခြင်း</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino ဂိမ်း</translation>
 <translation id="2922313168575194078">Google Password Manager တွင် သိမ်းထားသော စကားဝှက်များကို လုံခြုံစွာ ရှာနိုင်သည်</translation>
 <translation id="302608144225178783">သင်၏ 'ပင်မစာမျက်နှာ' မှ Chrome Dino ဂိမ်းသို့ တိုက်ရိုက်ဝင်နိုင်သည်။</translation>
+<translation id="3225461661985537006">သင့်ဝဘ်လိပ်စာနှင့် အခြားအရာများ ရယူရန် လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="3296938369177810197">အသံဖြင့်ရှာဖွေခြင်း</translation>
 <translation id="3464120926993669599">ရုပ်ဖျက်မုဒ်ဖြင့် ရှာရန်</translation>
 <translation id="3501428580460217920">Chrome တွင် ‘ရုပ်ဖျက်တဘ်’ အသစ်၌ ရှာဖွေနိုင်သည် (သို့) လမ်းညွှန်နိုင်သည်။</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">သင့်အသံဖြင့် Chrome တွင် ရှာဖွေနိုင်သည်။</translation>
 <translation id="405442954313519726">သင်၏အသံ (သို့) QR ကုဒ် အသုံးပြုပြီး ရုပ်ဖျက်မုဒ်ရှိ တဘ်အသစ်တွင် ရှာဖွေနိုင်သည် (သို့) ဝင်ကြည့်နိုင်သည်။</translation>
 <translation id="4557098988773644458">Chrome Dino ဂိမ်းသို့ တိုက်ရိုက်ဝင်ရန်</translation>
+<translation id="4577530973874109012">Chrome ကို အကောင်းဆုံးသုံးရန် စနစ်ထည့်သွင်းမှု အပြီးသတ်ပါ</translation>
 <translation id="4678859075583681103">ရှာဖွေမှုအသစ်တစ်ခု စတင်ရန် (သို့) iPhone ပင်မစာမျက်နှာမှ သင်အများဆုံးဝင်ကြည့်သည့် ဝဘ်ဆိုက်များကို ဖွင့်ရန်။</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER ဖွင့်ရန်</translation>
 <translation id="5234725349196694896">သင့်စိတ်ကြိုက်ရှာဖွေရေးအင်ဂျင်ဖြင့် Chrome တွင် ရှာဖွေနိုင်သည်။</translation>
 <translation id="5277852985315196237">ရှာရန် သို့မဟုတ် URL ထည့်ရန်</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">အကောင့် မရှိပါ</translation>
+<translation id="5663795073875845683">စက်များအကြား တဘ်များနှင့် မှတ်တမ်းကို သုံးပါ</translation>
 <translation id="5683557219437283801">အသံဖြင့် ရှာဖွေခြင်း</translation>
 <translation id="6022659036123304283">Chrome ကို သင့်စိတ်ကြိုက်ပြင်ဆင်လိုက်ပါ</translation>
 <translation id="6179961764474023795">အမြန် လုပ်ဆောင်ချက်များ</translation>
@@ -41,11 +46,14 @@
 URL ထည့်ရန်</translation>
 <translation id="7317302007099170473">QR ကုဒ်ကို စကင်ဖတ်ရန်</translation>
 <translation id="744668050028871192">ရှာရန်</translation>
+<translation id="7716555760202003175">ပြီးခါနီးပါပြီ။</translation>
 <translation id="7730705312376865830">Chrome ဖြတ်လမ်းလင့်ခ်များ</translation>
 <translation id="8104498668011127805">Chrome Dino ဂိမ်းသို့ တိုက်ရိုက်ဝင်ရန်</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">ရုပ်ဖျက်မုဒ်ဖြင့် ရှာရန်</translation>
 <translation id="8310150944719146950">အကောင့်</translation>
+<translation id="8450805861012624275">Chrome ကို အကောင်းဆုံးသုံးရန် နောက်တစ်ဆင့် အပြီးသတ်ပါ</translation>
+<translation id="8545037963906753110">Chrome စနစ်ထည့်သွင်းမှု အခြေအနေ</translation>
 <translation id="8564942608461410346">သင်အကြိုက်ဆုံး ရှာဖွေရေးအင်ဂျင်ဖြင့် Chrome တွင် ရှာဖွေနိုင်သည်။</translation>
 <translation id="8858765528951093286">ဝိဂျက်နှင့်သုံးသော အကောင့်ကို ဖယ်ရှားထားသည်။ အခြားအကောင့်ရွေးရန် ‘ဝိဂျက်ပြင်ရန်’ ကို တို့ပါ။</translation>
 <translation id="9175676375569833962">စကားဝှက်များ

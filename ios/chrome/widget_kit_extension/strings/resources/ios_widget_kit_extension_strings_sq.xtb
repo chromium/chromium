@@ -3,6 +3,8 @@
 <translationbundle lang="sq">
 <translation id="1149198577555059081">Kërko ose shkruaj URL-në</translation>
 <translation id="1324575488877808473">Hap Chrome për të parë sajtet më të vizituara këtu.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> ka përfunduar</translation>
+<translation id="1733575483418126769">Mirë se vjen në Chrome</translation>
 <translation id="1861587787412926934">E parazgjedhur</translation>
 <translation id="2378341468609349249">Kërko për fjalëkalime</translation>
 <translation id="2513892053093488070">Kërkimi me zë</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Loja Chrome Dino</translation>
 <translation id="2922313168575194078">Kërko në mënyrë të sigurt për fjalëkalimet e tua të ruajtura në "Menaxherin e fjalëkalimeve të Google"</translation>
 <translation id="302608144225178783">Kalo në lojën Chrome Dino nga ekrani yt bazë.</translation>
+<translation id="3225461661985537006">Identifikohu për të marrë faqeshënuesit etj.</translation>
 <translation id="3296938369177810197">Kërkimi me zë</translation>
 <translation id="3464120926993669599">Kërkimi "i fshehtë"</translation>
 <translation id="3501428580460217920">Kërko ose navigo në një skedë të re "të fshehtë" në Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Kërko në Chrome duke përdorur zërin.</translation>
 <translation id="405442954313519726">Kërko ose navigo në një skedë të re, në "Modalitetin e fshehtë", duke përdorur zërin ose me një kod QR.</translation>
 <translation id="4557098988773644458">Kalo te loja Chrome Dino</translation>
+<translation id="4577530973874109012">Përfundo konfigurimin për të përfituar sa më shumë nga Chrome</translation>
 <translation id="4678859075583681103">Nis një kërkim të ri ose hap sajtet më të vizituara nga faqja kryesore e iPhone.</translation>
 <translation id="4962772945748414465">Hap WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Kërko në Chrome me motorin tënd të preferuar të kërkimit.</translation>
 <translation id="5277852985315196237">Kërko ose shkruaj URL-në</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Asnjë llogari</translation>
+<translation id="5663795073875845683">Qasu te skedat dhe historiku në të gjitha pajisjet</translation>
 <translation id="5683557219437283801">Kërkimi me zë</translation>
 <translation id="6022659036123304283">Bëje Chrome shfletuesin tënd</translation>
 <translation id="6179961764474023795">Veprimet e shpejta</translation>
@@ -41,11 +46,14 @@
 shkruaj URL-në</translation>
 <translation id="7317302007099170473">Skano kodin QR</translation>
 <translation id="744668050028871192">Kërkimi</translation>
+<translation id="7716555760202003175">Thuajse ia dole!</translation>
 <translation id="7730705312376865830">Shkurtoret e Chrome</translation>
 <translation id="8104498668011127805">Kalo te loja Chrome Dino</translation>
 <translation id="8150601371542319992">Lentja</translation>
 <translation id="8171952085734471362">Kërkimi "i fshehtë"</translation>
 <translation id="8310150944719146950">Llogaria</translation>
+<translation id="8450805861012624275">Përfundo edhe një hap tjetër për të përfituar sa më shumë nga Chrome</translation>
+<translation id="8545037963906753110">Progresi i konfigurimit të Chrome</translation>
 <translation id="8564942608461410346">Kërko në Chrome me motorin tënd të preferuar të kërkimit.</translation>
 <translation id="8858765528951093286">Llogaria e përdorur me miniaplikacionin është hequr. Për të zgjedhur një llogari tjetër, trokit te "Modifiko miniaplikacionin".</translation>
 <translation id="9175676375569833962">Kërko për fjalëkalime</translation>

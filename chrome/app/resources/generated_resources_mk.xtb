@@ -1197,7 +1197,6 @@
 <translation id="229524410604268773">Исклучете во „Поставки“</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> резултати</translation>
 <translation id="2296218178174497398">Откривање уреди</translation>
-<translation id="2297822946037605517">Споделете ја страницава</translation>
 <translation id="229871422646860597">Откачи од алатникот</translation>
 <translation id="2299734369537008228">Лизгач: <ph name="MIN_LABEL" /> до <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Датотеката не е достапна на сајтот</translation>
@@ -1315,7 +1314,6 @@
 <translation id="2438853563451647815">Не е поврзано на печатач</translation>
 <translation id="2439626940657133600">Се вчитува <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Прикажи и&amp;звор</translation>
-<translation id="244071666433939959">Апликациите се отвораат во прозорец</translation>
 <translation id="2442916515643169563">Сенка на текстот</translation>
 <translation id="2443487764245141020">Сајтовите можеби ќе треба и да го препознаваат вашиот уред преку идентификатор</translation>
 <translation id="2444282212665587861">ажурирање, ажурирања, надградба, верзија, информации, провери за ажурирања</translation>
@@ -2029,6 +2027,7 @@
 <translation id="3195773549050092642">Gemini ќе ја сопре задачата</translation>
 <translation id="3199637719075529971">Картичкава е поврзана со сериска порта</translation>
 <translation id="3201237270673604992">Ш до А</translation>
+<translation id="3201749168732432347">Понуди и картички за лојалност</translation>
 <translation id="3202499879214571401">Паузирај со емитување екран на <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Најново</translation>
 <translation id="3207344462385471911">Гледате предложени пребарувања и попусти за купување што може да ве интересираат согласно со вашата последна активност.
@@ -2187,7 +2186,6 @@
 <translation id="3359465538772230055">Нема задачи</translation>
 <translation id="3360297538363969800">Печатењето не успеа. Проверете го вашиот печатач и обидете се повторно.</translation>
 <translation id="3360306038446926262">Прозорци</translation>
-<translation id="3361954577771524115">Од апликацијата</translation>
 <translation id="3362915550009543917">Смирена слика во техника масло на платно што прикажува жолтеникава ливада, предизвикувајќи чувство на спокој и интелектуална рефлексија.</translation>
 <translation id="3363202073972776113">Вашата организација ќе управува со овој нов профил. <ph name="BEGIN_LINK" />Дознајте повеќе<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Користете Ctrl или Alt</translation>
@@ -2336,7 +2334,6 @@
 <translation id="3519014757432845220">Помогнете да се подобри заштитата од спам така што ќе ги споделите содржините на известувањето и URL-адресата на сајтот со Google. Содржините може да ги прегледуваат луѓе.</translation>
 <translation id="3519382402703204668">Изберете картичка</translation>
 <translation id="3519564332031442870">Услуга на бекендот за печатење</translation>
-<translation id="3519938335881974273">Зачувај ја страницата како…</translation>
 <translation id="3521388823983121502">Не може да продолжите со <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Избриши ги зачуваните податоци за <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Не им дозволувај на сајтовите да ги следат рацете</translation>
@@ -3157,7 +3154,6 @@
 <translation id="4381997246130185847">Може да продолжувате од каде што сте застанале или да создавате нови групи картички во движење</translation>
 <translation id="4384652540891215547">Активирајте ја наставката</translation>
 <translation id="438503109373656455">Саратога</translation>
-<translation id="4385146930797718821">Сликата од екранот е копирана во привремената меморија</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Екстензијава е исклучена бидејќи веќе не е поддржана}one{Екстензииве се исклучени бидејќи веќе не се поддржани}other{Екстензииве се исклучени бидејќи веќе не се поддржани}}</translation>
 <translation id="4386435410933281983">Не можеше да се зачува. Обидете се повторно</translation>
 <translation id="4387890294700445764">Компромитирани лозинки</translation>
@@ -4425,7 +4421,6 @@
 <translation id="5820751560028604030">Локалното преземање е блокирано</translation>
 <translation id="5821565227679781414">Креирај кратенка</translation>
 <translation id="5826993284769733527">Полупроѕирно</translation>
-<translation id="5827056944126565928">Промотивни кодови и картички за лојалност</translation>
 <translation id="5827266244928330802">Сафари</translation>
 <translation id="5827835011646404677">Вештините се зачувуваат во вашата сметка на Google</translation>
 <translation id="5828181959764767444">Зајдисонце</translation>
@@ -4630,7 +4625,6 @@
 <translation id="6057312498756061228">Датотекава е преголема за безбедносна проверка. Може да отворате датотеки до 50 MB.</translation>
 <translation id="6057381398996433816">Користењето на сензорите за движење и светлина е блокирано за сајтов.</translation>
 <translation id="6059652578941944813">Хиерархија на сертификат</translation>
-<translation id="6063284707309177505">Создај QR-код</translation>
 <translation id="606449270532897041">Управувајте со податоците од сајт</translation>
 <translation id="6065289257230303064">Одлики на директориум за субјект на сертификат</translation>
 <translation id="6069799426896362048">Раздели ги приказите</translation>
@@ -5855,7 +5849,6 @@
 <translation id="7362387053578559123">Сајтовите може да прашуваат за да се поврзат со уреди со Bluetooth</translation>
 <translation id="7363349185727752629">Упатство за вашите опции за приватноста</translation>
 <translation id="7364591875953874521">Побаран е пристап</translation>
-<translation id="7364745943115323529">Емитувај...</translation>
 <translation id="7364796246159120393">Избери датотека</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - Закачена</translation>
 <translation id="7366415735885268578">Додајте сајт</translation>
@@ -6689,6 +6682,7 @@
 <translation id="8284326494547611709">Титлови</translation>
 <translation id="8285625579699113397">Вашата сметка</translation>
 <translation id="8286036467436129157">Најавете се</translation>
+<translation id="8287009018010202411">Продуктивност</translation>
 <translation id="8287902281644548111">Пребарувајте по повик/URL на API</translation>
 <translation id="8288032458496410887">Деинсталирајте ја <ph name="APP" />…</translation>
 <translation id="8291415872436043161">Преземете го Chrome</translation>

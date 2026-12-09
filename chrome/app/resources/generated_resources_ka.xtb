@@ -1188,7 +1188,6 @@
 <translation id="229524410604268773">გამორთვა პარამეტრებიდან</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> შედეგი</translation>
 <translation id="2296218178174497398">მოწყობილობის აღმოჩენა</translation>
-<translation id="2297822946037605517">ამ გვერდის გაზიარება</translation>
 <translation id="229871422646860597">ხელსაწყოთა ზოლიდან ჩამაგრების მოხსნა</translation>
 <translation id="2299734369537008228">სლაიდერი: <ph name="MIN_LABEL" />-დან <ph name="MAX_LABEL" />-მდე</translation>
 <translation id="2300332192655962933">ფაილი მიუწვდომელი იყო საიტზე</translation>
@@ -1306,7 +1305,6 @@
 <translation id="2438853563451647815">პრინტერთან კავშირი არ არის</translation>
 <translation id="2439626940657133600">იტვირთება <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">წყ&amp;აროს ნახვა</translation>
-<translation id="244071666433939959">აპები გაიხსნება ფანჯარაში</translation>
 <translation id="2442916515643169563">ტექსტის ჩრდილი</translation>
 <translation id="2443487764245141020">ვებსაიტებს ასევე შეიძლება დასჭირდეთ თქვენი მოწყობილობის ამოცნობა შესაბამისი იდენტიფიკატორის მეშვეობით</translation>
 <translation id="2444282212665587861">განახლება, განახლებები, ვერსია, აწყობა, ინფორმაცია, განახლებების შემოწმება</translation>
@@ -2021,6 +2019,7 @@
 <translation id="3195773549050092642">Gemini შეწყვეტს ამოცანაზე მუშაობას</translation>
 <translation id="3199637719075529971">ეს ჩანართი დაკავშირებულია თანმიმდევრულ პორტთან</translation>
 <translation id="3201237270673604992">ჰ-დან ა-მდე</translation>
+<translation id="3201749168732432347">შეთავაზებები და ერთგული კლიენტის ბარათები</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />-ზე ეკრანის ტრანსლირების დაპაუზება</translation>
 <translation id="3202578601642193415">უახლესი</translation>
 <translation id="3207344462385471911">თქვენ ხედავთ შემოთავაზებულ ძიებებსა და საყიდლებთან დაკავშირებულ ფასდაკლებებს, რომლებმაც, შესაძლოა, დაგაინტერესოთ თვენი ბოლოდროინდელი აქტივობის მიხედვით.
@@ -2180,7 +2179,6 @@
 <translation id="3359465538772230055">ამოცანები არ არის</translation>
 <translation id="3360297538363969800">ბეჭდვა ვერ მოხერხდა. შეამოწმეთ პრინტერი და ხელახლა სცადეთ.</translation>
 <translation id="3360306038446926262">ფანჯრები</translation>
-<translation id="3361954577771524115">აპიდან</translation>
 <translation id="3362915550009543917">ზეთის საღებავით შესრულებული ნახატი, რომელზეც გამოსახულია გადაყვითლებული მდელო და რომელიც აღძრავს სიმშვიდისა და ინტელექტუალური გარდასახვის განცდას.</translation>
 <translation id="3363202073972776113">ამ ახალი პროფილის მმართველი იქნება თქვენი ორგანიზაცია. <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">გამოიყენეთ Ctrl ან Alt</translation>
@@ -2329,7 +2327,6 @@
 <translation id="3519014757432845220">დაეხმარეთ სპამისგან დაცვას შეტყობინების კონტენტისა და საიტის URL-ის Google-ისთვის გაზიარების გზით. კონტენტი შეიძლება მიმოიხილონ ადამიანმა მიმომხილველებმა.</translation>
 <translation id="3519382402703204668">აირჩიეთ ჩანართი</translation>
 <translation id="3519564332031442870">Print Backend Service</translation>
-<translation id="3519938335881974273">გვერდის შენახვა როგორც…</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-თან მუშაობის გაგრძელება ვერ ხერხდება</translation>
 <translation id="3521405806571557477">შენახული მონაცემების წაშლა <ph name="SITE_NAME" />-ისთვის</translation>
 <translation id="3523447078673133727">საიტებისთვის თქვენი ხელების მოძრაობაზე თვალის დევნების აკრძალვა</translation>
@@ -3153,7 +3150,6 @@
 <translation id="4381997246130185847">შეგიძლიათ, განაგრძოთ იქიდან, სადაც შეჩერდით ან შექმნათ ჩანართების ახალი ჯგუფები გზიდან</translation>
 <translation id="4384652540891215547">გაფართოების გააქტიურება</translation>
 <translation id="438503109373656455">სარატოგა</translation>
-<translation id="4385146930797718821">ეკრანის ანაბეჭდი დაკოპირდა გაცვლის ბუფერში</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{ეს გაფართოება გამოირთო, რადგან ის აღარაა მხარდაჭერილი}other{ეს გაფართოებები გამოირთო, რადგან ისინი აღარაა მხარდაჭერილი}}</translation>
 <translation id="4386435410933281983">შენახვა ვერ ხერხდება. ცადეთ ხელახლა</translation>
 <translation id="4387890294700445764">გატეხილი პაროლები</translation>
@@ -4422,7 +4418,6 @@
 <translation id="5820751560028604030">ლოკალური ჩამოტვირთვა დაიბლოკა</translation>
 <translation id="5821565227679781414">მალსახმობის შექმნა</translation>
 <translation id="5826993284769733527">ნახევრადგამჭვირვალე</translation>
-<translation id="5827056944126565928">პრომო-კოდები და ერთგული კლიენტის ბარათები</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">უნარები ინახება თქვენს Google ანგარიშში</translation>
 <translation id="5828181959764767444">დაისი</translation>
@@ -4628,7 +4623,6 @@
 <translation id="6057312498756061228">ეს ფაილი ზედმეტად დიდია უსაფრთხოების შემოწმებისთვის. შეგიძლიათ 50 მბაიტამდე ზომის ფაილების გახსნა.</translation>
 <translation id="6057381398996433816">ამ საიტს აეკრძალა მოძრაობისა და განათების სენსორების გამოყენება.</translation>
 <translation id="6059652578941944813">სერტიფიკატების იერარქია</translation>
-<translation id="6063284707309177505">QR კოდის შექმნა</translation>
 <translation id="606449270532897041">საიტების მონაცემების მართა</translation>
 <translation id="6065289257230303064">სერტიფიკატის სუბიექტის დირექტორიის ატრიბუტები</translation>
 <translation id="6069799426896362048">ხედების განცალკევება</translation>
@@ -5856,7 +5850,6 @@
 <translation id="7362387053578559123">საიტებს შეუძლია Bluetooth მოწყობილობებთან დაკავშირების თხოვნა</translation>
 <translation id="7363349185727752629">კონფიდენციალურობასთან დაკავშირებული არჩევანის სახელმძღვანელო</translation>
 <translation id="7364591875953874521">წვდომის მოთხოვნები</translation>
-<translation id="7364745943115323529">ტრანსლირება…</translation>
 <translation id="7364796246159120393">აირჩიეთ ფაილი</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> — ჩამაგრებული</translation>
 <translation id="7366415735885268578">საიტის დამატება</translation>
@@ -6693,6 +6686,7 @@
 <translation id="8284326494547611709">ტიტრები</translation>
 <translation id="8285625579699113397">თქვენი ანგარიში</translation>
 <translation id="8286036467436129157">შესვლა</translation>
+<translation id="8287009018010202411">პროდუქტიულობა</translation>
 <translation id="8287902281644548111">API გამოძახების/URL-ის მიხედვით ძიება</translation>
 <translation id="8288032458496410887"><ph name="APP" />-ის დეინსტალაცია...</translation>
 <translation id="8291415872436043161">Chrome-ის ჩამოტვირთვა</translation>

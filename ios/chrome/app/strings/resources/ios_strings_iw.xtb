@@ -844,6 +844,7 @@
 <translation id="3610866916973186448">כן, למחוק</translation>
 <translation id="3616161326314492065">‏אפשר לצלם תמונות ולשתף אותן עם Gemini כדי ליצור ולערוך תמונות.</translation>
 <translation id="3622175633937495219">חיפוש בהיסטוריה (התקבלו <ph name="COUNT" /> תוצאות)</translation>
+<translation id="3622367523017909177">‏‫Gemini צריך עזרה ממך בשלב הזה</translation>
 <translation id="3625008969091706597">אפשר להחליק את הקצה כדי לעבור אחורה.</translation>
 <translation id="362709345066740529">כאן אפשר להתאים אישית את הכרטיסים, הפיד ועוד</translation>
 <translation id="3630104167004786843">לא רוצה לקבל עדכונים</translation>
@@ -2633,7 +2634,6 @@
 <translation id="9090979472668095374">השמעת תשובות בדיבור</translation>
 <translation id="9094033019050270033">עדכון סיסמה</translation>
 <translation id="9098541895599151034">למחוק <ph name="NUMBER_OF_ACCOUNTS" /> סיסמאות?</translation>
-<translation id="909874878420399003">שליחה אוטומטית</translation>
 <translation id="9099233023029360602">צריך לשאול אותי בכל פעם באיזה חשבון להשתמש</translation>
 <translation id="9099821309562615674">חשוב לוודא שהטקסט שמתרגמים מופיע בבירור ובאופן מלא בתמונה.</translation>
 <translation id="9100610230175265781">יש להזין ביטוי סיסמה</translation>

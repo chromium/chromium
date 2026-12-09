@@ -1184,7 +1184,6 @@
 <translation id="229524410604268773">在“设置”中关闭</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> 条结果</translation>
 <translation id="2296218178174497398">设备发现</translation>
-<translation id="2297822946037605517">分享此页</translation>
 <translation id="229871422646860597">取消固定到工具栏</translation>
 <translation id="2299734369537008228">滑块：值范围是从“<ph name="MIN_LABEL" />”至“<ph name="MAX_LABEL" />”</translation>
 <translation id="2300332192655962933">无法从网站上提取文件</translation>
@@ -1302,7 +1301,6 @@
 <translation id="2438853563451647815">未连接到打印机</translation>
 <translation id="2439626940657133600">正在加载“<ph name="WINDOW_TITLE" />”</translation>
 <translation id="2440604414813129000">查看源代码(&amp;O)</translation>
-<translation id="244071666433939959">应用会在窗口中打开</translation>
 <translation id="2442916515643169563">文字阴影</translation>
 <translation id="2443487764245141020">网站可能还需要使用标识符来识别您的设备</translation>
 <translation id="2444282212665587861">更新, 升级, 版本, 版本号, 信息, 检查更新, update, updates, upgrade, version, build, info, check for updates</translation>
@@ -2014,6 +2012,7 @@
 <translation id="3195773549050092642">Gemini 将停止处理任务</translation>
 <translation id="3199637719075529971">此标签页已连接到串行端口</translation>
 <translation id="3201237270673604992">由 Z 到 A</translation>
+<translation id="3201749168732432347">优惠和会员卡</translation>
 <translation id="3202499879214571401">暂停将屏幕投放到“<ph name="DEVICE_NAME" />”</translation>
 <translation id="3202578601642193415">创建时间（从晚到早）</translation>
 <translation id="3207344462385471911">系统会根据您的近期活动向您推荐您可能感兴趣的搜索内容和购物折扣。
@@ -2172,7 +2171,6 @@
 <translation id="3359465538772230055">无任务</translation>
 <translation id="3360297538363969800">打印失败。请检查您的打印机，然后重试。</translation>
 <translation id="3360306038446926262">窗口</translation>
-<translation id="3361954577771524115">来自该应用</translation>
 <translation id="3362915550009543917">这幅油画以宁静为主题，描绘了一片沐浴在黄色调中的草地，画面洋溢着宁静与沉思的氛围。</translation>
 <translation id="3363202073972776113">这份新个人资料将由贵组织管理。<ph name="BEGIN_LINK" />了解详情<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">使用 Ctrl 键或 Alt 键</translation>
@@ -2321,7 +2319,6 @@
 <translation id="3519014757432845220">与 Google 分享通知内容和网站网址，帮助我们改进垃圾信息防范功能。您分享的内容可能会经过人工审核。</translation>
 <translation id="3519382402703204668">选择标签页</translation>
 <translation id="3519564332031442870">打印后端服务</translation>
-<translation id="3519938335881974273">将页面另存为…</translation>
 <translation id="3521388823983121502">无法使用 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 继续操作</translation>
 <translation id="3521405806571557477">删除 <ph name="SITE_NAME" /> 的已存数据</translation>
 <translation id="3523447078673133727">不允许网站跟踪您的双手</translation>
@@ -3143,7 +3140,6 @@
 <translation id="4381997246130185847">您可随时随地继续上次未完成的操作，或创建新标签页分组</translation>
 <translation id="4384652540891215547">激活该扩展程序</translation>
 <translation id="438503109373656455">小马</translation>
-<translation id="4385146930797718821">屏幕截图已复制到剪贴板</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{此扩展程序不再受支持，因此已停用}other{这些扩展程序不再受支持，因此已停用}}</translation>
 <translation id="4386435410933281983">无法保存，请重试</translation>
 <translation id="4387890294700445764">已泄露的密码</translation>
@@ -4408,7 +4404,6 @@
 <translation id="5820751560028604030">本地下载已被阻止</translation>
 <translation id="5821565227679781414">创建快捷方式</translation>
 <translation id="5826993284769733527">半透明</translation>
-<translation id="5827056944126565928">促销代码和会员卡</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">技能会保存到您的 Google 账号</translation>
 <translation id="5828181959764767444">日落</translation>
@@ -4612,7 +4607,6 @@
 <translation id="6057312498756061228">这个文件太大，无法进行安全检查。您只能打开不超过 50 MB 的文件。</translation>
 <translation id="6057381398996433816">此网站已被禁止使用动态传感器和光传感器。</translation>
 <translation id="6059652578941944813">证书层次结构</translation>
-<translation id="6063284707309177505">创建二维码</translation>
 <translation id="606449270532897041">管理网站数据</translation>
 <translation id="6065289257230303064">证书主题背景目录属性</translation>
 <translation id="6069799426896362048">取消拆分视图</translation>
@@ -5836,7 +5830,6 @@
 <translation id="7362387053578559123">网站可以请求连接到蓝牙设备</translation>
 <translation id="7363349185727752629">隐私控制选项指南</translation>
 <translation id="7364591875953874521">已请求访问权限</translation>
-<translation id="7364745943115323529">投放…</translation>
 <translation id="7364796246159120393">选择文件</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - 已固定</translation>
 <translation id="7366415735885268578">添加网站</translation>
@@ -6672,6 +6665,7 @@
 <translation id="8284326494547611709">字幕</translation>
 <translation id="8285625579699113397">您的账号</translation>
 <translation id="8286036467436129157">登录</translation>
+<translation id="8287009018010202411">效率</translation>
 <translation id="8287902281644548111">按 API 调用/网址搜索</translation>
 <translation id="8288032458496410887">卸载 <ph name="APP" />…</translation>
 <translation id="8291415872436043161">下载 Chrome</translation>

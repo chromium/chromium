@@ -1188,7 +1188,6 @@
 <translation id="229524410604268773">ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಆಫ್ ಮಾಡಿ</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> ಫಲಿತಾಂಶಗಳು</translation>
 <translation id="2296218178174497398">ಸಾಧನದ ಅನ್ವೇಷಣೆ</translation>
-<translation id="2297822946037605517">ಈ ಪುಟವನ್ನು ಹಂಚಿ</translation>
 <translation id="229871422646860597">ಟೂಲ್‌ಬಾರ್‌ನಿಂದ ಅನ್‌ಪಿನ್ ಮಾಡಿ</translation>
 <translation id="2299734369537008228">ಸ್ಲೈಡರ್: <ph name="MAX_LABEL" /> ರಿಂದ <ph name="MIN_LABEL" /> ಗೆ</translation>
 <translation id="2300332192655962933">ಸೈಟ್‌ನಲ್ಲಿ ಫೈಲ್ ಲಭ್ಯವಿರಲಿಲ್ಲ</translation>
@@ -1306,7 +1305,6 @@
 <translation id="2438853563451647815">ಪ್ರಿಂಟರ್‌ಗೆ ಕನೆಕ್ಟ್ ಆಗಿಲ್ಲ</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> ಅನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ</translation>
 <translation id="2440604414813129000">ಮೂ&amp;ಲವನ್ನು ವೀಕ್ಷಿಸಿ</translation>
-<translation id="244071666433939959">ಆ್ಯಪ್‌ಗಳು ವಿಂಡೋದಲ್ಲಿ ತೆರೆಯುತ್ತವೆ</translation>
 <translation id="2442916515643169563">ಪಠ್ಯದ ನೆರಳು</translation>
 <translation id="2443487764245141020">ಗುರುತಿಸುವಿಕೆಯನ್ನು ಬಳಸಿಕೊಂಡು ಸೈಟ್‌ಗಳು ನಿಮ್ಮ ಸಾಧನವನ್ನು ಗುರುತಿಸಬೇಕಾಗಬಹುದು</translation>
 <translation id="2444282212665587861">ಅಪ್‌ಡೇಟ್, ಅಪ್‌ಡೇಟ್‌ಗಳು, ಅಪ್‌ಗ್ರೇಡ್, ಆವೃತ್ತಿ, ಬಿಲ್ಡ್, ಮಾಹಿತಿ, ಅಪ್‌ಡೇಟ್‌ಗಳಿಗಾಗಿ ಪರಿಶೀಲಿಸಿ</translation>
@@ -2018,6 +2016,7 @@
 <translation id="3195773549050092642">Gemini ಕಾರ್ಯವನ್ನು ನಿಲ್ಲಿಸುತ್ತದೆ</translation>
 <translation id="3199637719075529971">ಈ ಟ್ಯಾಬ್ ಸೀರಿಯಲ್ ಪೋರ್ಟ್‌ಗೆ ಕನೆಕ್ಟ್ ಆಗಿದೆ</translation>
 <translation id="3201237270673604992">Z ನಿಂದ A ವರೆಗೆ</translation>
+<translation id="3201749168732432347">ಆಫರ್‌ಗಳು ಮತ್ತು ಲಾಯಲ್ಟಿ ಕಾರ್ಡ್‌ಗಳು</translation>
 <translation id="3202499879214571401">ಸ್ಕ್ರೀನ್‌ <ph name="DEVICE_NAME" /> ಗೆ ಬಿತ್ತರಿಸುವುದನ್ನು ವಿರಾಮಗೊಳಿಸಿ</translation>
 <translation id="3202578601642193415">ನವೀನ</translation>
 <translation id="3207344462385471911">ನಿಮ್ಮ ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆಯ ಆಧಾರದ ಮೇಲೆ ನಿಮಗೆ ಆಸಕ್ತಿಯಿರುವ ಸೂಚಿಸಿದ ಹುಡುಕಾಟಗಳು ಮತ್ತು ಶಾಪಿಂಗ್ ರಿಯಾಯಿತಿಗಳನ್ನು ನೀವು ನೋಡುತ್ತಿರುವಿರಿ.
@@ -2176,7 +2175,6 @@
 <translation id="3359465538772230055">ಯಾವುದೇ ಕಾರ್ಯಗಳಿಲ್ಲ</translation>
 <translation id="3360297538363969800">ಮುದ್ರಣ ವಿಫಲಗೊಂಡಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮುದ್ರಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಹಾಗೂ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">ಆ್ಯಪ್‌ನಿಂದ ಪಡೆದುಕೊಳ್ಳಲಾಗಿದೆ</translation>
 <translation id="3362915550009543917">ಹಳದಿ ಹುಲ್ಲುಗಾವಲಿನ ತೈಲ ವರ್ಣಚಿತ್ರವು ಶಾಂತ ಮತ್ತು ಬೌದ್ಧಿಕ ಪ್ರತಿಬಿಂಬದ ಭಾವವನ್ನು ಉಂಟುಮಾಡುತ್ತದೆ.</translation>
 <translation id="3363202073972776113">ಈ ಹೊಸ ಪ್ರೊಫೈಲ್ ಅನ್ನು ನಿಮ್ಮ ಸಂಸ್ಥೆಯವರು ನಿರ್ವಹಿಸುತ್ತಾರೆ. <ph name="BEGIN_LINK" />ಇನ್ನಷ್ಟು ತಿಳಿಯಿರಿ<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl ಅಥವಾ Alt ಬಳಸಿ</translation>
@@ -2325,7 +2323,6 @@
 <translation id="3519014757432845220">ನೋಟಿಫಿಕೇಶನ್ ಕಂಟೆಂಟ್ ಮತ್ತು ಸೈಟ್‌ನ URL ಅನ್ನು Google ಜೊತೆಗೆ ಹಂಚಿಕೊಳ್ಳುವ ಮೂಲಕ ಸ್ಪ್ಯಾಮ್ ರಕ್ಷಣೆಯನ್ನು ಸುಧಾರಿಸಲು ಸಹಾಯ ಮಾಡಿ. ಕಂಟೆಂಟ್ ಅನ್ನು ಮಾನವರು ಪರಿಶೀಲಿಸಬಹುದು.</translation>
 <translation id="3519382402703204668">ಟ್ಯಾಬ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="3519564332031442870">ಬ್ಯಾಕೆಂಡ್ ಸೇವೆಯನ್ನು ಪ್ರಿಂಟ್ ಮಾಡಿ</translation>
-<translation id="3519938335881974273">ಪುಟವನ್ನು ಹೀಗೆ ಸೇವ್ ಮಾಡಿ...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ಜೊತೆಗೆ ಮುಂದುವರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> ಗಾಗಿ ಸೇವ್ ಮಾಡಿದ ಡೇಟಾವನ್ನು ಅಳಿಸಿ</translation>
 <translation id="3523447078673133727">ನಿಮ್ಮ ಹ್ಯಾಂಡ್‌ಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಸೈಟ್‌ಗಳಿಗೆ ಅನುಮತಿಸಬೇಡಿ</translation>
@@ -3149,7 +3146,6 @@
 <translation id="4381997246130185847">ನೀವು ಎಲ್ಲಿ ನಿಲ್ಲಿಸಿದ್ದೀರೋ ಅಲ್ಲಿಂದಲೇ ಮುಂದುವರಿಸಬಹುದು ಅಥವಾ ಪ್ರಯಾಣದಲ್ಲಿರುವಾಗ ಹೊಸ ಟ್ಯಾಬ್ ಗುಂಪುಗಳನ್ನು ರಚಿಸಬಹುದು</translation>
 <translation id="4384652540891215547">ವಿಸ್ತರಣೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ</translation>
 <translation id="438503109373656455">ಸರಾಟೊಗಾ</translation>
-<translation id="4385146930797718821">ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಅನ್ನು ಕಾಪಿ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{ಈ ಎಕ್ಸ್‌ಟೆನ್ಶನ್ ಅನ್ನು ಆಫ್ ಮಾಡಲಾಗಿದೆ ಏಕೆಂದರೆ ಇದು ಇನ್ನು ಮುಂದೆ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ}one{ಈ ಎಕ್ಸ್‌ಟೆನ್ಶನ್‌ಗಳನ್ನು ಆಫ್ ಮಾಡಲಾಗಿದೆ ಏಕೆಂದರೆ ಇವುಗಳು ಇನ್ನು ಮುಂದೆ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ}other{ಈ ಎಕ್ಸ್‌ಟೆನ್ಶನ್‌ಗಳನ್ನು ಆಫ್ ಮಾಡಲಾಗಿದೆ ಏಕೆಂದರೆ ಇವುಗಳು ಇನ್ನು ಮುಂದೆ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ}}</translation>
 <translation id="4386435410933281983">ಸೇವ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಪುನಃ ಪ್ರಯತ್ನಿಸಿ</translation>
 <translation id="4387890294700445764">ಅಪಾಯಕ್ಕೀಡಾಗಿರುವ ಪಾಸ್‌ವರ್ಡ್‌ಗಳು</translation>
@@ -4418,7 +4414,6 @@
 <translation id="5820751560028604030">ಸ್ಥಳೀಯ ಡೌನ್‌ಲೋಡ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</translation>
 <translation id="5821565227679781414">ಶಾರ್ಟ್‌ಕಟ್ ರಚಿಸಿ</translation>
 <translation id="5826993284769733527">ಸೆಮಿ-ಟ್ರಾನ್ಸ್‌ಪರೆಂಟ್</translation>
-<translation id="5827056944126565928">ಪ್ರೋಮೋ ಕೋಡ್‌ಗಳು ಮತ್ತು ಲಾಯಲ್ಟಿ ಕಾರ್ಡ್‌ಗಳು</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">ಕೌಶಲ್ಯಗಳನ್ನು ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ ಸೇವ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="5828181959764767444">ಸನ್‌ಸೆಟ್</translation>
@@ -4623,7 +4618,6 @@
 <translation id="6057312498756061228">ಭದ್ರತೆ ಪರಿಶೀಲನೆಗಾಗಿ ಈ ಫೈಲ್ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ. ನೀವು 50 MB ವರೆಗಿನ ಫೈಲ್‌ಗಳನ್ನು ತೆರೆಯಬಹುದು.</translation>
 <translation id="6057381398996433816">ಈ ಸೈಟ್ ಅನ್ನು ಚಲನೆ ಅಥವಾ ಲೈಟ್ ಸೆನ್ಸರ್‌ಗಳನ್ನು ಬಳಸದಂತೆ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ.</translation>
 <translation id="6059652578941944813">ಪ್ರಮಾಣಪತ್ರ ಶ್ರೇಣಿ ವ್ಯವಸ್ಥೆ</translation>
-<translation id="6063284707309177505">QR ಕೋಡ್ ರಚಿಸಿ</translation>
 <translation id="606449270532897041">ಸೈಟ್ ಡೇಟಾವನ್ನು ನಿರ್ವಹಿಸಿ</translation>
 <translation id="6065289257230303064">ಪ್ರಮಾಣಪತ್ರ ವಿಷಯ ಡೈರೆಕ್ಟರಿ ಆಟ್ರಿಬ್ಯೂಟ್‌ಗಳು</translation>
 <translation id="6069799426896362048">ಪ್ರತ್ಯೇಕ ವೀಕ್ಷಣೆಗಳು</translation>
@@ -5849,7 +5843,6 @@
 <translation id="7362387053578559123">ಸೈಟ್‌ಗಳು ಬ್ಲೂಟೂತ್ ಸಾಧನಗಳಿಗೆ ಕನೆಕ್ಟ್ ಮಾಡಲು ಕೇಳಬಹುದು</translation>
 <translation id="7363349185727752629">ನಿಮ್ಮ ಗೌಪ್ಯತೆಯ ಆಯ್ಕೆಗಳ ಮಾರ್ಗದರ್ಶಿ</translation>
 <translation id="7364591875953874521">ಪ್ರವೇಶವನ್ನು ವಿನಂತಿಸಲಾಗಿದೆ</translation>
-<translation id="7364745943115323529">ಬಿತ್ತರಿಸಿ...</translation>
 <translation id="7364796246159120393">ಫೈಲ್ ಆಯ್ಕೆ ಮಾಡಿ</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - ಪಿನ್‌ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="7366415735885268578">ಸೈಟ್ ಸೇರಿಸಿ</translation>
@@ -6682,6 +6675,7 @@
 <translation id="8284326494547611709">ಶೀರ್ಷಿಕೆಗಳು</translation>
 <translation id="8285625579699113397">ನಿಮ್ಮ ಖಾತೆ</translation>
 <translation id="8286036467436129157">ಸೈನ್ ಇನ್</translation>
+<translation id="8287009018010202411">ಉತ್ಪಾದಕತೆ</translation>
 <translation id="8287902281644548111">API ಕರೆ/URL ಪ್ರಕಾರವಾಗಿ ಹುಡುಕಿ</translation>
 <translation id="8288032458496410887"><ph name="APP" /> ಅನ್‌ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ...</translation>
 <translation id="8291415872436043161">Chrome ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</translation>

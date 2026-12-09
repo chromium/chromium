@@ -138,7 +138,6 @@
 <translation id="1227224963052638717">അറിയപ്പെടാത്ത നയം.</translation>
 <translation id="1227677022489889280">നീക്കുന്നതിനുള്ള കാരണം നൽകുക (ആവശ്യമാണ്)</translation>
 <translation id="1228893227497259893">തെറ്റായ എന്റിറ്റി ഐഡന്റിഫയർ</translation>
-<translation id="122989279399348496">നിങ്ങൾ സൈൻ ഇൻ ചെയ്തിരിക്കുമ്പോൾ, പിന്തുണയ്ക്കുന്ന സൈറ്റുകളിൽ <ph name="DOMAIN" /> എന്നതിന് <ph name="EMAIL" /> സ്ഥിരീകരിക്കാനാകും, അതിനാൽ നിങ്ങളുടെ ഇൻബോക്‌സ് പരിശോധിക്കേണ്ടതില്ല</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (സ്വയം-കണ്ടെത്തി)</translation>
 <translation id="1232569758102978740">ശീര്‍ഷകമില്ലാത്ത</translation>
 <translation id="1234539281285007945"><ph name="FIELD_1" /> ആവശ്യമാണ്</translation>
@@ -2911,6 +2910,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> എന്നതിൽ നിന്ന്</translation>
 <translation id="5843987376989109187">നിലവിൽ ഈ ഭാഷ പിന്തുണയ്ക്കുന്നില്ല.
     <ph name="BEGIN_LINK" />കൂടുതലറിയുക<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">നിങ്ങളുടെ സ്ഥാപനം നെറ്റ്‌വർക്ക് ട്രാഫിക് നിരീക്ഷിക്കുന്നുണ്ട്</translation>
 <translation id="5848445080378515710">നിങ്ങളുടെ ഓർഡർ അവലോകനം ചെയ്ത ശേഷം, <ph name="BNPL_ISSUER_NAME" /> അക്കൗണ്ട് സൃഷ്ടിക്കുകയോ അതിലേക്ക് സൈൻ ഇൻ ചെയ്യുകയോ വേണം. ഈ അക്കൗണ്ട് Google Wallet-ൽ സ്വയമേവ ലിങ്ക് ചെയ്യും.</translation>
 <translation id="5848916806551637625">Pix അക്കൗണ്ട് <ph name="ACCOUNT_EMAIL" /> എന്നതുമായി ലിങ്ക് ചെയ്യും. Pix കോഡ് കണ്ടെത്തൽ ഓഫാക്കാൻ, <ph name="BEGIN_LINK1" />Chrome ക്രമീകരണത്തിലേക്ക്<ph name="END_LINK1" /> പോകുക.</translation>
 <translation id="5851548754964597211">ടാബ് ലിസ്റ്റ്</translation>
@@ -3339,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ഇടതുവശത്ത് ഇരട്ട പഞ്ച് ചെയ്യുക</translation>
 <translation id="6550245281449521513">മൗസ് ലോക്ക് അനുവദനീയമല്ല</translation>
+<translation id="6550289909915742225">ഡീലുകളും റിവാർഡുകളും</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, പുതിയത്</translation>
 <translation id="6552244083450538912">നിങ്ങളുടെ ആക്റ്റിവിറ്റി ഇനിപ്പറയുന്നവയിൽ ദൃശ്യമായേക്കാം: നിങ്ങൾ സന്ദർശിക്കുന്ന വെബ്‌സൈറ്റുകൾ, നിങ്ങളുടെ തൊഴിലുടമ അല്ലെങ്കിൽ സ്കൂൾ, നിങ്ങളുടെ ഇന്റർനെറ്റ് സേവന ദാതാവ്</translation>
 <translation id="6552566579578780089">പേയ്മെന്റുകൾ</translation>
@@ -4627,6 +4628,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ഉൾച്ചേർത്ത ഉള്ളടക്കം</translation>
 <translation id="8757526089434340176">Google Pay ഓഫർ ലഭ്യം</translation>
+<translation id="8757610766390556726">ഡീലുകളും റിവാർഡുകളും പൂരിപ്പിക്കുക</translation>
 <translation id="8758529215314160755"><ph name="BEGIN_LINK" />Google Account<ph name="END_LINK" /> <ph name="ACCOUNT" /> -ൽ നിങ്ങളുടെ പേര് എഡിറ്റ് ചെയ്യാം</translation>
 <translation id="8759274551635299824">ഈ കാർഡ് കാലഹരണപ്പെട്ടു</translation>
 <translation id="87601671197631245">ഈ സൈറ്റ് കാലഹരണപ്പെട്ട സുരക്ഷാ കോൺഫിഗറേഷൻ ഉപയോഗിക്കുന്നതിനാൽ നിങ്ങളുടെ വിവരങ്ങൾ (ഉദാഹരണത്തിന്, പാസ്‌വേഡുകൾ, സന്ദേശങ്ങൾ, ക്രെഡിറ്റ് കാർഡുകൾ) ഈ സൈറ്റിലേക്ക് അയച്ചാൽ അവ വെളിപ്പെട്ടേക്കാം.</translation>

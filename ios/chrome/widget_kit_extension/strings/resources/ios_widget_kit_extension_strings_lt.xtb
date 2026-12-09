@@ -3,6 +3,8 @@
 <translationbundle lang="lt">
 <translation id="1149198577555059081">Ieškokite arba įveskite URL</translation>
 <translation id="1324575488877808473">Atidarykite „Chrome“, kad čia matytumėte dažniausiai lankomas svetaines.</translation>
+<translation id="1328693270000820865">Baigta: <ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">Sveiki, tai – „Chrome“</translation>
 <translation id="1861587787412926934">Numatytoji</translation>
 <translation id="2378341468609349249">Ieškokite slaptažodžių</translation>
 <translation id="2513892053093488070">Paieška balsu</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">„Chrome“ dinozauro žaidimas</translation>
 <translation id="2922313168575194078">Saugiai ieškokite išsaugotų slaptažodžių „Google“ slaptažodžių tvarkyklėje</translation>
 <translation id="302608144225178783">Eikite į „Chrome“ dinozauro žaidimą iš pagrindinio ekrano.</translation>
+<translation id="3225461661985537006">Prisijunkite, kad gautumėte žymes ir kt.</translation>
 <translation id="3296938369177810197">Paieška balsu</translation>
 <translation id="3464120926993669599">Paieška inkognito režimu</translation>
 <translation id="3501428580460217920">Ieškokite arba naršykite naujame „Chrome“ inkognito skirtuke.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Paieška balsu naršyklėje „Chrome“</translation>
 <translation id="405442954313519726">Ieškokite arba naršykite naujame skirtuke, inkognito režimu, balsu arba naudodami QR kodą.</translation>
 <translation id="4557098988773644458">Eiti į „Chrome“ dinozauro žaidimą</translation>
+<translation id="4577530973874109012">Užbaikite sąranką, kad išnaudotumėte visas „Chrome“ galimybes</translation>
 <translation id="4678859075583681103">Pradėkite naują paiešką arba atidarykite dažniausiai lankomas svetaines „iPhone“ pagrindiniame puslapyje.</translation>
 <translation id="4962772945748414465">Atidaryti WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Ieškokite naršyklėje „Chrome“ naudodami mėgstamiausią paieškos variklį.</translation>
 <translation id="5277852985315196237">Ieškokite arba įveskite URL</translation>
 <translation id="529497070985873480">„Chrome“ dinozauras</translation>
 <translation id="5325847452011598583">Nėra paskyros</translation>
+<translation id="5663795073875845683">Pasiekite skirtukus ir istoriją skirtinguose įrenginiuose</translation>
 <translation id="5683557219437283801">Paieška balsu</translation>
 <translation id="6022659036123304283">Suasmeninkite „Chrome“</translation>
 <translation id="6179961764474023795">Spartieji veiksmai</translation>
@@ -41,11 +46,14 @@
 įveskite URL</translation>
 <translation id="7317302007099170473">QR kodo nuskaitymas</translation>
 <translation id="744668050028871192">Paieška</translation>
+<translation id="7716555760202003175">Beveik baigta!</translation>
 <translation id="7730705312376865830">„Chrome“ spartieji klavišai</translation>
 <translation id="8104498668011127805">Eiti į „Chrome“ dinozauro žaidimą</translation>
 <translation id="8150601371542319992">Objektyvas</translation>
 <translation id="8171952085734471362">Paieška inkognito režimu</translation>
 <translation id="8310150944719146950">Paskyra</translation>
+<translation id="8450805861012624275">Atlikite dar vieną veiksmą, kad išnaudotumėte visas „Chrome“ galimybes</translation>
+<translation id="8545037963906753110">„Chrome“ sąrankos eiga</translation>
 <translation id="8564942608461410346">Ieškokite naršyklėje „Chrome“ naudodami mėgstamiausią paieškos variklį.</translation>
 <translation id="8858765528951093286">Su valdikliu naudojama paskyra buvo pašalinta. Jei norite pasirinkti kitą paskyrą, palieskite „Redaguoti valdiklį“.</translation>
 <translation id="9175676375569833962">Slaptažodžių

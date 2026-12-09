@@ -138,7 +138,6 @@
 <translation id="1227224963052638717">不明なポリシー。</translation>
 <translation id="1227677022489889280">移動する理由をお知らせください（必須）</translation>
 <translation id="1228893227497259893">エンティティ識別子が正しくありません</translation>
-<translation id="122989279399348496">ログイン中は、サポートされているサイトで <ph name="DOMAIN" /> により <ph name="EMAIL" /> の確認が行われるため、受信トレイを確認する手間が省けます</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" />（自動検出）</translation>
 <translation id="1232569758102978740">無題</translation>
 <translation id="1234539281285007945"><ph name="FIELD_1" /> が必要です</translation>

@@ -3,6 +3,8 @@
 <translationbundle lang="el">
 <translation id="1149198577555059081">Αναζήτηση ή πληκτρολόγηση URL</translation>
 <translation id="1324575488877808473">Ανοίξτε το Chrome για να δείτε τους ιστοτόπους που επισκέπτεστε πιο συχνά εδώ.</translation>
+<translation id="1328693270000820865">Η επεξεργασία σε <ph name="PROGRESS_PERCENTAGE" /> ολοκληρώθηκε</translation>
+<translation id="1733575483418126769">Καλώς ήρθατε στο Chrome</translation>
 <translation id="1861587787412926934">Προεπιλογή</translation>
 <translation id="2378341468609349249">Αναζήτηση κωδικών πρόσβασης</translation>
 <translation id="2513892053093488070">Φωνητική αναζήτηση</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Παιχνίδι Chrome Dino</translation>
 <translation id="2922313168575194078">Αναζητήστε με ασφάλεια τους κωδικούς σας πρόσβασης στον Διαχειριστή κωδικών πρόσβασης Google</translation>
 <translation id="302608144225178783">Μεταβείτε στο παιχνίδι Chrome Dino από την αρχική οθόνη.</translation>
+<translation id="3225461661985537006">Συνδεθείτε για να λάβετε τους σελιδοδείκτες σας και πολλά ακόμα</translation>
 <translation id="3296938369177810197">Φωνητική αναζήτηση</translation>
 <translation id="3464120926993669599">Ανώνυμη αναζήτηση</translation>
 <translation id="3501428580460217920">Αναζητήστε ή πλοηγηθείτε σε μια νέα καρτέλα ανώνυμης περιήγησης στο Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Αναζητήστε στο Chrome χρησιμοποιώντας τη φωνή σας.</translation>
 <translation id="405442954313519726">Αναζητήστε ή πλοηγηθείτε σε μια νέα καρτέλα χρησιμοποιώντας την κατάσταση ανώνυμης περιήγησης, τη φωνή σας ή έναν κωδικό QR.</translation>
 <translation id="4557098988773644458">Μεταβείτε στο παιχνίδι Chrome Dino</translation>
+<translation id="4577530973874109012">Ολοκληρώστε τη ρύθμιση για να αξιοποιήσετε πλήρως το Chrome</translation>
 <translation id="4678859075583681103">Ξεκινήστε μια νέα αναζήτηση ή ανοίξτε τους ιστοτόπους που επισκέπτεστε πιο συχνά από την αρχική σελίδα του iPhone.</translation>
 <translation id="4962772945748414465">Άνοιγμα WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Αναζητήστε στο Chrome με την αγαπημένη σας μηχανή αναζήτησης.</translation>
 <translation id="5277852985315196237">Αναζήτηση ή πληκτρολόγηση URL</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Δεν υπάρχει λογαριασμός</translation>
+<translation id="5663795073875845683">Αποκτήστε πρόσβαση στις καρτέλες και το ιστορικό σε όλες τις συσκευές</translation>
 <translation id="5683557219437283801">Φωνητική αναζήτηση</translation>
 <translation id="6022659036123304283">Προσαρμόστε το Chrome για εσάς</translation>
 <translation id="6179961764474023795">Γρήγορες ενέργειες</translation>
@@ -41,11 +46,14 @@
 πληκτρολόγηση URL</translation>
 <translation id="7317302007099170473">Σάρωση κωδικού QR</translation>
 <translation id="744668050028871192">Αναζήτηση</translation>
+<translation id="7716555760202003175">Είστε πολύ κοντά!</translation>
 <translation id="7730705312376865830">Συντομεύσεις Chrome</translation>
 <translation id="8104498668011127805">Μεταβείτε στο παιχνίδι Chrome Dino</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Ανώνυμη αναζήτηση</translation>
 <translation id="8310150944719146950">Λογαριασμός</translation>
+<translation id="8450805861012624275">Ολοκληρώστε ένα ακόμη βήμα για να αξιοποιήσετε πλήρως το Chrome</translation>
+<translation id="8545037963906753110">Πρόοδος ρύθμισης του Chrome</translation>
 <translation id="8564942608461410346">Αναζητήστε στο Chrome με την αγαπημένη σας μηχανή αναζήτησης.</translation>
 <translation id="8858765528951093286">Ο λογαριασμός που χρησιμοποιήθηκε με το γραφικό στοιχείο καταργήθηκε. Για να επιλέξετε έναν διαφορετικό λογαριασμό, πατήστε Επεξεργασία γραφικού στοιχείου.</translation>
 <translation id="9175676375569833962">Αναζήτηση

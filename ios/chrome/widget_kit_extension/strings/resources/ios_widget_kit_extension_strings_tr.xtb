@@ -3,6 +3,8 @@
 <translationbundle lang="tr">
 <translation id="1149198577555059081">Arayın veya URL yazın</translation>
 <translation id="1324575488877808473">En çok ziyaret ettiğiniz siteleri burada görmek için Chrome'u açın.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> tamamlandı</translation>
+<translation id="1733575483418126769">Chrome'a Hoş Geldiniz</translation>
 <translation id="1861587787412926934">Varsayılan</translation>
 <translation id="2378341468609349249">Şifrelerde ara</translation>
 <translation id="2513892053093488070">Sesli Arama</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dinozor Oyunu</translation>
 <translation id="2922313168575194078">Kayıtlı şifrelerinizi Google Şifre Yöneticisi'nde güvenle arayın</translation>
 <translation id="302608144225178783">Ana Ekranınızdan Chrome Dinozor oyununa atlayın.</translation>
+<translation id="3225461661985537006">Yer işaretlerinize ve daha fazlasına erişmek için oturum açın</translation>
 <translation id="3296938369177810197">Sesli Arama</translation>
 <translation id="3464120926993669599">Gizli Arama</translation>
 <translation id="3501428580460217920">Chrome'daki yeni bir gizli sekmede arama yapın veya gezinin.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Sesinizi kullanarak Chrome'da arama yapın.</translation>
 <translation id="405442954313519726">Gizli modda sesinizi kullanarak veya QR koduyla yeni bir sekmede gezinin veya arama yapın.</translation>
 <translation id="4557098988773644458">Chrome Dinozor Oyununa git</translation>
+<translation id="4577530973874109012">Chrome'dan en iyi şekilde yararlanmak için kurulumu tamamlayın</translation>
 <translation id="4678859075583681103">iPhone ana sayfanızdan yeni bir arama başlatın veya en çok ziyaret ettiğiniz siteleri açın.</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER sitesini aç</translation>
 <translation id="5234725349196694896">Chrome'da en sevdiğiniz arama motoruyla arama yapın.</translation>
 <translation id="5277852985315196237">Arayın veya URL yazın</translation>
 <translation id="529497070985873480">Chrome Dinozor</translation>
 <translation id="5325847452011598583">Hesap yok</translation>
+<translation id="5663795073875845683">Sekmelerinize ve geçmişinize tüm cihazlarınızdan erişin</translation>
 <translation id="5683557219437283801">Sesli Arama</translation>
 <translation id="6022659036123304283">Chrome'u kendinize uyarlayın</translation>
 <translation id="6179961764474023795">Hızlı İşlemler</translation>
@@ -40,11 +45,14 @@
 <translation id="7048549665319929185">Arayın veya URL yazın</translation>
 <translation id="7317302007099170473">QR Kodunu Tara</translation>
 <translation id="744668050028871192">Ara</translation>
+<translation id="7716555760202003175">Çok az kaldı.</translation>
 <translation id="7730705312376865830">Chrome Kısayolları</translation>
 <translation id="8104498668011127805">Chrome Dinozor Oyununa git</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Gizli Arama</translation>
 <translation id="8310150944719146950">Hesap</translation>
+<translation id="8450805861012624275">Chrome'dan en iyi şekilde yararlanmak için bir adımı daha tamamlayın</translation>
+<translation id="8545037963906753110">Chrome kurulumunun ilerleme durumu</translation>
 <translation id="8564942608461410346">Chrome'da en sevdiğiniz arama motoruyla arama yapın.</translation>
 <translation id="8858765528951093286">Widget'la kullanılan hesap kaldırıldı. Farklı bir hesap seçmek için Widget'ı Düzenle'ye dokunun.</translation>
 <translation id="9175676375569833962">Şifrelerde

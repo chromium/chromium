@@ -3,6 +3,8 @@
 <translationbundle lang="hu">
 <translation id="1149198577555059081">Keressen, vagy írjon be URL-címet</translation>
 <translation id="1324575488877808473">Nyissa meg a Chrome-ot, hogy megjelenjenek itt a leggyakrabban felkeresett webhelyei.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> kész</translation>
+<translation id="1733575483418126769">A Chrome üdvözli Önt!</translation>
 <translation id="1861587787412926934">Alapértelmezett</translation>
 <translation id="2378341468609349249">Jelszavak keresése</translation>
 <translation id="2513892053093488070">Hangalapú keresés</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">A Chrome dinós játéka</translation>
 <translation id="2922313168575194078">Biztonságosan megkeresheti mentett jelszavait a Google Jelszókezelőben.</translation>
 <translation id="302608144225178783">Vágjon bele a Chrome dinós játékába közvetlenül a kezdőképernyőről.</translation>
+<translation id="3225461661985537006">Bejelentkezve hozzáférhet könyvjelzőihez és egyebekhez</translation>
 <translation id="3296938369177810197">Hangalapú keresés</translation>
 <translation id="3464120926993669599">Keresés inkognitó módban</translation>
 <translation id="3501428580460217920">Új inkognitó lapon kereshet vagy navigálhat a Chrome-ban.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">A Chrome-ban hangja segítségével is kereshet.</translation>
 <translation id="405442954313519726">Keresés vagy navigáció új lapon, inkognitó módban, hangja segítségével vagy QR-kóddal.</translation>
 <translation id="4557098988773644458">Vágjon bele a Chrome dinós játékába</translation>
+<translation id="4577530973874109012">Fejezze be a beállítást, hogy a legtöbbet hozhassa ki a Chrome-ból</translation>
 <translation id="4678859075583681103">Új keresést indíthat, vagy megnyithatja a leggyakrabban felkeresett webhelyeket az iPhone kezdőlapjáról.</translation>
 <translation id="4962772945748414465">A(z) WEBSITE_PLACEHOLDER megnyitása</translation>
 <translation id="5234725349196694896">Kedvenc keresőmotorjával kereshet a Chrome-ban.</translation>
 <translation id="5277852985315196237">Keressen, vagy írjon be URL-címet</translation>
 <translation id="529497070985873480">Chrome-dinó</translation>
 <translation id="5325847452011598583">Nem található fiók</translation>
+<translation id="5663795073875845683">Hozzáférhet a lapjaihoz és az előzményeihez az összes eszközén</translation>
 <translation id="5683557219437283801">Hangalapú keresés</translation>
 <translation id="6022659036123304283">Tegye személyessé a Chrome-ot</translation>
 <translation id="6179961764474023795">Gyorsműveletek</translation>
@@ -41,11 +46,14 @@
 vagy írjon be URL-címet</translation>
 <translation id="7317302007099170473">QR-kód beolvasása</translation>
 <translation id="744668050028871192">Keresés</translation>
+<translation id="7716555760202003175">Már majdnem kész!</translation>
 <translation id="7730705312376865830">Chrome-gyorsparancsok</translation>
 <translation id="8104498668011127805">Vágjon bele a Chrome dinós játékába</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Keresés inkognitó módban</translation>
 <translation id="8310150944719146950">Fiók</translation>
+<translation id="8450805861012624275">Még egy lépés, hogy a legtöbbet hozhassa ki a Chrome-ból</translation>
+<translation id="8545037963906753110">A Chrome beállításának előrehaladása</translation>
 <translation id="8564942608461410346">Kedvenc keresőmotorjával kereshet a Chrome-ban.</translation>
 <translation id="8858765528951093286">A widgethez használt fiók el lett távolítva. Másik fiók választásához koppintson a Widget szerkesztése elemre.</translation>
 <translation id="9175676375569833962">Jelszavak

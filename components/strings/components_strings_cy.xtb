@@ -138,7 +138,6 @@ Fel arall, bydd eich gosodiadau preifatrwydd yn rhwystro hyn. Bydd hyn yn caniat
 <translation id="1227224963052638717">Polisi anhysbys.</translation>
 <translation id="1227677022489889280">Rhowch reswm dros symud (gofynnol)</translation>
 <translation id="1228893227497259893">Dynodwr endid anghywir</translation>
-<translation id="122989279399348496">Tra byddwch wedi mewngofnodi, gall <ph name="DOMAIN" /> gadarnhau <ph name="EMAIL" /> ar wefannau a gefnogir fel nad oes rhaid i chi wirio'ch mewnflwch</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (wedi'i ganfod yn awtomatig)</translation>
 <translation id="1232569758102978740">Di-deitl</translation>
 <translation id="1234539281285007945">Mae <ph name="FIELD_1" /> yn ofynnol</translation>
@@ -2912,6 +2911,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="5841007907672481419">O <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Nid yw'r iaith hon yn cael ei chefnogi eto.
     <ph name="BEGIN_LINK" />Dysgu rhagor<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Mae eich sefydliad yn monitro traffig rhwydwaith</translation>
 <translation id="5848445080378515710">Ar ôl i chi adolygu'ch archeb, rhaid i chi fewngofnodi neu greu cyfrif gyda <ph name="BNPL_ISSUER_NAME" />. Bydd y cyfrif hwn yn cael ei gysylltu'n awtomatig yn Google Wallet.</translation>
 <translation id="5848916806551637625">Bydd cyfrif Pix yn cael ei gysylltu â <ph name="ACCOUNT_EMAIL" />. I ddiffodd canfod cod Pix, ewch i'r <ph name="BEGIN_LINK1" />Gosodiadau Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Rhestr tabiau</translation>
@@ -3340,6 +3340,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dau dwll ar y chwith</translation>
 <translation id="6550245281449521513">Ni chaniateir clo llygoden</translation>
+<translation id="6550289909915742225">Bargeinion a gwobrau</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, newydd</translation>
 <translation id="6552244083450538912">Mae'n bosib y bydd eich gweithgarwch yn weladwy i: wefannau rydych yn ymweld â nhw, eich cyflogwr neu'ch ysgol, eich darparwr gwasanaeth rhyngrwyd</translation>
 <translation id="6552566579578780089">Taliadau</translation>
@@ -4629,6 +4630,7 @@ Manylion ychwanegol:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">cynnwys wedi'i fewnblannu</translation>
 <translation id="8757526089434340176">Mae cynnig Google Pay ar gael</translation>
+<translation id="8757610766390556726">Llenwi bargeinion a gwobrau</translation>
 <translation id="8758529215314160755">Gallwch olygu eich enw yn eich <ph name="BEGIN_LINK" />Cyfrif Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Mae'r cerdyn hwn wedi darfod</translation>
 <translation id="87601671197631245">Mae'r wefan hon yn defnyddio hen ffurfweddiad diogelwch, a allai ddatgelu'ch gwybodaeth (er enghraifft, cyfrineiriau, negeseuon, neu gardiau credyd) pan fydd yn cael ei hanfon i'r wefan hon.</translation>

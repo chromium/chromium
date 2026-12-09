@@ -98,6 +98,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1094158807129647987">Gofyn Am “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Rheolwr Cyfrineiriau Google ar y we</translation>
 <translation id="1097016918605049747">Nid oedd modd cyfieithu'r dudalen hon</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Rhannu}=1{Rhannu (1)}two{Rhannu (#)}few{Rhannu (#)}many{Rhannu (#)}other{Rhannu (#)}}</translation>
 <translation id="1099962274138857708">Wedi copïo’r llun o <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Adolygu tasg. Gofyn i Gemini</translation>
 <translation id="1100504063505580045">Eicon presennol</translation>
@@ -249,6 +250,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1239841552505950173">Lansio'r ap</translation>
 <translation id="1241066500170667906">Dewiswch gyflwr arbrofi ar gyfer <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Cau'r wedd uchaf</translation>
+<translation id="1242021766834951264">Rhannu tabiau gyda Gemini</translation>
 <translation id="1242044645101871359">Mewngofnodwch Eto</translation>
 <translation id="1242633766021457174">Mae <ph name="THIRD_PARTY_TOOL_NAME" /> eisiau ailosod eich gosodiadau.</translation>
 <translation id="1243314992276662751">Uwchlwytho</translation>
@@ -371,6 +373,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1396139853388185343">Bu gwall wrth osod yr argraffydd</translation>
 <translation id="1398853756734560583">Mwyhau</translation>
 <translation id="1402426911829176748">Wrthi'n cysylltu â'ch dyfais</translation>
+<translation id="1404030265605479999">Dim ond tabiau dethol y mae Gemini yn eu gweld</translation>
 <translation id="1405779994569073824">Wedi torri.</translation>
 <translation id="1407135791313364759">Agor pob un</translation>
 <translation id="1407970155431887387">Cliciwch i agor deialog Golygu ar gyfer <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -551,6 +554,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1601560923496285236">Defnyddio</translation>
 <translation id="1603116295689434284">Gwybodaeth System Chrome</translation>
 <translation id="1603914832182249871">(Anhysbys)</translation>
+<translation id="1604656450599422676">Ddim yn sain ddefnyddiol</translation>
 <translation id="1605744057217831567">Gweld yr holl ddata a chaniatadau gwefannau</translation>
 <translation id="1606379448341930963">I barhau lle y gwnaethoch adael, mewngofnodwch i'r un cyfrif ar y ddwy ddyfais</translation>
 <translation id="1606566847233779212">Tynnu'r gwefannau penodol rydych wedi'u hychwanegu?</translation>
@@ -1197,7 +1201,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="229524410604268773">Diffodd yn y gosodiadau</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> o ganlyniadau</translation>
 <translation id="2296218178174497398">Darganfod Dyfeisiau</translation>
-<translation id="2297822946037605517">Rhannu'r dudalen hon</translation>
 <translation id="229871422646860597">Dad-binio o'r bar offer</translation>
 <translation id="2299734369537008228">Llithrydd: <ph name="MIN_LABEL" /> i <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Nid oedd y ffeil ar gael ar y wefan</translation>
@@ -1315,7 +1318,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2438853563451647815">Heb ei gysylltu ag argraffydd</translation>
 <translation id="2439626940657133600">Wrthi'n llwytho <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Gweld y ff&amp;ynhonnell</translation>
-<translation id="244071666433939959">Mae apiau yn agor mewn ffenestr</translation>
 <translation id="2442916515643169563">Cysgod testun</translation>
 <translation id="2443487764245141020">Efallai y bydd angen i wefannau adnabod eich dyfais gan ddefnyddio dynodwr</translation>
 <translation id="2444282212665587861">diweddaru, diweddariadau, uwchraddio, fersiwn, adeiladu, gwybodaeth, gwirio am ddiweddariadau</translation>
@@ -1605,6 +1607,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2744221223678373668">Cafodd ei rannu â'r defnyddiwr eisoes</translation>
 <translation id="2744919074068076548">Agor gwedd hollt</translation>
 <translation id="2745080116229976798">Cydlynu Cymwysedig Microsoft</translation>
+<translation id="2747970947836470432">Rhannu tabiau gyda <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Gwirio Gramadeg Gyda Sillafu</translation>
 <translation id="2750602041558385535">Lawrlwythiad sydd heb ei gadarnhau wedi'i rwystro</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> yn rhagor</translation>
@@ -2029,6 +2032,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3195773549050092642">Bydd Gemini yn stopio'r dasg</translation>
 <translation id="3199637719075529971">Mae'r tab hwn wedi'i gysylltu â phorth cyfresol</translation>
 <translation id="3201237270673604992">Y i A</translation>
+<translation id="3201749168732432347">Cynigion a chardiau teyrngarwch</translation>
 <translation id="3202499879214571401">Seibio castio'r sgrîn i <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Diweddaraf</translation>
 <translation id="3207344462385471911">Rydych yn gweld chwiliadau a awgrymir a gostyngiadau siopa a allai fod o ddiddordeb i chi yn seiliedig ar eich gweithgarwch diweddar.
@@ -2042,6 +2046,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3209703592917353472">Gall gwefan rydych yn ymweld â hi gadw gwybodaeth am yr hyn rydych yn ei wneud fel ei bod yn gweithio yn ôl y disgwyl - er enghraifft, i'ch cadw chi wedi'ch mewngofnodi i wefan neu i gadw eitemau yn eich basged siopa. Yn aml mae gwefannau'n cadw'r wybodaeth hon dros dro ar eich dyfais.</translation>
 <translation id="3210736980143419785">Methu â gorffen lawrlwytho</translation>
 <translation id="321084946921799184">Melyn a gwyn</translation>
+<translation id="3212691651066766046">Hofrwch neu dewiswch dab i gael rhagolwg</translation>
 <translation id="321367297115597343">Ychwanegu nod tudalen at y ffolder hon</translation>
 <translation id="3213681682237645841">Wrthi'n lawrlwytho <ph name="LANGUAGE" />...</translation>
 <translation id="3217843140356091325">Creu llwybr byr?</translation>
@@ -2187,7 +2192,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3359465538772230055">Dim tasgau</translation>
 <translation id="3360297538363969800">Wedi methu ag argraffu. Gwiriwch eich argraffydd a rhowch gynnig arall arni.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">O'r ap</translation>
 <translation id="3362915550009543917">Paentiad olew tangnefeddus yn arddangos dôl felen, gan ddwyn i gof ymdeimlad o lonyddwch a myfyrdod deallusol.</translation>
 <translation id="3363202073972776113">Bydd y proffil newydd hwn yn cael ei reoli gan eich sefydliad. <ph name="BEGIN_LINK" />Dysgu rhagor<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Defnyddiwch naill ai Ctrl neu Alt</translation>
@@ -2336,7 +2340,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3519014757432845220">Helpu i wella amddiffyniad rhag sothach drwy rannu cynnwys hysbysiadau ac URL y wefan â Google. Gall y cynnwys gael ei adolygu gan bobl.</translation>
 <translation id="3519382402703204668">Dewis tab</translation>
 <translation id="3519564332031442870">Gwasanaeth Ôl-system Argraffu</translation>
-<translation id="3519938335881974273">Cadw'r dudalen fel...</translation>
 <translation id="3521388823983121502">Methu â pharhau gyda <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Dileu data a gadwyd ar gyfer <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Peidio â gadael i wefannau olrhain eich dwylo</translation>
@@ -2921,6 +2924,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4120817667028078560">Mae'r llwybr yn rhy hir</translation>
 <translation id="4124823734405044952">Mae eich allwedd ddiogelwch wedi'i hailosod</translation>
 <translation id="4124935795427217608">Uncorn</translation>
+<translation id="4125194502694636697">Dim ond tabiau a ddewiswyd y mae'r wefan yn eu gweld</translation>
 <translation id="412730574613779332">Spandex</translation>
 <translation id="4130199216115862831">Cofnod dyfais</translation>
 <translation id="4130948219446157616">Cau'r wedd waelod</translation>
@@ -3159,7 +3163,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4381997246130185847">Gallwch ailgychwyn lle gwnaethoch adael neu greu grwpiau tabiau newydd wrth fynd</translation>
 <translation id="4384652540891215547">Gweithredu'r estyniad</translation>
 <translation id="438503109373656455">Saratoga</translation>
-<translation id="4385146930797718821">Wedi copïo'r sgrinlun i'r clipfwrdd</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Cafodd yr estyniad hwn ei ddiffodd oherwydd nid yw'n cael ei gefnogi mwyach}zero{Cafodd yr estyniadau hyn eu diffodd oherwydd nad ydynt yn cael eu cefnogi mwyach}two{Cafodd yr estyniadau hyn eu diffodd oherwydd nad ydynt yn cael eu cefnogi mwyach}few{Cafodd yr estyniadau hyn eu diffodd oherwydd nad ydynt yn cael eu cefnogi mwyach}many{Cafodd yr estyniadau hyn eu diffodd oherwydd nad ydynt yn cael eu cefnogi mwyach}other{Cafodd yr estyniadau hyn eu diffodd oherwydd nad ydynt yn cael eu cefnogi mwyach}}</translation>
 <translation id="4386435410933281983">Methu â chadw. Rhowch gynnig arall arni</translation>
 <translation id="4387890294700445764">Cyfrineiriau sydd wedi'u darganfod</translation>
@@ -4428,7 +4431,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5820751560028604030">Lawrlwythiad lleol wedi'i rwystro</translation>
 <translation id="5821565227679781414">Creu Llwybr Byr</translation>
 <translation id="5826993284769733527">Lled-dryloyw</translation>
-<translation id="5827056944126565928">Codau hyrwyddo a chardiau teyrngarwch</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Mae sgiliau'n cael eu cadw i'ch Cyfrif Google</translation>
 <translation id="5828181959764767444">Machlud haul</translation>
@@ -4615,6 +4617,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6027945736510816438">A oeddech chi'n golygu <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Ychwanegu ôl bys</translation>
 <translation id="6032715498678347852">I roi mynediad at y wefan hon i estyniad, cliciwch arno.</translation>
+<translation id="6034356080386006056">Ffenestri eraill</translation>
 <translation id="6037727536002947990">Parc Cenedlaethol Zion</translation>
 <translation id="6038929619733116134">Rhwystro os yw gwefan yn dangos hysbysebion ymwthiol neu gamarweiniol</translation>
 <translation id="6040143037577758943">Cau</translation>
@@ -4633,7 +4636,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6057312498756061228">Mae'r ffeil hon yn rhy fawr ar gyfer gwiriad diogelwch. Gallwch agor ffeiliau hyd at 50 MB.</translation>
 <translation id="6057381398996433816">Mae'r wefan hon wedi'i rhwystro rhag defnyddio synwyryddion symudiad a golau.</translation>
 <translation id="6059652578941944813">Hierarchaeth Tystysgrifau</translation>
-<translation id="6063284707309177505">Creu Cod QR</translation>
 <translation id="606449270532897041">Rheoli data gwefan</translation>
 <translation id="6065289257230303064">Priodweddau Cyfeiriadur Pwnc Tystysgrif</translation>
 <translation id="6069799426896362048">Gweddau ar wahân</translation>
@@ -4683,6 +4685,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="611080676871930948">Anfon adborth am y modd darllen</translation>
 <translation id="611445235536308485">Tasg ddi-deitl</translation>
 <translation id="6119008366402292080">Dim argraffydd ar gael</translation>
+<translation id="6120683816534325867">Sgrolio tabiau yn ôl</translation>
 <translation id="6121773125605585883">Gweld cyfrinair gyda'r enw defnyddiwr <ph name="USERNAME" /> ar gyfer <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">E-bost (dewisol):</translation>
 <translation id="6122095009389448667">Parhau i rwystro'r wefan hon rhag gweld y clipfwrdd</translation>
@@ -5068,6 +5071,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6543442716664192638">Creu Proffil?</translation>
 <translation id="654871471440386944">Troi pori caret ymlaen?</translation>
 <translation id="6549689063733911810">Diweddar</translation>
+<translation id="6550289909915742225">Bargeinion a gwobrau</translation>
 <translation id="6550675742724504774">Dewisiadau</translation>
 <translation id="6550790536557204077"><ph name="BEGIN_LINK" />Rheolir eich proffil<ph name="END_LINK" /> gan <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Nid yw'n eich amddiffyn rhag gwefannau peryglus, lawrlwythiadau nac estyniadau. Ni fydd eich gosodiadau Pori'n Ddiogel mewn cynhyrchion Google eraill yn cael eu heffeithio.</translation>
@@ -5411,6 +5415,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="6874986444867497677">Nid oedd modd cwblhau'r gosodiad. Rhowch gynnig arall arni neu caewch y ffenestr hon.</translation>
 <translation id="6876155724392614295">Beic</translation>
 <translation id="6876469544038980967">Ddim yn Ddefnyddiol</translation>
+<translation id="6877400790008150835">Sain ddefnyddiol</translation>
 <translation id="6878422606530379992">Caniateir synwyryddion</translation>
 <translation id="6878862640969460273">Llorweddol</translation>
 <translation id="6880587130513028875">Cafodd lluniau eu rhwystro ar y dudalen hon.</translation>
@@ -5687,6 +5692,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="718427252411067142">I atal eraill rhag defnyddio'ch cyfrinair, agorwch yr ap i newid eich cyfrinair</translation>
 <translation id="718512729823942418">Does dim meicroffon ar gael</translation>
 <translation id="7186303001964993981">Ni all <ph name="ORIGIN" /> agor y ffeil hon yn y ffolder hon oherwydd ei bod yn cynnwys ffeiliau system</translation>
+<translation id="7186467208993616698">Sgrolio tabiau ymlaen</translation>
 <translation id="7186568385131859684">Rheoli sut mae hanes pori yn cael ei ddefnyddio gyda'ch data eraill ar draws gwasanaethau Google</translation>
 <translation id="7186903260115204164">Ychwanegwch luniau llawrydd, llofnodion, ac uchafbwyntiau gyda'r Offeryn lluniadu newydd</translation>
 <translation id="7186935534137027449">Gorchymyn Ap</translation>
@@ -5698,6 +5704,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7191063546666816478">Bydd rhai dolenni a gefnogir yn dal i agor yn <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> a <ph name="NUMBER_OF_OTHER_APPS" /> ap arall.</translation>
 <translation id="7191631508323321927">Cyntedd</translation>
 <translation id="7191632649590906354">Gall aelodau'ch teulu bellach ddefnyddio'ch enw defnyddiwr a'ch cyfrinair pan fyddant yn defnyddio Rheolwr Cyfrineiriau Google. Dywedwch wrthynt am fynd i <ph name="WEBSITE" /> i fewngofnodi.</translation>
+<translation id="7193316103691252734">Dim tabiau cyfatebol</translation>
 <translation id="7193374945610105795">Ni chadwyd unrhyw gyfrineiriau ar gyfer <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Cadw llun o'r ffrâm fideo o Reolaethau Cyfryngau</translation>
 <translation id="7194343495483122559">Ehangu tabiau</translation>
@@ -5864,7 +5871,6 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7362387053578559123">Gall gwefannau ofyn am gysylltu â dyfeisiau Bluetooth</translation>
 <translation id="7363349185727752629">Canllaw o'ch dewisiadau preifatrwydd</translation>
 <translation id="7364591875953874521">Wedi gofyn am fynediad</translation>
-<translation id="7364745943115323529">Castio...</translation>
 <translation id="7364796246159120393">Dewis Ffeil</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - Piniwyd</translation>
 <translation id="7366415735885268578">Ychwanegu gwefan</translation>
@@ -6083,6 +6089,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7612989789287281429">Wrthi'n mewngofnodi…</translation>
 <translation id="76131528886466333">Gosodwch estyniad Google Search ar gyfer Microsoft Edge</translation>
 <translation id="7613308212159091597">Ffocyswyd ar <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Dim tabiau agored ar gael</translation>
 <translation id="7616964248951412133">Mae gwefannau'n defnyddio'r nodwedd hon i ddal a defnyddio mewnbwn eich llygoden, fel ar gyfer gemau neu apiau bwrdd gwaith o bell</translation>
 <translation id="7617648809369507487">Defnyddiwch negeseuon tawelach</translation>
 <translation id="7620049858153799769">Mae'n bosib y bydd adolygwyr dynol yn gweld sgyrsiau am dabiau a rennir i wella Gemini.</translation>
@@ -6700,6 +6707,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8284326494547611709">Capsiynau</translation>
 <translation id="8285625579699113397">Eich cyfrif</translation>
 <translation id="8286036467436129157">Mewngofnodi</translation>
+<translation id="8287009018010202411">Cynhyrchiant</translation>
 <translation id="8287902281644548111">Chwilio yn ôl galwad API/URL</translation>
 <translation id="8288032458496410887">Dadosod <ph name="APP" />...</translation>
 <translation id="8291415872436043161">Lawrlwytho Chrome</translation>

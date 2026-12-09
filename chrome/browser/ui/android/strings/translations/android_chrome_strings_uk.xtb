@@ -498,6 +498,7 @@
 <translation id="2909615210195135082">Google Notifications Platform</translation>
 <translation id="2912247081180973411">Закрити вікна</translation>
 <translation id="2912345083818861431">Використовувати метод розблокування екрана, щоб переглядати відкриті анонімні вкладки</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Перейти в налаштування</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" /> (вкладка, на якій вимкнено звук)</translation>
 <translation id="2923908459366352541">Недійсна назва</translation>
@@ -1065,6 +1066,7 @@
 <translation id="5075939510584558547">Зберегти без шифрування</translation>
 <translation id="5078638979202084724">Додати всі вкладки в закладки</translation>
 <translation id="5085038751173179818">Увійдіть в облікові записи цього сайту й Chrome, щоб мати доступ до закладок і інших даних на всіх своїх пристроях</translation>
+<translation id="5086082738160935172">HID</translation>
 <translation id="509429900233858213">Сталася помилка.</translation>
 <translation id="5096775069898886423">Отримуйте попередження про сайти, які не підтримують захищене підключення, перш ніж переходити на них</translation>
 <translation id="510275257476243843">Залишилась 1 година</translation>

@@ -3,6 +3,8 @@
 <translationbundle lang="kk">
 <translation id="1149198577555059081">Іздеңіз не URL теріңіз</translation>
 <translation id="1324575488877808473">Ең көп кірген сайттарыңызды осы жерден көру үшін Chrome-ды ашыңыз.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> аяқталды</translation>
+<translation id="1733575483418126769">Chrome-ға қош келдіңіз</translation>
 <translation id="1861587787412926934">Әдепкі</translation>
 <translation id="2378341468609349249">Құпия сөздерді іздеу</translation>
 <translation id="2513892053093488070">Дауыспен іздеу</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino ойыны</translation>
 <translation id="2922313168575194078">Google Password Manager қолданбасында сақталған құпия сөздеріңізді қауіпсіз іздеңіз.</translation>
 <translation id="302608144225178783">Chrome Dino ойынына бірден негізгі экраннан өтіңіз.</translation>
+<translation id="3225461661985537006">Бетбелгілер мен басқа деректерді алу үшін аккаунтқа кіріңіз</translation>
 <translation id="3296938369177810197">Дауыспен іздеу</translation>
 <translation id="3464120926993669599">Инкогнито режимінде іздеу</translation>
 <translation id="3501428580460217920">Chrome-да жаңа инкогнито қойындысынан іздеу не шолу.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Chrome-да дауыспен іздеу.</translation>
 <translation id="405442954313519726">Жаңа қойындыдан іздеңіз, инкогнито режимінде дауыспен іздеуді не QR кодын пайдаланыңыз.</translation>
 <translation id="4557098988773644458">Chrome Dino ойынына өту</translation>
+<translation id="4577530973874109012">Chrome-ды барынша тиімді пайдалану үшін реттеуді аяқтаңыз</translation>
 <translation id="4678859075583681103">Жаңа іздеуді бастаңыз немесе iPhone негізгі бетінен ең көп қаралатын сайттарды ашыңыз.</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER веб-сайтын ашу</translation>
 <translation id="5234725349196694896">Chrome-да ұнататын іздеу жүйесін пайдалану.</translation>
 <translation id="5277852985315196237">Іздеңіз не URL теріңіз</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">Аккаунт жоқ</translation>
+<translation id="5663795073875845683">Қойындылар мен тарихты барлық құрылғыдан пайдаланыңыз</translation>
 <translation id="5683557219437283801">Дауыспен іздеу</translation>
 <translation id="6022659036123304283">Chrome браузерін өз талғамыңызға сай реттеңіз</translation>
 <translation id="6179961764474023795">Жылдам әрекеттер</translation>
@@ -41,11 +46,14 @@
 URL теріңіз</translation>
 <translation id="7317302007099170473">QR кодын сканерлеу</translation>
 <translation id="744668050028871192">Іздеу</translation>
+<translation id="7716555760202003175">Аз-ақ қалды!</translation>
 <translation id="7730705312376865830">Chrome таңбашалары</translation>
 <translation id="8104498668011127805">Chrome Dino ойынына өту</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Инкогнито режимінде іздеу</translation>
 <translation id="8310150944719146950">Аккаунт</translation>
+<translation id="8450805861012624275">Chrome-ды барынша тиімді пайдалану үшін тағы бір қадамды орындаңыз</translation>
+<translation id="8545037963906753110">Chrome-ды реттеу барысы</translation>
 <translation id="8564942608461410346">Chrome-да сүйікті іздеу жүйеңізді пайдаланыңыз.</translation>
 <translation id="8858765528951093286">Виджетпен бірге қолданылған аккаунт өшірілді. Басқа аккаунт таңдау үшін "Виджетті өзгерту" түймесін түртіңіз.</translation>
 <translation id="9175676375569833962">Құпия

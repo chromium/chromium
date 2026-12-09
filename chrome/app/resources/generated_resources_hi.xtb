@@ -1197,7 +1197,6 @@
 <translation id="229524410604268773">सेटिंग में जाकर बंद करें</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> नतीजे</translation>
 <translation id="2296218178174497398">डिवाइस खोज</translation>
-<translation id="2297822946037605517">यह पेज शेयर करें</translation>
 <translation id="229871422646860597">टूलबार से अनपिन करें</translation>
 <translation id="2299734369537008228">स्लाइडर: <ph name="MIN_LABEL" /> से <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">यह फ़ाइल साइट पर मौजूद नहीं है</translation>
@@ -1315,7 +1314,6 @@
 <translation id="2438853563451647815">प्रिंटर से कनेक्ट नहीं है</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> लोड हो रहा है</translation>
 <translation id="2440604414813129000">स्रोत देखें</translation>
-<translation id="244071666433939959">ऐप्लिकेशन विंडो में खुलते हैं</translation>
 <translation id="2442916515643169563">टेक्स्ट शैडो</translation>
 <translation id="2443487764245141020">पहचानकर्ता का इस्तेमाल करके, साइटों को आपके डिवाइस की पहचान करनी पड़ सकती है</translation>
 <translation id="2444282212665587861">अपडेट, अपडेट, अपग्रेड, वर्शन, बिल्ड, जानकारी, अपडेट देखें</translation>
@@ -2029,6 +2027,7 @@
 <translation id="3195773549050092642">Gemini यह काम रोक देगा</translation>
 <translation id="3199637719075529971">यह टैब किसी सीरियल पोर्ट से कनेक्ट है</translation>
 <translation id="3201237270673604992">Z से A के क्रम में</translation>
+<translation id="3201749168732432347">ऑफ़र और लॉयल्टी कार्ड</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> पर, स्क्रीन कास्ट करना रोकें</translation>
 <translation id="3202578601642193415">सबसे नया</translation>
 <translation id="3207344462385471911">आपकी हाल की गतिविधि के आधार पर, आपकी दिलचस्पी के हिसाब से, सुझाई गई खोजें और खरीदारी पर मिलने वाली छूट की जानकारी दिखाई जा रही है.
@@ -2187,7 +2186,6 @@
 <translation id="3359465538772230055">कोई टास्क मौजूद नहीं है</translation>
 <translation id="3360297538363969800">प्रिंट करना पूरा नहीं हो सका. कृपया अपना प्रिंटर जाँचें और फिर से कोशिश करें.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">ऐप्लिकेशन से</translation>
 <translation id="3362915550009543917">मन को शांत करने वाली एक ऐसी ऑयल पेंटिंग जिसमें पीले शेड में घास का मैदान दिखाया गया है. इससे शांति की भावना और बौद्धिक मनोदशा उजागर होती है.</translation>
 <translation id="3363202073972776113">इस नई प्रोफ़ाइल को आपका संगठन मैनेज करेगा. <ph name="BEGIN_LINK" />ज़्यादा जानें<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl या फिर Alt का इस्तेमाल करें</translation>
@@ -2336,7 +2334,6 @@
 <translation id="3519014757432845220">Google को सूचना में मौजूद कॉन्टेंट और साइट का यूआरएल भेजकर, स्पैम से सुरक्षा देने वाली सुविधा को बेहतर बनाने में मदद करें. इस कॉन्टेंट की समीक्षा मैन्युअल तरीके से की जा सकती है.</translation>
 <translation id="3519382402703204668">कोई टैब चुनें</translation>
 <translation id="3519564332031442870">प्रिंट बैकएंड सर्विस</translation>
-<translation id="3519938335881974273">पेज को इस रूप में सेव करें...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> के साथ जारी नहीं रखा जा सकता</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> के लिए सेव किया गया डेटा मिटाएं</translation>
 <translation id="3523447078673133727">साइटों को अपने हाथों को ट्रैक करने की अनुमति न दें</translation>
@@ -3158,7 +3155,6 @@
 <translation id="4381997246130185847">आप चाहें, तो वहीं से काम शुरू करें जहां आपने छोड़ा था या कभी भी, कहीं भी नए टैब ग्रुप बनाएं</translation>
 <translation id="4384652540891215547">एक्सटेंशन सक्रिय करें</translation>
 <translation id="438503109373656455">साराटोगा</translation>
-<translation id="4385146930797718821">स्क्रीनशॉट को क्लिपबोर्ड पर कॉपी किया गया</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{यह एक्सटेंशन बंद कर दिया गया था, क्योंकि Chrome पर अब इसका इस्तेमाल नहीं किया जा सकता}one{यह एक्सटेंशन बंद कर दिया गया था, क्योंकि Chrome पर अब इसका इस्तेमाल नहीं किया जा सकता}other{ये एक्सटेंशन बंद कर दिए गए थे, क्योंकि Chrome पर अब इनका इस्तेमाल नहीं किया जा सकता}}</translation>
 <translation id="4386435410933281983">स्किल सेव नहीं की जा सकी. फिर से कोशिश करें</translation>
 <translation id="4387890294700445764">चोरी या हैक हुए पासवर्ड</translation>
@@ -4425,7 +4421,6 @@
 <translation id="5820751560028604030">एडमिन ने फ़ाइल डाउनलोड की सुविधा को ब्लॉक किया</translation>
 <translation id="5821565227679781414">शॉर्टकट बनाएं</translation>
 <translation id="5826993284769733527">आधा-पारदर्शी</translation>
-<translation id="5827056944126565928">प्रोमो कोड और लॉयल्टी कार्ड</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">स्किल आपके Google खाते में सेव की जाती हैं</translation>
 <translation id="5828181959764767444">सूर्यास्त</translation>
@@ -4630,7 +4625,6 @@
 <translation id="6057312498756061228">यह फ़ाइल बहुत बड़ी है, इसलिए इसकी सुरक्षा जांच नहीं की जा सकती. आप 50 एमबी तक की फ़ाइलें खोल सकते हैं.</translation>
 <translation id="6057381398996433816">इस साइट को आपके डिवाइस के गति या रोशनी के सेंसर का इस्तेमाल करने से ब्लॉक कर दिया गया है.</translation>
 <translation id="6059652578941944813">प्रमाणपत्र पदानुक्रम</translation>
-<translation id="6063284707309177505">QR कोड बनाएं</translation>
 <translation id="606449270532897041">साइट डेटा मैनेज करें</translation>
 <translation id="6065289257230303064">प्रमाणपत्र विषय निर्देशिका विशेषताएं</translation>
 <translation id="6069799426896362048">व्यू को अलग-अलग करें</translation>
@@ -5856,7 +5850,6 @@
 <translation id="7362387053578559123">साइटें, ब्लूटूथ डिवाइसों से कनेक्ट करने की अनुमति मांग सकती हैं</translation>
 <translation id="7363349185727752629">आपकी निजता के विकल्पों की गाइड</translation>
 <translation id="7364591875953874521">डेटा को ऐक्सेस करने का अनुरोध किया गया</translation>
-<translation id="7364745943115323529">कास्‍ट करें...</translation>
 <translation id="7364796246159120393">फ़ाइल चुनें</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - पिन किया गया</translation>
 <translation id="7366415735885268578">साइट जोड़ें</translation>
@@ -6692,6 +6685,7 @@
 <translation id="8284326494547611709">कैप्शन</translation>
 <translation id="8285625579699113397">आपका खाता</translation>
 <translation id="8286036467436129157">साइन इन करें</translation>
+<translation id="8287009018010202411">प्रोडक्टिविटी</translation>
 <translation id="8287902281644548111">एपीआई कॉल/यूआरएल के हिसाब से खोजें</translation>
 <translation id="8288032458496410887"><ph name="APP" /> ऐप्लिकेशन अनइंस्टॉल करें...</translation>
 <translation id="8291415872436043161">Chrome डाउनलोड करें</translation>

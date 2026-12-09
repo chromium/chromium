@@ -2187,7 +2187,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="7772948288262733182">Heureux de vous retrouver</translation>
 <translation id="777637629667389858">Lorsque vous êtes connecté, vous êtes protégé dans tous les services Google.</translation>
 <translation id="7776604279034196531">Accéder au mode Lecture depuis la barre d'adresse lorsqu'il est disponible</translation>
-<translation id="7780992949171378848">Envoyer une demande de désactivation aux sites concernant l'utilisation de vos données</translation>
+<translation id="7780992949171378848">Envoyer une demande d'opposition aux sites concernant l'utilisation de vos données</translation>
 <translation id="7781829728241885113">Hier</translation>
 <translation id="7788474973847076315">Prendre une photo</translation>
 <translation id="7788868432173225918">Fermer la vue détaillée</translation>
@@ -2633,7 +2633,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9090979472668095374">Énoncer les réponses</translation>
 <translation id="9094033019050270033">Modifier le mot de passe</translation>
 <translation id="9098541895599151034">Supprimer <ph name="NUMBER_OF_ACCOUNTS" /> mots de passe ?</translation>
-<translation id="909874878420399003">Envoi automatique</translation>
 <translation id="9099233023029360602">Demander quel compte utiliser à chaque fois</translation>
 <translation id="9099821309562615674">Assurez-vous que le texte que vous traduisez est clair et bien cadré.</translation>
 <translation id="9100610230175265781">Phrase secrète requise</translation>

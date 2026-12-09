@@ -554,6 +554,7 @@
 <translation id="1601560923496285236">लागू करा</translation>
 <translation id="1603116295689434284">Chrome सिस्टीम माहिती</translation>
 <translation id="1603914832182249871">(गुप्त)</translation>
+<translation id="1604656450599422676">उपयुक्त नसलेला ऑडिओ</translation>
 <translation id="1605744057217831567">सर्व साइट डेटा आणि परवानग्या पहा</translation>
 <translation id="1606379448341930963">तुम्ही जिथे सोडले होते तिथून पुढे सुरू करण्यासाठी, दोन्ही डिव्हाइसवर एकाच खात्यामध्ये साइन इन करा</translation>
 <translation id="1606566847233779212">तुम्ही जोडलेल्या विशिष्ट साइट काढून टाकायच्या आहेत का?</translation>
@@ -1200,7 +1201,6 @@
 <translation id="229524410604268773">सेटिंग्जमध्ये बंद करा</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> परिणाम</translation>
 <translation id="2296218178174497398">डिव्हाइस शोध</translation>
-<translation id="2297822946037605517">हे पेज शेअर करा</translation>
 <translation id="229871422646860597">टूलबारवरून अनपिन करा</translation>
 <translation id="2299734369537008228">स्लायडर: <ph name="MIN_LABEL" /> ते <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">फाइल साइटवर उपलब्ध नव्हती</translation>
@@ -1318,7 +1318,6 @@
 <translation id="2438853563451647815">प्रिंटरशी कनेक्ट केले नाही</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> लोड करत आहे</translation>
 <translation id="2440604414813129000">स्त्रो&amp;त पहा</translation>
-<translation id="244071666433939959">अ‍ॅप्स विंडोमध्ये उघडतात</translation>
 <translation id="2442916515643169563">मजकुराची शॅडो</translation>
 <translation id="2443487764245141020">आयडेंटिफायर वापरून साइटनी तुमचे डिव्हाइस ओळखणे आवश्यक आहे</translation>
 <translation id="2444282212665587861">अपडेट, अपडेट, अपग्रेड, आवृत्ती, बिल्ड, माहिती, अपडेटसाठी तपासा</translation>
@@ -2033,6 +2032,7 @@
 <translation id="3195773549050092642">Gemini टास्क थांबवेल</translation>
 <translation id="3199637719075529971">हा टॅब सिरीअल पोर्टशी कनेक्ट केलेला आहे</translation>
 <translation id="3201237270673604992">Z ते A</translation>
+<translation id="3201749168732432347">ऑफर आणि लॉयल्‍टी कार्ड</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" /> वर स्क्रीन कास्ट करणे थांबवा</translation>
 <translation id="3202578601642193415">नवीनतम</translation>
 <translation id="3207344462385471911">तुमच्या अलीकडील अ‍ॅक्टिव्हिटीनुसार तुम्हाला स्वारस्य असेल असे सुचवलेले शोध आणि खरेदीच्या सवलती तुम्हाला दिसत आहेत.
@@ -2192,7 +2192,6 @@
 <translation id="3359465538772230055">कोणत्याही टास्क नाहीत</translation>
 <translation id="3360297538363969800">प्रिंट अयशस्वी. कृपया तुमचा प्रिंटर तपासा आणि पुन्हा प्रयत्न करा.</translation>
 <translation id="3360306038446926262">विंडो</translation>
-<translation id="3361954577771524115">अ‍ॅपमधून</translation>
 <translation id="3362915550009543917">पिवळ्या रंगाचे कुरण, शांतता आणि बौद्धिकेचे प्रतिबिंब जागृत करणारे प्रसन्न तैलचित्र.</translation>
 <translation id="3363202073972776113">ही नवीन प्रोफाइल तुमच्या संस्थेद्वारे व्यवस्थापित केली जाईल. <ph name="BEGIN_LINK" />अधिक जाणून घ्या<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">एकतर Ctrl किंवा Alt वापरा</translation>
@@ -2341,7 +2340,6 @@
 <translation id="3519014757432845220">Google सह नोटिफिकेशनशी संबंधित आशय आणि site ची URL शेअर करून स्पॅम संरक्षणामध्ये सुधारणा करण्यात मदत करा. आशयाचे मानवांकडून पुनरावलोकन केले जाऊ शकते.</translation>
 <translation id="3519382402703204668">टॅब निवडा</translation>
 <translation id="3519564332031442870">Print Backend Service</translation>
-<translation id="3519938335881974273">पेज या फॉरमॅटमध्ये सेव्ह करा...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> सह पुढे सुरू ठेवू शकत नाही</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> साठी सेव्ह केलेला डेटा हटवा</translation>
 <translation id="3523447078673133727">साइटना तुमचे हात ट्रॅक करण्याची अनुमती देऊ नका</translation>
@@ -3163,7 +3161,6 @@
 <translation id="4381997246130185847">तुम्ही जिथे सोडले होते तिथून पुढे सुरू करू शकता किंवा फिरतीवर असताना नवीन टॅब गट तयार करू शकता</translation>
 <translation id="4384652540891215547">एक्स्टेंशन सुरू करा</translation>
 <translation id="438503109373656455">Saratoga</translation>
-<translation id="4385146930797718821">क्लिपबोर्डवर स्क्रीनशॉट कॉपी केला</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{हे एक्स्टेंशन बंद केले गेले होते, कारण आता त्याला सपोर्ट नाही}other{ही एक्स्टेंशन बंद केली गेली होती, कारण आता त्यांना सपोर्ट नाही}}</translation>
 <translation id="4386435410933281983">सेव्ह करता आले नाही. पुन्हा प्रयत्न करा</translation>
 <translation id="4387890294700445764">धोक्यात असलेले पासवर्ड</translation>
@@ -4432,7 +4429,6 @@
 <translation id="5820751560028604030">स्थानिक डाउनलोड ब्लॉक केला आहे</translation>
 <translation id="5821565227679781414">शॉर्टकट तयार करा</translation>
 <translation id="5826993284769733527">अर्धपारदर्शक</translation>
-<translation id="5827056944126565928">प्रोमो कोड आणि लॉयल्‍टी कार्ड</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">कौशल्ये तुमच्या Google खात्यात सेव्ह केली जातात</translation>
 <translation id="5828181959764767444">सूर्यास्त</translation>
@@ -4640,7 +4636,6 @@ I feel - विटांची इमारत</translation>
 <translation id="6057312498756061228">सुरक्षा तपासणीसाठी ही फाइल बरीच मोठी आहे. तुम्ही कमाल ५०MB च्या फाइल उघडू शकता.</translation>
 <translation id="6057381398996433816">या साइटला तुमचे गती किंवा प्रकाश सेन्सर वापरण्यापासून ब्लॉक केले गेले आहे.</translation>
 <translation id="6059652578941944813">सर्टिफिकेट पदानुक्रम</translation>
-<translation id="6063284707309177505">QR कोड तयार करा</translation>
 <translation id="606449270532897041">साइट डेटा व्यवस्थापित करा</translation>
 <translation id="6065289257230303064">प्रमाणपत्र विषय डिरेक्टरी विशेषता</translation>
 <translation id="6069799426896362048">स्वतंत्र दृश्य</translation>
@@ -5412,6 +5407,7 @@ I feel - विटांची इमारत</translation>
 <translation id="6874986444867497677">इंस्टॉलेशन पूर्ण करता आले नाही. कृपया पुन्हा प्रयत्न करा किंवा ही विंडो बंद करा.</translation>
 <translation id="6876155724392614295">सायकल</translation>
 <translation id="6876469544038980967">उपयुक्त नाही</translation>
+<translation id="6877400790008150835">उपयुक्त ऑडिओ</translation>
 <translation id="6878422606530379992">सेन्सरना अनुमती आहे</translation>
 <translation id="6878862640969460273">लॅंडस्केप</translation>
 <translation id="6880587130513028875">या पेजवरील इमेज ब्लॉक केलेल्या होत्या.</translation>
@@ -5868,7 +5864,6 @@ I feel - विटांची इमारत</translation>
 <translation id="7362387053578559123">साइट ब्लूटूथ डिव्‍हाइसशी कनेक्ट करण्यासाठी विचारू शकतात</translation>
 <translation id="7363349185727752629">तुमच्या गोपनीयता निवडींचे मार्गदर्शक</translation>
 <translation id="7364591875953874521">ॲक्सेसची विनंती केली आहे</translation>
-<translation id="7364745943115323529">कास्ट करा...</translation>
 <translation id="7364796246159120393">फाइल निवडा</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - पिन केले</translation>
 <translation id="7366415735885268578">एक साइट जोडा</translation>
@@ -6705,6 +6700,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8284326494547611709">मथळे</translation>
 <translation id="8285625579699113397">तुमचे खाते</translation>
 <translation id="8286036467436129157">साइन इन</translation>
+<translation id="8287009018010202411">उत्पादनक्षमता</translation>
 <translation id="8287902281644548111">API कॉल/URL नुसार शोधा</translation>
 <translation id="8288032458496410887"><ph name="APP" /> अनइंस्टॉल करा...</translation>
 <translation id="8291415872436043161">Chrome डाउनलोड करा</translation>

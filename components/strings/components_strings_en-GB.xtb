@@ -138,7 +138,6 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="1227224963052638717">Unknown policy.</translation>
 <translation id="1227677022489889280">Provide reason for moving (required)</translation>
 <translation id="1228893227497259893">Wrong entity identifier</translation>
-<translation id="122989279399348496">While you're signed in, <ph name="DOMAIN" /> can confirm <ph name="EMAIL" /> on supported sites so that you don't have to check your inbox</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (auto-detected)</translation>
 <translation id="1232569758102978740">Untitled</translation>
 <translation id="1234539281285007945"><ph name="FIELD_1" /> is required</translation>

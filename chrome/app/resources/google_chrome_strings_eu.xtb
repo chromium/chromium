@@ -33,6 +33,7 @@ Eginbide batzuk agian dira erabilgarri egongo eta hobespenei egindako aldaketak 
 <translation id="1278833599417554002">Exekuta ezazu berriro &amp;Chrome eguneratzeko</translation>
 <translation id="1289911795790071537">Ireki bilaketa Chrome-rekin</translation>
 <translation id="1290883685122687410">Konfigurazio-errorea: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Profil hau Bilatu Chrome-rekin eginbidearekin erabiltzeko, ireki Chrome eta hasi saioa</translation>
 <translation id="1330562121671411446">Hauteman hizkuntza</translation>
 <translation id="1333654552732143316">Abiarazi Chrome</translation>
 <translation id="1341711321000856656">Chrome-ko beste profil bateko pasahitzak ikustera joan zaitezke</translation>
@@ -229,6 +230,7 @@ Orri honek espero bezala funtzionatzen ez badu, eman optimizatzeko baimena.</tra
 <translation id="3100998948628680988">Eman izen bat Chrome-ko profilari</translation>
 <translation id="310459126943037700">Ezin izan dira amaitu zereginak.</translation>
 <translation id="3112458742631356345">Chrome-k deskarga hau blokeatu du, fitxategia normalean deskargatzen ez delako eta agian arriskutsua delako</translation>
+<translation id="3119234755690025886">Erakutsi Chrome-ko webguneen lasterbideak</translation>
 <translation id="3119573284443908657">Chrome-k deskarga hau blokeatu du, artxibo-fitxategi honek beste fitxategi batzuk dituelako, eta agian haietan malwarea dagoelako</translation>
 <translation id="3124332159330678621">Arakatzaileari itxura berria emateko, pertsonalizatu Chrome</translation>
 <translation id="3125851611828811913">Bilatu eta egin galderak edonondik, baita Chrome minimizatuta badago ere. Atzeko planoan exekutatzeko baimena ematen dio Chrome-ri.</translation>
@@ -646,7 +648,6 @@ Google Chrome-k ezin ditu berreskuratu zure ezarpenak.</translation>
 <translation id="7288567540154601580">Fitxak eta luzapenak</translation>
 <translation id="7290997427370476749">Tresna-barran dagoen "Google Bilaketa zerbitzuaren panela" botoiaren bidez, Google Bilaketa zerbitzuaren panela berriro ireki dezakezu, arakatu bitartean galderak egiteko</translation>
 <translation id="7299899569525778554">Bilatu ordenagailutik</translation>
-<translation id="7302361266603927550">Chrome-ko datu batzuk ez dira gorde Google-ko kontuan oraindik. Saioa amaitu aurretik, itxaron minutu batzuk. Orain amaitzen baduzu saioa, ezabatu egingo dira datuak.</translation>
 <translation id="7306401458628386911">Hasi berehala arakatzen: Windows abiaraztean abiaraz daiteke orain Chrome.</translation>
 <translation id="7352651011704765696">Arazo bat izan da</translation>
 <translation id="7371412052245999753">Chrome-ren memoria ordenagailuko beste aplikazioetatik babesten du.</translation>

@@ -760,6 +760,13 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
       如要進一步瞭解有效的<ph name="URL_LABEL" />模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。</translation>
 <translation id="1539343118617844331">學校</translation>
 <translation id="154021430160122148">設定 <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> 網頁應用程式網址 (Beta 版)</translation>
+<translation id="1541482833074577368">這項政策已在 M156 淘汰，請改用 <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />。
+
+如要維持目前停用 <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" /> 的行為，請設定 <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />，將「url_pattern」設為「*」，並將「blocked_types」設為 ["payments", "deals_and_rewards"]。Chrome 161 以上版本才支援「deals_and_rewards」。Chrome 157 至 160 會忽略此值，但 Chrome 154 至 156 若偵測到此值，則會拒絕整個政策，因此在這些版本中請改用 ["payments"]。
+
+如果將這項政策設為 True 或未設定，使用者就能透過 UI 控管信用卡自動填入建議。
+
+如果設為 False，系統就完全不會提供信用卡資訊建議或自動填入這類內容，也不會儲存使用者在網頁上輸入的新信用卡資訊。</translation>
 <translation id="1542491165152947087">允許使用者在裝置上開啟或關閉 <ph name="PRIVACY_SANDBOX_NAME" /> 廣告主題設定。</translation>
 <translation id="1542958897137600427">啟用用戶端憑證佈建作業</translation>
 <translation id="1550295162561011575">如果設定這項政策，系統管理員將可指定要在 <ph name="PRODUCT_NAME" /> 裝置上自動啟動的應用程式。這些應用程式可在使用者登入時啟動，使用者也可以透過啟動器一起啟動這些應用程式。</translation>
@@ -1813,11 +1820,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 如果停用這項政策，系統會改為自動在「<ph name="BASIC_EDITOR_NAME" />」中開啟這些文件。
 
 對一般使用者來說，不設定這項政策在功能上等同於啟用 (即系統會下載這些檔案)；對企業版使用者來說，不設定這項政策在功能上則等同於停用 (即系統會使用「<ph name="BASIC_EDITOR_NAME" />」開啟檔案)。</translation>
-<translation id="2160336427036785721">設定單一 <ph name="PRODUCT_NAME" /> 例項可用的記憶體大小。超過此值後，系統會開始捨棄分頁以節省記憶體。這表示系統會釋放分頁所用的記憶體，而當使用者切換至該分頁時，系統必須重新載入該分頁。
-
-      設定這項政策後，如果超過記憶體使用限制，瀏覽器會開始捨棄分頁以節省記憶體。不過，我們無法保證瀏覽器運作時，記憶體使用量會一律在限制值以下。1024 以下的值會進位到 1024。
-
-      如果不設定這項政策，瀏覽器只會在偵測到電腦上的實體記憶體即將用盡時，才會開始嘗試節省記憶體。</translation>
 <translation id="2161348910646846717">允許使用者變更發布版本</translation>
 <translation id="2162703823039992020"><ph name="PRODUCT_OS_NAME" /> 中的 Google 服務關聯整合功能</translation>
 <translation id="2166155400701622446"><ph name="PRODUCT_NAME" /> 內建一份受限通訊埠的清單，使用者將無法連上這些通訊埠。你可以透過這項設定略過該清單。設定值為一份逗號分隔的清單，其中可能包含零或多個對外連線能使用的通訊埠。
@@ -3474,6 +3476,15 @@ PAC 樣式的字串：
 如果設為 1，即便該使用者未關聯，系統仍會在使用者範圍套用 <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> 和 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 政策。</translation>
 <translation id="3152135410085709340">允許這些網站在 PDF 檢視器中存取本機的 file:// 網址</translation>
 <translation id="3152425128389603870">允許使用整合桌面並預設為啟用。</translation>
+<translation id="3159066598097162633">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
+
+<ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
+
+- 如果未設定或設為 <ph name="DEVICE_ID_VALUE" />，憑證的主體通用名稱會設為受管理瀏覽器的虛擬裝置 ID。
+
+- 如果設為 <ph name="COMPUTER_NAME_VALUE" />，憑證的主體通用名稱會設為電腦的主機名稱。在 <ph name="ANDROID_NAME" /> 上，<ph name="COMPUTER_NAME_VALUE" /> 會使用裝置名稱 (未設定時會改用硬體型號；如果無法使用，則會改用 <ph name="DEVICE_ID_VALUE" />)。在 <ph name="IOS_NAME" /> 上，<ph name="COMPUTER_NAME_VALUE" /> 會使用 MDM 受管理應用程式設定的 <ph name="DEVICE_NAME_KEY" /> 鍵 (如果未設定或為空白，則會改用 <ph name="DEVICE_ID_VALUE" />)。
+
+如果停用或未設定 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />，這項政策就不會有任何作用。</translation>
 <translation id="3159375329008977062">允許使用者透過 UI 匯出/匯入 Crostini 容器</translation>
 <translation id="3163880369487075383">這項政策控管 ClearCrossSiteCrossBrowsingContextGroupWindowName 變化版本啟用時，能否清除跨網站頂層瀏覽的 window.name，以便建立新的瀏覽內容群組。
 
@@ -4057,6 +4068,15 @@ Microsoft Outlook 資訊卡需要額外的管理員設定。想進一步瞭解�
 
 這會取代已淘汰的 <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" /> 政策。</translation>
 <translation id="3568762199045490351">逾時 0 毫秒的 JavaScript setTimeout() 將會延遲到 1 毫秒。</translation>
+<translation id="3571041729497998928">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
+
+<ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
+
+- 如果未設定或設為 <ph name="PROFILE_ID_VALUE" />，憑證的主體通用名稱會設為瀏覽器設定檔 ID。
+
+- 如果設為 <ph name="COMPUTER_NAME_VALUE" />，當使用者已同意分享裝置訊號或隸屬於受管理瀏覽器時，憑證的主體通用名稱就會設為電腦的主機名稱；否則，系統會改用瀏覽器設定檔 ID (<ph name="PROFILE_ID_VALUE" />)。在 <ph name="ANDROID_NAME" /> 上，如果獲得許可，<ph name="COMPUTER_NAME_VALUE" /> 會使用裝置名稱 (未設定時會改用硬體型號；如果無法使用，則會改用 <ph name="PROFILE_ID_VALUE" />)。在 <ph name="IOS_NAME" /> 上，<ph name="COMPUTER_NAME_VALUE" /> 會使用 MDM 受管理應用程式設定的 <ph name="DEVICE_NAME_KEY" /> 鍵 (如果未設定或為空白，則會改用 <ph name="PROFILE_ID_VALUE" />)。注意：將此屬性設為 <ph name="COMPUTER_NAME_VALUE" />，將會在設定檔層級的憑證中使用裝置層級屬性，由於憑證中會包含電腦主機名稱 (或 <ph name="ANDROID_NAME" /> 上的裝置名稱，或 <ph name="IOS_NAME" /> 上的 MDM 裝置名稱)，這可能會對非受管或共用的裝置產生隱私影響。
+
+如果停用或未設定 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />，這項政策就不會有任何作用。</translation>
 <translation id="3574450691573438824">停用裝置系統記錄上傳功能</translation>
 <translation id="357461884473178606">允許所有 HTTP 驗證配置的 Proxy 伺服器清單</translation>
 <translation id="3575011234198230041">HTTP 驗證</translation>
@@ -4244,21 +4264,6 @@ SwiftShader 曾在沒有 GPU 加速功能的系統 (例如無頭系統或虛擬�
 <translation id="370314752761795411">在 <ph name="MS_WIN_NAME" /> 啟動時一併開啟 <ph name="PRODUCT_NAME" /></translation>
 <translation id="3711895659073496551">暫停</translation>
 <translation id="3712861436661566358">強制區隔設定檔</translation>
-<translation id="3715589988915487768">設定 <ph name="PRODUCT_NAME" /> 將用來動態擷取 Proxy 設定的佈建網域 (PvD) 清單。
-
-你可以透過這項政策指定網域名稱或資源 URI 清單，代表 RFC 8801 (「Discovering Provisioning Domain Names and Data」) 中定義的佈建網域。瀏覽器會向下列已知端點路徑發出 HTTPS 要求，解析每個 PvD 對應的 JSON 設定：「https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />]/.well-known/pvd」。
-
-清單中的每個項目都會指定：
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />：佈建網域的 ID (網域名稱)。
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />：選用的驗證設定。如果未設定或設為「none」，系統就不會執行驗證。如果設為「profile_bearer_token」，瀏覽器會根據提供的範圍，擷取已登入主要帳戶的 OAuth2 存取權杖，並以「Bearer」(不記名) 權杖的形式附加到「Authorization」標頭。
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />：查詢 PvD 端點時要加入的自訂 HTTP 標頭清單 (選用)。你可以插入動態值，例如「profile_id」(表裝置上瀏覽器設定檔的穩定專屬 ID，方便將設定套用到個別設定檔) 或「accept_language」(代表瀏覽器的偏好語言)。
-
-系統會依據 RFC 8801 結構定義剖析擷取的設定，並只會套用 PvD JSON 酬載中的 Proxy 設定相關轉送規則和 Proxy。如果未設定這項政策，系統不會查詢或使用任何佈建網域，以擷取 Proxy 設定。
-
-只有在使用者與瀏覽器相關聯、瀏覽器不受管理，或 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 政策設為 1 時，才能在使用者層級設定這項政策。</translation>
 <translation id="3719826155360621982">首頁</translation>
 <translation id="3724039569609354541">決定網站能否向網路端點發出要求時使用預設行為</translation>
 <translation id="3726715125055227414">這項政策會設定 <ph name="PRODUCT_OS_NAME" /> 在 TLS 1.3 中偏好的金鑰協議演算法 (支援的群組) 順序，從登入畫面發出網路要求時，優先採用特定法規遵循標準核准的演算法。
@@ -5384,6 +5389,27 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 如果將這項政策設為 True (預設值)，系統會啟用新行為。
 
 如果將這項政策設為 False，系統會啟用舊行為。</translation>
+<translation id="4489261656264197196">你可以透過這項政策，根據網址模式指定要封鎖的自動填入資料類型。
+
+這項政策採字典清單格式，每個字典都必須包含：
+* "url_pattern"：主要頁框的內容設定網址模式 (例如「https://[*.]example.com」)。
+* "blocked_types"：這個字串清單用於指定要禁止自動填入的資料類別。
+
+"blocked_types" 支援的值如下：
+* "contact_info"：禁止填入及儲存聯絡資訊。
+* "payments"：禁止填入及儲存信用卡和付款方式。
+* "identity_docs"：禁止填入及儲存身分證件 (例如護照、駕照、國民身分證)。
+* "travel"：禁止填入及儲存旅遊資訊 (例如航班預訂、車輛登記)。
+* "shopping"：禁止填入及儲存購物資訊 (例如線上訂單、物流資訊)。
+* "deals_and_rewards"：禁止填入 Google 錢包的特惠內容 (例如優惠碼) 和會員卡 (Windows、macOS、Linux 和 ChromeOS 的 Chrome 161 以上版本已支援，但 Android 或 iOS 尚未支援)。
+* "all"：禁止填入及儲存所有類型的自動填入資料。
+
+如果禁止某個網站使用特定類型的資料，系統就不會在該網站提供建議，也不會提示使用者儲存或匯入該類型的新資料。如果網址符合清單中的多個模式項目，系統會合併所有相符項目中禁止自動填入的資料類型 (採聯集方式合併)。系統會忽略清單中的無效網址模式。
+
+如果未設定這項政策，系統就不會依網域禁止自動填入任何類型的資料。
+
+如要進一步瞭解有效的網址模式，請參閱：
+https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元 *，這個模式可比對任何通訊協定、通訊埠及路徑的網址。</translation>
 <translation id="4491607814095953976">選擇是否可停用 <ph name="PRIVACY_SANDBOX_NAME" /> 廣告評估設定</translation>
 <translation id="4492287494009043413">停用螢幕畫面擷取功能</translation>
 <translation id="4494132853995232608">Wilco DTC</translation>
@@ -5732,19 +5758,6 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
       如果不設定這項政策，系統會查詢所有的印表機伺服器，而不會進行篩選。
 
       這項政策已遭淘汰，請改用 <ph name="EXTERNAL_PRINT_SERVERS_ALLOWLIST" />。</translation>
-<translation id="4667462525936265103">這項政策會控管使用者能否將現有瀏覽資料，匯入代管帳戶登入內容區域後建立的受管理設定檔。
-
-如果不設定這項政策或設為 <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (值 1)，使用者可以選擇是否將現有瀏覽資料匯入受管理的設定檔。此外，系統也會在設定檔建立對話方塊中顯示對應的核取方塊並預設為未勾選。
-
-如果將這項政策設為 <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (值 2)，使用者可以選擇是否將現有瀏覽資料匯入受管理的設定檔。此外，系統也會在設定檔建立對話方塊中顯示對應的核取方塊並預設為已勾選。這個選項只能在受管理的裝置上使用。
-
-如果將這項政策設為 <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (值 3)，使用者就無法將現有瀏覽資料匯入受管理的設定檔。此外，系統也不會在設定檔建立對話方塊中顯示對應的核取方塊。
-
-如果將現有瀏覽資料匯入受管理的設定檔，目前的設定檔就會成為受管理狀態。
-
-系統不會建立新的設定檔。
-
-如果不將現有瀏覽資料匯入受管理的設定檔，系統會建立全新的設定檔。現有瀏覽資料會保留在未受管理的設定檔中，使用者仍可透過設定檔選擇器存取。</translation>
 <translation id="4668325077104657568">預設圖片設定</translation>
 <translation id="4669292863736266737">除非 <ph name="DEFAULT_GEOLOCATION_SETTING_POLICY_NAME" /> 政策設為 <ph name="BLOCK_GEOLOCATION_SETTING" />，否則在初始設定期間設定 <ph name="GLS_ENABLED" /> 將會啟用 Google 定位服務。如果將這項政策設為 <ph name="GLS_DISABLED" /> 或不設定，系統會在設定期間保持停用定位服務。
 
@@ -7680,11 +7693,6 @@ Microsoft SharePoint 和 OneDrive 資訊卡需要額外的管理員設定。想�
 <translation id="5882345429632338713">在啟動替代瀏覽器前的延遲時間 (以毫秒為單位)</translation>
 <translation id="5883015257301027298">預設 Cookie 設定</translation>
 <translation id="5883631290631802010">啟用即時翻譯</translation>
-<translation id="5883955715467031292">標頭的值，可以包含瀏覽器會動態展開的預留位置：
-
-* '${profile_id}'：展開為穩定的專屬 ID，代表裝置上的特定瀏覽器設定檔 (由瀏覽器的設定檔 ID 服務產生)。
-
-* '${accept_language}'：展開後會顯示瀏覽器目前的偏好語言。</translation>
 <translation id="5886280631293123880">設定這項政策後，可暫時重新啟用一組已淘汰並移除的平台事件，即變化事件。
 如果啟用這項政策，即使一般網頁使用者預設停用變化事件，系統仍會持續觸發。如果停用這項政策或不設定，可能無法觸發這類事件。
 這項政策只是暫時解決方案，從 M137 起將不再有效。</translation>
@@ -9391,7 +9399,6 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果將這項政策設為「<ph name="AUTOMATED_NAME" />」，系統會自動設定 <ph name="MICROSOFT_ONE_DRIVE_NAME" /> 和 <ph name="MICROSOFT_365_NAME" /> 的<ph name="CLOUD_UPLOAD_NAME" />資料流，因此格式相符的檔案預設會移至 <ph name="MICROSOFT_ONE_DRIVE_NAME" />。使用者嘗試開啟這些檔案時，將由 <ph name="MICROSOFT_365_NAME" /> 應用程式處理這類要求。
 
 對一般使用者來說，不設定這項政策在功能上等同於設為「<ph name="ALLOWED_NAME" />」；對企業版使用者來說，不設定政策時的預設值是「<ph name="DISALLOWED_NAME" />」。</translation>
-<translation id="6995141039241855398">佈建網域的 PvD ID。PvD 的完整網址為 https://[PvD-ID]/.well-known/pvd。</translation>
 <translation id="6999948519306285655">這項政策已遭淘汰，請改用 <ph name="PROXY_SETTINGS_POLICY_NAME" />。
 
        你可以透過這項政策，指定 Proxy .pac 檔案的網址。只有在 <ph name="PROXY_SETTINGS_POLICY_NAME" /> 政策未設定，且你為 <ph name="PROXY_MODE_POLICY_NAME" /> 選取 <ph name="PROXY_MODE_ENUM_PAC_SCRIPT" /> 時，這項政策才會生效。
@@ -11602,11 +11609,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8433186206711564395">網路設定</translation>
 <translation id="8433769814000220721">啟用推薦內容</translation>
 <translation id="8435304381855818385">預設動態程式碼設定</translation>
-<translation id="843609873781525167">如果將這項政策設為 True，<ph name="PRODUCT_NAME" /> 一律會在啟動時檢查其是否為預設瀏覽器，並在情況允許時自動登錄。如果將這項政策設為 False，<ph name="PRODUCT_NAME" /> 一律不會檢查其是否為預設瀏覽器，且會停用設定這個選項的使用者控制項。
-
-      如果未設定這項政策，<ph name="PRODUCT_NAME" /> 將允許使用者決定其是否為預設瀏覽器，並在不是預設瀏覽器時允許使用者控制是否要顯示使用者通知。
-
-      注意：<ph name="MS_WIN_NAME" /> 的系統管理員只能在搭載 Windows 7 的電腦上開啟這項設定。如果是較新版本的電腦，系統管理員必須部署「預設應用程式關聯」檔案，將 <ph name="PRODUCT_NAME" /> 做為 <ph name="HTTPS_PROTOCOL" /> 和 <ph name="HTTP_PROTOCOL" /> 通訊協定的處理常式 (也可以一併做為 <ph name="FTP_PROTOCOL" /> 通訊協定和其他檔案格式的處理常式)。請參閱 Chrome 說明文章：https://support.google.com/chrome?p=make_chrome_default_win。</translation>
 <translation id="8437147918598002525">在嚴格模式下強制啟用僅限 HTTPS 模式</translation>
 <translation id="8441105784056442638">啟用完整還原功能</translation>
 <translation id="844322176712318428">允許 Translator API</translation>

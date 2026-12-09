@@ -1896,11 +1896,6 @@ Nếu bạn không đặt chính sách này, thì các truy vấn DNS-over-HTTPS
 Nếu bạn tắt chính sách này thì các tài liệu đó sẽ tự động mở trong <ph name="BASIC_EDITOR_NAME" />.
 
 Việc không đặt chính sách này đối với người dùng thông thường sẽ có chức năng tương đương với việc bật chính sách (tức là sẽ tải tệp xuống), còn đối với người dùng doanh nghiệp thì sẽ có chức năng tương đương với việc tắt chính sách (tức là sẽ mở tệp trong <ph name="BASIC_EDITOR_NAME" />).</translation>
-<translation id="2160336427036785721">Định cấu hình dung lượng bộ nhớ mà một phiên bản <ph name="PRODUCT_NAME" /> có thể sử dụng trước khi các thẻ bắt đầu bị đóng (nghĩa là dung lượng bộ nhớ mà thẻ sử dụng sẽ được giải phóng và thẻ sẽ phải tải lại khi chuyển đổi) để tiết kiệm bộ nhớ.
-
-      Nếu bạn đặt chính sách này, thì trình duyệt sẽ bắt đầu đóng các thẻ để tiết kiệm bộ nhớ sau khi vượt quá giới hạn. Tuy nhiên, không thể đảm bảo rằng trình duyệt sẽ luôn chạy trong mức giới hạn. Mọi giá trị xấp xỉ 1024 sẽ được làm tròn thành 1024.
-
-      Nếu bạn không đặt chính sách này, thì trình duyệt sẽ chỉ bắt đầu tìm cách tiết kiệm bộ nhớ sau khi phát hiện thấy rằng dung lượng bộ nhớ thực trên máy ở mức thấp.</translation>
 <translation id="2161348910646846717">Cho phép người dùng thay đổi kênh phát hành</translation>
 <translation id="2162703823039992020">Thành phần tích hợp theo ngữ cảnh của các dịch vụ của Google trên <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2166155400701622446">Có một danh sách các cổng bị hạn chế được tích hợp sẵn trong <ph name="PRODUCT_NAME" />. Kết nối với các cổng này sẽ không thực hiện được. Chế độ cài đặt này cho phép bỏ qua danh sách đó. Giá trị này là một danh sách được phân tách bằng dấu phẩy, có thể trống hoặc gồm một hay nhiều cổng cho phép thực hiện các kết nối đi.
@@ -4411,21 +4406,6 @@ Bạn cũng cần bật tuỳ chọn chuyển dữ liệu bằng Takeout để �
 <translation id="370314752761795411">Khởi động <ph name="PRODUCT_NAME" /> bằng <ph name="MS_WIN_NAME" /></translation>
 <translation id="3711895659073496551">Tạm ngừng</translation>
 <translation id="3712861436661566358">Buộc phân tách hồ sơ</translation>
-<translation id="3715589988915487768">Định cấu hình danh sách các Miền cấp phép (PvD) mà <ph name="PRODUCT_NAME" /> sẽ sử dụng để tìm nạp cấu hình proxy một cách linh động.
-
-Chính sách này cho phép chỉ định danh sách tên miền hoặc URI tài nguyên đại diện cho các Miền cấp phép theo định nghĩa trong RFC 8801 ("Khám phá tên miền và dữ liệu cấp phép"). Đối với mỗi PvD, trình duyệt sẽ phân giải cấu hình JSON tương ứng bằng cách gửi một yêu cầu HTTPS đến đường dẫn điểm cuối phổ biến: "https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />]/.well-known/pvd".
-
-Mỗi mục trong danh sách chỉ định:
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: Giá trị nhận dạng của Miền cấp phép (một tên miền).
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: Cấu hình xác thực không bắt buộc. Nếu bạn không định cấu hình hoặc đặt thành "none" (không có), thì hệ thống sẽ không thực hiện quy trình xác thực. Khi được đặt thành "profile_bearer_token", trình duyệt sẽ truy xuất một mã truy cập OAuth2 có phạm vi được cung cấp cho tài khoản chính đã đăng nhập và đính kèm mã đó vào tiêu đề "Authorization" dưới dạng mã thông báo "Bearer".
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Một danh sách không bắt buộc gồm các tiêu đề HTTP tuỳ chỉnh cần đưa vào khi truy vấn điểm cuối PvD. Có thể chèn các giá trị động, chẳng hạn như "profile_id" (đại diện cho một giá trị nhận dạng riêng biệt và ổn định của hồ sơ trình duyệt trên thiết bị, cho phép nhắm mục tiêu cấu hình theo từng hồ sơ) hoặc "accept_language" (đại diện cho các ngôn ngữ ưu tiên của trình duyệt).
-
-Các cấu hình đã tìm nạp được phân giải theo lược đồ RFC 8801. Chỉ các quy tắc định tuyến liên quan đến cấu hình proxy và các proxy từ tải trọng JSON của PvD mới được áp dụng. Nếu bạn không đặt chính sách này, thì hệ thống sẽ không truy vấn hoặc sử dụng Miền cấp phép nào để tìm nạp cấu hình proxy.
-
-Bạn chỉ có thể đặt chính sách này ở cấp người dùng khi người dùng đó liên kết với trình duyệt, nếu trình duyệt đó không được quản lý hoặc nếu chính sách <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> được đặt thành 1.</translation>
 <translation id="3719826155360621982">Trang chủ</translation>
 <translation id="3724039569609354541">Sử dụng hành vi mặc định khi xác định xem các trang web có thể gửi yêu cầu đến thiết bị đầu cuối trên mạng hay không</translation>
 <translation id="3726715125055227414">Chính sách này định cấu hình <ph name="PRODUCT_OS_NAME" /> để sắp xếp thứ tự các thuật toán thoả thuận về khoá được ưu tiên (nhóm được hỗ trợ) trong giao thức TLS 1.3 nhằm thể hiện mức độ ưu tiên đối với các thuật toán đã được một cơ chế tuân thủ cụ thể phê duyệt khi gửi yêu cầu mạng từ màn hình đăng nhập.
@@ -5954,17 +5934,6 @@ Chính sách này chỉ áp dụng cho 1000 mục.</translation>
       Nếu bạn không đặt chính sách này, chức năng lọc sẽ bị bỏ qua và tất cả máy chủ máy in đều được tính đến.
 
       Chính sách này không còn dùng nữa, vui lòng sử dụng <ph name="EXTERNAL_PRINT_SERVERS_ALLOWLIST" />.</translation>
-<translation id="4667462525936265103">Chính sách này kiểm soát việc người dùng có được phép chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý mà người dùng tạo sau khi đăng nhập vào tài khoản được quản lý trong vùng nội dung hay không.
-
-Nếu bạn không đặt hoặc đặt chính sách này thành <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (giá trị 1), thì người dùng có thể chọn chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý hoặc không. Hộp đánh dấu sẽ xuất hiện trong hộp thoại tạo hồ sơ và được bỏ đánh dấu theo mặc định.
-
-Nếu bạn đặt chính sách này thành <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (giá trị 2), thì người dùng có thể chọn chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý hoặc không. Hộp đánh dấu sẽ xuất hiện trong hộp thoại tạo hồ sơ và được đánh dấu theo mặc định. Lựa chọn này chỉ áp dụng trên các thiết bị được quản lý.
-
-Nếu bạn đặt chính sách này thành <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (giá trị 3), thì người dùng không thể chuyển bất kỳ dữ liệu duyệt web hiện có nào sang hồ sơ được quản lý. Hộp đánh dấu sẽ không xuất hiện trong hộp thoại tạo hồ sơ.
-
-Nếu người dùng chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý, thì hồ sơ hiện tại sẽ trở thành hồ sơ được quản lý. Người dùng không cần tạo hồ sơ mới.
-
-Nếu không chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý, thì người dùng sẽ cần tạo một hồ sơ mới và hợp lệ. Dữ liệu duyệt web hiện có vẫn nằm trong hồ sơ không được quản lý và người dùng vẫn có thể truy cập hồ sơ này thông qua bộ chọn hồ sơ.</translation>
 <translation id="4668325077104657568">Cài đặt hình ảnh mặc định</translation>
 <translation id="4669292863736266737">Nếu bạn không bạn đặt chính sách <ph name="DEFAULT_GEOLOCATION_SETTING_POLICY_NAME" /> thành <ph name="BLOCK_GEOLOCATION_SETTING" />, thì khi đặt là <ph name="GLS_ENABLED" />, Dịch vụ vị trí của Google sẽ bật trong quá trình thiết lập ban đầu. Nếu bạn đặt chính sách này thành <ph name="GLS_DISABLED" /> hoặc không đặt, thì các dịch vụ vị trí sẽ luôn tắt trong quá trình thiết lập.
 
@@ -7997,11 +7966,6 @@ Nếu bạn chưa đặt cả hai chính sách này thì mọi trạng thái xá
 <translation id="5882345429632338713">Hoãn lại trước khi chạy trình duyệt thay thế (mili giây)</translation>
 <translation id="5883015257301027298">Cài đặt cookie mặc định</translation>
 <translation id="5883631290631802010">Bật tính năng Dịch trực tiếp</translation>
-<translation id="5883955715467031292">Giá trị của tiêu đề, có thể chứa các phần giữ chỗ mà trình duyệt sẽ mở rộng một cách linh động:
-
-* "${profile_id}": Mở rộng thành một giá trị nhận dạng duy nhất và ổn định đại diện cho hồ sơ trình duyệt cụ thể trên thiết bị (do Dịch vụ mã nhận dạng hồ sơ của trình duyệt tạo ra).
-
-* "${accept_language}": Mở rộng thành các ngôn ngữ ưu tiên hiện tại của trình duyệt.</translation>
 <translation id="5886280631293123880">Chính sách này cho phép chọn tham gia lại tạm thời đối với một nhóm sự kiện nền tảng không được dùng nữa và đã bị loại bỏ, được gọi là Sự kiện đột biến.
 Khi bạn đặt chính sách này thành Bật, các sự kiện đột biến sẽ tiếp tục được kích hoạt ngay cả khi đã bị tắt theo mặc định đối với người dùng web thông thường. Khi bạn đặt chính sách này thành Tắt hoặc không đặt, hệ thống sẽ không thể kích hoạt các sự kiện này.
 Chính sách này chỉ là giải pháp tạm thời và sẽ không còn hoạt động trong phiên bản M137.</translation>
@@ -9835,7 +9799,6 @@ Nếu bạn đặt chính sách này thành "<ph name="DISALLOWED_NAME" />", th�
 Nếu bạn đặt chính sách này thành "<ph name="AUTOMATED_NAME" />", thì hệ thống sẽ tự động thiết lập quy trình <ph name="CLOUD_UPLOAD_NAME" /> cho <ph name="MICROSOFT_ONE_DRIVE_NAME" /> và <ph name="MICROSOFT_365_NAME" />. Trong trường hợp đó, theo mặc định, các tệp có định dạng phù hợp sẽ được chuyển sang <ph name="MICROSOFT_ONE_DRIVE_NAME" /> và được ứng dụng <ph name="MICROSOFT_365_NAME" /> xử lý khi người dùng muốn mở các tệp này.
 
 Về mặt chức năng thì việc không đặt chính sách này tương đương với việc đặt chính sách này thành "<ph name="ALLOWED_NAME" />" cho người dùng thông thường. Còn với người dùng doanh nghiệp, chính sách chưa được đặt có giá trị mặc định là "<ph name="DISALLOWED_NAME" />".</translation>
-<translation id="6995141039241855398">Mã nhận dạng PvD của Miền cấp phép. URL đầy đủ của PvD sẽ là https://[PvD-ID]/.well-known/pvd.</translation>
 <translation id="6999948519306285655">Chính sách này không còn dùng nữa, vui lòng sử dụng <ph name="PROXY_SETTINGS_POLICY_NAME" />.
 
        Nếu đặt chính sách này, bạn có thể chỉ định URL dẫn tới một tệp proxy .pac. Chính sách này chỉ có hiệu lực nếu bạn chưa chỉ định chính sách <ph name="PROXY_SETTINGS_POLICY_NAME" /> và đã chọn <ph name="PROXY_MODE_ENUM_PAC_SCRIPT" /> cho <ph name="PROXY_MODE_POLICY_NAME" />.
@@ -12163,11 +12126,6 @@ Nếu một URL khớp với cả danh sách cho phép và danh sách chặn th�
 <translation id="8433186206711564395">Cài đặt mạng</translation>
 <translation id="8433769814000220721">Bật tùy chọn đề xuất nội dung</translation>
 <translation id="8435304381855818385">Cài đặt mặc định cho mã động</translation>
-<translation id="843609873781525167">Nếu bạn đặt chính sách này thành True, thì <ph name="PRODUCT_NAME" /> sẽ luôn kiểm tra xem đây có phải là trình duyệt mặc định hay không khi khởi động và sẽ tự động đăng ký làm trình duyệt mặc định nếu có thể. Nếu bạn đặt chính sách này thành False, thì <ph name="PRODUCT_NAME" /> sẽ không thể kiểm tra xem đây có phải là trình duyệt mặc định hay không và sẽ tắt các tùy chọn kiểm soát của người dùng cho tùy chọn này.
-
-      Nếu bạn không đặt chính sách này, thì <ph name="PRODUCT_NAME" /> sẽ cho phép người dùng kiểm soát xem đây có phải là trình duyệt mặc định hay không; nếu không phải là trình duyệt mặc định, thì có hiển thị thông báo cho người dùng hay không.
-
-      Lưu ý: Đối với quản trị viên <ph name="MS_WIN_NAME" />, thao tác bật tùy chọn cài đặt này chỉ thực hiện được trên máy chạy Windows 7. Đối với các phiên bản mới, bạn phải triển khai tệp "liên kết ứng dụng mặc định" để đặt <ph name="PRODUCT_NAME" /> làm trình xử lý cho giao thức <ph name="HTTPS_PROTOCOL" /> và <ph name="HTTP_PROTOCOL" /> (và giao thức <ph name="FTP_PROTOCOL" /> cũng như các định dạng tệp khác (không bắt buộc)). Xem phần Trợ giúp về Chrome (https://support.google.com/chrome?p=make_chrome_default_win).</translation>
 <translation id="8437147918598002525">Bật chế độ Chỉ giao thức HTTPS ở chế độ Nghiêm ngặt</translation>
 <translation id="8441105784056442638">Bật tính năng khôi phục hoàn toàn</translation>
 <translation id="844322176712318428">Cho phép Translator API</translation>

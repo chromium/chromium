@@ -498,6 +498,7 @@
 <translation id="2909615210195135082">Google ծանուցումների հարթակ</translation>
 <translation id="2912247081180973411">Փակել պատուհանները</translation>
 <translation id="2912345083818861431">Օգտագործել էկրանի կողպումը՝ բացված ինկոգնիտո ներդիրները տեսնելու համար</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Անցնել կարգավորումներ</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, ձայնն անջատված ներդիր</translation>
 <translation id="2923908459366352541">Անունն անվավեր է:</translation>
@@ -1065,6 +1066,7 @@
 <translation id="5075939510584558547">Պահում առանց գաղտնագրման</translation>
 <translation id="5078638979202084724">Էջանշել բոլոր ներդիրները</translation>
 <translation id="5085038751173179818">Մուտք գործեք հաշիվ այս կայքում և Chrome-ում՝ ձեր էջանիշները և մյուս տվյալները ձեր բոլոր սարքերում օգտագործելու համար</translation>
+<translation id="5086082738160935172">HID</translation>
 <translation id="509429900233858213">Սխալ առաջացավ:</translation>
 <translation id="5096775069898886423">Ստանալ նախազգուշացում նախքան այնպիսի կայքեր այցելելը, որոնք չեն աջակցում ապահով միացումներ</translation>
 <translation id="510275257476243843">Մնացել է 1 ժամ</translation>
@@ -1566,6 +1568,7 @@
 <translation id="6944854424004126054">Վերականգնել պատուհանը</translation>
 <translation id="6945221475159498467">Ընտրել</translation>
 <translation id="6955535239952325894">Այս կարգավորումը ցուցադրվում է կառավարվող դիտարկիչներում</translation>
+<translation id="6958021969402497717">Ձեր կազմակերպությունը թույլ չի տալիս լրացուցիչ հաշիվներ ավելացնել</translation>
 <translation id="6963766334940102469">Ջնջել էջանիշները</translation>
 <translation id="6964300328304469089">Ներկայումս ընտրված է <ph name="NAME" /> (<ph name="EMAIL" />) հաշիվը։ Ընտրեք հաշիվ։</translation>
 <translation id="696447261358045621">Դուրս գալ ինկոգնիտո ռեժիմից</translation>

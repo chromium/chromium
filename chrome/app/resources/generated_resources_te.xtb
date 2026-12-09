@@ -1195,7 +1195,6 @@
 <translation id="229524410604268773">సెట్టింగ్‌లలో ఆఫ్ చేయండి</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> ఫలితాలు</translation>
 <translation id="2296218178174497398">పరికర శోధన</translation>
-<translation id="2297822946037605517">ఈ పేజీని షేర్ చేయండి</translation>
 <translation id="229871422646860597">టూల్‌బార్ నుండి పిన్‌ను తీసివేయండి</translation>
 <translation id="2299734369537008228">స్లయిడర్: <ph name="MIN_LABEL" /> నుండి <ph name="MAX_LABEL" /> వరకు</translation>
 <translation id="2300332192655962933">సైట్‌లో ఫైల్ అందుబాటులో లేదు</translation>
@@ -1313,7 +1312,6 @@
 <translation id="2438853563451647815">ప్రింటర్‌కు కనెక్ట్ చేయబడలేదు</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> లోడ్ అవుతోంది</translation>
 <translation id="2440604414813129000">&amp;సోర్స్‌ను చూడండి</translation>
-<translation id="244071666433939959">విండోలో యాప్‌లు తెరుచుకుంటాయి</translation>
 <translation id="2442916515643169563">వచన నీడ</translation>
 <translation id="2443487764245141020">ఐడెంటిఫయర్‌‌ను ఉపయోగించి సైట్‌లు మీ డివైజ్‌ను గుర్తించాల్సిన అవసరం కూడా ఉంది</translation>
 <translation id="2444282212665587861">అప్‌డేట్, అప్‌డేట్‌లు, అప్‌గ్రేడ్, వెర్షన్, బిల్డ్, సమాచారం, అప్‌డేట్‌ల కోసం చెక్ చేయండి</translation>
@@ -2027,6 +2025,7 @@
 <translation id="3195773549050092642">Gemini టాస్క్‌ను ఆపివేస్తుంది</translation>
 <translation id="3199637719075529971">ఈ ట్యాబ్ ఒక సీరియల్ పోర్ట్‌కు కనెక్ట్ చేయబడింది</translation>
 <translation id="3201237270673604992">Z నుండి A వరకు</translation>
+<translation id="3201749168732432347">ఆఫర్‌లు, లాయల్టీ కార్డ్‌లు</translation>
 <translation id="3202499879214571401">స్క్రీన్‌ను <ph name="DEVICE_NAME" />లో ప్రసారం చేయడాన్ని పాజ్ చేయండి</translation>
 <translation id="3202578601642193415">కొత్తది</translation>
 <translation id="3207344462385471911">మీ ఇటీవలి యాక్టివిటీ ఆధారంగా, మీకు ఆసక్తి ఉండే అవకాశం గల సెర్చ్ సూచనలు, షాపింగ్ డిస్కౌంట్‌లు మీకు ప్రదర్శించబడుతున్నాయి.
@@ -2185,7 +2184,6 @@
 <translation id="3359465538772230055">టాస్క్‌లు ఏవీ లేవు</translation>
 <translation id="3360297538363969800">ముద్రణ విఫలమైంది. దయచేసి మీ ప్రింటర్‌ను చెక్ చేసి మళ్లీ ట్రై చేయండి.</translation>
 <translation id="3360306038446926262">విండోలు</translation>
-<translation id="3361954577771524115">యాప్ నుండి</translation>
 <translation id="3362915550009543917">ప్రశాంతతనిస్తూ, ఆలోచనలను రేకెత్తిస్తూ ఉన్నట్టుగా పసుపురంగులోని పచ్చిక మైదానపు ఆయిల్ పెయింటింగ్.</translation>
 <translation id="3363202073972776113">ఈ కొత్త ప్రొఫైల్‌ను మీ సంస్థ మేనేజ్ చేస్తుంది. <ph name="BEGIN_LINK" />మరింత తెలుసుకోండి<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl లేదా Altను ఉపయోగించండి</translation>
@@ -2334,7 +2332,6 @@
 <translation id="3519014757432845220">నోటిఫికేషన్ కంటెంట్‌ను, సైట్ URLను Googleతో షేర్ చేయడం ద్వారా స్పామ్ రక్షణను మెరుగుపరచడంలో సహాయపడండి. కంటెంట్‌ను హ్యూమన్స్ రివ్యూ చేయవచ్చు.</translation>
 <translation id="3519382402703204668">ఒక ట్యాబ్‌ను ఎంచుకోండి</translation>
 <translation id="3519564332031442870">ప్రింట్ బ్యాక్ ఎండ్ సర్వీస్</translation>
-<translation id="3519938335881974273">పేజీని ఈ ఫార్మాట్‌లో సేవ్ చేయండి...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />తో కొనసాగడం సాధ్యం కాదు</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" /> కోసం సేవ్ చేసిన డేటాను తొలగించండి</translation>
 <translation id="3523447078673133727">మీ చేతి కదలికలను ట్రాక్ చేయడానికి సైట్‌లను అనుమతించవద్దు</translation>
@@ -3157,7 +3154,6 @@
 <translation id="4381997246130185847">మీరు ఎక్కడ ఆపారో అక్కడి నుండి కొనసాగించవచ్చు లేదా ప్రయాణంలో కొత్త ట్యాబ్ గ్రూప్‌లను క్రియేట్ చేయవచ్చు</translation>
 <translation id="4384652540891215547">ఎక్స్‌టెన్షన్‌ను యాక్టివేట్ చేయండి</translation>
 <translation id="438503109373656455">సారటోగా</translation>
-<translation id="4385146930797718821">స్క్రీన్‌షాట్ క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{ఈ ఎక్స్‌టెన్షన్ ఆపివేయబడింది ఎందుకంటే దీనికి సపోర్ట్ లేదు}other{ఈ ఎక్స్‌టెన్షన్‌లు ఆపివేయబడ్డాయి, ఎందుకంటే వాటికి సపోర్ట్ లేదు}}</translation>
 <translation id="4386435410933281983">సేవ్ చేయడం సాధ్యపడలేదు. మళ్లీ ట్రై చేయండి</translation>
 <translation id="4387890294700445764">చోరీకి గురైన పాస్‌వర్డ్‌లు</translation>
@@ -4425,7 +4421,6 @@
 <translation id="5820751560028604030">లోకల్ డౌన్‌లోడ్ బ్లాక్ అయింది</translation>
 <translation id="5821565227679781414">షార్ట్‌కట్‌ను క్రియేట్ చేయండి</translation>
 <translation id="5826993284769733527">పాక్షిక పారదర్శకత</translation>
-<translation id="5827056944126565928">ప్రోమో కోడ్‌లు, లాయల్టీ కార్డ్‌లు</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">స్కిల్స్ మీ Google ఖాతాలో సేవ్ చేయబడతాయి</translation>
 <translation id="5828181959764767444">సూర్యాస్తమయం</translation>
@@ -4630,7 +4625,6 @@
 <translation id="6057312498756061228">భద్రతా చెక్ చేయడానికి వీల్లేనంతగా ఈ ఫైల్ చాలా పెద్దగా ఉంది. మీరు గరిష్ఠంగా 50 MB వరకు ఉండే ఫైల్స్‌ను తెరవగలరు.</translation>
 <translation id="6057381398996433816">మోషన్ మరియు లైట్ సెన్సార్‌లను ఉపయోగించనీయకుండా ఈ సైట్ బ్లాక్ చేయబడింది.</translation>
 <translation id="6059652578941944813">సర్టిఫికెట్ అధికార క్రమం</translation>
-<translation id="6063284707309177505">QR కోడ్‌ను క్రియేట్ చేయండి</translation>
 <translation id="606449270532897041">సైట్ డేటాను మేనేజ్ చేయండి</translation>
 <translation id="6065289257230303064">సర్టిఫికెట్ విషయ డైరెక్టరీ ఫీచర్‌లు</translation>
 <translation id="6069799426896362048">వీక్షణలను వేరు చేయండి</translation>
@@ -5854,7 +5848,6 @@
 <translation id="7362387053578559123">బ్లూటూత్ పరికరాలకు కనెక్ట్ చేయడం కోసం సైట్‌లు అడగగలవు</translation>
 <translation id="7363349185727752629">మీ గోప్యతా ఎంపికల గైడ్</translation>
 <translation id="7364591875953874521">యాక్సెస్‌ను రిక్వెస్ట్ చేశారు</translation>
-<translation id="7364745943115323529">ప్రసారం చేయి...</translation>
 <translation id="7364796246159120393">ఫైల్‌ను ఎంచుకోండి</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - పిన్ చేయబడింది</translation>
 <translation id="7366415735885268578">సైట్‌ను జోడించండి</translation>
@@ -6687,6 +6680,7 @@
 <translation id="8284326494547611709">క్యాప్షన్‌లు</translation>
 <translation id="8285625579699113397">మీ ఖాతా</translation>
 <translation id="8286036467436129157">సైన్ ఇన్ చేయండి</translation>
+<translation id="8287009018010202411">ప్రొడక్టివిటీ</translation>
 <translation id="8287902281644548111">API కాల్/URL ద్వారా వెతకండి</translation>
 <translation id="8288032458496410887"><ph name="APP" />ని అన్‌ఇన్‌స్టాల్ చేయి...</translation>
 <translation id="8291415872436043161">Chromeను డౌన్‌లోడ్ చేయండి</translation>

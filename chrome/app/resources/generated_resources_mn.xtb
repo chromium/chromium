@@ -554,6 +554,7 @@
 <translation id="1601560923496285236">Ашиглах</translation>
 <translation id="1603116295689434284">Chrome системийн мэдээлэл</translation>
 <translation id="1603914832182249871">(Нэрээ нууцлах)</translation>
+<translation id="1604656450599422676">Хэрэггүй аудио</translation>
 <translation id="1605744057217831567">Сайтын бүх өгөгдөл болон зөвшөөрлийг харах</translation>
 <translation id="1606379448341930963">Орхисон газраасаа үргэлжлүүлэхийн тулд хоёр төхөөрөмж дээр ижил бүртгэлд нэвтрээрэй</translation>
 <translation id="1606566847233779212">Таны нэмсэн тодорхой сайтуудыг хасах уу?</translation>
@@ -1199,7 +1200,6 @@
 <translation id="229524410604268773">Тохиргооноос унтраах</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> илэрц</translation>
 <translation id="2296218178174497398">Төхөөрөмж илрүүлэлт</translation>
-<translation id="2297822946037605517">Энэ хуудсыг хуваалцах</translation>
 <translation id="229871422646860597">Самбарт бэхэлснийг болиулах</translation>
 <translation id="2299734369537008228">Слайдер: <ph name="MIN_LABEL" />-с <ph name="MAX_LABEL" /> хүртэл</translation>
 <translation id="2300332192655962933">Файл нь сайт дээр боломжгүй байсан</translation>
@@ -1317,7 +1317,6 @@
 <translation id="2438853563451647815">Хэвлэгчид холбогдоогүй</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" />-г ачаалж байна</translation>
 <translation id="2440604414813129000">Эх үүсвэрийг харуул</translation>
-<translation id="244071666433939959">Аппууд цонхонд нээгддэг</translation>
 <translation id="2442916515643169563">Текстийн сүүдэр</translation>
 <translation id="2443487764245141020">Сайтууд мөн танигч ашиглан таны төхөөрөмжийг таних шаардлагатай байж магадгүй</translation>
 <translation id="2444282212665587861">шинэчлэх, шинэчлэлт, сайжруулах, хувилбар, хийц, мэдээлэл, шинэчлэлт байгаа эсэхийг шалгах</translation>
@@ -2032,6 +2031,7 @@
 <translation id="3195773549050092642">Gemini даалгаврыг зогсооно</translation>
 <translation id="3199637719075529971">Энэ таб цуваа портод холбогдсон</translation>
 <translation id="3201237270673604992">Z-с A руу</translation>
+<translation id="3201749168732432347">Санал, лояалти карт</translation>
 <translation id="3202499879214571401"><ph name="DEVICE_NAME" />-д дэлгэц дамжуулахыг түр зогсоох</translation>
 <translation id="3202578601642193415">Хамгийн шинэ</translation>
 <translation id="3207344462385471911">Таны саяхны үйл ажиллагаанд тулгуурлан сонирхлыг тань татаж магадгүй санал болгосон хайлт болон худалдан авалтын хөнгөлөлтийг та харж байна.
@@ -2191,7 +2191,6 @@
 <translation id="3359465538772230055">Ямар ч ажил байхгүй</translation>
 <translation id="3360297538363969800">Хэвлэж чадсангүй. Принтерээ шалгаад дахин оролдоно уу.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">Энэ аппаас</translation>
 <translation id="3362915550009543917">Амгалан тайван мэдрэмж төрүүлж, оюуны эргэцүүллийг өдөөх шар өнгийн дагнаастай нугыг харуулах намуухан тосон будгийн зураг.</translation>
 <translation id="3363202073972776113">Энэ шинэ профайлыг танай байгууллагаас удирдана. <ph name="BEGIN_LINK" />Нэмэлт мэдээлэл авах<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl эсвэл Alt-г ашиглана уу</translation>
@@ -2340,7 +2339,6 @@
 <translation id="3519014757432845220">Мэдэгдлийн агуулга, сайтын URL-г Google-тэй хуваалцаж, спамаас хамгаалахыг сайжруулахад тусална уу. Агуулгыг хүн хянаж болзошгүй.</translation>
 <translation id="3519382402703204668">Таб сонгох</translation>
 <translation id="3519564332031442870">Хэвлэх ар талын үйлчилгээ</translation>
-<translation id="3519938335881974273">Хуудсыг дараах хэлбэрээр хадгалах...</translation>
 <translation id="3521388823983121502"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-р үргэлжлүүлэх боломжгүй</translation>
 <translation id="3521405806571557477"><ph name="SITE_NAME" />-д зориулж хадгалсан өгөгдлийг устгах</translation>
 <translation id="3523447078673133727">Сайтуудад таны гарыг хянахыг зөвшөөрөхгүй</translation>
@@ -3163,7 +3161,6 @@
 <translation id="4381997246130185847">Та орхисон газраасаа үргэлжлүүлэх, явж байх зуураа шинэ табын бүлэг үүсгэх боломжтой</translation>
 <translation id="4384652540891215547">Өргөтгөлийг идэвхжүүлэх</translation>
 <translation id="438503109373656455">Saratoga</translation>
-<translation id="4385146930797718821">Дэлгэцийн агшныг түр санах ойд хуулсан</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Энэ өргөтгөлийг дэмжихээ больсон тул унтраасан}other{Эдгээр өргөтгөлийг дэмжихээ больсон тул унтраасан}}</translation>
 <translation id="4386435410933281983">Хадгалах боломжгүй байна. Дахин оролдох</translation>
 <translation id="4387890294700445764">Алдагдсан нууц үгс</translation>
@@ -4433,7 +4430,6 @@
 <translation id="5820751560028604030">Дотоод таталтыг блоклосон</translation>
 <translation id="5821565227679781414">Shortcut үүсгэх</translation>
 <translation id="5826993284769733527">Хагас тунгалаг</translation>
-<translation id="5827056944126565928">Урамшууллын код, лояалти карт</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Ур чадваруудыг таны Google Бүртгэлд хадгалдаг</translation>
 <translation id="5828181959764767444">Нар жаргах</translation>
@@ -4638,7 +4634,6 @@
 <translation id="6057312498756061228">Энэ файл аюулгүй байдлын шалгалт хийхэд хэт том байна. Та 50 МБ хүртэлх хэмжээтэй файлуудыг нээх боломжтой.</translation>
 <translation id="6057381398996433816">Энэ сайтад хөдөлгөөн болон гэрлийн мэдрэгч ашиглахыг хориглосон байна.</translation>
 <translation id="6059652578941944813">Гэрчилгээний шатлал</translation>
-<translation id="6063284707309177505">QR код үүсгэх</translation>
 <translation id="606449270532897041">Сайтын өгөгдлийг удирдах</translation>
 <translation id="6065289257230303064">Certificate Subject Directory Attributes</translation>
 <translation id="6069799426896362048">Харагдах байдлуудыг тусгаарлах</translation>
@@ -5410,6 +5405,7 @@
 <translation id="6874986444867497677">Суулгах явцыг гүйцээж чадсангүй. Дахин оролдох эсвэл энэ цонхыг хаана уу.</translation>
 <translation id="6876155724392614295">Дугуй</translation>
 <translation id="6876469544038980967">Хэрэггүй</translation>
+<translation id="6877400790008150835">Хэрэгтэй аудио</translation>
 <translation id="6878422606530379992">Мэдрэгчийнг зөвшөөрсөн</translation>
 <translation id="6878862640969460273">Хөндлөн</translation>
 <translation id="6880587130513028875">Энэ хуудсанд зураг гаргахыг блоклосон байна.</translation>
@@ -5865,7 +5861,6 @@
 <translation id="7362387053578559123">Сайтууд Bluetooth төхөөрөмжүүдэд холбогдохыг хүсэх боломжтой</translation>
 <translation id="7363349185727752629">Таны нууцлалын сонголтуудын гарын авлага</translation>
 <translation id="7364591875953874521">Хандах хүсэлт тавьсан</translation>
-<translation id="7364745943115323529">Дамжуулах...</translation>
 <translation id="7364796246159120393">Файлаа сонгоно уу</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - Бэхэлсэн</translation>
 <translation id="7366415735885268578">Сайт нэмэх</translation>
@@ -6701,6 +6696,7 @@
 <translation id="8284326494547611709">Тайлбар</translation>
 <translation id="8285625579699113397">Таны бүртгэл</translation>
 <translation id="8286036467436129157">Нэвтрэх</translation>
+<translation id="8287009018010202411">Бүтээмж</translation>
 <translation id="8287902281644548111">API дуудлага/URL-р хайх</translation>
 <translation id="8288032458496410887"><ph name="APP" />-г устгах...</translation>
 <translation id="8291415872436043161">Chrome-г татах</translation>

@@ -552,6 +552,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1601560923496285236">Áp dụng</translation>
 <translation id="1603116295689434284">Thông tin về hệ thống Chrome</translation>
 <translation id="1603914832182249871">(Ẩn danh)</translation>
+<translation id="1604656450599422676">Âm thanh không hữu ích</translation>
 <translation id="1605744057217831567">Xem tất cả dữ liệu và quyền của trang web</translation>
 <translation id="1606379448341930963">Để tiếp tục từ nơi bạn bỏ dở, hãy đăng nhập vào cùng một tài khoản trên cả hai thiết bị</translation>
 <translation id="1606566847233779212">Xoá những trang web mà bạn đã thêm?</translation>
@@ -1199,7 +1200,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="229524410604268773">Tắt trong phần cài đặt</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> kết quả</translation>
 <translation id="2296218178174497398">Khám phá thiết bị</translation>
-<translation id="2297822946037605517">Chia sẻ trang này</translation>
 <translation id="229871422646860597">Bỏ ghim khỏi thanh công cụ</translation>
 <translation id="2299734369537008228">Thanh trượt: <ph name="MIN_LABEL" /> đến <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">Không thấy tệp trên trang</translation>
@@ -1317,7 +1317,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2438853563451647815">Chưa kết nối với máy in</translation>
 <translation id="2439626940657133600">Đang tải <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Xem &amp;nguồn</translation>
-<translation id="244071666433939959">Ứng dụng sẽ mở trong một cửa sổ</translation>
 <translation id="2442916515643169563">Đổ bóng văn bản</translation>
 <translation id="2443487764245141020">Có thể các trang web cũng cần dùng giá trị nhận dạng để nhận ra thiết bị của bạn</translation>
 <translation id="2444282212665587861">cập nhật Chrome, bản cập nhật Chrome, nâng cấp Chrome, phiên bản Chrome hiện tại, bản dựng, thông tin, kiểm tra xem có bản cập nhật không</translation>
@@ -2031,6 +2030,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3195773549050092642">Gemini sẽ dừng thực hiện việc cần làm</translation>
 <translation id="3199637719075529971">Thẻ này đã kết nối với một cổng nối tiếp</translation>
 <translation id="3201237270673604992">Từ Z đến A</translation>
+<translation id="3201749168732432347">Ưu đãi và thẻ khách hàng thân thiết</translation>
 <translation id="3202499879214571401">Tạm dừng truyền màn hình tới <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">Mới nhất</translation>
 <translation id="3207344462385471911">Bạn sẽ thấy các cụm từ tìm kiếm đề xuất và ưu đãi giảm giá hàng hoá mà bạn có thể quan tâm, dựa trên hoạt động gần đây của bạn.
@@ -2189,7 +2189,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3359465538772230055">Không có tác vụ nào</translation>
 <translation id="3360297538363969800">Không in được. Vui lòng kiểm tra máy in và thử lại.</translation>
 <translation id="3360306038446926262">Windows</translation>
-<translation id="3361954577771524115">Từ ứng dụng</translation>
 <translation id="3362915550009543917">Một bức tranh sơn dầu thanh bình có đồng cỏ nhuộm sắc vàng, gợi lên cảm giác yên bình và những suy ngẫm về mặt trí tuệ.</translation>
 <translation id="3363202073972776113">Hồ sơ mới này sẽ do tổ chức của bạn quản lý. <ph name="BEGIN_LINK" />Tìm hiểu thêm<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Sử dụng phím Ctrl hoặc Alt</translation>
@@ -2338,7 +2337,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3519014757432845220">Giúp cải thiện tính năng chống nội dung rác bằng cách chia sẻ với Google nội dung thông báo và URL của trang web. Nội dung có thể sẽ được nhân viên xem xét.</translation>
 <translation id="3519382402703204668">Chọn một thẻ</translation>
 <translation id="3519564332031442870">Dịch vụ phụ trợ in</translation>
-<translation id="3519938335881974273">Lưu trang dưới dạng...</translation>
 <translation id="3521388823983121502">Không thể tiếp tục với <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">Xoá dữ liệu đã lưu cho <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">Không cho phép trang web theo dõi tay bạn</translation>
@@ -3159,7 +3157,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4381997246130185847">Bạn có thể tiếp tục công việc dang dở hoặc tạo nhóm thẻ mới trong khi di chuyển</translation>
 <translation id="4384652540891215547">Kích hoạt tiện ích</translation>
 <translation id="438503109373656455">Ngựa đua Saratoga</translation>
-<translation id="4385146930797718821">Đã sao chép ảnh chụp màn hình vào bảng nhớ tạm</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{Tiện ích này đã bị tắt vì không còn được hỗ trợ}other{Các tiện ích này đã bị tắt vì không còn được hỗ trợ}}</translation>
 <translation id="4386435410933281983">Không thể lưu. Vui lòng thử lại</translation>
 <translation id="4387890294700445764">Mật khẩu bị lộ</translation>
@@ -4429,7 +4426,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5820751560028604030">Đã chặn tệp tải xuống thiết bị</translation>
 <translation id="5821565227679781414">Tạo lối tắt</translation>
 <translation id="5826993284769733527">Nửa trong suốt</translation>
-<translation id="5827056944126565928">Mã khuyến mãi và thẻ khách hàng thân thiết</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">Các kỹ năng được lưu vào Tài khoản Google của bạn</translation>
 <translation id="5828181959764767444">Hoàng hôn</translation>
@@ -4634,7 +4630,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6057312498756061228">Hệ thống không thể kiểm tra bảo mật do tệp này có dung lượng quá lớn. Bạn có thể mở tệp có dung lượng tối đa là 50 MB.</translation>
 <translation id="6057381398996433816">Trang web này đã bị chặn sử dụng cảm biến chuyển động và ánh sáng của thiết bị.</translation>
 <translation id="6059652578941944813">Hệ thống cấp bậc của Chứng chỉ</translation>
-<translation id="6063284707309177505">Tạo mã QR</translation>
 <translation id="606449270532897041">Quản lý dữ liệu trang web</translation>
 <translation id="6065289257230303064">Các Thuộc tính Thư mục Đối tượng Chứng chỉ</translation>
 <translation id="6069799426896362048">Huỷ phân tách dạng xem</translation>
@@ -5404,6 +5399,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6874986444867497677">Không thể hoàn tất quá trình cài đặt. Vui lòng thử lại hoặc đóng cửa sổ này.</translation>
 <translation id="6876155724392614295">Xe đạp</translation>
 <translation id="6876469544038980967">Không hữu ích</translation>
+<translation id="6877400790008150835">Âm thanh hữu ích</translation>
 <translation id="6878422606530379992">Được phép sử dụng cảm biến</translation>
 <translation id="6878862640969460273">Khổ ngang</translation>
 <translation id="6880587130513028875">Hình ảnh đã bị chặn trên trang này.</translation>
@@ -5860,7 +5856,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7362387053578559123">Trang web có thể yêu cầu kết nối với thiết bị Bluetooth</translation>
 <translation id="7363349185727752629">Hướng dẫn về các lựa chọn liên quan đến quyền riêng tư</translation>
 <translation id="7364591875953874521">Đã yêu cầu quyền truy cập</translation>
-<translation id="7364745943115323529">Truyền...</translation>
 <translation id="7364796246159120393">Chọn tệp</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – Đã ghim</translation>
 <translation id="7366415735885268578">Thêm trang web</translation>
@@ -6695,6 +6690,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8284326494547611709">Phụ đề</translation>
 <translation id="8285625579699113397">Tài khoản của bạn</translation>
 <translation id="8286036467436129157">Đăng nhập</translation>
+<translation id="8287009018010202411">Năng suất</translation>
 <translation id="8287902281644548111">Tìm kiếm theo lệnh gọi API/URL</translation>
 <translation id="8288032458496410887">Gỡ cài đặt <ph name="APP" />...</translation>
 <translation id="8291415872436043161">Tải Chrome xuống</translation>

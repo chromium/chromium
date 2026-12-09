@@ -3,6 +3,8 @@
 <translationbundle lang="sr-Latn">
 <translation id="1149198577555059081">Pretražite ili unesite URL</translation>
 <translation id="1324575488877808473">Otvorite Chrome da biste ovde videli najposećenije sajtove.</translation>
+<translation id="1328693270000820865">Dovršeno je <ph name="PROGRESS_PERCENTAGE" /></translation>
+<translation id="1733575483418126769">Dobro došli u Chrome</translation>
 <translation id="1861587787412926934">Podrazumevano</translation>
 <translation id="2378341468609349249">Pretražite lozinke</translation>
 <translation id="2513892053093488070">Glasovna pretraga</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Igra Chrome dinosaurus</translation>
 <translation id="2922313168575194078">Bezbedno tražite sačuvane lozinke u Google menadžeru lozinki</translation>
 <translation id="302608144225178783">Zaigrajte igru Chrome dinosaurus sa početnog ekrana.</translation>
+<translation id="3225461661985537006">Prijavite se da biste preuzeli obeleživače i drugo</translation>
 <translation id="3296938369177810197">Glasovna pretraga</translation>
 <translation id="3464120926993669599">Pretraga bez arhiviranja</translation>
 <translation id="3501428580460217920">Pretražujte ili se krećite po novoj kartici bez arhiviranja u Chrome-u.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Pretražujte u Chrome-u glasom.</translation>
 <translation id="405442954313519726">Pomoću glasa ili QR koda pretražujte na novoj kartici ili se krećite po njoj u režimu bez arhiviranja.</translation>
 <translation id="4557098988773644458">Zaigrajte igru Chrome dinosaurus</translation>
+<translation id="4577530973874109012">Dovršite podešavanje da biste koristili Chrome na najbolji način</translation>
 <translation id="4678859075583681103">Pokrenite novu pretragu ili otvorite najposećenije sajtove sa početne stranice iPhone-a.</translation>
 <translation id="4962772945748414465">Otvori WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Pretražujte u Chrome-u pomoću omiljenog pretraživača.</translation>
 <translation id="5277852985315196237">Pretražite ili unesite URL</translation>
 <translation id="529497070985873480">Chrome dinosaurus</translation>
 <translation id="5325847452011598583">Nema naloga</translation>
+<translation id="5663795073875845683">Pristupajte karticama i istoriji na svim uređajima</translation>
 <translation id="5683557219437283801">Glasovna pretraga</translation>
 <translation id="6022659036123304283">Prilagodite Chrome sebi</translation>
 <translation id="6179961764474023795">Brze radnje</translation>
@@ -41,11 +46,14 @@
 unesite URL</translation>
 <translation id="7317302007099170473">Skenirajte QR kôd</translation>
 <translation id="744668050028871192">Pretraga</translation>
+<translation id="7716555760202003175">Još samo malo!</translation>
 <translation id="7730705312376865830">Chrome prečice</translation>
 <translation id="8104498668011127805">Zaigrajte igru Chrome dinosaurus</translation>
 <translation id="8150601371542319992">Objektiv</translation>
 <translation id="8171952085734471362">Pretraga bez arhiviranja</translation>
 <translation id="8310150944719146950">Nalog</translation>
+<translation id="8450805861012624275">Dovršite još jedan korak da biste koristili Chrome na najbolji način</translation>
+<translation id="8545037963906753110">Napredak podešavanja Chrome-a</translation>
 <translation id="8564942608461410346">Pretražujte u Chrome-u pomoću omiljenog pretraživača.</translation>
 <translation id="8858765528951093286">Nalog koji se koristi sa vidžetom je uklonjen. Da biste izabrali drugi nalog, dodirnite Izmeni vidžet.</translation>
 <translation id="9175676375569833962">Pretražite lozinke</translation>

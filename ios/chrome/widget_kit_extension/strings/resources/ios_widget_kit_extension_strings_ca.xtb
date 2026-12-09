@@ -3,6 +3,8 @@
 <translationbundle lang="ca">
 <translation id="1149198577555059081">Fes una cerca o escriu un URL</translation>
 <translation id="1324575488877808473">Obre Chrome per veure els llocs web que més has visitat aquí.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> completat</translation>
+<translation id="1733575483418126769">Et donem la benvinguda a Chrome</translation>
 <translation id="1861587787412926934">Predeterminat</translation>
 <translation id="2378341468609349249">Cerca contrasenyes</translation>
 <translation id="2513892053093488070">Cerca per veu</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Joc del dinosaure de Chrome</translation>
 <translation id="2922313168575194078">Cerca de manera segura les teves contrasenyes desades al gestor de contrasenyes de Google</translation>
 <translation id="302608144225178783">Entra al joc del dinosaure de Chrome des de la pantalla d'inici.</translation>
+<translation id="3225461661985537006">Inicia la sessió per obtenir les teves adreces d'interès i més</translation>
 <translation id="3296938369177810197">Cerca per veu</translation>
 <translation id="3464120926993669599">Cerca d'incògnit</translation>
 <translation id="3501428580460217920">Fes cerques o navega en una pestanya d'incògnit nova de Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Fes cerques amb la veu a Chrome.</translation>
 <translation id="405442954313519726">Fes una cerca o navega per una pestanya nova, en mode d'incògnit, utilitzant la veu o amb un codi QR.</translation>
 <translation id="4557098988773644458">Entra al joc del dinosaure de Chrome</translation>
+<translation id="4577530973874109012">Completa la configuració per treure el màxim profit de Chrome</translation>
 <translation id="4678859075583681103">Inicia una cerca nova o obre els llocs web que has visitat més des de la pàgina d'inici de l'iPhone.</translation>
 <translation id="4962772945748414465">Obre WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Fes cerques a Chrome amb el teu motor de cerca preferit.</translation>
 <translation id="5277852985315196237">Fes una cerca o escriu un URL</translation>
 <translation id="529497070985873480">El dinosaure de Chrome</translation>
 <translation id="5325847452011598583">Cap compte</translation>
+<translation id="5663795073875845683">Accedeix a les pestanyes i a l'historial en tots els dispositius</translation>
 <translation id="5683557219437283801">Cerca per veu</translation>
 <translation id="6022659036123304283">Personalitza Chrome</translation>
 <translation id="6179961764474023795">Accions ràpides</translation>
@@ -40,11 +45,14 @@
 <translation id="7048549665319929185">Fes una cerca o escriu un URL</translation>
 <translation id="7317302007099170473">Escaneja un codi QR</translation>
 <translation id="744668050028871192">Cerca</translation>
+<translation id="7716555760202003175">Ja falta poc!</translation>
 <translation id="7730705312376865830">Dreceres de Chrome</translation>
 <translation id="8104498668011127805">Entra al joc del dinosaure de Chrome</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Cerca d'incògnit</translation>
 <translation id="8310150944719146950">Compte</translation>
+<translation id="8450805861012624275">Completa un pas més per treure el màxim profit de Chrome</translation>
+<translation id="8545037963906753110">Progrés de la configuració de Chrome</translation>
 <translation id="8564942608461410346">Fes cerques a Chrome amb el teu motor de cerca preferit.</translation>
 <translation id="8858765528951093286">El compte que s'utilitzava amb el widget s'ha suprimit. Per seleccionar un altre compte, toca Edita el widget.</translation>
 <translation id="9175676375569833962">Cerca

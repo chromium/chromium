@@ -138,7 +138,6 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="1227224963052638717">Bilinmeyen politika.</translation>
 <translation id="1227677022489889280">Taşıma nedenini belirtin (zorunlu)</translation>
 <translation id="1228893227497259893">Yanlış varlık tanımlayıcı</translation>
-<translation id="122989279399348496">Oturumunuz açıkken <ph name="DOMAIN" />, desteklenen sitelerde <ph name="EMAIL" /> işlemini onaylayabilir. Böylece gelen kutunuzu kontrol etmeniz gerekmez.</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (autootomatik algılandı)</translation>
 <translation id="1232569758102978740">Adsız</translation>
 <translation id="1234539281285007945"><ph name="FIELD_1" /> zorunludur</translation>
@@ -2912,6 +2911,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="5841007907672481419"><ph name="TYPE_1" /> sitesinden</translation>
 <translation id="5843987376989109187">Bu dil henüz desteklenmiyor.
     <ph name="BEGIN_LINK" />Daha fazla bilgi<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Kuruluşunuz ağ trafiğini izliyor</translation>
 <translation id="5848445080378515710">Siparişinizi inceledikten sonra bir <ph name="BNPL_ISSUER_NAME" /> hesabında oturum açmanız veya hesap oluşturmanız gerekir. Bu hesap, Google Cüzdan'a otomatik olarak bağlanacaktır.</translation>
 <translation id="5848916806551637625">Pix hesabı <ph name="ACCOUNT_EMAIL" /> hesabına bağlanacak. Pix kodu algılamayı devre dışı bırakmak için <ph name="BEGIN_LINK1" />Chrome Ayarları<ph name="END_LINK1" />'na gidin.</translation>
 <translation id="5851548754964597211">Sekme listesi</translation>
@@ -3340,6 +3340,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="654687379535971584"><ph name="ORIGIN" />-<ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Solda ikili delik</translation>
 <translation id="6550245281449521513">Fare kilidine izin verilmiyor</translation>
+<translation id="6550289909915742225">Fırsatlar ve ödüller</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, yeni</translation>
 <translation id="6552244083450538912">Etkinliğiniz ziyaret ettiğiniz web siteleri, işvereniniz veya okulunuz ve internet servis sağlayıcınız tarafından görülebilir</translation>
 <translation id="6552566579578780089">Ödemeler</translation>
@@ -4631,6 +4632,7 @@ Ek ayrıntılar:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">yerleştirilmiş içerik</translation>
 <translation id="8757526089434340176">Google Pay teklifi mevcut</translation>
+<translation id="8757610766390556726">Fırsatları ve ödülleri doldur</translation>
 <translation id="8758529215314160755">Adınızı <ph name="BEGIN_LINK" />Google Hesabınızda<ph name="END_LINK" /> (<ph name="ACCOUNT" />) düzenleyebilirsiniz.</translation>
 <translation id="8759274551635299824">Bu kartın kullanım süresi doldu</translation>
 <translation id="87601671197631245">Bu site, eski bir güvenlik yapılandırması kullanıyor. Bu siteye gönderildiğinde bilgileriniz (ör. şifreler, mesajlar veya kredi kartları) gösterilebilir.</translation>

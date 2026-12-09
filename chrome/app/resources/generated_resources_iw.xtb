@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">יש לי שאלה לגבי "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">‏מנהל הסיסמאות של Google באינטרנט</translation>
 <translation id="1097016918605049747">לא ניתן היה לתרגם את הדף הזה</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{שיתוף}=1{שיתוף (1)}one{שיתוף (#)}two{שיתוף (#)}other{שיתוף (#)}}</translation>
 <translation id="1099962274138857708">התמונה הועתקה מהמכשיר הבא: <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">‏המשימה דורשת בדיקה. יש לך שאלה ל-Gemini?</translation>
 <translation id="1100504063505580045">הסמל הנוכחי</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">הפעלת האפליקציה</translation>
 <translation id="1241066500170667906">בחירת מצב הניסוי של <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">סגירת התצוגה העליונה</translation>
+<translation id="1242021766834951264">‏שיתוף כרטיסיות עם Gemini</translation>
 <translation id="1242044645101871359">כניסה חוזרת</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> רוצה לאפס את ההגדרות שלך.</translation>
 <translation id="1243314992276662751">העלאה</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">אירעה שגיאה בהגדרת המדפסת</translation>
 <translation id="1398853756734560583">הגדלת החלון</translation>
 <translation id="1402426911829176748">מתבצע חיבור למכשיר שלך</translation>
+<translation id="1404030265605479999">‏‫Gemini מסתמך רק על הכרטיסיות שנבחרו</translation>
 <translation id="1405779994569073824">קריסה.</translation>
 <translation id="1407135791313364759">פתיחת כל הכרטיסיות</translation>
 <translation id="1407970155431887387">אפשר ללחוץ כדי לפתוח את תיבת הדו-שיח לעריכה של <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -551,6 +554,7 @@
 <translation id="1601560923496285236">החלה</translation>
 <translation id="1603116295689434284">‏פרטי מערכת של Chrome</translation>
 <translation id="1603914832182249871">(אנונימי)</translation>
+<translation id="1604656450599422676">האודיו לא עזר לי</translation>
 <translation id="1605744057217831567">צפייה בנתונים ובהרשאות מכל האתרים</translation>
 <translation id="1606379448341930963">כדי להמשיך מהנקודה שבה הפסקת, עליך להיכנס לאותו חשבון בשני המכשירים</translation>
 <translation id="1606566847233779212">להסיר את האתרים הספציפיים שהוספת?</translation>
@@ -1196,7 +1200,6 @@
 <translation id="229524410604268773">אפשר להשבית את ההגדרה הזו בהגדרות</translation>
 <translation id="2295864384543949385"><ph name="NUM_RESULTS" /> תוצאות</translation>
 <translation id="2296218178174497398">גילוי מכשירים</translation>
-<translation id="2297822946037605517">שתף דף זה</translation>
 <translation id="229871422646860597">ביטול ההצמדה לסרגל הכלים</translation>
 <translation id="2299734369537008228">מחוון: <ph name="MIN_LABEL" /> עד <ph name="MAX_LABEL" /></translation>
 <translation id="2300332192655962933">הקובץ לא היה זמין באתר</translation>
@@ -1314,7 +1317,6 @@
 <translation id="2438853563451647815">אין מדפסת מחוברת</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> בטעינה</translation>
 <translation id="2440604414813129000">צפייה &amp;במקור</translation>
-<translation id="244071666433939959">האפליקציות נפתחות בחלון</translation>
 <translation id="2442916515643169563">צללית טקסט</translation>
 <translation id="2443487764245141020">ייתכן שגם באתרים יהיה צורך לזהות את המכשיר שלך באמצעות מזהה</translation>
 <translation id="2444282212665587861">‏עדכון, עדכונים, שדרוג, לשדרג, גרסה, גירסה, גרסת build, גירסת build, חיפוש עדכונים</translation>
@@ -1604,6 +1606,7 @@
 <translation id="2744221223678373668">משותף</translation>
 <translation id="2744919074068076548">פתיחת תצוגה מפוצלת</translation>
 <translation id="2745080116229976798">‏שעבוד מוגדר של Microsoft</translation>
+<translation id="2747970947836470432">שיתוף כרטיסיות עם <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">בדיקת דקדוק עם איות</translation>
 <translation id="2750602041558385535">הורדה לא מאומתת נחסמה</translation>
 <translation id="2751320815618312249">ועוד <ph name="NUM" /></translation>
@@ -2028,6 +2031,7 @@
 <translation id="3195773549050092642">‏‫Gemini יפסיק את המשימה</translation>
 <translation id="3199637719075529971">הכרטיסייה הזו מחוברת ליציאה טורית</translation>
 <translation id="3201237270673604992">סדר אלפביתי יורד</translation>
+<translation id="3201749168732432347">מבצעים וכרטיסי מועדון לקוחות</translation>
 <translation id="3202499879214571401">השהיה של העברת המסך אל <ph name="DEVICE_NAME" /></translation>
 <translation id="3202578601642193415">החדש ביותר</translation>
 <translation id="3207344462385471911">‏מוצגות לך הצעות לחיפושים והנחות לקניות שעשויות לעניין אותך על סמך הפעילות שלך מהזמן האחרון.
@@ -2041,6 +2045,7 @@
 <translation id="3209703592917353472">אתר שמבקרים בו יכול לשמור מידע על הפעולות שמבצעים בו כדי לפעול כצפוי. למשל, כדי להשאיר את החשבון מחובר לאתר או לשמור פריטים בעגלת הקניות. לרוב, אתרים שומרים את המידע הזה במכשיר באופן זמני.</translation>
 <translation id="3210736980143419785">לא ניתן היה לסיים את ההורדה</translation>
 <translation id="321084946921799184">צהוב ולבן</translation>
+<translation id="3212691651066766046">כדי לראות תצוגה מקדימה, צריך להציב את הסמן מעל כרטיסייה או ללחוץ עליה</translation>
 <translation id="321367297115597343">הוספת סימנייה לתיקייה הזו</translation>
 <translation id="3213681682237645841">המערכת מורידה קולות ב<ph name="LANGUAGE" />…</translation>
 <translation id="3217843140356091325">ליצור קיצור דרך?</translation>
@@ -2186,7 +2191,6 @@
 <translation id="3359465538772230055">אין משימות</translation>
 <translation id="3360297538363969800">ההדפסה נכשלה. בדוק את המדפסת ונסה שוב.</translation>
 <translation id="3360306038446926262">חלונות</translation>
-<translation id="3361954577771524115">מהאפליקציה</translation>
 <translation id="3362915550009543917">ציור שמן שליו של כר דשא בגוון צהוב, שמשרה תחושת שלווה והרהור אינטלקטואלי.</translation>
 <translation id="3363202073972776113">הפרופיל החדש ינוהל על ידי הארגון שלך. <ph name="BEGIN_LINK" />מידע נוסף<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">‏צריך להשתמש ב-Ctrl או ב-Alt</translation>
@@ -2335,7 +2339,6 @@
 <translation id="3519014757432845220">‏כדי לעזור לנו לשפר את ההגנה מפני ספאם, אפשר לשתף עם Google את תוכן ההודעה ואת כתובת ה-URL של האתר. יכול להיות שבודקים אנושיים יבדקו את התוכן.</translation>
 <translation id="3519382402703204668">בחירת כרטיסייה</translation>
 <translation id="3519564332031442870">שירות לקצה העורפי של המדפסת</translation>
-<translation id="3519938335881974273">שמירת הדף בשם…</translation>
 <translation id="3521388823983121502">לא ניתן להמשיך עם <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="3521405806571557477">מחיקת הנתונים השמורים של <ph name="SITE_NAME" /></translation>
 <translation id="3523447078673133727">אין הרשאה לאתרים לעקוב אחר תנועות הידיים</translation>
@@ -2918,6 +2921,7 @@
 <translation id="4120817667028078560">הנתיב ארוך מדי</translation>
 <translation id="4124823734405044952">מפתח האבטחה שלך אופס</translation>
 <translation id="4124935795427217608">חד-קרן</translation>
+<translation id="4125194502694636697">האתר מסתמך רק על הכרטיסיות שנבחרו</translation>
 <translation id="412730574613779332">סטרץ'</translation>
 <translation id="4130199216115862831">יומן מכשיר</translation>
 <translation id="4130948219446157616">סגירת התצוגה התחתונה</translation>
@@ -3156,7 +3160,6 @@
 <translation id="4381997246130185847">אפשר להמשיך מהמקום שבו הפסקת או ליצור קבוצות חדשות של כרטיסיות תוך כדי תנועה</translation>
 <translation id="4384652540891215547">הפעלת התוסף</translation>
 <translation id="438503109373656455">אביר</translation>
-<translation id="4385146930797718821">צילום המסך הועתק ללוח</translation>
 <translation id="4385985255515673508">{NUM_EXTENSIONS,plural, =1{התוסף הזה הושבת כי הוא כבר לא נתמך}one{התוספים האלה הושבתו כי הם כבר לא נתמכים}two{התוספים האלה הושבתו כי הם כבר לא נתמכים}other{התוספים האלה הושבתו כי הם כבר לא נתמכים}}</translation>
 <translation id="4386435410933281983">המיומנות לא נשמרה. אפשר לנסות שוב</translation>
 <translation id="4387890294700445764">סיסמאות שנחשפו</translation>
@@ -4425,7 +4428,6 @@
 <translation id="5820751560028604030">הורדה מקומית נחסמה</translation>
 <translation id="5821565227679781414">יצירת קיצור דרך</translation>
 <translation id="5826993284769733527">שקוף למחצה</translation>
-<translation id="5827056944126565928">קודי הטבה וכרטיסי מועדון לקוחות</translation>
 <translation id="5827266244928330802">Safari</translation>
 <translation id="5827835011646404677">‏המיומנויות נשמרות בחשבון שלך ב-Google</translation>
 <translation id="5828181959764767444">שקיעה</translation>
@@ -4612,6 +4614,7 @@
 <translation id="6027945736510816438">האם התכוונת לאתר <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">הוספת טביעת אצבע</translation>
 <translation id="6032715498678347852">כדי להעניק לתוסף גישה לאתר הזה, יש ללחוץ על התוסף.</translation>
+<translation id="6034356080386006056">חלונות אחרים</translation>
 <translation id="6037727536002947990">הפארק הלאומי ציון</translation>
 <translation id="6038929619733116134">חסימה אם באתר מוצגות מודעות מפריעות או מטעות</translation>
 <translation id="6040143037577758943">סגירה</translation>
@@ -4630,7 +4633,6 @@
 <translation id="6057312498756061228">‏הקובץ הזה גדול מדי בשביל בדיקת אבטחה. אפשר לפתוח קבצים בגודל של עד 50 MB.</translation>
 <translation id="6057381398996433816">נחסמה היכולת של האתר הזה להשתמש בחיישני התנועה והתאורה.</translation>
 <translation id="6059652578941944813">היררכיית אישורים</translation>
-<translation id="6063284707309177505">‏יצירת קוד QR</translation>
 <translation id="606449270532897041">ניהול הנתונים מאתרים</translation>
 <translation id="6065289257230303064">תכונות ספרייה של נושא אישור</translation>
 <translation id="6069799426896362048">תצוגות נפרדות</translation>
@@ -4680,6 +4682,7 @@
 <translation id="611080676871930948">שליחת משוב על מצב הקריאה</translation>
 <translation id="611445235536308485">משימה בלי שם</translation>
 <translation id="6119008366402292080">אין מדפסות זמינות</translation>
+<translation id="6120683816534325867">גלילה אחורה בכרטיסיות</translation>
 <translation id="6121773125605585883">הצגת הסיסמה של שם המשתמש <ph name="USERNAME" /> לאתר <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">אימייל (אופציונלי):</translation>
 <translation id="6122095009389448667">המשך חסימת הגישה של האתר הזה ללוח</translation>
@@ -5065,6 +5068,7 @@
 <translation id="6543442716664192638">ליצור פרופיל?</translation>
 <translation id="654871471440386944">להפעיל את הגלישה באמצעות סמן הטקסט?</translation>
 <translation id="6549689063733911810">מהזמן האחרון</translation>
+<translation id="6550289909915742225">מבצעים ופרסים</translation>
 <translation id="6550675742724504774">אפשרויות</translation>
 <translation id="6550790536557204077"><ph name="BEGIN_LINK" />הפרופיל שלך מנוהל<ph name="END_LINK" /> על ידי <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">‏במצב הזה המערכת לא מגינה עליך מפני אתרים, הורדות ותוספים מסוכנים. ההגדרות שקבעת לגלישה הבטוחה במוצרים אחרים של Google לא יושפעו.</translation>
@@ -5404,6 +5408,7 @@
 <translation id="6874986444867497677">ההתקנה לא הצליחה. אפשר לנסות שוב או לסגור את החלון הזה.</translation>
 <translation id="6876155724392614295">אופניים</translation>
 <translation id="6876469544038980967">לא מועילה</translation>
+<translation id="6877400790008150835">האודיו עזר לי</translation>
 <translation id="6878422606530379992">השימוש בחיישנים מותר</translation>
 <translation id="6878862640969460273">לרוחב</translation>
 <translation id="6880587130513028875">תמונות נחסמו בדף זה</translation>
@@ -5681,6 +5686,7 @@
 <translation id="718427252411067142">כדי למנוע מאנשים אחרים להשתמש בסיסמה שלך, עליך לפתוח את האפליקציה ולשנות את הסיסמה</translation>
 <translation id="718512729823942418">אין מיקרופון זמין</translation>
 <translation id="7186303001964993981">ל-<ph name="ORIGIN" /> אין הרשאה לפתוח את התיקייה הזו כי היא מכילה קובצי מערכת</translation>
+<translation id="7186467208993616698">גלילה קדימה בכרטיסיות</translation>
 <translation id="7186568385131859684">‏יש לך אפשרות לשלוט בדרכים שבהן נשתמש בהיסטוריית הגלישה ביחד עם שאר הנתונים שלך בשירותי Google</translation>
 <translation id="7186903260115204164">אפשר להוסיף ציורים שצוירו ביד, חתימות והדגשות באמצעות הכלי החדש לציור</translation>
 <translation id="7186935534137027449">פקודה של אפליקציה</translation>
@@ -5692,6 +5698,7 @@
 <translation id="7191063546666816478">חלק מהקישורים הנתמכים ימשיכו להיפתח באפליקציות <ph name="APP_NAME" />,‏ <ph name="APP_NAME_2" />,‏ <ph name="APP_NAME_3" /> ובעוד <ph name="NUMBER_OF_OTHER_APPS" /> אפליקציות.</translation>
 <translation id="7191631508323321927">מסדרון</translation>
 <translation id="7191632649590906354">‏עכשיו החברים בקבוצה המשפחתית יכולים להשתמש בשם המשתמש ובסיסמה שלך כשהם משתמשים במנהל הסיסמאות של Google. צריך לבקש מהם לעבור אל <ph name="WEBSITE" /> כדי להיכנס.</translation>
+<translation id="7193316103691252734">לא נמצאו כרטיסיות תואמות</translation>
 <translation id="7193374945610105795">לא נשמרו סיסמאות בשביל <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">שמירת תמונה של פריים מתוך הסרטון דרך ממשק השליטה במדיה</translation>
 <translation id="7194343495483122559">הרחבת הכרטיסיות</translation>
@@ -5858,7 +5865,6 @@
 <translation id="7362387053578559123">‏אתרים יכולים לבקש הרשאה להתחבר למכשירי Bluetooth</translation>
 <translation id="7363349185727752629">מדריך לבחירות שלך בנושא פרטיות</translation>
 <translation id="7364591875953874521">התקבלה בקשת גישה</translation>
-<translation id="7364745943115323529">‏הפעלת Cast...</translation>
 <translation id="7364796246159120393">בחירת קובץ</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – הכרטיסייה מוצמדת</translation>
 <translation id="7366415735885268578">הוספת אתר</translation>
@@ -6076,6 +6082,7 @@
 <translation id="7612989789287281429">מתבצעת כניסה לחשבון…</translation>
 <translation id="76131528886466333">‏התקנת התוסף "חיפוש Google ל-Microsoft Edge"</translation>
 <translation id="7613308212159091597">המיקוד הוא על <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">אין כרטיסיות זמינות</translation>
 <translation id="7616964248951412133">‏התכונה הזו מאפשרת לאתרים לתעד את קלט העכבר ולהשתמש בו, למשל במשחקים או באפליקציות Remote desktop</translation>
 <translation id="7617648809369507487">שימוש בהצגת התראות שקטה יותר</translation>
 <translation id="7620049858153799769">‏יכול להיות שבודקים אנושיים יראו שיחות על כרטיסיות משותפות כדי לשפר את Gemini.</translation>
@@ -6692,6 +6699,7 @@
 <translation id="8284326494547611709">כתוביות</translation>
 <translation id="8285625579699113397">החשבון שלך</translation>
 <translation id="8286036467436129157">כניסה</translation>
+<translation id="8287009018010202411">פרודוקטיביות</translation>
 <translation id="8287902281644548111">‏חיפוש לפי קריאה ל-API/כתובת URL</translation>
 <translation id="8288032458496410887">הסרת <ph name="APP" />...</translation>
 <translation id="8291415872436043161">‏להורדת Chrome</translation>

@@ -498,6 +498,7 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="2909615210195135082">Plateforme des notifications Google</translation>
 <translation id="2912247081180973411">Fermer les fenêtres</translation>
 <translation id="2912345083818861431">Utilisez le verrouillage de l'écran pour consulter les onglets de navigation privée ouverts</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Accéder aux paramètres</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, onglet avec son désactivé</translation>
 <translation id="2923908459366352541">Le nom est incorrect</translation>
@@ -1065,6 +1066,7 @@ D'autres formes d'historique de navigation, telles que les recherches et l'activ
 <translation id="5075939510584558547">Enregistrer sans chiffrement</translation>
 <translation id="5078638979202084724">Ajouter tous les onglets aux favoris</translation>
 <translation id="5085038751173179818">Connectez-vous à ce site et à Chrome pour obtenir vos favoris et plus encore sur tous vos appareils</translation>
+<translation id="5086082738160935172">HID</translation>
 <translation id="509429900233858213">Une erreur s'est produite.</translation>
 <translation id="5096775069898886423">Recevez un avertissement avant de visiter les sites qui ne prennent pas en charge les connexions sécurisées</translation>
 <translation id="510275257476243843">Il reste 1 heure</translation>

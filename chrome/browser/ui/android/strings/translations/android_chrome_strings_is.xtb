@@ -498,6 +498,7 @@ Aðeins einstaklingar sem eru með aðgangsorðið þitt geta lesið dulkóðuð
 <translation id="2909615210195135082">Tilkynningakerfi Google</translation>
 <translation id="2912247081180973411">Loka gluggum</translation>
 <translation id="2912345083818861431">Nota skjálás til að sjá opna huliðsflipa</translation>
+<translation id="2916900049900975670"><ph name="FIRST_PART" />, <ph name="SECOND_PART" /></translation>
 <translation id="2918484639460781603">Opna stillingar</translation>
 <translation id="2920713489113095380"><ph name="TAB_TITLE" />, þaggaður flipi</translation>
 <translation id="2923908459366352541">Nafnið er ógilt</translation>
@@ -1065,6 +1066,7 @@ Google reikningurinn þinn kann að vera með annars konar vefskoðunarferil, sv
 <translation id="5075939510584558547">Vista án dulkóðunar</translation>
 <translation id="5078638979202084724">Bókamerkja alla flipa</translation>
 <translation id="5085038751173179818">Skráðu þig inn á þetta vefsvæði og Chrome til að fá bókamerkin þín og fleira í öll tækin þín</translation>
+<translation id="5086082738160935172">HID</translation>
 <translation id="509429900233858213">Villa kom upp.</translation>
 <translation id="5096775069898886423">Fáðu viðvörun áður en þú opnar síðu sem styður ekki örugga tengingu</translation>
 <translation id="510275257476243843">Ein klst. eftir</translation>

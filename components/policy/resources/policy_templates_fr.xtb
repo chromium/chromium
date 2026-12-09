@@ -771,6 +771,13 @@ Si la règle n'est pas configurée, son comportement est déterminé par la règ
       Pour en savoir plus sur les formats d‘<ph name="URL_LABEL" /> valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés.</translation>
 <translation id="1539343118617844331">Scolaire</translation>
 <translation id="154021430160122148">Configurer l'URL de l'application Web <ph name="GEMINI_ENTERPRISE_PRODUCT_NAME" /> (BÊTA)</translation>
+<translation id="1541482833074577368">Cette règle étant obsolète depuis M156, veuillez utiliser <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> à la place.
+
+Pour conserver le comportement actuel de désactivation de <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />, configurez <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> avec "url_pattern" défini sur "*" et "blocked_types" défini sur ["payments", "deals_and_rewards"]. "deals_and_rewards" est pris en charge à partir de Chrome 161. Chrome 157 à 160 l'ignorent, mais Chrome 154 à 156 rejettent l'ensemble de la règle si elle est présente. Utilisez donc ["payments"] pour ces versions.
+
+Si cette règle est définie sur "True" ou qu'elle n'est pas configurée, les utilisateurs peuvent contrôler les suggestions de saisie automatique pour les cartes de crédit dans l'interface utilisateur.
+
+Si cette règle est définie sur "False", les informations de carte de crédit ne sont jamais suggérées ni saisies automatiquement. De même, les informations complémentaires de carte de crédit que l'utilisateur est susceptible de fournir sur une page Web ne sont pas enregistrées.</translation>
 <translation id="1542491165152947087">Autorisez les utilisateurs à activer ou désactiver le paramètre des thèmes publicitaires de <ph name="PRIVACY_SANDBOX_NAME" /> sur leur appareil.</translation>
 <translation id="1542958897137600427">Activer le provisionnement des certificats client</translation>
 <translation id="1550295162561011575">Cette règle permet aux administrateurs de configurer l'automatisation pour le lancement des applis sur les appareils <ph name="PRODUCT_NAME" />. Ces applis peuvent être lancées dès que l'utilisateur se connecte. L'utilisateur peut aussi les lancer depuis le lanceur d'applis.</translation>
@@ -1860,11 +1867,6 @@ Si cette règle n'est pas configurée, les requêtes DNS-over-HTTPS ne sont pas 
 Si cette règle est désactivée, ces documents sont à la place automatiquement ouverts dans <ph name="BASIC_EDITOR_NAME" />.
 
 Si cette règle n'est pas configurée : pour les utilisateurs standards, c'est comme si d'un point de vue fonctionnel elle était activée (par exemple, les documents seront téléchargés), tandis que pour les utilisateurs de la version Enterprise, c'est comme si d'un point de vue fonctionnel elle était désactivée (par exemple, les fichiers seront ouverts dans <ph name="BASIC_EDITOR_NAME" />).</translation>
-<translation id="2160336427036785721">Permet de configurer la quantité de mémoire qu'une instance de <ph name="PRODUCT_NAME" /> peut utiliser avant que des onglets ne commencent à être ignorés (c'est-à-dire que la mémoire utilisée par l'onglet sera libérée, et l'onglet devra être actualisé lorsque l'utilisateur le sélectionnera) afin d'économiser de la mémoire.
-
-      Si cette règle est configurée, le navigateur commence à ignorer des onglets pour économiser de la mémoire lorsque la limite est dépassée. Il n'est cependant pas garanti que le navigateur fonctionne toujours en deçà de cette limite. Toute valeur inférieure à 1024 est arrondie à ce nombre.
-
-      Si cette règle n'est pas configurée, le navigateur ne commence à économiser de la mémoire que s'il détecte que la quantité de mémoire physique sur l'ordinateur est faible.</translation>
 <translation id="2161348910646846717">Autoriser les utilisateurs à changer le canal de publication</translation>
 <translation id="2162703823039992020">Intégrations contextuelles des services Google sur <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2166155400701622446">Une liste de ports restreints est intégrée à <ph name="PRODUCT_NAME" />. Toute connexion à ces ports échouera. Ce paramètre permet de contourner cette liste. Il s'agit d'une liste d'éléments séparés par une virgule contenant zéro port ou plus sur lesquels les connexions sortantes seront autorisées.
@@ -3552,6 +3554,15 @@ Si elle est désactivée ou n'est pas définie, le menu d'accessibilité flottan
 Si cette règle est définie sur 1, les règles <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> et <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> s'appliquent au niveau de l'utilisateur, même si celui-ci n'est pas affilié.</translation>
 <translation id="3152135410085709340">Autoriser l'accès aux fichiers locaux aux URL file:// sur ces sites dans le lecteur PDF</translation>
 <translation id="3152425128389603870">Rendre le mode bureau unifié disponible et l'activer par défaut</translation>
+<translation id="3159066598097162633">Cette règle configure le certificat client géré provisionné lorsque <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> est activée.
+
+Le champ <ph name="COMMON_NAME_SOURCE_FIELD" /> spécifie la source du nom commun (CN) de l'objet du certificat :
+
+- S'il n'est pas configuré ou s'il est défini sur <ph name="DEVICE_ID_VALUE" />, le nom commun de l'objet du certificat correspond à l'ID d'appareil virtuel du navigateur géré.
+
+- S'il est défini sur <ph name="COMPUTER_NAME_VALUE" />, le nom commun de l'objet du certificat est défini sur le nom d'hôte de la machine. Sur <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilise le nom de l'appareil (ou celui du modèle matériel si un nom n'est pas défini, ou <ph name="DEVICE_ID_VALUE" /> si le modèle n'est pas disponible). Sur <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilise la clé <ph name="DEVICE_NAME_KEY" /> de configuration d'application gérée par MDM (ou <ph name="DEVICE_ID_VALUE" /> si la clé n'est pas définie ou est vide).
+
+Cette règle n'a aucun effet si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> est désactivée ou n'est pas configurée.</translation>
 <translation id="3159375329008977062">L'utilisateur est autorisé à exporter/importer des conteneurs Crostini via l'UI</translation>
 <translation id="3163880369487075383">Cette règle détermine si window.name peut être supprimé pour les navigations intersites de premier niveau qui entraînent la création d'un autre groupe de contexte de navigation lorsque la variante ClearCrossSiteCrossBrowsingContextGroupWindowName est activée.
 
@@ -4158,6 +4169,15 @@ Si cette règle n'est pas définie pour un site, alors la règle <ph name="DEFAU
 
 Cette règle remplace la règle <ph name="WINDOW_PLACEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />, qui est obsolète.</translation>
 <translation id="3568762199045490351">Les fonctions JavaScript setTimeout() dont le délai d'expiration est défini sur 0 ms seront ramenées à 1 ms.</translation>
+<translation id="3571041729497998928">Cette règle configure le certificat client géré provisionné lorsque <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> est activée.
+
+Le champ <ph name="COMMON_NAME_SOURCE_FIELD" /> spécifie la source du nom commun (CN) de l'objet du certificat :
+
+- S'il n'est pas configuré ou s'il est défini sur <ph name="PROFILE_ID_VALUE" />, le nom commun de l'objet du certificat correspond à l'ID du profil du navigateur.
+
+- S'il est défini sur <ph name="COMPUTER_NAME_VALUE" />, le nom commun de l'objet du certificat est défini sur le nom d'hôte de la machine lorsque l'utilisateur a accepté de partager les signaux de l'appareil ou est affilié au navigateur géré. Sinon, il est défini sur l'ID du profil du navigateur (<ph name="PROFILE_ID_VALUE" />). Sur <ph name="ANDROID_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilise le nom de l'appareil (ou celui du modèle matériel si un nom n'est pas défini, ou <ph name="PROFILE_ID_VALUE" /> si le modèle n'est pas disponible) lorsque cela est autorisé. Sur <ph name="IOS_NAME" />, <ph name="COMPUTER_NAME_VALUE" /> utilise la clé <ph name="DEVICE_NAME_KEY" /> de configuration d'application gérée par MDM (ou <ph name="PROFILE_ID_VALUE" /> si la clé n'est pas définie ou est vide). Remarque : Si vous définissez cette propriété sur <ph name="COMPUTER_NAME_VALUE" />, une propriété au niveau de l'appareil est utilisée dans un certificat propre au profil, ce qui a des implications sur la confidentialité des appareils non gérés ou partagés, car le nom d'hôte de la machine (ou le nom de l'appareil sur <ph name="ANDROID_NAME" /> ou le nom de l'appareil MDM sur <ph name="IOS_NAME" />) sera inclus dans le certificat.
+
+Cette règle n'a aucun effet si <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> est désactivée ou n'est pas configurée.</translation>
 <translation id="3574450691573438824">Désactiver l'importation des journaux système de l'appareil</translation>
 <translation id="357461884473178606">Liste des serveurs proxy autorisant tous les schémas d'authentification HTTP</translation>
 <translation id="3575011234198230041">Authentification HTTP</translation>
@@ -4348,21 +4368,6 @@ Le transfert de données avec Takeout doit aussi être activé pour que l'appli 
 <translation id="370314752761795411">Démarrer <ph name="PRODUCT_NAME" /> avec <ph name="MS_WIN_NAME" /></translation>
 <translation id="3711895659073496551">Arrêter</translation>
 <translation id="3712861436661566358">Activer la séparation des profils</translation>
-<translation id="3715589988915487768">Configure une liste de domaines de provisionnement (PvD) que <ph name="PRODUCT_NAME" /> utilisera pour récupérer dynamiquement les configurations de proxy.
-
-Cette règle permet de spécifier une liste de noms de domaine ou d'URI de ressources représentant des domaines de provisionnement, comme défini dans le document RFC 8801 ("Discovering Provisioning Domain Names and Data"). Pour chaque PvD, le navigateur résout la configuration JSON correspondante en envoyant une requête HTTPS au chemin d'accès du point de terminaison connu : "https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />]/.well-known/pvd".
-
-Chaque entrée de la liste spécifie :
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" /> : l'identifiant du domaine de provisionnement (un nom de domaine).
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" /> : la configuration d'authentification facultative. Si elle n'est pas configurée ou est définie sur "none", aucune authentification n'est effectuée. Lorsque cette valeur est définie sur "profile_bearer_token", le navigateur récupère un jeton d'accès OAuth2 avec le niveau d'accès fourni pour le compte principal connecté et l'ajoute à l'en-tête "Authorization" en tant que jeton "Bearer".
-
-* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" /> : une liste facultative d'en-têtes HTTP personnalisés à inclure lors de l'interrogation du point de terminaison PvD. Des valeurs dynamiques peuvent être injectées, comme "profile_id" (qui représente un identifiant unique et stable du profil du navigateur sur l'appareil, permettant un ciblage par configuration de profil) ou "accept_language" (qui représente les langues préférées du navigateur).
-
-Les configurations récupérées sont analysées conformément au schéma du document RFC 8801. Seuls les règles de routage liées à la configuration du proxy et les proxys issus de la charge utile JSON du PvD sont appliqués. Si cette règle n'est pas configurée, aucun domaine de provisionnement ne sera interrogé ni utilisé pour récupérer les configurations de proxy.
-
-Cette règle ne peut être définie au niveau de l'utilisateur que si celui-ci est affilié au navigateur, si le navigateur n'est pas géré ou si la règle <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> est définie sur 1.</translation>
 <translation id="3719826155360621982">Page d'accueil</translation>
 <translation id="3724039569609354541">Utiliser le comportement par défaut pour déterminer si des sites Web peuvent envoyer des requêtes aux points de terminaison du réseau</translation>
 <translation id="3726715125055227414">Cette règle configure <ph name="PRODUCT_OS_NAME" /> afin que, lors de l'envoi de requêtes réseau depuis l'écran de connexion, ses algorithmes d'accord de clé préférés (groupes compatibles) soient ordonnés dans TLS 1.3 selon une préférence pour ceux qui ont été approuvés par un régime de conformité spécifique.
@@ -5502,6 +5507,29 @@ Désormais, toute la chaîne du cookie sera ignorée en présence de ces caract�
 Si cette règle est définie sur "True" (valeur par défaut), le nouveau comportement est activé.
 
 Si cette règle est définie sur "False", l'ancien comportement est activé.</translation>
+<translation id="4489261656264197196">Cette règle vous permet de spécifier les types de données utilisés par la saisie automatique qui sont bloqués sur des formats d'URL spécifiques.
+
+La règle prend la forme d'une liste de dictionnaires. Chaque dictionnaire doit contenir :
+* "url_pattern" : format d'URL de paramètre de contenu pour le frame principal (par exemple, "https://[*.]example.com").
+* "blocked_types" : liste de chaînes représentant les catégories de données utilisées par la saisie automatique à bloquer.
+
+Les valeurs acceptées pour "blocked_types" sont les suivantes :
+* "contact_info" : bloque la saisie et l'enregistrement des coordonnées.
+* "payments" : bloque la saisie et l'enregistrement des cartes de crédit et des modes de paiement.
+* "identity_docs" : bloque la saisie et l'enregistrement des pièces d'identité (par exemple, passeport, permis de conduire, pièce d'identité nationale).
+* "travel" : bloque la saisie et l'enregistrement des informations de voyage (par exemple, réservation de vol, numéro d'immatriculation de véhicule).
+* "shopping" : bloque la saisie et l'enregistrement des informations d'achat (par exemple, commandes en ligne et livraisons).
+* "deals_and_rewards" : bloque la saisie des offres Google Wallet (par exemple, les codes promotionnels) et des cartes de fidélité (pris en charge à partir de Chrome 161 sur Windows, macOS, Linux et ChromeOS, mais pas encore sur Android ni iOS).
+* "all" : bloque la saisie et l'enregistrement de tous les types de données utilisés par la saisie automatique.
+
+Si un type de données est bloqué pour un site, la génération de suggestions et l'invite d'enregistrement/d'importation de nouvelles données de ce type sont désactivées sur ce site.
+
+Si une URL correspond à plusieurs entrées de format dans la liste, les types bloqués de toutes les entrées correspondantes sont combinés (fusion par union). Les formats d'URL non valides de la liste sont ignorés.
+
+Si cette règle n'est pas configurée, aucun type de données utilisé par la saisie automatique n'est bloqué par domaine.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter :
+https://chromeenterprise.google/policies/url-patterns. Le caractère générique * est pris en charge. Ce format correspond à n'importe quelle URL, avec n'importe quel schéma, port ou chemin.</translation>
 <translation id="4491607814095953976">Choisissez si le paramètre de mesure des performances des annonces de <ph name="PRIVACY_SANDBOX_NAME" /> peut être désactivé</translation>
 <translation id="4492287494009043413">Désactiver les captures d'écran</translation>
 <translation id="4494132853995232608">Dispositif DTC de Wilco</translation>
@@ -5864,17 +5892,6 @@ Cette règle est limitée à 1 000 entrées.</translation>
       Si cette règle n'est pas configurée, tous les serveurs d'impression sont interrogés, sans filtrage.
 
       Cette règle étant obsolète, veuillez utiliser la règle <ph name="EXTERNAL_PRINT_SERVERS_ALLOWLIST" /> à la place.</translation>
-<translation id="4667462525936265103">Cette règle détermine si l'utilisateur est autorisé ou non à importer des données de navigation dans un profil géré créé après qu'un compte géré s'est connecté dans la zone de contenu.
-
-Si cette règle est définie sur <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (valeur 1) ou n'est pas configurée, l'utilisateur peut choisir d'importer ou non les données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil est visible et décochée par défaut.
-
-Si cette règle est définie sur <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (valeur 2), l'utilisateur peut choisir d'importer ou non les données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil est visible et cochée par défaut. Cette option n'est autorisée que sur les appareils gérés.
-
-Si cette règle est définie sur <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (valeur 3), l'utilisateur ne peut pas importer les données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil n'est pas visible.
-
-Si les données de navigation existantes sont importées dans le profil géré, le profil actuel devient géré. Aucun profil n'est créé.
-
-Si les données de navigation existantes ne sont pas importées dans le profil géré, un profil est créé. Les données de navigation existantes resteront dans un profil non géré, auquel l'utilisateur pourra toujours accéder à l'aide du sélecteur du profil.</translation>
 <translation id="4668325077104657568">Paramètres d'images par défaut</translation>
 <translation id="4669292863736266737">Configurer <ph name="GLS_ENABLED" /> active les services de localisation Google lors de la configuration initiale, sauf si la règle <ph name="DEFAULT_GEOLOCATION_SETTING_POLICY_NAME" /> est définie sur <ph name="BLOCK_GEOLOCATION_SETTING" />. Si la règle est définie sur <ph name="GLS_DISABLED" /> ou n'est pas configurée, les services de localisation restent désactivés pendant la configuration.
 
@@ -7857,11 +7874,6 @@ Si ces deux règles ne sont pas configurées, toutes les authentifications des s
 <translation id="5882345429632338713">Délai avant le lancement du navigateur secondaire (en millisecondes)</translation>
 <translation id="5883015257301027298">Paramètre de cookies par défaut</translation>
 <translation id="5883631290631802010">Activer la traduction instantanée</translation>
-<translation id="5883955715467031292">Valeur de l'en-tête, qui peut contenir des espaces réservés que le navigateur développera de manière dynamique :
-
-* "${profile_id}" : se développe en un identifiant unique et stable, représentant le profil spécifique du navigateur sur l'appareil (tel que généré par le service d'ID de profil du navigateur).
-
-* "${accept_language}" : se développe en fonction des langues préférées actuelles du navigateur.</translation>
 <translation id="5886280631293123880">Cette règle permet de réactiver temporairement un ensemble d'événements de plate-forme obsolète et supprimé appelé "Événements de mutation".
 Si cette règle est activée, les événements de mutation continuent de se déclencher, même s'ils ont été désactivés par défaut pour les utilisateurs Web standards. Si elle est désactivée ou n'est pas configurée, il est possible que ces événements ne soient pas déclenchés.
 Cette règle est une solution temporaire et ne fonctionnera plus dans M137.</translation>
@@ -9614,7 +9626,6 @@ Si cette règle est définie sur "<ph name="DISALLOWED_NAME" />", l'utilisateur 
 Si cette règle est définie sur "<ph name="AUTOMATED_NAME" />", le flux <ph name="CLOUD_UPLOAD_NAME" /> est automatiquement configuré pour <ph name="MICROSOFT_ONE_DRIVE_NAME" /> et <ph name="MICROSOFT_365_NAME" />, de sorte que les fichiers dont les formats sont identiques sont déplacés par défaut vers <ph name="MICROSOFT_ONE_DRIVE_NAME" /> et gérés par les applis <ph name="MICROSOFT_365_NAME" /> lorsque l'utilisateur tente de les ouvrir.
 
 Si cette règle n'est pas configurée, cela revient à la définir sur "<ph name="ALLOWED_NAME" />" pour les utilisateurs standards. Pour les utilisateurs de la version Enterprise, si cette règle n'est pas configurée, elle est définie par défaut sur "<ph name="DISALLOWED_NAME" />".</translation>
-<translation id="6995141039241855398">ID PvD du domaine de provisionnement. L'URL complète du PvD sera : https://[ID du PvD]/.well-known/pvd.</translation>
 <translation id="6999948519306285655">Cette règle étant obsolète, veuillez utiliser la règle <ph name="PROXY_SETTINGS_POLICY_NAME" /> à la place.
 
        Elle permet de définir l'URL d'un fichier .pac proxy. Elle ne s'applique que si la règle <ph name="PROXY_SETTINGS_POLICY_NAME" /> n'est pas spécifiée et si vous avez sélectionné l'option <ph name="PROXY_MODE_ENUM_PAC_SCRIPT" /> dans la règle <ph name="PROXY_MODE_POLICY_NAME" />.
@@ -11887,11 +11898,6 @@ Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://su
 <translation id="8433186206711564395">Paramètres réseau</translation>
 <translation id="8433769814000220721">Activer les contenus suggérés</translation>
 <translation id="8435304381855818385">Paramètres par défaut de code dynamique</translation>
-<translation id="843609873781525167">Si cette règle est définie sur "True", <ph name="PRODUCT_NAME" /> vérifie toujours au démarrage s'il est le navigateur par défaut et, si possible, s'enregistre automatiquement. Si cette règle est définie sur "False", <ph name="PRODUCT_NAME" /> ne vérifie jamais s'il est le navigateur par défaut et désactive les commandes utilisateur concernant cette option.
-
-      Si cette règle n'est pas configurée, les utilisateurs peuvent contrôler si <ph name="PRODUCT_NAME" /> est le navigateur par défaut et, dans le cas contraire, si une notification doit être affichée pour les en informer.
-
-      Remarque (pour les administrateurs <ph name="MS_WIN_NAME" />) : Ce paramètre ne peut être activé que pour les ordinateurs sous Windows 7. Pour les versions ultérieures, vous devez déployer un fichier d'associations d'applications par défaut qui définisse <ph name="PRODUCT_NAME" /> comme le gestionnaire des protocoles <ph name="HTTPS_PROTOCOL" /> et <ph name="HTTP_PROTOCOL" /> (et éventuellement du protocole <ph name="FTP_PROTOCOL" /> ainsi que d'autres formats de fichiers). Pour en savoir plus, consultez l'aide de Chrome à l'adresse https://support.google.com/chrome?p=make_chrome_default_win.</translation>
 <translation id="8437147918598002525">Activer le mode HTTPS uniquement en mode strict</translation>
 <translation id="8441105784056442638">Activer la fonctionnalité de restauration complète</translation>
 <translation id="844322176712318428">Autoriser l'API Translator</translation>

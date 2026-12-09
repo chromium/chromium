@@ -138,7 +138,6 @@ Kung ayaw mo, iba-block ito ng iyong mga setting ng privacy. Papayagan nito ang 
 <translation id="1227224963052638717">Hindi kilalang patakaran</translation>
 <translation id="1227677022489889280">Magbigay ng dahilan para sa paglipat (nire-require)</translation>
 <translation id="1228893227497259893">Maling tagatukoy ng entity</translation>
-<translation id="122989279399348496">Habang naka-sign in ka, makukumpirma ng <ph name="DOMAIN" /> ang <ph name="EMAIL" /> sa mga sinusuportahang site para hindi mo na kailangang tingnan ang iyong inbox</translation>
 <translation id="1230244617745022071"><ph name="SOURCE" /> (awtomatikong na-detect)</translation>
 <translation id="1232569758102978740">Walang pamagat</translation>
 <translation id="1234539281285007945">Nire-require ang <ph name="FIELD_1" /></translation>
@@ -2912,6 +2911,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="5841007907672481419">Mula sa <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Hindi pa sinusuportahan ang wikang ito.
     <ph name="BEGIN_LINK" />Matuto pa<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Sinusubaybayan ng iyong organisasyon ang trapiko sa network</translation>
 <translation id="5848445080378515710">Kapag nasuri mo na ang iyong order, dapat kang mag-sign in o gumawa ng account sa <ph name="BNPL_ISSUER_NAME" />. Awtomatikong ili-link ang account na ito sa Google Wallet.</translation>
 <translation id="5848916806551637625">Ili-link sa <ph name="ACCOUNT_EMAIL" /> ang Pix account. Para i-off ang pag-detect ng Pix code, pumunta sa <ph name="BEGIN_LINK1" />mga setting ng Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Listahan ng tab</translation>
@@ -3340,6 +3340,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dual punch left</translation>
 <translation id="6550245281449521513">Hindi pinapayagan ang pag-lock ng mouse</translation>
+<translation id="6550289909915742225">Mga deal at reward</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, bago</translation>
 <translation id="6552244083450538912">Posibleng makita ang iyong aktibidad ng: mga website na binibisita mo, iyong employer o paaralan, internet service provider mo</translation>
 <translation id="6552566579578780089">Mga Pagbabayad</translation>
@@ -4630,6 +4631,7 @@ Mga karagdagang detalye:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">naka-embed na content</translation>
 <translation id="8757526089434340176">Available ang alok ng Google Pay</translation>
+<translation id="8757610766390556726">Punan ang mga deal at reward</translation>
 <translation id="8758529215314160755">Puwede mong i-edit ang iyong pangalan sa <ph name="BEGIN_LINK" />Google Account<ph name="END_LINK" /> mong <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Nag-expire na ang card na ito</translation>
 <translation id="87601671197631245">Gumagamit ang site na ito ng lumang configuration sa seguridad, na posibleng maglantad ng iyong impormasyon (halimbawa, mga password, mensahe, o credit card) kapag ipinadala ito sa site na ito.</translation>
