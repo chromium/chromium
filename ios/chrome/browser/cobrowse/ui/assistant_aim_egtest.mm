@@ -47,6 +47,8 @@ namespace {
 
 constexpr char kPonyPagePath[] = "/pony.html";
 constexpr char kChromiumLogoPagePath[] = "/chromium_logo_page.html";
+constexpr char kSegmentationLastDBCompactionTimePref[] =
+    "segmentation_platform.last_db_compaction_time";
 NSString* const kPonyPageTitle = @"ponies";
 NSString* const kChromiumLogoPageTitle = @"chromium logo";
 
@@ -577,6 +579,8 @@ void RemoveSharedTab(NSString* title) {
     [ChromeEarlGrey clearUserPrefWithName:prefs::kCobrowseSessionActiveMap];
     [ChromeEarlGrey
         clearUserPrefWithName:prefs::kCobrowseTabSharingConsentAccepted];
+    [ChromeEarlGrey
+        clearUserPrefWithName:kSegmentationLastDBCompactionTimePref];
     [ChromeEarlGrey commitPendingUserPrefsWrite];
     [ComposeboxAppInterface setFuseboxEligible:NO];
     [ComposeboxAppInterface setTabUploadAutoSucceed:NO];
@@ -588,6 +592,15 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey clearUserPrefWithName:prefs::kCobrowseSessionActiveMap];
   [ChromeEarlGrey setBoolValue:YES
                    forUserPref:prefs::kCobrowseTabSharingConsentAccepted];
+  // TODO(crbug.com/595143910): Remove once SegmentationPlatform DB compaction
+  // is handled generically for fresh EG2 profiles.
+  // Mark SegmentationPlatform DB compaction as up to date so its 30s
+  // post-startup maintenance task (`DatabaseMaintenanceImpl::CompactSamples`)
+  // does not synchronously loop over 59 historical days on fresh profiles,
+  // which freezes `CrWebMain` for ~10s on iOS simulator bots and flakes long
+  // tests.
+  [ChromeEarlGrey setTimeValue:base::Time::Now()
+                   forUserPref:kSegmentationLastDBCompactionTimePref];
   [ChromeEarlGrey commitPendingUserPrefsWrite];
 
   ResetMakeHomeSurfaceOpenImmediately();
