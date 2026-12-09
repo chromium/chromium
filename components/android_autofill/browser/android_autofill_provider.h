@@ -151,10 +151,13 @@ class AndroidAutofillProvider : public AutofillProvider,
   // once in OnAfterAskForValuesToFill to determine whether it should continue
   // to suppress the keyboard. Ideally, this would return whether the bottom
   // sheet is currently showing, but Android does not expose that information.
+  // If `kAndroidAutofillDisablePrefillKeyboardSuppression` is enabled, this
+  // only reports the CredMan sheet.
   bool WasBottomSheetJustShown(AutofillManager& manager);
 
   // Returns true if there's possibility for the bottom sheet to show, false
-  // otherwise.
+  // otherwise. If `kAndroidAutofillDisablePrefillKeyboardSuppression` is
+  // enabled, this only considers the CredMan sheet.
   bool IntendsToShowBottomSheet(AutofillManager& manager,
                                 FormGlobalId form,
                                 FieldGlobalId field,

@@ -2076,6 +2076,42 @@ TEST_F(AndroidAutofillProviderWithCredManTest,
   EXPECT_FALSE(keyboard_suppressor().is_suppressing());
 }
 
+// Tests that the keyboard is still suppressed for a field that intends to show
+// CredMan when prefill keyboard suppression is disabled.
+TEST_F(AndroidAutofillProviderWithCredManTest,
+       SuppressesKeyboardBeforeCredManCallWhenPrefillSuppressionIsDisabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAndroidAutofillDisablePrefillKeyboardSuppression);
+
+  keyboard_suppressor().OnBeforeAskForValuesToFill(
+      android_autofill_manager(), test_form().global_id(),
+      webauthn_email_field().global_id(), test_form());
+
+  EXPECT_TRUE(keyboard_suppressor().is_suppressing());
+}
+
+// Tests that the keyboard is still suppressed while CredMan is showing when
+// prefill keyboard suppression is disabled.
+TEST_F(AndroidAutofillProviderWithCredManTest,
+       SuppressesKeyboardForCredManWhenPrefillSuppressionIsDisabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAndroidAutofillDisablePrefillKeyboardSuppression);
+  EXPECT_CALL(provider_bridge(), OnFocusChanged).Times(0);
+  EXPECT_CALL(cred_man_delegate(),
+              TriggerCredManUi(Eq(
+                  webauthn::WebAuthnCredManDelegate::RequestPasswords(false))));
+  base::RepeatingCallback<void(bool)> completed_callback;
+  EXPECT_CALL(cred_man_delegate(), SetRequestCompletionCallback)
+      .WillOnce(SaveArg<0>(&completed_callback));
+  FocusFormField(webauthn_email_field());
+
+  EXPECT_TRUE(keyboard_suppressor().is_suppressing());
+  Mock::VerifyAndClearExpectations(&cred_man_delegate());
+
+  completed_callback.Run(/*success=*/true);
+  EXPECT_FALSE(keyboard_suppressor().is_suppressing());
+}
+
 TEST_F(AndroidAutofillProviderWithCredManTest,
        LogConditionalPasskeysFlowPasskeysAvailableMetricWithPasskeys) {
   base::HistogramTester histogram_tester;
@@ -3784,6 +3820,77 @@ TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
 
   EXPECT_FALSE(keyboard_suppressor().is_suppressing());
   EXPECT_TRUE(IsKeyboardHidden());
+}
+
+// Tests that the keyboard is not suppressed for a prefill request when prefill
+// keyboard suppression is disabled.
+TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
+       DoesNotSuppressForPrefillWhenPrefillSuppressionIsDisabled) {
+  if (base::android::android_info::sdk_int() <
+      base::android::android_info::SDK_VERSION_U) {
+    GTEST_SKIP();
+  }
+  // Disable the Baklava+ skip switch too so this test exercises the
+  // prefill-suppression disable flag on both Android 14/15 and Android 16+.
+  base::test::ScopedFeatureList feature_list(
+      /*enabled_features=*/
+      {features::kAndroidAutofillDisablePrefillKeyboardSuppression},
+      /*disabled_features=*/
+      {features::kAndroidAutofillSkipPrefillKeyboardSuppression});
+
+  FormData login_form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({login_form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+  android_autofill_manager().SimulatePropagateAutofillPredictions(
+      login_form.global_id());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession).WillOnce([&] {
+    EXPECT_FALSE(keyboard_suppressor().is_suppressing());
+    RequestKeyboard();
+    EXPECT_FALSE(IsKeyboardHidden());
+    provider_bridge_delegate().OnShowBottomSheetResult(
+        /*is_shown=*/false, /*provided_autofill_structure=*/true);
+  });
+  android_autofill_manager().OnAskForValuesToFillTest(
+      login_form, login_form.fields().front().global_id());
+
+  EXPECT_FALSE(keyboard_suppressor().is_suppressing());
+  EXPECT_FALSE(IsKeyboardHidden());
+}
+
+// Tests that the keyboard is not suppressed after the bottom sheet is shown
+// either when prefill keyboard suppression is disabled.
+TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
+       DoesNotSuppressIfBottomSheetIsShownWhenPrefillSuppressionIsDisabled) {
+  if (base::android::android_info::sdk_int() <
+      base::android::android_info::SDK_VERSION_U) {
+    GTEST_SKIP();
+  }
+  base::test::ScopedFeatureList feature_list(
+      features::kAndroidAutofillDisablePrefillKeyboardSuppression);
+
+  FormData login_form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  const FieldGlobalId field_id = login_form.fields().front().global_id();
+  android_autofill_manager().OnFormsSeen({login_form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+  android_autofill_manager().SimulatePropagateAutofillPredictions(
+      login_form.global_id());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession).WillOnce([&] {
+    provider_bridge_delegate().OnShowBottomSheetResult(
+        /*is_shown=*/true, /*provided_autofill_structure=*/true);
+  });
+  android_autofill_manager().OnAskForValuesToFillTest(login_form, field_id);
+  EXPECT_FALSE(keyboard_suppressor().is_suppressing());
+
+  // A second request right after the bottom sheet was shown does not suppress
+  // the keyboard either.
+  android_autofill_manager().OnAskForValuesToFillTest(login_form, field_id);
+  EXPECT_FALSE(keyboard_suppressor().is_suppressing());
+  RequestKeyboard();
+  EXPECT_FALSE(IsKeyboardHidden());
 }
 
 class AndroidAutofillProviderTestHidingLogic

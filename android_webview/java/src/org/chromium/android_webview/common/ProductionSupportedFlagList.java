@@ -235,6 +235,10 @@ public final class ProductionSupportedFlagList {
                 "Use buffer size from AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER for "
                         + "optimal output frame size."),
         Flag.baseFeature(
+                "AndroidAutofillDisablePrefillKeyboardSuppression",
+                "When enabled, disables keyboard suppression for prefill bottom sheets on all"
+                        + " Android versions while keeping CredMan suppression."),
+        Flag.baseFeature(
                 AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME,
                 "Enable updating autofill field origin on select control change."),
         Flag.baseFeature(

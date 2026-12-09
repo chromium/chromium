@@ -82,6 +82,12 @@ BASE_FEATURE(kAndroidAutofillRefetchManagerIfDisabled,
 BASE_FEATURE(kAndroidAutofillSkipPrefillKeyboardSuppression,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// If enabled, never suppresses the keyboard for prefill bottom sheets, on any
+// Android version and even if the bottom sheet is shown. Keyboard suppression
+// for CredMan is not affected.
+BASE_FEATURE(kAndroidAutofillDisablePrefillKeyboardSuppression,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 static int64_t JNI_AndroidAutofillFeatures_GetFeature(JNIEnv* env,
                                                       int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);

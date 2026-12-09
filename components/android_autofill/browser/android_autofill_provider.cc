@@ -777,6 +777,9 @@ bool AndroidAutofillProvider::IntendsToShowBottomSheet(
       (!skip_unneeded_suppression ||
        base::android::android_info::sdk_int() <
            base::android::android_info::SDK_VERSION_BAKLAVA);
+  // `kAndroidAutofillDisablePrefillKeyboardSuppression` is queried last, so
+  // that only clients whose keyboard would otherwise be suppressed for a
+  // prefill request join its experiment.
   return intends_to_show_credman ||
          (should_suppress_for_prefill && !has_used_cached_form_ &&
           cached_data_ && cached_data_->cached_form &&
@@ -784,7 +787,9 @@ bool AndroidAutofillProvider::IntendsToShowBottomSheet(
           (!skip_unneeded_suppression ||
            std::ranges::equal(cached_data_->cached_form->form().fields(),
                               form_data.fields(), {}, &FormFieldData::global_id,
-                              &FormFieldData::global_id)));
+                              &FormFieldData::global_id)) &&
+          !base::FeatureList::IsEnabled(
+              features::kAndroidAutofillDisablePrefillKeyboardSuppression));
 }
 
 bool AndroidAutofillProvider::WasBottomSheetJustShown(
@@ -797,7 +802,11 @@ bool AndroidAutofillProvider::WasBottomSheetJustShown(
   was_shown_bottom_sheet_timer_.Start(
       FROM_HERE, kWasBottomSheetShownFlipTimeout, this,
       &AndroidAutofillProvider::SetBottomSheetShownOff);
-  return was_bottom_sheet_just_shown_;
+  // If prefill keyboard suppression is disabled, the keyboard isn't suppressed
+  // while the prefill bottom sheet is showing either.
+  return was_bottom_sheet_just_shown_ &&
+         !base::FeatureList::IsEnabled(
+             features::kAndroidAutofillDisablePrefillKeyboardSuppression);
 }
 
 void AndroidAutofillProvider::SetBottomSheetShownOff() {
