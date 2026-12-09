@@ -261,17 +261,9 @@ public class MultiWindowUtils implements ActivityStateListener {
         // Automotive is currently restricted to a single window.
         if (DeviceInfo.isAutomotive()) return false;
 
-        return isLinkNavigationToNewWindowSupported(
-                getAllAppTaskIds(ContextUtils.getApplicationContext()));
-    }
-
-    private static boolean isLinkNavigationToNewWindowSupported(Set<Integer> appTaskIds) {
-        // Automotive is currently restricted to a single window.
-        if (DeviceInfo.isAutomotive()) return false;
-
         // On Android S+ where multi-instance management is supported, allow this option if instance
         // limit is not reached.
-        return isWithinInstanceLimit(appTaskIds);
+        return isWithinInstanceLimit(new LiveTaskLookup());
     }
 
     /** Determines whether opening a URL in an incognito window should be allowed. */
@@ -280,12 +272,12 @@ public class MultiWindowUtils implements ActivityStateListener {
         if (DeviceInfo.isAutomotive()) return false;
         if (!IncognitoUtils.shouldOpenIncognitoAsWindow()) return false;
 
-        Set<Integer> appTaskIds = getAllAppTaskIds(ContextUtils.getApplicationContext());
+        LiveTaskLookup liveTasks = new LiveTaskLookup();
         int incognitoInstanceCount =
                 getInstanceCount(
                         PersistedInstanceType.OFF_THE_RECORD | PersistedInstanceType.ACTIVE,
-                        appTaskIds);
-        return incognitoInstanceCount > 0 || isLinkNavigationToNewWindowSupported(appTaskIds);
+                        liveTasks);
+        return incognitoInstanceCount > 0 || isWithinInstanceLimit(liveTasks);
     }
 
     /**
@@ -301,9 +293,6 @@ public class MultiWindowUtils implements ActivityStateListener {
             // On Android S+ where multi-instance management is supported, support this option when
             // instance limit is reached and new window creation is forbidden, as long as at least
             // one other active window of the same profile type exists.
-            Set<Integer> appTaskIds = getAllAppTaskIds(ContextUtils.getApplicationContext());
-            if (isWithinInstanceLimit(appTaskIds)) return false;
-
             @PersistedInstanceType int instanceType = PersistedInstanceType.ACTIVE;
             if (IncognitoUtils.shouldOpenIncognitoAsWindow()
                     && activity instanceof ChromeTabbedActivity tabbedActivity) {
@@ -314,7 +303,10 @@ public class MultiWindowUtils implements ActivityStateListener {
                 }
                 instanceType |= PersistedInstanceType.REGULAR;
             }
-            int activeInstanceCount = getInstanceCount(instanceType, appTaskIds);
+            LiveTaskLookup liveTasks = new LiveTaskLookup();
+            if (isWithinInstanceLimit(liveTasks)) return false;
+
+            int activeInstanceCount = getInstanceCount(instanceType, liveTasks);
             return activeInstanceCount > 1;
         }
         return isOpenInOtherWindowSupportedPreApi31(activity);
@@ -365,8 +357,12 @@ public class MultiWindowUtils implements ActivityStateListener {
      * @return {@code true} if instance limit is not reached, {@code false} otherwise.
      */
     /* package */ static boolean isWithinInstanceLimit(Set<Integer> appTaskIds) {
+        return isWithinInstanceLimit(new LiveTaskLookup(appTaskIds));
+    }
+
+    private static boolean isWithinInstanceLimit(LiveTaskLookup liveTasks) {
         if (!isMultiInstanceApi31Enabled()) return false;
-        return getInstanceCount(PersistedInstanceType.ACTIVE, appTaskIds) < getMaxInstances();
+        return getInstanceCount(PersistedInstanceType.ACTIVE, liveTasks) < getMaxInstances();
     }
 
     /**
@@ -560,36 +556,82 @@ public class MultiWindowUtils implements ActivityStateListener {
      *     marked for deletion is restorable, but not usable unless restored.
      */
     public static int getInstanceCount(@PersistedInstanceType int type) {
-        if (sInstanceCountForTesting != null) {
-            return sInstanceCountForTesting;
-        }
-        return getInstance().getInstanceCountInternal(type);
+        return getInstanceCount(type, new LiveTaskLookup());
     }
 
-    private int getInstanceCountInternal(@PersistedInstanceType int type) {
-        if (!isMultiInstanceApi31Enabled()) return 0;
-        Context context = ContextUtils.getApplicationContext();
-        Set<Integer> appTaskIds = MultiWindowUtils.getAllAppTaskIds(context);
-        return getInstanceCount(type, appTaskIds);
+    /**
+     * Lazily answers whether a persisted task ID is live for one query. INVALID_TASK_ID is never
+     * live and running tabbed activity tasks always are; any other ID fetches and caches {@link
+     * #getAllAppTaskIds(Context)}, so ActivityManager#getAppTasks() runs at most once. Relies on
+     * {@link #getAllAppTaskInfos(Context)} excluding INVALID_TASK_ID and always including running
+     * tabbed activity tasks.
+     */
+    private static final class LiveTaskLookup {
+        private @Nullable Set<Integer> mRunningTaskIds;
+        private @Nullable Set<Integer> mAllAppTaskIds;
+
+        private LiveTaskLookup() {
+            mAllAppTaskIds = sAppTaskIdsForTesting;
+        }
+
+        private LiveTaskLookup(Set<Integer> preFetchedAppTaskIds) {
+            mAllAppTaskIds = preFetchedAppTaskIds;
+        }
+
+        boolean isLive(int taskId) {
+            if (mAllAppTaskIds != null) return mAllAppTaskIds.contains(taskId);
+            if (taskId == INVALID_TASK_ID) return false;
+            if (mRunningTaskIds == null) mRunningTaskIds = getRunningTabbedActivityTaskIds();
+            if (mRunningTaskIds.contains(taskId)) return true;
+            mAllAppTaskIds = getAllAppTaskIds(ContextUtils.getApplicationContext());
+            return mAllAppTaskIds.contains(taskId);
+        }
+    }
+
+    private static boolean matchesProfileType(@PersistedInstanceType int type, int instanceId) {
+        boolean includeOtr = (type & PersistedInstanceType.OFF_THE_RECORD) != 0;
+        boolean includeRegular = (type & PersistedInstanceType.REGULAR) != 0;
+        if (!includeOtr && !includeRegular) return true;
+        @SupportedProfileType
+        int profileType = ChromeMultiInstancePersistentStore.readProfileType(instanceId);
+        if (includeOtr && profileType != SupportedProfileType.OFF_THE_RECORD) return false;
+        if (includeRegular && profileType != SupportedProfileType.REGULAR) return false;
+        return true;
     }
 
     /**
      * Overload that accepts pre-fetched appTaskIds to avoid redundant Binder IPC calls to
-     * ActivityManager.getAppTasks(). Use this when calling getInstanceCount() multiple times
-     * to share a single IPC result.
+     * ActivityManager.getAppTasks(). Use this when calling getInstanceCount() multiple times to
+     * share a single IPC result.
      */
     /* package */ static int getInstanceCount(
             @PersistedInstanceType int type, Set<Integer> appTaskIds) {
+        return getInstanceCount(type, new LiveTaskLookup(appTaskIds));
+    }
+
+    private static int getInstanceCount(@PersistedInstanceType int type, LiveTaskLookup liveTasks) {
         if (sInstanceCountForTesting != null) {
             return sInstanceCountForTesting;
         }
-
         if (!isMultiInstanceApi31Enabled()) return 0;
-        Set<Integer> ids = getPersistedInstanceIds(type, appTaskIds);
+
+        boolean includeActive = (type & PersistedInstanceType.ACTIVE) != 0;
+        boolean includeInactive = (type & PersistedInstanceType.INACTIVE) != 0;
+        assert !includeActive || !includeInactive
+                : "To filter both ACTIVE and INACTIVE instance types, use"
+                        + " PersistedInstanceType.ANY.";
         int count = 0;
-        for (Integer id : ids) {
+        for (Integer id : ChromeMultiInstancePersistentStore.readAllInstanceIds()) {
             if (ChromeMultiInstancePersistentStore.readMarkedForDeletion(id)) continue;
-            if (isRestorableInstance(appTaskIds, id)) count++;
+            if (!matchesProfileType(type, id)) continue;
+            int taskId = ChromeMultiInstancePersistentStore.readTaskId(id);
+            if (includeActive) {
+                if (liveTasks.isLive(taskId)) count++;
+            } else if (includeInactive) {
+                if (!hasNoNormalTabs(id) && !liveTasks.isLive(taskId)) count++;
+            } else if (!hasNoNormalTabs(id) || liveTasks.isLive(taskId)) {
+                count++;
+            }
         }
         return count;
     }
@@ -638,6 +680,7 @@ public class MultiWindowUtils implements ActivityStateListener {
         return inactiveInstanceCount > 0;
     }
 
+    // Keep restorability criteria (normal tabs or live task) in sync with getInstanceCount().
     static boolean isRestorableInstance(Set<Integer> appTaskIds, int index) {
         int taskId = ChromeMultiInstancePersistentStore.readTaskId(index);
         boolean isActiveTask = appTaskIds.contains(taskId);
@@ -1265,15 +1308,7 @@ public class MultiWindowUtils implements ActivityStateListener {
      * @return A set of instance ids of the specified {@code type}.
      */
     /* package */ static Set<Integer> getPersistedInstanceIds(int type) {
-        // For ANY type, no need to call getAllAppTaskIds() — just return all IDs directly.
-        if (type == PersistedInstanceType.ANY) {
-            return ChromeMultiInstancePersistentStore.readAllInstanceIds();
-        }
-
-        Context context = ContextUtils.getApplicationContext();
-        Set<Integer> activeTaskIds = getAllAppTaskIds(context);
-
-        return getPersistedInstanceIds(type, activeTaskIds);
+        return getPersistedInstanceIds(type, new LiveTaskLookup());
     }
 
     /**
@@ -1282,28 +1317,27 @@ public class MultiWindowUtils implements ActivityStateListener {
      */
     /* package */ static Set<Integer> getPersistedInstanceIds(
             int type, Set<Integer> activeTaskIds) {
+        return getPersistedInstanceIds(type, new LiveTaskLookup(activeTaskIds));
+    }
+
+    private static Set<Integer> getPersistedInstanceIds(int type, LiveTaskLookup liveTasks) {
         Set<Integer> allIds = ChromeMultiInstancePersistentStore.readAllInstanceIds();
         if (type == PersistedInstanceType.ANY) return allIds;
 
         Set<Integer> filteredIds = new HashSet<>();
-        boolean includeOtr = (type & PersistedInstanceType.OFF_THE_RECORD) != 0;
-        boolean includeRegular = (type & PersistedInstanceType.REGULAR) != 0;
         boolean includeActive = (type & PersistedInstanceType.ACTIVE) != 0;
         boolean includeInactive = (type & PersistedInstanceType.INACTIVE) != 0;
         assert !includeActive || !includeInactive
                 : "To filter both ACTIVE and INACTIVE instance types, use"
                         + " PersistedInstanceType.ANY.";
         for (Integer id : allIds) {
-            int persistedTaskId = ChromeMultiInstancePersistentStore.readTaskId(id);
-
-            // Exclude ids not satisfying requirements.
-            @SupportedProfileType
-            int profileType = ChromeMultiInstancePersistentStore.readProfileType(id);
-            if (includeOtr && profileType != SupportedProfileType.OFF_THE_RECORD) continue;
-            if (includeRegular && profileType != SupportedProfileType.REGULAR) continue;
-            if (includeActive && !activeTaskIds.contains(persistedTaskId)) continue;
-            if (includeInactive && activeTaskIds.contains(persistedTaskId)) continue;
-
+            if (!matchesProfileType(type, id)) continue;
+            if (includeActive || includeInactive) {
+                int persistedTaskId = ChromeMultiInstancePersistentStore.readTaskId(id);
+                boolean isLive = liveTasks.isLive(persistedTaskId);
+                if (includeActive && !isLive) continue;
+                if (includeInactive && isLive) continue;
+            }
             filteredIds.add(id);
         }
         return filteredIds;
@@ -1730,6 +1764,8 @@ public class MultiWindowUtils implements ActivityStateListener {
         // ActivityManager#getAppTasks() can omit the task of a tabbed activity that was launched
         // into split-screen mode or just created. Treat the tasks of running, non-finishing tabbed
         // activities as live so their persisted instance-task mappings are not dropped as invalid.
+        // LiveTaskLookup relies on INVALID_TASK_ID being excluded and this set being
+        // unconditionally included.
         for (int taskId : getRunningTabbedActivityTaskIds()) {
             if (!results.containsKey(taskId)) {
                 results.put(taskId, null);
