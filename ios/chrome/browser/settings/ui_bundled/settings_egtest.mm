@@ -16,12 +16,16 @@
 #import "components/browsing_data/core/browsing_data_utils.h"
 #import "components/browsing_data/core/pref_names.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_matchers.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_app_interface.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/activity_overlay_egtest_util.h"
+#import "ios/chrome/browser/signin/model/constants.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/test_constants.h"
 #import "ios/chrome/browser/signin/model/test_constants_utils.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -32,6 +36,7 @@
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/earl_grey/scoped_disable_timer_tracking.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -102,6 +107,15 @@ void AssertSafariImportButtonInSettingsMenu(id<GREYMatcher> matcher) {
 @end
 
 @implementation SettingsTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  if ([self.name containsString:@"AITierRing"]) {
+    config.features_enabled.push_back(kAiSubscriptionAvatarRingIOS);
+    config.features_enabled.push_back(kAiSubscriptionAvatarRingFollowupIOS);
+  }
+  return config;
+}
 
 - (void)tearDownHelper {
   // It is possible for a test to fail with a menu visible, which can cause
@@ -438,6 +452,76 @@ void AssertSafariImportButtonInSettingsMenu(id<GREYMatcher> matcher) {
   } else {
     EARL_GREY_TEST_DISABLED(@"This test requires iOS 18.2 or later.");
   }
+}
+
+// Tests that the Settings account row displays the AI tier ring and membership
+// accessibility label when the user has an AI tier, and removes them when the
+// tier is lost or an account error is active.
+- (void)testAccountCellAITierRing {
+  FakeSystemIdentity* fakeIdentity = [FakeSystemIdentity fakeIdentity1];
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
+
+  [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+  [self addTeardownBlock:^{
+    [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+    [ChromeEarlGrey signOutAndClearIdentities];
+    [ChromeEarlGrey clearFakeSyncServerData];
+  }];
+
+  [ChromeEarlGreyUI openSettingsMenu];
+
+  id<GREYMatcher> accountCell = grey_accessibilityID(kSettingsAccountCellId);
+  id<GREYMatcher> ringMatcher = grey_allOf(
+      grey_accessibilityID(kPremiumAvatarRingAccessibilityIdentifier),
+      grey_ancestor(accountCell), nil);
+  NSString* membershipLabel = l10n_util::GetNSStringF(
+      IDS_IOS_ACCOUNT_TABLE_VIEW_ITEM_WITH_NAME_AND_EMAIL_GOOGLE_MEMBERSHIP,
+      base::SysNSStringToUTF16(fakeIdentity.userFullName),
+      base::SysNSStringToUTF16(fakeIdentity.userEmail));
+
+  [[EarlGrey selectElementWithMatcher:accountCell]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey selectElementWithMatcher:ringMatcher]
+      assertWithMatcher:grey_nil()];
+
+  // Grant AI tier and verify the ring and membership accessibility label show.
+  [ChromeEarlGrey setIntegerValue:1 forUserPref:"sync.ai_subscription_tier"];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:ringMatcher];
+  [[EarlGrey selectElementWithMatcher:grey_allOf(accountCell,
+                                                 grey_accessibilityLabel(
+                                                     membershipLabel),
+                                                 nil)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  // Revoke AI tier and verify the ring disappears and label resets.
+  [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:ringMatcher];
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   accountCell,
+                                   grey_accessibilityLabel(membershipLabel),
+                                   nil)] assertWithMatcher:grey_nil()];
+
+  // Close Settings, set up a passphrase sync error before signing in (matching
+  // how FakeSyncServer requires Nigori setup before sign-in), restore the AI
+  // tier, and verify the ring and membership label are suppressed while the
+  // error is active.
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey signOutAndClearIdentities];
+  [ChromeEarlGrey addSyncPassphrase:@"hello"];
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
+  [ChromeEarlGrey setIntegerValue:1 forUserPref:"sync.ai_subscription_tier"];
+  [ChromeEarlGreyUI openSettingsMenu];
+  [[EarlGrey selectElementWithMatcher:accountCell]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey selectElementWithMatcher:ringMatcher]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   accountCell,
+                                   grey_accessibilityLabel(membershipLabel),
+                                   nil)] assertWithMatcher:grey_nil()];
 }
 
 @end

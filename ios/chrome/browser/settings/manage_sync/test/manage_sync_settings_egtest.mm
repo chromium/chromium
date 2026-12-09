@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <string>
+
 #import "base/i18n/message_formatter.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -9,6 +11,7 @@
 #import "components/regional_capabilities/regional_capabilities_switches.h"
 #import "components/signin/public/base/signin_switches.h"
 #import "components/strings/grit/components_strings.h"
+#import "components/subscription_eligibility/ai_subscription_tier_names.h"
 #import "components/sync/base/features.h"
 #import "components/sync/base/user_selectable_type.h"
 #import "ios/chrome/browser/authentication/account_menu/public/account_menu_constants.h"
@@ -17,6 +20,8 @@
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_app_interface.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/authentication/test/signin_matchers.h"
+#import "ios/chrome/browser/authentication/ui_bundled/cells/ai_subscription_chip_constants.h"
+#import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_constants.h"
 #import "ios/chrome/browser/authentication/ui_bundled/views/views_constants.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_storage_type.h"
 #import "ios/chrome/browser/bookmarks/test/bookmark_earl_grey.h"
@@ -34,6 +39,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/password_manager_egtest_utils.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/signin/model/constants.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/common/ui/promo_style/constants.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -44,6 +50,7 @@
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -196,6 +203,10 @@ void ExpectBatchUploadConfirmationSnackbar(int count, NSString* email) {
   if ([self isRunningTest:@selector(testAccountSettingsWithMDMError)]) {
     config.features_enabled.push_back(
         switches::kHandleMdmErrorsForDasherAccounts);
+  }
+  if ([self.name containsString:@"AITierRing"]) {
+    config.features_enabled.push_back(kAiSubscriptionAvatarRingIOS);
+    config.features_enabled.push_back(kAiSubscriptionAvatarRingFollowupIOS);
   }
 
   return config;
@@ -1848,6 +1859,97 @@ void ExpectBatchUploadConfirmationSnackbar(int count, NSString* email) {
       assertWithMatcher:grey_notVisible()];
   GREYAssertFalse([SigninEarlGrey wasMDMNotificationDisplayed],
                   @"MDM dialog should not be shown.");
+}
+
+// Tests that the central account header in Manage Sync settings displays the AI
+// tier ring, subscription chip, and membership accessibility label when the
+// user has an AI tier and no account error, and hides them when the tier is
+// lost or an error is active.
+- (void)testCentralAccountAITierRing {
+  FakeSystemIdentity* fakeIdentity = [FakeSystemIdentity fakeIdentity1];
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
+
+  [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+  [self addTeardownBlock:^{
+    [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+    [ChromeEarlGrey signOutAndClearIdentities];
+    [ChromeEarlGrey clearFakeSyncServerData];
+  }];
+
+  [SigninEarlGreyUI openSyncSettings];
+
+  id<GREYMatcher> centralAccountMatcher = grey_accessibilityID(
+      CentralAccountViewAccessibilityIdentifier(fakeIdentity.userEmail));
+  id<GREYMatcher> ringMatcher = grey_allOf(
+      grey_accessibilityID(kPremiumAvatarRingAccessibilityIdentifier),
+      grey_ancestor(centralAccountMatcher), nil);
+  id<GREYMatcher> chipMatcher =
+      grey_allOf(grey_accessibilityID(kAISubscriptionChipId),
+                 grey_ancestor(centralAccountMatcher), nil);
+  const std::u16string aiTierFullName =
+      subscription_eligibility::GetAiSubscriptionTierDisplayInfo(1)
+          .full_membership_label;
+  NSString* expectedMembershipLabel = l10n_util::GetNSStringF(
+      IDS_IOS_ACCOUNT_VIEW_ACCESSIBILITY_LABEL_NAME_AI_TIER,
+      base::SysNSStringToUTF16(fakeIdentity.userFullName),
+      base::SysNSStringToUTF16(fakeIdentity.userEmail),
+      l10n_util::GetStringFUTF16(
+          IDS_IOS_ACCOUNT_VIEW_ACCESSIBILITY_LABEL_MEMBERSHIPS_AI_TIER,
+          aiTierFullName));
+
+  [[EarlGrey selectElementWithMatcher:centralAccountMatcher]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey selectElementWithMatcher:ringMatcher]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey selectElementWithMatcher:chipMatcher]
+      assertWithMatcher:grey_nil()];
+
+  // Grant AI tier and verify ring, chip, and membership accessibility label.
+  [ChromeEarlGrey setIntegerValue:1 forUserPref:"sync.ai_subscription_tier"];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:ringMatcher];
+  [[EarlGrey selectElementWithMatcher:chipMatcher]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey selectElementWithMatcher:grey_allOf(centralAccountMatcher,
+                                                 grey_accessibilityLabel(
+                                                     expectedMembershipLabel),
+                                                 nil)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  // Revoke AI tier and verify ring and chip disappear.
+  [ChromeEarlGrey setIntegerValue:0 forUserPref:"sync.ai_subscription_tier"];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:ringMatcher];
+  [[EarlGrey selectElementWithMatcher:chipMatcher]
+      assertWithMatcher:grey_nil()];
+
+  // Close Settings, set up a passphrase error before signing in (matching how
+  // FakeSyncServer requires Nigori setup before sign-in), restore the AI tier,
+  // and verify the ring and chip stay hidden while the error is active, then
+  // appear once the error is resolved.
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey signOutAndClearIdentities];
+  [ChromeEarlGrey addSyncPassphrase:kPassphrase];
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
+  [ChromeEarlGrey setIntegerValue:1 forUserPref:"sync.ai_subscription_tier"];
+  [SigninEarlGreyUI openSyncSettings];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kSyncErrorButtonIdentifier)];
+  [[EarlGrey selectElementWithMatcher:ringMatcher]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey selectElementWithMatcher:chipMatcher]
+      assertWithMatcher:grey_nil()];
+
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(kSyncErrorButtonIdentifier)]
+      performAction:grey_tap()];
+  [SigninEarlGreyUI submitSyncPassphrase:kPassphrase];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:
+          grey_allOf(grey_accessibilityID(kSyncErrorButtonIdentifier),
+                     grey_sufficientlyVisible(), nil)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:ringMatcher];
+  [[EarlGrey selectElementWithMatcher:chipMatcher]
+      assertWithMatcher:grey_sufficientlyVisible()];
 }
 
 @end

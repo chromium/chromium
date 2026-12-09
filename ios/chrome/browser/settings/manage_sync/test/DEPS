@@ -1,0 +1,5 @@
+include_rules = [
+  # keep-sorted start
+  "+components/subscription_eligibility/ai_subscription_tier_names.h",
+  # keep-sorted end
+]
