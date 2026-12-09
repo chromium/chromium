@@ -44,6 +44,7 @@ source_set("unit_tests") {
     "tcp_socket_unittest.cc",
     "tcp_writable_stream_wrapper_unittest.cc",
     "udp_readable_stream_wrapper_unittest.cc",
+    "udp_socket_unittest.cc",
     "udp_writable_stream_wrapper_unittest.cc",
   ]
 

@@ -392,6 +392,10 @@ bool UDPSocket::Open(const UDPSocketOptions* options,
     return false;
   }
 
+  mojo::PendingReceiver<network::mojom::blink::RestrictedUDPSocket>
+      socket_receiver;
+  auto socket_remote = socket_receiver.InitWithNewPipeAndPassRemote();
+
   mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>
       socket_listener;
   auto socket_listener_remote = socket_listener.InitWithNewPipeAndPassRemote();
@@ -404,10 +408,10 @@ bool UDPSocket::Open(const UDPSocketOptions* options,
         return false;
       }
       GetServiceRemote()->OpenConnectedUDPSocket(
-          std::move(connected_options), GetUDPSocketReceiver(),
+          std::move(connected_options), std::move(socket_receiver),
           std::move(socket_listener_remote),
           BindOnce(&UDPSocket::OnConnectedUDPSocketOpened, WrapPersistent(this),
-                   std::move(socket_listener)));
+                   std::move(socket_remote), std::move(socket_listener)));
       break;
     }
     case network::mojom::blink::RestrictedUDPSocketMode::BOUND: {
@@ -417,10 +421,10 @@ bool UDPSocket::Open(const UDPSocketOptions* options,
         return false;
       }
       GetServiceRemote()->OpenBoundUDPSocket(
-          std::move(bound_options), GetUDPSocketReceiver(),
+          std::move(bound_options), std::move(socket_receiver),
           std::move(socket_listener_remote),
           BindOnce(&UDPSocket::OnBoundUDPSocketOpened, WrapPersistent(this),
-                   std::move(socket_listener)));
+                   std::move(socket_remote), std::move(socket_listener)));
 
       break;
     }
@@ -435,12 +439,19 @@ bool UDPSocket::Open(const UDPSocketOptions* options,
 
 void UDPSocket::FinishOpen(
     network::mojom::RestrictedUDPSocketMode mode,
+    mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket> udp_socket,
     mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>
         socket_listener,
     int32_t result,
     const std::optional<net::IPEndPoint>& local_addr,
     const std::optional<net::IPEndPoint>& peer_addr) {
   if (result == net::OK) {
+    udp_socket_->get().Bind(
+        std::move(udp_socket),
+        GetExecutionContext()->GetTaskRunner(TaskType::kNetworking));
+    udp_socket_->get().set_disconnect_handler(
+        BindOnce(&UDPSocket::CloseOnError, WrapWeakPersistent(this)));
+
     readable_stream_wrapper_ = MakeGarbageCollected<UDPReadableStreamWrapper>(
         GetScriptState(),
         BindOnce(&UDPSocket::OnStreamClosed, WrapWeakPersistent(this)),
@@ -493,23 +504,26 @@ void UDPSocket::FinishOpen(
 }
 
 void UDPSocket::OnConnectedUDPSocketOpened(
+    mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket> udp_socket,
     mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>
         socket_listener,
     int32_t result,
     const std::optional<net::IPEndPoint>& local_addr,
     const std::optional<net::IPEndPoint>& peer_addr) {
   FinishOpen(network::mojom::RestrictedUDPSocketMode::CONNECTED,
-             std::move(socket_listener), result, local_addr, peer_addr);
+             std::move(udp_socket), std::move(socket_listener), result,
+             local_addr, peer_addr);
 }
 
 void UDPSocket::OnBoundUDPSocketOpened(
+    mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket> udp_socket,
     mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>
         socket_listener,
     int32_t result,
     const std::optional<net::IPEndPoint>& local_addr) {
   FinishOpen(network::mojom::RestrictedUDPSocketMode::BOUND,
-             std::move(socket_listener), result, local_addr,
-             /*peer_addr=*/std::nullopt);
+             std::move(udp_socket), std::move(socket_listener), result,
+             local_addr, /*peer_addr=*/std::nullopt);
 }
 
 void UDPSocket::FailOpenWith(int32_t error) {
@@ -539,15 +553,6 @@ void UDPSocket::FailOpenWith(int32_t error) {
   }
 
   abort_net_error_ = error;
-}
-
-mojo::PendingReceiver<network::mojom::blink::RestrictedUDPSocket>
-UDPSocket::GetUDPSocketReceiver() {
-  auto pending_receiver = udp_socket_->get().BindNewPipeAndPassReceiver(
-      GetExecutionContext()->GetTaskRunner(TaskType::kNetworking));
-  udp_socket_->get().set_disconnect_handler(
-      BindOnce(&UDPSocket::CloseOnError, WrapWeakPersistent(this)));
-  return pending_receiver;
 }
 
 bool UDPSocket::HasPendingActivity() const {

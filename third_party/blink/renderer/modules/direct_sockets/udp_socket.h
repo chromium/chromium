@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/network/public/mojom/restricted_udp_socket.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/active_script_wrappable.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_property.h"
@@ -63,6 +64,7 @@ class MODULES_EXPORT UDPSocket final : public ScriptWrappable,
   // On net::OK initializes readable/writable streams and resolves opened
   // promise. Otherwise rejects the opened promise.
   void OnConnectedUDPSocketOpened(
+      mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket>,
       mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>,
       int32_t result,
       const std::optional<net::IPEndPoint>& local_addr,
@@ -71,6 +73,7 @@ class MODULES_EXPORT UDPSocket final : public ScriptWrappable,
   // On net::OK initializes readable/writable streams and resolves opened
   // promise. Otherwise rejects the opened promise.
   void OnBoundUDPSocketOpened(
+      mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket>,
       mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>,
       int32_t result,
       const std::optional<net::IPEndPoint>& local_addr);
@@ -89,15 +92,13 @@ class MODULES_EXPORT UDPSocket final : public ScriptWrappable,
  private:
   void FinishOpen(
       network::mojom::RestrictedUDPSocketMode,
+      mojo::PendingRemote<network::mojom::blink::RestrictedUDPSocket>,
       mojo::PendingReceiver<network::mojom::blink::UDPSocketListener>,
       int32_t result,
       const std::optional<net::IPEndPoint>& local_addr,
       const std::optional<net::IPEndPoint>& peer_addr);
 
   void FailOpenWith(int32_t error);
-
-  mojo::PendingReceiver<network::mojom::blink::RestrictedUDPSocket>
-  GetUDPSocketReceiver();
 
   // Invoked if mojo pipe for |service_| breaks.
   void OnServiceConnectionError() override;
