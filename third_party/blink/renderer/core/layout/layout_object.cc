@@ -1662,6 +1662,15 @@ bool HasPropagatedLayoutObjects(const LayoutObject* object) {
   return false;
 }
 
+// Returns true if |object| is display-locked and clean itself, so layout
+// invalidation from its subtree should stop here without scheduling layout or
+// marking ancestors.
+bool ShouldBlockLayoutInvalidation(const LayoutObject* object) {
+  return !object->SelfNeedsFullLayout() &&
+         object->ChildLayoutBlockedByDisplayLock() &&
+         !HasPropagatedLayoutObjects(object);
+}
+
 }  // namespace
 
 void LayoutObject::MarkContainerChainForLayout(bool schedule_relayout) {
@@ -1682,23 +1691,13 @@ void LayoutObject::MarkContainerChainForLayout(bool schedule_relayout) {
 
   LayoutObject* object = Container();
   LayoutObject* last = this;
+  if (ShouldBlockLayoutInvalidation(last)) {
+    return;
+  }
 
   bool simplified_normal_flow_layout = NeedsSimplifiedLayoutOnly();
   while (object) {
     if (object->SelfNeedsFullLayout()) {
-      return;
-    }
-
-    // Note that if the last element we processed was blocked by a display lock,
-    // and the reason we're propagating a change is that a subtree needed layout
-    // (ie |last| doesn't need either self layout or positioned movement
-    // layout), then we can return and stop the dirty bit propagation. Note that
-    // it's not enough to check |object|, since the element that is actually
-    // locked needs its child bits set properly, we need to go one more
-    // iteration after that.
-    if (!last->SelfNeedsFullLayout() &&
-        last->ChildLayoutBlockedByDisplayLock() &&
-        !HasPropagatedLayoutObjects(last)) {
       return;
     }
 
@@ -1739,6 +1738,9 @@ void LayoutObject::MarkContainerChainForLayout(bool schedule_relayout) {
     object->MarkSelfPaintingLayerForVisualOverflowRecalc();
 
     last = object;
+    if (ShouldBlockLayoutInvalidation(last)) {
+      return;
+    }
     if (allow_subtree_layout_root && ObjectIsRelayoutBoundary(last)) {
       GetFrameView()->ScheduleRelayoutOfSubtree(*last);
       return;

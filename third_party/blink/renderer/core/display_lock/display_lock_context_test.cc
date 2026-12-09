@@ -6840,4 +6840,84 @@ TEST_F(DisplayLockContextTest,
       0);
 }
 
+TEST_F(DisplayLockContextTest,
+       DirtyChildUnderLockedRelayoutBoundaryDoesNotScheduleSubtreeLayout) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #locked {
+        content-visibility: hidden;
+        position: relative;
+        width: 100px;
+        height: 100px;
+      }
+      #oof {
+        position: absolute;
+      }
+    </style>
+    <div id="locked">
+      text
+      <div id="oof">a</div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* locked = GetDocument().getElementById(AtomicString("locked"));
+  auto* oof =
+      DynamicTo<HTMLElement>(GetDocument().getElementById(AtomicString("oof")));
+  ASSERT_TRUE(locked && oof);
+  ASSERT_TRUE(locked->GetDisplayLockContext()->IsLocked());
+
+  // Force layout so #oof has a LayoutObject and #locked is a relayout boundary.
+  oof->offsetWidthForBinding();
+  ASSERT_TRUE(locked->GetLayoutObject()->IsRelayoutBoundary());
+  ASSERT_FALSE(GetDocument().View()->NeedsLayout());
+
+  // Dirtying a descendant inside the locked subtree marks #locked as needing
+  // simplified layout without scheduling #locked as a subtree layout root.
+  To<Text>(oof->firstChild())->setData("aaaa");
+  EXPECT_TRUE(locked->GetLayoutObject()->NeedsSimplifiedLayoutOnly());
+  EXPECT_FALSE(GetDocument().View()->NeedsLayout());
+  EXPECT_FALSE(GetDocument().View()->HasSubtreeLayoutRoots());
+
+  // Running a lifecycle update while still locked must leave #locked intact,
+  // and unlocking must lay out the dirty OOF child cleanly.
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(locked->GetLayoutObject()->NeedsSimplifiedLayoutOnly());
+
+  locked->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(locked->GetLayoutObject()->NeedsLayout());
+}
+
+TEST_F(DisplayLockContextTest,
+       DirtyLockedElementDirectlyDoesNotPropagateToAncestors) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #locked {
+        content-visibility: hidden;
+        width: 100px;
+        height: 100px;
+      }
+    </style>
+    <div id="parent">
+      <div id="locked">text</div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* parent = GetDocument().getElementById(AtomicString("parent"));
+  auto* locked = GetDocument().getElementById(AtomicString("locked"));
+  ASSERT_TRUE(parent && locked);
+  ASSERT_TRUE(locked->GetDisplayLockContext()->IsLocked());
+  ASSERT_FALSE(parent->GetLayoutObject()->NeedsLayout());
+  ASSERT_FALSE(GetDocument().View()->NeedsLayout());
+
+  locked->GetLayoutObject()->SetChildNeedsLayout();
+  EXPECT_TRUE(locked->GetLayoutObject()->ChildNeedsFullLayout());
+  EXPECT_FALSE(parent->GetLayoutObject()->NeedsLayout());
+  EXPECT_FALSE(GetDocument().View()->NeedsLayout());
+}
+
 }  // namespace blink
