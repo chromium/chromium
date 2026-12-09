@@ -644,6 +644,66 @@ public class LocationBarTabletUnitTest {
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    public void testFulfillmentModeChanged_popoverMode_liveActivationRequestsLayout() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
+        mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        mLocationBarTablet.setReparentedToPopover(true);
+        doReturn(true).when(mUrlBarCoordinator).hasFocus();
+        int widthSpec = MeasureSpec.makeMeasureSpec(500, MeasureSpec.EXACTLY);
+        int heightSpec = MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY);
+        mLocationBarTablet.measure(widthSpec, heightSpec);
+        mLocationBarTablet.layout(0, 0, 500, 100);
+        ShadowLooper.idleMainLooper();
+        assertFalse(mLocationBarTablet.isLayoutRequested());
+
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
+
+        assertTrue(mLocationBarTablet.isLayoutRequested());
+        mLocationBarTablet.measure(widthSpec, heightSpec);
+        mLocationBarTablet.layout(0, 0, 500, 100);
+        GlifStrokeDrawable glif =
+                (GlifStrokeDrawable) ((FrameLayout) mLocationBarTablet.getParent()).getForeground();
+        assertTrue(glif.isRunning());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    public void testFulfillmentModeChanged_popoverMode_hoverAfterGlifDoesNotRequestLayout() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
+        mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        mLocationBarTablet.setReparentedToPopover(true);
+        doReturn(true).when(mUrlBarCoordinator).hasFocus();
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
+        int widthSpec = MeasureSpec.makeMeasureSpec(500, MeasureSpec.EXACTLY);
+        int heightSpec = MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY);
+        mLocationBarTablet.measure(widthSpec, heightSpec);
+        mLocationBarTablet.layout(0, 0, 500, 100);
+        GlifStrokeDrawable glif =
+                (GlifStrokeDrawable) ((FrameLayout) mLocationBarTablet.getParent()).getForeground();
+        glif.reset();
+        ShadowLooper.idleMainLooper();
+        assertFalse(mLocationBarTablet.isLayoutRequested());
+
+        mLocationBarTablet
+                .findViewById(R.id.url_bar)
+                .dispatchGenericMotionEvent(
+                        MotionEventTestUtils.createMotionEvent(
+                                1,
+                                1,
+                                MotionEvent.ACTION_HOVER_ENTER,
+                                0,
+                                0,
+                                InputDevice.SOURCE_CLASS_POINTER,
+                                MotionEvent.TOOL_TYPE_MOUSE));
+
+        assertFalse(mLocationBarTablet.isLayoutRequested());
+        assertFalse(glif.isRunning());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
     @Config(qualifiers = "w800dp-xhdpi")
     public void testFuseboxBackground_noSuggestions() {
         int prefocusWidth = 400;

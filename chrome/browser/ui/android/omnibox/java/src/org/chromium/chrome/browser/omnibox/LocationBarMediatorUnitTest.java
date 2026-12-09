@@ -135,6 +135,8 @@ import org.chromium.components.browser_ui.accessibility.PageZoomIndicatorCoordin
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.widget.chips.ChipView;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.BackPressResult;
+import org.chromium.components.contextual_search.InputState;
+import org.chromium.components.contextual_search.InputStateBuilder;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.components.omnibox.AutocompleteInput;
@@ -2896,6 +2898,47 @@ public class LocationBarMediatorUnitTest {
         mMediator.onUrlFocusChange(/* hasFocus= */ true);
         assertEquals(FulfillmentMode.SRP, callbackMode.get());
         verify(mLocationBarLayout).onFulfillmentModeChanged(FulfillmentMode.SRP);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testGlifActivation_dynamicEnabled_tracksFulfillmentState() {
+        mMediator.onFinishNativeInitialization();
+        mMediator.setProfile(mProfile);
+        AtomicInteger callbackMode = new AtomicInteger(FulfillmentMode.SRP);
+        mMediator.setOnFulfillmentModeChangedListener(callbackMode::set);
+        SettableMonotonicObservableSupplier<InputState> inputStateSupplier =
+                ObservableSuppliers.createMonotonic();
+        doReturn(inputStateSupplier).when(mComposeboxBridge).getInputStateSupplier();
+        inputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(false).build());
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        clearInvocations(mLocationBarLayout);
+
+        // SRP-routed tool does not activate GLIF while willFulfillInAim is false.
+        mSessionState
+                .getAutocompleteInput()
+                .setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        assertEquals(FulfillmentMode.SRP, callbackMode.get());
+        verify(mLocationBarLayout, never()).onFulfillmentModeChanged(FulfillmentMode.AIM);
+
+        // Flipping InputState to AIM activates GLIF on both layout and toolbar listener.
+        inputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(true).build());
+        assertEquals(FulfillmentMode.AIM, callbackMode.get());
+        verify(mLocationBarLayout).onFulfillmentModeChanged(FulfillmentMode.AIM);
+
+        // Flipping InputState back to SRP deactivates GLIF even while still in a tool mode.
+        clearInvocations(mLocationBarLayout);
+        inputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(false).build());
+        assertEquals(FulfillmentMode.SRP, callbackMode.get());
+        verify(mLocationBarLayout).onFulfillmentModeChanged(FulfillmentMode.SRP);
+
+        // Ending input removes the fulfillment observer from the session.
+        mMediator.endInput();
+        assertFalse(mSessionState.getFulfillmentModeSupplier().hasObservers());
     }
 
     @Test

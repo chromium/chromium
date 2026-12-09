@@ -592,6 +592,9 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         }
         mIsGlifActive = isGlifActive;
         updateForegroundAndGlifAnimation();
+        if (mIsGlifActive && mStartGlifOnNextLayout) {
+            ViewUtils.requestLayout(this, "LocationBarTablet.onFulfillmentModeChanged");
+        }
     }
 
     @Override
@@ -671,6 +674,7 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
                 mStartGlifOnNextLayout = true;
             }
         } else {
+            mStartGlifOnNextLayout = false;
             if (mGlifBorderDrawable.isRunning()) {
                 mGlifBorderDrawable.reset();
             }

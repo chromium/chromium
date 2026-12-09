@@ -262,6 +262,8 @@ public class LocationBarMediator
     private final FuseboxGuidedTourController mFuseboxGuidedTourController;
     private final Callback<@AutocompleteRequestType Integer> mAutocompleteRequestTypeObserver =
             _ -> onAutocompleteRequestTypeChanged();
+    private final Callback<@FulfillmentMode Integer> mFulfillmentModeObserver =
+            this::onFulfillmentModeChanged;
     private final Callback<@DisplayState Integer> mDisplayStateObserver =
             this::onDisplayStateChanged;
     private final SettableMonotonicObservableSupplier<SearchEngineService>
@@ -355,6 +357,7 @@ public class LocationBarMediator
     private @Nullable SearchEngineService mSearchEngineService;
     private @Nullable AddToHomescreenCoordinator mAddToHomescreenCoordinatorForTesting;
     private @Nullable AutocompleteInput mCurrentInput;
+    private @Nullable FuseboxSessionState mCurrentSession;
     private @Nullable FuseboxAttachmentModelList mFuseboxAttachmentModelList;
     private @Nullable Callback<@FulfillmentMode Integer> mOnFulfillmentModeChangedCallback;
     private boolean mMiniOriginMode;
@@ -727,6 +730,11 @@ public class LocationBarMediator
         mDeferredFocusCurrentTab = false;
         if (mUrlTextWrappingSupplier != null) {
             mUrlTextWrappingSupplier.removeObserver(mTextWrappingObserver);
+        }
+        if (mCurrentSession != null) {
+            disconnectObservers(mCurrentSession);
+            mCurrentSession = null;
+            mCurrentInput = null;
         }
     }
 
@@ -1482,8 +1490,7 @@ public class LocationBarMediator
 
         // If we're switching tab (active -> active), just reanchor observer.
         if (mCurrentInput != null) {
-            mCurrentInput.getRequestTypeSupplier().removeObserver(mAutocompleteRequestTypeObserver);
-            mCurrentInput.getDisplayStateSupplier().removeObserver(mDisplayStateObserver);
+            disconnectObservers(assumeNonNull(mCurrentSession));
         }
         // To avoid the async gap between now and on activate, null out here as well.
         setAttachmentModelList(null);
@@ -1491,6 +1498,7 @@ public class LocationBarMediator
         // Acquire AutocompleteInput now, in case the `activate()` call below runs synchronously.
         // This guarantees that any calls to onSuggestionsChanged() will see the correct
         // mCurrentInput instance.
+        mCurrentSession = session;
         mCurrentInput = session.getAutocompleteInput();
 
         // See if there's any existing user selection that we can pick and work with.
@@ -2679,23 +2687,19 @@ public class LocationBarMediator
     }
 
     private void onAutocompleteRequestTypeChanged() {
-        // TODO(crbug.com/592638333): Temporary derivation from request type until
-        // FuseboxSessionState#getFulfillmentModeSupplier() drives this directly.
-        @FulfillmentMode
-        int fulfillmentMode =
-                mCurrentInput != null && !mCurrentInput.isConventionalRequestType()
-                        ? FulfillmentMode.AIM
-                        : FulfillmentMode.SRP;
-        if (mOnFulfillmentModeChangedCallback != null) {
-            mOnFulfillmentModeChangedCallback.onResult(fulfillmentMode);
-        }
         updateButtonVisibility();
-        mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
         updateAlwaysShowAiModeCallback();
         mSelectionController.reset();
         updateScrimOpacity(
                 mAutocompleteCoordinator != null
                         && mAutocompleteCoordinator.getSuggestionCount() != 0);
+    }
+
+    private void onFulfillmentModeChanged(@FulfillmentMode int fulfillmentMode) {
+        if (mOnFulfillmentModeChangedCallback != null) {
+            mOnFulfillmentModeChangedCallback.onResult(fulfillmentMode);
+        }
+        mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
     }
 
     /**
@@ -3248,7 +3252,9 @@ public class LocationBarMediator
         if (mAutocompleteCoordinator == null || mCurrentInput == null || mIsReparenting) return;
 
         AutocompleteInput input = mCurrentInput;
+        FuseboxSessionState session = assumeNonNull(mCurrentSession);
         mCurrentInput = null;
+        mCurrentSession = null;
 
         // Step down SUGGESTIONS -> DRAFTING when suspending input (e.g. tab switch)
         // so that backgrounded sessions retain their drafting state with popover hidden.
@@ -3285,7 +3291,7 @@ public class LocationBarMediator
             mScrimHandler.setVisibility(
                     false, /* animate= */ OmniboxCapabilities.areAnimationsEnabled());
         }
-        disconnectObservers(input);
+        disconnectObservers(session);
         mFuseboxGuidedTourController.endInput();
         mFuseboxCoordinator.endInput();
         mHintTextUpdater.endInput();
@@ -3402,6 +3408,9 @@ public class LocationBarMediator
         mCurrentInput
                 .getRequestTypeSupplier()
                 .addSyncObserverAndCallIfNonNull(mAutocompleteRequestTypeObserver);
+        assumeNonNull(mCurrentSession)
+                .getFulfillmentModeSupplier()
+                .addSyncObserverAndCallIfNonNull(mFulfillmentModeObserver);
         mCurrentInput
                 .getDisplayStateSupplier()
                 .addSyncObserverAndCallIfNonNull(mDisplayStateObserver);
@@ -3411,8 +3420,15 @@ public class LocationBarMediator
         mCurrentInput.getPreviewMatchUrlSupplier().addSyncObserver(mPreviewMatchUrlObserver);
     }
 
-    private void disconnectObservers(AutocompleteInput input) {
+    /**
+     * Unregisters session observers attached by {@link #connectObservers()}.
+     *
+     * @param session The {@link FuseboxSessionState} whose observers should be removed.
+     */
+    private void disconnectObservers(FuseboxSessionState session) {
+        AutocompleteInput input = session.getAutocompleteInput();
         input.getRequestTypeSupplier().removeObserver(mAutocompleteRequestTypeObserver);
+        session.getFulfillmentModeSupplier().removeObserver(mFulfillmentModeObserver);
         input.getDisplayStateSupplier().removeObserver(mDisplayStateObserver);
         input.getSiteSearchDataSupplier().removeObserver(mSiteSearchDataObserver);
         input.getPreviewMatchUrlSupplier().removeObserver(mPreviewMatchUrlObserver);
