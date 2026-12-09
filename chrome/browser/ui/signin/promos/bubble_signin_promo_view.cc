@@ -10,6 +10,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -321,8 +322,11 @@ BubbleSignInPromoView::BubbleSignInPromoView(
     : access_point_(access_point), delegate_(std::move(delegate)) {
   CHECK(delegate_);
   Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext())
-          ->GetOriginalProfile();
+      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+  if (profile->IsOffTheRecord()) {
+    NOTREACHED(base::NotFatalUntil::M165);
+    profile = profile->GetOriginalProfile();
+  }
   CHECK(!profile->IsGuestSession(), base::NotFatalUntil::M162);
 
   signin::IdentityManager* identity_manager =
@@ -332,14 +336,10 @@ BubbleSignInPromoView::BubbleSignInPromoView(
   SignedInState signed_in_state = signin::GetSignedInState(identity_manager);
   bool is_signin_promo = signin::IsSignInPromo(access_point);
 
-  AccountInfo account;
-  // Sync promos can be shown in incognito, they use an empty account list.
-  if (!profile->IsOffTheRecord()) {
-    account = signin::GetSingleAccountForPromos(
-        identity_manager,
-        AccountPreviewDataServiceFactory::GetForProfile(profile),
-        g_browser_process->local_state());
-  }
+  AccountInfo account = signin::GetSingleAccountForPromos(
+      identity_manager,
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
 
   // Set the layout.
   const views::LayoutOrientation orientation =

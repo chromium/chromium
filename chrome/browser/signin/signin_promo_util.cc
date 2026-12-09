@@ -638,18 +638,13 @@ bool ShouldShowSignInPromoCommon(Profile& profile, SignInPromoType type) {
     return false;
   }
 
-  // Consider original profile even if an off-the-record profile was
-  // passed to this method as sign-in state is only defined for the
-  // primary profile.
-  Profile& original_profile = CHECK_DEREF(profile.GetOriginalProfile());
-
   // Don't show for supervised child profiles.
-  if (original_profile.IsChild()) {
+  if (profile.IsChild()) {
     return false;
   }
 
   // Don't show if sign in can't be offered (ex: signin disallowed).
-  if (!CanOfferSignInForPromos(original_profile)) {
+  if (!CanOfferSignInForPromos(profile)) {
     return false;
   }
 

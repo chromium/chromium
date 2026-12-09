@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/not_fatal_until.h"
+#include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
@@ -38,8 +40,11 @@ BubbleSignInPromoDialogView::BubbleSignInPromoDialogView(
   CHECK(delegate);
 
   Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext())
-          ->GetOriginalProfile();
+      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+  if (profile->IsOffTheRecord()) {
+    NOTREACHED(base::NotFatalUntil::M165);
+    profile = profile->GetOriginalProfile();
+  }
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
   const signin::SignedInState signed_in_state =

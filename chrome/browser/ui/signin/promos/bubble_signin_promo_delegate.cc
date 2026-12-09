@@ -4,7 +4,10 @@
 
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
 
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
+#include "base/notreached.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -46,7 +49,11 @@ syncer::DataType GetDataTypeFromAccessPoint(
 BubbleSignInPromoDelegate::BubbleSignInPromoDelegate(
     content::WebContents& web_contents,
     signin_metrics::AccessPoint access_point)
-    : web_contents_(web_contents.GetWeakPtr()), access_point_(access_point) {}
+    : web_contents_(web_contents.GetWeakPtr()), access_point_(access_point) {
+  CHECK(!Profile::FromBrowserContext(web_contents.GetBrowserContext())
+             ->IsOffTheRecord(),
+        base::NotFatalUntil::M165);
+}
 
 BubbleSignInPromoDelegate::~BubbleSignInPromoDelegate() = default;
 
@@ -59,9 +66,12 @@ void BubbleSignInPromoDelegate::OnSignIn(const AccountInfo& account) {
 
   // Signing in is triggered by the user interacting with the sign-in promo.
   Profile* profile =
-      Profile::FromBrowserContext(web_contents_->GetBrowserContext())
-          ->GetOriginalProfile();
+      Profile::FromBrowserContext(web_contents_->GetBrowserContext());
   CHECK(profile);
+  if (profile->IsOffTheRecord()) {
+    NOTREACHED(base::NotFatalUntil::M165);
+    profile = profile->GetOriginalProfile();
+  }
 
   if (!signin::IsSignInPromo(access_point_)) {
     signin_ui_util::EnableHistorySyncFromSingleAccountPromo(
