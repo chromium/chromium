@@ -1446,7 +1446,7 @@ void VideoOverlayWindowViews::OnRootViewReady() {
                                  wm::HighlightBorderType::kCentered);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  GetRootView()->SetPaintToLayer(ui::LAYER_TEXTURED);
+  GetRootView()->SetPaintToLayer(ui::LAYER_NOT_DRAWN);
   GetRootView()->layer()->SetName("VideoOverlayWindowViews:RootView");
   GetRootView()->layer()->SetMasksToBounds(true);
 
