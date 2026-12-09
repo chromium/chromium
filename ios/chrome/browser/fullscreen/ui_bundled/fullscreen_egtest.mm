@@ -1122,11 +1122,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 }
 
 - (void)testFixedElementBottom {
-  // TODO(crbug.com/514648248): Re-enable this test on iPad.
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(@"Disabled for iPad (crbug.com/514648248).");
-  }
-
   _responses["/fixed-bottom"] = GetFixedBottomHtml();
 
   GURL URL = self.testServer->GetURL("/fixed-bottom");
@@ -1141,11 +1136,13 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
   UIEdgeInsets safeArea = [FullscreenAppInterface currentWindowSafeArea];
 
+  BOOL usesFullBounds =
+      [FullscreenAppInterface isFullscreenRefactoringEnabled] ||
+      [ChromeEarlGrey isFullscreenSmoothScrollingSupported];
   int screenBottom = insets.top + elementBottom;
   int expectedScreenBottom =
-      screenHeight - ([FullscreenAppInterface isFullscreenRefactoringEnabled]
-                          ? insets.bottom
-                          : MAX(insets.bottom, safeArea.bottom));
+      screenHeight -
+      (usesFullBounds ? insets.bottom : MAX(insets.bottom, safeArea.bottom));
 
   GREYAssertEqual(screenBottom, expectedScreenBottom,
                   @"Fixed element bottom should be on top of the bottom "
