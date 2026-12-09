@@ -171,6 +171,7 @@ using base::ASCIIToUTF16;
 using testing::AnyOf;
 using testing::ElementsAre;
 using testing::IsEmpty;
+using testing::Pair;
 
 //-----------------------------------------------------------------------------
 
@@ -494,6 +495,11 @@ class HttpNetworkTransactionTestBase : public PlatformTest,
     IPEndPoint remote_endpoint_after_start;
   };
 
+  // Durations of the first and second attempts in the tests where a request
+  // is resent once.
+  static constexpr base::TimeDelta kFirstAttemptTime = base::Milliseconds(10);
+  static constexpr base::TimeDelta kSecondAttemptTime = base::Milliseconds(20);
+
   void SetUp() override {
     NetworkChangeNotifier::NotifyObserversOfIPAddressChangeForTests();
     base::RunLoop().RunUntilIdle();
@@ -532,6 +538,14 @@ class HttpNetworkTransactionTestBase : public PlatformTest,
   void KeepAliveConnectionInformationalResponseThenCloseTest(
       std::string_view informational_response,
       int expected_early_hints_calls);
+
+  // Sends a GET request for `url`. The first attempt reads
+  // `first_attempt_read` (an error or a response) after `kFirstAttemptTime`,
+  // which should make the transaction resend the request. The second attempt
+  // receives response headers after `kSecondAttemptTime`.
+  void ResendRequestTest(const GURL& url,
+                         bool is_main_frame_navigation,
+                         MockRead first_attempt_read);
 
   // Either |write_failure| specifies a write failure or |read_failure|
   // specifies a read failure when using a reused socket.  In either case, the
@@ -30885,6 +30899,444 @@ TEST_P(HttpNetworkTransactionTest, TerminalStateSuccessMultiChunkBody) {
   histogram_tester_.ExpectUniqueSample(
       "Net.NetworkTransaction.TerminalState",
       HttpNetworkTransaction::TerminalState::kSuccess, 1);
+}
+
+void HttpNetworkTransactionTestBase::ResendRequestTest(
+    const GURL& url,
+    bool is_main_frame_navigation,
+    MockRead first_attempt_read) {
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = url;
+  request.is_main_frame_navigation = is_main_frame_navigation;
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  const std::string request_text =
+      base::StrCat({"GET / HTTP/1.1\r\nHost: ", url.host(),
+                    "\r\nConnection: keep-alive\r\n\r\n"});
+
+  // The first attempt is abandoned for a resend after a pause.
+  first_attempt_read.sequence_number = 2;
+  MockWrite writes1[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads1[] = {MockRead(ASYNC, ERR_IO_PENDING, 1), first_attempt_read};
+  SequencedSocketData data1(reads1, writes1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+
+  // The second attempt receives response headers after a pause.
+  MockWrite writes2[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads2[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, 2, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")};
+  SequencedSocketData data2(reads2, writes2);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback;
+  int rv = trans.Start(&request, callback.callback(), NetLogWithSource());
+  ASSERT_THAT(rv, IsError(ERR_IO_PENDING));
+
+  data1.RunUntilPaused();
+  FastForwardBy(kFirstAttemptTime);
+  data1.Resume();
+
+  data2.RunUntilPaused();
+  FastForwardBy(kSecondAttemptTime);
+  data2.Resume();
+
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+  EXPECT_TRUE(data1.AllReadDataConsumed());
+  EXPECT_TRUE(data2.AllReadDataConsumed());
+}
+
+// A main frame navigation that is not resent records only the base time to
+// response headers histogram.
+TEST_P(HttpNetworkTransactionTest, TimeToResponseHeadersWithoutRetry) {
+  constexpr base::TimeDelta kResponseTime = base::Milliseconds(10);
+
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = GURL("http://www.example.org/");
+  request.is_main_frame_navigation = true;
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  MockWrite writes[] = {MockWrite(ASYNC, 0,
+                                  "GET / HTTP/1.1\r\n"
+                                  "Host: www.example.org\r\n"
+                                  "Connection: keep-alive\r\n\r\n")};
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, 2, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback;
+  int rv = trans.Start(&request, callback.callback(), NetLogWithSource());
+  ASSERT_THAT(rv, IsError(ERR_IO_PENDING));
+
+  data.RunUntilPaused();
+  FastForwardBy(kResponseTime);
+  data.Resume();
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeToResponseHeaders."),
+      ElementsAre(
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.MainFrame", 1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame", kResponseTime,
+      1);
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Net.NetworkTransaction.TimeBeforeRetry."),
+              IsEmpty());
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Net.NetworkTransactionH3SupportedGoogleHost."),
+              IsEmpty());
+}
+
+// A main frame navigation that is resent once records the time spent in the
+// abandoned attempt, and a time to response headers that includes it.
+TEST_P(HttpNetworkTransactionTest, TimeToResponseHeadersWithRetry) {
+  ResendRequestTest(GURL("http://www.example.org/"),
+                    /*is_main_frame_navigation=*/true,
+                    MockRead(ASYNC, ERR_QUIC_HANDSHAKE_FAILED));
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeBeforeRetry."),
+      ElementsAre(Pair(
+          "Net.NetworkTransaction.TimeBeforeRetry.QuicHandshakeFailed", 1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.QuicHandshakeFailed",
+      kFirstAttemptTime, 1);
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeToResponseHeaders."),
+      ElementsAre(
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.MainFrame", 1),
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.MainFrame."
+               "WithRetry",
+               1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame.WithRetry",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Net.NetworkTransactionH3SupportedGoogleHost."),
+              IsEmpty());
+}
+
+// Retry reasons without a dedicated variant are recorded as "Other". Requests
+// other than main frame navigations do not record the time to response headers.
+TEST_P(HttpNetworkTransactionTest, TimeBeforeRetryForNonMainFrame) {
+  ResendRequestTest(GURL("http://www.example.org/"),
+                    /*is_main_frame_navigation=*/false,
+                    MockRead(ASYNC, ERR_HTTP2_PING_FAILED));
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeBeforeRetry."),
+      ElementsAre(Pair("Net.NetworkTransaction.TimeBeforeRetry.Other", 1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.Other", kFirstAttemptTime, 1);
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Net.NetworkTransaction.TimeToResponseHeaders."),
+              IsEmpty());
+}
+
+// Requests to Google hosts that are expected to support HTTP/3 only record the
+// GoogleHost variants.
+TEST_P(HttpNetworkTransactionTest, TimeToResponseHeadersWithRetryGoogleHost) {
+  ResendRequestTest(GURL("http://www.google.com/"),
+                    /*is_main_frame_navigation=*/true,
+                    MockRead(ASYNC, ERR_QUIC_HANDSHAKE_FAILED));
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransactionH3SupportedGoogleHost.TimeBeforeRetry."),
+      ElementsAre(Pair("Net.NetworkTransactionH3SupportedGoogleHost."
+                       "TimeBeforeRetry.QuicHandshakeFailed",
+                       1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransactionH3SupportedGoogleHost.TimeBeforeRetry."
+      "QuicHandshakeFailed",
+      kFirstAttemptTime, 1);
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Net.NetworkTransaction.TimeBeforeRetry."),
+              IsEmpty());
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeToResponseHeaders."),
+      ElementsAre(
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.GoogleHost."
+               "MainFrame",
+               1),
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.GoogleHost."
+               "MainFrame.WithRetry",
+               1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.GoogleHost.MainFrame",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.GoogleHost.MainFrame."
+      "WithRetry",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+}
+
+// A restart after the first final response headers (here for HTTP
+// authentication) does not record the time to response headers again.
+TEST_P(HttpNetworkTransactionTest,
+       TimeToResponseHeadersRecordedOnceAfterAuthRestart) {
+  constexpr base::TimeDelta kFirstResponseTime = base::Milliseconds(10);
+  constexpr base::TimeDelta kAuthRestartDelay = base::Milliseconds(20);
+
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = GURL("http://www.example.org/");
+  request.is_main_frame_navigation = true;
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  MockWrite writes[] = {
+      MockWrite(ASYNC, 0,
+                "GET / HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n"),
+      MockWrite(ASYNC, 3,
+                "GET / HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n"
+                "Authorization: Basic Zm9vOmJhcg==\r\n\r\n"),
+  };
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, 2,
+               "HTTP/1.1 401 Unauthorized\r\n"
+               "WWW-Authenticate: Basic realm=\"MyRealm1\"\r\n"
+               "Content-Length: 0\r\n\r\n"),
+      MockRead(ASYNC, 4, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"),
+  };
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback1;
+  ASSERT_THAT(trans.Start(&request, callback1.callback(), NetLogWithSource()),
+              IsError(ERR_IO_PENDING));
+
+  data.RunUntilPaused();
+  FastForwardBy(kFirstResponseTime);
+  data.Resume();
+  ASSERT_THAT(callback1.WaitForResult(), IsOk());
+
+  FastForwardBy(kAuthRestartDelay);
+  TestCompletionCallback callback2;
+  int rv =
+      trans.RestartWithAuth(AuthCredentials(kFoo, kBar), callback2.callback());
+  EXPECT_THAT(callback2.GetResult(rv), IsOk());
+  ASSERT_TRUE(trans.GetResponseInfo());
+  EXPECT_EQ(200, trans.GetResponseInfo()->headers->response_code());
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeToResponseHeaders."),
+      ElementsAre(
+          Pair("Net.NetworkTransaction.TimeToResponseHeaders.MainFrame", 1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame",
+      kFirstResponseTime, 1);
+}
+
+// With two consecutive resends, each TimeBeforeRetry sample only covers its
+// own attempt, while the time to response headers covers all attempts.
+TEST_P(HttpNetworkTransactionTest, TimeBeforeRetryCoversOneAttempt) {
+  constexpr base::TimeDelta kFirstTime = base::Milliseconds(10);
+  constexpr base::TimeDelta kSecondTime = base::Milliseconds(25);
+  constexpr base::TimeDelta kThirdTime = base::Milliseconds(20);
+
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = GURL("http://www.example.org/");
+  request.is_main_frame_navigation = true;
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  const std::string request_text =
+      "GET / HTTP/1.1\r\n"
+      "Host: www.example.org\r\n"
+      "Connection: keep-alive\r\n\r\n";
+
+  MockWrite writes1[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads1[] = {MockRead(ASYNC, ERR_IO_PENDING, 1),
+                       MockRead(ASYNC, ERR_QUIC_HANDSHAKE_FAILED, 2)};
+  SequencedSocketData data1(reads1, writes1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+
+  MockWrite writes2[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads2[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED, 2)};
+  SequencedSocketData data2(reads2, writes2);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  MockWrite writes3[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads3[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, 2, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")};
+  SequencedSocketData data3(reads3, writes3);
+  session_deps_.socket_factory->AddSocketDataProvider(&data3);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback;
+  ASSERT_THAT(trans.Start(&request, callback.callback(), NetLogWithSource()),
+              IsError(ERR_IO_PENDING));
+
+  data1.RunUntilPaused();
+  FastForwardBy(kFirstTime);
+  data1.Resume();
+
+  data2.RunUntilPaused();
+  FastForwardBy(kSecondTime);
+  data2.Resume();
+
+  data3.RunUntilPaused();
+  FastForwardBy(kThirdTime);
+  data3.Resume();
+
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeBeforeRetry."),
+      ElementsAre(
+          Pair("Net.NetworkTransaction.TimeBeforeRetry."
+               "QuicGoawayRequestCanBeRetried",
+               1),
+          Pair("Net.NetworkTransaction.TimeBeforeRetry.QuicHandshakeFailed",
+               1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.QuicHandshakeFailed", kFirstTime,
+      1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.QuicGoawayRequestCanBeRetried",
+      kSecondTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame",
+      kFirstTime + kSecondTime + kThirdTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame.WithRetry",
+      kFirstTime + kSecondTime + kThirdTime, 1);
+}
+
+// A resend after a 421 response does not increment the retry counters, but it
+// still counts as a retry. The 421 response itself does not record the time to
+// response headers.
+TEST_P(HttpNetworkTransactionTest, TimeToResponseHeadersWithRetryOn421) {
+  ResendRequestTest(GURL("http://www.example.org/"),
+                    /*is_main_frame_navigation=*/true,
+                    MockRead(ASYNC,
+                             "HTTP/1.1 421 Misdirected Request\r\n"
+                             "Content-Length: 0\r\n\r\n"));
+
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Net.NetworkTransaction.TimeBeforeRetry."),
+      ElementsAre(Pair("Net.NetworkTransaction.TimeBeforeRetry.Other", 1)));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.Other", kFirstAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame.WithRetry",
+      kFirstAttemptTime + kSecondAttemptTime, 1);
+}
+
+// A restart before the response headers starts a new attempt, so the time
+// before a later retry does not include the time before the restart. The time
+// to response headers still starts at `Start()`.
+TEST_P(HttpNetworkTransactionTest,
+       TimeBeforeRetryResetsOnRestartIgnoringLastError) {
+  constexpr base::TimeDelta kRestartDelay = base::Milliseconds(50);
+
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = GURL("https://www.example.org/");
+  request.is_main_frame_navigation = true;
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  // The first connection fails with a certificate error.
+  StaticSocketDataProvider ssl_bad_certificate;
+  SSLSocketDataProvider ssl_bad(ASYNC, ERR_CERT_AUTHORITY_INVALID);
+  session_deps_.socket_factory->AddSocketDataProvider(&ssl_bad_certificate);
+  session_deps_.socket_factory->AddSSLSocketDataProvider(&ssl_bad);
+
+  const std::string request_text =
+      "GET / HTTP/1.1\r\n"
+      "Host: www.example.org\r\n"
+      "Connection: keep-alive\r\n\r\n";
+
+  // After the restart, the first attempt fails and the request is resent.
+  MockWrite writes1[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads1[] = {MockRead(ASYNC, ERR_IO_PENDING, 1),
+                       MockRead(ASYNC, ERR_QUIC_HANDSHAKE_FAILED, 2)};
+  SequencedSocketData data1(reads1, writes1);
+  SSLSocketDataProvider ssl1(ASYNC, OK);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+  session_deps_.socket_factory->AddSSLSocketDataProvider(&ssl1);
+
+  MockWrite writes2[] = {MockWrite(ASYNC, 0, request_text)};
+  MockRead reads2[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1),
+      MockRead(ASYNC, 2, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")};
+  SequencedSocketData data2(reads2, writes2);
+  SSLSocketDataProvider ssl2(ASYNC, OK);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+  session_deps_.socket_factory->AddSSLSocketDataProvider(&ssl2);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+  TestCompletionCallback callback;
+  ASSERT_THAT(trans.Start(&request, callback.callback(), NetLogWithSource()),
+              IsError(ERR_IO_PENDING));
+  ASSERT_THAT(callback.WaitForResult(), IsError(ERR_CERT_AUTHORITY_INVALID));
+
+  FastForwardBy(kRestartDelay);
+  ASSERT_THAT(trans.RestartIgnoringLastError(callback.callback()),
+              IsError(ERR_IO_PENDING));
+
+  data1.RunUntilPaused();
+  FastForwardBy(kFirstAttemptTime);
+  data1.Resume();
+
+  data2.RunUntilPaused();
+  FastForwardBy(kSecondAttemptTime);
+  data2.Resume();
+
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeBeforeRetry.QuicHandshakeFailed",
+      kFirstAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame",
+      kRestartDelay + kFirstAttemptTime + kSecondAttemptTime, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Net.NetworkTransaction.TimeToResponseHeaders.MainFrame.WithRetry",
+      kRestartDelay + kFirstAttemptTime + kSecondAttemptTime, 1);
 }
 
 }  // namespace net

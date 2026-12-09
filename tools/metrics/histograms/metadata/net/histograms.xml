@@ -5500,6 +5500,44 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="Net.NetworkTransaction.TimeToResponseHeaders{HostType}.MainFrame{WithRetry}"
+    units="ms" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>src/net/OWNERS</owner>
+  <summary>
+    The time from the HttpNetworkTransaction::Start() call to the first time the
+    transaction successfully reads final (non-informational) response headers,
+    for main frame navigation requests to {HostType}. {WithRetry}
+
+    The time includes attempts that were abandoned and resent (see
+    Net.NetworkTransaction.RetryReason) and restarts that happened before the
+    headers arrived. The stream request timing histograms such as
+    Net.NetworkTransaction.StreamRequestCompleteTime4 only cover the first
+    stream request, so this shows how much time retries cost, for example when a
+    QUIC session is handed to a request before its handshake is confirmed and
+    fails later.
+
+    Recorded at most once per transaction: a restart after the headers (e.g. for
+    HTTP authentication) does not record again. Not recorded for other request
+    types, or when the transaction ends before it reads final response headers.
+  </summary>
+  <token key="HostType">
+    <variant name=""
+        summary="hosts other than Google hosts that are expected to support
+                 HTTP/3"/>
+    <variant name=".GoogleHost"
+        summary="Google hosts that are expected to support HTTP/3"/>
+  </token>
+  <token key="WithRetry">
+    <variant name="" summary="Recorded whether or not the request was resent."/>
+    <variant name=".WithRetry"
+        summary="Recorded only when the request was resent at least once
+                 before the headers arrived, in addition to the histogram
+                 without this suffix."/>
+  </token>
+</histogram>
+
+<histogram
     name="Net.NetworkTransaction.TooManyRetriesOnConnectionErrors{Protocol}"
     enum="Boolean" expires_after="2027-05-09">
   <owner>bashi@chromium.org</owner>
@@ -5539,6 +5577,45 @@ chromium-metrics-reviews@google.com.
   <token key="HostType">
     <variant name=""/>
     <variant name="H3SupportedGoogleHost"/>
+  </token>
+</histogram>
+
+<histogram name="Net.NetworkTransaction{HostType}.TimeBeforeRetry.{Reason}"
+    units="ms" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>src/net/OWNERS</owner>
+  <summary>
+    The time an HttpNetworkTransaction spent in an attempt that it abandoned to
+    resend the request, for {HostType}, when the retry reason is {Reason}.
+    Measured from the start of the abandoned attempt (Start(), a Restart*()
+    call, or the previous resend) to the resend, so time spent in earlier
+    attempts of the same transaction is not included. Recorded once per resend,
+    together with the corresponding RetryReason histogram
+    (Net.NetworkTransaction.RetryReason or
+    Net.NetworkTransactionH3SupportedGoogleHost.RetryReason), for all request
+    types.
+
+    The stream request timing histograms such as
+    Net.NetworkTransaction.StreamRequestCompleteTime4 only cover the first
+    stream request. This shows how much time is lost before a retry, for example
+    when a QUIC session is handed to a request before its handshake is confirmed
+    and fails later.
+  </summary>
+  <token key="HostType">
+    <variant name=""
+        summary="hosts other than Google hosts that are expected to support
+                 HTTP/3"/>
+    <variant name="H3SupportedGoogleHost"
+        summary="Google hosts that are expected to support HTTP/3"/>
+  </token>
+  <token key="Reason">
+    <variant name="Other"
+        summary="any HttpNetworkTransactionRetryReason value that has no
+                 dedicated variant"/>
+    <variant name="QuicGoawayRequestCanBeRetried"
+        summary="QuicGoawayRequestCanBeRetried"/>
+    <variant name="QuicHandshakeFailed" summary="QuicHandshakeFailed"/>
+    <variant name="QuicProtocolError" summary="QuicProtocolError"/>
   </token>
 </histogram>
 

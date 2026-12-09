@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/byte_size.h"
@@ -346,6 +347,10 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   };
   static std::optional<RetryReason> GetRetryReasonForIOError(int error);
 
+  // Returns the suffix of the TimeBeforeRetry histograms for `retry_reason`.
+  static std::string_view RetryReasonToHistogramSuffix(
+      RetryReason retry_reason);
+
   // Resets the connection and the request headers for resend.  Called when
   // ShouldResendRequest() is true.
   void ResetConnectionAndRequestForResend(RetryReason retry_reason);
@@ -406,6 +411,10 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
 
   void RecordStreamRequestResult(int result);
 
+  // Records how long a main frame navigation took from `Start()` to its first
+  // final response headers. Records at most once per transaction.
+  void MaybeRecordTimeToResponseHeaders();
+
   // Called from DoCreateStreamComplete() to add trace event parameters.
   void AddTraceParamsForStreamRequestResult(perfetto::EventContext ctx,
                                             int result);
@@ -442,6 +451,14 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   NetLogWithSource net_log_;
 
   base::TimeTicks start_timeticks_;
+
+  // The time `Start()` was called. Unlike `start_timeticks_`, this is never
+  // reset, so it covers attempts that were abandoned for a resend or restart.
+  base::TimeTicks first_start_timeticks_;
+
+  // The time the current attempt started: `Start()`, a `Restart*()` call, or
+  // the latest resend.
+  base::TimeTicks attempt_start_timeticks_;
 
   // Reset to null at the start of the Read state machine.
   raw_ptr<const HttpRequestInfo> request_ = nullptr;
@@ -602,6 +619,13 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
 
   // Number of times the transaction was restarted via a RestartWith* call.
   size_t num_restarts_ = 0;
+
+  // True once the request was resent for any `RetryReason`. The retry
+  // counters above do not cover every reason.
+  bool has_resent_request_ = false;
+
+  // True once `MaybeRecordTimeToResponseHeaders()` recorded a sample.
+  bool recorded_time_to_response_headers_ = false;
 
   bool close_connection_on_destruction_ = false;
 

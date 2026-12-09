@@ -3556,6 +3556,7 @@ TEST_P(QuicNetworkTransactionTest,
     // These versions currently do not support Alt-Svc.
     return;
   }
+  base::HistogramTester histogram_tester;
   context_.params()->idle_connection_timeout = base::Seconds(5);
 
   // The request will initially go out over QUIC.
@@ -3642,6 +3643,10 @@ TEST_P(QuicNetworkTransactionTest,
   ExpectBrokenAlternateProtocolMapping();
   ASSERT_TRUE(http_data.AllWriteDataConsumed());
   ASSERT_TRUE(http_data.AllReadDataConsumed());
+
+  // The attempt over QUIC was abandoned for the resend over TCP.
+  histogram_tester.ExpectTotalCount(
+      "Net.NetworkTransaction.TimeBeforeRetry.QuicProtocolError", 1);
 }
 
 // Same as above, but the server sends a 103 Early Hints response before the

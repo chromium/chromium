@@ -8,6 +8,8 @@
 #include <optional>
 #include <queue>
 #include <set>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -442,6 +444,8 @@ int HttpNetworkTransaction::Start(const HttpRequestInfo* request_info,
   url_ = request_->url;
   network_anonymization_key_ = request_->network_anonymization_key;
   start_timeticks_ = base::TimeTicks::Now();
+  first_start_timeticks_ = start_timeticks_;
+  attempt_start_timeticks_ = start_timeticks_;
 #if BUILDFLAG(ENABLE_REPORTING)
   // Store values for later use in NEL report generation.
   request_method_ = request_->method;
@@ -498,6 +502,7 @@ int HttpNetworkTransaction::RestartIgnoringLastError(
     return ERR_TOO_MANY_RETRIES;
 
   terminal_state_ = TerminalState::kAborted;
+  attempt_start_timeticks_ = base::TimeTicks::Now();
   next_state_ = STATE_CREATE_STREAM;
 
   int rv = DoLoop(OK);
@@ -1868,6 +1873,8 @@ int HttpNetworkTransaction::DoReadHeadersComplete(int result) {
   }
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 
+  MaybeRecordTimeToResponseHeaders();
+
   headers_valid_ = true;
 
   // We have reached the end of Start state machine, set the RequestInfo to
@@ -2241,6 +2248,21 @@ HttpNetworkTransaction::GetRetryReasonForIOError(int error) {
   return std::nullopt;
 }
 
+// static
+std::string_view HttpNetworkTransaction::RetryReasonToHistogramSuffix(
+    RetryReason retry_reason) {
+  switch (retry_reason) {
+    case RetryReason::kQuicHandshakeFailed:
+      return "QuicHandshakeFailed";
+    case RetryReason::kQuicProtocolError:
+      return "QuicProtocolError";
+    case RetryReason::kQuicGoawayRequestCanBeRetried:
+      return "QuicGoawayRequestCanBeRetried";
+    default:
+      return "Other";
+  }
+}
+
 // This method determines whether it is safe to resend the request after an
 // IO error. It should only be called in response to errors received before
 // final set of response headers have been successfully parsed, that the
@@ -2459,10 +2481,11 @@ void HttpNetworkTransaction::ResetStateForAuthRestart() {
   net_error_details_.quic_broken = false;
   net_error_details_.quic_connection_error = quic::QUIC_NO_ERROR;
   terminal_state_ = TerminalState::kAborted;
+  attempt_start_timeticks_ = base::TimeTicks::Now();
 #if BUILDFLAG(ENABLE_REPORTING)
   network_error_logging_report_generated_ = false;
   network_error_logging_report_deferred_ = false;
-  start_timeticks_ = base::TimeTicks::Now();
+  start_timeticks_ = attempt_start_timeticks_;
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 }
 
@@ -2506,11 +2529,20 @@ void HttpNetworkTransaction::ResetConnectionAndRequestForResend(
 
   // TODO:(crbug.com/1495705): Remove this CHECK after fixing the bug.
   CHECK(request_);
+  const bool is_google_host = IsGoogleHostWithAlpnH3(url_.host());
   base::UmaHistogramEnumeration(
-      IsGoogleHostWithAlpnH3(url_.host())
-          ? "Net.NetworkTransactionH3SupportedGoogleHost.RetryReason"
-          : "Net.NetworkTransaction.RetryReason",
+      is_google_host ? "Net.NetworkTransactionH3SupportedGoogleHost.RetryReason"
+                     : "Net.NetworkTransaction.RetryReason",
       retry_reason);
+
+  // `attempt_start_timeticks_` is reset by `ResetStateForRestart()` below.
+  base::UmaHistogramMediumTimes(
+      base::StrCat(
+          {is_google_host ? "Net.NetworkTransactionH3SupportedGoogleHost"
+                          : "Net.NetworkTransaction",
+           ".TimeBeforeRetry.", RetryReasonToHistogramSuffix(retry_reason)}),
+      base::TimeTicks::Now() - attempt_start_timeticks_);
+  has_resent_request_ = true;
 
   if (stream_.get()) {
     stream_->Close(true);
@@ -2851,6 +2883,25 @@ void HttpNetworkTransaction::RecordStreamRequestResult(int result) {
   } else {
     base::UmaHistogramSparse("Net.NetworkTransaction.StreamRequestErrorCode4",
                              -result);
+  }
+}
+
+void HttpNetworkTransaction::MaybeRecordTimeToResponseHeaders() {
+  if (recorded_time_to_response_headers_ ||
+      !request_->is_main_frame_navigation) {
+    return;
+  }
+  recorded_time_to_response_headers_ = true;
+
+  const std::string histogram_name = base::StrCat(
+      {"Net.NetworkTransaction.TimeToResponseHeaders.",
+       IsGoogleHostWithAlpnH3(url_.host()) ? "GoogleHost." : "", "MainFrame"});
+  const base::TimeDelta elapsed =
+      base::TimeTicks::Now() - first_start_timeticks_;
+  base::UmaHistogramMediumTimes(histogram_name, elapsed);
+  if (has_resent_request_) {
+    base::UmaHistogramMediumTimes(base::StrCat({histogram_name, ".WithRetry"}),
+                                  elapsed);
   }
 }
 
