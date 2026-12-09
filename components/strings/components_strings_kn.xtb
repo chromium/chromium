@@ -2907,6 +2907,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> ನಿಂದ</translation>
 <translation id="5843987376989109187">ಈ ಭಾಷೆಯು ಇನ್ನೂ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ.
     <ph name="BEGIN_LINK" />ಇನ್ನಷ್ಟು ತಿಳಿಯಿರಿ<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">ನಿಮ್ಮ ಸಂಸ್ಥೆಯು ನೆಟ್‌ವರ್ಕ್ ಟ್ರಾಫಿಕ್ ಅನ್ನು ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡುತ್ತದೆ</translation>
 <translation id="5848445080378515710">ನಿಮ್ಮ ಆರ್ಡರ್ ಅನ್ನು ನೀವು ಪರಿಶೀಲಿಸಿದ ನಂತರ, ನೀವು ಸೈನ್ ಇನ್ ಮಾಡಬೇಕು ಅಥವಾ <ph name="BNPL_ISSUER_NAME" /> ಖಾತೆಯನ್ನು ರಚಿಸಬೇಕು. ಈ ಖಾತೆಯನ್ನು Google Wallet ನಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಲಿಂಕ್ ಮಾಡಲಾಗುತ್ತದೆ.</translation>
 <translation id="5848916806551637625">Pix ಖಾತೆಯನ್ನು <ph name="ACCOUNT_EMAIL" /> ಗೆ ಲಿಂಕ್ ಮಾಡಲಾಗುತ್ತದೆ. Pix ಕೋಡ್ ಪತ್ತೆ ಮಾಡುವಿಕೆಯನ್ನು ಆಫ್ ಮಾಡಲು, <ph name="BEGIN_LINK1" />Chrome ಸೆಟ್ಟಿಂಗ್‌ಗಳಿಗೆ<ph name="END_LINK1" /> ಹೋಗಿ.</translation>
 <translation id="5851548754964597211">ಟ್ಯಾಬ್ ಪಟ್ಟಿ</translation>
@@ -3335,6 +3336,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ಎಡಭಾಗದಲ್ಲಿ ಎರಡು ತೂತುಗಳನ್ನು ಮಾಡಿ</translation>
 <translation id="6550245281449521513">ಮೌಸ್ ಲಾಕ್ ಅನ್ನು ಅನುಮತಿಸಲಾಗುವುದಿಲ್ಲ</translation>
+<translation id="6550289909915742225">ಡೀಲ್‌ಗಳು ಮತ್ತು ರಿವಾರ್ಡ್‌ಗಳು</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ಹೊಸತು</translation>
 <translation id="6552244083450538912">ನಿಮ್ಮ ಚಟುವಟಿಕೆಗಳು ಇವರಿಗೆ ಕಾಣಿಸಬಹುದು: ನೀವು ಭೇಟಿ ನೀಡುವ ವೆಬ್‌ಸೈಟ್‌ಗಳು, ನಿಮ್ಮ ಉದ್ಯೋಗದಾತರು ಅಥವಾ ಶಾಲೆ, ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸೇವೆ ಒದಗಿಸುವವರು</translation>
 <translation id="6552566579578780089">ಪಾವತಿಗಳು</translation>
@@ -4625,6 +4627,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ಎಂಬೆಡ್ ಮಾಡಲಾದ ಕಂಟೆಂಟ್</translation>
 <translation id="8757526089434340176">Google Pay ಆಫರ್ ಲಭ್ಯವಿದೆ</translation>
+<translation id="8757610766390556726">ಡೀಲ್‌ಗಳು ಮತ್ತು ರಿವಾರ್ಡ್‌ಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ</translation>
 <translation id="8758529215314160755">ನಿಮ್ಮ <ph name="BEGIN_LINK" />Google ಖಾತೆ <ph name="END_LINK" /><ph name="ACCOUNT" /> ನಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರನ್ನು ನೀವು ಎಡಿಟ್ ಮಾಡಬಹುದು.</translation>
 <translation id="8759274551635299824">ಈ ಕಾರ್ಡ್‌ನ ಅವಧಿ ಮುಕ್ತಾಯವಾಗಿದೆ</translation>
 <translation id="87601671197631245">ಈ ಸೈಟ್ ಹಳೆಯ ಸುರಕ್ಷತಾ ಕಾನ್ಫಿಗರೇಶನ್ ಅನ್ನು ಬಳಸುತ್ತದೆ, ಇದು ನಿಮ್ಮ ಮಾಹಿತಿಯನ್ನು ಈ ಸೈಟ್‌ಗೆ ಕಳುಹಿಸಿದಾಗ ಅದನ್ನು (ಉದಾಹರಣೆಗೆ, ಪಾಸ್‌ವರ್ಡ್‌ಗಳು, ಸಂದೇಶಗಳು ಅಥವಾ ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್‌ಗಳು) ಬಹಿರಂಗಪಡಿಸಬಹುದು.</translation>

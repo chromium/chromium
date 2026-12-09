@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">“<ph name="SELECTION" />” ಕುರಿತು ಕೇಳಿ</translation>
 <translation id="1095879482467973146">ವೆಬ್‌ನಲ್ಲಿನ Google Password Manager</translation>
 <translation id="1097016918605049747">ಈ ಪುಟವನ್ನು ಅನುವಾದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{ಹಂಚಿಕೊಳ್ಳಿ}=1{(1) ಹಂಚಿಕೊಳ್ಳಿ}one{(#) ಹಂಚಿಕೊಳ್ಳಿ}other{(#) ಹಂಚಿಕೊಳ್ಳಿ}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" /> ಸಾಧನದಿಂದ ಚಿತ್ರವನ್ನು ಕಾಪಿ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="1100040363679327583">ಕಾರ್ಯವನ್ನು ಪರಿಶೀಲಿಸಿ. Gemini ಅನ್ನು ಕೇಳಿ</translation>
 <translation id="1100504063505580045">ಪ್ರಸ್ತುತ ಐಕಾನ್</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">ಅಪ್ಲಿಕೇಶನ್ ಅನ್ನು ಪ್ರಾರಂಭಿಸಿ</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" /> ಗಾಗಿ ಪ್ರಯೋಗದ ಸ್ಥಿತಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="1241968867980182121">ಮೇಲಿನ ವೀಕ್ಷಣೆಯನ್ನು ಮುಚ್ಚಿರಿ</translation>
+<translation id="1242021766834951264">Gemini ಮೂಲಕ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ</translation>
 <translation id="1242044645101871359">ಪುನಃ ಸೈನ್ ಇನ್ ಮಾಡಿ</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> ನಿಮ್ಮ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಮರುಹೊಂದಿಸಲು ಬಯಸುತ್ತದೆ.</translation>
 <translation id="1243314992276662751">ಅಪ್‌ಲೋಡ್</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">ಪ್ರಿಂಟರ್ ಹೊಂದಿಸುವಲ್ಲಿ ದೋಷ ಸಂಭವಿಸಿದೆ</translation>
 <translation id="1398853756734560583">ಗರಿಷ್ಠಗೊಳಿಸು</translation>
 <translation id="1402426911829176748">ನಿಮ್ಮ ಸಾಧನಕ್ಕೆ ಕನೆಕ್ಟ್ ಮಾಡಲಾಗುತ್ತಿದೆ</translation>
+<translation id="1404030265605479999">Gemini ಆಯ್ದ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಮಾತ್ರ ನೋಡುತ್ತದೆ</translation>
 <translation id="1405779994569073824">ಕ್ರ್ಯಾಶ್ ಆಗಿದೆ.</translation>
 <translation id="1407135791313364759">ಎಲ್ಲವನ್ನೂ ತೆರೆಯಿರಿ</translation>
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> ಗಾಗಿ ಎಡಿಟ್ ಡೈಲಾಗ್ ಅನ್ನು ತೆರೆಯಲು ಕ್ಲಿಕ್ ಮಾಡಿ</translation>
@@ -1594,6 +1597,7 @@
 <translation id="2744221223678373668">ಹಂಚಿಕೊಳ್ಳಲಾಗಿರುವುದು</translation>
 <translation id="2744919074068076548">ಸ್ಪ್ಲಿಟ್ ವ್ಯೂ ಅನ್ನು ತೆರೆಯಿರಿ</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
+<translation id="2747970947836470432"><ph name="ORIGIN" /> ಜೊತೆಗೆ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ</translation>
 <translation id="2749881179542288782">ವ್ಯಾಕರಣವನ್ನು ಕಾಗುಣಿತದೊಂದಿಗೆ ಪರಿಶೀಲಿಸಿ</translation>
 <translation id="2750602041558385535">ಪರಿಶೀಲಿಸದ ಡೌನ್‌ಲೋಡ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</translation>
 <translation id="2751320815618312249">+ ಇನ್ನೂ <ph name="NUM" /></translation>
@@ -2030,6 +2034,7 @@
 <translation id="3209703592917353472">ನೀವು ಭೇಟಿ ನೀಡುವ ಸೈಟ್, ಸೈಟ್‌ನಲ್ಲಿನ ನಿಮ್ಮ ಚಟುವಟಿಕೆಯನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, ಇದರಿಂದ ಅದು ನಿರೀಕ್ಷಿಸಿದಂತೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ — ಉದಾಹರಣೆಗೆ, ಸೈಟ್‌ಗೆ ನಿಮ್ಮನ್ನು ಸೈನ್ ಇನ್ ಆಗಿರಿಸಲು ಅಥವಾ ನಿಮ್ಮ ಶಾಪಿಂಗ್ ಕಾರ್ಟ್‌ನಲ್ಲಿರುವ ಐಟಂಗಳನ್ನು ಸೇವ್ ಮಾಡಲು. ಸಾಮಾನ್ಯವಾಗಿ ಈ ಮಾಹಿತಿಯನ್ನು ಸೈಟ್‌ಗಳು ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ತಾತ್ಕಾಲಿಕವಾಗಿ ಉಳಿಸುತ್ತವೆ.</translation>
 <translation id="3210736980143419785">ಡೌನ್‌ಲೋಡ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</translation>
 <translation id="321084946921799184">ಹಳದಿ ಮತ್ತು ಬಿಳಿ</translation>
+<translation id="3212691651066766046">ಪ್ರಿವ್ಯೂ ಮಾಡಲು ಟ್ಯಾಬ್ ಅನ್ನು ಹೋವರ್ ಮಾಡಿ ಅಥವಾ ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="321367297115597343">ಈ ಫೋಲ್ಡರ್‌ಗೆ ಬುಕ್‌ಮಾರ್ಕ್ ಅನ್ನು ಸೇರಿಸಿ</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> ಧ್ವನಿಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...</translation>
 <translation id="3217843140356091325">ಶಾರ್ಟ್‌ಕಟ್ ರಚಿಸಬೇಕೇ?</translation>
@@ -2908,6 +2913,7 @@
 <translation id="4120817667028078560">ಹಾದಿ ತುಂಬಾ ಉದ್ದವಾಗಿದೆ</translation>
 <translation id="4124823734405044952">ನಿಮ್ಮ ಭದ್ರತೆ ಕೀ ಅನ್ನು ಮರುಹೊಂದಿಸಲಾಗಿದೆ</translation>
 <translation id="4124935795427217608">ಯುನಿಕಾರ್ನ್</translation>
+<translation id="4125194502694636697">ಸೈಟ್ ಆಯ್ಕೆಮಾಡಿದ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಮಾತ್ರ ನೋಡುತ್ತದೆ</translation>
 <translation id="412730574613779332">ಸ್ಪ್ಯಾಂಡೆಕ್ಸ್</translation>
 <translation id="4130199216115862831">ಸಾಧನದ ಲಾಗ್</translation>
 <translation id="4130948219446157616">ಕೆಳಗಿನ ವೀಕ್ಷಣೆಯನ್ನು ಮುಚ್ಚಿರಿ</translation>
@@ -4600,6 +4606,7 @@
 <translation id="6027945736510816438">ನೀವು ಹುಡುಕುತ್ತಿರುವುದು <ph name="WEBSITE" /> ತಾನೇ?</translation>
 <translation id="6028117231645531007">ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಸೇರಿಸಿ</translation>
 <translation id="6032715498678347852">ಈ ಸೈಟ್‌ಗೆ ವಿಸ್ತರಣೆ ಪ್ರವೇಶವನ್ನು ನೀಡಲು, ಇದನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ.</translation>
+<translation id="6034356080386006056">ಇತರ ವಿಂಡೋಗಳು</translation>
 <translation id="6037727536002947990">ಜಿಯಾನ್ ರಾಷ್ಟ್ರೀಯ ಉದ್ಯಾನ</translation>
 <translation id="6038929619733116134">ಅತಿಕ್ರಮಣಕಾರಿಯಾಗಿರುವ ಅಥವಾ ತಪ್ಪುದಾರಿಗೆಳೆಯುವ ಜಾಹೀರಾತುಗಳನ್ನು ಸೈಟ್ ತೋರಿಸಿದಲ್ಲಿ ಅದನ್ನು ನಿರ್ಬಂಧಿಸಿ</translation>
 <translation id="6040143037577758943">ಮುಚ್ಚಿರಿ</translation>
@@ -4667,6 +4674,7 @@
 <translation id="611080676871930948">ರೀಡಿಂಗ್ ಮೋಡ್ ಕುರಿತು ಫೀಡ್‌ಬ್ಯಾಕ್ ಕಳುಹಿಸಿ</translation>
 <translation id="611445235536308485">ಶೀರ್ಷಿಕೆರಹಿತ ಕಾರ್ಯ</translation>
 <translation id="6119008366402292080">ಯಾವುದೇ ಪ್ರಿಂಟರ್ ಲಭ್ಯವಿಲ್ಲ</translation>
+<translation id="6120683816534325867">ಟ್ಯಾಬ್‌ಗಳನ್ನು ಹಿಂದಕ್ಕೆ ಸ್ಕ್ರಾಲ್ ಮಾಡಿ</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> ಗೆ ಸಂಬಂಧಿಸಿದ <ph name="USERNAME" /> ಬಳಕೆದಾರರ ಹೆಸರಿನ ಜೊತೆಗೆ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ವೀಕ್ಷಿಸಿ</translation>
 <translation id="6122093587541546701">ಇಮೇಲ್ (ಐಚ್ಛಿಕ):</translation>
 <translation id="6122095009389448667">ಕ್ಲಿಪ್‌ಬೋರ್ಡ್ ಅನ್ನು ನೋಡದಂತೆ ಈ ಸೈಟ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸುವುದನ್ನು ಮುಂದುವರಿಸಿ</translation>
@@ -5052,6 +5060,7 @@
 <translation id="6543442716664192638">ಪ್ರೊಫೈಲ್ ರಚಿಸಬೇಕೇ?</translation>
 <translation id="654871471440386944">ಕೆರೆಟ್ ಬ್ರೌಸಿಂಗ್ ಆನ್ ಮಾಡಬೇಕೆ?</translation>
 <translation id="6549689063733911810">ಇತ್ತೀಚಿನದು</translation>
+<translation id="6550289909915742225">ಡೀಲ್‌ಗಳು ಮತ್ತು ರಿವಾರ್ಡ್‌ಗಳು</translation>
 <translation id="6550675742724504774">ಆಯ್ಕೆಗಳು</translation>
 <translation id="6550790536557204077"><ph name="MANAGER" /> ನಿಂದ <ph name="BEGIN_LINK" />ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಅನ್ನು ನಿರ್ವಹಿಸಲಾಗುತ್ತಿದೆ<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">ಅಪಾಯಕಾರಿ ವೆಬ್‌ಸೈಟ್‌ಗಳು, ಡೌನ್‌ಲೋಡ್‌ಗಳು ಮತ್ತು ಎಕ್ಸ್‌ಟೆನ್ಶನ್‌ಗಳ ಸಂಬಂಧಿಸಿದಂತೆ ನಿಮಗೆ ರಕ್ಷಣೆ ನೀಡುವುದಿಲ್ಲ. ಇತರ Google ಉತ್ಪನ್ನಗಳಲ್ಲಿನ ನಿಮ್ಮ ಸುರಕ್ಷಿತ ಬ್ರೌಸಿಂಗ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.</translation>
@@ -5666,6 +5675,7 @@
 <translation id="718427252411067142">ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಇತರರು ಬಳಸದಂತೆ ತಡೆಯುವ ಸಲುವಾಗಿ, ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಬದಲಾಯಿಸಲು ಆ್ಯಪ್ ತೆರೆಯಿರಿ</translation>
 <translation id="718512729823942418">ಯಾವುದೇ ಮೈಕ್ರೊಫೋನ್‌ ಲಭ್ಯವಿಲ್ಲ</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> ಗೆ ಈ ಫೋಲ್ಡರ್ ಅನ್ನು ತೆರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ ಏಕೆಂದರೆ ಇದರಲ್ಲಿ ಸಿಸ್ಟಂ ಫೈಲ್‍‍ಗಳಿವೆ</translation>
+<translation id="7186467208993616698">ಟ್ಯಾಬ್‌ಗಳನ್ನು ಮುಂದಕ್ಕೆ ಸ್ಕ್ರಾಲ್ ಮಾಡಿ</translation>
 <translation id="7186568385131859684">Google ಸೇವೆಗಳಾದ್ಯಂತ ನಿಮ್ಮ ಇತರ ಡೇಟಾದೊಂದಿಗೆ ಬ್ರೌಸಿಂಗ್ ಇತಿಹಾಸವನ್ನು ಹೇಗೆ ಬಳಸಲಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ನಿಯಂತ್ರಿಸಿ</translation>
 <translation id="7186903260115204164">ಹೊಸ ಡ್ರಾಯಿಂಗ್ ಟೂಲ್‌ನೊಂದಿಗೆ ಫ್ರೀಹ್ಯಾಂಡ್ ಡ್ರಾಯಿಂಗ್‌ಗಳು, ಸಹಿಗಳು ಮತ್ತು ಹೈಲೈಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ</translation>
 <translation id="7186935534137027449">ಆ್ಯಪ್ ಕಮಾಂಡ್</translation>
@@ -5677,6 +5687,7 @@
 <translation id="7191063546666816478">ಕೆಲವು ಬೆಂಬಲಿಸಿದ ಲಿಂಕ್‌ಗಳು ಈಗಲೂ <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ಮತ್ತು ಇನ್ನೂ <ph name="NUMBER_OF_OTHER_APPS" /> ಇತರ ಆ್ಯಪ್‌ಗಳಲ್ಲಿ ತೆರೆದುಕೊಳ್ಳುತ್ತವೆ.</translation>
 <translation id="7191631508323321927">ಹಾಲ್‌ವೇ</translation>
 <translation id="7191632649590906354">ಈಗ ನಿಮ್ಮ ಕುಟುಂಬದ ಸದಸ್ಯರು Google Password Manager ಅನ್ನು ಬಳಸುವಾಗ ನಿಮ್ಮ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಬಳಸಬಹುದು. ಅವರಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಲು <ph name="WEBSITE" /> ಗೆ ಹೋಗಲು ಹೇಳಿ.</translation>
+<translation id="7193316103691252734">ಯಾವುದೇ ಹೊಂದಾಣಿಕೆಯ ಟ್ಯಾಬ್‌ಗಳಿಲ್ಲ</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> ಗಾಗಿ ಯಾವುದೇ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಉಳಿಸಿಲ್ಲ</translation>
 <translation id="7193887851827841439">ಮಾಧ್ಯಮ ಕಂಟ್ರೋಲ್‌ಗಳಿಂದ ವೀಡಿಯೊ ಫ್ರೇಮ್‌ನ ಚಿತ್ರವನ್ನು ಸೇವ್ ಮಾಡಿ</translation>
 <translation id="7194343495483122559">ಟ್ಯಾಬ್‌ಗಳನ್ನು ವಿಸ್ತರಿಸಿ</translation>
@@ -6061,6 +6072,7 @@
 <translation id="7612989789287281429">ನಿಮ್ಮನ್ನು ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</translation>
 <translation id="76131528886466333">Microsoft Edge ಗಾಗಿ Google Search ಎಕ್ಸ್‌ಟೆನ್ಶನ್ ಅನ್ನು ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" /> ಮೇಲೆ ಫೋಕಸ್ ಮಾಡಲಾಗಿದೆ</translation>
+<translation id="7615983329033515783">ಯಾವುದೇ ತೆರೆದ ಟ್ಯಾಬ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ</translation>
 <translation id="7616964248951412133">ಗೇಮ್‌ಗಳು ಅಥವಾ ರಿಮೋಟ್ ಡೆಸ್ಕ್‌ಟಾಪ್ ಆ್ಯಪ್‌ಗಳಂತಹ ನಿಮ್ಮ ಮೌಸ್‌ನ ಇನ್‌ಪುಟ್ ಅನ್ನು ಕ್ಯಾಪ್ಚರ್ ಮಾಡಲು ಮತ್ತು ಬಳಸಲು ಸೈಟ್‌ಗಳು ಈ ಫೀಚರ್ ಅನ್ನು ಬಳಸುತ್ತವೆ.</translation>
 <translation id="7617648809369507487">ಶಾಂತವಾದ ಸಂದೇಶ ಕಳುಹಿಸುವಿಕೆಯನ್ನು ಬಳಸಿ</translation>
 <translation id="7620049858153799769">Gemini ಅನ್ನು ಸುಧಾರಿಸಲು ಹಂಚಿಕೊಂಡ ಟ್ಯಾಬ್‌ಗಳ ಕುರಿತಾದ ಸಂಭಾಷಣೆಗಳನ್ನು ಮಾನವ ರಿವ್ಯೂವರ್‌ಗಳು ನೋಡಬಹುದು.</translation>

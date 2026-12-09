@@ -2440,6 +2440,7 @@
 <translation id="3619115746895587757">קפוצ'ינו</translation>
 <translation id="3619294456800709762">אתרים יכולים להפעיל את מצב 'תמונה בתוך תמונה' אוטומטית</translation>
 <translation id="3620136223548713675">מיקום גאוגרפי</translation>
+<translation id="3620199734340040152">הגדרות קשורות</translation>
 <translation id="3621841019087952625">אגדיר אחר כך</translation>
 <translation id="3623318122257816196">לאתרים שמבקרים בהם יש אפשרות להטמיע תוכן מאתרים אחרים, למשל תמונות, מודעות וטקסט. האתרים האחרים האלה יכולים לבקש הרשאה להשתמש במידע שהם שמרו עליך בזמן הגלישה באתר.</translation>
 <translation id="362333465072914957">‏בהמתנה להנפקת אישור על ידי ה-CA</translation>
@@ -2741,6 +2742,7 @@
 <translation id="3899457911440165602">אירעה שגיאה במחיקת האישור</translation>
 <translation id="3900966090527141178">ייצוא סיסמאות</translation>
 <translation id="3904572359926093799">נקודת אחיזה לשינוי הגודל של התצוגה המפוצלת (ניתנת לגרירה)</translation>
+<translation id="3908715699339898190">‏הקראה מבוססת AI</translation>
 <translation id="3909456989251621103">‏אם מוחקים אישור שרת, Chrome לא ישתמש בו יותר כדי לזהות שרתים.</translation>
 <translation id="3909701002594999354">הצגת כל &amp;הפקדים</translation>
 <translation id="3909791450649380159">גז&amp;ירה</translation>
@@ -3742,6 +3744,7 @@
 <translation id="5020008942039547742">בחירת חלון אחר</translation>
 <translation id="5020146655450187658">‏אין לך חיבור לאינטרנט. כדי להגדיר את האתרים שבהם Gemini יכול להכניס אותך לחשבון, צריך לבדוק את החיבור לאינטרנט.</translation>
 <translation id="5021500396464456616">עליך ליצור קשר עם המשתמש ששלח את הקישור</translation>
+<translation id="5022002733221273941">תוכן הדף</translation>
 <translation id="5024511550058813796">תהיה לך גישה להיסטוריה שלך בכל המכשירים המסונכרנים, כך שתהיה לך אפשרות להמשיך מהמקום שבו הפסקת.</translation>
 <translation id="5024992827689317672">הנתונים נמחקו</translation>
 <translation id="5026572062076949786">controls, customization, language, privacy, defaults, advanced</translation>
@@ -5935,6 +5938,7 @@
 <translation id="7425037327577270384">עזרה בכתיבה</translation>
 <translation id="7427348830195639090">דף רקע: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">הפרופיל הזה מנוהל</translation>
+<translation id="7428628421298269695">שימוש בקלט קולי</translation>
 <translation id="7429568074268678162">‏הקובץ <ph name="FILENAME" /> עלול להיות מסוכן. כדאי להוסיף סיסמה אם רוצים ש-Chrome יאמת את הקובץ, או שאפשר להוריד אותו ישירות.</translation>
 <translation id="7431719494109538750">‏לא נמצאו התקני HID</translation>
 <translation id="7431991332293347422">קביעת אופן השימוש בהיסטוריית הגלישה להתאמה אישית של החיפוש ועוד</translation>
@@ -6609,6 +6613,7 @@
 <translation id="8189257540098107776">‏לא ניתן להתחבר למנהל הסיסמאות של Google</translation>
 <translation id="8191230140820435481">לנהל את היישומים, התוספים והעיצובים שלך</translation>
 <translation id="8192944472786724289">האפליקציה <ph name="APP_NAME" /> מבקשת הרשאה לשתף את המסך שלך.</translation>
+<translation id="8192987867137903606">הפסקת הקלט הקולי</translation>
 <translation id="8193195501228940758">הסרת <ph name="WEBSITE" /></translation>
 <translation id="8197673340773315084">יש להוסיף שם או תווית, כמו 'עבודה' או 'אישי'</translation>
 <translation id="8198181050118789419">עיצוב: <ph name="THEME_NAME" /></translation>

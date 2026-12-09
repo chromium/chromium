@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />에서</translation>
 <translation id="5843987376989109187">아직 지원되지 않는 언어입니다.
     <ph name="BEGIN_LINK" />자세히 알아보기<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">조직에서 네트워크 트래픽을 모니터링합니다.</translation>
 <translation id="5848445080378515710">주문을 검토한 후에는 <ph name="BNPL_ISSUER_NAME" />에 로그인하거나 계정을 만들어야 합니다. 이 계정은 Google 월렛에 자동으로 연결됩니다.</translation>
 <translation id="5848916806551637625">Pix 계정이 <ph name="ACCOUNT_EMAIL" />에 연결됩니다. Pix 코드 감지를 사용 중지하려면 <ph name="BEGIN_LINK1" />Chrome 설정<ph name="END_LINK1" />으로 이동하세요.</translation>
 <translation id="5851548754964597211">탭 목록</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">왼쪽 2공 펀칭</translation>
 <translation id="6550245281449521513">마우스 잠금이 허용되지 않음</translation>
+<translation id="6550289909915742225">특가 및 리워드</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, new</translation>
 <translation id="6552244083450538912">방문한 웹사이트, 고용주 또는 학교, 인터넷 서비스 제공업체(ISP)에서 내 활동을 볼 수 있습니다.</translation>
 <translation id="6552566579578780089">결제</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">삽입한 콘텐츠</translation>
 <translation id="8757526089434340176">Google Pay 쿠폰 이용 가능</translation>
+<translation id="8757610766390556726">특가 및 리워드 자동 완성</translation>
 <translation id="8758529215314160755"><ph name="BEGIN_LINK" />Google 계정<ph name="END_LINK" /> <ph name="ACCOUNT" />에서 이름을 수정할 수 있습니다</translation>
 <translation id="8759274551635299824">만료된 카드입니다.</translation>
 <translation id="87601671197631245">이 사이트에서는 오래된 보안 설정을 사용하므로 개인정보(예: 비밀번호, 메시지 또는 신용카드)를 이 사이트로 전송할 경우 정보가 유출될 수도 있습니다.</translation>

@@ -2912,6 +2912,7 @@
 <translation id="5841007907672481419">‫<ph name="TYPE_1" /> سے</translation>
 <translation id="5843987376989109187">یہ زبان ابھی تک تعاون یافتہ نہیں ہے۔
     <ph name="BEGIN_LINK" />مزید جانیں<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">آپ کی تنظیم نیٹ ورک ٹریفک کی نگرانی کرتی ہے</translation>
 <translation id="5848445080378515710">‏اپنے آرڈر کا جائزہ لینے کے بعد، آپ کو <ph name="BNPL_ISSUER_NAME" /> کے ساتھ اکاؤنٹ میں سائن ان کرنا ہوگا یا نیا تخلیق کرنا ہوگا۔ یہ اکاؤنٹ خودکار طور پر Google والٹ میں لنک ہو جائے گا۔</translation>
 <translation id="5848916806551637625">‏‫Pix اکاؤنٹ <ph name="ACCOUNT_EMAIL" /> سے لنک ہو جائے گا۔ ‫Pix کوڈ کا پتہ لگانے کی خصوصیت کو آف کرنے کے لیے <ph name="BEGIN_LINK1" />Chrome کی ترتیبات<ph name="END_LINK1" /> پر جائیں۔</translation>
 <translation id="5851548754964597211">ٹیب کی فہرست</translation>
@@ -3341,6 +3342,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">بائیں طرف دُہرا سوراخ</translation>
 <translation id="6550245281449521513">ماؤس لاک کی اجازت نہیں ہے</translation>
+<translation id="6550289909915742225">ڈیلز اور انعامات</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />، نیا</translation>
 <translation id="6552244083450538912">آپ کی سرگرمی ان کو نظر آ سکتی ہے: آپ کی ملاحظہ کردہ ویب سائٹس، آپ کا آجر یا اسکول، آپ کا انٹرنیٹ سروس پرووائیڈر</translation>
 <translation id="6552566579578780089">ادائیگیاں</translation>
@@ -4630,6 +4632,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">سرایت کردہ مواد</translation>
 <translation id="8757526089434340176">‏Google Pay کی پیشکش دستیاب ہے</translation>
+<translation id="8757610766390556726">ڈیلز اور انعامات پُر کریں</translation>
 <translation id="8758529215314160755">‏آپ <ph name="BEGIN_LINK" />اپنے Google اکاؤنٹ <ph name="END_LINK" /> <ph name="ACCOUNT" /> میں اپنے نام میں ترمیم کر سکتے ہیں۔</translation>
 <translation id="8759274551635299824">اس کارڈ کی میعاد ختم ہو گئی ہے</translation>
 <translation id="87601671197631245">یہ سائٹ پرانی سیکیورٹی کنفیگریشن کو استعمال کر رہی ہے جو اس سائٹ پر بھیجے جانے پر آپ کی معلومات (مثلاً، پاس ورڈز، پیغامات یا کریڈٹ کارڈز) کو ظاہر کر سکتی ہے۔</translation>

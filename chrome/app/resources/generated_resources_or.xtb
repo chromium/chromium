@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">“<ph name="SELECTION" />” ବିଷୟରେ ପଚାରନ୍ତୁ</translation>
 <translation id="1095879482467973146">ୱେବରେ Google Password Manager</translation>
 <translation id="1097016918605049747">ଏହି ପୃଷ୍ଠାଟିକୁ ଅନୁବାଦ କରାଯାଇପାରିଲା ନାହିଁ</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{ସେୟାର କରନ୍ତୁ}=1{ସେୟାର କରନ୍ତୁ (1)}other{ସେୟାର କରନ୍ତୁ (#)}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" />ରୁ କପି କରାଯାଇଥିବା ଛବି</translation>
 <translation id="1100040363679327583">ଟାସ୍କର ରିଭ୍ୟୁ କରନ୍ତୁ। Geminiକୁ ପଚାରନ୍ତୁ</translation>
 <translation id="1100504063505580045">ବର୍ତ୍ତମାନର ଆଇକନ୍</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">ଆପ୍ଲିକେସନ ଲଞ୍ଚ କରନ୍ତୁ</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" /> ପାଇଁ ପରୀକ୍ଷଣ ସ୍ଥିତି ଚୟନ କରନ୍ତୁ</translation>
 <translation id="1241968867980182121">ଟପ ଭ୍ୟୁ ବନ୍ଦ କରନ୍ତୁ</translation>
+<translation id="1242021766834951264">Gemini ସହ ଟାବଗୁଡ଼ିକୁ ସେୟାର କରନ୍ତୁ</translation>
 <translation id="1242044645101871359">ପୁଣି ସାଇନ୍ ଇନ୍ କରନ୍ତୁ</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> ଆପଣଙ୍କର ସେଟିଂସ୍‌କୁ ରିସେଟ୍ କରିବାକୁ ଚାହୁଁଛି।</translation>
 <translation id="1243314992276662751">ଅପ୍‌ଲୋଡ୍ କରନ୍ତୁ</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">ପ୍ରିଣ୍ଟର୍ ସେଟିଂରେ ତ୍ରୁଟି</translation>
 <translation id="1398853756734560583">ସର୍ବାଧିକ କରନ୍ତୁ</translation>
 <translation id="1402426911829176748">ଆପଣଙ୍କ ଡିଭାଇସ ସହ କନେକ୍ଟ କରାଯାଉଛି</translation>
+<translation id="1404030265605479999">Gemini କେବଳ ଚୟନିତ ଟାବଗୁଡ଼ିକୁ ଦେଖେ</translation>
 <translation id="1405779994569073824">କ୍ରାସ୍ ହୋଇଯାଇଛି।</translation>
 <translation id="1407135791313364759">ସବୁ ଖୋଲନ୍ତୁ</translation>
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> ପାଇଁ ଏଡିଟ ଡାଏଲଗ ଖୋଲିବାକୁ କ୍ଲିକ କରନ୍ତୁ</translation>
@@ -1592,6 +1595,7 @@
 <translation id="2744221223678373668">ସେୟାର କରାଯାଇଛି</translation>
 <translation id="2744919074068076548">ସ୍ପ୍ଲିଟ ଭ୍ୟୁ ଖୋଲନ୍ତୁ</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
+<translation id="2747970947836470432"><ph name="ORIGIN" /> ସହ ଟାବଗୁଡ଼ିକୁ ସେୟାର କରନ୍ତୁ</translation>
 <translation id="2749881179542288782">ବନାନ ସହିତ ବ୍ୟାକରଣର ଯାଞ୍ଚ କରନ୍ତୁ</translation>
 <translation id="2750602041558385535">ଯାଞ୍ଚ ହୋଇନଥିବା ଡାଉନଲୋଡକୁ ବ୍ଲକ କରାଯାଇଛି</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> ଅଧିକ</translation>
@@ -2030,6 +2034,7 @@
 <translation id="3209703592917353472">ଆପଣ ଭିଜିଟ କରୁଥିବା ଏକ ସାଇଟ ଆପଣ ଯାହା କରୁଛନ୍ତି ସେ ବିଷୟରେ ସୂଚନା ସେଭ କରିପାରିବ ଯାହା ଫଳରେ ଏହା ଆପଣ ଆଶା କରୁଥିବା ପରି କାର୍ଯ୍ୟ କରେ — ଉଦାହରଣ ସ୍ୱରୂପ, ଏକ ସାଇଟରେ ଆପଣଙ୍କୁ ସାଇନ ଇନ କରି ରଖିବା କିମ୍ବା ଆପଣଙ୍କ ସପିଂ କାର୍ଟରେ ଆଇଟମଗୁଡ଼ିକ ସେଭ କରିବା। ପ୍ରାୟତଃ ସାଇଟଗୁଡ଼ିକ ଏହି ସୂଚନାକୁ ଆପଣଙ୍କ ଡିଭାଇସରେ ଅସ୍ଥାୟୀ ଭାବେ ସେଭ କରିଥାଏ।</translation>
 <translation id="3210736980143419785">ଡାଉନଲୋଡ ସମ୍ପୂର୍ଣ୍ଣ କରାଯାଇପାରିଲା ନାହିଁ</translation>
 <translation id="321084946921799184">ହଳଦିଆ ଓ ଧଳା</translation>
+<translation id="3212691651066766046">ପ୍ରିଭ୍ୟୁ କରିବାକୁ ଏକ ଟାବ ଉପରେ ହୋଭର କରନ୍ତୁ କିମ୍ବା ଏହାକୁ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="321367297115597343">ଏହି ଫୋଲ୍ଡରରେ ଏକ ବୁକମାର୍କ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> ଭଏସଗୁଡ଼ିକୁ ଡାଉନଲୋଡ କରାଯାଉଛି...</translation>
 <translation id="3217843140356091325">ସର୍ଟକଟ୍ ତିଆରି କରିବେ?</translation>
@@ -2906,6 +2911,7 @@
 <translation id="4120817667028078560">ପାଥ୍‍ ବହୁତ ଲମ୍ଵା ଅଟେ</translation>
 <translation id="4124823734405044952">ଆପଣଙ୍କର ସୁରକ୍ଷା କୀ ରିସେଟ୍ କରାଯାଇଛି</translation>
 <translation id="4124935795427217608">ୟୁନିକର୍ନ</translation>
+<translation id="4125194502694636697">ସାଇଟ କେବଳ ଚୟନିତ ଟାବଗୁଡ଼ିକୁ ଦେଖେ</translation>
 <translation id="412730574613779332">ସ୍ପାଣ୍ଡେକ୍ସ</translation>
 <translation id="4130199216115862831">ଡିଭାଇସ୍ ଲଗ୍</translation>
 <translation id="4130948219446157616">ବଟମ ଭ୍ୟୁ ବନ୍ଦ କରନ୍ତୁ</translation>
@@ -4594,6 +4600,7 @@
 <translation id="6027945736510816438">ଆପଣ କହିବାର ଅର୍ଥ କଣ <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">ଟିପଚିହ୍ନ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="6032715498678347852">ଏକ ଏକ୍ସଟେନସନକୁ ଏହି ସାଇଟ୍ ଆକ୍ସେସ୍ କରିବା ପାଇଁ ଦେବାକୁ, ଏଥିରେ କ୍ଲିକ୍ କରନ୍ତୁ।</translation>
+<translation id="6034356080386006056">ଅନ୍ୟ ୱିଣ୍ଡୋ</translation>
 <translation id="6037727536002947990">ଜିଓନ ଜାତୀୟ ଉଦ୍ୟାନ</translation>
 <translation id="6038929619733116134">ଯଦି ସାଇଟ୍ ଅନଧିକାର ପ୍ରବେଶ କରିଥିବା କିମ୍ବା ବିଭ୍ରାନ୍ତିକର ବିଜ୍ଞାପନ ଦେଖାଉଛି, ତେବେ ବ୍ଲକ୍ କରନ୍ତୁ</translation>
 <translation id="6040143037577758943">ବନ୍ଦ</translation>
@@ -4661,6 +4668,7 @@
 <translation id="611080676871930948">ରିଡିଂ ମୋଡ ବିଷୟରେ ମତାମତ ପଠାନ୍ତୁ</translation>
 <translation id="611445235536308485">ଟାଇଟେଲ ନଥିବା ଟାସ୍କ</translation>
 <translation id="6119008366402292080">କୌଣସି ପ୍ରିଣ୍ଟର ଉପଲବ୍ଧ ନାହିଁ</translation>
+<translation id="6120683816534325867">ଟାବଗୁଡ଼ିକୁ ପଛକୁ ସ୍କ୍ରୋଲ କରନ୍ତୁ</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> ପାଇଁ ଉପଯୋଗକର୍ତ୍ତାନାମ <ph name="USERNAME" />ର ପାସୱାର୍ଡ ଦେଖନ୍ତୁ</translation>
 <translation id="6122093587541546701">ଇମେଲ୍ (ଇଚ୍ଛାଧୀନ):</translation>
 <translation id="6122095009389448667">ଏହି ସାଇଟ୍‍କୁ କ୍ଲିପ୍‌ବୋର୍ଡ ଦେଖିବାରୁ ଅବରୋଧ କରିବା, ଜାରି ରଖନ୍ତୁ</translation>
@@ -5046,6 +5054,7 @@
 <translation id="6543442716664192638">ପ୍ରୋଫାଇଲ ତିଆରି କରିବେ?</translation>
 <translation id="654871471440386944">କ୍ୟାରେଟ୍ ବ୍ରାଉଜିଂ ଚାଲୁ କରିବେ?</translation>
 <translation id="6549689063733911810">ବର୍ତ୍ତମାନ</translation>
+<translation id="6550289909915742225">ଡିଲ ଏବଂ ରିୱାର୍ଡ</translation>
 <translation id="6550675742724504774">ବିକଳ୍ପଗୁଡ଼ିକ</translation>
 <translation id="6550790536557204077"><ph name="MANAGER" /> ଦ୍ୱାରା ଆପଣଙ୍କ <ph name="BEGIN_LINK" />ପ୍ରୋଫାଇଲ ପରିଚାଳିତ ହୋଇଥାଏ<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">ବିପଦଜନକ ୱେବସାଇଟ, ଡାଉନଲୋଡ ଏବଂ ଏକ୍ସଟେନସନଗୁଡ଼ିକଠାରୁ ଆପଣଙ୍କୁ ସୁରକ୍ଷିତ ରଖେ ନାହିଁ। ଅନ୍ୟ Google ପ୍ରଡକ୍ଟଗୁଡ଼ିକରେ ଆପଣଙ୍କ ସୁରକ୍ଷିତ ବ୍ରାଉଜିଂ ସେଟିଂସ ପ୍ରଭାବିତ ହେବ ନାହିଁ।</translation>
@@ -5657,6 +5666,7 @@
 <translation id="718427252411067142">ଅନ୍ୟମାନଙ୍କୁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ବ୍ୟବହାର କରିବାରୁ ରୋକିବା ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ କରିବାକୁ ଆପ ଖୋଲନ୍ତୁ</translation>
 <translation id="718512729823942418">କୌଣସି ମାଇକ୍ରୋଫୋନ ଉପଲବ୍ଧ ନାହିଁ</translation>
 <translation id="7186303001964993981">ଏହି ଫୋଲ୍ଡରରେ ସିଷ୍ଟମ୍ ଫାଇଲଗୁଡ଼ିକ ଥିବା ଯୋଗୁଁ <ph name="ORIGIN" /> ଏହାକୁ ଖୋଲି ପାରିବ ନାହିଁ</translation>
+<translation id="7186467208993616698">ଟାବଗୁଡ଼ିକୁ ଆଗକୁ ସ୍କ୍ରୋଲ କରନ୍ତୁ</translation>
 <translation id="7186568385131859684">ସମଗ୍ର Google ସେବାରେ ଆପଣଙ୍କ ଅନ୍ୟ ଡାଟା ସହିତ ବ୍ରାଉଜିଂ ଇତିହାସକୁ କିପରି ବ୍ୟବହାର କରାଯାଏ ତାହା ନିୟନ୍ତ୍ରଣ କରନ୍ତୁ</translation>
 <translation id="7186903260115204164">ନୂଆ ଡ୍ର ଟୁଲ ସହ ଫ୍ରିହେଣ୍ଡ ଡ୍ରଇଂ, ଦସ୍ତଖତ ଏବଂ ହାଇଲାଇଟଗୁଡ଼ିକ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="7186935534137027449">ଆପ କମାଣ୍ଡ</translation>
@@ -5668,6 +5678,7 @@
 <translation id="7191063546666816478">କିଛି ସମର୍ଥିତ ଲିଙ୍କ ଏବେ ବି <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ଏବଂ ଅନ୍ୟ <ph name="NUMBER_OF_OTHER_APPS" />ଟି ଆପରେ ଖୋଲିବ।</translation>
 <translation id="7191631508323321927">ହଲଓ୍ଵେ</translation>
 <translation id="7191632649590906354">ଆପଣଙ୍କ ପରିବାରର ସଦସ୍ୟମାନେ Google Password Manager ବ୍ୟବହାର କଲେ ସେମାନେ ବର୍ତ୍ତମାନ ଆପଣଙ୍କ ୟୁଜରନେମ ଏବଂ ପାସୱାର୍ଡ ବ୍ୟବହାର କରିପାରିବେ। ସାଇନ ଇନ କରିବା ପାଇଁ <ph name="WEBSITE" />କୁ ଯିବାକୁ ସେମାନଙ୍କୁ କୁହନ୍ତୁ।</translation>
+<translation id="7193316103691252734">କୌଣସି ମେଳ ହେଉଥିବା ଟାବ ନାହିଁ</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> ପାଇଁ କୌଣସି ପାସ୍‍ୱର୍ଡ ସେଭ୍ ହୋଇନାହିଁ</translation>
 <translation id="7193887851827841439">ମିଡିଆ କଣ୍ଟ୍ରୋଲରୁ ଭିଡିଓ ଫ୍ରେମର ଏକ ଇମେଜ ସେଭ କରନ୍ତୁ</translation>
 <translation id="7194343495483122559">ଟାବଗୁଡ଼ିକୁ ବିସ୍ତାର କରନ୍ତୁ</translation>
@@ -6052,6 +6063,7 @@
 <translation id="7612989789287281429">ଆପଣଙ୍କୁ ସାଇନ ଇନ କରାଯାଉଛି…</translation>
 <translation id="76131528886466333">Microsoft Edge ଏକ୍ସଟେନସନ ପାଇଁ Google Search ଇନଷ୍ଟଲ କରନ୍ତୁ</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" /> ଉପରେ ଫୋକସ କରାଯାଇଛି</translation>
+<translation id="7615983329033515783">କୌଣସି ଖୋଲା ଟାବ ଉପଲବ୍ଧ ନାହିଁ</translation>
 <translation id="7616964248951412133">ଆପଣଙ୍କ ମାଉସର ଇନପୁଟକୁ କେପଚର କରି ବ୍ୟବହାର କରିବା ପାଇଁ ସାଇଟଗୁଡ଼ିକ ଏହି ଫିଚରକୁ ବ୍ୟବହାର କରେ, ଯେପରି ଗେମ୍ସ କିମ୍ବା ରିମୋଟ ଡେସ୍କଟପ ଆପ୍ସ ପାଇଁ</translation>
 <translation id="7617648809369507487">ନୀରବ ମେସେଜିଂ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="7620049858153799769">Geminiକୁ ଉନ୍ନତ କରିବା ପାଇଁ ସେୟାର କରାଯାଇଥିବା ଟାବଗୁଡ଼ିକ ବିଷୟରେ ବାର୍ତ୍ତାଳାପଗୁଡ଼ିକୁ ମାନବ ରିଭ୍ୟୁଅରମାନେ ଦେଖିପାରନ୍ତି।</translation>

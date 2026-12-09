@@ -2908,6 +2908,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />ରୁ</translation>
 <translation id="5843987376989109187">ଏହି ଭାଷା ଏପର୍ଯ୍ୟନ୍ତ ସମର୍ଥିତ ନୁହେଁ।
     <ph name="BEGIN_LINK" />ଅଧିକ ଜାଣନ୍ତୁ<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">ଆପଣଙ୍କ ସଂସ୍ଥା ନେଟୱାର୍କ ଟ୍ରାଫିକକୁ ମନିଟର କରେ</translation>
 <translation id="5848445080378515710">ଆପଣଙ୍କ ଅର୍ଡରର ରିଭ୍ୟୁ କରିବା ପରେ, ଆପଣ <ph name="BNPL_ISSUER_NAME" />ରେ ସାଇନ ଇନ କରିବା କିମ୍ବା ଏକ ଆକାଉଣ୍ଟ ତିଆରି କରିବା ଆବଶ୍ୟକ। ଏହି ଆକାଉଣ୍ଟ ସ୍ୱତଃ Google Wallet ସହ ଲିଙ୍କ ହୋଇଯିବ।</translation>
 <translation id="5848916806551637625">Pix ଆକାଉଣ୍ଟକୁ <ph name="ACCOUNT_EMAIL" /> ସହ ଲିଙ୍କ କରାଯିବ। Pix କୋଡ ଡିଟେକ୍ସନକୁ ବନ୍ଦ କରିବା ପାଇଁ <ph name="BEGIN_LINK1" />Chrome ସେଟିଂସ<ph name="END_LINK1" />କୁ ଯାଆନ୍ତୁ।</translation>
 <translation id="5851548754964597211">ଟାବ୍‍ର ତାଲିକା</translation>
@@ -3335,6 +3336,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">ବାମ ପଟରେ ଦୁଇଟି ପଞ୍ଚ୍</translation>
 <translation id="6550245281449521513">ମାଉସ ଲକ କରିବାକୁ ଅନୁମତି ଦିଆଯାଇନାହିଁ</translation>
+<translation id="6550289909915742225">ଡିଲ ଏବଂ ରିୱାର୍ଡ</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ନୂଆ</translation>
 <translation id="6552244083450538912">ଆପଣଙ୍କ କାର୍ଯ୍ୟକଳାପ ଏଗୁଡ଼ିକୁ ଦେଖାଯାଇପାରେ: ଆପଣ ଭିଜିଟ କରୁଥିବା ୱେବସାଇଟ, ଆପଣଙ୍କ ନିଯୁକ୍ତିଦାତା କିମ୍ବା ସ୍କୁଲ, ଆପଣଙ୍କ ଇଣ୍ଟର୍ନେଟ ସର୍ଭିସ ପ୍ରଦାନକାରୀ</translation>
 <translation id="6552566579578780089">ପେମେଣ୍ଟ</translation>
@@ -4624,6 +4626,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">ଏମ୍ବେଡ କରାଯାଇଥିବା ବିଷୟବସ୍ତୁ</translation>
 <translation id="8757526089434340176">Google Pay ଅଫର୍ ଉପଲବ୍ଧ ଅଛି</translation>
+<translation id="8757610766390556726">ଡିଲ ଏବଂ ରିୱାର୍ଡଗୁଡ଼ିକୁ ପୂରଣ କରନ୍ତୁ</translation>
 <translation id="8758529215314160755">ଆପଣ ଆପଣଙ୍କର <ph name="BEGIN_LINK" />Google ଆକାଉଣ୍ଟ<ph name="END_LINK" /> <ph name="ACCOUNT" />ରେ ଆପଣଙ୍କ ନାମକୁ ଏଡିଟ କରିପାରିବେ।</translation>
 <translation id="8759274551635299824">ଏହି କାର୍ଡର ସମୟ ସୀମା ସମାପ୍ତ ହୋଇଛି</translation>
 <translation id="87601671197631245">ଏହି ସାଇଟ୍ ଏକ ପୁରୁଣା ସୁରକ୍ଷା କନଫିଗରେସନ୍ ବ୍ୟବହାର କରେ, ଯାହା ଆପଣଙ୍କର ସୂଚନା (ଉଦାହରଣ ସ୍ୱରୂପ, ପାସୱାର୍ଡ, ମେସେଜ କିମ୍ବା କ୍ରେଡିଟ୍ କାର୍ଡଗୁଡ଼ିକ), ଏହି ସାଇଟକୁ ପଠାଇବା ସମୟରେ ପ୍ରକାଶ କରିଦେଇପାରେ।</translation>
