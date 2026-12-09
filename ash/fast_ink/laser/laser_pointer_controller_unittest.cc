@@ -14,6 +14,7 @@
 #include "base/command_line.h"
 #include "base/test/run_until.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 namespace {

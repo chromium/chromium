@@ -46,6 +46,7 @@ static_library("os_feedback") {
     "//extensions/browser",
     "//mojo/public/cpp/base",
     "//net",
+    "//skia",
     "//ui/aura",
     "//ui/gfx",
     "//ui/snapshot",

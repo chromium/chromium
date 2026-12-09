@@ -21,6 +21,7 @@
 #include "ui/events/event_utils.h"
 #include "ui/events/platform/platform_event_observer.h"
 #include "ui/events/platform/platform_event_source.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace remoting {
 

@@ -47,6 +47,7 @@
 #include "ui/views/animation/animation_delegate_views.h"
 #include "ui/views/widget/native_widget_aura.h"
 #include "ui/wm/core/coordinate_conversion.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 namespace {

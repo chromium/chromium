@@ -34,6 +34,7 @@
 #include "ui/events/types/event_type.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 

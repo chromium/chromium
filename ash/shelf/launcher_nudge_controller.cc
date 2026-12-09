@@ -28,6 +28,7 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "ui/display/tablet_state.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 namespace {

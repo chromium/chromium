@@ -31,5 +31,6 @@ static_library("screen_capture") {
     "//ui/display",
     "//ui/display/manager",
     "//ui/gfx",
+    "//ui/wm",
   ]
 }

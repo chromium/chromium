@@ -48,6 +48,7 @@ specific_include_rules = {
   ],
   ".*chromeos.*\\.cc": [
     "+ui/ozone/public",
+    "+ui/wm/core/cursor_manager.h",
   ],
   ".*wayland.*\\.(h|cc)": [
     "+third_party/wayland-protocols",

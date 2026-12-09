@@ -69,6 +69,7 @@
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_test_api.h"
+#include "ui/wm/core/cursor_manager.h"
 #include "url/gurl.h"
 
 namespace ash {

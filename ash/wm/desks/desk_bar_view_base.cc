@@ -53,6 +53,7 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/utils/haptics_util.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -70,6 +71,7 @@
 #include "ui/views/background.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/core/window_animations.h"
 
 namespace ash {

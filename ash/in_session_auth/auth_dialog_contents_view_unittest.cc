@@ -11,6 +11,7 @@
 #include "ash/test/ash_test_base.h"
 #include "base/check.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/client/cursor_client.h"
 #include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_show_state.mojom.h"

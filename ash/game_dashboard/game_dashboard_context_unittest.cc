@@ -77,6 +77,7 @@
 #include "ui/views/controls/button/button.h"
 #include "ui/views/test/test_widget_builder.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/core/window_util.h"
 
 namespace ash {

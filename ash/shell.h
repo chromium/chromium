@@ -31,7 +31,6 @@
 #include "ui/display/screen.h"
 #include "ui/events/event_target.h"
 #include "ui/gfx/image/image_skia.h"
-#include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/public/activation_change_observer.h"
 
 class PrefService;
@@ -78,6 +77,7 @@ namespace wm {
 class AcceleratorFilter;
 class ActivationClient;
 class CompoundEventFilter;
+class CursorManager;
 class DecorationController;
 class FocusController;
 class VisibilityController;

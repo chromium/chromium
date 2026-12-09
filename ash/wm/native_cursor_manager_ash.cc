@@ -20,6 +20,7 @@
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/display/types/display_constants.h"
+#include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/core/native_cursor_manager_delegate.h"
 
 namespace ash {

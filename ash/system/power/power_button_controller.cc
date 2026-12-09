@@ -35,6 +35,7 @@
 #include "ui/display/types/display_snapshot.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 namespace {

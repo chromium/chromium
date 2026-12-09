@@ -311,6 +311,7 @@
 #include "ui/wm/core/accelerator_filter.h"
 #include "ui/wm/core/capture_controller.h"
 #include "ui/wm/core/compound_event_filter.h"
+#include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/core/decoration_controller.h"
 #include "ui/wm/core/focus_controller.h"
 #include "ui/wm/core/visibility_controller.h"

@@ -69,6 +69,7 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/events/test/test_event_handler.h"
 #include "ui/events/types/event_type.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 namespace {

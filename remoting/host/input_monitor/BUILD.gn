@@ -86,6 +86,9 @@ static_library("input_monitor") {
       "local_pointer_input_monitor_chromeos.cc",
     ]
 
-    deps += [ "//remoting/host/chromeos" ]
+    deps += [
+      "//remoting/host/chromeos",
+      "//ui/wm",
+    ]
   }
 }

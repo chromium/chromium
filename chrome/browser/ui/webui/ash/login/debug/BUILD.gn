@@ -17,6 +17,7 @@ static_library("debug") {
     "//ash/constants",
     "//ash/public/cpp",
     "//base:i18n",
+    "//skia",
     "//ui/display",
     "//ui/snapshot",
   ]

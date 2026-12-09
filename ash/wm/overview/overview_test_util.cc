@@ -20,6 +20,7 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/wm/core/cursor_manager.h"
 
 namespace ash {
 

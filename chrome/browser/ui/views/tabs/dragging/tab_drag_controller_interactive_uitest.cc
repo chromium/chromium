@@ -174,6 +174,7 @@
 #include "ui/display/test/display_manager_test_api.h"  // nogncheck
 #include "ui/events/base_event_utils.h"
 #include "ui/events/gesture_detection/gesture_configuration.h"
+#include "ui/wm/core/cursor_manager.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
