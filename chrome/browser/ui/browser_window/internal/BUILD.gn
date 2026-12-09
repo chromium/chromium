@@ -309,11 +309,13 @@ if (is_android) {
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/IdSequencer.java",
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/PendingActionManager.java",
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/PendingTaskInfo.java",
+      "android/java/src/org/chromium/chrome/browser/ui/browser_window/TopActivityFocusAndTopResumedMonitorCollection.java",
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/WindowStateManager.java",
     ]
     deps = [
       "//base:base_java",
       "//base:log_java",
+      "//base:metrics_java",
       "//base:tasks_java",
       "//base:time_utils_java",
       "//build/android:build_java",
@@ -362,6 +364,7 @@ if (is_android) {
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/ChromeAndroidTaskTrackerImplUnitTest.java",
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/GlobalBrowserCollectionPlatformDelegateUnitTest.java",
       "android/java/src/org/chromium/chrome/browser/ui/browser_window/PendingActionManagerUnitTest.java",
+      "android/java/src/org/chromium/chrome/browser/ui/browser_window/TopActivityFocusAndTopResumedMonitorCollectionUnitTest.java",
     ]
     deps = [
       ":java",

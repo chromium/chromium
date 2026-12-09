@@ -1645,6 +1645,37 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="Android.BrowserWindow.TopActivityFocusAndTopResumedSplit.Duration"
+    units="ms" expires_after="2027-05-18">
+  <owner>kije@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Records how long the top Activity of one Chrome window had window focus
+    while the top Activity of a different Chrome window on the same display was
+    the top-resumed Activity. Android expects the top-resumed Activity to be the
+    focused app. Brief splits can happen during normal window switches; long
+    splits indicate that the OS failed to move the top-resumed state to the
+    focused window (crbug.com/585677760). Recorded when the split ends, so
+    splits that last until the process dies are not recorded; compare with
+    Android.BrowserWindow.TopActivityFocusAndTopResumedSplit.Started.
+  </summary>
+</histogram>
+
+<histogram
+    name="Android.BrowserWindow.TopActivityFocusAndTopResumedSplit.Started"
+    enum="BooleanHit" expires_after="2027-05-18">
+  <owner>kije@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <summary>
+    Recorded when the top Activity of one Chrome window gets window focus while
+    the top Activity of a different Chrome window on the same display is the
+    top-resumed Activity, or vice versa (see
+    Android.BrowserWindow.TopActivityFocusAndTopResumedSplit.Duration). Only the
+    &quot;Hit&quot; bucket is recorded. See crbug.com/585677760.
+  </summary>
+</histogram>
+
 <histogram name="Android.BrowsingDataModel.ModelDestructionTime" units="ms"
     expires_after="2027-04-20">
   <owner>alimariam@google.com</owner>

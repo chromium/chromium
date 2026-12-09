@@ -1563,6 +1563,10 @@ final class ChromeAndroidTaskImpl
                 .getCurrentTabModelSupplier()
                 .addSyncObserverAndPostIfNonNull(mOnTabModelSelectedCallback);
         onTabModelSelected(tabModelSelector.getCurrentModel());
+
+        // Track window focus and top-resumed state for metrics.
+        TopActivityFocusAndTopResumedMonitorCollection.getInstance()
+                .startMonitoring(topActivityScopedObjects, lifecycleDispatcher);
     }
 
     private void unregisterListenersForTopActivity() {
@@ -1575,6 +1579,8 @@ final class ChromeAndroidTaskImpl
 
         // Unregister Activity LifecycleObservers.
         getActivityLifecycleDispatcher(topActivityWindowAndroid).unregister(this);
+        TopActivityFocusAndTopResumedMonitorCollection.getInstance()
+                .stopMonitoring(topActivityWindowAndroid);
 
         // Unregister OnLayoutChangeListener for the decor View.
         var window = getActivity(topActivityWindowAndroid).getWindow();
