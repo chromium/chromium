@@ -4333,13 +4333,17 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram name="Glic{GlicProvider}.Turn.InvocationSource"
+<histogram name="Glic{GlicProvider}.Turn.InvocationSource2"
     enum="GlicInvocationSource" expires_after="2027-04-18">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
     Records the last invocation source that was used to open the Glic panel for
-    a given turn. Recorded at the end of each turn. Scope: {GlicProvider}.
+    a given turn. Recorded when the response to the user's input stops, together
+    with Glic.Turn.ResponseStopTime. Not recorded for responses that did not
+    follow user input, such as actor steps. Replaces Glic.Turn.InvocationSource
+    (and its provider-scoped variants), which also recorded those responses.
+    Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
@@ -4469,15 +4473,19 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram name="Glic{GlicProvider}.Turn.Source" enum="GlicTurnSource"
+<histogram name="Glic{GlicProvider}.Turn.Source2" enum="GlicTurnSource"
     expires_after="2027-04-18">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
-    Records the source of the turn, including the UI mode (Side Panel or Floaty)
-    and the input mode (Text or Audio). Recorded at the end of each turn. Before
-    M161 a turn in a floating panel that had been attached to the side panel and
-    detached again was recorded as Side Panel. Scope: {GlicProvider}.
+    Records the source of the turn: the UI mode (Side Panel or Floaty) and the
+    input mode (Text or Audio) as of when the user submitted the input. Recorded
+    when the response to that input stops, together with
+    Glic.Turn.ResponseStopTime. Not recorded for responses that did not follow
+    user input, such as actor steps. Replaces Glic.Turn.Source (and its
+    provider-scoped variants), which also recorded those responses as Unknown
+    and attributed turns in a re-detached floating panel to Side Panel. Scope:
+    {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

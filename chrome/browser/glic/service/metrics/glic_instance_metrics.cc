@@ -132,6 +132,32 @@ EmbedderType GetEmbedderTypeFromShowOptions(const ShowOptions& options) {
   return EmbedderType::kUnknown;
 }
 
+GlicTurnSource GetTurnSource(EmbedderType ui_mode,
+                             mojom::WebClientMode input_mode) {
+  bool is_audio = false;
+  switch (input_mode) {
+    case mojom::WebClientMode::kText:
+      break;
+    case mojom::WebClientMode::kAudio:
+      is_audio = true;
+      break;
+    case mojom::WebClientMode::kUnknown:
+      return GlicTurnSource::kUnknown;
+  }
+  switch (ui_mode) {
+    case EmbedderType::kSidePanel:
+      return is_audio ? GlicTurnSource::kSidePanelAudio
+                      : GlicTurnSource::kSidePanelText;
+    case EmbedderType::kFloaty:
+      return is_audio ? GlicTurnSource::kFloatyAudio
+                      : GlicTurnSource::kFloatyText;
+    case EmbedderType::kTab:
+      return is_audio ? GlicTurnSource::kTabAudio : GlicTurnSource::kTabText;
+    case EmbedderType::kUnknown:
+      return GlicTurnSource::kUnknown;
+  }
+}
+
 void RecordSelectionOverlayMetrics(
     bool is_capture_region_enabled,
     const std::vector<raw_ptr<tabs::TabInterface>>& pinned_tabs,
@@ -2189,6 +2215,12 @@ void GlicInstanceMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
       metric_reporter_.RecordMediumTimes("Turn.ResponseStopTime", latency);
       metric_reporter_.RecordMediumTimes(
           base::StrCat({"Turn.ResponseStopTime", cause_suffix}), latency);
+      // Only a turn the user submitted has a source. Responses that did not
+      // follow user input, such as actor steps, leave `turn_` unpopulated.
+      metric_reporter_.RecordEnumeration(
+          "Turn.Source2", GetTurnSource(turn_.ui_mode_, turn_.input_mode_));
+      metric_reporter_.RecordEnumeration("Turn.InvocationSource2",
+                                         last_invocation_source_);
     } else if (has_action_result) {
       latency = now - turn_.action_result_submitted_time_;
       metric_reporter_.RecordMediumTimes("Turn.Actuation.ResponseStopTime",
@@ -2216,54 +2248,6 @@ void GlicInstanceMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
     }
   }
 
-  GlicTurnSource turn_source;
-  switch (turn_.ui_mode_) {
-    case EmbedderType::kSidePanel:
-      switch (turn_.input_mode_) {
-        case mojom::WebClientMode::kText:
-          turn_source = GlicTurnSource::kSidePanelText;
-          break;
-        case mojom::WebClientMode::kAudio:
-          turn_source = GlicTurnSource::kSidePanelAudio;
-          break;
-        case mojom::WebClientMode::kUnknown:
-          turn_source = GlicTurnSource::kUnknown;
-          break;
-      }
-      break;
-    case EmbedderType::kFloaty:
-      switch (turn_.input_mode_) {
-        case mojom::WebClientMode::kText:
-          turn_source = GlicTurnSource::kFloatyText;
-          break;
-        case mojom::WebClientMode::kAudio:
-          turn_source = GlicTurnSource::kFloatyAudio;
-          break;
-        case mojom::WebClientMode::kUnknown:
-          turn_source = GlicTurnSource::kUnknown;
-          break;
-      }
-      break;
-    case EmbedderType::kTab:
-      switch (turn_.input_mode_) {
-        case mojom::WebClientMode::kText:
-          turn_source = GlicTurnSource::kTabText;
-          break;
-        case mojom::WebClientMode::kAudio:
-          turn_source = GlicTurnSource::kTabAudio;
-          break;
-        case mojom::WebClientMode::kUnknown:
-          turn_source = GlicTurnSource::kUnknown;
-          break;
-      }
-      break;
-    case EmbedderType::kUnknown:
-      turn_source = GlicTurnSource::kUnknown;
-      break;
-  }
-  metric_reporter_.RecordEnumeration("Turn.Source", turn_source);
-  metric_reporter_.RecordEnumeration("Turn.InvocationSource",
-                                     last_invocation_source_);
   // Reset the turn.
   last_turn_ = turn_;
   turn_ = {};

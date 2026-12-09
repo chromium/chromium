@@ -809,7 +809,7 @@ IN_PROC_BROWSER_TEST_F(GlicMetricsBrowserTest, FloatyDetachAttachDetach) {
   instance->instance_metrics().OnResponseStarted();
   instance->instance_metrics().OnResponseStopped(
       mojom::ResponseStopCause::kUnknown);
-  histogram_tester.ExpectUniqueSample("Glic.Turn.Source",
+  histogram_tester.ExpectUniqueSample("Glic.Turn.Source2",
                                       GlicTurnSource::kFloatyAudio, 1);
 }
 

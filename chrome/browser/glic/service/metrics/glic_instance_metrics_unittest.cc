@@ -1213,6 +1213,59 @@ TEST_F(GlicInstanceMetricsTest, TurnUkm) {
       static_cast<int64_t>(mojom::WebClientMode::kText));
 }
 
+TEST_F(GlicInstanceMetricsTest, TurnSource_SidePanelText) {
+  metrics_.OnShowInSidePanel(&mock_tab_);
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                mojom::PromptType::kUnspecified);
+  metrics_.OnResponseStarted();
+  histogram_tester_.ExpectTotalCount("Glic.Turn.Source2", 0);
+
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source2",
+                                       GlicTurnSource::kSidePanelText, 1);
+}
+
+TEST_F(GlicInstanceMetricsTest, TurnSource_FloatyAudio) {
+  metrics_.OnShowInFloaty(ShowOptions{FloatingShowOptions{}});
+  metrics_.OnVisibilityChanged(true);
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kAudio,
+                                mojom::PromptType::kAudio);
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source2",
+                                       GlicTurnSource::kFloatyAudio, 1);
+}
+
+// A response that did not follow user input has no turn source to report.
+TEST_F(GlicInstanceMetricsTest, TurnSource_OnlyRecordedForUserSubmittedTurns) {
+  metrics_.OnOpen(mojom::InvocationSource::kOsButton,
+                  ShowOptions::ForSidePanel(mock_tab_));
+  metrics_.OnShowInSidePanel(&mock_tab_);
+  metrics_.OnVisibilityChanged(true);
+
+  // A stop the client reports without any input.
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  histogram_tester_.ExpectTotalCount("Glic.Turn.Source2", 0);
+  histogram_tester_.ExpectTotalCount("Glic.Turn.InvocationSource2", 0);
+
+  // A user turn followed by two actor steps is one turn.
+  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                mojom::PromptType::kUnspecified);
+  metrics_.OnResponseStarted();
+  metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  for (int i = 0; i < 2; ++i) {
+    metrics_.OnActionSubmitted(/*is_retry=*/false);
+    metrics_.OnResponseStarted();
+    metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  }
+
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source2",
+                                       GlicTurnSource::kSidePanelText, 1);
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.InvocationSource2",
+                                       mojom::InvocationSource::kOsButton, 1);
+}
+
 // Moving a floaty to the side panel does not report the floaty as closed, so
 // the next show in the floaty finds it still marked open. The turn must still
 // be attributed to the floaty.
@@ -1225,7 +1278,7 @@ TEST_F(GlicInstanceMetricsTest, TurnSource_FloatyShownAgainAfterSidePanel) {
                                 mojom::PromptType::kAudio);
   metrics_.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
 
-  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source",
+  histogram_tester_.ExpectUniqueSample("Glic.Turn.Source2",
                                        GlicTurnSource::kFloatyAudio, 1);
 }
 
