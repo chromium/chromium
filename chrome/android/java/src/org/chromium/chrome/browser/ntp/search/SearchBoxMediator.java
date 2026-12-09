@@ -168,6 +168,7 @@ class SearchBoxMediator implements DestroyObserver {
         mModel.set(SearchBoxProperties.LENS_CLICK_CALLBACK, this::onLensClick);
         mModel.set(SearchBoxProperties.AI_CHIP_CLICK_CALLBACK, this::onAiChipClick);
         mModel.set(SearchBoxProperties.APPLY_ELEVATION, OmniboxCapabilities.isDesktopPlatform());
+        mModel.set(SearchBoxProperties.ALPHA, 1f);
         mModel.set(SearchBoxProperties.PLUS_BUTTON_ALPHA, 1f);
         mModel.set(SearchBoxProperties.PLUS_BUTTON_ROTATION, 0f);
         mModel.set(SearchBoxProperties.PLUS_BUTTON_SCALE, 1f);
@@ -581,6 +582,7 @@ class SearchBoxMediator implements DestroyObserver {
                 new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationStart(Animator animation) {
+                        if (mModel.get(SearchBoxProperties.ALPHA) == 0f) return;
                         mHintAnimationConversionPending = true;
                         RecordHistogram.recordEnumeratedHistogram(
                                 HINT_ANIMATION_EVENT_HISTOGRAM,

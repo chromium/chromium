@@ -1110,6 +1110,21 @@ public class SearchBoxMediatorUnitTest {
 
     @Test
     @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
+    public void testHintAnimationEvent_searchBoxFadedOut_recordsNothing() {
+        stubInitializedTracker(true);
+        mPropertyModel.set(SearchBoxProperties.ALPHA, 0f);
+        HistogramWatcher watcher =
+                createHintAnimationEventWatcher(
+                        /* expectShown= */ false, /* expectPlusButtonClicked= */ false);
+
+        mMediator.maybeStartHintAnimation();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_NTP_PLUS_BUTTON)
     public void testHintAnimation_hintTextUnchangedByDefault() {
         stubInitializedTracker(true);
         List<String> observedHints = new ArrayList<>();
