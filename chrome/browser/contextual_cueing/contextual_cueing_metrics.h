@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,20 @@ enum class ContextualCueingInteraction;
 enum class ContextualCueingDecision;
 enum class CueFormFactor;
 enum class CueTargetType;
+enum class UcbTargetKey;
+
+// Agreement between the UCB-selected vertical key and the vertical inferred
+// from the model's `suggested_cuj` string for a shown Glic contextual cue.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(UcbVerticalAlignment)
+enum class UcbVerticalAlignment {
+  kMatch = 0,
+  kMismatch = 1,
+  kUnknownCuj = 2,
+  kMaxValue = kUnknownCuj,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_cueing/enums.xml:ContextualCueingUcbVerticalAlignment)
 
 // Counts of tabs received from the contextual cue server and whether they are
 // still relevant, or why they aren't.
@@ -49,6 +64,12 @@ void RecordContextualCueingInteraction(
 void RecordContextualCueingDecision(
     ukm::SourceId source_id,
     ContextualCueingDecision contextual_cueing_decision);
+
+// Records whether the winning Glic `UcbTargetKey` matches the vertical inferred
+// from `suggested_cuj`. Must only be called for Glic MES cues.
+void RecordUcbVerticalAlignment(UcbTargetKey winning_ucb_key,
+                                std::string_view suggested_cuj,
+                                bool matched_multiple_ucb_keys);
 
 void RecordCueFormFactorShown(std::string_view cuj, CueFormFactor form_factor);
 void RecordCueFormFactorHidden(std::string_view cuj, CueFormFactor form_factor);

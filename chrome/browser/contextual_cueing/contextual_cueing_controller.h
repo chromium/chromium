@@ -146,13 +146,15 @@ class ContextualCueingController : public TabListInterfaceObserver {
   // Initiates a model execution request to MES for the current window state,
   // requesting only surfaces for the winning target.
   void InitiateModelExecutionRequest(CueTargetType winning_target_type,
-                                     UcbTargetKey winning_ucb_key);
+                                     UcbTargetKey winning_ucb_key,
+                                     bool matched_multiple_ucb_keys);
 
   // Callback for when the history query completes. Populates `historical_tabs`
   // on `request` and initiates model execution.
   void OnHistoryQueryComplete(
       CueTargetType winning_target_type,
       UcbTargetKey winning_ucb_key,
+      bool matched_multiple_ucb_keys,
       optimization_guide::proto::Tab active_tab,
       optimization_guide::proto::ContextualCueingRequest request,
       history::QueryResults results);
@@ -198,6 +200,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
   void OnModelExecutionResponseReceived(
       CueTargetType winning_target_type,
       UcbTargetKey winning_ucb_key,
+      bool matched_multiple_ucb_keys,
       optimization_guide::proto::Tab active_tab,
       std::vector<optimization_guide::proto::Tab> background_tabs,
       optimization_guide::OptimizationGuideModelExecutionResult result,

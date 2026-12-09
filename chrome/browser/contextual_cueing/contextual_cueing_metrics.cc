@@ -9,8 +9,10 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 #include "chrome/browser/contextual_cueing/cue_target.h"
 #include "chrome/browser/contextual_cueing/features.h"
+#include "chrome/browser/contextual_cueing/prefs.h"
 #include "chrome/browser/private_insights/private_insights_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/channel_info.h"
@@ -68,6 +70,19 @@ std::optional<std::pair<std::string, std::string>> ExtractFromTabHandle(
                           base::UTF16ToUTF8(tab->GetTitle()));
   }
   return std::nullopt;
+}
+
+std::optional<UcbTargetKey> InferGlicUcbTargetKeyFromCuj(
+    std::string_view suggested_cuj) {
+  switch (GetSurveyCategory(CueTargetType::kGlic, std::string(suggested_cuj))) {
+    case ContextualCueSurveyCategory::kShopping:
+      return UcbTargetKey::kGlicShopping;
+    case ContextualCueSurveyCategory::kEducation:
+      return UcbTargetKey::kGlicEdu;
+    case ContextualCueSurveyCategory::kIndigo:
+    case ContextualCueSurveyCategory::kUnknown:
+      return std::nullopt;
+  }
 }
 
 }  // namespace
@@ -184,6 +199,27 @@ void RecordContextualCueingDecision(
             static_cast<int64_t>(contextual_cueing_decision))
         .Record(ukm_recorder);
   }
+}
+
+void RecordUcbVerticalAlignment(UcbTargetKey winning_ucb_key,
+                                std::string_view suggested_cuj,
+                                bool matched_multiple_ucb_keys) {
+  const std::optional<UcbTargetKey> inferred_key =
+      InferGlicUcbTargetKeyFromCuj(suggested_cuj);
+  UcbVerticalAlignment alignment;
+  if (!inferred_key.has_value()) {
+    alignment = UcbVerticalAlignment::kUnknownCuj;
+  } else if (*inferred_key == winning_ucb_key) {
+    alignment = UcbVerticalAlignment::kMatch;
+  } else {
+    alignment = UcbVerticalAlignment::kMismatch;
+  }
+
+  base::UmaHistogramEnumeration(
+      matched_multiple_ucb_keys
+          ? "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical"
+          : "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical",
+      alignment);
 }
 
 void RecordCueFormFactorShown(std::string_view cuj, CueFormFactor form_factor) {

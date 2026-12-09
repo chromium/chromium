@@ -581,7 +581,10 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
   } else {
     // No local generator — delegate to MES.
     CHECK_EQ(intrusiveness, CueIntrusiveness::kLoud);
-    InitiateModelExecutionRequest(winner->type, winner->ucb_key);
+    const bool matched_multiple_ucb_keys =
+        results[winner->result_index].result.ucb_keys.size() > 1;
+    InitiateModelExecutionRequest(winner->type, winner->ucb_key,
+                                  matched_multiple_ucb_keys);
   }
 }
 
@@ -608,7 +611,8 @@ void ContextualCueingController::OnContentGenerated(
 
 void ContextualCueingController::InitiateModelExecutionRequest(
     CueTargetType winning_target_type,
-    UcbTargetKey winning_ucb_key) {
+    UcbTargetKey winning_ucb_key,
+    bool matched_multiple_ucb_keys) {
   content::WebContents* active_web_contents = tab_->GetContents();
   CHECK(active_web_contents);
 
@@ -669,20 +673,21 @@ void ContextualCueingController::InitiateModelExecutionRequest(
         std::u16string(), options,
         base::BindOnce(&ContextualCueingController::OnHistoryQueryComplete,
                        weak_ptr_factory_.GetWeakPtr(), winning_target_type,
-                       winning_ucb_key, std::move(active_tab),
-                       std::move(request)),
+                       winning_ucb_key, matched_multiple_ucb_keys,
+                       std::move(active_tab), std::move(request)),
         &cancelable_task_tracker_);
     return;
   }
 
   OnHistoryQueryComplete(winning_target_type, winning_ucb_key,
-                         std::move(active_tab), std::move(request),
-                         history::QueryResults());
+                         matched_multiple_ucb_keys, std::move(active_tab),
+                         std::move(request), history::QueryResults());
 }
 
 void ContextualCueingController::OnHistoryQueryComplete(
     CueTargetType winning_target_type,
     UcbTargetKey winning_ucb_key,
+    bool matched_multiple_ucb_keys,
     optimization_guide::proto::Tab active_tab,
     optimization_guide::proto::ContextualCueingRequest request,
     history::QueryResults results) {
@@ -782,7 +787,8 @@ void ContextualCueingController::OnHistoryQueryComplete(
       base::BindOnce(
           &ContextualCueingController::OnModelExecutionResponseReceived,
           weak_ptr_factory_.GetWeakPtr(), winning_target_type, winning_ucb_key,
-          std::move(active_tab), std::move(requested_background_tabs)));
+          matched_multiple_ucb_keys, std::move(active_tab),
+          std::move(requested_background_tabs)));
 }
 
 void ContextualCueingController::FetchFavicon(
@@ -802,6 +808,7 @@ void ContextualCueingController::FetchFavicon(
 void ContextualCueingController::OnModelExecutionResponseReceived(
     CueTargetType winning_target_type,
     UcbTargetKey winning_ucb_key,
+    bool matched_multiple_ucb_keys,
     optimization_guide::proto::Tab active_tab,
     std::vector<optimization_guide::proto::Tab> background_tabs,
     optimization_guide::OptimizationGuideModelExecutionResult result,
@@ -896,6 +903,12 @@ void ContextualCueingController::OnModelExecutionResponseReceived(
     const UcbTargetKey ucb_key = (*target_type == winning_target_type)
                                      ? winning_ucb_key
                                      : GetDefaultUcbTargetKey(*target_type);
+    if (*target_type == CueTargetType::kGlic &&
+        *target_type == winning_target_type &&
+        ShouldRecordUcbStats(*target_type)) {
+      RecordUcbVerticalAlignment(ucb_key, cue.suggested_cuj(),
+                                 matched_multiple_ucb_keys);
+    }
     ShowCue(*target_type, ucb_key, intrusiveness, *target, cue,
             background_tabs);
   }

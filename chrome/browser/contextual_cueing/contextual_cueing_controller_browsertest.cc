@@ -5,6 +5,7 @@
 #include "chrome/browser/contextual_cueing/contextual_cueing_controller.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/contextual_cueing/contextual_cueing_metrics.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_service_factory.h"
 #include "chrome/browser/contextual_cueing/cue_target.h"
@@ -4667,6 +4669,172 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
       service->GetStatsForTarget(UcbTargetKey::kAbaSearchJourney).impressions,
       1);
   EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kIndigo).impressions, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
+                       RecordsUcbVerticalAlignmentForGlicCues) {
+#if BUILDFLAG(IS_ANDROID)
+  GTEST_SKIP()
+      << "Contextual cueing anchored message not implemented for Android";
+#endif
+
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  SeedDismissals(service, UcbTargetKey::kGlicShopping, 6);
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kGlicEdu),
+            service->GetUcbScore(UcbTargetKey::kGlicShopping));
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/ucb-alignment")));
+
+  auto seed_with_cuj = [&](std::string_view cuj) {
+    auto response = MakeCompleteResponse();
+    if (cuj.empty()) {
+      response.mutable_contextual_cues(0)->clear_suggested_cuj();
+    } else {
+      response.mutable_contextual_cues(0)->set_suggested_cuj(std::string(cuj));
+    }
+    SeedExecutionResult(response);
+  };
+
+  auto expect_alignment = [&](std::string_view cuj,
+                              const char* expected_histogram,
+                              UcbVerticalAlignment expected_alignment,
+                              const char* unexpected_histogram) {
+    base::HistogramTester histogram_tester;
+    seed_with_cuj(cuj);
+    EvaluateAndWaitForDecision();
+    EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+              CueTargetType::kGlic);
+    contextual_cueing_controller()->HideCue();
+
+    histogram_tester.ExpectUniqueSample(expected_histogram, expected_alignment,
+                                        1);
+    histogram_tester.ExpectTotalCount(unexpected_histogram, 0);
+  };
+
+  constexpr char kMultiHistogram[] =
+      "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical";
+  constexpr char kSingleHistogram[] =
+      "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical";
+
+  // Multi-vertical match where kGlicEdu wins UCB scoring.
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping,
+                                   UcbTargetKey::kGlicEdu};
+  expect_alignment("LEARNING", kMultiHistogram, UcbVerticalAlignment::kMatch,
+                   kSingleHistogram);
+  expect_alignment("SHOPPING", kMultiHistogram, UcbVerticalAlignment::kMismatch,
+                   kSingleHistogram);
+  expect_alignment("", kMultiHistogram, UcbVerticalAlignment::kUnknownCuj,
+                   kSingleHistogram);
+
+  // Single-vertical match (explicit and default-key fallback).
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+  expect_alignment("MULTITAB_SHOPPING", kSingleHistogram,
+                   UcbVerticalAlignment::kMatch, kMultiHistogram);
+  expect_alignment("QUIZ", kSingleHistogram, UcbVerticalAlignment::kMismatch,
+                   kMultiHistogram);
+
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicEdu};
+  expect_alignment("LEARNING", kSingleHistogram, UcbVerticalAlignment::kMatch,
+                   kMultiHistogram);
+
+  cue_target()->ucb_target_keys.clear();
+  expect_alignment("SHOPPING", kSingleHistogram, UcbVerticalAlignment::kMatch,
+                   kMultiHistogram);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
+                       DoesNotRecordUcbVerticalAlignmentWhenSkippedOrBlocked) {
+#if BUILDFLAG(IS_ANDROID)
+  GTEST_SKIP()
+      << "Contextual cueing anchored message not implemented for Android";
+#endif
+
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  SeedDismissals(service, UcbTargetKey::kGlicEdu, 6);
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/ucb-alignment-skip")));
+
+  // MES surface mismatch: kTestSource wins UCB, but MES responds with a Glic
+  // cue. Alignment must not be recorded.
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicEdu};
+  auto test_target = std::make_unique<TestCueTarget>();
+  test_target->eligible = true;
+  test_target->requires_model_execution = true;
+  TestCueTarget* test_target_ptr = test_target.get();
+  contextual_cueing_controller()->RegisterCueTarget(CueTargetType::kTestSource,
+                                                    std::move(test_target));
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kTestSource),
+            service->GetUcbScore(UcbTargetKey::kGlicEdu));
+
+  {
+    base::HistogramTester histogram_tester;
+    auto response = MakeCompleteResponse();
+    response.mutable_contextual_cues(0)->set_suggested_cuj("SHOPPING");
+    SeedExecutionResult(response);
+    EvaluateAndWaitForDecision();
+    EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+              CueTargetType::kGlic);
+    contextual_cueing_controller()->HideCue();
+
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical", 0);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical", 0);
+  }
+
+  // Local ContentGenerator on kGlic does not go through MES and must not record
+  // vertical alignment.
+  {
+    base::HistogramTester histogram_tester;
+    test_target_ptr->eligible = false;
+    cue_target()->requires_model_execution = false;
+    auto cue = MakeCompleteResponse().contextual_cues(0);
+    cue.set_suggested_cuj("SHOPPING");
+    cue_target()->generate_result = std::move(cue);
+    EvaluateAndWaitForDecision();
+    EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+              CueTargetType::kGlic);
+    contextual_cueing_controller()->HideCue();
+
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical", 0);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical", 0);
+  }
+
+  // Post-MES suppression via IsAllowedToShowCue() must not record alignment.
+  {
+    base::HistogramTester histogram_tester;
+    cue_target()->generate_result.reset();
+    cue_target()->requires_model_execution = true;
+    EXPECT_CALL(*mock_user_education_interface(), IsAnyFeaturePromoActive())
+        .WillOnce(testing::Return(false))
+        .WillOnce(testing::Return(true));
+    auto response = MakeCompleteResponse();
+    response.mutable_contextual_cues(0)->set_suggested_cuj("LEARNING");
+    SeedExecutionResult(response);
+    contextual_cueing_controller()->EvaluateCues();
+    optimization_guide::RetryForHistogramUntilCountReached(
+        &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.Decision",
+        ContextualCueingDecision::kFeaturePromoActive, 1);
+    EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+              std::nullopt);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical", 0);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical", 0);
+  }
 }
 
 }  // namespace

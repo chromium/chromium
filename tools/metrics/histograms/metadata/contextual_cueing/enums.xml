@@ -299,6 +299,23 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/suggestions/contextual_cueing_enums.h:NudgeInteraction) -->
 
+<!-- LINT.IfChange(ContextualCueingUcbVerticalAlignment) -->
+
+<enum name="ContextualCueingUcbVerticalAlignment">
+  <int value="0" label="Match">
+    The vertical inferred from suggested_cuj matches the winning UcbTargetKey.
+  </int>
+  <int value="1" label="Mismatch">
+    The vertical inferred from suggested_cuj maps to a different Glic vertical
+    than the winning UcbTargetKey.
+  </int>
+  <int value="2" label="UnknownCuj">
+    suggested_cuj was empty or did not map to a known Glic vertical.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/contextual_cueing/contextual_cueing_metrics.h:UcbVerticalAlignment) -->
+
 <enum name="ContextualCueingZeroStateSuggestionsPageContextIneligibilityType">
   <int value="0" label="None"/>
   <int value="1" label="Optimization Metadata">

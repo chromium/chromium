@@ -290,4 +290,68 @@ TEST(ContextualCueingMetricsTest, RecordCueFormFactorHidden_WithCuj) {
       base::HashMetricName("test_cuj"), 1);
 }
 
+TEST(ContextualCueingMetricsTest, RecordUcbVerticalAlignment_SingleVertical) {
+  struct TestCase {
+    UcbTargetKey winning_key;
+    const char* suggested_cuj;
+    UcbVerticalAlignment expected;
+  };
+  constexpr TestCase kCases[] = {
+      {UcbTargetKey::kGlicShopping, "SHOPPING", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicShopping, "MULTITAB_SHOPPING",
+       UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicShopping, "shopping", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicEdu, "QUIZ", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicEdu, "Learning", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicShopping, "LEARNING",
+       UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicEdu, "SHOPPING", UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicShopping, "quiz_help",
+       UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicShopping, "", UcbVerticalAlignment::kUnknownCuj},
+      {UcbTargetKey::kGlicEdu, "TRAVEL", UcbVerticalAlignment::kUnknownCuj},
+      {UcbTargetKey::kGlicShopping, "Glic", UcbVerticalAlignment::kUnknownCuj},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.suggested_cuj);
+    base::HistogramTester histogram_tester;
+    RecordUcbVerticalAlignment(test_case.winning_key, test_case.suggested_cuj,
+                               /*matched_multiple_ucb_keys=*/false);
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical",
+        test_case.expected, 1);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical", 0);
+  }
+}
+
+TEST(ContextualCueingMetricsTest, RecordUcbVerticalAlignment_MultiVertical) {
+  struct TestCase {
+    UcbTargetKey winning_key;
+    const char* suggested_cuj;
+    UcbVerticalAlignment expected;
+  };
+  constexpr TestCase kCases[] = {
+      {UcbTargetKey::kGlicEdu, "LEARNING", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicEdu, "MULTITAB_SHOPPING",
+       UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicShopping, "QUIZ", UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicShopping, "UNKNOWN",
+       UcbVerticalAlignment::kUnknownCuj},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.suggested_cuj);
+    base::HistogramTester histogram_tester;
+    RecordUcbVerticalAlignment(test_case.winning_key, test_case.suggested_cuj,
+                               /*matched_multiple_ucb_keys=*/true);
+    histogram_tester.ExpectUniqueSample(
+        "ContextualCueing.V2.UcbVerticalAlignment.MultiVertical",
+        test_case.expected, 1);
+    histogram_tester.ExpectTotalCount(
+        "ContextualCueing.V2.UcbVerticalAlignment.SingleVertical", 0);
+  }
+}
+
 }  // namespace contextual_cueing
