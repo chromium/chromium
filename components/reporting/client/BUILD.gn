@@ -52,7 +52,6 @@ static_library("report_queue") {
   deps = [
     ":report_queue_configuration",
     "//base",
-    "//components/reporting/proto:metric_data_proto",
     "//components/reporting/proto:record_constants",
     "//components/reporting/proto:record_proto",
     "//components/reporting/storage:storage_module_interface",
@@ -62,7 +61,9 @@ static_library("report_queue") {
     "//components/reporting/util:status_macros",
     "//components/reporting/util:wrapped_rate_limiter",
   ]
-  if (!is_chromeos) {
+  if (is_chromeos) {
+    deps += [ "//components/reporting/proto:metric_data_proto" ]
+  } else {
     deps += [ "//components/reporting/storage:storage_module" ]
   }
 }

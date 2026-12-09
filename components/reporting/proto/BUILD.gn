@@ -105,19 +105,21 @@ proto_library("test_proto") {
   sources = [ "test.proto" ]
 }
 
-# Metrics records definitions.
-proto_library("metric_data_proto") {
-  proto_in_dir = "//"
+if (is_chromeos) {
+  # Metrics records definitions.
+  proto_library("metric_data_proto") {
+    proto_in_dir = "//"
 
-  # Generate JS so it can be used by chrome extensions
-  generate_javascript = true
+    # Generate JS so it can be used by chrome extensions
+    generate_javascript = true
 
-  sources = [ "synced/metric_data.proto" ]
+    sources = [ "synced/metric_data.proto" ]
 
-  deps = [
-    ":session_affiliated_user_proto",
-    "//components/services/app_service/public/protos",
-  ]
+    deps = [
+      ":session_affiliated_user_proto",
+      "//components/services/app_service/public/protos",
+    ]
+  }
 }
 
 fuzzable_proto_library("status_proto") {

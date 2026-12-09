@@ -15,7 +15,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
-#include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -30,14 +29,19 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/reporting/client/report_queue_configuration.h"
-#include "components/reporting/proto/synced/metric_data.pb.h"
 #include "components/reporting/proto/synced/record.pb.h"
 #include "components/reporting/proto/synced/record_constants.pb.h"
 #include "components/reporting/storage/storage_module_interface.h"
 #include "components/reporting/util/reporting_errors.h"
 #include "components/reporting/util/status.h"
 #include "components/reporting/util/statusor.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/logging.h"
+#include "components/reporting/proto/synced/metric_data.pb.h"  // nogncheck
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace reporting {
 namespace {
@@ -48,13 +52,16 @@ constexpr int64_t kTime2122 = 4'796'668'800'000'000;
 
 // Returns true if record is allowed to go to `destination`. Returns false
 // otherwise.
-static bool RecordMayGoToDestination(const std::string& record_data,
-                                     Destination destination) {
+static bool RecordMayGoToDestination(
+    [[maybe_unused]] const std::string& record_data,
+    Destination destination) {
   // All records sent to destination *_METRIC must be MetricData
-  // protos due to the way the server is implemented.
+  // protos due to the way the server is implemented. Those destinations are
+  // only supported on ChromeOS.
   if (destination == Destination::EVENT_METRIC ||
       destination == Destination::TELEMETRY_METRIC ||
       destination == Destination::INFO_METRIC) {
+#if BUILDFLAG(IS_CHROMEOS)
     MetricData metric_data;
     const bool is_metric_data =
         metric_data.ParseFromString(record_data) &&
@@ -64,6 +71,9 @@ static bool RecordMayGoToDestination(const std::string& record_data,
         << "Only MetricData records may be enqueued with destinations: "
            "EVENT_METRIC, TELEMETRY_METRIC, or INFO_METRIC";
     return is_metric_data;
+#else
+    return false;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   }
   return true;
 }
