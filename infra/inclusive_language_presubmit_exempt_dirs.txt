@@ -516,8 +516,6 @@ third_party/libzip/src
 third_party/libzip/src/lib
 third_party/libzip/src/ossfuzz
 third_party/logdog/logdog
-third_party/logilab/logilab/astroid
-third_party/logilab/logilab/common
 third_party/lzma_sdk/google
 third_party/markdown
 third_party/markdown/extensions
@@ -602,7 +600,6 @@ third_party/protobuf/src/google/protobuf/compiler/objectivec
 third_party/protobuf/third_party/utf8_range
 third_party/protobuf/upb/conformance
 third_party/pyjson5/src
-third_party/pylint/pylint
 third_party/rapidhash
 third_party/rust/chromium_crates_io/patches/regex-lite-v0_1
 third_party/rust/chromium_crates_io/supply-chain
