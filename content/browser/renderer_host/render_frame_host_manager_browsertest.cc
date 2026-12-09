@@ -8289,6 +8289,15 @@ class RenderFrameHostManagerPrewarmBrowserTest
         {features::kReusePrerenderingProcessForMainFrames});
   }
 
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    RenderFrameHostManagerTest::SetUpCommandLine(command_line);
+    // Isolate a.com from startup instead of via `IsolateOriginsForTesting()`,
+    // which navigates the tab to a site; a later about:blank navigation then
+    // stays in that site's SiteInstance unless BackForwardCache proactively
+    // swaps BrowsingInstances, making the tab ineligible for prewarming.
+    command_line->AppendSwitchASCII(switches::kIsolateOrigins, "http://a.com");
+  }
+
   void SetUpOnMainThread() override {
     RenderFrameHostManagerTest::SetUpOnMainThread();
     test_client_ = std::make_unique<PrewarmTestBrowserClient>();
@@ -8360,8 +8369,6 @@ RenderFrameHostManagerPrewarmBrowserTest::CommittedPrerender::
 IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerPrewarmBrowserTest,
                        CreateRenderFrameHostForPrewarmedProcess_Adopted) {
   StartEmbeddedServer();
-  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
-                           {"a.com"});
 
   WebContentsImpl* web_contents =
       static_cast<WebContentsImpl*>(shell()->web_contents());
@@ -8404,8 +8411,6 @@ IN_PROC_BROWSER_TEST_P(
     RenderFrameHostManagerPrewarmBrowserTest,
     CreateRenderFrameHostForPrewarmedProcess_UseCurrentRFHAndCrossSiteDiscard) {
   StartEmbeddedServer();
-  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
-                           {"a.com"});
 
   WebContentsImpl* web_contents =
       static_cast<WebContentsImpl*>(shell()->web_contents());
@@ -8447,8 +8452,6 @@ IN_PROC_BROWSER_TEST_P(
     RenderFrameHostManagerPrewarmBrowserTest,
     CreateRenderFrameHostForPrewarmedProcess_UrlScopedReuseRejectsIneligiblePath) {
   StartEmbeddedServer();
-  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
-                           {"a.com"});
   test_client()->set_allowed_reuse_path("/title1.html");
 
   const GURL kPrerenderUrl =
