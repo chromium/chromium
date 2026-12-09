@@ -614,6 +614,8 @@ source_set("impl") {
     "host/glic_local_storage_migration.cc",
     "host/glic_local_storage_migration.h",
     "host/glic_network_warmer.cc",
+    "host/glic_overlay_contents_manager.cc",
+    "host/glic_overlay_contents_manager.h",
     "host/glic_overlay_ui.cc",
     "host/glic_provider_change_state.cc",
     "host/glic_pwc_permission_delegate.cc",

@@ -1480,8 +1480,7 @@ IN_PROC_BROWSER_TEST_P(
 
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        DetermineOverlayStateInputs) {
-  using OverlayContentsManager =
-      GlicWebContentsManagerImpl::OverlayContentsManager;
+  using OverlayContentsManager = GlicOverlayContentsManager;
   using GuestState = GlicWebContentsManagerImpl::GuestState;
   // Input 1: Active error state takes precedence over loading/guest readiness.
   auto error_state = OverlayContentsManager::DetermineOverlayState(

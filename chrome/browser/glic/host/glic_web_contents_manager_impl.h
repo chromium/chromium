@@ -19,25 +19,18 @@
 #include "chrome/browser/glic/common/observable_value.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
-#include "chrome/browser/glic/host/glic_overlay_ui.h"
+#include "chrome/browser/glic/host/glic_overlay_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_zoom_controller.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/glic_instance.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "net/base/net_errors.h"
 #include "ui/gfx/geometry/size.h"
 
 class Profile;
 
-namespace blink {
-class WebInputEvent;
-}  // namespace blink
-
 namespace content {
-class RenderFrameHost;
-class RenderWidgetHostView;
 class WebContents;
 }  // namespace content
 
@@ -63,90 +56,10 @@ class Host;
 // host UI, swapping from the overlay WebContents to the guest WebContents once
 // the guest is connected and responsive.
 class GlicWebContentsManagerImpl : public GlicWebContentsManager,
-                                   public GlicWebClientManager::Delegate {
+                                   public GlicWebClientManager::Delegate,
+                                   public GlicOverlayContentsManager::Delegate {
  public:
   using GuestState = glic::GuestState;
-
-  // Manages the lifetime, WebUI page handler bindings, and observer events
-  // for the loading/error overlay WebContents (chrome://glic/overlay).
-  class OverlayContentsManager : public content::WebContentsObserver,
-                                 public mojom::GlicOverlayPageHandler {
-   public:
-    OverlayContentsManager(
-        Profile* profile,
-        GlicWebContentsManagerImpl* owner,
-        ObservableValueView<std::optional<mojom::ErrorPanelType>>& error_type,
-        ObservableValueView<GuestState>& guest_state,
-        ObservableValueView<bool>& guest_main_page_loaded);
-    ~OverlayContentsManager() override;
-
-    content::WebContents* EnsureWebContents();
-    void DestroyWebContents();
-    content::WebContents* web_contents() const;
-    bool IsCrashed() const;
-    GlicOverlayUI* GetOverlayUI() const;
-    void ObservePanelState(ObservableValueView<mojom::PanelState>& panel_state);
-    void SetVisibility(content::Visibility visibility);
-    bool ShouldReloadOnShow() const;
-
-    // Determines what the overlay state should be based on explicit inputs:
-    // - `error_type`: If an error is active, the overlay shows that error
-    //   panel.
-    // - `guest_state`: If `GuestState::kLoading`, a loading skeleton is shown;
-    //   otherwise (kReady, kLogin, kGuestError, kSecurityInterstitial), the
-    //   guest WebContents is presented directly and no overlay is needed
-    //   (returns nullptr).
-    // - `panel_state_kind`: Detached panels show a floating loading skeleton;
-    //   otherwise, a side-panel loading skeleton is shown.
-    // - `profile`: The loading overlay is only skipped if the profile's
-    //   provider supports SSR (see `GlicProviderSpec::SupportsSsr()`).
-    static mojom::OverlayStatePtr DetermineOverlayState(
-        std::optional<mojom::ErrorPanelType> error_type,
-        GuestState guest_state,
-        std::optional<mojom::PanelStateKind> panel_state_kind,
-        Profile* profile,
-        bool guest_main_page_loaded);
-
-    // Evaluates current inputs to determine the desired overlay state.
-    mojom::OverlayStatePtr DetermineOverlayState();
-
-    // Applies the computed overlay state to the overlay WebUI.
-    void UpdateOverlayState();
-
-    mojom::GlicOverlayPageHandler* GetPageHandlerForTesting() { return this; }
-
-   private:
-    // content::WebContentsObserver:
-    void RenderFrameCreated(
-        content::RenderFrameHost* render_frame_host) override;
-    void DidFinishNavigation(
-        content::NavigationHandle* navigation_handle) override;
-    void PrimaryMainFrameWasResized(bool width_changed) override;
-    void DidGetUserInteraction(const blink::WebInputEvent& event) override;
-
-    // mojom::GlicOverlayPageHandler:
-    void OnRetryClicked() override;
-    void OnSignInClicked() override;
-    void OnProfilePickerClicked() override;
-    void OnIneligibleAccountHelpClicked() override;
-    void OnLocationMismatchHelpClicked() override;
-    void OnDisabledByAdminCloseClicked() override;
-    void OnDisabledByAdminLinkClicked() override;
-    void OnClosePanelClicked() override;
-    void OnShowErrorClicked() override;
-    void OnRelaunchClicked() override;
-    void OnProviderSwitchNoticeContinueClicked() override;
-
-    void OpenUrlAndClosePanel(const GURL& url);
-
-    raw_ptr<Profile> profile_;
-    raw_ptr<GlicWebContentsManagerImpl> owner_;
-    std::unique_ptr<content::WebContents> web_contents_;
-    ObservedValue<std::optional<mojom::ErrorPanelType>> error_type_;
-    ObservedValue<GuestState> guest_state_;
-    ObservedValue<bool> guest_main_page_loaded_;
-    std::optional<ObservedValue<mojom::PanelState>> panel_state_;
-  };
 
   GlicWebContentsManagerImpl(Profile* profile,
                              GlicEnabling* enabling,
@@ -189,6 +102,15 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void OnGuestProcessGone(base::TerminationStatus status) override;
   void OnWebClientCreated() override;
   void OnWebClientStateChanged(mojom::WebClientState state) override;
+
+  // GlicOverlayContentsManager::Delegate implementation:
+  void OnOverlayResized(const gfx::Size& size) override;
+  void OnOverlayUserInteraction() override;
+  void OnOverlayRetryClicked() override;
+  void OnOverlaySignInClicked() override;
+  void OnOverlayClosePanelClicked() override;
+  void OnOverlayShowErrorClicked() override;
+  void OnOverlayProviderSwitchNoticeContinueClicked() override;
 
   // Lifecycle display states of the container.
   enum class DisplayState {
@@ -234,7 +156,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   ObservableValueView<GuestState>& guest_state() { return guest_state_; }
 
   // Returns the Mojo page handler for the overlay UI, used for testing.
-  mojom::GlicOverlayPageHandler* GetOverlayPageHandlerForTesting() const;
+  mojom::GlicOverlayPageHandler* GetOverlayPageHandlerForTesting();
 
   mojom::OverlayStatePtr GetOverlayStateForTesting() {
     return overlay_manager_.DetermineOverlayState();
@@ -246,10 +168,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
       return state->get_loading();
     }
     return mojom::LoadingStyle::kSidePanel;
-  }
-
-  OverlayContentsManager& GetOverlayManagerForTesting() {
-    return overlay_manager_;
   }
 
   const base::OneShotTimer& overlay_deletion_timer_for_testing() const {
@@ -393,7 +311,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   base::CallbackListSubscription error_type_subscription_;
 
   GlicWebClientManager web_client_manager_;
-  OverlayContentsManager overlay_manager_;
+  GlicOverlayContentsManager overlay_manager_;
   std::unique_ptr<pwc::PrivilegedWebContents> privileged_guest_contents_;
   GlicZoomController zoom_controller_;
 
