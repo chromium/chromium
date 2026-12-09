@@ -4,3 +4,12 @@ monorail: {
 buganizer_public: {
   component_id: 1457055
 }
+
+agentic_review {
+  capability_groups {
+    path_expression: "third_party/blink/renderer/core/inspector/(?:.*/)?[^/]*\\.(?:cc|h)"
+    rules: "third_party/blink/renderer/core/inspector/knowledge_base/gate-high-volume-devtools-events-behind-opt-in.md"
+    rules: "third_party/blink/renderer/core/inspector/knowledge_base/isolate-subcomponent-inspector-agent-state.md"
+    rules: "third_party/blink/renderer/core/inspector/knowledge_base/pass-domain-objects-to-inspector-probes.md"
+  }
+}
