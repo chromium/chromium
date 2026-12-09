@@ -12,8 +12,8 @@
 #include "base/numerics/safe_conversions.h"
 #include "services/passage_embeddings/passage_embedder_execution_task.h"
 #include "third_party/abseil-cpp/absl/status/status.h"
-#include "third_party/tflite/src/tensorflow/lite/interpreter.h"
-#include "third_party/tflite/src/tensorflow/lite/signature_runner.h"
+#include "third_party/litert/src/tflite/interpreter.h"
+#include "third_party/litert/src/tflite/signature_runner.h"
 #include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 #include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/tflite_engine.h"
 

@@ -11,13 +11,13 @@
 #include "third_party/tflite/buildflags.h"
 
 #if BUILDFLAG(BUILD_TFLITE_WITH_XNNPACK)
-#include "third_party/tflite/src/tensorflow/lite/delegates/xnnpack/xnnpack_delegate.h"
+#include "third_party/litert/src/tflite/delegates/xnnpack/xnnpack_delegate.h"
 #endif
 #if BUILDFLAG(ENABLE_ML_INTERNAL)
 #include "services/on_device_model/ml/chrome_ml.h"  // nogncheck
 #endif
 #if BUILDFLAG(IS_IOS)
-#include "third_party/tflite/src/tensorflow/lite/delegates/coreml/coreml_delegate.h"
+#include "third_party/litert/src/tflite/delegates/coreml/coreml_delegate.h"
 #endif
 
 namespace passage_embeddings {
