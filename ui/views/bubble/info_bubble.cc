@@ -49,13 +49,14 @@ InfoBubble::InfoBubble(View* anchor,
       },
       base::Unretained(this)));
 
-  auto* layout_provider = LayoutProvider::Get();
+  const gfx::Insets tooltip_insets = LayoutProvider::Get()->GetInsetsMetric(
+      InsetsMetric::INSETS_TOOLTIP_BUBBLE);
   set_frame_margins({
-      .contents =
-          layout_provider->GetInsetsMetric(InsetsMetric::INSETS_TOOLTIP_BUBBLE),
+      // Use twice the tooltip insets to preserve the historical layout, in
+      // which both BubbleFrameView and DialogClientView applied them.
+      .contents = tooltip_insets + tooltip_insets,
       .title = gfx::Insets(),
-      .footnote =
-          layout_provider->GetInsetsMetric(InsetsMetric::INSETS_TOOLTIP_BUBBLE),
+      .footnote = tooltip_insets,
   });
   SetCanActivate(false);
   SetAccessibleWindowRole(ax::mojom::Role::kAlertDialog);
@@ -83,12 +84,6 @@ void InfoBubble::Hide() {
   if (widget && !widget->IsClosed()) {
     widget->Close();
   }
-}
-
-std::unique_ptr<FrameView> InfoBubble::CreateFrameView(Widget* widget) {
-  auto frame = BubbleDialogDelegateView::CreateFrameView(widget);
-  static_cast<BubbleFrameView*>(frame.get())->SetContentMargins(margins());
-  return frame;
 }
 
 gfx::Size InfoBubble::CalculatePreferredSize(
