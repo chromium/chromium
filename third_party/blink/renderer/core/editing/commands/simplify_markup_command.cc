@@ -25,7 +25,9 @@
 
 #include "third_party/blink/renderer/core/editing/commands/simplify_markup_command.h"
 
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
+#include "third_party/blink/renderer/core/editing/commands/editing_state.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/layout/layout_inline.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
@@ -41,6 +43,11 @@ SimplifyMarkupCommand::SimplifyMarkupCommand(Document& document,
       node_after_last_(node_after_last) {}
 
 void SimplifyMarkupCommand::DoApply(EditingState* editing_state) {
+  ABORT_EDITING_COMMAND_IF(
+      !GetDocument().IsActive() ||
+      first_node_->GetDocument() != GetDocument() ||
+      (node_after_last_ && (!node_after_last_->isConnected() ||
+                            node_after_last_->GetDocument() != GetDocument())));
   ContainerNode* root_node = first_node_->parentNode();
   HeapVector<Member<ContainerNode>> nodes_to_remove;
 
@@ -101,6 +108,9 @@ void SimplifyMarkupCommand::DoApply(EditingState* editing_state) {
 
   // we perform all the DOM mutations at once.
   for (wtf_size_t i = 0; i < nodes_to_remove.size(); ++i) {
+    ABORT_EDITING_COMMAND_IF(!GetDocument().IsActive() ||
+                             nodes_to_remove[i]->GetDocument() !=
+                                 GetDocument());
     // FIXME: We can do better by directly moving children from
     // nodesToRemove[i].
     int num_pruned_ancestors =
@@ -144,15 +154,36 @@ int SimplifyMarkupCommand::PruneSubsequentAncestorsToRemove(
              ShouldAssumeContentIsAlwaysEditable(true));
   if (editing_state->IsAborted())
     return -1;
+  if (!GetDocument().IsActive() || !highest_ancestor_to_remove->isConnected() ||
+      highest_ancestor_to_remove->GetDocument() != GetDocument() ||
+      nodes_to_remove[start_node_index]->parentNode() ||
+      nodes_to_remove[start_node_index]->GetDocument() != GetDocument()) {
+    editing_state->Abort();
+    return -1;
+  }
   InsertNodeBefore(nodes_to_remove[start_node_index],
                    highest_ancestor_to_remove, editing_state,
                    ShouldAssumeContentIsAlwaysEditable(true));
   if (editing_state->IsAborted())
     return -1;
+  if (!GetDocument().IsActive() || !highest_ancestor_to_remove->isConnected() ||
+      highest_ancestor_to_remove->GetDocument() != GetDocument() ||
+      !nodes_to_remove[start_node_index]->isConnected() ||
+      nodes_to_remove[start_node_index]->GetDocument() != GetDocument()) {
+    editing_state->Abort();
+    return -1;
+  }
   RemoveNode(highest_ancestor_to_remove, editing_state,
              ShouldAssumeContentIsAlwaysEditable(true));
   if (editing_state->IsAborted())
     return -1;
+  if (!GetDocument().IsActive() ||
+      highest_ancestor_to_remove->GetDocument() != GetDocument() ||
+      !nodes_to_remove[start_node_index]->isConnected() ||
+      nodes_to_remove[start_node_index]->GetDocument() != GetDocument()) {
+    editing_state->Abort();
+    return -1;
+  }
 
   return past_last_node_to_remove - start_node_index - 1;
 }

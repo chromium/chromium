@@ -30,6 +30,8 @@
 
 #include "third_party/blink/renderer/core/editing/commands/replace_node_with_span_command.h"
 
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/editing/commands/editing_state.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_span_element.h"
@@ -46,15 +48,32 @@ ReplaceNodeWithSpanCommand::ReplaceNodeWithSpanCommand(HTMLElement* element)
 
 static void SwapInNodePreservingAttributesAndChildren(
     HTMLElement* new_element,
-    HTMLElement& element_to_replace) {
+    HTMLElement& element_to_replace,
+    EditingState* editing_state = nullptr) {
   DCHECK(element_to_replace.isConnected()) << element_to_replace;
+  Document& expected_document = element_to_replace.GetDocument();
   ContainerNode* parent_node = element_to_replace.parentNode();
   parent_node->InsertBefore(new_element, &element_to_replace);
 
   NodeVector children;
   GetChildNodes(element_to_replace, children);
-  for (const auto& child : children)
+  for (const auto& child : children) {
+    if (child->parentNode() != &element_to_replace) {
+      if (editing_state) {
+        editing_state->Abort();
+      }
+      return;
+    }
     new_element->AppendChild(child);
+    if (!expected_document.IsActive() || !new_element->isConnected() ||
+        new_element->GetDocument() != expected_document ||
+        element_to_replace.parentNode() != parent_node) {
+      if (editing_state) {
+        editing_state->Abort();
+      }
+      return;
+    }
+  }
 
   new_element->RemoveAllAttributes();
   // Make a copy of element_to_replace's attributes since setting attributes
@@ -65,18 +84,28 @@ static void SwapInNodePreservingAttributesAndChildren(
     new_element->SetAttributeWithoutValidation(attr.GetName(), attr.Value());
   }
 
-  parent_node->RemoveChild(&element_to_replace, ASSERT_NO_EXCEPTION);
+  if (element_to_replace.parentNode() == parent_node) {
+    parent_node->RemoveChild(&element_to_replace, ASSERT_NO_EXCEPTION);
+  }
+  if (editing_state &&
+      (!expected_document.IsActive() || !new_element->isConnected() ||
+       new_element->GetDocument() != expected_document)) {
+    editing_state->Abort();
+  }
 }
 
-void ReplaceNodeWithSpanCommand::DoApply(EditingState*) {
-  if (!element_to_replace_->isConnected())
+void ReplaceNodeWithSpanCommand::DoApply(EditingState* editing_state) {
+  if (!GetDocument().IsActive() || !element_to_replace_->isConnected() ||
+      element_to_replace_->GetDocument() != GetDocument()) {
+    editing_state->Abort();
     return;
+  }
   if (!span_element_) {
     span_element_ = MakeGarbageCollected<HTMLSpanElement>(
         element_to_replace_->GetDocument());
   }
-  SwapInNodePreservingAttributesAndChildren(span_element_.Get(),
-                                            *element_to_replace_);
+  SwapInNodePreservingAttributesAndChildren(
+      span_element_.Get(), *element_to_replace_, editing_state);
 }
 
 void ReplaceNodeWithSpanCommand::DoUnapply() {
