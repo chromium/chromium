@@ -8,7 +8,6 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -27,6 +26,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -51,7 +51,8 @@ import java.util.concurrent.TimeUnit;
 @Config(shadows = {ShadowLooper.class})
 public class TabStateAttributesTest {
 
-    @Rule public final MockitoRule mockito = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mockito = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private MockWebContents mWebContents;
@@ -78,8 +79,6 @@ public class TabStateAttributesTest {
                 };
         mTab.setCanGoForward(false);
         mTab.setCanGoBack(false);
-
-        doNothing().when(mWebContents).addObserver(mWebContentsObserverCaptor.capture());
     }
 
     @Test
@@ -157,6 +156,7 @@ public class TabStateAttributesTest {
         for (TabObserver observer : TabTestUtils.getTabObservers(mTab)) {
             observer.onContentChanged(mTab);
         }
+        verify(mWebContents).addObserver(mWebContentsObserverCaptor.capture());
         WebContentsObserver webContentsObserver = mWebContentsObserverCaptor.getValue();
         getAttributes().addObserver(mAttributesObserver);
         GURL testGURL = JUnitTestGURLs.EXAMPLE_URL;
@@ -379,6 +379,7 @@ public class TabStateAttributesTest {
         for (TabObserver observer : TabTestUtils.getTabObservers(mTab)) {
             observer.onContentChanged(mTab);
         }
+        verify(mWebContents).addObserver(mWebContentsObserverCaptor.capture());
         WebContentsObserver webContentsObserver = mWebContentsObserverCaptor.getValue();
         getAttributes().addObserver(mAttributesObserver);
 

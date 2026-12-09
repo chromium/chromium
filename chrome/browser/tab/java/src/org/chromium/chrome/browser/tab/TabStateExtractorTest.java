@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -37,7 +39,9 @@ public class TabStateExtractorTest {
     private static final String URL = "test_url";
     private static final String REFERRER_URL = "referrer_url";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private WebContentsState.Natives mWebContentsBridgeJni;
     @Mock private Profile mProfile;
     @Mock private Tab mTabMock;
@@ -49,8 +53,6 @@ public class TabStateExtractorTest {
     @Before
     public void setUp() {
         WebContentsStateJni.setInstanceForTesting(mWebContentsBridgeJni);
-
-        doReturn(new UserDataHost()).when(mTabMock).getUserDataHost();
     }
 
     @Test
@@ -157,6 +159,7 @@ public class TabStateExtractorTest {
     @Test
     public void testFrom_themeColorUsesWebContentsOverCachedTabColor() {
         doReturn(true).when(mTabMock).isInitialized();
+        doReturn(new UserDataHost()).when(mTabMock).getUserDataHost();
         doReturn(true).when(mTabMock).isThemingAllowed();
         doReturn(false).when(mTabMock).isNativePage();
         doReturn(mWebContentsMock).when(mTabMock).getWebContents();
@@ -181,9 +184,10 @@ public class TabStateExtractorTest {
     @Test
     public void testFrom_themeColorUnspecifiedOnNativePageOrDisallowed() {
         doReturn(true).when(mTabMock).isInitialized();
+        doReturn(new UserDataHost()).when(mTabMock).getUserDataHost();
         doReturn(mWebContentsMock).when(mTabMock).getWebContents();
-        doReturn(0xFFFF0000).when(mTabMock).getThemeColor();
-        doReturn(0xFFFF0000).when(mWebContentsMock).getThemeColor();
+        lenient().doReturn(0xFFFF0000).when(mTabMock).getThemeColor();
+        lenient().doReturn(0xFFFF0000).when(mWebContentsMock).getThemeColor();
 
         doReturn(true).when(mTabMock).isThemingAllowed();
         doReturn(true).when(mTabMock).isNativePage();
@@ -192,7 +196,7 @@ public class TabStateExtractorTest {
         assertEquals(TabState.UNSPECIFIED_THEME_COLOR, state.themeColor);
 
         doReturn(false).when(mTabMock).isThemingAllowed();
-        doReturn(false).when(mTabMock).isNativePage();
+        lenient().doReturn(false).when(mTabMock).isNativePage();
         state = TabStateExtractor.from(mTabMock);
         assertNotNull(state);
         assertEquals(TabState.UNSPECIFIED_THEME_COLOR, state.themeColor);
@@ -201,6 +205,7 @@ public class TabStateExtractorTest {
     @Test
     public void testFrom_extraData() {
         doReturn(true).when(mTabMock).isInitialized();
+        doReturn(new UserDataHost()).when(mTabMock).getUserDataHost();
         Map<String, String> extraData = Map.of("key", "val");
         doReturn(extraData).when(mTabMock).getExtraData();
         TabState state = TabStateExtractor.from(mTabMock);
