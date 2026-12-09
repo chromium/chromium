@@ -151,6 +151,8 @@ class TabUIHelper : public tabs::ContentsObservingTabFeature {
     std::unique_ptr<base::CancelableTaskTracker> favicon_tracker;
   };
 
+  ui::ImageModel GetDefaultFavicon();
+
   void OnGetPendingNavigationFaviconImageResult(
       const favicon_base::FaviconImageResult& result);
 

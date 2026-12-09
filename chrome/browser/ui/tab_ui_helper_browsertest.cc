@@ -6,10 +6,13 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -43,6 +46,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image.h"
+#include "url/gurl.h"
 
 namespace {
 class MockTabUIHelperSubscriber {
@@ -245,6 +249,44 @@ IN_PROC_BROWSER_TEST_F(TabUIHelperBrowserTest,
   EXPECT_CALL(*tab_ui_change_waiter, OnTabUIChange()).Times(1);
   tab_ui_helper->ClearPendingNavigationState();
   EXPECT_EQ(tab_ui_helper->GetTitle(), u"Title Of Awesomeness");
+}
+
+IN_PROC_BROWSER_TEST_F(TabUIHelperBrowserTest,
+                       PendingNavigationStateUsesDefaultFaviconWhenUncached) {
+  ASSERT_NE(ui_test_utils::NavigateToURL(
+                browser(), embedded_test_server()->GetURL("/title2.html")),
+            nullptr);
+  tabs::TabInterface* const tab_interface =
+      browser()->tab_strip_model()->GetActiveTab();
+  TabUIHelper* const tab_ui_helper = TabUIHelper::From(tab_interface);
+
+  const GURL uncached_url("https://example.com/uncached-deferred");
+  tab_ui_helper->SetPendingNavigationState(uncached_url, u"Deferred Title");
+  EXPECT_EQ(tab_ui_helper->GetTitle(), u"Deferred Title");
+
+  // Even before FaviconService responds, GetFavicon() should return a non-empty
+  // fallback (the default favicon) rather than an empty ImageModel.
+  EXPECT_FALSE(tab_ui_helper->GetFavicon().IsEmpty());
+
+  // Flush the pending FaviconService lookup for `uncached_url` and confirm
+  // GetFavicon() still returns a non-empty fallback when no favicon is cached.
+  base::CancelableTaskTracker tracker;
+  base::RunLoop favicon_run_loop;
+  FaviconServiceFactory::GetForProfile(browser()->GetProfile(),
+                                       ServiceAccessType::EXPLICIT_ACCESS)
+      ->GetFaviconImageForPageURL(
+          uncached_url,
+          base::BindOnce(
+              [](base::OnceClosure quit_closure,
+                 const favicon_base::FaviconImageResult& result) {
+                EXPECT_TRUE(result.image.IsEmpty());
+                std::move(quit_closure).Run();
+              },
+              favicon_run_loop.QuitClosure()),
+          &tracker);
+  favicon_run_loop.Run();
+
+  EXPECT_FALSE(tab_ui_helper->GetFavicon().IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(TabUIHelperBrowserTest,
