@@ -1,5 +1,7 @@
 include_rules = [
   # keep-sorted start
+  "+components/application_locale_storage",
+  "+components/google/core/common",
   "+components/page_image_service",
   "+components/power_bookmarks/core",
   "+ios/chrome/browser/app_store_bundle/model",
@@ -21,6 +23,8 @@ include_rules = [
   "+ios/chrome/browser/home_customization/model",
   "+ios/chrome/browser/home_customization/utils/home_customization_constants.h",
   "+ios/chrome/browser/instructions_bottom_sheet/ui",
+  "+ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h",
+  "+ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h",
   "+ios/chrome/browser/intelligence/features/features.h",
   "+ios/chrome/browser/intents/model/intents_donation_helper.h",
   "+ios/chrome/browser/lens/ui_bundled",

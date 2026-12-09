@@ -4,17 +4,26 @@
 
 #import "ios/chrome/browser/content_suggestions/coordinator/content_suggestions_coordinator.h"
 
+#import <string>
+
 #import "base/apple/foundation_util.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
+#import "base/i18n/language_tag.h"
+#import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/application_locale_storage/application_locale_storage.h"
 #import "components/commerce/core/mock_shopping_service.h"
 #import "components/feature_engagement/test/mock_tracker.h"
+#import "components/google/core/common/google_util.h"
 #import "components/pref_registry/pref_registry_syncable.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/constants.h"
 #import "components/segmentation_platform/public/features.h"
+#import "components/signin/public/base/signin_metrics.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
@@ -29,6 +38,7 @@
 #import "ios/chrome/browser/content_suggestions/set_up_list/ui/set_up_list_show_more_view_controller.h"
 #import "ios/chrome/browser/content_suggestions/set_up_list/ui/set_up_list_tap_delegate.h"
 #import "ios/chrome/browser/content_suggestions/tips/coordinator/tips_magic_stack_mediator.h"
+#import "ios/chrome/browser/content_suggestions/tips/coordinator/tips_magic_stack_mediator_delegate.h"
 #import "ios/chrome/browser/content_suggestions/tips/coordinator/tips_ntp_customization_coordinator.h"
 #import "ios/chrome/browser/content_suggestions/tips/model/tips_metrics.h"
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_commands.h"
@@ -39,6 +49,9 @@
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/home_customization/coordinator/home_customization_delegate.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
 #import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_actions_delegate.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
@@ -48,16 +61,21 @@
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_recent_tab_browser_agent.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
@@ -71,6 +89,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -79,6 +98,20 @@ constexpr char kNTPCustomizationTipInteractedPref[] =
 
 constexpr char kPriceTrackingPromoCounterPref[] =
     "ephemeral_pref_counter.price_tracking_promo_counter";
+
+constexpr char kGeminiEphemeralModuleInteractedPref[] =
+    "ephemeral_pref_interacted.gemini_ephemeral_module_interacted";
+
+// Returns `kGeminiMagicStackTipURL` localized with the active application
+// locale.
+GURL ExpectedLocalizedGeminiTipURL() {
+  std::string locale(GetApplicationContext()
+                         ->GetApplicationLocaleStorage()
+                         ->GetTag()
+                         .tag_string());
+  return google_util::AppendGoogleLocaleParam(GURL(kGeminiMagicStackTipURL),
+                                              locale);
+}
 
 }  // namespace
 
@@ -89,6 +122,7 @@ constexpr char kPriceTrackingPromoCounterPref[] =
     SetUpListTapDelegate,
     TipsNTPCustomizationCoordinatorDelegate,
     UIAdaptivePresentationControllerDelegate>
+@property(nonatomic, strong) TipsMagicStackMediator* tipsMediator;
 - (void)logEphemeralCardVisibility:(ContentSuggestionsModuleType)card;
 - (void)logTopModuleImpressionForType:(ContentSuggestionsModuleType)moduleType;
 @end
@@ -100,7 +134,8 @@ class ContentSuggestionsCoordinatorTest : public PlatformTest {
     // Tips must be enabled before the profile is built: the Home card registry
     // only registers cards enabled at its creation.
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{segmentation_platform::features::kMagicStackNTPThemeTipIos, {}},
+        {{segmentation_platform::features::kMagicStackGeminiTipIos, {}},
+         {segmentation_platform::features::kMagicStackNTPThemeTipIos, {}},
          {segmentation_platform::features::kMagicStackTipsNotificationTipIos,
           {}},
          {segmentation_platform::features::kMagicStackNTPCustomizationTipIos,
@@ -147,6 +182,10 @@ class ContentSuggestionsCoordinatorTest : public PlatformTest {
     [scene_state_ addAgent:[[LayoutGuideSceneAgent alloc] init]];
     browser_ = std::make_unique<TestBrowser>(profile_, scene_state_);
     StartSurfaceRecentTabBrowserAgent::CreateForBrowser(browser_.get());
+    mock_gemini_handler_ = OCMStrictProtocolMock(@protocol(GeminiCommands));
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mock_gemini_handler_
+                     forProtocol:@protocol(GeminiCommands)];
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:OCMProtocolMock(@protocol(SnackbarCommands))
                      forProtocol:@protocol(SnackbarCommands)];
@@ -170,6 +209,46 @@ class ContentSuggestionsCoordinatorTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
+  // Captures arguments passed to `GeminiCommands` when starting the Gemini
+  // entry flow.
+  struct GeminiEntryFlowCapture {
+    GeminiStartupState* startup_state = nil;
+    GeminiEntryFlowCompletion completion = nil;
+  };
+
+  // Expects `mock_gemini_handler_` to start the Gemini entry flow for a Magic
+  // Stack tip and stores the passed arguments in `capture`.
+  void ExpectStartGeminiEntryFlow(GeminiEntryFlowCapture* capture) {
+    OCMExpect([mock_gemini_handler_
+        startGeminiEntryFlowWithStartupState:[OCMArg checkWithBlock:^BOOL(
+                                                         GeminiStartupState*
+                                                             state) {
+          capture->startup_state = state;
+          return state != nil;
+        }]
+                          baseViewController:nil
+                    showSnackbarOnCompletion:YES
+                                  completion:[OCMArg
+                                                 checkWithBlock:^BOOL(
+                                                     GeminiEntryFlowCompletion
+                                                         completion) {
+                                                   capture->completion =
+                                                       [completion copy];
+                                                   return completion != nil;
+                                                 }]]);
+  }
+
+  // Signs in a fake identity using `AuthenticationService`.
+  void SignIn() {
+    id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    system_identity_manager->AddIdentity(identity);
+    AuthenticationServiceFactory::GetForProfile(profile_.get())
+        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+  }
+
  protected:
   // Returns whether the NTP customization tip uses the actionable variation.
   virtual bool IsNTPCustomizationTipActionable() const { return true; }
@@ -183,6 +262,7 @@ class ContentSuggestionsCoordinatorTest : public PlatformTest {
   ScopedKeyWindow scoped_key_window_;
   ContentSuggestionsCoordinator* coordinator_;
   SceneState* scene_state_;
+  id mock_gemini_handler_;
 };
 
 // Tests that calling `-logEphemeralCardVisibility:` updates the correct counter
@@ -594,4 +674,177 @@ TEST_F(ContentSuggestionsCoordinatorTest,
       base::test::ios::kWaitForUIElementTimeout, ^{
         return weak_show_more_vc == nil && weak_coordinator == nil;
       }));
+}
+
+// Tests that tapping the Gemini tip while signed in marks the card interacted,
+// removes it, and invokes `GeminiCommands` with `MagicStackTip` and the
+// localized default URL.
+TEST_F(ContentSuggestionsCoordinatorTest,
+       TestDidSelectGeminiTipSignedInRoutesToGeminiCommands) {
+  base::HistogramTester histogram_tester;
+  SignIn();
+
+  id mock_customization_delegate =
+      OCMStrictProtocolMock(@protocol(HomeCustomizationDelegate));
+  coordinator_.customizationDelegate = mock_customization_delegate;
+  id mock_tips_delegate =
+      OCMStrictProtocolMock(@protocol(TipsMagicStackMediatorDelegate));
+  coordinator_.tipsMediator.delegate = mock_tips_delegate;
+
+  __block ProceduralBlock removal_completion = nil;
+  OCMExpect([mock_customization_delegate dismissCustomizationMenu]);
+  OCMExpect([coordinator_.NTPActionsDelegate tipsOpened]);
+  OCMExpect([mock_tips_delegate
+      removeTipsModuleWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                 ProceduralBlock completion) {
+        removal_completion = [completion copy];
+        return completion != nil;
+      }]]);
+
+  [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+
+  histogram_tester.ExpectUniqueSample(
+      kTipsMagicStackModuleTappedTypeHistogram,
+      segmentation_platform::TipIdentifier::kGemini, 1);
+  EXPECT_TRUE(
+      profile_->GetPrefs()->GetBoolean(kGeminiEphemeralModuleInteractedPref));
+  EXPECT_OCMOCK_VERIFY(mock_customization_delegate);
+  EXPECT_OCMOCK_VERIFY(mock_tips_delegate);
+  EXPECT_OCMOCK_VERIFY((id)coordinator_.NTPActionsDelegate);
+  ASSERT_TRUE(removal_completion != nil);
+
+  GeminiEntryFlowCapture capture;
+  ExpectStartGeminiEntryFlow(&capture);
+
+  removal_completion();
+
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+  ASSERT_TRUE(capture.startup_state != nil);
+  ASSERT_TRUE(capture.completion != nil);
+  EXPECT_EQ(gemini::EntryPoint::MagicStackTip,
+            capture.startup_state.entryPoint);
+  EXPECT_EQ(ExpectedLocalizedGeminiTipURL(), capture.startup_state.targetURL);
+
+  capture.completion(kGeminiEntryFlowResultSuccess);
+}
+
+// Tests that tapping the Gemini tip appends the active
+// `ApplicationLocaleStorage` locale to `kGeminiMagicStackTipURL` as the `hl`
+// query parameter.
+TEST_F(ContentSuggestionsCoordinatorTest,
+       TestDidSelectGeminiTipAppendsApplicationLocaleToTargetURL) {
+  SignIn();
+  ApplicationLocaleStorage* locale_storage =
+      GetApplicationContext()->GetApplicationLocaleStorage();
+  ASSERT_NE(nullptr, locale_storage);
+  const base::i18n::LanguageTag original_locale = locale_storage->GetTag();
+  base::ScopedClosureRunner restore_locale(
+      base::BindOnce(&ApplicationLocaleStorage::SetTag,
+                     base::Unretained(locale_storage), original_locale));
+
+  id mock_tips_delegate =
+      OCMStrictProtocolMock(@protocol(TipsMagicStackMediatorDelegate));
+  coordinator_.tipsMediator.delegate = mock_tips_delegate;
+
+  const struct {
+    const char* name;
+    base::i18n::LanguageTag locale;
+    const char* expected_url;
+  } kTestCases[] = {
+      {"french", base::i18n::GetKnownLanguageTag("fr"),
+       "https://artsandculture.google.com/entity/impressionism/m03xj1?hl=fr"},
+      {"japanese", base::i18n::GetKnownLanguageTag("ja"),
+       "https://artsandculture.google.com/entity/impressionism/m03xj1?hl=ja"},
+      {"norwegian_bokmal", base::i18n::GetKnownLanguageTag("nb"),
+       "https://artsandculture.google.com/entity/impressionism/m03xj1?hl=no"},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.name);
+    locale_storage->SetTag(test_case.locale);
+
+    __block ProceduralBlock removal_completion = nil;
+    OCMExpect([mock_tips_delegate
+        removeTipsModuleWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                   ProceduralBlock completion) {
+          removal_completion = [completion copy];
+          return completion != nil;
+        }]]);
+
+    [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+    ASSERT_TRUE(removal_completion != nil);
+
+    GeminiEntryFlowCapture capture;
+    ExpectStartGeminiEntryFlow(&capture);
+    removal_completion();
+
+    ASSERT_TRUE(capture.startup_state != nil);
+    ASSERT_TRUE(capture.completion != nil);
+    EXPECT_EQ(GURL(test_case.expected_url), capture.startup_state.targetURL);
+
+    // Reset the in-progress guard before the next test case.
+    capture.completion(kGeminiEntryFlowResultCancelled);
+    EXPECT_OCMOCK_VERIFY(mock_tips_delegate);
+    EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+  }
+}
+
+// Tests that duplicate taps on the Gemini tip are ignored while an entry flow
+// is already in progress, and that `-clearPresentedState` resets the guard.
+TEST_F(ContentSuggestionsCoordinatorTest,
+       TestDidSelectGeminiTipIgnoresDoubleTapWhileInProgress) {
+  SignIn();
+  id mock_tips_delegate =
+      OCMStrictProtocolMock(@protocol(TipsMagicStackMediatorDelegate));
+  coordinator_.tipsMediator.delegate = mock_tips_delegate;
+
+  __block ProceduralBlock first_removal_completion = nil;
+  OCMExpect([mock_tips_delegate
+      removeTipsModuleWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                 ProceduralBlock completion) {
+        first_removal_completion = [completion copy];
+        return completion != nil;
+      }]]);
+
+  [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+  ASSERT_TRUE(first_removal_completion != nil);
+
+  // A duplicate tap while module removal is in flight should be ignored by the
+  // strict mocks.
+  [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+  EXPECT_OCMOCK_VERIFY(mock_tips_delegate);
+
+  GeminiEntryFlowCapture first_capture;
+  ExpectStartGeminiEntryFlow(&first_capture);
+  first_removal_completion();
+  ASSERT_TRUE(first_capture.completion != nil);
+
+  // A duplicate tap while the entry flow is in flight should also be ignored.
+  [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+  EXPECT_OCMOCK_VERIFY(mock_tips_delegate);
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+
+  // Clearing presented state resets the guard so a subsequent tap starts a new
+  // entry flow.
+  [coordinator_ clearPresentedState];
+
+  __block ProceduralBlock second_removal_completion = nil;
+  OCMExpect([mock_tips_delegate
+      removeTipsModuleWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                 ProceduralBlock completion) {
+        second_removal_completion = [completion copy];
+        return completion != nil;
+      }]]);
+
+  [coordinator_ didSelectTip:segmentation_platform::TipIdentifier::kGemini];
+  ASSERT_TRUE(second_removal_completion != nil);
+
+  GeminiEntryFlowCapture second_capture;
+  ExpectStartGeminiEntryFlow(&second_capture);
+  second_removal_completion();
+  ASSERT_TRUE(second_capture.completion != nil);
+
+  second_capture.completion(kGeminiEntryFlowResultCancelled);
+  EXPECT_OCMOCK_VERIFY(mock_tips_delegate);
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }

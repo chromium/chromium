@@ -6,11 +6,13 @@
 
 #import <algorithm>
 #import <optional>
+#import <string>
 #import <string_view>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/feature_list.h"
+#import "base/i18n/language_tag.h"
 #import "base/ios/block_types.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
@@ -19,9 +21,11 @@
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/application_locale_storage/application_locale_storage.h"
 #import "components/commerce/core/commerce_feature_list.h"
 #import "components/commerce/core/shopping_service.h"
 #import "components/feed/core/v2/public/ios/pref_names.h"
+#import "components/google/core/common/google_util.h"
 #import "components/image_fetcher/core/image_data_fetcher.h"
 #import "components/ntp_tiles/most_visited_sites.h"
 #import "components/ntp_tiles/pref_names.h"
@@ -106,6 +110,8 @@
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_delegate.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service_factory.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
@@ -148,10 +154,12 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
+#import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
@@ -192,6 +200,23 @@ namespace {
 
 // The identifier for the pin site form height detent.
 NSString* const kPinSiteFormDetentIdentifier = @"kPinSiteFormDetentIdentifier";
+
+// Returns the localized target URL for the Magic Stack Gemini tip, falling back
+// to the unlocalized URL when application locale storage is unavailable or has
+// an empty language tag.
+GURL GetGeminiMagicStackTipTargetURL() {
+  GURL targetURL(kGeminiMagicStackTipURL);
+  ApplicationLocaleStorage* localeStorage =
+      GetApplicationContext()->GetApplicationLocaleStorage();
+  if (!localeStorage) {
+    return targetURL;
+  }
+  std::string_view locale = localeStorage->GetTag().tag_string();
+  if (locale.empty()) {
+    return targetURL;
+  }
+  return google_util::AppendGoogleLocaleParam(targetURL, std::string(locale));
+}
 
 // Logs the user's decision to opt-in or opt-out of Safety Check notifications
 // from the Magic Stack. Determines the source based on the `viaContextMenu`
@@ -237,6 +262,7 @@ using segmentation_platform::TipIdentifier;
 @property(nonatomic, strong)
     ContentSuggestionsMediator* contentSuggestionsMediator;
 @property(nonatomic, strong) SetUpListMediator* setUpListMediator;
+@property(nonatomic, strong) TipsMagicStackMediator* tipsMediator;
 
 @end
 
@@ -257,7 +283,6 @@ using segmentation_platform::TipIdentifier;
   // Module mediators.
   ShortcutsMediator* _shortcutsMediator;
   SafetyCheckMagicStackMediator* _safetyCheckMediator;
-  TipsMagicStackMediator* _tipsMediator;
   AppBundlePromoMediator* _appBundlePromoMediator;
   MostVisitedTilesMediator* _mostVisitedTilesMediator;
   TabResumptionMediator* _tabResumptionMediator;
@@ -279,6 +304,9 @@ using segmentation_platform::TipIdentifier;
   // YES when a tap or inline interaction has already been recorded for the
   // current Tips card impression.
   BOOL _hasRecordedTipInteraction;
+
+  // YES while a Magic Stack Gemini tip tap has an entry flow in progress.
+  BOOL _geminiTipFlowInProgress;
 }
 
 - (void)start {
@@ -578,6 +606,7 @@ using segmentation_platform::TipIdentifier;
 - (void)stop {
   _deferredEphemeralCard = std::nullopt;
   _hasRecordedTipInteraction = NO;
+  _geminiTipFlowInProgress = NO;
   _segmentationService = nullptr;
   [_shortcutsMediator disconnect];
   _shortcutsMediator = nil;
@@ -620,6 +649,7 @@ using segmentation_platform::TipIdentifier;
 }
 
 - (void)clearPresentedState {
+  _geminiTipFlowInProgress = NO;
   [_defaultBrowserPromoCoordinator stop];
   _defaultBrowserPromoCoordinator = nil;
   [_notificationsOptInAlertCoordinator stop];
@@ -782,6 +812,11 @@ using segmentation_platform::TipIdentifier;
 - (void)didSelectTip:(segmentation_platform::TipIdentifier)tip {
   CHECK(_tipsMediator);
 
+  if (tip == TipIdentifier::kGemini) {
+    [self handleGeminiTipSelected];
+    return;
+  }
+
   // Log the Tips (Magic Stack) Module tap immediately before starting the
   // removal animation so click metrics are not dropped if the animation is
   // interrupted.
@@ -917,10 +952,9 @@ using segmentation_platform::TipIdentifier;
                                                        scrollToBottom:YES];
       break;
     }
-    case TipIdentifier::kGemini: {
-      // TODO(crbug.com/590071937): Route tap to the Gemini entry flow.
-      break;
-    }
+    case TipIdentifier::kGemini:
+      // Handled directly in `-didSelectTip:` via `-handleGeminiTipSelected`.
+      NOTREACHED();
   }
 }
 
@@ -1669,6 +1703,53 @@ using segmentation_platform::TipIdentifier;
           GetHomeCardRegistryForProfile(self.profile);
   CHECK(registry);
   registry->NotifyCardInteracted(name.value());
+}
+
+// Routes taps on the Magic Stack Gemini tip through the Gemini entry flow.
+- (void)handleGeminiTipSelected {
+  // Ignore duplicate taps while an entry flow is already in flight.
+  if (_geminiTipFlowInProgress) {
+    return;
+  }
+  [self.customizationDelegate dismissCustomizationMenu];
+
+  GeminiStartupState* startupState = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+  startupState.targetURL = GetGeminiMagicStackTipTargetURL();
+
+  [self recordTipInteractionIfNeeded:TipIdentifier::kGemini];
+  _geminiTipFlowInProgress = YES;
+  __weak __typeof(self) weakSelf = self;
+  [_tipsMediator removeModuleWithCompletion:^{
+    [weakSelf startGeminiEntryFlowWithStartupState:startupState];
+  }];
+}
+
+// Invokes `GeminiCommands` to start the Gemini entry flow for `startupState`.
+- (void)startGeminiEntryFlowWithStartupState:(GeminiStartupState*)startupState {
+  // Ignore if the coordinator stopped before module removal completed.
+  if (!self.started) {
+    return;
+  }
+  id<GeminiCommands> geminiHandler =
+      HandlerForProtocol(self.browser->GetCommandDispatcher(), GeminiCommands);
+  __weak __typeof(self) weakSelf = self;
+  // Pass `nil` for `baseViewController` so `SceneCoordinator` presents on the
+  // persistent scene/browser view controller, which remains in the window
+  // hierarchy after `targetURL` opens in a new tab.
+  [geminiHandler
+      startGeminiEntryFlowWithStartupState:startupState
+                        baseViewController:nil
+                  showSnackbarOnCompletion:YES
+                                completion:^(GeminiEntryFlowResult result) {
+                                  [weakSelf handleGeminiEntryFlowResult:result];
+                                }];
+}
+
+// Handles completion of the Gemini entry flow launched from the Magic Stack
+// Gemini tip.
+- (void)handleGeminiEntryFlowResult:(GeminiEntryFlowResult)result {
+  _geminiTipFlowInProgress = NO;
 }
 
 @end
