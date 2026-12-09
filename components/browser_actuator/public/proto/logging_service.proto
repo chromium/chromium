@@ -1,0 +1,50 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+syntax = "proto3";
+
+option optimize_for = LITE_RUNTIME;
+
+package browser_actuator;
+
+import "components/browser_actuator/public/proto/browser_actuator_flow.proto";
+
+// These mirror the internal browser actuator logging service protos. Do not
+// modify without updating the corresponding protos.
+
+// Request message for LoggingService.RecordLogs.
+// Next ID: 7
+message RecordLogsRequest {
+  // Unique identifier for this request used by the server for idempotency and
+  // retry deduplication.
+  optional string request_id = 1;
+
+  // Matches the transport session `session_id`.
+  optional string session_id = 2;
+
+  // Full Chrome version string (e.g., `version_info::GetVersionNumber()`).
+  optional string chrome_version = 3;
+
+  // Optional Chrome actor task ID, kept on the outer request envelope so inner
+  // flow payloads remain free of joinable IDs.
+  optional int32 task_id = 4;
+
+  // Batched flows for this `session_id`. Rejected if the caller does not own
+  // the session.
+  repeated BrowserActuatorFlow flows = 5;
+
+  // Identifies the product area or feature client submitting logs.
+  optional BrowserActuatorClient browser_actuator_client = 6;
+}
+
+// Identifies the product area or feature client submitting logs.
+// Next ID: 1
+enum BrowserActuatorClient {
+  // Unspecified client.
+  BROWSER_ACTUATOR_CLIENT_UNSPECIFIED = 0;
+}
+
+// Response message for LoggingService.RecordLogs (HTTP status code only).
+// Next ID: 1
+message RecordLogsResponse {}

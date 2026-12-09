@@ -8,3 +8,18 @@ proto_library("auto_password_change_proto") {
   sources = [ "auto_password_change.proto" ]
   proto_in_dir = "//"
 }
+
+proto_library("browser_actuator_flow_proto") {
+  sources = [ "browser_actuator_flow.proto" ]
+  deps = [
+    "//third_party/protobuf:duration_proto",
+    "//third_party/protobuf:timestamp_proto",
+  ]
+  proto_in_dir = "//"
+}
+
+proto_library("logging_service_proto") {
+  sources = [ "logging_service.proto" ]
+  deps = [ ":browser_actuator_flow_proto" ]
+  proto_in_dir = "//"
+}

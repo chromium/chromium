@@ -1,0 +1,286 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+syntax = "proto3";
+
+option optimize_for = LITE_RUNTIME;
+
+package browser_actuator;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// These mirror the internal browser actuator flow logging protos. Do not modify
+// without updating the corresponding protos.
+
+// A single Browser Actuator flow containing client telemetry steps.
+// Account-identifying IDs (`task_id`, `session_id`, etc.) live in the outer
+// request proto.
+// Next ID: 4
+message BrowserActuatorFlow {
+  // Walltime timestamp when the flow started.
+  google.protobuf.Timestamp start_walltime = 1;
+
+  // A step in a BrowserActuatorFlow.
+  // Next ID: 4
+  message Step {
+    // Step types for actuation turns.
+    // Next ID: 21
+    enum StepType {
+      STEP_TYPE_UNSPECIFIED = 0;
+
+      // Chrome receives the actions for the turn (for example,
+      // `PerformActions`).
+      ACTUATION_TURN_ACTION_RESPONSE_RECEIVED = 1;
+
+      // Actuation flow started.
+      ACTUATION_TURN_FLOW_START = 2;
+
+      // Chrome starts executing actions for the turn.
+      ACTUATION_TURN_ACTION_EXECUTION_START = 3;
+
+      // Chrome finishes executing actions for the turn.
+      ACTUATION_TURN_ACTION_EXECUTION_END = 4;
+
+      // Chrome finished executing action for the turn, but it failed.
+      ACTUATION_TURN_ACTION_EXECUTION_FAILED = 5;
+
+      // Chrome starts sending the turn observations (APC and screenshot, for
+      // example, `PerformActionsResponse`).
+      ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START = 6;
+
+      // Chrome finishes sending the turn observations (APC and screenshot, for
+      // example, `PerformActionsResponse`).
+      ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END = 7;
+
+      // Chrome starts waiting for the page to stabilize after executing
+      // actions.
+      ACTUATION_TURN_PAGE_STABILIZATION_START = 8;
+
+      // Chrome finishes waiting for the page to stabilize after executing
+      // actions.
+      ACTUATION_TURN_PAGE_STABILIZATION_END = 9;
+
+      // Chrome starts capturing APC.
+      ACTUATION_TURN_APC_CAPTURE_START = 10;
+
+      // Chrome finishes capturing APC.
+      ACTUATION_TURN_APC_CAPTURE_END = 11;
+
+      // Chrome starts capturing screenshot.
+      ACTUATION_TURN_SCREENSHOT_CAPTURE_START = 12;
+
+      // Chrome finishes capturing screenshot.
+      ACTUATION_TURN_SCREENSHOT_CAPTURE_END = 13;
+
+      // Actuation paused by user.
+      ACTUATION_TURN_TASK_PAUSED_BY_USER = 14;
+
+      // Actuation resumed by user.
+      ACTUATION_TURN_TASK_RESUMED_BY_USER = 15;
+
+      // Server responds with a response indicating that a user confirmation is
+      // required.
+      ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED = 16;
+
+      // Server responds with a response indicating that the task has completed.
+      ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED = 17;
+
+      // Actuation failed.
+      ACTUATION_TURN_FAILED = 18;
+
+      // Actuation task was stopped by the user.
+      ACTUATION_TURN_TASK_STOPPED_BY_USER = 19;
+
+      // User provided a response to an actuation task that was waiting for
+      // confirmation.
+      ACTUATION_TURN_USER_PROVIDED_RESPONSE = 20;
+    }
+
+    optional StepType type = 1;
+
+    // Time offset relative to `BrowserActuatorFlow.start_walltime`.
+    google.protobuf.Duration time_offset = 2;
+
+    // Metadata for an actuation turn flow.
+    // Next ID: 11
+    message ActuationTurnMetadata {
+      // The case of the action that is being executed.
+      // Matches the `Action.action` oneof case (field tag number) in
+      // `components/optimization_guide/proto/features/actions_data.proto`.
+      optional int32 action_case = 1;
+
+      // The 0-based index of the action in the list of actions in the
+      // `performActions` request.
+      optional int32 action_index = 2;
+
+      // Included with `ACTUATION_TURN_TASK_STOPPED_BY_USER`, indicates how the
+      // task was stopped.
+      enum TaskDisposition {
+        UNSPECIFIED_TASK_DISPOSITION = 0;
+
+        // User pressed the stop task button.
+        USER_STOP_BUTTON = 1;
+
+        // User started a new chat (which cancels the task).
+        USER_START_NEW_CHAT = 2;
+
+        // The task was stopped due to a user interaction in the browser (for
+        // example, the user closed the tab being actuated).
+        BROWSER_STOP = 3;
+
+        // User switched from actuation mode to text mode.
+        USER_SWITCH_FROM_ACTUATION_MODE = 4;
+
+        // User switched to a previous chat.
+        USER_SWITCH_TO_PREVIOUS_CHAT = 5;
+
+        // User initiated a derail from the active task.
+        USER_DERAIL = 6;
+      }
+
+      optional TaskDisposition task_disposition = 3;
+
+      // Actor surface IDs (tab-backed or headless, matching
+      // `TargetSurface.tab_id`) where the actions or observations are taken.
+      repeated int32 tab_ids = 4;
+
+      // Included with `ACTUATION_TURN_FAILED`, indicates the reason for the
+      // turn failure.
+      // Next ID: 19
+      enum FailureReason {
+        UNKNOWN_FAILURE_REASON = 0;
+
+        // Synthetic createTab (injected by client for the first turn) failed.
+        CREATE_TAB_FAILED = 1;
+
+        // Synthetic createWindow (injected by client for the first turn)
+        // failed.
+        CREATE_WINDOW_FAILED = 2;
+
+        // performActions interrupted during execution.
+        PERFORM_ACTIONS_INTERRUPTED = 3;
+
+        // No active tab to actuate in.
+        PERFORM_ACTIONS_NO_ACTIVE_TAB = 4;
+
+        // The browser did not include a tab observation (for the active tab) in
+        // its result.
+        PERFORM_ACTIONS_RESULT_MISSING_TAB_OBSERVATION = 5;
+
+        // The browser did not include a window observation (containing the
+        // active tab) in its result.
+        PERFORM_ACTIONS_RESULT_MISSING_WINDOW_OBSERVATION = 6;
+
+        // The browser did not include a screenshot capture in its result.
+        PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT = 7;
+
+        // The browser did not include an APC capture in its result.
+        PERFORM_ACTIONS_RESULT_MISSING_APC = 8;
+
+        // The tab requested for the action no longer exists.
+        PERFORM_ACTIONS_RESULT_TAB_WENT_AWAY = 9;
+
+        // The screenshot capture timed out.
+        PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT = 10;
+
+        // The page crashed.
+        PERFORM_ACTIONS_RESULT_PAGE_CRASHED = 11;
+
+        // Creating a task failed.
+        CREATE_TASK_FAILED = 12;
+
+        // The tab observation result indicated an unknown error.
+        PERFORM_ACTIONS_RESULT_TAB_OBSERVATION_UNKNOWN_ERROR = 13;
+
+        // The tab's web contents changed during observation capture.
+        PERFORM_ACTIONS_RESULT_WEB_CONTENTS_CHANGED = 14;
+
+        // The page context is not eligible for observation capture.
+        PERFORM_ACTIONS_RESULT_PAGE_CONTEXT_NOT_ELIGIBLE = 15;
+
+        // The tab observation result indicated a fetch error, even though
+        // screenshot and APC results both reported OK.
+        PERFORM_ACTIONS_RESULT_FETCH_ERROR = 16;
+
+        // Both screenshot and APC fetches failed in the tab observation result.
+        PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC = 17;
+
+        // The browser host rejected the performActions call.
+        PERFORM_ACTIONS_FAILED = 18;
+      }
+
+      optional FailureReason failure_reason = 5;
+
+      // The 0-based index of the turn within the Browser Actuator session,
+      // maintained locally in Chrome.
+      optional int32 turn_index = 6;
+
+      // The `ActionResultCode` that Chrome reported in
+      // `ActionsResult.action_result` for a `performActions` call (e.g., 13
+      // for `TAB_WENT_AWAY`). Included with:
+      // - `ACTUATION_TURN_ACTION_EXECUTION_FAILED`: the code of the failed
+      //   action (at `ActionsResult.index_of_failed_action`), including
+      //   failures the task recovered from.
+      // - `ACTUATION_TURN_FAILED`: the code of the `performActions` result that
+      //   ended the turn on the client.
+      // Unset on other steps and when the failure did not come from a
+      // `performActions` result (e.g., server errors). Values correspond to
+      // `ActionResultCode` in `chrome/common/actor.mojom`.
+      optional int32 action_result_code = 7;
+
+      // Included with `ACTUATION_TURN_FAILED`, a bounded, machine-readable code
+      // for the failure. Unlike `failure_reason`, it tells apart failures that
+      // `failure_reason` reports as `UNKNOWN_FAILURE_REASON`. It never contains
+      // free-form text. One of:
+      //   `RPC_<google.rpc.Code>`, `ACT_<FailureReason>`, or `UNKNOWN`,
+      // where each `<...>` is the numeric value of an enum defined in:
+      // - `google.rpc.Code`: `google/rpc/code.proto`
+      // - `FailureReason`: the `FailureReason` enum above
+      optional string failure_code = 8;
+
+      // The 1-based step number of this flow within its task. A step is
+      // one `ACTUATION_TURN_FLOW`: the task-creation flow is step 1, and each
+      // later flow (a model response with actions, a resume, or a user response
+      // after a yield) is the next step. Steps that close a flow (for example,
+      // `ACTUATION_TURN_ACTION_RESPONSE_RECEIVED` or
+      // `ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED`) carry the number of
+      // the flow that they close. Included with every step of a task after its
+      // first `ACTUATION_TURN_FLOW_START`.
+      optional int32 task_step_index = 9;
+
+      // The number of actions in the model response of this flow's turn.
+      // Included with `ACTUATION_TURN_FLOW_START` of a model response with
+      // actions, `ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START` /
+      // `ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END`, and
+      // `ACTUATION_TURN_FAILED`. Unset on task creation, yield, pause, resume,
+      // stop, and task completion steps (use the step type to find
+      // completions), and on a failure that a new model response causes before
+      // its actions are known.
+      optional int32 action_count = 10;
+    }
+
+    ActuationTurnMetadata actuation_turn_metadata = 3;
+  }
+
+  // Ordered telemetry steps recorded during the flow.
+  repeated Step steps = 2;
+
+  // Coarse Chrome platform surface where the flow executed.
+  // Next ID: 4
+  enum Platform {
+    PLATFORM_UNSPECIFIED = 0;
+
+    // Desktop Chrome (Windows, macOS, Linux, ChromeOS).
+    PLATFORM_DESKTOP = 1;
+
+    // Android Chrome on mobile devices.
+    PLATFORM_ANDROID = 2;
+
+    // Android Desktop Chrome.
+    PLATFORM_ANDROID_DESKTOP = 3;
+  }
+
+  optional Platform platform = 3;
+}
