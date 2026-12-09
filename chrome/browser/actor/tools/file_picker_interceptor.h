@@ -12,6 +12,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "components/actor/core/task_id.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -31,6 +32,8 @@ class WebContents;
 }  // namespace content
 
 namespace actor {
+
+class AggregatedJournal;
 
 // Holds the files an actor task has staged for upload to a page, and answers
 // the page's file chooser request with them instead of letting the native file
@@ -68,12 +71,15 @@ class FilePickerInterceptor
   // staging in its tab that has not been used yet. If no file chooser request
   // arrives within `timeout`, if `sequence_delegate` reports sequence failure,
   // or before the target document navigates or is destroyed, the staging is
-  // discarded.
+  // discarded. If `journal` is non-null, `HandleFileChooser()` logs its
+  // outcome to `journal` under `task_id`; a null `journal` skips logging.
   static void Install(content::RenderFrameHost& target_frame,
                       std::vector<StagedFile> files,
                       base::TimeDelta timeout,
                       base::WeakPtr<actor_login::ActionSequenceDelegate>
-                          sequence_delegate = nullptr);
+                          sequence_delegate = nullptr,
+                      TaskId task_id = TaskId(),
+                      base::WeakPtr<AggregatedJournal> journal = nullptr);
 
   // Discards the staging on `web_contents`, if any. Files that were already
   // handed to a page are not affected.
@@ -100,7 +106,9 @@ class FilePickerInterceptor
       content::WeakDocumentPtr target_document,
       std::vector<StagedFile> files,
       base::TimeDelta timeout,
-      base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate);
+      base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate,
+      TaskId task_id,
+      base::WeakPtr<AggregatedJournal> journal);
 
   void OnStagingTimeout();
   void OnActionSequenceEnded(bool success);
@@ -118,6 +126,8 @@ class FilePickerInterceptor
   std::vector<StagedFile> files_;
   base::OneShotTimer staging_timer_;
   base::CallbackListSubscription sequence_ended_subscription_;
+  const TaskId task_id_;
+  const base::WeakPtr<AggregatedJournal> journal_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
