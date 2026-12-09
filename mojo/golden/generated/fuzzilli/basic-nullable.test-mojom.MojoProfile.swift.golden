@@ -39,6 +39,8 @@ extension ILType {
         withProperties: [
             "$",
             "sendDelegate",
+            "getFlag",
+            "flush",
         ])
     fileprivate static let jsGoldenObserverCallbackRouterReceiverHelper: ILType = .object(
         ofGroup: "golden.ObserverCallbackRouterReceiverHelper",
@@ -60,6 +62,12 @@ extension ILType {
         ])
     fileprivate static let jsGoldenObserverSendDelegateCallbackReceiver: ILType = .object(
         ofGroup: "GoldenObserverSendDelegateCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenObserverGetFlagCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenObserverGetFlagCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenObserverFlushCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenObserverFlushCallbackReceiver",
         withMethods: ["addListener"])
 }
 
@@ -111,6 +119,8 @@ extension ObjectGroup {
         properties: [
             "$": .jsGoldenObserverCallbackRouterReceiverHelper,
             "sendDelegate": .jsGoldenObserverSendDelegateCallbackReceiver,
+            "getFlag": .jsGoldenObserverGetFlagCallbackReceiver,
+            "flush": .jsGoldenObserverFlushCallbackReceiver,
         ],
         methods: [:]
     )
@@ -134,6 +144,32 @@ extension ObjectGroup {
                         [
                             .plain(.jsInt32),
                             .either(.boolean, .undefined),
+                        ] => .undefined))
+            ] => .integer,
+        ])
+
+    fileprivate static let goldenObserverGetFlagCallbackReceiver = ObjectGroup(
+        name: "GoldenObserverGetFlagCallbackReceiver",
+        instanceType: .jsGoldenObserverGetFlagCallbackReceiver,
+        properties: [:],
+        methods: [
+            "addListener": [
+                .plain(
+                    .function(
+                        [
+                        ] => .undefined))
+            ] => .integer,
+        ])
+
+    fileprivate static let goldenObserverFlushCallbackReceiver = ObjectGroup(
+        name: "GoldenObserverFlushCallbackReceiver",
+        instanceType: .jsGoldenObserverFlushCallbackReceiver,
+        properties: [:],
+        methods: [
+            "addListener": [
+                .plain(
+                    .function(
+                        [
                         ] => .undefined))
             ] => .integer,
         ])
@@ -192,6 +228,15 @@ extension ILType {
         withProperties: [
             "result",
         ])
+    fileprivate static let jsGoldenObserver_GetFlag_ResponseParams: ILType = .object(
+        ofGroup: "golden.Observer_GetFlag_ResponseParams",
+        withProperties: [
+            "flag",
+        ])
+    fileprivate static let jsGoldenObserver_Flush_ResponseParams: ILType = .object(
+        ofGroup: "golden.Observer_Flush_ResponseParams",
+        withProperties: [
+        ])
     fileprivate static let jsGoldenPrimary_SyncGetArrayValue_ResponseParams: ILType = .object(
         ofGroup: "golden.Primary_SyncGetArrayValue_ResponseParams",
         withProperties: [
@@ -235,6 +280,20 @@ extension ObjectGroup {
         properties: [
             "result": .bigint,
         ],
+        methods: [:]
+    )
+    fileprivate static let goldenObserverGetFlagResponseParams = ObjectGroup(
+        name: "golden.Observer_GetFlag_ResponseParams",
+        instanceType: .jsGoldenObserver_GetFlag_ResponseParams,
+        properties: [
+            "flag": .boolean,
+        ],
+        methods: [:]
+    )
+    fileprivate static let goldenObserverFlushResponseParams = ObjectGroup(
+        name: "golden.Observer_Flush_ResponseParams",
+        instanceType: .jsGoldenObserver_Flush_ResponseParams,
+        properties: [:],
         methods: [:]
     )
     fileprivate static let goldenPrimarySyncGetArrayValueResponseParams = ObjectGroup(
@@ -349,6 +408,8 @@ private let MojoString_Uint64MojoMapGenerator = CodeGenerator(
 /// on a CallbackRouter.
 private let mojoCallbackReceiverGroups: Set<String> = [
     ObjectGroup.goldenObserverSendDelegateCallbackReceiver.name,
+    ObjectGroup.goldenObserverGetFlagCallbackReceiver.name,
+    ObjectGroup.goldenObserverFlushCallbackReceiver.name,
 ]
 
 /// Names of the ObjectGroups registered by this profile that the Mojo
@@ -445,6 +506,7 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
 ///
 /// The callback has one parameter, specified with `.parameters(n: 1)`. `build(n: 5)`
 /// then tells Fuzzilli to populate the callback body with five random expressions.
+/// For methods with a response, the callback returns the response parameters.
 private let MojoGoldenObserverRouterListenerGenerator = CodeGenerator(
     "MojoGoldenObserverRouterListenerGenerator",
     inputs: .required(.jsGoldenObserverCallbackRouter)
@@ -466,6 +528,16 @@ private let MojoGoldenObserverRouterListenerGenerator = CodeGenerator(
             }
         }
         b.build(n: 5)
+        switch eventName {
+        case "getFlag":
+            b.doReturn(b.createObject(with: [
+                "flag": b.findOrGenerateType(.boolean),
+            ]))
+        case "flush":
+            b.doReturn(b.createObject(with: [:]))
+        default:
+            break
+        }
     }
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }
@@ -481,10 +553,14 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenObserverPendingAssociatedRemote,
     .goldenObserverRemoteWrapper,
     .goldenObserverSendDelegateCallbackReceiver,
+    .goldenObserverGetFlagCallbackReceiver,
+    .goldenObserverFlushCallbackReceiver,
     .goldenSimpleStruct,
     .goldenToken,
     .goldenPrimaryGetArrayValueResponseParams,
     .goldenPrimaryGetMapValueResponseParams,
+    .goldenObserverGetFlagResponseParams,
+    .goldenObserverFlushResponseParams,
     .goldenPrimarySyncGetArrayValueResponseParams,
     .goldenPrimarySyncGetMapValueResponseParams,
 ] + commonMojoObjectGroups
@@ -536,6 +612,20 @@ let mojoPrimaryProfile = Profile(
             }
             return globalRemote;
         }
+        // Programs can add several listeners that reply to the same method of
+        // a CallbackRouter. The bindings then throw instead of replying, so
+        // reply with the first value a listener returns.
+        mojo.internal.interfaceSupport.InterfaceCallbackReceiver.prototype
+            .dispatchWithResponse_ = function(...args) {
+                const returnValues = Array.from(this.listeners_.values())
+                    .map(listener => listener.apply(null, args));
+                for (const value of returnValues) {
+                    if (value !== undefined) {
+                        return value;
+                    }
+                }
+                return undefined;
+            };
         // --- End program prefix ---
         """,
     codeSuffix: """

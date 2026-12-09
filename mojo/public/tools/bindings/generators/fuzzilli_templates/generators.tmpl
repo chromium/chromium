@@ -108,6 +108,7 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
 ///
 /// The callback has one parameter, specified with `.parameters(n: 1)`. `build(n: 5)`
 /// then tells Fuzzilli to populate the callback body with five random expressions.
+/// For methods with a response, the callback returns the response parameters.
 private let Mojo{{receiver|format_unique_name}}RouterListenerGenerator = CodeGenerator(
     "Mojo{{receiver|format_unique_name}}RouterListenerGenerator",
     inputs: .required(.js{{receiver|format_unique_name}}CallbackRouter)
@@ -129,6 +130,26 @@ private let Mojo{{receiver|format_unique_name}}RouterListenerGenerator = CodeGen
             }
         }
         b.build(n: 5)
+        {%- for method in receiver.methods if method.response_param_struct %}
+            {%- if loop.first %}
+        switch eventName {
+            {%- endif %}
+        case "{{method.name}}":
+            {%- if method.response_parameters %}
+            b.doReturn(b.createObject(with: [
+                {%- for parameter in method.response_parameters %}
+                "{{parameter.name}}": b.findOrGenerateType(.{{parameter.kind|format_il_type}}),
+                {%- endfor %}
+            ]))
+            {%- else %}
+            b.doReturn(b.createObject(with: [:]))
+            {%- endif %}
+            {%- if loop.last %}
+        default:
+            break
+        }
+            {%- endif %}
+        {%- endfor %}
     }
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }

@@ -487,6 +487,7 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
 ///
 /// The callback has one parameter, specified with `.parameters(n: 1)`. `build(n: 5)`
 /// then tells Fuzzilli to populate the callback body with five random expressions.
+/// For methods with a response, the callback returns the response parameters.
 private let MojoGoldenObserverRouterListenerGenerator = CodeGenerator(
     "MojoGoldenObserverRouterListenerGenerator",
     inputs: .required(.jsGoldenObserverCallbackRouter)
@@ -700,6 +701,20 @@ let mojoPrimaryProfile = Profile(
             }
             return globalRemote;
         }
+        // Programs can add several listeners that reply to the same method of
+        // a CallbackRouter. The bindings then throw instead of replying, so
+        // reply with the first value a listener returns.
+        mojo.internal.interfaceSupport.InterfaceCallbackReceiver.prototype
+            .dispatchWithResponse_ = function(...args) {
+                const returnValues = Array.from(this.listeners_.values())
+                    .map(listener => listener.apply(null, args));
+                for (const value of returnValues) {
+                    if (value !== undefined) {
+                        return value;
+                    }
+                }
+                return undefined;
+            };
         // --- End program prefix ---
         """,
     codeSuffix: """

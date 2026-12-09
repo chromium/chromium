@@ -1617,6 +1617,7 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
 ///
 /// The callback has one parameter, specified with `.parameters(n: 1)`. `build(n: 5)`
 /// then tells Fuzzilli to populate the callback body with five random expressions.
+/// For methods with a response, the callback returns the response parameters.
 private let MojoGoldenRemoteFromJsRouterListenerGenerator = CodeGenerator(
     "MojoGoldenRemoteFromJsRouterListenerGenerator",
     inputs: .required(.jsGoldenRemoteFromJsCallbackRouter)
@@ -1638,6 +1639,18 @@ private let MojoGoldenRemoteFromJsRouterListenerGenerator = CodeGenerator(
             }
         }
         b.build(n: 5)
+        switch eventName {
+        case "returnRemote":
+            b.doReturn(b.createObject(with: [
+                "remote": b.findOrGenerateType(.jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote),
+            ]))
+        case "returnReceiver":
+            b.doReturn(b.createObject(with: [
+                "receiver": b.findOrGenerateType(.jsGoldenReceiverFromJsViaRemoteFromJsPendingReceiver),
+            ]))
+        default:
+            break
+        }
     }
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }
@@ -1646,6 +1659,7 @@ private let MojoGoldenRemoteFromJsRouterListenerGenerator = CodeGenerator(
 ///
 /// The callback has one parameter, specified with `.parameters(n: 1)`. `build(n: 5)`
 /// then tells Fuzzilli to populate the callback body with five random expressions.
+/// For methods with a response, the callback returns the response parameters.
 private let MojoGoldenReceiverFromBrowserRouterListenerGenerator = CodeGenerator(
     "MojoGoldenReceiverFromBrowserRouterListenerGenerator",
     inputs: .required(.jsGoldenReceiverFromBrowserCallbackRouter)
@@ -1667,6 +1681,18 @@ private let MojoGoldenReceiverFromBrowserRouterListenerGenerator = CodeGenerator
             }
         }
         b.build(n: 5)
+        switch eventName {
+        case "returnRemote":
+            b.doReturn(b.createObject(with: [
+                "remote": b.findOrGenerateType(.jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote),
+            ]))
+        case "returnReceiver":
+            b.doReturn(b.createObject(with: [
+                "receiver": b.findOrGenerateType(.jsGoldenReceiverFromJsViaReceiverFromBrowserPendingReceiver),
+            ]))
+        default:
+            break
+        }
     }
     b.callMethod("addListener", on: listenerHost, withArgs: [callback])
 }
@@ -1977,6 +2003,20 @@ let mojoPrimaryProfile = Profile(
             }
             return globalRemote;
         }
+        // Programs can add several listeners that reply to the same method of
+        // a CallbackRouter. The bindings then throw instead of replying, so
+        // reply with the first value a listener returns.
+        mojo.internal.interfaceSupport.InterfaceCallbackReceiver.prototype
+            .dispatchWithResponse_ = function(...args) {
+                const returnValues = Array.from(this.listeners_.values())
+                    .map(listener => listener.apply(null, args));
+                for (const value of returnValues) {
+                    if (value !== undefined) {
+                        return value;
+                    }
+                }
+                return undefined;
+            };
         // --- End program prefix ---
         """,
     codeSuffix: """

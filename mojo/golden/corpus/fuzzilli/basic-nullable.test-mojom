@@ -16,6 +16,8 @@ interface Primary {
 
 interface Observer {
   SendDelegate(int32 data, bool? flag);
+  GetFlag() => (bool? flag);
+  Flush() => ();
 };
 
 struct SimpleStruct {

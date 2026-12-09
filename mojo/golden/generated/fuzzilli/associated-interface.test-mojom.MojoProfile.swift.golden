@@ -551,6 +551,20 @@ let mojoPrimaryProfile = Profile(
             }
             return globalRemote;
         }
+        // Programs can add several listeners that reply to the same method of
+        // a CallbackRouter. The bindings then throw instead of replying, so
+        // reply with the first value a listener returns.
+        mojo.internal.interfaceSupport.InterfaceCallbackReceiver.prototype
+            .dispatchWithResponse_ = function(...args) {
+                const returnValues = Array.from(this.listeners_.values())
+                    .map(listener => listener.apply(null, args));
+                for (const value of returnValues) {
+                    if (value !== undefined) {
+                        return value;
+                    }
+                }
+                return undefined;
+            };
         // --- End program prefix ---
         """,
     codeSuffix: """
