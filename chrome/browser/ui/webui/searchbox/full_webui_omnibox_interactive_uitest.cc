@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -33,11 +34,13 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
@@ -140,6 +143,7 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/omnibox_client.h"
 #include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
@@ -154,6 +158,7 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/unified_consent/pref_names.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -168,6 +173,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/text_input_test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/url_util.h"
@@ -179,6 +185,7 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/metrics_proto/omnibox_input_type.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
 #include "ui/accessibility/ax_action_data.h"
@@ -13509,4 +13516,236 @@ INSTANTIATE_TEST_SUITE_P(All,
                          testing::Bool(),
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "RTL" : "LTR";
+                         });
+
+// Like `ClearUserTextOnNtpClosesDropdown`, but with real key presses to type,
+// select and delete the text. Also verifies that the input shows its focus
+// ring with the dropdown closed, and that the AI Mode button is shown.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxAimPopupFlowsInteractiveTest,
+                       RealBackspaceOnNtpTypedTextShowsAimButton) {
+  static constexpr char kTypedText[] = "hello world";
+  RunTestSequence(
+      SetAimEligibleResponse(), FocusOmniboxOnInitialNtp(kTab1),
+      InAnyContext(WaitForOmniboxAimStateReady(kPopupWebView)),
+      TypeWebUITextWithKeyPresses(kTypedText),
+      InAnyContext(WaitForWebUIInputValue(kTypedText)),
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && el.dropdownIsVisible"),
+      // Select and delete all of the typed text.
+      PressWebUIAcceleratorKey(ui::VKEY_A),
+      InAnyContext(CheckWebUIInputSelection(0, strlen(kTypedText))),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_BACK, ui::EF_NONE)),
+      InAnyContext(WaitForWebUIInputValue("")), WaitForOmniboxText(u""),
+      // The dropdown closes, no query is pending, and the omnibox keeps focus,
+      // showing its focus ring.
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && !el.dropdownIsVisible && "
+                           "el.result === null && el.activeQueryId === -1"),
+      WaitForOmniboxFocus(true), WaitForInputWrapperFocusRing(true),
+      // The AI Mode button is shown.
+      InAnyContext(WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                                        "(el) => el.aimButtonVisible_")),
+      InAnyContext(WaitForElementToRender(kPopupWebView, kComposeButton)),
+      CheckShouldShowAimButton(true));
+}
+
+class FullWebUIOmniboxOnClobberZpsInteractiveTest
+    : public FullWebUIOmniboxInteractiveTest {
+ public:
+  void SetUpOnMainThread() override {
+    FullWebUIOmniboxInteractiveTest::SetUpOnMainThread();
+    // Zero-prefix suggestions on web pages send the page URL to the suggest
+    // server, which requires URL-keyed anonymized data collection.
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
+
+    // Replace `SearchboxInteractiveTestMixin`'s suggest server. Its
+    // zero-prefix suggestions for a page are in `GROUP_CONTEXTUAL_SEARCH`, as
+    // the suggestions related to the page from the real server are. The
+    // dropdown shows only those when it shows the contextual search action
+    // ("Ask Google about this page").
+    omnibox::GroupsInfo groups_info;
+    (*groups_info.mutable_group_configs())[omnibox::GROUP_CONTEXTUAL_SEARCH];
+    encoded_groups_info_ = base::Base64Encode(groups_info.SerializeAsString());
+    TearDownUrlLoaderInterceptor();
+    url_loader_interceptor_ =
+        std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
+            &FullWebUIOmniboxOnClobberZpsInteractiveTest::HandleSuggestRequest,
+            base::Unretained(this)));
+  }
+
+  void TearDownOnMainThread() override {
+    url_loader_interceptor_.reset();
+    FullWebUIOmniboxInteractiveTest::TearDownOnMainThread();
+  }
+
+ protected:
+  // The fake suggest server answers zero-prefix requests for a page with
+  // `kOnFocusMatch` until `ServeOnClobberSuggestions()` is called, and with
+  // `kOnClobberMatch0` and `kOnClobberMatch1` after that, since on-focus and
+  // on-clobber requests are otherwise the same.
+  static constexpr char kOnFocusMatch[] = "on focus suggestion";
+  static constexpr char kOnClobberMatch0[] = "related to this page";
+  static constexpr char kOnClobberMatch1[] = "also related to this page";
+
+  auto ServeOnClobberSuggestions() {
+    return Do([this]() {
+      base::AutoLock lock(lock_);
+      serve_on_clobber_suggestions_ = true;
+    });
+  }
+
+  // Returns the page URLs of the zero-prefix requests answered with on-clobber
+  // suggestions.
+  std::vector<GURL> GetOnClobberRequestPageUrls() const {
+    base::AutoLock lock(lock_);
+    return on_clobber_request_page_urls_;
+  }
+
+  // Waits until the dropdown shows the on-clobber suggestions, and nothing
+  // else from the suggest server.
+  auto WaitForOnClobberSuggestionsShown() {
+    return WaitForJsConditionAt(
+        kPopupWebView, kPopupSearchbox,
+        base::StringPrintf(
+            R"((el) => {
+              if (!el || !el.dropdownIsVisible || !el.result) {
+                return false;
+              }
+              const texts = el.result.matches.map((m) => m.fillIntoEdit);
+              const shownTexts = [
+                ...el.$.matches.shadowRoot.querySelectorAll(
+                    'cr-searchbox-match'),
+              ].map((m) => m.shadowRoot.querySelector('#primaryText')
+                               ?.textContent.replace(/\s+/g, ' ').trim());
+              return ['%s', '%s'].every(
+                         (t) => texts.includes(t) && shownTexts.includes(t)) &&
+                  !texts.includes('%s');
+            })",
+            kOnClobberMatch0, kOnClobberMatch1, kOnFocusMatch));
+  }
+
+ private:
+  // Called by `url_loader_interceptor_` on the IO thread.
+  bool HandleSuggestRequest(
+      content::URLLoaderInterceptor::RequestParams* params) {
+    const GURL& url = params->url_request.url;
+    if (url.path() != "/complete/s" && url.path() != "/complete/search") {
+      return false;
+    }
+    std::string query;
+    if (std::string q_param; net::GetValueForKeyInQuery(url, "q", &q_param)) {
+      query = base::UnescapeURLComponent(
+          q_param, base::UnescapeRule::REPLACE_PLUS_WITH_SPACE);
+    }
+    std::string page_url;
+    net::GetValueForKeyInQuery(url, "url", &page_url);
+
+    std::string response_json;
+    if (query.empty() && !page_url.empty()) {
+      base::AutoLock lock(lock_);
+      if (serve_on_clobber_suggestions_) {
+        on_clobber_request_page_urls_.emplace_back(page_url);
+        response_json = base::StringPrintf(
+            R"()]}'
+["", ["%s", "%s"], ["", ""], [], {
+  "google:groupsinfo": "%s",
+  "google:suggestdetail": [{"zl": %d}, {"zl": %d}],
+  "google:suggestrelevance": [601, 600],
+  "google:suggesttype": ["QUERY", "QUERY"]
+}])",
+            kOnClobberMatch0, kOnClobberMatch1, encoded_groups_info_.c_str(),
+            omnibox::GROUP_CONTEXTUAL_SEARCH, omnibox::GROUP_CONTEXTUAL_SEARCH);
+      } else {
+        response_json = base::StringPrintf(
+            R"()]}'
+["", ["%s"], [""], [], {
+  "google:groupsinfo": "%s",
+  "google:suggestdetail": [{"zl": %d}],
+  "google:suggestrelevance": [601],
+  "google:suggesttype": ["QUERY"]
+}])",
+            kOnFocusMatch, encoded_groups_info_.c_str(),
+            omnibox::GROUP_CONTEXTUAL_SEARCH);
+      }
+    } else {
+      response_json = base::StringPrintf(
+          R"()]}'
+[%s, ["suggestion-1", "suggestion-2"]])",
+          base::GetQuotedJSONString(query).c_str());
+    }
+    content::URLLoaderInterceptor::WriteResponse(
+        "HTTP/1.1 200 OK\nContent-Type: application/json\n\n", response_json,
+        params->client.get());
+    return true;
+  }
+
+  // Set before `url_loader_interceptor_` is created, and only read after.
+  std::string encoded_groups_info_;
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
+  // Guards the state shared by `HandleSuggestRequest()` on the IO thread and
+  // the test body on the UI thread.
+  mutable base::Lock lock_;
+  bool serve_on_clobber_suggestions_ GUARDED_BY(lock_) = false;
+  std::vector<GURL> on_clobber_request_page_urls_ GUARDED_BY(lock_);
+};
+
+// Verifies that on a web page, with the on-focus suggestions dismissed,
+// selecting all of the URL and deleting it with real key presses asks the
+// suggest server for on-clobber suggestions related to the page, sending it the
+// page URL, and shows them in the dropdown with the input empty. Deleting the
+// URL with the dropdown open would keep the on-focus suggestions instead.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxOnClobberZpsInteractiveTest,
+                       RealBackspaceOnWebPageUrlShowsOnClobberZps) {
+  const GURL url = GetTestPageUrl();
+  // Steady-state display text strips the https:// scheme.
+  const std::string display_url = url.spec().substr(strlen("https://"));
+
+  RunTestSequence(
+      WaitForBrowserActive(), AddInstrumentedTab(kTab1, url),
+      WaitForWebContentsReady(kTab1), WaitForPopupDismissed(),
+      CheckPageClassification(&omnibox::IsOtherWebPage),
+      // Click the omnibox, which shows the on-focus suggestions.
+      ClickUnfocusedOmniboxAndWaitForZeroSuggestDropdown(),
+      InAnyContext(WaitForWebUIInputValue(display_url)),
+      // Dismiss them with Escape, keeping the URL and focus. Deleting the URL
+      // with the dropdown open would keep showing them instead, like the Views
+      // omnibox (see `ClearPermanentTextKeepsZeroSuggestDropdownOpen`).
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && !el.dropdownIsVisible && "
+                           "el.activeQueryId === -1"),
+      InAnyContext(WaitForWebUIInputValue(display_url)),
+      CheckUserInputInProgress(false), WaitForOmniboxFocus(true),
+      // Select all of the URL and delete it.
+      ServeOnClobberSuggestions(), PressWebUIAcceleratorKey(ui::VKEY_A),
+      InAnyContext(WaitForWebUIInputAllSelected()),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_BACK, ui::EF_NONE)),
+      InAnyContext(WaitForWebUIInputValue("")), WaitForOmniboxText(u""),
+      // The on-clobber suggestions for the page are requested and shown, with
+      // the input still empty.
+      WaitForOnClobberSuggestionsShown(),
+      CheckResult([this]() { return GetOnClobberRequestPageUrls(); },
+                  testing::ElementsAre(url), "CheckOnClobberRequests"),
+      InAnyContext(
+          CheckJsResultAt(kPopupWebView, kWebUIInput, "(el) => el.value", "")),
+      CheckResult(
+          [this]() {
+            const AutocompleteInput& input = GetOmniboxControllerForTest()
+                                                 ->autocomplete_controller()
+                                                 ->input();
+            return input.IsZeroSuggest() && input.text().empty() &&
+                   input.type() == metrics::OmniboxInputType::EMPTY &&
+                   input.current_url() == GetTestPageUrl();
+          },
+          true, "CheckOnClobberInput"),
+      CheckUserInputInProgress(true), WaitForOmniboxFocus(true));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FullWebUIOmniboxOnClobberZpsInteractiveTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
                          });

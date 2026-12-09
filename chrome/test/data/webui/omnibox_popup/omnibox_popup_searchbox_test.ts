@@ -1958,6 +1958,54 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertEquals('', input.value);
   });
 
+  test('ClearingPermanentTextWithDropdownClosedQueriesZps', async () => {
+    // Focus the omnibox on a web page whose zero-prefix query has finished
+    // without showing any suggestions, so the dropdown is closed.
+    const url = 'https://example.com/page';
+    callbackRouter.setInputState(createDefaultOmniboxInputState({
+      sequenceNumber: 5,
+      text: url,
+      selection: {start: 0, end: url.length},
+      fullUrl: url,
+      permanentDisplayText: url,
+      isFocused: true,
+    }));
+    await microtasksFinished();
+    assertFalse(searchbox.dropdownIsVisible);
+    handler.reset();
+    testProxy.handler.reset();
+
+    // Delete all of the permanent text (e.g. press Backspace).
+    const input = searchbox.$.input.inputElement;
+    input.value = '';
+    input.dispatchEvent(new InputEvent(
+        'input',
+        {inputType: 'deleteContentBackward', bubbles: true, composed: true}));
+    await microtasksFinished();
+
+    // Like `OmniboxEditModel::StartZeroSuggestRequest()` for the Views
+    // omnibox, this queries on-clobber zero-prefix suggestions for the page.
+    assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+    const [, , queryText, , , , isOnFocus] =
+        testProxy.handler.getArgs('queryAutocomplete')[0];
+    assertEquals('', queryText);
+    assertTrue(isOnFocus);
+    // The backend is told that the input was cleared, with the sequence number
+    // of the input state set above.
+    assertEquals(1, handler.getCallCount('onInputCleared'));
+    assertEquals(5, handler.getArgs('onInputCleared')[0]);
+
+    // Its suggestions are shown once they arrive, with the input still empty.
+    testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+      queryId: searchbox.activeQueryId,
+      input: '',
+      matches: [createSearchMatch({fillIntoEdit: 'related to this page'})],
+    }));
+    await microtasksFinished();
+    assertTrue(searchbox.dropdownIsVisible);
+    assertEquals('', input.value);
+  });
+
   test('ClearingUserTextClosesDropdown', async () => {
     // Focus the omnibox on the New Tab Page and type some text.
     callbackRouter.setInputState(createDefaultOmniboxInputState({
