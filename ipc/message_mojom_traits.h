@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/component_export.h"
 #include "base/containers/span.h"
 #include "ipc/ipc.mojom-shared.h"
 #include "ipc/message_view.h"
@@ -17,7 +18,8 @@
 namespace mojo {
 
 template <>
-class StructTraits<IPC::mojom::MessageDataView, IPC::MessageView> {
+class COMPONENT_EXPORT(IPC_MOJOM)
+    StructTraits<IPC::mojom::MessageDataView, IPC::MessageView> {
  public:
   static base::span<const uint8_t> bytes(IPC::MessageView& view);
   static std::optional<std::vector<mojo::native::SerializedHandlePtr>> handles(

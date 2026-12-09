@@ -40,15 +40,15 @@ mojom("mojo") {
       types = [
         {
           mojom = "remote_cocoa.mojom.SystemFont"
-          cpp = "gfx::PlatformFontMac::SystemFontType"
+          cpp = "::gfx::PlatformFontMac::SystemFontType"
         },
         {
           mojom = "remote_cocoa.mojom.FontWeight"
-          cpp = "gfx::Font::Weight"
+          cpp = "::gfx::Font::Weight"
         },
         {
           mojom = "remote_cocoa.mojom.Font"
-          cpp = "gfx::Font"
+          cpp = "::gfx::Font"
         },
       ]
       traits_headers = [

@@ -7,7 +7,9 @@
 
 #include <fuchsia/media/cpp/fidl.h>
 
+#include "fuchsia_web/webengine/mojom/web_engine_media_resource_provider.mojom-shared.h"
 #include "mojo/public/cpp/base/fuchsia/fidl_interface_request_mojom_traits.h"
+#include "mojo/public/cpp/bindings/struct_traits.h"
 
 namespace mojo {
 
