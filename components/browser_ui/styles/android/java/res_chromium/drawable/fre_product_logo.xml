@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+  <!-- Light-blue sector drawn first, tucked behind dark- and medium-blue seams
+       to prevent 1px background anti-aliasing bleed along abutting edges. -->
+  <path
+      android:fillColor="#AECBFA"
+      android:pathData="M179.138,48A96,96 0 0,1 96,192L93,96L93,36Z"/>
+  <!-- Medium-blue sector drawn over light-blue along exact bottom-right
+       tangent, tucked behind dark-blue on the upper-left seam. -->
+  <path
+      android:fillColor="#669DF6"
+      android:pathData="M96,192A96,96 0 0,1 12.862,48L96,96L137.569,120Z"/>
+  <!-- Dark-blue sector drawn over light- and medium-blue along exact tangent
+       seams. -->
+  <path
+      android:fillColor="#1967D2"
+      android:pathData="M12.862,48A96,96 0 0,1 179.138,48L96,48L96,96L54.431,120Z"/>
+  <!-- White ring and blue center drawn last over interior overlaps so no
+       light or dark background bleeds around the inner ring. -->
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M96,48A48,48 0 1,1 96,144A48,48 0 1,1 96,48Z"/>
+  <path
+      android:fillColor="#1A73E8"
+      android:pathData="M96,58A38,38 0 1,1 96,134A38,38 0 1,1 96,58Z"/>
+</vector>
