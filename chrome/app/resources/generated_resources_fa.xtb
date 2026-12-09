@@ -1010,7 +1010,6 @@
 <translation id="2111670510994270194">برگه جدید در سمت راست</translation>
 <translation id="2111778868023567359">دیگر «گروه‌های زبانه» را در این صفحه نخواهید دید</translation>
 <translation id="2112554630428445878">خوش آمدید، <ph name="USERNAME" /></translation>
-<translation id="211293389175579495">‫<ph name="NUM_MEGABYTES" /> مگابایت</translation>
 <translation id="2113314491145966441">‏مشاهده کردن گواهینامه‌های واردشده از macOS</translation>
 <translation id="21133533946938348">کوچک کردن برگه</translation>
 <translation id="2113479184312716848">باز کردن &amp;فایل...</translation>
@@ -3082,7 +3081,6 @@
 <translation id="4306810703452026910">‏‫Chrome دیگر اعلان‌های این سایت را به‌عنوان هرزنامه پرچم نخواهد زد</translation>
 <translation id="4309035504231554969">نصب به‌دلیل نامشخصی انجام نشد.</translation>
 <translation id="4309183709806093061">صدای سیستم نیز هم‌رسانی شود. برای جلوگیری از برگشت صدا، این دستگاه صامت خواهد شد.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> کیلوبایت (<ph name="NUM_KILOBYTES_LIVE" />کیلوبایت زنده)</translation>
 <translation id="4310496734563057511">‏اگر این دستگاه را با دیگران هم‌رسانی می‌کنید، می‌توانید Windows Hello را روشن کنید تا هرگاه از گذرواژه ذخیره‌شده استفاده می‌کنید هویتتان را تأیید کند</translation>
 <translation id="431076611119798497">&amp;جزئیات</translation>
 <translation id="431127643228811252">نمای دونیمه انجام چندوظیفگی را آسان‌تر می‌کند</translation>
@@ -6547,7 +6545,6 @@
 <translation id="8133297578569873332">‏قابل قبول - FM</translation>
 <translation id="8133676275609324831">&amp;نمایش در پوشه</translation>
 <translation id="8134188842648614148">‫<ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" /> کیلوبایت</translation>
 <translation id="8136269678443988272">پین‌هایی که وارد کردید، مطابقت ندارند</translation>
 <translation id="8137559199583651773">مدیریت افزونه‌ها</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{۱ افزونه احتمالاً ناامن را بررسی کنید}one{{NUM_EXTENSIONS} افزونه احتمالاً ناامن را بررسی کنید}other{{NUM_EXTENSIONS} افزونه احتمالاً ناامن را بررسی کنید}}</translation>

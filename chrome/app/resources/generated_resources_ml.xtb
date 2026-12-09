@@ -1004,7 +1004,6 @@
 <translation id="2111670510994270194">പുതിയ ടാബ് വലതുവശത്തേക്ക്</translation>
 <translation id="2111778868023567359">ഈ പേജിൽ നിങ്ങൾ ഇനി ടാബ് ഗ്രൂപ്പുകൾ കാണില്ല</translation>
 <translation id="2112554630428445878">സ്വാഗതം, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">macOS-ൽ നിന്ന് ഇമ്പോർട്ട് ചെയ്ത സർട്ടിഫിക്കറ്റുകൾ കാണുക</translation>
 <translation id="21133533946938348">ടാബ് പിൻ ചെയ്യുക</translation>
 <translation id="2113479184312716848">&amp;സ്ഥാനം തുറക്കുക...</translation>
@@ -3075,7 +3074,6 @@
 <translation id="4306810703452026910">ഈ സൈറ്റിൽ നിന്നുള്ള അറിയിപ്പുകൾ സ്‌പാം ആയി ഫ്ലാഗ് ചെയ്യുന്നത് Chrome നിർത്തും</translation>
 <translation id="4309035504231554969">അജ്ഞാതമായ കാരണത്താൽ ഇൻസ്റ്റാൾ ചെയ്യാനായില്ല.</translation>
 <translation id="4309183709806093061">സിസ്റ്റം ഓഡിയോയും പങ്കിടുക. ഫീഡ്ബാക്ക് തടയാൻ ഈ ഉപകരണം മ്യൂട്ട് ചെയ്യും.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (<ph name="NUM_KILOBYTES_LIVE" />K ലൈവ്)</translation>
 <translation id="4310496734563057511">നിങ്ങൾ ഈ ഉപകരണം മറ്റുള്ളവരുമായി പങ്കിടുകയാണെങ്കിൽ, സംരക്ഷിച്ച പാസ്‌വേഡ് ഉപയോഗിക്കുമ്പോഴെല്ലാം അത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ചുറപ്പിക്കാൻ Windows Hello ഓണാക്കാൻ കഴിയും</translation>
 <translation id="431076611119798497">&amp;വിശദാംശങ്ങള്‍‌</translation>
 <translation id="431127643228811252">സ്പ്ലിറ്റ് വ്യൂ, മൾട്ടിടാസ്കിംഗ് എളുപ്പമാക്കുന്നു</translation>
@@ -6545,7 +6543,6 @@
 <translation id="8133297578569873332">സ്വീകാര്യമായത് - FM</translation>
 <translation id="8133676275609324831">&amp;ഫോള്‍ഡറില്‍ കാണിക്കുക</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">നിങ്ങൾ നൽകിയ പിൻ നമ്പറുകൾ പൊരുത്തപ്പെടുന്നില്ല</translation>
 <translation id="8137559199583651773">വിപുലീകരണങ്ങള്‍ നിയന്ത്രിക്കുക</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{സുരക്ഷിതമല്ലാത്ത ഒരു വിപുലീകരണം അവലോകനം ചെയ്യുക}other{സുരക്ഷിതമല്ലാത്ത {NUM_EXTENSIONS} വിപുലീകരണങ്ങൾ അവലോകനം ചെയ്യുക}}</translation>

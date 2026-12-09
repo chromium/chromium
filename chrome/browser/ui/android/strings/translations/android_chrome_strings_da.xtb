@@ -1431,6 +1431,7 @@ Nogle websites kan f.eks. reagere på denne anmodning ved at vise dig annoncer, 
 <translation id="6481963882741794338">Tilknyt Chrome og andre Google-tjenester med henblik på personlig tilpasning og andre formål</translation>
 <translation id="6482749332252372425">Download af <ph name="FILE_NAME" /> mislykkedes, fordi der ikke er nok lagerplads.</translation>
 <translation id="6486420406192123355">Denne PDF-fil er fra et website med en usikker forbindelse</translation>
+<translation id="6492860247065516547">Brug dit kamera til at tage og dele billeder med Gemini. Når du tager billeder med Gemini, gemmes billederne i Gemini-historik (hvis den er aktiveret). Dine data anvendes ikke til at forbedre generative AI-modeller.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Filen er downloadet}one{# fil er downloadet}other{# filer er downloadet}}</translation>
 <translation id="6502991525169604759">Uden dine ændringer</translation>
 <translation id="6508722015517270189">Genstart Chrome</translation>

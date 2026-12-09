@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> से</translation>
 <translation id="5843987376989109187">फ़िलहाल, यह सुविधा इस भाषा में उपलब्ध नहीं है.
     <ph name="BEGIN_LINK" />ज़्यादा जानें<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">आपका संगठन, नेटवर्क ट्रैफ़िक को मॉनिटर करता है</translation>
 <translation id="5848445080378515710">ऑर्डर की जांच करने के बाद, आपको अपने <ph name="BNPL_ISSUER_NAME" /> खाते में साइन इन करना होगा या एक नया खाता बनाना होगा. यह खाता, आपके Google Wallet से अपने-आप लिंक हो जाएगा.</translation>
 <translation id="5848916806551637625">Pix खाते को <ph name="ACCOUNT_EMAIL" /> से लिंक किया जाएगा. Pix कोड का पता लगाने की सुविधा बंद करने के लिए, <ph name="BEGIN_LINK1" />Chrome की सेटिंग<ph name="END_LINK1" /> पर जाएं.</translation>
 <translation id="5851548754964597211">टैब सूची</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">बाईं ओर ड्युएल पंच</translation>
 <translation id="6550245281449521513">माउस लॉक इस्तेमाल करने की अनुमति नहीं है</translation>
+<translation id="6550289909915742225">ऑफ़र और इनाम</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, नया</translation>
 <translation id="6552244083450538912">आपकी गतिविधि इन्हें दिख सकती है: आपकी विज़िट की गई वेबसाइटें, आपका स्कूल या आपको नौकरी देने वाली कंपनी, और इंटरनेट सेवा देने वाली कंपनी</translation>
 <translation id="6552566579578780089">पेमेंट</translation>
@@ -4630,6 +4632,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">एम्बेड किया गया कॉन्टेंट</translation>
 <translation id="8757526089434340176">Google Pay ऑफ़र उपलब्ध है</translation>
+<translation id="8757610766390556726">ऑफ़र और इनाम की जानकारी भरें</translation>
 <translation id="8758529215314160755"><ph name="BEGIN_LINK" />Google खाते<ph name="END_LINK" /> <ph name="ACCOUNT" /> पर जाकर, अपना नाम बदला जा सकता है</translation>
 <translation id="8759274551635299824">इस कार्ड की अवधि खत्म हो चुकी है</translation>
 <translation id="87601671197631245">यह साइट एक पुराने सुरक्षा कॉन्फ़िगरेशन का इस्तेमाल करती है. इस वजह से, साइट पर भेजी जाने वाली आपकी जानकारी (उदाहरण के लिए, पासवर्ड, मैसेज या क्रेडिट कार्ड) को कोई और देख सकता है.</translation>

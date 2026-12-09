@@ -551,6 +551,7 @@
 <translation id="1601560923496285236">អនុវត្ត</translation>
 <translation id="1603116295689434284">ព័ត៌មាន​ប្រព័ន្ធ Chrome</translation>
 <translation id="1603914832182249871">(អនាមិក)</translation>
+<translation id="1604656450599422676">សំឡេង​ដែលគ្មាន​ប្រយោជន៍</translation>
 <translation id="1605744057217831567">មើលទិន្នន័យគេហទំព័រ និងការអនុញ្ញាតទាំងអស់</translation>
 <translation id="1606379448341930963">ដើម្បីបន្តពីចំណុចដែលអ្នកបានឈប់ សូមចូលគណនីដូចគ្នានៅលើឧបករណ៍ទាំងពីរ</translation>
 <translation id="1606566847233779212">លុប​គេហទំព័រជាក់លាក់​ដែលអ្នកបានបញ្ចូលឬ?</translation>
@@ -1011,7 +1012,6 @@
 <translation id="2111670510994270194">ផ្ទាំងថ្មី​ទៅខាង​ស្ដាំ</translation>
 <translation id="2111778868023567359">អ្នក​នឹងមិនឃើញ​ក្រុមផ្ទាំង​នៅលើ​ទំព័រនេះ​ទៀតទេ</translation>
 <translation id="2112554630428445878">សូមស្វាគមន៍ <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">មើលវិញ្ញាបនបត្រដែលបាននាំចូលពី macOS</translation>
 <translation id="21133533946938348">ដៅផ្ទាំង</translation>
 <translation id="2113479184312716848">បើកឯកសារ...</translation>
@@ -3081,7 +3081,6 @@
 <translation id="4306810703452026910">Chrome នឹងឈប់​សម្គាល់​ការជូនដំណឹងពី​គេហទំព័រនេះ​ថាឥត​បានការ</translation>
 <translation id="4309035504231554969">ការដំឡើងមិនបានសម្រេចទេ ដោយសារតែមូលហេតុដែលមិនស្គាល់។</translation>
 <translation id="4309183709806093061">ចែករំលែកសំឡេងប្រព័ន្ធផងដែរ។ ឧបករណ៍នេះនឹងត្រូវបានបិទសំឡេង ដើម្បីជៀសវាងសំឡេង​កុង។</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (<ph name="NUM_KILOBYTES_LIVE" />K live)</translation>
 <translation id="4310496734563057511">ប្រសិនបើ​អ្នក​ចែករំលែក​ឧបករណ៍​នេះ​ជាមួយ​អ្នក​ផ្សេងទៀត អ្នក​អាច​បើក Windows Hello ដើម្បីផ្ទៀងផ្ទាត់​ថាជាអ្នក រាល់ពេល​ដែល​អ្នក​ប្រើប្រាស់​ពាក្យសម្ងាត់​ដែលបានរក្សាទុក</translation>
 <translation id="431076611119798497">ព័ត៌មានលំអិត</translation>
 <translation id="431127643228811252">ទិដ្ឋភាព​បំបែក​ធ្វើឱ្យ​កាន់តែ​ងាយស្រួល​ក្នុងការ​ធ្វើកិច្ចការ​ច្រើន</translation>
@@ -5394,6 +5393,7 @@
 <translation id="6874986444867497677">មិនអាចបញ្ចប់ការដំឡើងបានទេ។ សូមព្យាយាមម្ដងទៀត ឬបិទវិនដូនេះ។</translation>
 <translation id="6876155724392614295">កង់</translation>
 <translation id="6876469544038980967">គ្មាន​ប្រយោជន៍</translation>
+<translation id="6877400790008150835">សំឡេង​ដែលមាន​ប្រយោជន៍</translation>
 <translation id="6878422606530379992">បាន​អនុញ្ញាត​ឧបករណ៍​ចាប់សញ្ញា</translation>
 <translation id="6878862640969460273">ផ្ដេក</translation>
 <translation id="6880587130513028875">រូបភាពត្រូវបានរារាំងនៅលើទំព័រនេះ។</translation>
@@ -6542,7 +6542,6 @@
 <translation id="8133297578569873332">អាចទទួលយកបាន - FM</translation>
 <translation id="8133676275609324831">បង្ហាញនៅក្នុងថតឯកសារ</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">កូដ PIN ដែលអ្នកបានបញ្ចូល​មិនត្រូវគ្នាទេ</translation>
 <translation id="8137559199583651773">គ្រប់គ្រងកម្មវិធីបន្ថែម</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{ពិនិត្យមើល​កម្មវិធីបន្ថែម 1 ដែលប្រហែលជាមិនមានសុវត្ថិភាព}other{ពិនិត្យមើល​កម្មវិធីបន្ថែម {NUM_EXTENSIONS} ដែលប្រហែលជាមិនមានសុវត្ថិភាព}}</translation>

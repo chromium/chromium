@@ -1000,7 +1000,6 @@
 <translation id="2111670510994270194">Новая ўкладка справа</translation>
 <translation id="2111778868023567359">Вы больш не ўбачыце групы ўкладак на гэтай старонцы</translation>
 <translation id="2112554630428445878">Вітаем, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> МБ</translation>
 <translation id="2113314491145966441">Праглядзець сертыфікаты, імпартаваныя з macOS</translation>
 <translation id="21133533946938348">Замацаваць укладку</translation>
 <translation id="2113479184312716848">Адкрыць &amp;файл...</translation>
@@ -3069,7 +3068,6 @@
 <translation id="4306810703452026910">Chrome больш не будзе пазначаць апавяшчэнні з гэтага сайта як спам</translation>
 <translation id="4309035504231554969">Не ўдалося выканаць усталяванне па невядомай прычыне.</translation>
 <translation id="4309183709806093061">Абагуліць таксама аўдыяданыя сістэмы. Каб гук з прылады не быў абагулены, ён будзе выключаны.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> КБ (<ph name="NUM_KILOBYTES_LIVE" /> КБ актыўна)</translation>
 <translation id="4310496734563057511">Калі гэтай прыладай апроч вас карыстаецца нехта яшчэ, уключыце Windows Hello, каб карыстацца сваімі захаванымі паролямі маглі толькі вы</translation>
 <translation id="431076611119798497">&amp;Звесткі</translation>
 <translation id="431127643228811252">Рэжым падзеленага экрана больш зручны для шматзадачнасці</translation>
@@ -6536,7 +6534,6 @@
 <translation id="8133297578569873332">Прымальная – FM</translation>
 <translation id="8133676275609324831">&amp;Паказаць у папцы</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" /> КБ</translation>
 <translation id="8136269678443988272">Уведзеныя PIN-коды не супадаюць</translation>
 <translation id="8137559199583651773">Кіраваць пашырэннямі</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Праверце 1 пашырэнне, якое можа быць небяспечным}one{Праверце {NUM_EXTENSIONS} пашырэнне, якое можа быць небяспечным}few{Праверце {NUM_EXTENSIONS} пашырэнні, якія могуць быць небяспечнымі}many{Праверце {NUM_EXTENSIONS} пашырэнняў, якія могуць быць небяспечнымі}other{Праверце {NUM_EXTENSIONS} пашырэння, якія могуць быць небяспечнымі}}</translation>

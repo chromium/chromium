@@ -407,6 +407,7 @@
 <translation id="144518587530125858">ვერ მოხერხდა „<ph name="IMAGE_PATH" />“ ის დეკორაციისთვის ჩამოტვირთვა.</translation>
 <translation id="1447895950459090752">გადახედვის ბარათი ჩანართზე კურსორის გადატარებისას</translation>
 <translation id="1450484535522155181">სტუმრის პროფილის გახსნა</translation>
+<translation id="1450831951450934841">შეიტყვეთ მეტი Gemini Enterprise-ის ბრაუზერის ავტორეჟიმის შესახებ</translation>
 <translation id="1451375123200651445">ვებგვერდი, ერთი ფაილი</translation>
 <translation id="1452651021404174820">მოწყობილობის არჩევა</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />გამართვის ჟურნალების<ph name="END_LINK" /> გაგზავნა (რეკომენდებულია)</translation>
@@ -1005,7 +1006,6 @@
 <translation id="2111670510994270194">ახალი ჩანართი მარჯვნივ</translation>
 <translation id="2111778868023567359">ამ გვერდზე აღარ ნახავთ ჩანართების ჯგუფებს</translation>
 <translation id="2112554630428445878">მოგესალმებით, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> მბაიტი</translation>
 <translation id="2113314491145966441">macOS-იდან იმპორტირებული სერტიფიკატების ნახვა</translation>
 <translation id="21133533946938348">ჩანართის ჩამაგრება</translation>
 <translation id="2113479184312716848">&amp;ფაილის გახსნა…</translation>
@@ -1141,6 +1141,7 @@
 <translation id="2241634353105152135">მხოლოდ ერთხელ</translation>
 <translation id="2242687258748107519">ფაილის ინფორმაცია</translation>
 <translation id="2243452222143104807">უმოქმედო ჩანართი</translation>
+<translation id="2243830411213202683">გვერდის კონტენტი და URL-ები, რომლებსაც Gemini Enterprise იყენებს ამოცანის შესრულებისას, გაუზიარდება Google-ს და შეიძლება განხილულიც იყოს უსაფრთხოების მიზნით.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> — <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">პაროლების ავტომატურად შეცვლა</translation>
 <translation id="2246549592927364792">გსურთ სურათების აღწერილობების მიღება Google-ისგან?</translation>
@@ -3077,7 +3078,6 @@
 <translation id="4306810703452026910">Chrome შეწყვეტს ამ საიტისგან მიღებული შეტყობინებების სპამად მონიშვნას</translation>
 <translation id="4309035504231554969">ინსტალაცია ვერ მოხერხდა უცნობი მიზეზის გამო.</translation>
 <translation id="4309183709806093061">გაზიარდეს სისტემის აუდიოც. ეს მოწყობილობა დადუმდება, აუდიოგამოხმაურება რომ არ მოჰყვეს.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> K (<ph name="NUM_KILOBYTES_LIVE" /> K live)</translation>
 <translation id="4310496734563057511">თუ ეს მოწყობილობა სხვებთან საზიაროა, შენახული პაროლის გამოყენებისას თქვენი ვინაობის დასადასტურებლად შეგიძლიათ ჩართოთ Windows Hello</translation>
 <translation id="431076611119798497">&amp;დეტალები</translation>
 <translation id="431127643228811252">გაყოფილი ხედი ამარტივებს რამდენიმე ამოცანის ერთდროულად შესრულებას</translation>
@@ -3349,6 +3349,7 @@
 <translation id="4610022258080608778">არჩევანის მალსახმობის რედაქტირება</translation>
 <translation id="4610493438923139095">არასანდო</translation>
 <translation id="4610637590575890427">ხომ არ გსურდათ <ph name="SITE" />-ზე შესვლა?</translation>
+<translation id="4611391350618233018">Gemini Enterprise იყენებს ბრაუზერის ავტორეჟიმს, რათა იმუშაოს თქვენს ჩანართებში და შეასრულოს თქვენ მიერ დაკისრებული დავალებები. <ph name="LINK_BEGIN" />შეიტყვეთ მეტი<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ჩავლებით გადაიტანეთ ფაილები აქ</translation>
 <translation id="461613135510474570">წინანადება</translation>
 <translation id="4617001782309103936">ძალიან მოკლეა</translation>
@@ -3715,6 +3716,7 @@
 <translation id="4994754230098574403">მიმდინარეობს დაყენება</translation>
 <translation id="4995676741161760215">ჩართული, გაფართოება ჩართულია</translation>
 <translation id="4997086284911172121">ინტერნეტთან კავშირი არ არის.</translation>
+<translation id="4999850761179946438">ჰკითხეთ Gemini-ს ამ სურათის შესახებ</translation>
 <translation id="5001526427543320409">მესამე მხარის ქუქი-ჩანაწერები</translation>
 <translation id="5003993274120026347">შემდეგი წინადადება</translation>
 <translation id="5005498671520578047">პაროლის კოპირება</translation>
@@ -5627,6 +5629,7 @@
 <translation id="7130680050151101667">არ გამოჩნდეს ეს ბარათი</translation>
 <translation id="7131040479572660648">წაიკითხეთ თქვენი მონაცემები ვებსაიტებზე <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> და <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">გვ&amp;ერდის დამატება...</translation>
+<translation id="7133176876277573225">Gemini Enterprise-ს შეუძლია, დაგეხმაროთ საიტებზე ნავიგაციაში, ფორმების შევსებაში ან მისთვის მიცემული სხვა დავალებების შესრულებაში.</translation>
 <translation id="7134227297966612037">იკითხეთ ამ გვერდის შესახებ</translation>
 <translation id="7134951043985383439">ჩამოტვირთულია სახიფათო ფაილი</translation>
 <translation id="7135729336746831607">გსურთ Bluetooth-ის ჩართვა?</translation>
@@ -5801,6 +5804,7 @@
 <translation id="7312040805247765153">აპის ინსტალაცია ვერ ხერხდება</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 მოვლენა ვერ დათარიღდა და არ არის ნაჩვენები}other{# მოვლენა ვერ დათარიღდა და არ არის ნაჩვენები}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise გაჩვენებთ თავის ნაბიჯებს და შეეცდება დასტურის მიღებას, სანამ სენსიტიურ ზომებს მიმართავს. შეგიძლიათ, შეაჩეროთ ან გადაიბაროთ ნებისმიერ დროს.</translation>
 <translation id="7314989823816739632">რომანტიკული</translation>
 <translation id="7317342082064136423">დაადასტურეთ თქვენი ანგარიში</translation>
 <translation id="731827437403763009">AI ინოვაციები</translation>
@@ -6063,6 +6067,7 @@
 <translation id="7605594153474022051">სინქრონიზაცია არ მუშაობს</translation>
 <translation id="7606802863538485839">ეფექტების დაკვრა</translation>
 <translation id="7607002721634913082">დაპაუზებული</translation>
+<translation id="7611951270190687683">Gemini Enterprise-ის გამოყენებისას გამოიჩინეთ სიფრთხილე. მან შეიძლება შეცდომები დაუშვას და მოულოდნელი შედეგები გამოიწვიოს.</translation>
 <translation id="7612050744024016345">ყველა გაფართოება</translation>
 <translation id="7612497353238585898">აქტიური საიტი</translation>
 <translation id="7612989789287281429">მიმდინარეობს შესვლა…</translation>
@@ -6546,7 +6551,6 @@
 <translation id="8133297578569873332">დამაკმაყოფილებელი – FM</translation>
 <translation id="8133676275609324831">&amp;საქაღალდეში ჩვენება</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">თქვენ მიერ შეყვანილი PIN-კოდები არ ემთხვევა</translation>
 <translation id="8137559199583651773">პროგრამული გაფართოებები</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{შეამოწმეთ 1 გაფართოება, რომელიც, შესაძლოა, არ იყოს უსაფრთხო}other{შეამოწმეთ {NUM_EXTENSIONS} გაფართოება, რომლებიც, შესაძლოა, არ იყოს უსაფრთხო}}</translation>

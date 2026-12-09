@@ -1010,7 +1010,6 @@
 <translation id="2111670510994270194">在右側新增分頁</translation>
 <translation id="2111778868023567359">此頁不會再顯示「分頁群組」</translation>
 <translation id="2112554630428445878"><ph name="USERNAME" />，歡迎使用！</translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">查看從 macOS 匯入的憑證</translation>
 <translation id="21133533946938348">固定分頁</translation>
 <translation id="2113479184312716848">開啟檔案(&amp;F)…</translation>
@@ -3080,7 +3079,6 @@
 <translation id="4306810703452026910">Chrome 不會再將來自此網站的通知標示為垃圾內容</translation>
 <translation id="4309035504231554969">因不明原因而無法安裝。</translation>
 <translation id="4309183709806093061">也分享系統音訊。此裝置將設定為靜音，以避免音訊反饋。</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> K (<ph name="NUM_KILOBYTES_LIVE" /> K 使用中)</translation>
 <translation id="4310496734563057511">如果您與其他人分享此裝置，可以開啟 Windows Hello，以便在使用已儲存的密碼時驗證身份</translation>
 <translation id="431076611119798497">詳情(&amp;D)</translation>
 <translation id="431127643228811252">分割檢視讓多工處理更輕鬆</translation>
@@ -6536,7 +6534,6 @@
 <translation id="8133297578569873332">可以接受 - FM</translation>
 <translation id="8133676275609324831">在資料夾中顯示(&amp;S)</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">您所輸入的 PIN 不符</translation>
 <translation id="8137559199583651773">管理擴充程式</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{檢查 1 個可能不安全的擴充程式}other{檢查 {NUM_EXTENSIONS} 個可能不安全的擴充程式}}</translation>

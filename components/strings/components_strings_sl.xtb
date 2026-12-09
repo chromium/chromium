@@ -2911,6 +2911,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5841007907672481419">S spletnega mesta <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ta jezik še ni podprt.
     <ph name="BEGIN_LINK" />Več o tem<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Vaša organizacija nadzira omrežni promet</translation>
 <translation id="5848445080378515710">Ko pregledate naročilo, se morate prijaviti v račun pri ponudniku <ph name="BNPL_ISSUER_NAME" /> ali ga ustvariti. Ta račun bo samodejno povezan v Google Denarnici.</translation>
 <translation id="5848916806551637625">Račun Pix bo povezan z računom <ph name="ACCOUNT_EMAIL" />. Zaznavanje kode Pix lahko izklopite v <ph name="BEGIN_LINK1" />Chromovih nastavitvah<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Seznam zavihkov</translation>
@@ -3339,6 +3340,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dvojno luknjanje na levi</translation>
 <translation id="6550245281449521513">Zaklepanje miške ni dovoljeno</translation>
+<translation id="6550289909915742225">Ponudbe in nagrade</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, novo</translation>
 <translation id="6552244083450538912">Vaša dejavnost je morda vidna: spletnim mestom, ki jih obiščete, delodajalcu ali šoli, ponudniku internetnih storitev</translation>
 <translation id="6552566579578780089">Plačila</translation>
@@ -4629,6 +4631,7 @@ Dodatne podrobnosti:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">vdelana vsebina</translation>
 <translation id="8757526089434340176">Na voljo je ponudba Googla Pay</translation>
+<translation id="8757610766390556726">Izpolnjevanje ponudb in nagrad</translation>
 <translation id="8758529215314160755">Ime lahko uredite <ph name="BEGIN_LINK" />v računu Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Ta kartica je potekla</translation>
 <translation id="87601671197631245">To spletno mesto uporablja zastarelo varnostno konfiguracijo, zaradi česar so lahko vaši podatki ob pošiljanju temu spletnemu mestu izpostavljeni (npr. gesla, sporočila ali številke kreditnih kartic).</translation>

@@ -551,6 +551,7 @@
 <translation id="1601560923496285236">Εφαρμογή</translation>
 <translation id="1603116295689434284">Πληροφορίες συστήματος Chrome</translation>
 <translation id="1603914832182249871">(Ανώνυμη περιήγηση)</translation>
+<translation id="1604656450599422676">Μη χρήσιμος ήχος</translation>
 <translation id="1605744057217831567">Εμφάνιση όλων των δεδομένων και των αδειών ιστοτόπου</translation>
 <translation id="1606379448341930963">Για να συνεχίσετε από εκεί που σταματήσατε, συνδεθείτε στον ίδιο λογαριασμό και στις δύο συσκευές</translation>
 <translation id="1606566847233779212">Κατάργηση των συγκεκριμένων ιστοτόπων που προσθέσατε;</translation>
@@ -1011,7 +1012,6 @@
 <translation id="2111670510994270194">Νέα καρτέλα στα δεξιά</translation>
 <translation id="2111778868023567359">Δεν θα εμφανιστούν ξανά οι ομάδες καρτελών σε αυτή τη σελίδα</translation>
 <translation id="2112554630428445878">Καλώς ορίσατε, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">Προβολή εισαχθέντων πιστοποιητικών από macOS</translation>
 <translation id="21133533946938348">Καρφίτσωμα καρτέλας</translation>
 <translation id="2113479184312716848">Άνοιγμα αρχείου...</translation>
@@ -3083,7 +3083,6 @@
 <translation id="4306810703452026910">Το Chrome θα σταματήσει να επισημαίνει τις ειδοποιήσεις από αυτόν τον ιστότοπο ως ανεπιθύμητες</translation>
 <translation id="4309035504231554969">Η εγκατάσταση απέτυχε για άγνωστο λόγο.</translation>
 <translation id="4309183709806093061">Να γίνει επίσης κοινοποίηση του ήχου συστήματος. Θα γίνει σίγαση αυτής της συσκευής για την αποφυγή σχολίων.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (πραγματικά <ph name="NUM_KILOBYTES_LIVE" />K)</translation>
 <translation id="4310496734563057511">Εάν μοιράζεστε αυτήν τη συσκευή με άλλους, μπορείτε να ενεργοποιήσετε το Windows Hello για να επαληθεύετε την ταυτότητά σας κάθε φορά που χρησιμοποιείτε έναν αποθηκευμένο κωδικό πρόσβασης.</translation>
 <translation id="431076611119798497">&amp;Λεπτομέρειες</translation>
 <translation id="431127643228811252">Η προβολή διαχωρισμού οθόνης διευκολύνει την πολυδιεργασία</translation>
@@ -5398,6 +5397,7 @@
 <translation id="6874986444867497677">Δεν ήταν δυνατή η ολοκλήρωση της εγκατάστασης. Δοκιμάστε ξανά ή κλείστε αυτό το παράθυρο.</translation>
 <translation id="6876155724392614295">Ποδήλατο</translation>
 <translation id="6876469544038980967">Δεν είναι χρήσιμη</translation>
+<translation id="6877400790008150835">Χρήσιμος ήχος</translation>
 <translation id="6878422606530379992">Επιτρέπονται οι αισθητήρες</translation>
 <translation id="6878862640969460273">Οριζόντια</translation>
 <translation id="6880587130513028875">Έγινε αποκλεισμός των εικόνων σε αυτήν τη σελίδα.</translation>
@@ -6547,7 +6547,6 @@
 <translation id="8133297578569873332">Αποδεκτή - FM</translation>
 <translation id="8133676275609324831">&amp;Εμφάνιση στο φάκελο</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">Δεν υπάρχει αντιστοιχία μεταξύ των PIN που έχετε εισαγάγει</translation>
 <translation id="8137559199583651773">Διαχείριση επεκτάσεων</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Ελέγξτε 1 επέκταση που ενδέχεται να μην είναι ασφαλής}other{Ελέγξτε {NUM_EXTENSIONS} επεκτάσεις που ενδέχεται να μην είναι ασφαλείς}}</translation>

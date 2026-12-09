@@ -553,6 +553,7 @@
 <translation id="1601560923496285236">لاگو کریں</translation>
 <translation id="1603116295689434284">‏Chrome سسٹم کی معلومات</translation>
 <translation id="1603914832182249871">(پوشیدگی)</translation>
+<translation id="1604656450599422676">کارآمد آڈیو نہیں ہے</translation>
 <translation id="1605744057217831567">سبھی سائٹ کا ڈیٹا اور اجازتیں دیکھیں</translation>
 <translation id="1606379448341930963">وہیں سے شروع کرنے کے لیے جہاں آپ نے چھوڑا تھا، دونوں آلات پر ایک ہی اکاؤنٹ میں سائن ان کریں</translation>
 <translation id="1606566847233779212">آپ کی شامل کردہ مخصوص سائٹس کو ہٹائیں؟</translation>
@@ -1004,7 +1005,6 @@
 <translation id="2111670510994270194">دائیں طرف نیا ٹیب</translation>
 <translation id="2111778868023567359">آپ کو اس صفحہ پر ٹیب گروپس دوبارہ نظر نہیں آئیں گے</translation>
 <translation id="2112554630428445878">خوش آمدید، <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">‏‫macOS سے درآمد شدہ سرٹیفکیٹس دیکھیں</translation>
 <translation id="21133533946938348">ٹیب کو پن کریں</translation>
 <translation id="2113479184312716848">&amp;فائل کھولیں…</translation>
@@ -3074,7 +3074,6 @@
 <translation id="4306810703452026910">‏‫Chrome بطور اسپام اس سائٹ کی اطلاعات پر جھنڈا لگانا بند کر دے گا</translation>
 <translation id="4309035504231554969">نامعلوم وجہ سے انسٹالیشن ناکام ہو گئی۔</translation>
 <translation id="4309183709806093061">سسٹم آڈیو کا بھی اشتراک کریں۔ تاثرات کو روکنے کے لیے اس آلہ کو خاموش کر دیا جائے گا۔</translation>
-<translation id="4309420042698375243">‏‎<ph name="NUM_KILOBYTES" />کلو بائٹس (<ph name="NUM_KILOBYTES_LIVE" />کلو بائٹس لائیو)‎</translation>
 <translation id="4310496734563057511">‏اگر آپ اس آلہ کا اشتراک دوسروں کے ساتھ کرتے ہیں تو جب بھی آپ محفوظ کردہ پاس ورڈ استعمال کرتے ہیں تو آپ Windows Hello کو آن کر سکتے ہیں تاکہ اس بات کی تصدیق ہو کہ یہ آپ ہی ہیں</translation>
 <translation id="431076611119798497">&amp;تفصیلات</translation>
 <translation id="431127643228811252">اسپلٹ ویو ایک وقت میں متعدد کام کرنے کو آسان بناتا ہے</translation>
@@ -5389,6 +5388,7 @@
 <translation id="6874986444867497677">انسٹالیشن مکمل نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں یا اس ونڈو کو بند کریں۔</translation>
 <translation id="6876155724392614295">بائیک</translation>
 <translation id="6876469544038980967">مددگار نہیں ہے</translation>
+<translation id="6877400790008150835">کارآمد آڈیو</translation>
 <translation id="6878422606530379992">سینسرز کی اجازت ہے</translation>
 <translation id="6878862640969460273">لینڈ اسکیپ</translation>
 <translation id="6880587130513028875">تصاویر کو اس صفحہ پر مسدود کر دیا گیا۔</translation>
@@ -6540,7 +6540,6 @@
 <translation id="8133297578569873332">‏قابل قبول - FM</translation>
 <translation id="8133676275609324831">فولڈر میں &amp;دکھائیں</translation>
 <translation id="8134188842648614148">‫<ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765">‎<ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">‏آپ کے درج کردہ PINs مماثل نہیں ہیں</translation>
 <translation id="8137559199583651773">ایکسٹینشنز کا نظم کریں</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{1 ایکسٹینشن کا جائزہ لیں جو غیر محفوظ ہو سکتی ہے}other{{NUM_EXTENSIONS} ایکسٹینشنز کا جائزہ لیں جو غیر محفوظ ہو سکتی ہیں}}</translation>

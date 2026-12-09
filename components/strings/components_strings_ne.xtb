@@ -2909,6 +2909,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> को</translation>
 <translation id="5843987376989109187">यो भाषा अझै पनि प्रयोग गर्न मिल्दैन।
     <ph name="BEGIN_LINK" />थप जान्नुहोस्<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">तपाईंको सङ्गठनले नेटवर्क ट्राफिकको निगरानी गर्छ</translation>
 <translation id="5848445080378515710">तपाईंले आफ्नो अर्डरको समीक्षा गरेपछि तपाईंले अनिवार्य रूपमा <ph name="BNPL_ISSUER_NAME" /> खातामा साइन इन गर्नु पर्ने हुन्छ वा यो खाता छैन भने नयाँ खाता बनाउनु पर्ने हुन्छ। यो खाता Google Wallet मा स्वतः लिंक गरिने छ।</translation>
 <translation id="5848916806551637625">Pix खाता <ph name="ACCOUNT_EMAIL" /> मा लिंक गरिने छ। Pix कोड पत्ता लगाउने सुविधा अफ गर्न <ph name="BEGIN_LINK1" />Chrome का सेटिङ<ph name="END_LINK1" />मा जानुहोस्।</translation>
 <translation id="5851548754964597211">ट्याब सूची</translation>
@@ -3337,6 +3338,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" />, <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">बायाँपट्टि दुई प्वाल</translation>
 <translation id="6550245281449521513">माउस लक गर्ने अनुमति दिन अस्वीकार गरिएको छ</translation>
+<translation id="6550289909915742225">अफर तथा रिवार्डहरू</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, नयाँ</translation>
 <translation id="6552244083450538912">तपाईंको क्रियाकलाप निम्नले देख्न सक्छन्: तपाईंले खोल्ने वेबसाइट, तपाईंका रोजगारदाता वा स्कुल, तपाईंको इन्टरनेट सेवा प्रदायक</translation>
 <translation id="6552566579578780089">भुक्तानीहरू</translation>
@@ -4626,6 +4628,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">इम्बेड गरिएको सामग्री</translation>
 <translation id="8757526089434340176">Google Pay को अफर उपलब्ध छ</translation>
+<translation id="8757610766390556726">अफर तथा रिवार्डहरूका विवरण भर्नुहोस्</translation>
 <translation id="8758529215314160755">तपाईं <ph name="BEGIN_LINK" />आफ्नो Google खाता<ph name="END_LINK" /> <ph name="ACCOUNT" /> मा गई आफ्नो नाम बदल्न सक्नुहुन्छ</translation>
 <translation id="8759274551635299824">यो कार्डको म्याद सकिएको छ</translation>
 <translation id="87601671197631245">यो साइटले एउटा अद्यावधिक नभएको सुरक्षा कन्फिगुरेसनको प्रयोग गर्छ जसले यस साइटमा तपाईंको जानकारी (उदाहरणका लागि, पासवर्ड, सन्देश वा क्रेडिट कार्ड) पठाइँदा देखाउन सक्छ।</translation>

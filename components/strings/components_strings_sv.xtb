@@ -2911,6 +2911,7 @@ Gå till <ph name="BEGIN_LINK" />betalningsinställningarna<ph name="END_LINK" /
 <translation id="5841007907672481419">Från <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Det här språket stöds inte än.
     <ph name="BEGIN_LINK" />Läs mer<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Organisationen övervakar nätverkstrafik</translation>
 <translation id="5848445080378515710">När du har granskat beställningen måste du logga in på eller skapa ett konto hos <ph name="BNPL_ISSUER_NAME" />. Det här kontot länkas automatiskt i Google Wallet.</translation>
 <translation id="5848916806551637625">Pix-kontot länkas till <ph name="ACCOUNT_EMAIL" />. Gå till <ph name="BEGIN_LINK1" />inställningarna i Chrome<ph name="END_LINK1" /> om du vill inaktivera identifiering av Pix-kod.</translation>
 <translation id="5851548754964597211">Fliklista</translation>
@@ -3339,6 +3340,7 @@ Gå till <ph name="BEGIN_LINK" />betalningsinställningarna<ph name="END_LINK" /
 <translation id="654687379535971584"><ph name="ORIGIN" />–<ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Två hål till vänster</translation>
 <translation id="6550245281449521513">Muslås är inte tillåtet</translation>
+<translation id="6550289909915742225">Erbjudanden och belöningar</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, nytt</translation>
 <translation id="6552244083450538912">Din aktivitet kan vara synlig för webbplatser du besöker, din arbetsgivare eller skola och internetleverantören</translation>
 <translation id="6552566579578780089">Betalningar</translation>
@@ -4630,6 +4632,7 @@ Mer information:
 <translation id="8755125092386286553">A4 x 9</translation>
 <translation id="875657606603537618">inbäddat innehåll</translation>
 <translation id="8757526089434340176">Ett Google Pay-erbjudande är tillgängligt</translation>
+<translation id="8757610766390556726">Fyll i erbjudanden och belöningar</translation>
 <translation id="8758529215314160755">Du kan redigera ditt namn i <ph name="BEGIN_LINK" />Google-kontot<ph name="END_LINK" /> <ph name="ACCOUNT" />.</translation>
 <translation id="8759274551635299824">Kortets giltighetstid har löpt ut</translation>
 <translation id="87601671197631245">Den här webbplatsens säkerhetskonfiguration är inaktuell. Det kan leda till att dina uppgifter (t.ex. lösenord, meddelanden eller kreditkort) exponeras när de skickas till den här webbplatsen.</translation>

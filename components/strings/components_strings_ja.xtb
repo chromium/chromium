@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> から</translation>
 <translation id="5843987376989109187">この言語はまだサポートされていません。
     <ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">組織がネットワーク トラフィックをモニタリングしています</translation>
 <translation id="5848445080378515710">注文の確認が完了したら、<ph name="BNPL_ISSUER_NAME" /> のアカウントにログインするか、アカウントを作成する必要があります。このアカウントは Google ウォレットに自動的にリンクされます。</translation>
 <translation id="5848916806551637625">Pix アカウントは <ph name="ACCOUNT_EMAIL" /> にリンクされます。Pix コードの検出をオフにするには、<ph name="BEGIN_LINK1" />Chrome の設定<ph name="END_LINK1" />に移動してください。</translation>
 <translation id="5851548754964597211">タブ リスト</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">2 穴パンチ（左）</translation>
 <translation id="6550245281449521513">マウスのロックは許可されていません</translation>
+<translation id="6550289909915742225">割引と特典</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />、新しい値</translation>
 <translation id="6552244083450538912">アクセス先のウェブサイト、雇用主または学校、ご利用のインターネット サービス プロバイダによってアクティビティが確認される可能性があります</translation>
 <translation id="6552566579578780089">支払い</translation>
@@ -4630,6 +4632,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">埋め込みコンテンツ</translation>
 <translation id="8757526089434340176">Google Pay のクーポンをご利用いただけます</translation>
+<translation id="8757610766390556726">割引と特典を自動入力する</translation>
 <translation id="8758529215314160755">名前は <ph name="BEGIN_LINK" />Google アカウント<ph name="END_LINK" />（<ph name="ACCOUNT" />）で編集できます。</translation>
 <translation id="8759274551635299824">このカードは有効期限が切れています</translation>
 <translation id="87601671197631245">このサイトでは古いセキュリティ設定を使用しています。このサイトにパスワード、メッセージ、クレジット カードなどの情報を送信すると流出する恐れがあります。</translation>

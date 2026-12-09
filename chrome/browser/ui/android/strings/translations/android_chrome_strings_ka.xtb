@@ -176,6 +176,7 @@
 <translation id="164269334534774161">თქვენ ამ გვერდის ხაზგარეშე ასლს ნახულობთ, რომლის შექმნის თარიღია: <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">ისტორია</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-ით შესვლა</translation>
+<translation id="1649481188309591322">Chrome-ს სჭირდება თქვენი კამერის გამოყენების ნებართვა, რათა შეძლოთ ფოტოების გადაღება და მათი Gemini-სთვის გაზიარება. ამის მართვა <ph name="BEGIN_LINK" />პარამეტრებშიც<ph name="END_LINK" /> შეგიძლიათ.</translation>
 <translation id="1650979352027263879">თქვენი იერსახის პარამეტრები ამოიშალა</translation>
 <translation id="1671236975893690980">ჩამოტვირთვა მოლოდინის რეჟიმშია…</translation>
 <translation id="1672586136351118594">აღარ გამოჩნდეს</translation>
@@ -1131,6 +1132,7 @@
 <translation id="5342314432463739672">ნებართვების მოთხოვნები</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> საიტები არ ფიქსირდება</translation>
 <translation id="5355191726083956201">გაძლიერებული დაცვა ჩართულია</translation>
+<translation id="536615642738399091">Gemini-ს სჭირდება თქვენი კამერის გამოყენება</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, ჩამაგრებულია ინკოგნიტო ჩანართი, რომელიც აზიარებს კონტენტს</translation>
 <translation id="5375374982898812658">თქვენ მყისიერად დაკარგავთ წვდომას ჩანართების ჯგუფზე „<ph name="GROUP_NAME" />“ და ის ამოიშლება თქვენი ყველა მოწყობილობიდან</translation>
 <translation id="537865165090710757">შენახვა და გაზიარება</translation>

@@ -1012,7 +1012,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2111670510994270194">Nova guia à direita</translation>
 <translation id="2111778868023567359">Os grupos de guias não vão mais aparecer nesta página</translation>
 <translation id="2112554630428445878">Olá, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">Ver certificados importados do macOS</translation>
 <translation id="21133533946938348">Fixar guia</translation>
 <translation id="2113479184312716848">Abrir &amp;arquivo...</translation>
@@ -3084,7 +3083,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4306810703452026910">O Chrome não vai mais marcar as notificações desse site como spam</translation>
 <translation id="4309035504231554969">Falha na instalação por um motivo desconhecido.</translation>
 <translation id="4309183709806093061">Compartilhar também o áudio do sistema. Este dispositivo vai ser silenciado para evitar feedback.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> K (<ph name="NUM_KILOBYTES_LIVE" /> K ativos)</translation>
 <translation id="4310496734563057511">Se você compartilha este dispositivo com outras pessoas, pode ativar o Windows Hello para a verificação da sua identidade sempre que usar uma senha salva</translation>
 <translation id="431076611119798497">&amp;Detalhes</translation>
 <translation id="431127643228811252">Com a visualização dividida você realiza múltiplas tarefas com facilidade</translation>
@@ -6551,7 +6549,6 @@ Mantenha a sua chave de arquivo em um local seguro. Você precisará dela para c
 <translation id="8133297578569873332">Aceitável (FM)</translation>
 <translation id="8133676275609324831">&amp;Mostrar na pasta</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">Os PINs que você digitou não coincidem</translation>
 <translation id="8137559199583651773">Gerenciar extensões</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Avalie 1 extensão que pode não ser segura}one{Avalie {NUM_EXTENSIONS} extensão que pode não ser segura}other{Avalie {NUM_EXTENSIONS} extensões que podem não ser seguras}}</translation>

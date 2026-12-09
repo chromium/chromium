@@ -1005,7 +1005,6 @@
 <translation id="2111670510994270194">Новая вкладка справа</translation>
 <translation id="2111778868023567359">Больше группы вкладок не будут показываться на этой странице.</translation>
 <translation id="2112554630428445878">Здравствуйте, <ph name="USERNAME" />!</translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> МБ</translation>
 <translation id="2113314491145966441">Посмотреть сертификаты, импортированные из macOS</translation>
 <translation id="21133533946938348">Закрепить вкладку</translation>
 <translation id="2113479184312716848">Открыть &amp;файл...</translation>
@@ -3077,7 +3076,6 @@
 <translation id="4306810703452026910">Chrome больше не будет отмечать уведомления с этого сайта как спам.</translation>
 <translation id="4309035504231554969">Выполнить установку не удалось по неизвестной причине.</translation>
 <translation id="4309183709806093061">Также предоставить доступ к аудиоданным системы. Чтобы избежать акустических помех, звук на устройстве будет отключен.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> КБ (<ph name="NUM_KILOBYTES_LIVE" /> КБ активно)</translation>
 <translation id="4310496734563057511">Если устройством пользуется кто-то ещё, включите Windows Hello, чтобы только вы могли получать доступ к своим сохраненным паролям.</translation>
 <translation id="431076611119798497">&amp;Подробнее</translation>
 <translation id="431127643228811252">С параллельным просмотром проще выполнять несколько задач сразу</translation>
@@ -6552,7 +6550,6 @@
 <translation id="8133297578569873332">Приемлемое – FM</translation>
 <translation id="8133676275609324831">Показать в папке</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">PIN-коды не совпадают.</translation>
 <translation id="8137559199583651773">Управление расширениями</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Проверьте расширение, которое может быть небезопасным}one{Проверьте {NUM_EXTENSIONS} расширение, которые могут быть небезопасными}few{Проверьте {NUM_EXTENSIONS} расширения, которые могут быть небезопасными}many{Проверьте {NUM_EXTENSIONS} расширений, которые могут быть небезопасными}other{Проверьте {NUM_EXTENSIONS} расширения, которые могут быть небезопасными}}</translation>

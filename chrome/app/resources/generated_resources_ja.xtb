@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">「<ph name="SELECTION" />」について質問</translation>
 <translation id="1095879482467973146">ウェブ上の Google パスワード マネージャー</translation>
 <translation id="1097016918605049747">このページを翻訳できませんでした</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{共有}=1{共有（1）}other{共有（#）}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" /> から画像がコピーされました</translation>
 <translation id="1100040363679327583">タスクを確認Gemini に相談</translation>
 <translation id="1100504063505580045">現在のアイコン</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">アプリケーションを起動</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" /> の試験運用機能の状態を選択</translation>
 <translation id="1241968867980182121">上のビューを閉じる</translation>
+<translation id="1242021766834951264">Gemini とタブを共有</translation>
 <translation id="1242044645101871359">もう一度ログインしてください</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> が設定のリセットを求めています。</translation>
 <translation id="1243314992276662751">アップロード</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">プリンタの設定中にエラーが発生しました</translation>
 <translation id="1398853756734560583">最大化</translation>
 <translation id="1402426911829176748">デバイスに接続しています</translation>
+<translation id="1404030265605479999">Gemini が参照できるのは選択したタブのみです</translation>
 <translation id="1405779994569073824">クラッシュしました。</translation>
 <translation id="1407135791313364759">すべて開く</translation>
 <translation id="1407970155431887387">クリックすると <ph name="SEARCH_ENGINE_NAME" /> の [編集] ダイアログが開きます</translation>
@@ -1001,7 +1004,6 @@
 <translation id="2111670510994270194">右隣に新しいタブを開く</translation>
 <translation id="2111778868023567359">今後このページでタブグループは表示されません</translation>
 <translation id="2112554630428445878">ようこそ、<ph name="USERNAME" /> さん</translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">macOS からインポートした証明書を表示する</translation>
 <translation id="21133533946938348">タブを固定</translation>
 <translation id="2113479184312716848">ファイルを開く（&amp;F）...</translation>
@@ -1590,6 +1592,7 @@
 <translation id="2744221223678373668">共有</translation>
 <translation id="2744919074068076548">分割ビューを開く</translation>
 <translation id="2745080116229976798">Microsoft 限定従属</translation>
+<translation id="2747970947836470432"><ph name="ORIGIN" /> とタブを共有</translation>
 <translation id="2749881179542288782">スペルと一緒に文法をチェック</translation>
 <translation id="2750602041558385535">未確認のダウンロードをブロックしました</translation>
 <translation id="2751320815618312249">他 <ph name="NUM" /> 個</translation>
@@ -2026,6 +2029,7 @@
 <translation id="3209703592917353472">アクセスしたサイトで、想定どおりに機能するよう（サイトへのログイン状態を保持する、ショッピング カートに商品を保存するなど）、行った操作に関する情報が保存されることがあります。多くの場合、こうした情報はデバイスに一時的に保存されます。</translation>
 <translation id="3210736980143419785">ダウンロードを完了できませんでした</translation>
 <translation id="321084946921799184">黄色と白</translation>
+<translation id="3212691651066766046">プレビューするには、タブにカーソルを合わせるか、タブを選択します</translation>
 <translation id="321367297115597343">このフォルダにブックマークを追加する</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> の音声をダウンロードしています...</translation>
 <translation id="3217843140356091325">ショートカットを作成しますか？</translation>
@@ -2903,6 +2907,7 @@
 <translation id="4120817667028078560">パスが長すぎます</translation>
 <translation id="4124823734405044952">セキュリティ キーがリセットされました</translation>
 <translation id="4124935795427217608">ユニコーン</translation>
+<translation id="4125194502694636697">サイトが参照できるのは選択したタブのみです</translation>
 <translation id="412730574613779332">スパンデックス</translation>
 <translation id="4130199216115862831">デバイスログ</translation>
 <translation id="4130948219446157616">下のビューを閉じる</translation>
@@ -3068,7 +3073,6 @@
 <translation id="4306810703452026910">今後、このサイトからの通知はスパムとして報告しません</translation>
 <translation id="4309035504231554969">不明な理由により、インストールできませんでした。</translation>
 <translation id="4309183709806093061">システム音声も共有します。ハウリングが発生しないように、このデバイスはミュートされます。</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> K（<ph name="NUM_KILOBYTES_LIVE" /> K ライブ）</translation>
 <translation id="4310496734563057511">このデバイスを他のユーザーと共有している場合、Windows Hello を有効にすると、保存したパスワードを使用するたびに本人確認を行うことができます</translation>
 <translation id="431076611119798497">詳細(&amp;D)</translation>
 <translation id="431127643228811252">分割表示でマルチタスクを効率化</translation>
@@ -4592,6 +4596,7 @@
 <translation id="6027945736510816438">もしかして: <ph name="WEBSITE" /></translation>
 <translation id="6028117231645531007">指紋を追加</translation>
 <translation id="6032715498678347852">このサイトに拡張機能がアクセスするのを許可するには、クリックしてください。</translation>
+<translation id="6034356080386006056">他のウィンドウ</translation>
 <translation id="6037727536002947990">ザイオン国立公園</translation>
 <translation id="6038929619733116134">煩わしい広告や誤解を招く広告が表示されるサイトの場合にブロックします</translation>
 <translation id="6040143037577758943">閉じる</translation>
@@ -4659,6 +4664,7 @@
 <translation id="611080676871930948">リーディング モードに関するフィードバックを送信</translation>
 <translation id="611445235536308485">無題のタスク</translation>
 <translation id="6119008366402292080">プリンタがありません</translation>
+<translation id="6120683816534325867">前のタブへスクロール</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> のユーザー名 <ph name="USERNAME" /> のパスワードを表示します</translation>
 <translation id="6122093587541546701">メール（省略可）:</translation>
 <translation id="6122095009389448667">このサイトによるクリップボードへのアクセスを引き続きブロックする</translation>
@@ -5044,6 +5050,7 @@
 <translation id="6543442716664192638">プロフィールを作成しますか？</translation>
 <translation id="654871471440386944">カーソル ブラウジングをオンにしますか？</translation>
 <translation id="6549689063733911810">最近使用したアイテム</translation>
+<translation id="6550289909915742225">割引と特典</translation>
 <translation id="6550675742724504774">オプション</translation>
 <translation id="6550790536557204077">お使いの<ph name="BEGIN_LINK" />プロフィールは <ph name="MANAGER" /> によって管理<ph name="END_LINK" />されています</translation>
 <translation id="6550891580932862748">危険なウェブサイト、ダウンロード、拡張機能から保護しません。他の Google サービスのセーフ ブラウジング設定には影響しません。</translation>
@@ -5657,6 +5664,7 @@
 <translation id="718427252411067142">他のユーザーがパスワードを使用できないようにするには、アプリを開いてパスワードを変更します</translation>
 <translation id="718512729823942418">使用できるマイクがありません</translation>
 <translation id="7186303001964993981">システム ファイルが含まれているため、<ph name="ORIGIN" /> はこのフォルダを開くことができません</translation>
+<translation id="7186467208993616698">次のタブへスクロール</translation>
 <translation id="7186568385131859684">Google サービス全体で閲覧履歴を他のデータと関連付けて使用する方法を管理します</translation>
 <translation id="7186903260115204164">新しい図形描画ツールで、手書きの図形描画、署名、ハイライトを追加できます</translation>
 <translation id="7186935534137027449">アプリのコマンド</translation>
@@ -5668,6 +5676,7 @@
 <translation id="7191063546666816478">サポートされているリンクの一部は、引き続き <ph name="APP_NAME" />、<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" />、その他 <ph name="NUMBER_OF_OTHER_APPS" /> 件のアプリで開かれます。</translation>
 <translation id="7191631508323321927">廊下</translation>
 <translation id="7191632649590906354">ファミリー メンバーが Google パスワード マネージャーを使用する際に、あなたのユーザー名とパスワードを使用できるようになりました。<ph name="WEBSITE" /> にアクセスしてログインするよう伝えてください。</translation>
+<translation id="7193316103691252734">一致するタブはありません</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> 用に保存されているパスワードはありません</translation>
 <translation id="7193887851827841439">メディア コントロールから動画フレームの画像を保存できます</translation>
 <translation id="7194343495483122559">タブを開く</translation>
@@ -6052,6 +6061,7 @@
 <translation id="7612989789287281429">ログインしています…</translation>
 <translation id="76131528886466333">Microsoft Edge 向け Google 検索の拡張機能をインストール</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" /> にフォーカスしています</translation>
+<translation id="7615983329033515783">開いているタブはありません</translation>
 <translation id="7616964248951412133">サイトは、ゲームやリモート デスクトップ アプリなどでのユーザーのマウス入力を取得して使用するために、この機能を使用します</translation>
 <translation id="7617648809369507487">目立たない方法で通知する</translation>
 <translation id="7620049858153799769">共有タブに関するチャットの内容は、Gemini の改善のため、人間のレビュアーによって確認されることがあります。</translation>
@@ -6529,7 +6539,6 @@
 <translation id="8133297578569873332">許容範囲内 - FM</translation>
 <translation id="8133676275609324831">フォルダを開く(&amp;S)</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">入力した PIN が一致しません</translation>
 <translation id="8137559199583651773">拡張機能を管理</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{安全でない可能性がある 1 件の拡張機能を確認する}other{安全でない可能性がある {NUM_EXTENSIONS} 件の拡張機能を確認する}}</translation>

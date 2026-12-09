@@ -1001,7 +1001,6 @@
 <translation id="2111670510994270194">在右侧新增标签页</translation>
 <translation id="2111778868023567359">此页面不会再显示标签页分组</translation>
 <translation id="2112554630428445878">欢迎您，<ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">查看从 macOS 导入的证书</translation>
 <translation id="21133533946938348">固定标签页</translation>
 <translation id="2113479184312716848">打开文件(&amp;F)...</translation>
@@ -3067,7 +3066,6 @@
 <translation id="4306810703452026910">Chrome 将停止将来自此网站的通知标记为垃圾通知</translation>
 <translation id="4309035504231554969">未知原因导致安装失败。</translation>
 <translation id="4309183709806093061">同时共享系统音频。此设备会被静音，以免收到反馈。</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> K（实际大小为 <ph name="NUM_KILOBYTES_LIVE" /> K）</translation>
 <translation id="4310496734563057511">如果您与他人共用此设备，则可以开启 Windows Hello，以便在您使用已保存的密码时验证您的身份</translation>
 <translation id="431076611119798497">详细信息(&amp;D)</translation>
 <translation id="431127643228811252">拆分视图让多任务处理更轻松</translation>
@@ -6525,7 +6523,6 @@
 <translation id="8133297578569873332">可接受 - FM</translation>
 <translation id="8133676275609324831">在文件夹中显示(&amp;S)</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">您输入的 PIN 码不一致</translation>
 <translation id="8137559199583651773">管理扩展程序</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{查看 1 个可能不安全的扩展程序}other{查看 {NUM_EXTENSIONS} 个可能不安全的扩展程序}}</translation>

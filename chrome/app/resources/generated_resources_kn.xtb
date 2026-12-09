@@ -554,6 +554,7 @@
 <translation id="1601560923496285236">ಅನ್ವಯಿಸು</translation>
 <translation id="1603116295689434284">Chrome ಸಿಸ್ಟಂ ಮಾಹಿತಿ</translation>
 <translation id="1603914832182249871">(ಅದೃಶ್ಯ)</translation>
+<translation id="1604656450599422676">ಉಪಯುಕ್ತವಲ್ಲದ ಆಡಿಯೋ</translation>
 <translation id="1605744057217831567">ಎಲ್ಲಾ ಸೈಟ್ ಡೇಟಾ ಮತ್ತು ಅನುಮತಿಗಳನ್ನು ನೋಡಿ</translation>
 <translation id="1606379448341930963">ನೀವು ಎಲ್ಲಿ ನಿಲ್ಲಿಸಿದ್ದಿರೋ ಅಲ್ಲಿಂದಲೇ ಮುಂದುವರಿಸಲು, ಎರಡೂ ಸಾಧನಗಳಲ್ಲಿ ಒಂದೇ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</translation>
 <translation id="1606566847233779212">ನೀವು ಸೇರಿಸಿದ ನಿರ್ದಿಷ್ಟ ಸೈಟ್‌ಗಳನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ?</translation>
@@ -1005,7 +1006,6 @@
 <translation id="2111670510994270194">ಬಲಭಾಗದಲ್ಲಿ ಹೊಸ ಟ್ಯಾಬ್ ತೆರೆಯಿರಿ</translation>
 <translation id="2111778868023567359">ಈ ಪುಟದಲ್ಲಿ ನೀವು ಪುನಃ ಟ್ಯಾಬ್ ಗುಂಪುಗಳನ್ನು ನೋಡುವುದಿಲ್ಲ</translation>
 <translation id="2112554630428445878">ಸುಸ್ವಾಗತ, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">macOS ನಿಂದ ಇಂಪೋರ್ಟ್ ಮಾಡಲಾದ ಪ್ರಮಾಣಪತ್ರಗಳನ್ನು ವೀಕ್ಷಿಸಿ</translation>
 <translation id="21133533946938348">ಪಿನ್ ಟ್ಯಾಬ್</translation>
 <translation id="2113479184312716848">&amp;ಫೈಲ್ ತೆರೆಯಿರಿ...</translation>
@@ -3079,7 +3079,6 @@
 <translation id="4306810703452026910">ಈ ಸೈಟ್‌ನಿಂದ ಬರುವ ನೋಟಿಫಿಕೇಶನ್‌ಗಳನ್ನು ಸ್ಪ್ಯಾಮ್ ಎಂದು ಫ್ಲ್ಯಾಗ್ ಮಾಡುವುದನ್ನು Chrome ನಿಲ್ಲಿಸುತ್ತದೆ</translation>
 <translation id="4309035504231554969">ಗೊತ್ತಿಲ್ಲದ ಕಾರಣದಿಂದಾಗಿ ಇನ್‌ಸ್ಟಾಲೇಶನ್ ವಿಫಲವಾಗಿದೆ.</translation>
 <translation id="4309183709806093061">ಸಿಸ್ಟಂ ಆಡಿಯೊವನ್ನು ಸಹ ಹಂಚಿಕೊಳ್ಳಿ. ಪ್ರತಿಕ್ರಿಯೆಯನ್ನು ತಡೆಯುವುದಕ್ಕಾಗಿ ಈ ಸಾಧನವನ್ನು ಮ್ಯೂಟ್ ಮಾಡಲಾಗುತ್ತದೆ.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (<ph name="NUM_KILOBYTES_LIVE" />K ಲೈವ್)</translation>
 <translation id="4310496734563057511">ನೀವು ಈ ಸಾಧನವನ್ನು ಇತರರೊಂದಿಗೆ ಹಂಚಿಕೊಂಡರೆ, ನೀವು ಸೇವ್ ಮಾಡಿದ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಬಳಸಿದಾಗಲೆಲ್ಲಾ ಇದು ನೀವೇ ಎಂದು ದೃಢೀಕರಿಸಲು ನೀವು Windows Hello ಅನ್ನು ಆನ್ ಮಾಡಬಹುದು</translation>
 <translation id="431076611119798497">&amp;ವಿವರಗಳು</translation>
 <translation id="431127643228811252">ಸ್ಪ್ಲಿಟ್ ವೀಕ್ಷಣೆಯು ಮಲ್ಟಿಟಾಸ್ಕ್ ಮಾಡುವುದನ್ನು ಸುಲಭಗೊಳಿಸಿದೆ</translation>
@@ -5398,6 +5397,7 @@
 <translation id="6874986444867497677">ಇನ್‌ಸ್ಟಾಲೇಶನ್ ಅನ್ನು ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ. ಪುನಃ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಈ ವಿಂಡೋವನ್ನು ಮುಚ್ಚಿ</translation>
 <translation id="6876155724392614295">ಬೈಕ್</translation>
 <translation id="6876469544038980967">ಉಪಯುಕ್ತವಲ್ಲ</translation>
+<translation id="6877400790008150835">ಉಪಯುಕ್ತ ಆಡಿಯೋ</translation>
 <translation id="6878422606530379992">ಸೆನ್ಸರ್‌ಗಳನ್ನು ಅನುಮತಿಸಲಾಗಿದೆ</translation>
 <translation id="6878862640969460273">ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್</translation>
 <translation id="6880587130513028875">ಈ ಪುಟದಲ್ಲಿ ಚಿತ್ರಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ.</translation>
@@ -6547,7 +6547,6 @@
 <translation id="8133297578569873332">ಸ್ವೀಕಾರಾರ್ಹ - FM</translation>
 <translation id="8133676275609324831">ಫೋಲ್ಡರ್‌ನಲ್ಲಿ &amp;ತೋರಿಸಿ</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">ನೀವು ನಮೂದಿಸಿರುವ ಪಿನ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ</translation>
 <translation id="8137559199583651773">ವಿಸ್ತರಣೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{ಅಸುರಕ್ಷಿತವಾಗಿರಬಹುದಾದ 1 ಎಕ್ಸ್‌ಟೆನ್ಶನ್ ಅನ್ನು ಪರಿಶೀಲಿಸಿ}one{ಅಸುರಕ್ಷಿತವಾಗಿರಬಹುದಾದ {NUM_EXTENSIONS} ಎಕ್ಸ್‌ಟೆನ್ಶನ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ}other{ಅಸುರಕ್ಷಿತವಾಗಿರಬಹುದಾದ {NUM_EXTENSIONS} ಎಕ್ಸ್‌ಟೆನ್ಶನ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ}}</translation>

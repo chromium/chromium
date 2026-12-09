@@ -1005,7 +1005,6 @@
 <translation id="2111670510994270194">ଡାହାଣ ପଟରେ ନୂଆ ଟାବ୍</translation>
 <translation id="2111778868023567359">ଆପଣ ଏହି ପୃଷ୍ଠାରେ ପୁଣି ଟାବ ଗ୍ରୁପଗୁଡ଼ିକୁ ଦେଖିବେ ନାହିଁ</translation>
 <translation id="2112554630428445878"><ph name="USERNAME" />, ଆପଣଙ୍କୁ ସ୍ଵାଗତ</translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">macOSରୁ ଇମ୍ପୋର୍ଟ କରାଯାଇଥିବା ସାର୍ଟିଫିକେଟଗୁଡ଼ିକୁ ଭ୍ୟୁ କରନ୍ତୁ</translation>
 <translation id="21133533946938348">ଟାବ୍ ପିନ୍ କରନ୍ତୁ</translation>
 <translation id="2113479184312716848">&amp;ଫାଇଲ୍ ଖୋଲନ୍ତୁ...</translation>
@@ -3077,7 +3076,6 @@
 <translation id="4306810703452026910">Chrome ସ୍ପାମ ଭାବରେ ଏହି ସାଇଟରୁ ବିଜ୍ଞପ୍ତିଗୁଡ଼ିକୁ ଫ୍ଲାଗ କରିବା ବନ୍ଦ କରିବ</translation>
 <translation id="4309035504231554969">ଏକ ଅଜଣା କାରଣ ଯୋଗୁଁ ଇନଷ୍ଟଲେସନ ବିଫଳ ହୋଇଛି।</translation>
 <translation id="4309183709806093061">ସିଷ୍ଟମ ଅଡିଓ ମଧ୍ୟ ସେୟାର କରନ୍ତୁ। ମତାମତକୁ ପ୍ରତିରୋଧ କରିବା ପାଇଁ ଏହି ଡିଭାଇସକୁ ମ୍ୟୁଟ କରାଯିବ।</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (<ph name="NUM_KILOBYTES_LIVE" />K ଲାଇଭ୍)</translation>
 <translation id="4310496734563057511">ଯଦି ଆପଣ ଏହି ଡିଭାଇସକୁ ଅନ୍ୟମାନଙ୍କ ସହ ସେୟାର କରନ୍ତି, ତେବେ ଏକ ସେଭ କରାଯାଇଥିବା ପାସୱାର୍ଡକୁ ଆପଣ ଯେତେବେଳେ ବ୍ୟବହାର କରନ୍ତି ସେତେବେଳେ ଏହା ଆପଣ ଅଟନ୍ତି ବୋଲି ଯାଞ୍ଚ କରିବା ପାଇଁ Windows Helloକୁ ଚାଲୁ କରିପାରିବେ</translation>
 <translation id="431076611119798497">&amp;ବିବରଣୀ</translation>
 <translation id="431127643228811252">ସ୍ପ୍ଲିଟ ଭ୍ୟୁ ମଲ୍ଟିଟାସ୍କକୁ ସହଜ କରିଥାଏ</translation>
@@ -6540,7 +6538,6 @@
 <translation id="8133297578569873332">ଗ୍ରହଣଯୋଗ୍ୟ - FM</translation>
 <translation id="8133676275609324831">&amp;ଫୋଲ୍ଡର୍‌ରେ ଦେଖାନ୍ତୁ</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">ଆପଣ ଲେଖିଥିବା ପିନ୍‌ଟି ମେଳ ହେଉ ନାହିଁ</translation>
 <translation id="8137559199583651773">ଏକ୍ସଟେନ୍‌ସନ୍‌ଗୁଡ଼ିକର ପରିଚାଳନା କରନ୍ତୁ</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{ଅସୁରକ୍ଷିତ ହୋଇଥିବା 1 ଏକ୍ସଟେନସନର ସମୀକ୍ଷା କରନ୍ତୁ}other{ଅସୁରକ୍ଷିତ ହୋଇଥିବା {NUM_EXTENSIONS} ଏକ୍ସଟେନସନର ସମୀକ୍ଷା କରନ୍ତୁ}}</translation>

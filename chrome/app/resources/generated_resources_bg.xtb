@@ -1011,7 +1011,6 @@
 <translation id="2111670510994270194">Нов раздел отдясно</translation>
 <translation id="2111778868023567359">На тази страница повече няма да виждате групи раздели</translation>
 <translation id="2112554630428445878">Добре дошли, <ph name="USERNAME" />,</translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">Преглед на сертификатите, импортирани от macOS</translation>
 <translation id="21133533946938348">Фиксиране на раздела</translation>
 <translation id="2113479184312716848">&amp;Отваряне на файл...</translation>
@@ -3083,7 +3082,6 @@
 <translation id="4306810703452026910">Chrome ще спре да означава известията от този сайт като спам</translation>
 <translation id="4309035504231554969">Инсталирането не бе успешно поради неизвестна причина.</translation>
 <translation id="4309183709806093061">Споделяне и на системния звук. Това устройство ще бъде заглушено с цел предотвратяване на акустична обратна връзка.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> КБ (<ph name="NUM_KILOBYTES_LIVE" /> КБ активни)</translation>
 <translation id="4310496734563057511">Ако споделяте устройството с други хора, можете да включите Windows Hello, за да потвърждавате самоличността си всеки път, когато използвате запазена парола</translation>
 <translation id="431076611119798497">&amp;Подробности</translation>
 <translation id="431127643228811252">Разделеният изглед улеснява изпълняването на няколко задачи едновременно</translation>
@@ -6548,7 +6546,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="8133297578569873332">Приемливо – FM</translation>
 <translation id="8133676275609324831">&amp;Показване в папката</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" /> KБ</translation>
 <translation id="8136269678443988272">Въведените от вас ПИН кодове не съвпадат</translation>
 <translation id="8137559199583651773">Управление на разширенията</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Прегледайте 1 разширение, което може да е опасно}other{Прегледайте {NUM_EXTENSIONS} разширения, които може да са опасни}}</translation>

@@ -1000,7 +1000,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2111670510994270194">Skedë e re djathtas</translation>
 <translation id="2111778868023567359">Nuk do t'i shohësh më grupet e skedave në këtë faqe</translation>
 <translation id="2112554630428445878">Mirë se erdhe, <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">Shiko certifikatat e importuara nga macOS</translation>
 <translation id="21133533946938348">Gozhdimi i skedës</translation>
 <translation id="2113479184312716848">Hap &amp;skedarin...</translation>
@@ -3070,7 +3069,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4306810703452026910">Chrome nuk do t'i raportojë më njoftimet nga ky sajt si të bezdisshme</translation>
 <translation id="4309035504231554969">Instalimi dështoi për shkak të një arsyeje të panjohur.</translation>
 <translation id="4309183709806093061">Ndaj po ashtu audion e sistemit. Kjo pajisje do të vendoset në heshtje për të parandaluar reagimet.</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" /> KB (<ph name="NUM_KILOBYTES_LIVE" /> KB të drejtpërdrejta)</translation>
 <translation id="4310496734563057511">Nëse e ndan këtë pajisje me të tjerët, mund të aktivizosh Windows Hello për të verifikuar që je ti sa herë që përdor një fjalëkalim të ruajtur</translation>
 <translation id="431076611119798497">&amp;Detajet</translation>
 <translation id="431127643228811252">Pamja e ndarë e bën më të lehtë kryerjen e shumë detyrave</translation>
@@ -6530,7 +6528,6 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8133297578569873332">E pranueshme - FM</translation>
 <translation id="8133676275609324831">&amp;Shfaq në dosje</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" /> KB</translation>
 <translation id="8136269678443988272">Kodet PIN që fute nuk përputhen</translation>
 <translation id="8137559199583651773">Menaxho shtesat</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{Rishiko 1 shtesë që mund të jetë e pasigurt}other{Rishiko {NUM_EXTENSIONS} shtesa që mund të jenë të pasigurta}}</translation>

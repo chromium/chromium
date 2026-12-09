@@ -1009,7 +1009,6 @@
 <translation id="2111670510994270194">ညာဘက်တွင် တဘ်အသစ်</translation>
 <translation id="2111778868023567359">‘တဘ်အုပ်စုများ’ ကို ဤစာမျက်နှာတွင် ထပ်မြင်ရမည်မဟုတ်ပါ</translation>
 <translation id="2112554630428445878">ကြိုဆိုပါသည် <ph name="USERNAME" /></translation>
-<translation id="211293389175579495"><ph name="NUM_MEGABYTES" /> MB</translation>
 <translation id="2113314491145966441">macOS မှ ထည့်သွင်းထားသော အသိအမှတ်ပြုလက်မှတ်များကို ကြည့်ရန်</translation>
 <translation id="21133533946938348">တဘ် ပင်ထိုးရန်</translation>
 <translation id="2113479184312716848">ဖိုင်ဖွင့်ရန်...</translation>
@@ -3081,7 +3080,6 @@
 <translation id="4306810703452026910">Chrome သည် ဤဝဘ်ဆိုက်မှ အကြောင်းကြားချက်များကို စပမ်းအဖြစ် အလံပြတော့မည်မဟုတ်ပါ</translation>
 <translation id="4309035504231554969">အမျိုးအမည်မသိ အကြောင်းတစ်ခုကြောင့် ထည့်သွင်းမှု မအောင်မြင်ပါ။</translation>
 <translation id="4309183709806093061">စနစ်အသံကိုလည်း မျှဝေနိုင်သည်။ အကြံပြုချက်ကို တားမြစ်ရန် ဤစက်ကို အသံပိတ်ပါမည်။</translation>
-<translation id="4309420042698375243"><ph name="NUM_KILOBYTES" />K (<ph name="NUM_KILOBYTES_LIVE" />K လိုက်ဖ်)</translation>
 <translation id="4310496734563057511">ဤစက်ကို အခြားသူများနှင့် မျှဝေအသုံးပြုပါက သိမ်းထားသည့်စကားဝှက်ကို သုံးတိုင်း သင်ဖြစ်ကြောင်းအတည်ပြုရန် Windows Hello ကို ဖွင့်နိုင်သည်</translation>
 <translation id="431076611119798497">&amp;အသေးစိတ်များ</translation>
 <translation id="431127643228811252">မျက်နှာပြင်ခွဲ၍ ပြသခြင်းက တစ်ပြိုင်နက် များစွာလုပ်ရန် ပိုလွယ်ကူစေသည်</translation>
@@ -6543,7 +6541,6 @@
 <translation id="8133297578569873332">လက်ခံနိုင်ဖွယ်ရှိသည် - FM</translation>
 <translation id="8133676275609324831">&amp;ဖိုလ်ဒါ ထဲမှာ ပြရန်</translation>
 <translation id="8134188842648614148"><ph name="PROFILE_NAME" /> • <ph name="TIER_NAME" /></translation>
-<translation id="8135557862853121765"><ph name="NUM_KILOBYTES" />K</translation>
 <translation id="8136269678443988272">သင်ထည့်ထားသော ပင်နံပါတ်များ တူညီမှုမရှိပါ</translation>
 <translation id="8137559199583651773">တိုးချဲ့လိုင်းများအား စီမံခန့်ခွဲရန်</translation>
 <translation id="8137711267692884979">{NUM_EXTENSIONS,plural, =1{လုံခြုံမှုမရှိနိုင်သော နောက်ဆက်တွဲ ၁ ခုကို စစ်ဆေးပါ}other{လုံခြုံမှုမရှိနိုင်သော နောက်ဆက်တွဲ {NUM_EXTENSIONS} ခုကို စစ်ဆေးပါ}}</translation>

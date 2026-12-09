@@ -176,6 +176,7 @@
 <translation id="164269334534774161">तुम्ही <ph name="CREATION_TIME" /> पासून या पेजची ऑफलाइन प्रत पाहत आहात</translation>
 <translation id="1644574205037202324">इतिहास</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> वापरून साइन इन करा</translation>
+<translation id="1649481188309591322">Chrome ला तुमचा कॅमेरा वापरण्याची परवानगी हवी आहे, जेणेकरून तुम्ही फोटो घेऊ शकता आणि ते Gemini सोबत शेअर करू शकता. तुम्ही हे <ph name="BEGIN_LINK" />सेटिंग्ज<ph name="END_LINK" /> मध्येदेखील व्यवस्थापित करू शकता.</translation>
 <translation id="1650979352027263879">तुमची स्वरूपासंबंधित प्राधान्ये काढून टाकली आहेत</translation>
 <translation id="1671236975893690980">डाउनलोड प्रलंबित आहे</translation>
 <translation id="1672586136351118594">पुन्हा दाखवू नका</translation>
@@ -1131,6 +1132,7 @@
 <translation id="5342314432463739672">परवानगीच्या विनंत्या</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> कालावधीमध्ये कोणत्याही साइटना भेटी दिल्या गेल्या नाहीत</translation>
 <translation id="5355191726083956201">सुधारित संरक्षण सुरू आहे</translation>
+<translation id="536615642738399091">Gemini ला तुमचा कॅमेरा वापरायचा आहे</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, पिन केलेला शेअर करत असलेला गुप्त टॅब</translation>
 <translation id="5375374982898812658">तुम्ही लगेच “<ph name="GROUP_NAME" />” या टॅब गटाचा ॲक्सेस गमवाल आणि तो तुमच्या सर्व डिव्हाइसवरून हटवला जाईल</translation>
 <translation id="537865165090710757">सेव्ह करा आणि शेअर करा</translation>
