@@ -40,7 +40,9 @@
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/isolation_info.h"
 #include "net/storage_access_api/status.h"
@@ -51,12 +53,14 @@
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/tokens/tokens_mojom_traits.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
@@ -2550,6 +2554,76 @@ TEST_F(DedicatedWorkerServiceImplTest,
   EXPECT_FALSE(worker2->script_load_failed());
   EXPECT_TRUE(worker2->main_script_load_params());
   EXPECT_EQ(kNullBlobUrl, host2->GetFinalResponseURL());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest,
+       BrowserInterfaceBrokerBoundWhenPermissionsPolicyHeaderSet) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kPermissionsPolicyForDedicatedWorkers);
+
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+
+  auto worker = std::make_unique<MockDedicatedWorker>(
+      render_frame_host->GetProcess()->GetID(),
+      render_frame_host->GetGlobalId(), kOrigin);
+  observer.RunUntilWorkerEvent();
+  ASSERT_EQ(observer.dedicated_worker_infos().size(), 1u);
+
+  const blink::DedicatedWorkerToken token =
+      observer.dedicated_worker_infos().begin()->first;
+  DedicatedWorkerHost* host =
+      GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token);
+  ASSERT_TRUE(host);
+
+  DidStartScriptLoad(host, GURL("https://example.com/worker.js"),
+                     /*response_head=*/nullptr);
+  worker->FlushForTesting();
+  ASSERT_TRUE(worker->remote_host().is_bound());
+  ASSERT_TRUE(worker->browser_interface_broker().is_bound());
+
+  class MockBrowserInterfaceBroker
+      : public blink::mojom::BrowserInterfaceBroker {
+   public:
+    MOCK_METHOD(void, GetInterface, (mojo::GenericPendingReceiver), (override));
+  };
+
+  testing::StrictMock<MockBrowserInterfaceBroker> mock_broker;
+  mojo::test::ScopedSwapImplForTesting<blink::mojom::BrowserInterfaceBroker>
+      swapped_broker(host->browser_interface_broker_receiver_for_testing(),
+                     &mock_broker);
+
+  // Send a GetInterface() call before SetPermissionsPolicyHeader(). Because
+  // `broker_receiver_` is not bound yet, it must not be dispatched yet.
+  EXPECT_FALSE(
+      host->browser_interface_broker_receiver_for_testing().is_bound());
+  EXPECT_CALL(mock_broker, GetInterface(testing::_)).Times(0);
+  mojo::MessagePipe pipe;
+  worker->browser_interface_broker()->GetInterface(
+      mojo::GenericPendingReceiver("test.Interface", std::move(pipe.handle0)));
+  worker->remote_host().FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_broker);
+
+  // Now send SetPermissionsPolicyHeader(). This initializes
+  // `permissions_policy_` and binds `broker_receiver_`, dispatching the
+  // queued GetInterface() call with the policy already in place.
+  EXPECT_CALL(mock_broker, GetInterface(testing::_)).WillOnce([&] {
+    EXPECT_NE(nullptr, host->GetPermissionsPolicy());
+    EXPECT_TRUE(
+        host->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
+  });
+  worker->remote_host()->SetPermissionsPolicyHeader({});
+  worker->remote_host().FlushForTesting();
+  EXPECT_TRUE(host->browser_interface_broker_receiver_for_testing().is_bound());
+  worker->browser_interface_broker().FlushForTesting();
 }
 
 }  // namespace content

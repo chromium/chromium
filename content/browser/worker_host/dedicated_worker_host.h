@@ -513,6 +513,10 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   DedicatedWorkerInterfaceBroker broker_{*this};
   mojo::Receiver<blink::mojom::BrowserInterfaceBroker> broker_receiver_{
       &broker_};
+  // Held until `SetPermissionsPolicyHeader()` initializes `permissions_policy_`
+  // when `kPermissionsPolicyForDedicatedWorkers` is enabled.
+  mojo::PendingReceiver<blink::mojom::BrowserInterfaceBroker>
+      pending_broker_receiver_;
   mojo::Receiver<blink::mojom::DedicatedWorkerHost> host_receiver_;
   mojo::Receiver<blink::mojom::BackForwardCacheControllerHost>
       back_forward_cache_controller_host_receiver_{this};

@@ -267,6 +267,18 @@ void DedicatedWorkerHost::BindBrowserInterfaceBrokerReceiver(
     mojo::PendingReceiver<blink::mojom::BrowserInterfaceBroker> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(receiver.is_valid(), base::NotFatalUntil::M160);
+  if (base::FeatureList::IsEnabled(
+          blink::features::kPermissionsPolicyForDedicatedWorkers)) {
+    // Defer binding until `SetPermissionsPolicyHeader()` has initialized
+    // `permissions_policy_`, so binders checking `IsFeatureEnabled()` cannot
+    // race with header delivery. Because `broker_receiver_` is not yet bound
+    // and therefore cannot observe disconnect, watch `host_receiver_` for
+    // disconnect until `broker_receiver_` is bound.
+    pending_broker_receiver_ = std::move(receiver);
+    host_receiver_.set_disconnect_handler(base::BindOnce(
+        &DedicatedWorkerHost::OnMojoDisconnect, base::Unretained(this)));
+    return;
+  }
   broker_receiver_.Bind(std::move(receiver));
   broker_receiver_.set_disconnect_handler(base::BindOnce(
       &DedicatedWorkerHost::OnMojoDisconnect, base::Unretained(this)));
@@ -1471,6 +1483,11 @@ void DedicatedWorkerHost::SetPermissionsPolicyHeader(
                                            : permissions_policy_header,
       allow_parameter_, renderer_origin_,
       network::PermissionsPolicy::IsHeaderlessUrl(*final_response_url_));
+  host_receiver_.set_disconnect_handler(base::NullCallback());
+  CHECK(pending_broker_receiver_.is_valid());
+  broker_receiver_.Bind(std::move(pending_broker_receiver_));
+  broker_receiver_.set_disconnect_handler(base::BindOnce(
+      &DedicatedWorkerHost::OnMojoDisconnect, base::Unretained(this)));
 }
 
 bool DedicatedWorkerHost::IsFeatureEnabled(
