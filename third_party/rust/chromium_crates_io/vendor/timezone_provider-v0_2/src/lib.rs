@@ -97,6 +97,8 @@ mod error;
 pub mod provider;
 pub use error::TimeZoneProviderError;
 
+pub use icu4x_temporal_data::iana_normalizer_singleton;
+
 use crate as timezone_provider;
 iana_normalizer_singleton!(SINGLETON_IANA_NORMALIZER);
 
