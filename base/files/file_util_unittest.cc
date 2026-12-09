@@ -1722,6 +1722,48 @@ TEST_F(FileUtilTest, DeleteDeep) {
   // Check if the deep tree is deleted.
   EXPECT_FALSE(PathExists(dir_path));
 }
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileUtilTest, DeletePreservesLastError) {
+  if (geteuid() == 0) {
+    GTEST_SKIP() << "Permissions are not enforced for root.";
+  }
+
+  const FilePath dir = temp_dir_.GetPath().AppendASCII("dir");
+  ASSERT_TRUE(CreateDirectory(dir));
+  const FilePath file_path = dir.AppendASCII("file.txt");
+  CreateTextFile(file_path, bogus_content);
+
+  absl::Cleanup restore_permissions = [&dir] {
+    EXPECT_TRUE(SetPosixFilePermissions(dir, FILE_PERMISSION_USER_MASK));
+  };
+
+  // Only deny write permission on `dir` to allow the traversal to open `dir`
+  // but fail the actual deletion.
+  ASSERT_TRUE(SetPosixFilePermissions(
+      dir, FILE_PERMISSION_READ_BY_USER | FILE_PERMISSION_EXECUTE_BY_USER));
+
+  {
+    errno = 0;
+    const bool deleted = DeletePathRecursively(dir);
+    const int saved_errno = errno;
+    const File::Error file_error = File::GetLastFileError();
+    EXPECT_FALSE(deleted);
+    EXPECT_EQ(saved_errno, EACCES);
+    EXPECT_EQ(file_error, File::FILE_ERROR_ACCESS_DENIED);
+  }
+
+  {
+    errno = 0;
+    const bool deleted = DeleteFile(file_path);
+    const int saved_errno = errno;
+    const File::Error file_error = File::GetLastFileError();
+    EXPECT_FALSE(deleted);
+    EXPECT_EQ(saved_errno, EACCES);
+    EXPECT_EQ(file_error, File::FILE_ERROR_ACCESS_DENIED);
+  }
+}
 #endif  // BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(IS_WIN)

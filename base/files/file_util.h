@@ -96,7 +96,9 @@ BASE_EXPORT int64_t ComputeDirectorySize(const FilePath& root_path);
 // Deletes the given path, whether it's a file or a directory.
 // Directories will only be successfully deleted if empty.
 // Returns true if successful, false otherwise. It is considered successful to
-// attempt to delete a file that does not exist.
+// attempt to delete a file that does not exist. On failure, preserves the OS
+// last-error code (`errno` on POSIX, `GetLastError()` on Windows) so it can be
+// inspected immediately via `File::GetLastFileError()`.
 //
 // It does not traverse symlinks or Windows reparse points (e.g., directory
 // junctions), but instead deletes the link or reparse point itself.
@@ -106,7 +108,9 @@ BASE_EXPORT bool DeleteFile(const FilePath& path);
 // If it's a directory, it's perfectly happy to delete all of the
 // directory's contents, including subdirectories and their contents.
 // Returns true if successful, false otherwise. It is considered successful
-// to attempt to delete a file that does not exist.
+// to attempt to delete a file that does not exist. On failure, preserves the OS
+// last-error code (`errno` on POSIX, `GetLastError()` on Windows) so it can be
+// inspected immediately via `File::GetLastFileError()`.
 //
 // It does not traverse symlinks or Windows reparse points (e.g., directory
 // junctions), but instead deletes the link or reparse point itself.
