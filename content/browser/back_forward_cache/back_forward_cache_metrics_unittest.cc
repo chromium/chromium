@@ -8,6 +8,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
+#include "components/back_forward_cache/disabled_reason_id.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/back_forward_cache/back_forward_cache_impl.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
@@ -427,5 +428,44 @@ TEST_F(BackForwardCacheMetricsTest, PageWithFormsMetricsNotStore) {
   histogram_tester_.ExpectBucketCount(
       kBackForwardCachePageWithFormStorableHistogramName,
       BackForwardCacheMetrics::PageWithFormStorable::kPageStored, 0);
+}
+
+TEST_F(BackForwardCacheMetricsTest,
+       ExtensionMessagingWarningChecksDisabledSource) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      GetBasicBackForwardCacheFeatureForTesting(),
+      GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+
+  const GURL url1("http://foo1");
+  const GURL url2("http://foo2");
+  const auto extension_msg_id = static_cast<
+      BackForwardCache::DisabledReasonType>(
+      back_forward_cache::DisabledReasonId::kExtensionSentMessageToCachedFrame);
+
+  // A non-embedder DisabledReason with the same numeric ID as
+  // kExtensionSentMessageToCachedFrame must not log the extension warning.
+  NavigationSimulator::NavigateAndCommitFromDocument(url1, main_test_rfh());
+  BackForwardCache::DisableForRenderFrameHost(
+      main_test_rfh(),
+      BackForwardCache::DisabledReason(
+          BackForwardCache::DisabledSource::kContent, extension_msg_id,
+          "ContentReason", /*context=*/"", "ContentReason"));
+  NavigationSimulator::NavigateAndCommitFromDocument(url2, main_test_rfh());
+  NavigationSimulator::GoBack(contents());
+  EXPECT_TRUE(main_test_rfh()->GetConsoleMessages().empty());
+
+  // An embedder DisabledReason with kExtensionSentMessageToCachedFrame should
+  // still log the console warning with the extension ID.
+  BackForwardCache::DisableForRenderFrameHost(
+      main_test_rfh(),
+      BackForwardCache::DisabledReason(
+          BackForwardCache::DisabledSource::kEmbedder, extension_msg_id,
+          "ExtensionSentMessageToCachedFrame", /*context=*/"test-ext-id",
+          "extension-messaging"));
+  NavigationSimulator::NavigateAndCommitFromDocument(url2, main_test_rfh());
+  NavigationSimulator::GoBack(contents());
+  EXPECT_THAT(main_test_rfh()->GetConsoleMessages(),
+              testing::Contains(testing::HasSubstr("test-ext-id")));
 }
 }  // namespace content

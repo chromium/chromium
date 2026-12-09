@@ -3337,6 +3337,7 @@ test("content_unittests") {
     "//cc",
     "//cc:test_support",
     "//cc/mojom",
+    "//components/back_forward_cache:enum",
     "//components/cbor",
     "//components/input",
     "//components/metrics",

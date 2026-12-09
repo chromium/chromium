@@ -3,4 +3,8 @@ specific_include_rules = {
     # For using DisabledReasonId.
     "+components/back_forward_cache/disabled_reason_id.h",
   ],
+  "back_forward_cache_metrics_unittest.cc": [
+    # For using DisabledReasonId.
+    "+components/back_forward_cache/disabled_reason_id.h",
+  ],
 }

@@ -421,6 +421,7 @@ void BackForwardCacheMetrics::RecordHistoryNavigationUKM(
     RecordDisabledForRenderFrameHostReasonUKM(source_id, reason_value);
 
     if (!is_disabled_for_extension_messaging &&
+        reason.source == BackForwardCache::DisabledSource::kEmbedder &&
         reason.id == static_cast<BackForwardCache::DisabledReasonType>(
                          back_forward_cache::DisabledReasonId::
                              kExtensionSentMessageToCachedFrame)) {
