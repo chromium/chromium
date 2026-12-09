@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -51,6 +52,14 @@ class WeakWrapperSharedURLLoaderFactory;
 }  // namespace network
 
 namespace content {
+
+// When enabled, `ServiceWorkerProviderContext::GetControllerServiceWorkerMode`
+// reports `kNoController` for `kNoFetchEventHandler` controllers that have no
+// active static router evaluation (`need_router_evaluate_ == false`), allowing
+// Blink to share MemoryCache, use HTTP 304 conditional revalidation, and enable
+// cache-aware font loading for subresources that bypass the service worker.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler);
 
 namespace service_worker_provider_context_unittest {
 class ServiceWorkerProviderContextTest;
@@ -195,7 +204,13 @@ class CONTENT_EXPORT ServiceWorkerProviderContext
   blink::CrossVariantMojoRemote<
       blink::mojom::ServiceWorkerContainerHostInterfaceBase>
   CloneRemoteContainerHost() override;
-  // SetController must be called before these functions.
+  // SetController must be called before these functions. Must be called on the
+  // main thread. When
+  // `kServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler` is enabled,
+  // `GetControllerServiceWorkerMode()` returns `kNoController` if the attached
+  // controller has `kNoFetchEventHandler` and no static router evaluation
+  // (`need_router_evaluate_ == false`), reflecting that subresource loads go
+  // directly to the network.
   blink::mojom::ControllerServiceWorkerMode GetControllerServiceWorkerMode()
       const override;
   blink::mojom::ServiceWorkerFetchHandlerType GetFetchHandlerType()

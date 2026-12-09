@@ -18426,6 +18426,7 @@
                     },
                     "enable_features": [
                         "AllowPreloadingWithCSPMetaTag",
+                        "ServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler",
                         "ServiceWorkerSyntheticResponse",
                         "URLLoaderUseProvidedResponseBodyStream"
                     ]

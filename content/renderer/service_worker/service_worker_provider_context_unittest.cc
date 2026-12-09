@@ -14,6 +14,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "content/public/common/content_features.h"
@@ -910,6 +911,100 @@ TEST_F(ServiceWorkerProviderContextTest, ControllerWithoutFetchHandler) {
   // Subresource loader factory must not be available.
   EXPECT_EQ(nullptr, provider_context->GetSubresourceLoaderFactory());
   EXPECT_EQ(nullptr, provider_context->GetSubresourceLoaderFactoryInternal());
+}
+
+TEST_F(ServiceWorkerProviderContextTest,
+       OptimizeSubresourceLoadingWithoutFetchHandler) {
+  EnableNetworkService();
+  using ControllerMode = blink::mojom::ControllerServiceWorkerMode;
+  using FetchHandlerType = blink::mojom::ServiceWorkerFetchHandlerType;
+
+  auto run_scenario = [&](bool enable_feature) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(
+        kServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler,
+        enable_feature);
+
+    mojo::AssociatedRemote<blink::mojom::ServiceWorkerContainer>
+        container_remote;
+    auto provider_context = base::MakeRefCounted<ServiceWorkerProviderContext>(
+        blink::mojom::ServiceWorkerContainerType::kForWindow,
+        container_remote.BindNewEndpointAndPassDedicatedReceiver(),
+        mojo::NullAssociatedRemote() /* host_remote */,
+        /*controller_info=*/nullptr, loader_factory_);
+    FakeServiceWorkerWorkerClient worker_client;
+    provider_context->RegisterWorkerClient(
+        worker_client.BindNewPipeAndPassRemote());
+
+    std::unique_ptr<MockServiceWorkerObjectHost> active_host;
+    auto set_controller = [&](int64_t version_id, ControllerMode mode,
+                              FetchHandlerType fetch_handler_type,
+                              bool need_router_evaluate) {
+      auto info = blink::mojom::ControllerServiceWorkerInfo::New();
+      info->mode = mode;
+      info->fetch_handler_type = fetch_handler_type;
+      info->need_router_evaluate = need_router_evaluate;
+      if (mode != ControllerMode::kNoController) {
+        active_host = std::make_unique<MockServiceWorkerObjectHost>(version_id);
+        info->object_info = active_host->CreateObjectInfo();
+      } else {
+        active_host.reset();
+      }
+      container_remote->SetController(std::move(info),
+                                      /*should_notify_controllerchange=*/true);
+      container_remote.FlushForTesting();
+      ASSERT_TRUE(worker_client.WaitForControllerChange());
+    };
+
+    EXPECT_EQ(ControllerMode::kNoController,
+              provider_context->GetControllerServiceWorkerMode());
+
+    // No fetch handler and no static router: collapses to `kNoController` only
+    // when the feature is enabled, while keeping controller identity intact.
+    set_controller(201, ControllerMode::kNoFetchEventHandler,
+                   FetchHandlerType::kNoHandler,
+                   /*need_router_evaluate=*/false);
+    const ControllerMode expected_no_router_mode =
+        enable_feature ? ControllerMode::kNoController
+                       : ControllerMode::kNoFetchEventHandler;
+    EXPECT_EQ(expected_no_router_mode,
+              provider_context->GetControllerServiceWorkerMode());
+    EXPECT_EQ(201, provider_context->GetControllerVersionId());
+    EXPECT_EQ(nullptr, provider_context->GetSubresourceLoaderFactory());
+    EXPECT_EQ(expected_no_router_mode, worker_client.controller_modes().back());
+
+    // No fetch handler WITH static router rules (e.g. `source: "cache"`):
+    // must keep `kNoFetchEventHandler` so Blink preserves cache isolation and
+    // Connection-Allowlist enforcement.
+    set_controller(202, ControllerMode::kNoFetchEventHandler,
+                   FetchHandlerType::kNoHandler,
+                   /*need_router_evaluate=*/true);
+    EXPECT_EQ(ControllerMode::kNoFetchEventHandler,
+              provider_context->GetControllerServiceWorkerMode());
+    EXPECT_EQ(ControllerMode::kNoFetchEventHandler,
+              worker_client.controller_modes().back());
+
+    // Standard controller with fetch event handler: keeps `kControlled`.
+    set_controller(203, ControllerMode::kControlled,
+                   FetchHandlerType::kNotSkippable,
+                   /*need_router_evaluate=*/false);
+    EXPECT_EQ(ControllerMode::kControlled,
+              provider_context->GetControllerServiceWorkerMode());
+    EXPECT_EQ(ControllerMode::kControlled,
+              worker_client.controller_modes().back());
+
+    // Clearing the controller returns `kNoController`.
+    set_controller(blink::mojom::kInvalidServiceWorkerVersionId,
+                   ControllerMode::kNoController, FetchHandlerType::kNoHandler,
+                   /*need_router_evaluate=*/false);
+    EXPECT_EQ(ControllerMode::kNoController,
+              provider_context->GetControllerServiceWorkerMode());
+    EXPECT_EQ(ControllerMode::kNoController,
+              worker_client.controller_modes().back());
+  };
+
+  run_scenario(/*enable_feature=*/false);
+  run_scenario(/*enable_feature=*/true);
 }
 
 TEST_F(ServiceWorkerProviderContextTest, PostMessageToClient) {
