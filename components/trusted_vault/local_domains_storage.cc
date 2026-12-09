@@ -13,10 +13,12 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -303,6 +305,7 @@ LocalDomainsStorage::LocalDomainsStorage(
 LocalDomainsStorage::~LocalDomainsStorage() = default;
 
 void LocalDomainsStorage::ReadDataFromDisk() {
+  CHECK_EQ(write_batch_depth_, 0);
   data_ = file_access_->ReadFromDisk();
   vault_keys_.clear();
   physical_device_private_keys_.clear();
@@ -326,7 +329,22 @@ void LocalDomainsStorage::ReadDataFromDisk() {
   SecureZeroSensitiveLocalDomainsData(*data_);
 }
 
+void LocalDomainsStorage::BatchMutateStorage(
+    base::FunctionRef<void()> mutator) {
+  ++write_batch_depth_;
+  mutator();
+  --write_batch_depth_;
+  if (write_batch_depth_ == 0 && has_pending_write_) {
+    has_pending_write_ = false;
+    WriteToDisk();
+  }
+}
+
 void LocalDomainsStorage::WriteToDisk() {
+  if (write_batch_depth_ > 0) {
+    has_pending_write_ = true;
+    return;
+  }
   CHECK(data_.has_value());
   CHECK(std::ranges::all_of(vault_keys_, [this](const auto& entry) {
     const auto& [gaia_id, domain] = entry.first;
@@ -675,7 +693,6 @@ void LocalDomainsStorage::SetVaultKeys(
       });
   MutateDomain(gaia_id, domain, [&](trusted_vault_pb::DomainData& domain_data) {
     domain_data.set_last_vault_key_version(last_key_version);
-    domain_data.set_keys_marked_as_stale_by_consumer(false);
     domain_data.clear_vault_key();
   });
 }

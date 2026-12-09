@@ -380,17 +380,18 @@ void StandaloneTrustedVaultBackend::StoreKeys(
   CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
   // Setters will create a user vault if it doesn't exist yet.
 
-  // Having retrieved (or downloaded) new keys indicates that information
-  // about past registration attempts (and probably failures) may no longer be
-  // relevant.
-  storage_->SetLastRegistrationReturnedLocalDataObsolete(
-      gaia_id, security_domain, false);
-
   const bool keys_changed =
       keys != storage_->GetVaultKeys(gaia_id, security_domain);
 
-  // Replace all keys (this also clears the "marked as stale" flag).
-  storage_->SetVaultKeys(gaia_id, security_domain, keys, last_key_version);
+  storage_->BatchMutateStorage([&] {
+    // Having retrieved (or downloaded) new keys indicates that information
+    // about past registration attempts (and probably failures) may no longer be
+    // relevant.
+    storage_->SetLastRegistrationReturnedLocalDataObsolete(
+        gaia_id, security_domain, false);
+    storage_->SetVaultKeys(gaia_id, security_domain, keys, last_key_version);
+    storage_->SetKeysMarkedAsStaleByConsumer(gaia_id, security_domain, false);
+  });
   if (keys_changed) {
     delegate_->NotifyVaultKeysChanged(security_domain, trigger);
   }

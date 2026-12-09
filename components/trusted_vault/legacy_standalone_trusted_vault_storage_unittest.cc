@@ -533,6 +533,42 @@ TEST_F(LegacyStandaloneTrustedVaultStorageTest, ReadDataForMigration) {
       migrated_data->user(0).last_registration_returned_local_data_obsolete());
 }
 
+TEST_F(LegacyStandaloneTrustedVaultStorageTest,
+       ShouldBatchMutationsIntoSingleDiskWrite) {
+  const GaiaId kGaiaId("user1");
+  const std::vector<std::vector<uint8_t>> kKeys = {{1, 2, 3}};
+  const std::string kWriteHistogram =
+      "TrustedVault.FileWriteSuccess." + security_domain_name_for_uma();
+
+  storage()->ReadDataFromDisk();
+
+  // No-op batch must not write to disk.
+  {
+    base::HistogramTester histogram_tester;
+    storage()->BatchMutateStorage([&] {});
+    histogram_tester.ExpectTotalCount(kWriteHistogram, 0);
+  }
+
+  // Multiple and nested mutations coalesce into a single disk write.
+  {
+    base::HistogramTester histogram_tester;
+    storage()->BatchMutateStorage([&] {
+      storage()->SetKeysMarkedAsStaleByConsumer(kGaiaId, true);
+      storage()->BatchMutateStorage([&] {
+        storage()->SetVaultKeys(kGaiaId, kKeys, /*last_key_version=*/4);
+      });
+      storage()->SetLastFailedRequestMillis(kGaiaId, 12345);
+    });
+    histogram_tester.ExpectUniqueSample(kWriteHistogram, true, 1);
+  }
+
+  storage()->ReadDataFromDisk();
+  EXPECT_EQ(storage()->GetVaultKeys(kGaiaId), kKeys);
+  EXPECT_EQ(storage()->GetLastKeyVersion(kGaiaId), 4);
+  EXPECT_TRUE(storage()->GetKeysMarkedAsStaleByConsumer(kGaiaId));
+  EXPECT_EQ(storage()->GetLastFailedRequestMillis(kGaiaId), 12345);
+}
+
 }  // namespace
 
 }  // namespace trusted_vault

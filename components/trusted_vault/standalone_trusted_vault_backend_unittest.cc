@@ -840,12 +840,19 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldStoreKeys) {
                        TrustedVaultUserActionTriggerForUMA::kProfileMenu);
   Mock::VerifyAndClearExpectations(delegate());
 
-  // Storing the same keys again should not notify the delegate.
+  // Storing the same keys again should clear the stale state without notifying
+  // the delegate.
+  ASSERT_TRUE(backend()->MarkLocalKeysAsStale(
+      MakeAccountInfoWithGaiaId("user2"), security_domain_id()));
+  ASSERT_TRUE(storage()->GetKeysMarkedAsStaleByConsumer(kGaiaId2,
+                                                        security_domain_id()));
   EXPECT_CALL(*delegate(), NotifyVaultKeysChanged).Times(0);
   backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey2},
                        /*last_key_version=*/8,
                        TrustedVaultUserActionTriggerForUMA::kProfileMenu);
   Mock::VerifyAndClearExpectations(delegate());
+  EXPECT_FALSE(storage()->GetKeysMarkedAsStaleByConsumer(kGaiaId2,
+                                                         security_domain_id()));
 
   // Keys for |kGaiaId2| overridden, so |kKey2| should be lost.
   EXPECT_CALL(*delegate(),

@@ -101,8 +101,7 @@ class LegacyKeyStorage {
   virtual int GetLastKeyVersion(const GaiaId& gaia_id) const = 0;
 
   // Replaces all vault keys and updates last vault key version for `gaia_id`.
-  // Resets keys_marked_as_stale_by_consumer to false, creates the user vault
-  // if it does not exist, and commits changes to disk.
+  // Creates the user vault if it does not exist, and commits changes to disk.
   virtual void SetVaultKeys(const GaiaId& gaia_id,
                             const std::vector<std::vector<uint8_t>>& keys,
                             int last_key_version) = 0;
@@ -190,6 +189,12 @@ class LegacyStandaloneTrustedVaultStorage
   // Restores state saved in storage, should be called before using the object.
   void ReadDataFromDisk();
 
+  // Executes `mutator` while deferring disk writes until the outermost batch
+  // completes, coalescing all mutations inside `mutator` into at most one disk
+  // write. Nested calls are supported. `ReadDataFromDisk()` must not be called
+  // inside `mutator`.
+  void BatchMutateStorage(base::FunctionRef<void()> mutator);
+
   // Adds a new per-user vault in for `gaia_id`.
   // There must be no existing per-user vault for `gaia_id`. The lifetime of
   // the returned pointer is bound to the lifetime of `this`, but it becomes
@@ -266,9 +271,12 @@ class LegacyStandaloneTrustedVaultStorage
   UserVault* AddUserVaultImpl(const GaiaId& gaia_id);
   UserVault* FindUserVaultImpl(const GaiaId& gaia_id);
   const UserVault* FindUserVaultImpl(const GaiaId& gaia_id) const;
+  void WriteToDisk();
 
   std::unique_ptr<FileAccess> file_access_;
   trusted_vault_pb::LocalTrustedVault data_;
+  int write_batch_depth_ = 0;
+  bool has_pending_write_ = false;
 };
 
 }  // namespace trusted_vault

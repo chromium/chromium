@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/functional/function_ref.h"
 #include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 
@@ -30,6 +31,7 @@ class LegacyStandaloneTrustedVaultStorageAdapter
 
   // StandaloneTrustedVaultStorage implementation:
   void ReadDataFromDisk() override;
+  void BatchMutateStorage(base::FunctionRef<void()> mutator) override;
   void ClearDomainDataForUser(const GaiaId& gaia_id,
                               SecurityDomainId domain) override;
   void ClearDataForUnknownUsersOrMarkForDeletion(

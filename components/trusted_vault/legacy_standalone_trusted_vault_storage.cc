@@ -8,8 +8,10 @@
 #include <optional>
 
 #include "base/base64.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -321,7 +323,27 @@ LegacyStandaloneTrustedVaultStorage::~LegacyStandaloneTrustedVaultStorage() =
     default;
 
 void LegacyStandaloneTrustedVaultStorage::ReadDataFromDisk() {
+  CHECK_EQ(write_batch_depth_, 0);
   data_ = file_access_->ReadFromDisk();
+}
+
+void LegacyStandaloneTrustedVaultStorage::BatchMutateStorage(
+    base::FunctionRef<void()> mutator) {
+  ++write_batch_depth_;
+  mutator();
+  --write_batch_depth_;
+  if (write_batch_depth_ == 0 && has_pending_write_) {
+    has_pending_write_ = false;
+    WriteToDisk();
+  }
+}
+
+void LegacyStandaloneTrustedVaultStorage::WriteToDisk() {
+  if (write_batch_depth_ > 0) {
+    has_pending_write_ = true;
+    return;
+  }
+  file_access_->WriteToDisk(data_);
 }
 
 const UserVault* LegacyStandaloneTrustedVaultStorage::AddUserVault(
@@ -349,7 +371,7 @@ const UserVault& LegacyStandaloneTrustedVaultStorage::MutateUserVault(
     user_vault = AddUserVaultImpl(gaia_id);
   }
   mutator(*user_vault);
-  file_access_->WriteToDisk(data_);
+  WriteToDisk();
   return *user_vault;
 }
 
@@ -361,7 +383,7 @@ void LegacyStandaloneTrustedVaultStorage::RemoveUserVaults(
     return;
   }
   users->erase(removed.begin(), removed.end());
-  file_access_->WriteToDisk(data_);
+  WriteToDisk();
 }
 
 UserVault* LegacyStandaloneTrustedVaultStorage::AddUserVaultImpl(
@@ -455,7 +477,6 @@ void LegacyStandaloneTrustedVaultStorage::SetVaultKeys(
     int last_key_version) {
   MutateUserVault(gaia_id, [&](UserVault& user_vault) {
     user_vault.set_last_vault_key_version(last_key_version);
-    user_vault.set_keys_marked_as_stale_by_consumer(false);
     user_vault.clear_vault_key();
     for (const std::vector<uint8_t>& key : keys) {
       AssignBytesToProtoString(

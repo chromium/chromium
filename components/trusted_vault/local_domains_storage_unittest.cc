@@ -822,6 +822,54 @@ TEST_F(LocalDomainsStorageDiskTest,
       kOtherPasskeysKeys);
 }
 
+TEST_F(LocalDomainsStorageDiskTest, ShouldBatchMutationsIntoSingleDiskWrite) {
+  const GaiaId kGaiaId("user1");
+  const std::vector<std::vector<uint8_t>> kKeys = {{1, 2, 3}};
+
+  auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+  storage->ReadDataFromDisk();
+
+  // Empty / no-op batch must not write to disk.
+  {
+    base::HistogramTester histogram_tester;
+    storage->BatchMutateStorage([&] {
+      storage->ClearDomainDataForUser(kGaiaId, SecurityDomainId::kChromeSync);
+    });
+    histogram_tester.ExpectTotalCount("TrustedVault.FileWriteSuccess", 0);
+  }
+
+  // Multiple and nested mutations coalesce into a single disk write.
+  {
+    base::HistogramTester histogram_tester;
+    storage->BatchMutateStorage([&] {
+      storage->SetKeysMarkedAsStaleByConsumer(
+          kGaiaId, SecurityDomainId::kChromeSync, true);
+      storage->BatchMutateStorage([&] {
+        storage->SetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync, kKeys,
+                              /*last_key_version=*/4);
+      });
+      storage->SetLastFailedRequestMillis(kGaiaId,
+                                          SecurityDomainId::kChromeSync, 12345);
+    });
+    histogram_tester.ExpectUniqueSample("TrustedVault.FileWriteSuccess", true,
+                                        1);
+  }
+
+  auto reloaded_storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded_storage->ReadDataFromDisk();
+  EXPECT_EQ(
+      reloaded_storage->GetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync),
+      kKeys);
+  EXPECT_EQ(reloaded_storage->GetLastKeyVersion(kGaiaId,
+                                                SecurityDomainId::kChromeSync),
+            4);
+  EXPECT_TRUE(reloaded_storage->GetKeysMarkedAsStaleByConsumer(
+      kGaiaId, SecurityDomainId::kChromeSync));
+  EXPECT_EQ(reloaded_storage->GetLastFailedRequestMillis(
+                kGaiaId, SecurityDomainId::kChromeSync),
+            12345);
+}
+
 }  // namespace
 
 }  // namespace trusted_vault

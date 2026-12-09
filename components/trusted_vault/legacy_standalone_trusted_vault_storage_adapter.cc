@@ -39,6 +39,11 @@ void LegacyStandaloneTrustedVaultStorageAdapter::ReadDataFromDisk() {
   storage_->ReadDataFromDisk();
 }
 
+void LegacyStandaloneTrustedVaultStorageAdapter::BatchMutateStorage(
+    base::FunctionRef<void()> mutator) {
+  storage_->BatchMutateStorage(mutator);
+}
+
 void LegacyStandaloneTrustedVaultStorageAdapter::ClearDomainDataForUser(
     const GaiaId& gaia_id,
     SecurityDomainId domain) {
