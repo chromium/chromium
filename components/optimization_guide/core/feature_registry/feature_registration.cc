@@ -96,8 +96,6 @@ BASE_FEATURE(kGeminiAntiscamProtectionMqlsLogging,
 
 BASE_FEATURE(kFindsMqlsLogging, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAtMemoryMqlsLogging, base::FEATURE_DISABLED_BY_DEFAULT);
-
 }  // namespace features
 
 namespace {
@@ -286,18 +284,9 @@ void RegisterContextualCueing() {
   SettingsUiRegistry::GetInstance().Register(std::move(ui_metadata));
 }
 
-void RegisterAtMemory() {
-  const char kAtMemoryName[] = "AtMemory";
-
-  EnterprisePolicyPref enterprise_policy =
-      EnterprisePolicyRegistry::GetInstance().Register(
-          prefs::kFindAndFillWithGeminiSettings);
-
-  auto mqls_metadata = std::make_unique<MqlsFeatureMetadata>(
-      kAtMemoryName, proto::LogAiDataRequest::FeatureCase::kAtMemory,
-      enterprise_policy, &features::kAtMemoryMqlsLogging,
-      FeedbackUnspecified());
-  MqlsFeatureRegistry::GetInstance().Register(std::move(mqls_metadata));
+void RegisterFindAndFillWithGemini() {
+  EnterprisePolicyRegistry::GetInstance().Register(
+      prefs::kFindAndFillWithGeminiSettings);
 }
 
 }  // anonymous namespace
@@ -323,7 +312,7 @@ void RegisterGenAiFeatures(PrefRegistrySimple* pref_registry) {
     RegisterGeminiAntiscamProtection();
     RegisterFinds();
     RegisterContextualCueing();
-    RegisterAtMemory();
+    RegisterFindAndFillWithGemini();
     features_registered = true;
   }
   EnterprisePolicyRegistry::GetInstance().RegisterProfilePrefs(pref_registry);
