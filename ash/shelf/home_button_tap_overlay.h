@@ -12,11 +12,10 @@
 #include "base/memory/raw_ptr.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/compositor/layer_animation_observer.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/view.h"
 
 namespace ui {
-class LayerTextured;
+class LayerSolidColor;
 }  // namespace ui
 
 namespace ash {
@@ -62,13 +61,12 @@ class ASH_EXPORT HomeButtonTapOverlay : public views::View,
     BURSTING
   };
 
-  std::unique_ptr<ui::LayerTextured> ripple_layer_;
+  std::unique_ptr<ui::LayerSolidColor> ripple_layer_;
 
   raw_ptr<HomeButton> host_view_;
 
   AnimationState animation_state_ = AnimationState::HIDDEN;
 
-  views::CircleLayerDelegate circle_layer_delegate_;
   std::unique_ptr<HomeButton::ScopedNoClipRect> scoped_no_clip_rect_;
 };
 

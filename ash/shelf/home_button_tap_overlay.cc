@@ -22,6 +22,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -30,21 +31,20 @@
 #include "ui/compositor/layer_animation_observer.h"
 #include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
-#include "ui/compositor/layer_textured.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/compositor/paint_context.h"
 #include "ui/compositor/paint_recorder.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/linear_animation.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/image/canvas_image_source.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/gfx/skia_paint_util.h"
-#include "ui/views/animation/flood_fill_ink_drop_ripple.h"
 #include "ui/views/animation/ink_drop_impl.h"
 #include "ui/views/animation/ink_drop_mask.h"
-#include "ui/views/animation/ink_drop_painted_layer_delegates.h"
 #include "ui/views/painter.h"
 #include "ui/views/widget/widget.h"
 
@@ -67,20 +67,18 @@ constexpr int kHideDurationMs = 200;
 }  // namespace
 
 HomeButtonTapOverlay::HomeButtonTapOverlay(HomeButton* host_view)
-    : ripple_layer_(std::make_unique<ui::LayerTextured>()),
-      host_view_(host_view),
-      circle_layer_delegate_(gfx::kPlaceholderColor,
-                             kRippleCircleInitRadiusDip) {
+    : ripple_layer_(std::make_unique<ui::LayerSolidColor>()),
+      host_view_(host_view) {
   SetPaintToLayer(ui::LAYER_NOT_DRAWN);
   layer()->SetName("HomeButtonTapOverlay:ROOT_LAYER");
   layer()->SetMasksToBounds(false);
 
   ripple_layer_->SetBounds(gfx::Rect(0, 0, kRippleCircleInitRadiusDip * 2,
                                      kRippleCircleInitRadiusDip * 2));
-  ripple_layer_->set_delegate(&circle_layer_delegate_);
-  ripple_layer_->SetFillsBoundsOpaquely(false);
-  ripple_layer_->SetMasksToBounds(true);
-  ripple_layer_->SetName("HomeButtonTapOverlay:PAINTED_LAYER");
+  ripple_layer_->SetRoundedCornerRadius(
+      gfx::RoundedCornersF(kRippleCircleInitRadiusDip));
+  ripple_layer_->SetIsFastRoundedCorner(true);
+  ripple_layer_->SetName("HomeButtonTapOverlay:RIPPLE_LAYER");
   layer()->Add(ripple_layer_.get());
 }
 
@@ -208,9 +206,8 @@ void HomeButtonTapOverlay::HideAnimation() {
 
 void HomeButtonTapOverlay::OnThemeChanged() {
   views::View::OnThemeChanged();
-  circle_layer_delegate_.set_color(
-      GetColorProvider()->GetColor(kColorAshInkDropOpaqueColor));
-  SchedulePaint();
+  ripple_layer_->SetColor(SkColor4f::FromColor(
+      GetColorProvider()->GetColor(kColorAshInkDropOpaqueColor)));
 }
 
 void HomeButtonTapOverlay::OnImplicitAnimationsCompleted() {
