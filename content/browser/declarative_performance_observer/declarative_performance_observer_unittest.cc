@@ -7,12 +7,16 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -28,6 +32,7 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/common/content_client.h"
@@ -199,6 +204,18 @@ class DeclarativePerformanceObserverTest : public RenderViewHostTestHarness {
     if (observer) {
       observer->SetStoragePartitionForTesting(&storage_partition_);
     }
+  }
+
+  const base::DictValue* FirstReportEntry() const {
+    if (network_context_.reports().size() != 1u) {
+      return nullptr;
+    }
+    const base::ListValue* entries =
+        network_context_.reports()[0].body.FindList("entries");
+    if (!entries || entries->empty()) {
+      return nullptr;
+    }
+    return (*entries)[0].GetIfDict();
   }
 
   content::TestStoragePartition storage_partition_;
@@ -2288,6 +2305,108 @@ TEST_F(DeclarativePerformanceObserverTest,
             "visibility-state");
   EXPECT_EQ(*(*entries)[1].GetDict().FindString("name"), "visible");
   EXPECT_EQ(*(*entries)[2].GetDict().FindString("entryType"), "session-end");
+}
+
+// Verifies that all four browser-synthesized `navigation` entry paths emit the
+// same serialized key set as `SerializeNavigationTimingData()`.
+TEST_F(DeclarativePerformanceObserverTest,
+       AllBrowserNavigationPathsEmitIdenticalStableKeySet) {
+  auto extract_keys = [](const base::DictValue& dict) {
+    std::set<std::string> keys;
+    for (const auto [key, _] : dict) {
+      keys.insert(key);
+    }
+    return keys;
+  };
+
+  auto baseline = blink::mojom::PerformanceNavigationTimingData::New();
+  baseline->entry = blink::mojom::PerformanceEntryData::New();
+  baseline->resource = blink::mojom::PerformanceResourceTimingData::New();
+  if (base::FeatureList::IsEnabled(
+          blink::features::kServiceWorkerStaticRouterTimingInfo)) {
+    baseline->resource->worker_router_timing =
+        blink::mojom::ServiceWorkerRouterTimingData::New();
+  }
+  const std::set<std::string> expected_keys = extract_keys(
+      DeclarativePerformanceObserver::SerializeNavigationTimingData(*baseline));
+  ASSERT_EQ(expected_keys.size(), 50u);
+
+  const GURL kPageURL("https://example.com/index.html");
+  const url::Origin kOrigin = url::Origin::Create(kPageURL);
+  auto policy = network::mojom::DeclarativePerformanceObserverPolicy::New();
+  policy->reporting_endpoint = "telemetry";
+  policy->entry_types.push_back(
+      network::mojom::PerformanceEntryType::kNavigation);
+
+  // 1. Committed fallback and 2. BackForwardCache restore.
+  const base::TimeTicks nav_start = base::TimeTicks::Now();
+  NavigationHandleTiming timing;
+  testing::NiceMock<MockNavigationHandle> commit_handle(kPageURL, main_rfh());
+  commit_handle.set_has_committed(true);
+  ON_CALL(commit_handle, NavigationStart())
+      .WillByDefault(testing::Return(nav_start));
+  ON_CALL(commit_handle, GetNavigationHandleTiming())
+      .WillByDefault(testing::ReturnRef(timing));
+  ON_CALL(commit_handle, GetDeclarativePerformanceObserverPolicy())
+      .WillByDefault(testing::Return(policy.get()));
+
+  CreateObserver(&commit_handle);
+  auto* observer =
+      DeclarativePerformanceObserver::GetForCurrentDocument(main_rfh());
+  ASSERT_TRUE(observer);
+  observer->OnEnterBFCache();
+  const base::DictValue* committed_entry = FirstReportEntry();
+  ASSERT_TRUE(committed_entry);
+  EXPECT_EQ(extract_keys(*committed_entry), expected_keys);
+
+  network_context_.ClearReports();
+  testing::NiceMock<MockNavigationHandle> restore_handle(kPageURL, main_rfh());
+  restore_handle.set_has_committed(true);
+  restore_handle.set_is_served_from_bfcache(true);
+  observer->OnDidFinishNavigation(&restore_handle);
+  DeclarativePerformanceObserver::DeleteForCurrentDocument(main_rfh());
+  const base::DictValue* bfcache_entry = FirstReportEntry();
+  ASSERT_TRUE(bfcache_entry);
+  EXPECT_EQ(extract_keys(*bfcache_entry), expected_keys);
+
+  // 3. Aborted post-header navigation.
+  network_context_.ClearReports();
+  DeclarativePerformanceObserver::FlushAbortedPostHeaderNavigation(
+      &commit_handle, kOrigin, &storage_partition_, std::nullopt);
+  const base::DictValue* aborted_entry = FirstReportEntry();
+  ASSERT_TRUE(aborted_entry);
+  EXPECT_EQ(extract_keys(*aborted_entry), expected_keys);
+
+  // 4. Pre-header early failure stored in
+  // `DeclarativePerformanceObserverStore`.
+  auto* partition =
+      static_cast<StoragePartitionImpl*>(main_rfh()->GetStoragePartition());
+  ASSERT_TRUE(partition);
+  DeclarativePerformanceObserverStore* store =
+      partition->GetDeclarativePerformanceObserverStore();
+  ASSERT_TRUE(store);
+  store->SetEarlyFailurePolicy(kOrigin, true);
+  DeclarativePerformanceObserver::RecordEarlyNavigationFailure(&commit_handle,
+                                                               partition);
+  FlushStore(store, kOrigin);
+
+  base::ListValue early_reports;
+  base::RunLoop take_loop;
+  store->TakeEarlyFailureReports(
+      kOrigin, base::BindOnce(
+                   [](base::ListValue* out, base::OnceClosure quit,
+                      base::ListValue res) {
+                     *out = std::move(res);
+                     std::move(quit).Run();
+                   },
+                   &early_reports, take_loop.QuitClosure()));
+  take_loop.Run();
+  ASSERT_EQ(early_reports.size(), 1u);
+  const base::DictValue* early_entry = early_reports[0].GetIfDict();
+  ASSERT_TRUE(early_entry);
+  EXPECT_EQ(extract_keys(*early_entry), expected_keys);
+  EXPECT_THAT(early_entry->FindDouble("duration"),
+              testing::Optional(testing::Ge(0.0)));
 }
 
 // Standalone `TEST()` avoids thread-pool races with `ScopedFeatureList`.

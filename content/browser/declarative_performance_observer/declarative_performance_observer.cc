@@ -26,7 +26,6 @@
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "net/base/isolation_info.h"
-#include "net/base/load_timing_info.h"
 #include "services/network/public/cpp/url_util.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
@@ -46,44 +45,63 @@ namespace {
 constexpr char kDeclarativePerformanceObserverReportType[] =
     "performance-observer";
 
-base::DictValue BuildNavigationEntry(const GURL& sanitized_url,
-                                     NavigationHandle* navigation_handle) {
-  base::DictValue entry;
-  entry.Set("name", sanitized_url.spec());
-  entry.Set("entryType", "navigation");
-  entry.Set("startTime", 0.0);
+blink::mojom::PerformanceNavigationTimingDataPtr
+CreateEmptyBrowserNavigationTimingData(
+    std::string name,
+    blink::mojom::NavigationTimingType type) {
+  auto entry = blink::mojom::PerformanceEntryData::New();
+  entry->name = std::move(name);
 
-  const base::TimeTicks navigation_start = navigation_handle->NavigationStart();
+  auto resource = blink::mojom::PerformanceResourceTimingData::New();
+  resource->initiator_type = "navigation";
+  resource->render_blocking_status =
+      blink::mojom::RenderBlockingStatusType::kNonBlocking;
+  if (base::FeatureList::IsEnabled(
+          blink::features::kServiceWorkerStaticRouterTimingInfo)) {
+    resource->worker_router_timing =
+        blink::mojom::ServiceWorkerRouterTimingData::New();
+  }
+
+  auto data = blink::mojom::PerformanceNavigationTimingData::New();
+  data->entry = std::move(entry);
+  data->resource = std::move(resource);
+  data->type = type;
+  return data;
+}
+
+blink::mojom::PerformanceNavigationTimingDataPtr BuildNavigationEntry(
+    const GURL& sanitized_url,
+    NavigationHandle& navigation_handle) {
+  blink::mojom::PerformanceNavigationTimingDataPtr data =
+      CreateEmptyBrowserNavigationTimingData(
+          sanitized_url.spec(), blink::mojom::NavigationTimingType::kNavigate);
+  const base::TimeTicks navigation_start = navigation_handle.NavigationStart();
   const NavigationHandleTiming& timing =
-      navigation_handle->GetNavigationHandleTiming();
+      navigation_handle.GetNavigationHandleTiming();
+  blink::mojom::PerformanceResourceTimingData& resource = *data->resource;
 
   auto to_relative_ms = [&](base::TimeTicks t) {
     return t.is_null() ? 0.0 : (t - navigation_start).InMillisecondsF();
   };
 
-  entry.Set("responseStart", to_relative_ms(timing.final_response_start_time));
-  entry.Set("requestStart", to_relative_ms(timing.final_request_start_time));
-  entry.Set("connectStart",
-            to_relative_ms(timing.final_request_connect_start_time));
-  entry.Set("connectEnd",
-            to_relative_ms(timing.final_request_connect_end_time));
-  entry.Set("domainLookupStart",
-            to_relative_ms(timing.final_request_domain_lookup_start_time));
-  entry.Set("domainLookupEnd",
-            to_relative_ms(timing.final_request_domain_lookup_end_time));
-  entry.Set("secureConnectionStart",
-            to_relative_ms(timing.final_request_ssl_start_time));
-  entry.Set("activationStart", 0.0);
+  resource.response_start = to_relative_ms(timing.final_response_start_time);
+  resource.request_start = to_relative_ms(timing.final_request_start_time);
+  resource.connect_start =
+      to_relative_ms(timing.final_request_connect_start_time);
+  resource.connect_end = to_relative_ms(timing.final_request_connect_end_time);
+  resource.domain_lookup_start =
+      to_relative_ms(timing.final_request_domain_lookup_start_time);
+  resource.domain_lookup_end =
+      to_relative_ms(timing.final_request_domain_lookup_end_time);
+  resource.secure_connection_start =
+      to_relative_ms(timing.final_request_ssl_start_time);
 
-  std::string delivery_type = "";
-  if (navigation_handle->WasResponseCached()) {
-    delivery_type = "cache";
-  } else if (navigation_handle->IsPrerenderedPageActivation()) {
-    delivery_type = "navigational-prefetch";
+  if (navigation_handle.WasResponseCached()) {
+    resource.delivery_type = "cache";
+  } else if (navigation_handle.IsPrerenderedPageActivation()) {
+    resource.delivery_type = "navigational-prefetch";
   }
-  entry.Set("deliveryType", delivery_type);
-
-  return entry;
+  return data;
 }
 
 std::string_view ToJsonString(
@@ -376,7 +394,8 @@ DeclarativePerformanceObserver::DeclarativePerformanceObserver(
       web_contents && web_contents->GetVisibility() == Visibility::VISIBLE;
 
   if (enabled_types_.Has(network::mojom::PerformanceEntryType::kNavigation)) {
-    AddEntryToBuffer(BuildNavigationEntry(committed_url_, navigation_handle));
+    navigation_entry_ =
+        BuildNavigationEntry(committed_url_, *navigation_handle);
   }
 
   if (enabled_types_.Has(
@@ -417,6 +436,7 @@ void DeclarativePerformanceObserver::OnDidFinishNavigation(
   navigation_start_ = navigation_handle->NavigationStart();
   committed_url_ =
       network::SerializeResponseUrlForReporting(navigation_handle->GetURL());
+  navigation_entry_.reset();
   buffered_entries_.clear();
   current_buffer_bytes_ = 0;
 
@@ -425,12 +445,9 @@ void DeclarativePerformanceObserver::OnDidFinishNavigation(
   is_session_ended_ = false;
 
   if (enabled_types_.Has(network::mojom::PerformanceEntryType::kNavigation)) {
-    base::DictValue nav_entry;
-    nav_entry.Set("name", committed_url_.spec());
-    nav_entry.Set("entryType", "navigation");
-    nav_entry.Set("type", "back_forward");
-    nav_entry.Set("startTime", 0.0);
-    AddEntryToBuffer(std::move(nav_entry));
+    navigation_entry_ = CreateEmptyBrowserNavigationTimingData(
+        committed_url_.spec(),
+        blink::mojom::NavigationTimingType::kBackForward);
   }
 
   if (enabled_types_.Has(
@@ -449,18 +466,11 @@ void DeclarativePerformanceObserver::OnPrerenderActivation(
   // The constructor deferred this while the page was only prerendered.
   TakeEarlyFailureReports();
 
-  for (auto& entry : buffered_entries_) {
-    if (entry.is_dict()) {
-      auto& dict = entry.GetDict();
-      const std::string* entry_type = dict.FindString("entryType");
-      if (entry_type && *entry_type == "navigation") {
-        base::TimeDelta activation_start =
-            navigation_handle->NavigationStart() - navigation_start_;
-        dict.Set("activationStart", activation_start.InMillisecondsF());
-        dict.Set("deliveryType", "navigational-prefetch");
-        break;
-      }
-    }
+  if (navigation_entry_) {
+    navigation_entry_->activation_start =
+        (navigation_handle->NavigationStart() - navigation_start_)
+            .InMillisecondsF();
+    navigation_entry_->resource->delivery_type = "navigational-prefetch";
   }
 
   // During prerender activation, the tab itself does not change visibility, so
@@ -532,14 +542,26 @@ void DeclarativePerformanceObserver::QueueAndSendReport(const GURL& url,
 }
 
 void DeclarativePerformanceObserver::FlushMetrics() {
-  if (buffered_entries_.empty()) {
+  if (!navigation_entry_ && buffered_entries_.empty()) {
     return;
   }
 
-  base::DictValue body;
-  body.Set("entries", std::move(buffered_entries_));
+  base::ListValue entries;
+  if (navigation_entry_) {
+    entries.reserve(buffered_entries_.size() + 1);
+    entries.Append(SerializeNavigationTimingData(*navigation_entry_));
+    navigation_entry_.reset();
+    for (base::Value& entry : buffered_entries_) {
+      entries.Append(std::move(entry));
+    }
+  } else {
+    entries = std::move(buffered_entries_);
+  }
   buffered_entries_.clear();
   current_buffer_bytes_ = 0;
+
+  base::DictValue body;
+  body.Set("entries", std::move(entries));
 
   QueueAndSendReport(committed_url_, std::move(body));
 }
@@ -694,6 +716,7 @@ void DeclarativePerformanceObserver::DidObservePerformanceEntries(
   }
 }
 
+// static
 void DeclarativePerformanceObserver::RecordEarlyNavigationFailure(
     NavigationHandle* handle,
     StoragePartition* partition) {
@@ -725,33 +748,24 @@ void DeclarativePerformanceObserver::RecordEarlyNavigationFailure(
     nav_start = now;
   }
 
-  base::DictValue entry;
-  entry.Set("name", origin.GetURL().spec());
-  entry.Set("entryType", "navigation");
-  entry.Set("startTime", 0.0);
+  blink::mojom::PerformanceNavigationTimingDataPtr entry =
+      CreateEmptyBrowserNavigationTimingData(
+          origin.GetURL().spec(),
+          blink::mojom::NavigationTimingType::kNavigate);
   // TODO(crbug.com/587822046): Failure time is carried in `duration` until the
   // explainer settles where pre-header failure timestamps belong
   // (https://github.com/explainers-by-googlers/declarative-performance-observer/issues/6).
-  entry.Set("duration", (now - nav_start).InMillisecondsF());
-  entry.Set("deliveryType", "");
+  entry->entry->duration = (now - nav_start).InMillisecondsF();
 
-  // NavigationRequest only populates NavigationHandleTiming's DNS, connect, and
-  // SSL fields when a response head arrives
-  // (UpdateNavigationHandleTimingsOnResponseReceived()), whereas this path runs
-  // before any response head is received (when `!response()`). Leave network
-  // stage timestamps at 0 rather than reading NavigationHandleTiming (which
-  // would either be null or, if a post-redirect failure ever reaches here,
-  // carry the prior redirect hop's timings instead of the failed request's).
-  entry.Set("responseStart", 0.0);
-  entry.Set("requestStart", 0.0);
-  entry.Set("domainLookupStart", 0.0);
-  entry.Set("domainLookupEnd", 0.0);
-  entry.Set("connectStart", 0.0);
-  entry.Set("connectEnd", 0.0);
-  entry.Set("secureConnectionStart", 0.0);
-  entry.Set("activationStart", 0.0);
-
-  store->StoreEarlyFailureReport(origin, std::move(entry));
+  // `NavigationRequest` only populates `NavigationHandleTiming`'s DNS, connect,
+  // and SSL fields when a response head arrives
+  // (`UpdateNavigationHandleTimingsOnResponseReceived()`), whereas this path
+  // runs before any response head is received (when `!response()`). Leave
+  // network stage timestamps at their 0 default rather than reading
+  // `NavigationHandleTiming` (which would either be null or, if a post-redirect
+  // failure ever reaches here, carry the prior redirect hop's timings instead
+  // of the failed request's).
+  store->StoreEarlyFailureReport(origin, SerializeNavigationTimingData(*entry));
 }
 
 // static
@@ -781,7 +795,9 @@ void DeclarativePerformanceObserver::FlushAbortedPostHeaderNavigation(
   if (std::ranges::contains(
           policy->entry_types,
           network::mojom::PerformanceEntryType::kNavigation)) {
-    entries.Append(BuildNavigationEntry(sanitized_url, handle));
+    blink::mojom::PerformanceNavigationTimingDataPtr nav_entry =
+        BuildNavigationEntry(sanitized_url, *handle);
+    entries.Append(SerializeNavigationTimingData(*nav_entry));
   }
   if (std::ranges::contains(
           policy->entry_types,

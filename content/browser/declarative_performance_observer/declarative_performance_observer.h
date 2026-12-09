@@ -19,6 +19,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "net/base/network_anonymization_key.h"
 #include "services/network/public/mojom/declarative_performance_observer.mojom.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
@@ -164,6 +165,10 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
   size_t max_buffered_entries_for_testing_ = 0;
   size_t peak_buffer_bytes_ = 0;
   bool buffer_limit_exceeded_ = false;
+  // Typed `navigation` entry for the active session, serialized as the first
+  // element of `entries` when `FlushMetrics()` runs. Null when `navigation`
+  // reporting is disabled or after the current session has been flushed.
+  blink::mojom::PerformanceNavigationTimingDataPtr navigation_entry_;
   base::ListValue buffered_entries_;
   bool started_in_foreground_ = false;
   bool is_session_ended_ = false;
