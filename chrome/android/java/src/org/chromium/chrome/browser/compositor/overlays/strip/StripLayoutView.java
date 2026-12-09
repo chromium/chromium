@@ -10,13 +10,10 @@ import android.graphics.RectF;
 import android.util.FloatProperty;
 import android.view.MotionEvent;
 
-import androidx.annotation.ColorInt;
-
 import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
-import org.chromium.components.browser_ui.styles.ChromeColors;
 
 import java.util.List;
 
@@ -556,10 +553,5 @@ public abstract class StripLayoutView implements VirtualView {
     @Override
     public boolean isKeyboardFocused() {
         return mKeyboardFocused;
-    }
-
-    /** Returns the {@link ColorInt} of the keyboard focus ring color. */
-    public @ColorInt int getKeyboardFocusRingColor() {
-        return ChromeColors.getKeyboardFocusRingColor(mContext, isIncognito());
     }
 }

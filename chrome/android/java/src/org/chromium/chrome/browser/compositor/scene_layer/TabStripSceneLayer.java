@@ -6,11 +6,13 @@ package org.chromium.chrome.browser.compositor.scene_layer;
 
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil.FOLIO_FOOT_LENGTH_DP;
 
+import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.RectF;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
+import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
@@ -40,6 +42,7 @@ import org.chromium.chrome.browser.layouts.scene_layer.SceneOverlayLayer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
+import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.util.StyleUtils;
@@ -65,13 +68,51 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
 
     private final float mDpToPx;
 
+    // Resolved once in the constructor since ChromeActivity recreates on night-mode and density
+    // changes (except automotive, where mDpToPx is already final).
+    private final @Px int mFocusRingOffsetPx;
+    private final @Px int mLineWidthPx;
+    private final @ColorInt int mFocusRingColorNormal;
+    private final @ColorInt int mFocusRingColorIncognito;
+    private final @Px int mGlicStartPaddingPx;
+    private final @Px int mGlicIconTextPaddingPx;
+    private final @Px int mGlicCornerRadiusPx;
+    private final @Px int mGlicInnerCornerRadiusPx;
+    private final @ColorInt int mUnderlineStartColor;
+    private final @ColorInt int mUnderlineEndColor;
+    private final @ColorInt int mLinkDropColorNormal;
+    private final @ColorInt int mLinkDropColorIncognito;
+
     /**
-     * @param density Density for Dp to Px conversion.
+     * Creates a {@link TabStripSceneLayer}.
+     *
+     * @param context The {@link Context} for resolving theme colors and dimensions.
      * @param activityCreationUptimeMs The {@code SystemClock.uptimeMillis()} timestamp when the
      *     hosting activity was created, or 0 if unavailable.
      */
-    public TabStripSceneLayer(float density, long activityCreationUptimeMs) {
-        mDpToPx = density;
+    public TabStripSceneLayer(Context context, long activityCreationUptimeMs) {
+        Resources res = context.getResources();
+        mDpToPx = res.getDisplayMetrics().density;
+        mFocusRingOffsetPx = TabUiThemeUtil.getFocusRingOffset(context);
+        mLineWidthPx = TabUiThemeUtil.getLineWidth(context);
+        mFocusRingColorNormal =
+                ChromeColors.getKeyboardFocusRingColor(context, /* isIncognito= */ false);
+        mFocusRingColorIncognito =
+                ChromeColors.getKeyboardFocusRingColor(context, /* isIncognito= */ true);
+        mGlicStartPaddingPx =
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding);
+        mGlicIconTextPaddingPx =
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding);
+        mGlicCornerRadiusPx =
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius);
+        mGlicInnerCornerRadiusPx =
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_inner_corner_radius);
+        mUnderlineStartColor = TabUiThemeUtil.getTabUnderlineGradientStart(context);
+        mUnderlineEndColor = TabUiThemeUtil.getTabUnderlineGradientEnd(context);
+        mLinkDropColorNormal =
+                TabUiThemeUtil.getLinkDropIndicatorColor(context, /* isIncognito= */ false);
+        mLinkDropColorIncognito =
+                TabUiThemeUtil.getLinkDropIndicatorColor(context, /* isIncognito= */ true);
         if (mNativePtr == null) return;
         TabStripSceneLayerJni.get()
                 .setConstants(
@@ -192,6 +233,10 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
         TabStripSceneLayerJni.get().updateOffsetTag(mNativePtr, offsetTag);
     }
 
+    private @ColorInt int getKeyboardFocusRingColor(boolean isIncognito) {
+        return isIncognito ? mFocusRingColorIncognito : mFocusRingColorNormal;
+    }
+
     @VisibleForTesting
     /* package */ void pushButtonsAndBackground(
             StripLayoutHelperManager layoutHelper,
@@ -203,16 +248,16 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             float rightPaddingPx,
             float topPaddingPx) {
         if (mNativePtr == null) return;
-        Resources res = layoutHelper.getContext().getResources();
         final int width = Math.round(layoutHelper.getWidth() * mDpToPx);
         final int height = Math.round(layoutHelper.getHeight() * mDpToPx);
+        @ColorInt int backgroundColor = layoutHelper.getBackgroundColor();
         TabStripSceneLayerJni.get()
                 .updateTabStripLayer(
                         mNativePtr,
                         width,
                         height,
                         Math.round(yOffset * mDpToPx),
-                        layoutHelper.getBackgroundColor(),
+                        backgroundColor,
                         scrimColor,
                         scrimOpacity,
                         leftPaddingPx,
@@ -253,7 +298,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             newTabButton.getOpacity(),
                             newTabButton.isKeyboardFocused(),
                             TabUiThemeUtil.getCircularButtonKeyboardFocusDrawableRes(),
-                            newTabButton.getKeyboardFocusRingColor());
+                            getKeyboardFocusRingColor(newTabButton.isIncognito()));
         }
 
         TintedCompositorTextButton glicButton = trailingButtonsCoordinator.getGlicButton();
@@ -280,16 +325,13 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             glicButton.getOpacity(),
                             glicButton.isKeyboardFocused(),
                             TabUiThemeUtil.getGlicButtonKeyboardFocusDrawableRes(glicActorVisible),
-                            glicButton.getKeyboardFocusRingColor(),
-                            TabUiThemeUtil.getFocusRingOffset(layoutHelper.getContext()),
+                            getKeyboardFocusRingColor(glicButton.isIncognito()),
+                            mFocusRingOffsetPx,
                             glicButton.getTextResourceId(),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius),
-                            res.getDimensionPixelSize(
-                                    glicActorVisible
-                                            ? R.dimen.tab_strip_glic_button_inner_corner_radius
-                                            : R.dimen.tab_strip_glic_button_corner_radius),
+                            mGlicStartPaddingPx,
+                            mGlicIconTextPaddingPx,
+                            mGlicCornerRadiusPx,
+                            glicActorVisible ? mGlicInnerCornerRadiusPx : mGlicCornerRadiusPx,
                             dismissNudge.getResourceId(),
                             Math.round(dismissNudge.getDrawX() * mDpToPx),
                             Math.round(dismissNudge.getDrawY() * mDpToPx),
@@ -297,7 +339,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             dismissNudge.getTint(),
                             dismissNudge.isKeyboardFocused(),
                             TabUiThemeUtil.getCircularButtonKeyboardFocusDrawableRes(),
-                            dismissNudge.getKeyboardFocusRingColor());
+                            getKeyboardFocusRingColor(dismissNudge.isIncognito()));
         }
 
         if (glicActorButton != null) {
@@ -319,14 +361,13 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             glicActorButton.isKeyboardFocused(),
                             TabUiThemeUtil.getGlicButtonKeyboardFocusDrawableRes(
                                     /* isSplit= */ true),
-                            glicActorButton.getKeyboardFocusRingColor(),
-                            TabUiThemeUtil.getFocusRingOffset(layoutHelper.getContext()),
+                            getKeyboardFocusRingColor(glicActorButton.isIncognito()),
+                            mFocusRingOffsetPx,
                             glicActorButton.getTextResourceId(),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding),
-                            res.getDimensionPixelSize(
-                                    R.dimen.tab_strip_glic_button_inner_corner_radius),
-                            res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius));
+                            mGlicStartPaddingPx,
+                            mGlicIconTextPaddingPx,
+                            mGlicInnerCornerRadiusPx,
+                            mGlicCornerRadiusPx);
         }
 
         TintedCompositorButton modelSelectorButton =
@@ -347,7 +388,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             modelSelectorButton.getOpacity(),
                             modelSelectorButton.isKeyboardFocused(),
                             TabUiThemeUtil.getCircularButtonKeyboardFocusDrawableRes(),
-                            modelSelectorButton.getKeyboardFocusRingColor());
+                            getKeyboardFocusRingColor(modelSelectorButton.isIncognito()));
         }
 
         TintedCompositorButton tabSearchButton =
@@ -369,14 +410,14 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             tabSearchButton.getOpacity(),
                             tabSearchButton.isKeyboardFocused(),
                             TabUiThemeUtil.getCircularButtonKeyboardFocusDrawableRes(),
-                            tabSearchButton.getKeyboardFocusRingColor());
+                            getKeyboardFocusRingColor(tabSearchButton.isIncognito()));
         }
 
         TabStripSceneLayerJni.get()
                 .updateTabStripFade(
                         mNativePtr,
                         /* isLeft= */ true,
-                        layoutHelper.getBackgroundColor(),
+                        backgroundColor,
                         layoutHelper.getLeftFadeOpacity(),
                         Math.round(layoutHelper.getLeftFadeGradientWidth() * mDpToPx),
                         Math.round(layoutHelper.getLeftFadeOpaqueWidth() * mDpToPx),
@@ -386,7 +427,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 .updateTabStripFade(
                         mNativePtr,
                         /* isLeft= */ false,
-                        layoutHelper.getBackgroundColor(),
+                        backgroundColor,
                         layoutHelper.getRightFadeOpacity(),
                         Math.round(layoutHelper.getRightFadeGradientWidth() * mDpToPx),
                         Math.round(layoutHelper.getRightFadeOpaqueWidth() * mDpToPx),
@@ -399,12 +440,22 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             StripLayoutTab[] stripTabs,
             @TabId int selectedTabId) {
         if (mNativePtr == null) return;
-        final int tabsCount = stripTabs != null ? stripTabs.length : 0;
-        @ColorInt
-        int underlineStartColor =
-                TabUiThemeUtil.getTabUnderlineGradientStart(layoutHelper.getContext());
-        int underlineEndColor =
-                TabUiThemeUtil.getTabUnderlineGradientEnd(layoutHelper.getContext());
+        if (stripTabs.length == 0) return;
+        final int tabsCount = stripTabs.length;
+
+        final int toolbarWidthPx = Math.round(layoutHelper.getWidth() * mDpToPx);
+        final boolean applyDesktopDensity = StyleUtils.shouldApplyDesktopDensity();
+        final int desktopMinTabWidthPx =
+                Math.round(StripLayoutUtils.MIN_TAB_WIDTH_DESKTOP_DP * mDpToPx);
+        final int contentOffsetYPx = Math.round(StripLayoutTab.getContentOffsetY() * mDpToPx);
+        final int topMarginPx = Math.round(StripLayoutTab.getTopMargin() * mDpToPx);
+        final int closeButtonPaddingPx =
+                Math.round(StripLayoutTab.getCloseButtonPadding() * mDpToPx);
+        final int closeButtonExtraOffsetPx =
+                Math.round(StripLayoutTab.getCloseButtonExtraOffset() * mDpToPx);
+        final int folioFootLengthPx = Math.round(FOLIO_FOOT_LENGTH_DP * mDpToPx);
+        final int underlineWidthThresholdPx =
+                Math.round(StripLayoutTab.FAVICON_WIDTH * 2 * mDpToPx);
 
         // TODO(crbug.com/40270147): Cleanup params, as some don't change and others are now
         //  unused.
@@ -423,10 +474,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
             boolean shouldShowAlertIndicator = st.shouldShowAlertIndicator();
 
             boolean isPinned = st.getIsPinned();
-            float desktopMinTabWidth =
-                    (StyleUtils.shouldApplyDesktopDensity() || isPinned)
-                            ? StripLayoutUtils.MIN_TAB_WIDTH_DESKTOP_DP
-                            : 0.f;
+            int tabDesktopMinWidthPx = (applyDesktopDensity || isPinned) ? desktopMinTabWidthPx : 0;
 
             TabStripSceneLayerJni.get()
                     .putStripTabLayer(
@@ -459,20 +507,20 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             st.getAlertIndicatorOverlayRes(),
                             st.getAlertIndicatorOverlayRotation(),
                             Math.round(st.getAlertIndicatorOverlayWidth() * mDpToPx),
-                            Math.round(layoutHelper.getWidth() * mDpToPx),
+                            toolbarWidthPx,
                             Math.round(st.getDrawX() * mDpToPx),
                             Math.round(st.getDrawY() * mDpToPx),
                             Math.round(st.getWidth() * mDpToPx),
                             Math.round(st.getHeight() * mDpToPx),
-                            Math.round(StripLayoutTab.getContentOffsetY() * mDpToPx),
+                            contentOffsetYPx,
                             Math.round(st.getDividerOffsetX() * mDpToPx),
                             Math.round(st.getBottomMargin() * mDpToPx),
-                            Math.round(StripLayoutTab.getTopMargin() * mDpToPx),
+                            topMarginPx,
                             Math.round(st.getContentPaddingX() * mDpToPx),
-                            Math.round(StripLayoutTab.getCloseButtonPadding() * mDpToPx),
-                            Math.round(StripLayoutTab.getCloseButtonExtraOffset() * mDpToPx),
+                            closeButtonPaddingPx,
+                            closeButtonExtraOffsetPx,
                             closeButton.getOpacity(),
-                            Math.round(desktopMinTabWidth * mDpToPx),
+                            tabDesktopMinWidthPx,
                             st.isStartDividerVisible(),
                             st.isEndDividerVisible(),
                             st.isLoading(),
@@ -480,22 +528,23 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             st.getContainerOpacity(),
                             st.isKeyboardFocused(),
                             focusBackground,
-                            st.getKeyboardFocusRingColor(),
-                            st.getKeyboardFocusRingOffset(),
-                            st.getLineWidth(),
-                            Math.round(FOLIO_FOOT_LENGTH_DP * mDpToPx),
+                            getKeyboardFocusRingColor(st.isIncognito()),
+                            mFocusRingOffsetPx,
+                            mLineWidthPx,
+                            folioFootLengthPx,
                             isPinned,
                             st.getUnderlineOpacity(),
                             st.getUnderlineShimmerOffset(),
-                            underlineStartColor,
-                            underlineEndColor,
-                            Math.round(StripLayoutTab.FAVICON_WIDTH * 2 * mDpToPx));
+                            mUnderlineStartColor,
+                            mUnderlineEndColor,
+                            underlineWidthThresholdPx);
         }
     }
 
     /* package */ void pushGroupIndicators(StripLayoutGroupTitle[] groupTitles) {
         if (mNativePtr == null) return;
-        final int titlesCount = groupTitles != null ? groupTitles.length : 0;
+        if (groupTitles.length == 0) return;
+        final int titlesCount = groupTitles.length;
 
         for (int i = 0; i < titlesCount; i++) {
             final StripLayoutGroupTitle gt = groupTitles[i];
@@ -524,15 +573,18 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                             Math.round(gt.getBubbleSize() * mDpToPx),
                             gt.isKeyboardFocused(),
                             TabUiThemeUtil.getTabGroupIndicatorKeyboardFocusDrawableRes(),
-                            gt.getKeyboardFocusRingColor(),
-                            gt.getKeyboardFocusRingOffset(),
-                            gt.getKeyboardFocusRingWidth());
+                            getKeyboardFocusRingColor(gt.isIncognito()),
+                            mFocusRingOffsetPx,
+                            mLineWidthPx);
         }
     }
 
     @VisibleForTesting
     /* package */ void pushLinkDropIndicator(StripLayoutHelperManager layoutHelper) {
         if (mNativePtr == null) return;
+        @ColorInt
+        int indicatorColor =
+                layoutHelper.isIncognito() ? mLinkDropColorIncognito : mLinkDropColorNormal;
         StripLayoutHelper activeHelper = layoutHelper.getActiveStripLayoutHelper();
         TabStripSceneLayerJni.get()
                 .updateLinkDropIndicator(
@@ -540,8 +592,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                         R.drawable.ic_tab_strip_drop_arrow,
                         activeHelper.getLinkDropIndicatorXDp() * mDpToPx,
                         activeHelper.isLinkDropIndicatorVisible(),
-                        TabUiThemeUtil.getLinkDropIndicatorColor(
-                                layoutHelper.getContext(), layoutHelper.isIncognito()));
+                        indicatorColor);
     }
 
     @Override

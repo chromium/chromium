@@ -209,6 +209,12 @@ public class StripLayoutHelperManager
     private final RectF mStripFilterArea = new RectF();
     private final boolean mIsHeaderCustomizationSupported;
 
+    // Resolved once in the constructor since ChromeActivity recreates on night-mode changes.
+    private final @ColorInt int mBackgroundColorNormal;
+    private final @ColorInt int mBackgroundColorIncognito;
+    private final @ColorInt int mBackgroundColorUnfocusedNormal;
+    private final @ColorInt int mBackgroundColorUnfocusedIncognito;
+
     // External influences
     private @MonotonicNonNull TabModelSelector mTabModelSelector; // Set on native initialization.
     private final LayoutManagerHost mManagerHost;
@@ -553,6 +559,30 @@ public class StripLayoutHelperManager
             long activityCreationUptimeMs,
             Supplier<TabWindowManager> tabWindowManagerSupplier) {
         mContext = context;
+        mBackgroundColorNormal =
+                TabUiThemeUtil.getTabStripBackgroundColor(
+                        mContext,
+                        /* isIncognito= */ false,
+                        /* isInDesktopWindow= */ false,
+                        /* isActivityFocused= */ true);
+        mBackgroundColorIncognito =
+                TabUiThemeUtil.getTabStripBackgroundColor(
+                        mContext,
+                        /* isIncognito= */ true,
+                        /* isInDesktopWindow= */ false,
+                        /* isActivityFocused= */ true);
+        mBackgroundColorUnfocusedNormal =
+                TabUiThemeUtil.getTabStripBackgroundColor(
+                        mContext,
+                        /* isIncognito= */ false,
+                        /* isInDesktopWindow= */ true,
+                        /* isActivityFocused= */ false);
+        mBackgroundColorUnfocusedIncognito =
+                TabUiThemeUtil.getTabStripBackgroundColor(
+                        mContext,
+                        /* isIncognito= */ true,
+                        /* isInDesktopWindow= */ true,
+                        /* isActivityFocused= */ false);
         mWindowAndroid = windowAndroid;
         Resources res = context.getResources();
         mManagerHost = managerHost;
@@ -562,7 +592,7 @@ public class StripLayoutHelperManager
         mLayerTitleCacheSupplier = layerTitleCacheSupplier;
         mDensity = res.getDisplayMetrics().density;
         mActivityCreationUptimeMs = activityCreationUptimeMs;
-        mTabStripTreeProvider = new TabStripSceneLayer(mDensity, mActivityCreationUptimeMs);
+        mTabStripTreeProvider = new TabStripSceneLayer(mContext, mActivityCreationUptimeMs);
         if (UiAndroidFeatureList.sConnectedDisplayDensityDebugLogs.isEnabled()) {
             Log.i(
                     TAG,
@@ -1100,10 +1130,6 @@ public class StripLayoutHelperManager
     @Override
     public @Nullable EventFilter getEventFilter() {
         return mEventFilter;
-    }
-
-    public Context getContext() {
-        return mContext;
     }
 
     @Override
@@ -1943,8 +1969,12 @@ public class StripLayoutHelperManager
     }
 
     public @ColorInt int getBackgroundColor() {
-        return TabUiThemeUtil.getTabStripBackgroundColor(
-                mContext, mIsIncognito, isAppInDesktopWindow(), mIsTopResumedActivity);
+        if (isAppInDesktopWindow() && !mIsTopResumedActivity) {
+            return mIsIncognito
+                    ? mBackgroundColorUnfocusedIncognito
+                    : mBackgroundColorUnfocusedNormal;
+        }
+        return mIsIncognito ? mBackgroundColorIncognito : mBackgroundColorNormal;
     }
 
     @Override

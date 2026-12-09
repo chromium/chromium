@@ -1190,16 +1190,6 @@ public class StripLayoutTab extends StripLayoutView {
         }
     }
 
-    /** Returns the keyboard focus ring's offset (how far it is inside the tab outline) in DP. */
-    public int getKeyboardFocusRingOffset() {
-        return TabUiThemeUtil.getFocusRingOffset(mContext);
-    }
-
-    /** Returns the width of the keyboard focus ring stroke and tab group color line in px. */
-    public int getLineWidth() {
-        return TabUiThemeUtil.getLineWidth(mContext);
-    }
-
     void finishAnimations() {
         if (mButtonOpacityAnimator != null) mButtonOpacityAnimator.end();
     }
