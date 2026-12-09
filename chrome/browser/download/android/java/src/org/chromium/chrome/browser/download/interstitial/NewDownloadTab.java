@@ -35,9 +35,12 @@ public class NewDownloadTab implements TabObserver, UserData, TabViewProvider {
 
     /**
      * Checks if a NewDownloadTab exists for the given tab and creates one if not.
+     *
      * @param tab The parent tab to contain the NewDownloadTab.
+     * @param coordinator The {@link DownloadInterstitialCoordinator} for the download interstitial.
+     * @param activity The {@link Activity} hosting the tab.
      * @return The NewDownloadTab attached to the parent tab if present or a new instance of
-     *         NewDownloadTab attached to the parent tab otherwise.
+     *     NewDownloadTab attached to the parent tab otherwise.
      */
     public static NewDownloadTab from(
             Tab tab, DownloadInterstitialCoordinator coordinator, Activity activity) {
@@ -67,10 +70,11 @@ public class NewDownloadTab implements TabObserver, UserData, TabViewProvider {
 
     /**
      * Returns the instance of NewDownloadTab attached to a given tab.
+     *
      * @param tab The parent tab containing the NewDownloadTab.
      * @return The NewDownloadTab attached to the parent tab.
      */
-    private static @Nullable NewDownloadTab get(Tab tab) {
+    public static @Nullable NewDownloadTab get(Tab tab) {
         return tab.getUserDataHost().getUserData(USER_DATA_KEY);
     }
 
@@ -83,8 +87,8 @@ public class NewDownloadTab implements TabObserver, UserData, TabViewProvider {
     }
 
     /**
-     * Called when either a duplicate download or a download later dialog are dismissed.
-     * Destroys the NewDownloadTab and finishes the parent activity.
+     * Called when either a duplicate download or a download later dialog are dismissed. Destroys
+     * the NewDownloadTab and finishes the parent activity.
      */
     public void onDownloadDialogCancelled() {
         destroy();
