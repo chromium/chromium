@@ -40,8 +40,8 @@ class FirstRun {
   // Returns true if this is the first time chrome is run for this user.
   static bool IsChromeFirstRun();
 
-  // If the first run sentinel file exist, returns the info; otherwise, return
-  // `std::nullopt`.
+  // If the first run sentinel file exists, returns the info; otherwise, returns
+  // `std::nullopt`. Safe to call from any thread.
   static std::optional<base::File::Info> GetSentinelInfo();
 
   // Creates the sentinel file that signals that chrome has been configured if

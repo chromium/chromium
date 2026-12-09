@@ -38,7 +38,10 @@ source_set("deferred_first_run_util") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "deferred_first_run_util_unittest.mm" ]
+  sources = [
+    "deferred_first_run_util_unittest.mm",
+    "first_run_unittest.mm",
+  ]
   deps = [
     ":deferred_first_run_util",
     ":model",
@@ -48,6 +51,7 @@ source_set("unit_tests") {
     "//components/feature_engagement/test:test_support",
     "//components/prefs",
     "//components/signin/public/base",
+    "//components/startup_metric_utils",
     "//components/sync:test_support",
     "//components/sync/base",
     "//ios/chrome/browser/authentication/history_sync/model:history_sync_utils",
