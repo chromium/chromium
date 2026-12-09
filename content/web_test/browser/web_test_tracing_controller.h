@@ -7,7 +7,7 @@
 
 #include <optional>
 
-#include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/run_loop.h"
 #include "content/common/content_export.h"
 
@@ -27,13 +27,9 @@ class WebTestTracingController {
   void TracingFinished();
 
  private:
-  void OnTracingStopped();
-
   base::FilePath trace_file_path_;
-  base::File tracing_file_;
   std::unique_ptr<perfetto::TracingSession> tracing_session_;
   std::optional<base::RunLoop> stop_tracing_run_loop_;
-  bool tracing_is_stopping_ = false;
 };
 
 }  // namespace content

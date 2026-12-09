@@ -26,12 +26,12 @@
 #include "base/time/time.h"
 #include "base/tracing/tracing_tls.h"
 #include "base/unguessable_token.h"
-#include "build/build_config.h"
 #include "components/tracing/common/tracing_switches.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
+#include "services/tracing/public/cpp/perfetto/perfetto_file_util.h"
 #include "services/tracing/public/cpp/perfetto/shared_memory.h"
 #include "services/tracing/public/cpp/perfetto/trace_packet_tokenizer.h"
 #include "services/tracing/public/cpp/trace_startup_config.h"
@@ -474,13 +474,7 @@ class ConsumerEndpoint : public perfetto::ConsumerEndpoint,
                      perfetto::base::ScopedFile file) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     trace_config_ = trace_config;
-#if BUILDFLAG(IS_WIN)
-    // TODO(crbug.com/40736989): Add support on Windows.
-    DCHECK(!file)
-        << "Tracing directly to a file isn't supported on Windows yet";
-#else
-    output_file_ = base::File(file.release());
-#endif
+    output_file_ = FromPerfettoScopedFile(std::move(file));
     if (!trace_config.deferred_start())
       StartTracing();
   }

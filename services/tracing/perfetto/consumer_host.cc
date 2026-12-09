@@ -24,12 +24,12 @@
 #include "base/task/thread_pool.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/wait.h"
 #include "services/tracing/perfetto/perfetto_service.h"
 #include "services/tracing/perfetto/privacy_filtering_check.h"
+#include "services/tracing/public/cpp/perfetto/perfetto_file_util.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_session.h"
 #include "third_party/perfetto/include/perfetto/ext/trace_processor/export_json.h"
 #include "third_party/perfetto/include/perfetto/ext/tracing/core/observable_events.h"
@@ -585,14 +585,8 @@ void ConsumerHost::EnableTracing(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(!tracing_session_);
 
-#if BUILDFLAG(IS_WIN)
-  // TODO(crbug.com/40736989): Support writing to a file directly on Windows.
-  DCHECK(!output_file.IsValid())
-      << "Tracing directly to a file isn't supported yet on Windows";
-  perfetto::base::ScopedFile file;
-#else
-  perfetto::base::ScopedFile file(output_file.TakePlatformFile());
-#endif
+  perfetto::base::ScopedFile file =
+      ToPerfettoScopedFile(std::move(output_file));
 
   tracing_session_ = std::make_unique<TracingSession>(
       this, std::move(tracing_session_host), std::move(tracing_session_client),

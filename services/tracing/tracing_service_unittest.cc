@@ -29,7 +29,6 @@
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/trace_config.h"
-#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -37,6 +36,7 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/tracing/perfetto/test_utils.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_config.h"
+#include "services/tracing/public/cpp/perfetto/perfetto_file_util.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_traced_process.h"
 #include "services/tracing/public/cpp/perfetto/trace_packet_tokenizer.h"
 #include "services/tracing/public/cpp/traced_process_impl.h"
@@ -592,8 +592,6 @@ TEST_F(TracingServiceTest, PerfettoClientProducerReconnect) {
   }
 }
 
-#if !BUILDFLAG(IS_WIN)
-// TODO(crbug.com/40736989): Support tracing to file on Windows.
 TEST_F(TracingServiceTest, TraceToFile) {
   // Set up API bindings.
   EnableClientApiConsumer();
@@ -625,7 +623,8 @@ TEST_F(TracingServiceTest, TraceToFile) {
   perfetto_config.add_buffers()->set_size_kb(1024);
   auto* ds_cfg = perfetto_config.add_data_sources()->mutable_config();
   ds_cfg->set_name("com.example.mock_data_source");
-  session->Setup(perfetto_config, output_file.TakePlatformFile());
+  perfetto::base::ScopedFile fd = ToPerfettoScopedFile(std::move(output_file));
+  session->Setup(perfetto_config, fd.get());
 
   base::RunLoop wait_for_start;
   std::unique_ptr<perfetto::TraceWriter> writer;
@@ -655,7 +654,6 @@ TEST_F(TracingServiceTest, TraceToFile) {
   ASSERT_TRUE(base::ReadFileToString(output_file_path, &trace));
   EXPECT_EQ(kNumPackets, CountTestPackets(trace.data(), trace.length()));
 }
-#endif
 
 TEST_F(TracingServiceTest, DeferredConsumerConnection) {
   perfetto::DataSourceDescriptor dsd;

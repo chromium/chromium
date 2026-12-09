@@ -30,6 +30,7 @@
 #include "build/build_config.h"
 #include "components/tracing/common/tracing_switches.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_config.h"
+#include "services/tracing/public/cpp/perfetto/perfetto_file_util.h"
 #if !BUILDFLAG(IS_IOS)
 #include "services/tracing/public/cpp/perfetto/trace_packet_tokenizer.h"
 #endif
@@ -98,12 +99,9 @@ class StartupTracingController::BackgroundTracer {
 #endif
 
     if (write_mode_ == WriteMode::kStreaming) {
-#if !BUILDFLAG(IS_WIN)
       OpenFile(output_file_);
-      tracing_session_->Setup(trace_config, file_.TakePlatformFile());
-#else
-      NOTREACHED() << "Streaming to file is not supported on Windows yet";
-#endif
+      perfetto::base::ScopedFile fd = ToPerfettoScopedFile(std::move(file_));
+      tracing_session_->Setup(trace_config, fd.get());
     } else {
       tracing_session_->Setup(trace_config);
     }
@@ -512,20 +510,13 @@ void StartupTracingController::StartIfNeeded() {
   auto output_format =
       tracing::TraceStartupConfig::GetInstance().GetOutputFormat();
 
-  BackgroundTracer::WriteMode write_mode;
-#if BUILDFLAG(IS_WIN)
-  // TODO(crbug.com/1158482/): Perfetto does not (yet) support writing directly
-  // to a file on Windows.
-  write_mode = BackgroundTracer::WriteMode::kAfterStopping;
-#else
   // Only protos can be incrementally written to a file - legacy json needs to
   // go through an additional conversion step after, which requires the entire
   // trace to be available.
-  write_mode =
+  BackgroundTracer::WriteMode write_mode =
       output_format == tracing::TraceStartupConfig::OutputFormat::kProto
           ? BackgroundTracer::WriteMode::kStreaming
           : BackgroundTracer::WriteMode::kAfterStopping;
-#endif
 
   auto perfetto_config =
       tracing::TraceStartupConfig::GetInstance().GetPerfettoConfig();

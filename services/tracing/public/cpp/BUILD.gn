@@ -40,6 +40,8 @@ target("component", "cpp") {
     "perfetto/perfetto_config.cc",
     "perfetto/perfetto_config.h",
     "perfetto/perfetto_data_source_names.h",
+    "perfetto/perfetto_file_util.cc",
+    "perfetto/perfetto_file_util.h",
     "perfetto/trace_string_lookup.cc",
     "perfetto/trace_string_lookup.h",
     "perfetto/track_name_recorder.cc",
