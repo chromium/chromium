@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -943,24 +944,9 @@ void OmniboxEverywhereUI::ExecuteScreenshotOption(
     OnContextUploadCanceled();
     return;
   }
-
-  if (!omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
-    if (!service) {
-      OnContextUploadCanceled();
-      return;
-    }
-    // If the user cancels the disclosure prompt, the screenshot command is
-    // aborted.
-    service->ShowScreenshotDisclosureDialog(
-        base::BindOnce(&OmniboxEverywhereUI::ExecuteScreenshotCommand,
-                       weak_factory_.GetWeakPtr(), command_id, controller),
-        base::BindOnce(&OmniboxEverywhereUI::OnContextUploadCanceled,
-                       weak_factory_.GetWeakPtr()));
-    return;
-  }
-
-  ExecuteScreenshotCommand(command_id, controller);
+  RunAfterScreenshotDisclosure(
+      base::BindOnce(&OmniboxEverywhereUI::ExecuteScreenshotCommand,
+                     weak_factory_.GetWeakPtr(), command_id, controller));
 }
 
 void OmniboxEverywhereUI::ExecuteScreenshotCommand(
@@ -971,23 +957,9 @@ void OmniboxEverywhereUI::ExecuteScreenshotCommand(
     return;
   }
 
-  // Re-check AI Mode availability: this may run after the asynchronous
-  // screenshot disclosure dialog, during which eligibility can change. Reset
-  // the page as for a cancelled capture.
-  if (!IsFuseboxEnabled(profile_)) {
-    OnScreenshotCaptureDone(std::nullopt);
+  if (!OpenPendingComposebox()) {
     return;
   }
-
-  context_upload_origin_was_searchbox_ = !is_composebox_mode_;
-
-  // Open Composebox immediately from the Lens entry point with a pending
-  // screenshot state so that when the capture/picker UI dismisses, the view
-  // transitions directly into Composebox without briefly rendering the
-  // Loomnibox omnibox or flashing zero-prefix suggestions.
-  auto initial_state = omnibox_everywhere::mojom::ComposeboxInitialState::New();
-  initial_state->is_pending_context_upload = true;
-  OpenComposebox(std::move(initial_state));
 
   auto on_capture_done =
       base::BindOnce(&OmniboxEverywhereUI::OnScreenshotCaptureDone,
@@ -1017,6 +989,46 @@ void OmniboxEverywhereUI::ExecuteScreenshotCommand(
     default:
       NOTREACHED();
   }
+}
+
+void OmniboxEverywhereUI::RunAfterScreenshotDisclosure(base::OnceClosure task) {
+  if (!omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
+    auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
+    if (!service) {
+      OnContextUploadCanceled();
+      return;
+    }
+    // If the user cancels the disclosure prompt, `task` is dropped.
+    service->ShowScreenshotDisclosureDialog(
+        std::move(task),
+        base::BindOnce(&OmniboxEverywhereUI::OnContextUploadCanceled,
+                       weak_factory_.GetWeakPtr()));
+    return;
+  }
+
+  std::move(task).Run();
+}
+
+bool OmniboxEverywhereUI::OpenPendingComposebox() {
+  // Re-check AI Mode availability: this may run after the asynchronous
+  // screenshot disclosure dialog, during which eligibility can change. Reset
+  // the page as for a cancelled capture.
+  if (!IsFuseboxEnabled(profile_)) {
+    OnScreenshotCaptureDone(std::nullopt);
+    return false;
+  }
+
+  context_upload_origin_was_searchbox_ = !is_composebox_mode_;
+
+  // Open Composebox immediately from the Lens entry point with a pending
+  // screenshot state so that when the capture/picker UI dismisses, the view
+  // transitions directly into Composebox without briefly rendering the
+  // Loomnibox omnibox or flashing zero-prefix suggestions.
+  auto initial_state = omnibox_everywhere::mojom::ComposeboxInitialState::New();
+  initial_state->is_pending_context_upload = true;
+  OpenComposebox(std::move(initial_state));
+
+  return true;
 }
 
 void OmniboxEverywhereUI::OnScreenshotCaptureDone(

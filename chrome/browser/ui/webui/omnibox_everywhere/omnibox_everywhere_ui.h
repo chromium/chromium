@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/functional/callback_forward.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/debug/omnibox_everywhere_debug.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
@@ -280,6 +281,13 @@ class OmniboxEverywhereUI
   void ExecuteScreenshotCommand(
       int command_id,
       base::WeakPtr<ContextualSearchboxScreenshareController> controller);
+  // Runs `task` now, or once the user accepts the one-time screenshot
+  // disclosure.
+  void RunAfterScreenshotDisclosure(base::OnceClosure task);
+  // Opens the composebox in its pending upload state before a capture starts.
+  // Returns false, after resetting the page, if AI Mode is no longer
+  // available.
+  bool OpenPendingComposebox();
   void OnScreenshotCaptureDone(
       const std::optional<base::UnguessableToken>& token);
   void OnContextUploadCanceled();
