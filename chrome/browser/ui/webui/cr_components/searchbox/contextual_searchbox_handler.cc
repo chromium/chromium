@@ -138,6 +138,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
+#include "components/contextual_search/drive_file_sanitizer.h"
 #include "net/base/mime_util.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "ui/android/window_android.h"
@@ -167,13 +168,8 @@ FromJniType<
 namespace {
 
 #if BUILDFLAG(IS_ANDROID)
-std::optional<GURL> GetDriveFileTypeIconUrl(const std::string& mime_type) {
-  std::string top_level_type;
-  std::string subtype;
-  if (!net::ParseMimeTypeWithoutParameter(mime_type, &top_level_type,
-                                          &subtype)) {
-    return std::nullopt;
-  }
+std::optional<GURL> GetDriveFileTypeIconUrl(const std::string& top_level_type,
+                                            const std::string& subtype) {
   static constexpr char kBaseFileIconUrl[] =
       "https://drive-thirdparty.googleusercontent.com/32/type/";
   GURL url(base::StrCat({kBaseFileIconUrl, top_level_type, "/", subtype}));
@@ -3100,7 +3096,16 @@ void ContextualSearchboxHandler::ProcessPickedDriveFiles(
   size_t valid_files_count =
       contextual_session_handle->GetUploadedContextFileInfos().size();
   for (const auto& file : files) {
-    if (file.drive_id.empty()) {
+    std::string top_level_type;
+    std::string subtype;
+    if (!contextual_search::IsValidDriveId(file.drive_id) ||
+        !net::ParseMimeTypeWithoutParameter(file.mime_type, &top_level_type,
+                                            &subtype)) {
+      continue;
+    }
+    std::optional<std::string> sanitized_name =
+        contextual_search::SanitizeDriveFileName(file.file_name);
+    if (!sanitized_name) {
       continue;
     }
     if (valid_files_count >= max_files) {
@@ -3108,15 +3113,25 @@ void ContextualSearchboxHandler::ProcessPickedDriveFiles(
       break;
     }
 
+    contextual_search::ContextualSearchSessionHandle::DriveUploadParams
+        sanitized_file = file;
+    sanitized_file.file_name = std::move(*sanitized_name);
+    sanitized_file.mime_type = base::StrCat({top_level_type, "/", subtype});
+    if (sanitized_file.resource_key &&
+        !contextual_search::IsValidDriveId(*sanitized_file.resource_key)) {
+      sanitized_file.resource_key = std::nullopt;
+    }
+
     base::UnguessableToken token =
         contextual_session_handle->CreateContextToken();
-    contextual_session_handle->StartDriveContextUploadFlow(token, file);
+    contextual_session_handle->StartDriveContextUploadFlow(token,
+                                                           sanitized_file);
 
     auto success_file = searchbox::mojom::DriveFile::New();
     success_file->token = token;
-    success_file->file_name = file.file_name;
-    success_file->mime_type = file.mime_type;
-    success_file->icon_url = GetDriveFileTypeIconUrl(file.mime_type);
+    success_file->file_name = sanitized_file.file_name;
+    success_file->mime_type = sanitized_file.mime_type;
+    success_file->icon_url = GetDriveFileTypeIconUrl(top_level_type, subtype);
     response->files.push_back(std::move(success_file));
     valid_files_count++;
   }

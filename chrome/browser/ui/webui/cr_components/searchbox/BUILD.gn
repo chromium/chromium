@@ -96,6 +96,7 @@ source_set("searchbox_impl") {
     "//chrome/browser/ui/webui",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
+    "//components/contextual_search:drive_file_sanitizer",
     "//components/contextual_search:prefs",
     "//components/contextual_search:public",
     "//components/contextual_search/footprints/internal",

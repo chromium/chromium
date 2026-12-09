@@ -48,14 +48,6 @@ class DrivePickerSanitizer {
    * Returns a valid GURL if acceptable, otherwise an empty GURL.
    */
   static GURL SanitizeDriveIconUrl(const std::string& url_string);
-
- private:
-  /**
-   * Validates that the given ID or resource key contains only safe characters.
-   * Security rationale: Prevents injection or malformed data in backend flows.
-   * Matches the regex: [a-zA-Z0-9\-_]+
-   */
-  static bool IsIdValid(const std::string& id);
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_DRIVE_PICKER_HOST_DRIVE_PICKER_SANITIZER_H_

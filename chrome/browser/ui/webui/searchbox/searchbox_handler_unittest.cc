@@ -1071,24 +1071,52 @@ TEST_F(RealboxHandlerTest, ProcessPickedDriveFiles_IconsLimitAndEmptyId) {
   std::vector<DriveUploadParams> files;
   files.push_back(
       {.drive_id = "", .mime_type = "text/plain", .file_name = "empty"});
-  files.push_back({.drive_id = "id1",
-                   .mime_type = "application/pdf",
-                   .file_name = "doc.pdf"});
   files.push_back(
-      {.drive_id = "id2", .mime_type = "text/..", .file_name = "dotdot"});
+      {.drive_id = "bad id", .mime_type = "text/plain", .file_name = "bad"});
+  files.push_back(
+      {.drive_id = "id_empty_mime", .mime_type = "", .file_name = "nomime"});
+  files.push_back({.drive_id = "id_bad_mime",
+                   .mime_type = "not a mime\n",
+                   .file_name = "badmime"});
+  files.push_back({.drive_id = "id_invis_name",
+                   .mime_type = "text/plain",
+                   .file_name = "\u200B\u202E"});
+  files.push_back({.drive_id = "id1",
+                   .resource_key = "bad key",
+                   .mime_type = " application/pdf\n",
+                   .file_name = "d\u200Boc\u202E.pdf"});
+  files.push_back({.drive_id = "id2",
+                   .resource_key = "valid_key-1",
+                   .mime_type = "text/..",
+                   .file_name = "dotdot"});
   files.push_back(
       {.drive_id = "id3", .mime_type = "text/plain#frag", .file_name = "frag"});
   files.push_back(
       {.drive_id = "id4", .mime_type = "text/plain", .file_name = "extra"});
 
-  EXPECT_CALL(*ctx->controller, StartFileUploadFlow).Times(3);
+  std::vector<std::unique_ptr<lens::ContextualInputData>> uploaded;
+  EXPECT_CALL(*ctx->controller, StartFileUploadFlow)
+      .Times(3)
+      .WillRepeatedly([&](const base::UnguessableToken&,
+                          std::unique_ptr<lens::ContextualInputData> data,
+                          std::optional<lens::ImageEncodingOptions>) {
+        uploaded.push_back(std::move(data));
+      });
   base::test::TestFuture<searchbox::mojom::DriveUploadResponsePtr> future;
   ctx->handler->drive_upload_click_callback_ = future.GetCallback();
   ctx->handler->ProcessPickedDriveFiles(files);
 
   auto response = future.Take();
   ASSERT_TRUE(response);
+  ASSERT_EQ(uploaded.size(), 3u);
+  EXPECT_EQ(uploaded[0]->file_name, "doc.pdf");
+  EXPECT_EQ(uploaded[0]->mime_type_string, "application/pdf");
+  EXPECT_EQ(uploaded[0]->resource_key, std::nullopt);
+  EXPECT_EQ(uploaded[1]->resource_key, "valid_key-1");
+
   ASSERT_EQ(response->files.size(), 3u);
+  EXPECT_EQ(response->files[0]->file_name, "doc.pdf");
+  EXPECT_EQ(response->files[0]->mime_type, "application/pdf");
   EXPECT_EQ(response->files[0]->icon_url,
             GURL("https://drive-thirdparty.googleusercontent.com/32/type/"
                  "application/pdf"));
