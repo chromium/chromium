@@ -152,6 +152,7 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   // CSSPseudoElement::From() and stores it. Called while the pseudo is still
   // connected (during event path construction), so From() won't crash.
   void SetPseudoElementTarget(PseudoElement* pseudo_element_target);
+  void ClearPseudoElementTarget() { pseudo_element_target_ = nullptr; }
 
   EventTarget* currentTarget() const;
   void SetCurrentTarget(EventTarget* current_target) {

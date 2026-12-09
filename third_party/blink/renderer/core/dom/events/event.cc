@@ -470,7 +470,9 @@ CSSPseudoElement* Event::pseudoTarget() const {
   }
 
   Element* originating_element = pseudo_element_target_->element();
-  if (Retarget(originating_element) == originating_element) {
+  // `RawTarget()` gets retargeted when events bubble out of the current shadow
+  // root. We shouldn't reveal the `PseudoElement` in this case.
+  if (originating_element && RawTarget() == originating_element) {
     return pseudo_element_target_.Get();
   }
   return nullptr;
