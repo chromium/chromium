@@ -5,6 +5,7 @@
 #include "media/formats/dts/dts_util.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include "base/logging.h"

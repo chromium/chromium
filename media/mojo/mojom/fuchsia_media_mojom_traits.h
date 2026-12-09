@@ -8,7 +8,9 @@
 #include <fuchsia/media/cpp/fidl.h>
 #include <fuchsia/media/drm/cpp/fidl.h>
 
+#include "media/mojo/mojom/fuchsia_media.mojom-shared.h"
 #include "mojo/public/cpp/base/fuchsia/fidl_interface_request_mojom_traits.h"
+#include "mojo/public/cpp/bindings/struct_traits.h"
 
 namespace mojo {
 
