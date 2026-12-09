@@ -3458,6 +3458,40 @@ TEST_F(AutocompleteResultTest, SplitActionsToSuggestions) {
 
 #endif  // !(BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS))
 
+#if (!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)) || \
+    BUILDFLAG(IS_DESKTOP_ANDROID)
+// The NTP composebox is the same WebUI on all desktop platforms, desktop
+// Android included, so its zero-prefix suggestions are grouped the same way,
+// e.g. rich image actions are kept.
+TEST_F(AutocompleteResultTest, Desktop_NtpComposeboxZpsKeepsRichImageActions) {
+  const auto group = omnibox::GROUP_RICH_IMAGE_ACTION;
+  omnibox::GroupConfigMap suggestion_groups_map;
+  suggestion_groups_map[group];
+
+  AutocompleteInput zps_input(u"", metrics::OmniboxEventProto::NTP_COMPOSEBOX,
+                              TestSchemeClassifier());
+  zps_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  const TestData data[] = {
+      {0, 1, 500, false, {}, AutocompleteMatchType::kSearchSuggest, group},
+      {1, 1, 490, false, {}, AutocompleteMatchType::kSearchSuggest, group},
+      {2, 1, 480, false, {}, AutocompleteMatchType::kSearchSuggest, group},
+  };
+  ACMatches matches;
+  PopulateAutocompleteMatches(data, &matches);
+
+  AutocompleteResult result;
+  result.MergeSuggestionGroupsMap(suggestion_groups_map);
+  result.AppendMatches(matches);
+  result.SortAndCull(zps_input, &template_url_service(),
+                     triggered_feature_service(), /*is_lens_active=*/false,
+                     /*can_show_contextual_suggestions=*/false,
+                     /*mia_enabled=*/false, /*is_incognito=*/false);
+
+  AssertResultMatches(result, data);
+}
+#endif
+
 TEST_F(AutocompleteResultTest, BadDestinationUrls) {
   AutocompleteMatch empty_url_match;
   empty_url_match.destination_url = GURL();

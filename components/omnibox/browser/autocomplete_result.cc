@@ -85,6 +85,16 @@ constexpr bool is_android_mobile = is_android_any && !is_android_desktop;
 constexpr bool is_ios = !!BUILDFLAG(IS_IOS);
 constexpr bool is_desktop = !(is_android_mobile || is_ios);
 
+// Whether `page_classification` is the NTP composebox on desktop Android. It is
+// the same WebUI as on other desktop platforms, so it is grouped like a desktop
+// composebox, e.g. it keeps rich image actions.
+bool IsDesktopAndroidNtpComposebox(
+    OmniboxEventProto::PageClassification page_classification) {
+  return is_android_desktop &&
+         (page_classification == OmniboxEventProto::NTP_COMPOSEBOX ||
+          page_classification == OmniboxEventProto::NTP_COMPOSEBOX_PREFETCH);
+}
+
 // Rotates |it| to be in the front of |matches|.
 // |it| must be a valid iterator of |matches| or equal to |matches->end()|.
 void RotateMatchToFront(ACMatches::iterator it, ACMatches* matches) {
@@ -523,7 +533,8 @@ void AutocompleteResult::SortAndCull(
                omnibox::IsAndroidWidget(page_classification)) {
       sections.push_back(
           std::make_unique<AndroidWebZpsSection>(suggestion_groups_map_));
-    } else if (is_android_any && omnibox::IsComposebox(page_classification)) {
+    } else if (is_android_any && omnibox::IsComposebox(page_classification) &&
+               !IsDesktopAndroidNtpComposebox(page_classification)) {
 #if BUILDFLAG(IS_ANDROID)
       auto composebox_suggestion_limit_config =
           omnibox_feature_configs::ComposeboxSuggestionLimit::Get();
