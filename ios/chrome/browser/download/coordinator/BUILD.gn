@@ -157,6 +157,7 @@ source_set("unit_tests") {
     "//url",
   ]
   frameworks = [
+    "Contacts.framework",
     "MobileCoreServices.framework",
     "PassKit.framework",
     "StoreKit.framework",

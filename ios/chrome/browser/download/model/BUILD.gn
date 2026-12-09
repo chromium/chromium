@@ -119,6 +119,7 @@ source_set("model") {
   ]
 
   frameworks = [
+    "Contacts.framework",
     "UIKit.framework",
     "PassKit.framework",
     "QuartzCore.framework",
@@ -216,6 +217,7 @@ source_set("unit_tests") {
     "//third_party/ocmock",
     "//url",
   ]
+  frameworks = [ "Contacts.framework" ]
 }
 
 source_set("test_support") {

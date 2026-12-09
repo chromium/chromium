@@ -5,11 +5,19 @@
 #ifndef IOS_CHROME_BROWSER_DOWNLOAD_MODEL_VCARD_TAB_HELPER_DELEGATE_H_
 #define IOS_CHROME_BROWSER_DOWNLOAD_MODEL_VCARD_TAB_HELPER_DELEGATE_H_
 
+@class CNContact;
+
+namespace web {
+class WebState;
+}  // namespace web
+
 // TabHelper which manages vcard files.
 @protocol VcardTabHelperDelegate
 
-// Called to open a Vcard. `data` cannot be nil.
-- (void)openVcardFromData:(NSData*)vcardData;
+// Called to open a parsed vCard `contact` originating from `webState`.
+// Neither `contact` nor `webState` may be nil/null.
+- (void)openVcardContact:(CNContact*)contact
+             forWebState:(web::WebState*)webState;
 
 @end
 

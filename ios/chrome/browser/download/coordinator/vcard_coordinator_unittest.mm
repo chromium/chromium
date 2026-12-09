@@ -4,10 +4,13 @@
 
 #import "ios/chrome/browser/download/coordinator/vcard_coordinator.h"
 
+#import <Contacts/Contacts.h>
+
 #import "base/location.h"
 #import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
 #import "base/task/sequenced_task_runner.h"
+#import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -38,6 +41,27 @@ class VcardCoordinatorTest : public PlatformTest {
   }
 
   ~VcardCoordinatorTest() override { [coordinator_ stop]; }
+
+  // Creates a `FakeWebState` with `VcardTabHelper` attached, sets its
+  // visibility, inserts it into `browser_`'s `WebStateList` (optionally
+  // activating it), and returns the non-owning pointer.
+  web::FakeWebState* InsertWebState(bool activate, bool visible) {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    if (visible) {
+      web_state->WasShown();
+    } else {
+      web_state->WasHidden();
+    }
+    web::FakeWebState* web_state_ptr = web_state.get();
+    VcardTabHelper::CreateForWebState(web_state_ptr);
+    WebStateList::InsertionParams params =
+        WebStateList::InsertionParams::Automatic();
+    if (activate) {
+      params.Activate();
+    }
+    browser_->GetWebStateList()->InsertWebState(std::move(web_state), params);
+    return web_state_ptr;
+  }
 
   // Needed for test profile created by TestBrowser().
   web::WebTaskEnvironment task_environment_;
@@ -96,4 +120,35 @@ TEST_F(VcardCoordinatorTest, DropVcardPresentationWhenHidden) {
       FROM_HERE, run_loop.QuitClosure());
   run_loop.Run();
   EXPECT_FALSE(base_view_controller_.presentedViewController);
+}
+
+// Tests that `openVcardContact:forWebState:` presents only when the originating
+// `WebState` is both active and visible.
+TEST_F(VcardCoordinatorTest, OpenVcardContactRespectsVisibilityAndActiveState) {
+  web::FakeWebState* active_web_state =
+      InsertWebState(/*activate=*/true, /*visible=*/true);
+  web::FakeWebState* inactive_web_state =
+      InsertWebState(/*activate=*/false, /*visible=*/true);
+  id<VcardTabHelperDelegate> delegate =
+      static_cast<id<VcardTabHelperDelegate>>(coordinator_);
+  CNMutableContact* contact = [[CNMutableContact alloc] init];
+  contact.givenName = @"Alice";
+
+  // Visible inactive WebState is ignored.
+  [delegate openVcardContact:contact forWebState:inactive_web_state];
+  EXPECT_FALSE(base_view_controller_.presentedViewController);
+
+  // Hidden active WebState is ignored.
+  active_web_state->WasHidden();
+  [delegate openVcardContact:contact forWebState:active_web_state];
+  EXPECT_FALSE(base_view_controller_.presentedViewController);
+
+  // Visible active WebState presents the contact sheet.
+  active_web_state->WasShown();
+  [delegate openVcardContact:contact forWebState:active_web_state];
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^{
+        return [base_view_controller_.presentedViewController
+            isKindOfClass:[UINavigationController class]];
+      }));
 }

@@ -6,6 +6,7 @@
 
 #import <ContactsUI/ContactsUI.h>
 
+#import "base/check.h"
 #import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/download/coordinator/vcard_mediator.h"
 #import "ios/chrome/browser/download/coordinator/vcard_mediator_delegate.h"
@@ -14,6 +15,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer_bridge.h"
+#import "ios/web/public/web_state.h"
 
 @interface VcardCoordinator () <TabsDependencyInstalling,
                                 VcardMediatorDelegate,
@@ -102,9 +104,15 @@
 
 #pragma mark - VcardTabHelperDelegate
 
-- (void)openVcardFromData:(NSData*)vcardData {
-  DCHECK(vcardData);
-  [self presentContactVCardFromData:vcardData];
+- (void)openVcardContact:(CNContact*)contact
+             forWebState:(web::WebState*)webState {
+  CHECK(contact);
+  CHECK(webState);
+  if (!webState->IsVisible() ||
+      webState != self.browser->GetWebStateList()->GetActiveWebState()) {
+    return;
+  }
+  [self presentContact:contact forWebState:webState];
 }
 
 #pragma mark - Private
@@ -118,17 +126,9 @@
   _presentedWebState = nullptr;
 }
 
-// Retrieves contact information from `data` and presents it.
-- (void)presentContactVCardFromData:(NSData*)vcardData {
-  // TODO(crbug.com/40208267): Vcard download code only supports the first
-  // contact.
-  CNContact* contact =
-      [[CNContactVCardSerialization contactsWithData:vcardData
-                                               error:nil] firstObject];
-  if (!contact) {
-    return;
-  }
-
+// Presents `contact` for `webState`.
+- (void)presentContact:(CNContact*)contact
+           forWebState:(web::WebState*)webState {
   CNContactViewController* contactViewController =
       [CNContactViewController viewControllerForUnknownContact:contact];
 
@@ -143,7 +143,7 @@
 
   _navigationViewController = [[UINavigationController alloc]
       initWithRootViewController:contactViewController];
-  _presentedWebState = self.browser->GetWebStateList()->GetActiveWebState();
+  _presentedWebState = webState;
   [self.baseViewController presentViewController:_navigationViewController
                                         animated:YES
                                       completion:nil];
