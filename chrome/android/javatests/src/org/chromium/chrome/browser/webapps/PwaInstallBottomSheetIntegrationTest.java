@@ -12,12 +12,18 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.view.View;
 
 import androidx.core.widget.NestedScrollView;
 import androidx.test.filters.SmallTest;
@@ -39,12 +45,15 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.webapps.R;
 import org.chromium.components.webapps.bottomsheet.PwaBottomSheetController;
 import org.chromium.components.webapps.bottomsheet.PwaBottomSheetControllerJni;
 import org.chromium.components.webapps.bottomsheet.PwaBottomSheetControllerProvider;
+import org.chromium.content_public.browser.WebContents;
 
 /** Integration tests for PWA Install bottom sheet UI and vertical scroll offset. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -157,6 +166,85 @@ public class PwaInstallBottomSheetIntegrationTest {
         assertEquals(
                 R.string.pwa_install_bottom_sheet_accessibility,
                 content.getSheetFullHeightAccessibilityStringId());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"Webapps"})
+    public void testSuppressAndUnsuppressSheet_keepsOwnershipAndHandlesInstallClick() {
+        showPwaInstallBottomSheet();
+        WebContents webContents =
+                runOnUiThreadBlocking(
+                        () -> mActivityTestRule.getActivity().getCurrentWebContents());
+
+        int suppressionToken =
+                runOnUiThreadBlocking(
+                        () -> {
+                            int token =
+                                    mBottomSheetTestSupport.suppressSheet(StateChangeReason.NONE);
+                            mBottomSheetTestSupport.endAllAnimations();
+                            return token;
+                        });
+        assertEquals(
+                SheetState.HIDDEN,
+                (int) runOnUiThreadBlocking(mBottomSheetController::getSheetState));
+
+        runOnUiThreadBlocking(
+                () -> {
+                    mBottomSheetTestSupport.unsuppressSheet(suppressionToken);
+                    mBottomSheetTestSupport.endAllAnimations();
+                });
+
+        onView(withId(R.id.button_install)).check(matches(isDisplayed()));
+        // Trigger the click directly on the button rather than injecting window-level touch
+        // coordinates via Espresso's click(), which can flake when BottomControlsStacker delivers
+        // the initial bottom margin asynchronously while the peeking sheet is still shifting above
+        // the bottom bar.
+        runOnUiThreadBlocking(
+                () -> {
+                    BottomSheetContent content = mBottomSheetController.getCurrentSheetContent();
+                    assertNotNull(content);
+                    View installButton = content.getContentView().findViewById(R.id.button_install);
+                    assertNotNull(installButton);
+                    assertTrue(installButton.performClick());
+                });
+
+        verify(mNativeMock, times(1)).onAddToHomescreen(any(), eq(webContents));
+        assertEquals(
+                SheetState.HIDDEN,
+                (int) runOnUiThreadBlocking(mBottomSheetController::getSheetState));
+        assertNull(runOnUiThreadBlocking(mBottomSheetController::getCurrentSheetContent));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"Webapps"})
+    public void testNavigationAfterSuppressionRoundTrip_dismissesSheet() throws Exception {
+        showPwaInstallBottomSheet();
+
+        int suppressionToken =
+                runOnUiThreadBlocking(
+                        () -> {
+                            int token =
+                                    mBottomSheetTestSupport.suppressSheet(StateChangeReason.NONE);
+                            mBottomSheetTestSupport.endAllAnimations();
+                            return token;
+                        });
+        runOnUiThreadBlocking(
+                () -> {
+                    mBottomSheetTestSupport.unsuppressSheet(suppressionToken);
+                    mBottomSheetTestSupport.endAllAnimations();
+                });
+
+        onView(withText("Test App")).check(matches(isDisplayed()));
+
+        // Commit a same-document navigation in the primary main frame (which does not trigger
+        // onPageLoadStarted) to verify the sheet's WebContentsObserver remains registered after
+        // suppression and dismisses the sheet.
+        mActivityTestRule.runJavaScriptCodeInCurrentTab("window.location.hash = '#navigated';");
+
+        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
+        assertNull(runOnUiThreadBlocking(mBottomSheetController::getCurrentSheetContent));
     }
 
     private static int getVerticalScrollOffset(BottomSheetContent content) {

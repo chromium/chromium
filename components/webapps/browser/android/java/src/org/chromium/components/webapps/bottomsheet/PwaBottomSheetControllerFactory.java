@@ -21,6 +21,7 @@ public class PwaBottomSheetControllerFactory {
     }
 
     public static void detach(PwaBottomSheetController controller) {
+        controller.onDetached();
         PwaBottomSheetControllerProvider.detach(controller);
     }
 }

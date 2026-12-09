@@ -9,6 +9,7 @@ import android.view.View;
 
 import androidx.annotation.StringRes;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
@@ -29,11 +30,20 @@ public class PwaInstallBottomSheetContent implements BottomSheetContent {
     /** The view for our bottom sheet. */
     private final PwaInstallBottomSheetView mView;
 
+    /**
+     * Callback invoked once when {@link BottomSheetContent#destroy()} permanently tears down this
+     * sheet.
+     */
+    private @Nullable Callback<PwaInstallBottomSheetContent> mOnDestroy;
+
     /** This content's priority. */
     private @ContentPriority int mPriority = ContentPriority.LOW;
 
-    public PwaInstallBottomSheetContent(PwaInstallBottomSheetView view) {
+    public PwaInstallBottomSheetContent(
+            PwaInstallBottomSheetView view,
+            @Nullable Callback<PwaInstallBottomSheetContent> onDestroy) {
         mView = view;
+        mOnDestroy = onDestroy;
     }
 
     public void setPriority(@ContentPriority int priority) {
@@ -68,7 +78,13 @@ public class PwaInstallBottomSheetContent implements BottomSheetContent {
     }
 
     @Override
-    public void destroy() {}
+    public void destroy() {
+        Callback<PwaInstallBottomSheetContent> onDestroy = mOnDestroy;
+        mOnDestroy = null;
+        if (onDestroy != null) {
+            onDestroy.onResult(this);
+        }
+    }
 
     @Override
     public BottomSheetType getSheetType() {

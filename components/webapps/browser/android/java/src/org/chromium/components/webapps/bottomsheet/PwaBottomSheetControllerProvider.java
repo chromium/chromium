@@ -107,19 +107,19 @@ public class PwaBottomSheetControllerProvider {
     @CalledByNative
     private static void expandPwaBottomSheetInstaller(WebContents webContents) {
         PwaBottomSheetController controller = fromWebContents(webContents);
-        if (controller == null) return;
+        if (controller == null || !controller.hasCurrentBottomSheetFor(webContents)) return;
         controller.expandBottomSheetInstaller();
     }
 
     /**
-     * Returns whether the PWA Bottom Sheet Installer UI sheet exists and is visible.
+     * Returns whether the PWA Bottom Sheet Installer UI sheet exists and is active.
      *
      * @param webContents The WebContents the UI is associated with.
      */
     @CalledByNative
     private static boolean doesBottomSheetExist(WebContents webContents) {
         PwaBottomSheetController controller = fromWebContents(webContents);
-        return (controller != null && controller.isBottomSheetVisible());
+        return (controller != null && controller.hasCurrentBottomSheetFor(webContents));
     }
 
     /**
@@ -133,7 +133,7 @@ public class PwaBottomSheetControllerProvider {
     private static void updateState(
             WebContents webContents, @WebappInstallSource int installSource, boolean expandSheet) {
         PwaBottomSheetController controller = fromWebContents(webContents);
-        if (controller == null) return;
+        if (controller == null || !controller.hasCurrentBottomSheetFor(webContents)) return;
         controller.updateInstallSource(installSource);
         if (expandSheet) controller.expandBottomSheetInstaller();
     }
