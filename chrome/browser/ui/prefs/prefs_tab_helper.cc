@@ -18,6 +18,7 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -95,6 +96,14 @@ namespace features {
 // `chrome.fontSettings` extension API resolve comma-separated font lists on
 // demand when a script is actually rendered or queried.
 BASE_FEATURE(kDeferScriptFontPrefResolution, base::FEATURE_ENABLED_BY_DEFAULT);
+#if BUILDFLAG(IS_ANDROID)
+// Defers resolving `USCRIPT_COMMON` comma-separated font lists during
+// synchronous profile preference registration on Android. Android has no font
+// settings UI and ignores `WebPreferences` font maps; desktop Android's
+// `chrome.fontSettings` API and Blink resolve comma lists on demand.
+BASE_FEATURE(kDeferCommonFontPrefResolutionOnAndroid,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
 }  // namespace features
 
 namespace {
@@ -465,6 +474,16 @@ void PrefsTabHelper::RegisterProfilePrefs(
 #if PREFS_FONT_LIST
   const bool defer_script_font_resolution =
       base::FeatureList::IsEnabled(features::kDeferScriptFontPrefResolution);
+#if BUILDFLAG(IS_ANDROID)
+  // Android has no font settings UI and ignores `WebPreferences` font maps,
+  // while desktop Android's `chrome.fontSettings` API and Blink resolve comma
+  // lists on demand. Deferring `USCRIPT_COMMON` resolution avoids eagerly
+  // initializing the font manager and scanning system fonts on startup.
+  const bool defer_common_font_resolution = base::FeatureList::IsEnabled(
+      features::kDeferCommonFontPrefResolutionOnAndroid);
+#else
+  constexpr bool defer_common_font_resolution = false;
+#endif
 #endif
   // Looking up the script of the UI locale loads ICU locale data, which takes
   // milliseconds, so it is done only once a pref for a specific script needs
@@ -505,8 +524,10 @@ void PrefsTabHelper::RegisterProfilePrefs(
     if (!is_browser_script) {
       std::string value = l10n_util::GetStringUTF8(pref.resource_id);
 #if PREFS_FONT_LIST
-      if (value.starts_with(',') &&
-          (pref_script == USCRIPT_COMMON || !defer_script_font_resolution)) {
+      const bool defer_resolution = pref_script == USCRIPT_COMMON
+                                        ? defer_common_font_resolution
+                                        : defer_script_font_resolution;
+      if (value.starts_with(',') && !defer_resolution) {
         value = gfx::FontList::FirstAvailableOrFirst(value);
       }
 #else   // !PREFS_FONT_LIST

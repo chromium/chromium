@@ -2755,6 +2755,10 @@ test("unit_tests") {
     deps += [ "//chrome/browser/ui/webui/devtools:unit_tests" ]
   }
 
+  if (is_mac || is_win || is_linux || is_android) {
+    deps += [ "//chrome/browser/ui/prefs:unit_tests" ]
+  }
+
   # CfT bypasses On Device model installation throttling breaking most of the
   # tests below. See https://crbug.com/514435730.
   if (!is_chrome_for_testing) {

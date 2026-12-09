@@ -25,6 +25,9 @@ class WebContents;
 
 namespace features {
 BASE_DECLARE_FEATURE(kDeferScriptFontPrefResolution);
+#if BUILDFLAG(IS_ANDROID)
+BASE_DECLARE_FEATURE(kDeferCommonFontPrefResolutionOnAndroid);
+#endif
 }  // namespace features
 
 namespace user_prefs {
