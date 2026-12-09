@@ -52,7 +52,7 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                        .Set(kDescriptionKey,
                             "The DOM node ID of the element to click.")))
           .Set(kRequiredKey, base::ListValue().Append(kNodeIdKey)),
-      {});
+      {{kNodeIdKey, actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(click_element),
                      ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
@@ -155,7 +155,7 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                                  .Append(kGranularityKey)
                                  .Append(kDirectionKey)
                                  .Append(kNodeIdKey)),
-      {});
+      {{kNodeIdKey, actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(scroll_page),
                      ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
@@ -180,7 +180,7 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                                  "The value of the option to select.")))
           .Set(kRequiredKey,
                base::ListValue().Append(kNodeIdKey).Append(kValueKey)),
-      {});
+      {{kNodeIdKey, actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(select_option),
                      ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
@@ -204,7 +204,7 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                                  "The text to enter into the element.")))
           .Set(kRequiredKey,
                base::ListValue().Append(kNodeIdKey).Append(kTextKey)),
-      {});
+      {{kNodeIdKey, actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(set_text), ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
 

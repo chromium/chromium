@@ -8,6 +8,7 @@
 #import <string>
 #import <vector>
 
+#import "base/containers/flat_map.h"
 #import "base/values.h"
 #import "components/actor/core/tool_declaration.h"
 #import "components/ttc/app/public/tool_types.h"
@@ -19,11 +20,22 @@ namespace {
 using TtcToolDefinitionsTest = PlatformTest;
 
 // Tests that GetDefaultToolDefinitions returns the expected set of navigation
-// tools with valid JSON schemas.
+// tools with valid JSON schemas and resolved arguments.
 TEST_F(TtcToolDefinitionsTest, TestGetDefaultToolDefinitions) {
   std::vector<ttc::ToolDefinition> definitions =
       ttc::GetDefaultToolDefinitions();
   ASSERT_EQ(definitions.size(), 10u);
+
+  const std::set<std::string> dom_node_tools = {
+      ttc::kToolClickElement,
+      ttc::kToolScrollPage,
+      ttc::kToolSelectOption,
+      ttc::kToolSetText,
+  };
+  const base::flat_map<std::string, actor::ArgumentResolution>
+      expected_dom_node_resolution = {
+          {"node_id", actor::ArgumentResolution::kDomNode},
+      };
 
   std::set<std::string> tool_names;
   for (const ttc::ToolDefinition& def : definitions) {
@@ -40,6 +52,13 @@ TEST_F(TtcToolDefinitionsTest, TestGetDefaultToolDefinitions) {
       EXPECT_EQ(*schema_type, "object");
       ASSERT_NE(def.declaration.parameters_json_schema.FindDict("properties"),
                 nullptr);
+    }
+
+    if (dom_node_tools.contains(def.declaration.name)) {
+      EXPECT_EQ(def.declaration.resolved_arguments,
+                expected_dom_node_resolution);
+    } else {
+      EXPECT_TRUE(def.declaration.resolved_arguments.empty());
     }
   }
 
