@@ -1793,103 +1793,6 @@ TEST_F(GlicEnablingTrustFirstOnboardingTest, ResetCameraPrefsOnSignOut) {
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
-struct GatedFeatureParams {
-  std::string name;
-  bool is_feature_enabled = false;
-  bool is_onboarding_param_enabled = false;
-  bool has_user_consented = false;
-
-  bool expected_result = false;
-};
-
-// Base class for testing features that follow the "gated" enablement pattern
-// (Multi-instance -> Feature Flag -> Consent OR Onboarding Gate).
-class GlicEnablingGatedFeatureTest
-    : public GlicEnablingProfileReadyStateTestBase,
-      public testing::WithParamInterface<GatedFeatureParams> {
- public:
-  void SetUpFeature(const base::Feature& feature,
-                    std::string_view onboarding_param_name) {
-    GlicEnablingProfileReadyStateTestBase::SetUp();
-    if (IsSkipped()) {
-      return;
-    }
-
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-
-    // Always enable multi-instance features as a prerequisite.
-    enabled_features.push_back({features::kGlicMultiInstance, {}});
-    enabled_features.push_back({mojom::features::kGlicMultiTab, {}});
-    enabled_features.push_back({features::kGlicMultitabUnderlines, {}});
-
-    if (GetParam().is_feature_enabled) {
-      enabled_features.push_back(
-          {feature,
-           {{std::string(onboarding_param_name),
-             GetParam().is_onboarding_param_enabled ? "true" : "false"}}});
-    } else {
-      disabled_features.push_back(feature);
-    }
-
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                       disabled_features);
-  }
-
- protected:
-  void SetConsent(bool has_consent) {
-    const auto fre_status = has_consent ? prefs::FreStatus::kCompleted
-                                        : prefs::FreStatus::kIncomplete;
-    glic::GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
-        fre_status);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// --- PDF Auto-Open Tests ---
-
-class GlicEnablingAutoOpenForPdfTest : public GlicEnablingGatedFeatureTest {
- public:
-  void SetUp() override {
-    base::CommandLine::ForCurrentProcess()->AppendSwitch(switches::kTestType);
-    SetUpFeature(features::kAutoOpenGlicForPdf,
-                 features::kAutoOpenGlicForPdfWithOnboardingParam);
-  }
-};
-
-TEST_P(GlicEnablingAutoOpenForPdfTest, ExpectedBehavior) {
-  SetConsent(GetParam().has_user_consented);
-  EXPECT_EQ(GetParam().expected_result,
-            GlicEnabling::IsAutoOpenForPdfEnabled(profile()))
-      << "Failed for case: " << GetParam().name;
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    GlicEnablingAutoOpenForPdfTest,
-    testing::Values(
-        GatedFeatureParams{.name = "Default (All Off)",
-                           .expected_result = false},
-        GatedFeatureParams{.name = "TrustFirstOnly (Not Enough)",
-                           .expected_result = false},
-        GatedFeatureParams{.name = "Consented (Pure)",
-                           .is_feature_enabled = true,
-                           .has_user_consented = true,
-                           .expected_result = true},
-        GatedFeatureParams{.name = "ConsentedWithTrustFirst",
-                           .is_feature_enabled = true,
-                           .has_user_consented = true,
-                           .expected_result = true},
-        GatedFeatureParams{.name = "FeatureEnabledWithTrustFirst (No Gate)",
-                           .is_feature_enabled = true,
-                           .expected_result = false},
-        GatedFeatureParams{.name = "OnboardingGatedWithTrustFirst (Success)",
-                           .is_feature_enabled = true,
-                           .is_onboarding_param_enabled = true,
-                           .expected_result = true}));
-
 struct ContextMenuFeatureParams {
   std::string name;
   bool is_feature_enabled = false;
@@ -4846,7 +4749,6 @@ TEST_F(GlicEnablingGeicPolicyTest, ConsumerOnlyEntryPointsDisabledForGeic) {
   std::vector<base::test::FeatureRef> enabled_features = {
       features::kGlicLiveMode,
       features::kGlicShareImage,
-      features::kAutoOpenGlicForPdf,
       features::kGlicSelectionPrompt,
       features::kGlicCaptureRegion,
       features::kGlicExperimentalTriggering,
@@ -4858,7 +4760,8 @@ TEST_F(GlicEnablingGeicPolicyTest, ConsumerOnlyEntryPointsDisabledForGeic) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(enabled_features, /*disabled_features=*/{});
   ASSERT_TRUE(GlicEnabling::IsEnabledForProfile(profile()));
-  // Complete the GEiC FRE so only the provider keeps PDF auto-open off.
+  // Complete the GEiC FRE so only the provider keeps consumer-only entry points
+  // off.
   geic::CompleteFre(profile());
   ASSERT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
 
@@ -4866,7 +4769,6 @@ TEST_F(GlicEnablingGeicPolicyTest, ConsumerOnlyEntryPointsDisabledForGeic) {
   EXPECT_FALSE(GlicEnabling::IsLiveAndFloatyEnabledForProfile(profile()));
   EXPECT_FALSE(GlicEnabling::IsShareImageEnabledForProfile(profile()));
   EXPECT_FALSE(GlicEnabling::IsPdfSummarizeEnabled(profile()));
-  EXPECT_FALSE(GlicEnabling::IsAutoOpenForPdfEnabled(profile()));
   EXPECT_FALSE(GlicEnabling::IsInlineCueEnabledForProfile(profile()));
   EXPECT_FALSE(GlicEnabling::IsTextSelectionContextMenuEnabled(profile()));
   EXPECT_FALSE(GetGlicProviderSpec(profile()).SupportsFeature(

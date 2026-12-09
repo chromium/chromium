@@ -66,7 +66,6 @@
 #include "components/actor/core/task_id.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
-#include "components/pdf/common/constants.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -1465,20 +1464,6 @@ bool GlicEnabling::IsChromeOSProfileEligible(Profile* profile) {
   return true;
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-// static
-bool GlicEnabling::IsAutoOpenForPdfEnabled(Profile* profile) {
-  const GlicProviderSpec& spec = GetGlicProviderSpec(profile);
-  if (!spec.SupportsFeature(GlicFeature::kPdfAutoOpen)) {
-    return false;
-  }
-
-  if (HasConsentedForProfile(profile)) {
-    return true;
-  }
-
-  return spec.GetPdfAutoOpenFeatureParams().with_onboarding;
-}
 
 // static
 bool GlicEnabling::IsPdfSummarizeEnabled(Profile* profile) {

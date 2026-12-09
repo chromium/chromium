@@ -486,7 +486,6 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
       ZeroStateSuggestionsInteraction interaction);
 
   void RecordSkillsInvokeFunnelStep(SkillsInvokeFunnel invoke_funnel);
-  void RecordAndResetAutoOpenPdfMetric();
   void RecordOptInImpression();
   void MaybeRecordOptInImpression();
 
@@ -668,9 +667,6 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   base::TimeTicks creation_time_;
   base::TimeTicks floaty_open_time_;
   std::map<tabs::TabHandle, base::TimeTicks> side_panel_open_times_;
-  std::vector<tabs::TabHandle> tabs_with_side_panel_;
-  ukm::SourceId auto_open_pdf_source_id_ = ukm::kInvalidSourceId;
-  base::TimeTicks auto_open_pdf_start_time_;
 
   std::unique_ptr<GlicStateTracker> activity_tracker_;
   std::unique_ptr<GlicStateTracker> visibility_tracker_;

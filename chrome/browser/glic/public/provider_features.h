@@ -18,7 +18,6 @@ struct GlicExperimentalTriggeringFeatureParams;
 struct GlicIndigoFeatureParams;
 struct GlicMarketingAutoOpenFeatureParams;
 struct GlicNetworkWarmupFeatureParams;
-struct GlicPdfAutoOpenFeatureParams;
 struct GlicPdfSummarizeFeatureParams;
 struct GlicSelectionInlineCueFeatureParams;
 struct GlicTextSelectionContextMenuFeatureParams;
@@ -38,14 +37,6 @@ PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature);
 // Screenshots for experimental triggering. See
 // GlicFeature::kExperimentalTriggeringScreenshot.
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringScreenshot);
-
-// Auto-opening Glic for PDFs. See GlicFeature::kPdfAutoOpen.
-BASE_DECLARE_FEATURE(kAutoOpenGlicForPdf);
-inline constexpr char kAutoOpenGlicForPdfWithOnboardingParam[] =
-    "AutoOpenGlicForPdfWithOnboarding";
-inline constexpr char kAutoOpenGlicCooldownParam[] = "AutoOpenGlicCooldown";
-glic::GlicPdfAutoOpenFeatureParams PopulatePdfAutoOpenFeatureParams(
-    const base::Feature& feature);
 
 #if BUILDFLAG(ENABLE_PDF)
 // The PDF viewer's summarize button and its API. See

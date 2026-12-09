@@ -867,7 +867,7 @@ chromium-metrics-reviews@google.com.
   <int value="16" label="Automatically opened by contextual cueing"/>
   <int value="17" label="User clicked the summarize button in the PDF viewer"/>
   <int value="18" label="From navigation capture"/>
-  <int value="19" label="Automatically opened for a PDF"/>
+  <int value="19" label="(Obsolete) Automatically opened for a PDF"/>
   <int value="20" label="From capture region hotkey"/>
   <int value="21" label="In-product help"/>
   <int value="22" label="User clicked an anchored contextual cue chip"/>
@@ -1359,10 +1359,12 @@ chromium-metrics-reviews@google.com.
   <int value="74" label="navigation capture, attached, audio mode."/>
   <int value="75" label="navigation capture, detached, text mode."/>
   <int value="76" label="navigation capture, detached, audio mode."/>
-  <int value="77" label="Auto-opened for PDF, attached, text mode."/>
-  <int value="78" label="Auto-opened for PDF, attached, audio mode."/>
-  <int value="79" label="Auto-opened for PDF, detached, text mode."/>
-  <int value="80" label="Auto-opened for PDF, detached, audio mode."/>
+  <int value="77" label="(Obsolete) Auto-opened for PDF, attached, text mode."/>
+  <int value="78"
+      label="(Obsolete) Auto-opened for PDF, attached, audio mode."/>
+  <int value="79" label="(Obsolete) Auto-opened for PDF, detached, text mode."/>
+  <int value="80"
+      label="(Obsolete) Auto-opened for PDF, detached, audio mode."/>
   <int value="81" label="Capture Region hotkey, attached, text mode."/>
   <int value="82" label="Capture Region hotkey, attached, audio mode."/>
   <int value="83" label="Capture Region hotkey, detached, text mode."/>

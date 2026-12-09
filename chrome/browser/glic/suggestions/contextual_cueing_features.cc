@@ -116,15 +116,10 @@ const base::FeatureParam<base::TimeDelta> kPdfPageCountCaptureDelay(
     "PdfPageCountCaptureDelay",
     base::Seconds(4));
 
-const base::FeatureParam<int> kMinWindowWidthForPdfAutoOpen(
+const base::FeatureParam<base::TimeDelta> kAutoOpenGlicCooldown(
     &kEnableAutoOpenGlicSidePanel,
-    "MinWindowWidthForPdfAutoOpen",
-    1000);
-
-const base::FeatureParam<int> kMinPageCountForPdfAutoOpen(
-    &kEnableAutoOpenGlicSidePanel,
-    "MinPageCountForPdfAutoOpen",
-    5);
+    "AutoOpenGlicCooldown",
+    base::Hours(1));
 
 const base::FeatureParam<bool> kEnablePageContentExtraction(
     &kContextualCueing,

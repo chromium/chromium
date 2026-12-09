@@ -451,9 +451,6 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // * OR the user has lost access for a reason that may be recoverable.
   static bool ShouldShowGlicButton(Profile* profile);
 
-  // Whether the auto open for pdf flow is enabled.
-  static bool IsAutoOpenForPdfEnabled(Profile* profile);
-
   // Whether the PDF viewer's summarize button and its API are enabled for the
   // profile. This includes the kPdfGlicSummarize flag.
   static bool IsPdfSummarizeEnabled(Profile* profile);

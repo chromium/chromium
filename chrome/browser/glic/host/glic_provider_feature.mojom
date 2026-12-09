@@ -27,8 +27,6 @@ enum GlicFeature {
   kOsEntryPoints,
   // Experimental triggering ("Spark").
   kExperimentalTriggering,
-  // Auto-opening Glic for PDFs.
-  kPdfAutoOpen,
   // The PDF viewer's summarize button and its API.
   kPdfSummarize,
   // The inline cue shown for text selections.

@@ -199,7 +199,6 @@ chromium-metrics-reviews@google.com.
   <variant name="AnchoredContextualCue"/>
   <variant name="Autofill"/>
   <variant name="AutoOpenedByContextualCue"/>
-  <variant name="AutoOpenedForPdf"/>
   <variant name="CaptureRegionHotkey"/>
   <variant name="ContextHubAutoTodos"/>
   <variant name="ContextHubRecordReplay"/>
@@ -2568,7 +2567,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 
   <token key="Source">
     <variant name="ActorAddTab" summary="actor adding a new tab"/>
-    <variant name="AutoOpenPdf" summary="auto-opened for a PDF"/>
     <variant name="Bookmark" summary="opening a bookmark in a new tab"/>
     <variant name="GlicContents" summary="clicking a link in the Glic panel"/>
     <variant name="LastActiveInstance"

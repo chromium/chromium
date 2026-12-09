@@ -104,8 +104,7 @@ class ContextualCueingHelper : public content::WebContentsObserver {
 
   AutoOpenResult AutoOpenGlicSidePanel(
       const CueingResult& decision_result,
-      ScopedNudgeDecisionRecorder* decision_recorder,
-      bool is_pdf_candidate);
+      ScopedNudgeDecisionRecorder* decision_recorder);
 
   bool IsBrowserBlockingNudges(ScopedNudgeDecisionRecorder* recorder);
 

@@ -72,11 +72,9 @@ extern const base::FeatureParam<int> kVisitedDomainsLimit;
 // The amount of time to wait for capturing the page count for a PDF document.
 extern const base::FeatureParam<base::TimeDelta> kPdfPageCountCaptureDelay;
 
-// The minimum window width for auto-opening Glic for a PDF document.
-extern const base::FeatureParam<int> kMinWindowWidthForPdfAutoOpen;
-
-// The minimum page count for auto-opening Glic for a PDF document.
-extern const base::FeatureParam<int> kMinPageCountForPdfAutoOpen;
+// The cooldown duration after a user submits a prompt during which auto-opening
+// the Glic side panel is suppressed.
+extern const base::FeatureParam<base::TimeDelta> kAutoOpenGlicCooldown;
 
 // Whether to enable page content extraction which is needed for processing the
 // count of words client signal.

@@ -42,11 +42,6 @@ struct GlicExperimentalTriggeringFeatureParams {
   base::TimeDelta load_timeout = base::Seconds(10);
 };
 
-struct GlicPdfAutoOpenFeatureParams {
-  bool with_onboarding = true;
-  base::TimeDelta cooldown = base::Hours(1);
-};
-
 struct GlicPdfSummarizeFeatureParams {
   int arm = 3;
   bool use_long_button_text = false;
@@ -276,7 +271,6 @@ class GlicProviderSpec {
   virtual bool SupportsFeature(GlicFeature feature) const = 0;
   virtual GlicExperimentalTriggeringFeatureParams
   GetExperimentalTriggeringFeatureParams() const = 0;
-  virtual GlicPdfAutoOpenFeatureParams GetPdfAutoOpenFeatureParams() const = 0;
   virtual GlicPdfSummarizeFeatureParams GetPdfSummarizeFeatureParams()
       const = 0;
   virtual GlicSelectionInlineCueFeatureParams

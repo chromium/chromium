@@ -260,7 +260,6 @@ struct TestParams {
   bool enable_scroll_to_pdf = false;
   bool trust_first_onboarding_arm1 = false;
   bool trust_first_onboarding_arm2 = false;
-  bool auto_open_pdf = false;
   bool skills_v2 = false;
   bool enable_embedded_pdf_bytes_extraction = false;
   bool enable_execute_js = false;
@@ -299,9 +298,6 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
     }
     if (info.param.trust_first_onboarding_arm2) {
       result.push_back("TrustFirstOnboardingArm2");
-    }
-    if (info.param.auto_open_pdf) {
-      result.push_back("AutoOpenPdf");
     }
     if (info.param.skills_v2) {
       result.push_back("SkillsV2");
@@ -3333,14 +3329,6 @@ class GlicGetHostCapabilityApiTest : public GlicApiBrowserTest,
       disabled_features.push_back(features::kGlicScrollTo);
     }
 
-    if (GetParam().auto_open_pdf) {
-      enabled_features.push_back(
-          {features::kAutoOpenGlicForPdf,
-           {{"AutoOpenGlicForPdfWithOnboarding", "true"}}});
-    } else {
-      disabled_features.push_back(features::kAutoOpenGlicForPdf);
-    }
-
     if (GetParam().skills_v2) {
       enabled_features.push_back({features::kSkillsWebViewV2Enabled, {}});
     } else {
@@ -3412,10 +3400,6 @@ IN_PROC_BROWSER_TEST_P(GlicGetHostCapabilityApiTest, testGetHostCapabilities) {
   if (base::FeatureList::IsEnabled(features::kGlicWebDragAndDropFileUpload)) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kImgWebDragDrop));
-  }
-  if (GetParam().auto_open_pdf) {
-    expected_capabilities.Append(
-        std::to_underlying(mojom::HostCapability::kPdfZeroState));
   }
   if (base::FeatureList::IsEnabled(features::kGlicInvoke)) {
     expected_capabilities.Append(
@@ -6137,8 +6121,6 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(TestParams{},
                     TestParams{.enable_scroll_to_pdf = true},
                     TestParams{.trust_first_onboarding_arm2 = true},
-                    TestParams{.trust_first_onboarding_arm2 = true,
-                               .auto_open_pdf = true},
                     TestParams{.skills_v2 = true},
                     TestParams{.enable_embedded_pdf_bytes_extraction = true},
                     TestParams{.enable_execute_js = true},

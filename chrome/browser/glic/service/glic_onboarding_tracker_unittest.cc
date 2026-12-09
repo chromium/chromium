@@ -355,7 +355,7 @@ TEST_F(GlicOnboardingTrackerTest, Ukm_UnconsentedPromptFlow) {
   const ukm::SourceId kSourceId =
       ukm::ConvertToSourceId(1234, ukm::SourceIdType::NAVIGATION_ID);
 
-  tracker.OnInvoke(mojom::InvocationSource::kAutoOpenedForPdf, kSourceId);
+  tracker.OnInvoke(mojom::InvocationSource::kTopChromeButton, kSourceId);
   tracker.OnPrompt(kSourceId);
   profile_->GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));

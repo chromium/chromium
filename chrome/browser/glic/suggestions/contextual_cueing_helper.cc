@@ -21,7 +21,6 @@
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_page_data.h"
@@ -43,7 +42,6 @@
 #include "components/optimization_guide/core/hints/optimization_metadata.h"
 #include "components/optimization_guide/core/model_execution/model_execution_features_controller.h"
 #include "components/optimization_guide/proto/contextual_cueing_metadata.pb.h"
-#include "components/pdf/common/constants.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
@@ -436,20 +434,12 @@ void ContextualCueingHelper::OnCueingDecision(
       contextual_cueing_service_->CanShowNudge(url);
   decision_recorder->set_nudge_decision(can_show_decision);
 
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  bool is_pdf_candidate =
-      web_contents()->GetContentsMimeType() == pdf::kPDFMimeType &&
-      glic::GlicEnabling::IsAutoOpenForPdfEnabled(profile);
-
   if (decision_result->auto_open_eligible &&
-      base::FeatureList::IsEnabled(kEnableAutoOpenGlicSidePanel)) {
-    if (can_show_decision == NudgeDecision::kSuccess || is_pdf_candidate) {
-      if (AutoOpenGlicSidePanel(*decision_result, decision_recorder.get(),
-                                is_pdf_candidate) !=
-          AutoOpenResult::kFallbackToNudge) {
-        return;
-      }
+      base::FeatureList::IsEnabled(kEnableAutoOpenGlicSidePanel) &&
+      can_show_decision == NudgeDecision::kSuccess) {
+    if (AutoOpenGlicSidePanel(*decision_result, decision_recorder.get()) !=
+        AutoOpenResult::kFallbackToNudge) {
+      return;
     }
   }
 
@@ -483,8 +473,7 @@ void ContextualCueingHelper::OnCueingDecision(
 ContextualCueingHelper::AutoOpenResult
 ContextualCueingHelper::AutoOpenGlicSidePanel(
     const CueingResult& decision_result,
-    ScopedNudgeDecisionRecorder* decision_recorder,
-    bool is_pdf_candidate) {
+    ScopedNudgeDecisionRecorder* decision_recorder) {
   auto* tab_interface = tabs::TabInterface::GetFromContents(web_contents());
   auto* bwi =
       tab_interface ? tab_interface->GetBrowserWindowInterface() : nullptr;
@@ -517,20 +506,6 @@ ContextualCueingHelper::AutoOpenGlicSidePanel(
   }
 #endif
 
-  if (is_pdf_candidate) {
-    // Prevention reasons for auto-opening on pdfs
-    if (web_contents()->GetContainerBounds().width() <
-        kMinWindowWidthForPdfAutoOpen.Get()) {
-      return RecordAutoOpenResult(
-          GlicAutoOpenResult::kPreventedFromWindowTooNarrow);
-    }
-    if (decision_result.pdf_page_count.value_or(0) <
-        static_cast<size_t>(glic::kMinPageCountForPdfAutoOpen.Get())) {
-      return RecordAutoOpenResult(
-          GlicAutoOpenResult::kPreventedFromPdfPageCountBelowThreshold);
-    }
-  }
-
   // Handle side panel auto-open case: bypass nudge and open panel directly.
   // If auto-open fails or is disabled, falls through to standard nudge.
   auto* glic_service =
@@ -539,20 +514,13 @@ ContextualCueingHelper::AutoOpenGlicSidePanel(
     // Check if enough time has passed since last prompt submission.
     auto* glic_instance = glic_service->GetInstanceForTab(tab_interface);
     if (glic_instance && glic_instance->GetTimeSinceLastPromptSubmission() <
-                             glic::GetGlicProviderSpec(profile)
-                                 .GetPdfAutoOpenFeatureParams()
-                                 .cooldown) {
+                             kAutoOpenGlicCooldown.Get()) {
       return RecordAutoOpenResult(GlicAutoOpenResult::kPreventedFromCooldown);
     }
 
-    glic::mojom::InvocationSource invocation_source =
-        glic::mojom::InvocationSource::kAutoOpenedByContextualCue;
-    if (is_pdf_candidate) {
-      invocation_source = glic::mojom::InvocationSource::kAutoOpenedForPdf;
-    }
-
-    glic::GlicInvokeOptions options(glic::Target(*tab_interface),
-                                    invocation_source);
+    glic::GlicInvokeOptions options(
+        glic::Target(*tab_interface),
+        glic::mojom::InvocationSource::kAutoOpenedByContextualCue);
     options.fre_override = glic::mojom::FreOverride::kTrustFirstInline;
     if (!decision_result.prompt_suggestion.empty()) {
       options.prompts.push_back(decision_result.prompt_suggestion);

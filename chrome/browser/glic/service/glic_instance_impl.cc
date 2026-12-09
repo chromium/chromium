@@ -148,7 +148,6 @@ constexpr base::TimeDelta kAwaitingResponseTimeout = base::Minutes(2);
 
 // Invocation sources for which ZSS warming should be disabled.
 constexpr auto kZssWarmingBlocklist = std::to_array<mojom::InvocationSource>({
-    mojom::InvocationSource::kAutoOpenedForPdf,
     mojom::InvocationSource::kPromotionPage,
 });
 
@@ -293,10 +292,6 @@ void GlicInstanceImpl::MaybeDaisyChainToTab(tabs::TabInterface* source_tab,
       case DaisyChainSource::kBookmark:
         show_options.invocation_source =
             mojom::InvocationSource::kDaisyChainOnFollowLink;
-        break;
-      case DaisyChainSource::kAutoOpenPdf:
-        show_options.invocation_source =
-            mojom::InvocationSource::kAutoOpenedForPdf;
         break;
       case DaisyChainSource::kUnknown:
       case DaisyChainSource::kActorAddTab:

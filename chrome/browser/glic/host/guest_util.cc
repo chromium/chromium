@@ -1014,10 +1014,6 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
     state->host_capabilities.push_back(mojom::HostCapability::kImgWebDragDrop);
   }
 
-  if (GlicEnabling::IsAutoOpenForPdfEnabled(profile)) {
-    state->host_capabilities.push_back(mojom::HostCapability::kPdfZeroState);
-  }
-
   if (base::FeatureList::IsEnabled(features::kGlicInvoke)) {
     state->host_capabilities.push_back(mojom::HostCapability::kInvoke);
   }

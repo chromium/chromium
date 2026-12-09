@@ -34,19 +34,6 @@ PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature) {
 BASE_FEATURE(kGlicExperimentalTriggeringScreenshot,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAutoOpenGlicForPdf, base::FEATURE_DISABLED_BY_DEFAULT);
-glic::GlicPdfAutoOpenFeatureParams PopulatePdfAutoOpenFeatureParams(
-    const base::Feature& feature) {
-  glic::GlicPdfAutoOpenFeatureParams defaults;
-  return {
-      .with_onboarding = base::GetFieldTrialParamByFeatureAsBool(
-          feature, kAutoOpenGlicForPdfWithOnboardingParam,
-          defaults.with_onboarding),
-      .cooldown = base::GetFieldTrialParamByFeatureAsTimeDelta(
-          feature, kAutoOpenGlicCooldownParam, defaults.cooldown),
-  };
-}
-
 #if BUILDFLAG(ENABLE_PDF)
 BASE_FEATURE(kPdfGlicSummarize, base::FEATURE_DISABLED_BY_DEFAULT);
 glic::GlicPdfSummarizeFeatureParams PopulatePdfSummarizeFeatureParams(

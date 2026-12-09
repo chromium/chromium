@@ -17,7 +17,6 @@
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
-#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -765,7 +764,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingHelperWithContextualCueingV2BrowserTest,
       glic::NudgeDecision::kNudgeNotShownContextualCueingV2, 1);
 }
 
-// Test fixture to verify that auto-open for PDF bypasses nudge caps.
+// Test fixture to verify side panel auto-open and its per-instance cooldown.
 class ContextualCueingBypassNudgeCapsTest : public glic::GlicBrowserTest {
  public:
   ContextualCueingBypassNudgeCapsTest() {
@@ -778,8 +777,6 @@ class ContextualCueingBypassNudgeCapsTest : public glic::GlicBrowserTest {
            {"MinPageCountBetweenNudges", "0"},
            {"UseDynamicCues", "true"}}},
          {glic::kEnableAutoOpenGlicSidePanel, {}},
-         {features::kAutoOpenGlicForPdf, {}},
-
          {page_content_annotations::features::kAnnotatedPageContentExtraction,
           {}},
          {contextual_tasks::kContextualTasks, {}}},
@@ -821,8 +818,8 @@ class ContextualCueingBypassNudgeCapsTest : public glic::GlicBrowserTest {
   net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
 };
 
-// Verify that kAutoOpenGlicForPdf + auto_open_eligible=true correctly
-// opens the panel via the auto-open path, bypassing nudge caps.
+// Verify that kEnableAutoOpenGlicSidePanel + auto_open_eligible=true correctly
+// opens the panel via the auto-open path.
 IN_PROC_BROWSER_TEST_F(ContextualCueingBypassNudgeCapsTest,
                        TestAutoOpenBypassesNudgeCaps) {
   SetUpBypassHints();
@@ -830,7 +827,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingBypassNudgeCapsTest,
   auto* tab = CreateAndActivateTab(
       https_server_.GetURL("c.test", "/optimization_guide/hello.html"));
 
-  // kAutoOpenGlicForPdf + auto_open_eligible should open the panel.
+  // kEnableAutoOpenGlicSidePanel + auto_open_eligible should open the panel.
   ASSERT_OK(WaitForGlicOpen(tab));
   EXPECT_TRUE(coordinator().IsAnyPanelShowing());
 }
@@ -842,7 +839,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingBypassNudgeCapsTest,
   base::HistogramTester histogram_tester;
   SetUpBypassHints();
 
-  // Navigate to the pdf to trigger initial auto-open.
+  // Navigate to the page to trigger initial auto-open.
   auto* tab = CreateAndActivateTab(
       https_server_.GetURL("c.test", "/optimization_guide/hello.html"));
 
@@ -897,8 +894,8 @@ class ContextualCueingAutoOpenCooldownTest : public glic::GlicBrowserTest {
            {"NudgeCapCount", "10"},
            {"MinPageCountBetweenNudges", "0"},
            {"UseDynamicCues", "true"}}},
-         {glic::kEnableAutoOpenGlicSidePanel, {}},
-         {features::kAutoOpenGlicForPdf, {{"AutoOpenGlicCooldown", "100ms"}}},
+         {glic::kEnableAutoOpenGlicSidePanel,
+          {{"AutoOpenGlicCooldown", "100ms"}}},
          {page_content_annotations::features::kAnnotatedPageContentExtraction,
           {}},
          {contextual_tasks::kContextualTasks, {}}},
@@ -947,7 +944,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingAutoOpenCooldownTest,
   base::HistogramTester histogram_tester;
   SetUpBypassHints();
 
-  // 1. Navigate to the pdf in a new foreground tab to trigger initial
+  // 1. Navigate to the page in a new foreground tab to trigger initial
   // auto-open.
   auto* tab = CreateAndActivateTab(
       https_server_.GetURL("c.test", "/optimization_guide/hello.html"));

@@ -1380,7 +1380,8 @@ TEST_F(GlicInstanceMetricsTest, SidePanelFirstOpenDuration_WithPrompts) {
 TEST_F(GlicInstanceMetricsTest, SidePanelFirstOpenDuration_NoPrompts) {
   EXPECT_CALL(mock_tab_, GetTabHandle()).WillRepeatedly(testing::Return(1));
   ShowOptions show_options{SidePanelShowOptions(mock_tab_)};
-  metrics_.OnOpen(mojom::InvocationSource::kAutoOpenedForPdf, show_options);
+  metrics_.OnOpen(mojom::InvocationSource::kAutoOpenedByContextualCue,
+                  show_options);
   metrics_.OnShowInSidePanel(&mock_tab_);
 
   task_environment_.FastForwardBy(base::Minutes(3));
@@ -1388,16 +1389,17 @@ TEST_F(GlicInstanceMetricsTest, SidePanelFirstOpenDuration_NoPrompts) {
                              GlicInstanceMetrics::CloseReason::kTabSwitched);
 
   histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.InvocationSource.AutoOpenedForPdf.SidePanelFirstOpenDuration."
-      "NoPrompts",
+      "Glic.InvocationSource.AutoOpenedByContextualCue."
+      "SidePanelFirstOpenDuration.NoPrompts",
       base::Minutes(3), 1);
   histogram_tester_.ExpectTotalCount(
-      "Glic.InvocationSource.AutoOpenedForPdf.SidePanelFirstOpenDuration."
-      "WithPrompts",
+      "Glic.InvocationSource.AutoOpenedByContextualCue."
+      "SidePanelFirstOpenDuration.WithPrompts",
       0);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.InvocationSource.AutoOpenedForPdf.SidePanelFirstOpenPromptCount", 0,
-      1);
+      "Glic.InvocationSource.AutoOpenedByContextualCue."
+      "SidePanelFirstOpenPromptCount",
+      0, 1);
 }
 
 TEST_F(GlicInstanceMetricsTest,

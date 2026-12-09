@@ -239,17 +239,6 @@ TEST_F(GlicInstanceHelperTest, LogsWebHandoffBluebirdOutcome) {
       DaisyChainFirstAction::kInputSubmitted, 1);
 }
 
-TEST_F(GlicInstanceHelperTest, LogsAutoOpenPdfOutcome) {
-  {
-    GlicInstanceHelper helper(&mock_tab_);
-    helper.SetIsDaisyChained(DaisyChainSource::kAutoOpenPdf);
-    helper.OnDaisyChainAction(DaisyChainFirstAction::kInputSubmitted);
-  }
-  histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AutoOpenedPanel.FirstAction.AutoOpenPdf",
-      DaisyChainFirstAction::kInputSubmitted, 1);
-}
-
 TEST_F(GlicInstanceHelperTest, LogsDaisyChainOutcomeNoActionOverwrite) {
   {
     GlicInstanceHelper helper(&mock_tab_);

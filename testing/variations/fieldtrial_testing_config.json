@@ -10263,29 +10263,6 @@
             ]
         }
     ],
-    "GlicAutoOpenPdf": [
-        {
-            "platforms": [
-                "mac",
-                "windows",
-                "linux",
-                "chromeos"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_AutoOpenGlicForPdf_UnconsentedUsers",
-                    "params": {
-                        "AutoOpenGlicForPdfWithOnboarding": "true",
-                        "MinWindowWidthForPdfAutoOpen": "1500"
-                    },
-                    "enable_features": [
-                        "AutoOpenGlicForPdf",
-                        "EnableAutoOpenGlicSidePanel"
-                    ]
-                }
-            ]
-        }
-    ],
     "GlicBottomSheetResizeAndroid": [
         {
             "platforms": [

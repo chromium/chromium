@@ -233,9 +233,6 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         return base::FeatureList::IsEnabled(
             features::kGlicExperimentalTriggeringScreenshot);
 
-      case GlicFeature::kPdfAutoOpen:
-        return base::FeatureList::IsEnabled(features::kAutoOpenGlicForPdf);
-
       case GlicFeature::kPdfSummarize:
 #if BUILDFLAG(ENABLE_PDF)
         return base::FeatureList::IsEnabled(features::kPdfGlicSummarize);
@@ -332,11 +329,6 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   GetExperimentalTriggeringFeatureParams() const override {
     return features::PopulateExperimentalTriggeringFeatureParams(
         features::kGlicExperimentalTriggering);
-  }
-
-  GlicPdfAutoOpenFeatureParams GetPdfAutoOpenFeatureParams() const override {
-    return features::PopulatePdfAutoOpenFeatureParams(
-        features::kAutoOpenGlicForPdf);
   }
 
   GlicPdfSummarizeFeatureParams GetPdfSummarizeFeatureParams() const override {
@@ -596,7 +588,6 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kOsEntryPoints:
       case GlicFeature::kExperimentalTriggering:
       case GlicFeature::kExperimentalTriggeringScreenshot:
-      case GlicFeature::kPdfAutoOpen:
       case GlicFeature::kPdfSummarize:
       case GlicFeature::kSelectionInlineCue:
       case GlicFeature::kCaptureRegion:
@@ -625,10 +616,6 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
 
   GlicExperimentalTriggeringFeatureParams
   GetExperimentalTriggeringFeatureParams() const override {
-    return {};
-  }
-
-  GlicPdfAutoOpenFeatureParams GetPdfAutoOpenFeatureParams() const override {
     return {};
   }
 

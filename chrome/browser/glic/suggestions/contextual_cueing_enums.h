@@ -69,9 +69,9 @@ enum class GlicAutoOpenResult {
   kPreventedFromVerticalTabs = 2,
   kPreventedFromExistingSidePanelOpen = 3,
   kFailedUnknown = 4,
-  kPreventedFromWindowTooNarrow = 5,
+  kObsoletePreventedFromWindowTooNarrow = 5,
   kPreventedFromButtonNotVisible = 6,
-  kPreventedFromPdfPageCountBelowThreshold = 7,
+  kObsoletePreventedFromPdfPageCountBelowThreshold = 7,
   kPreventedFromCooldown = 8,
   kMaxValue = kPreventedFromCooldown,
 };

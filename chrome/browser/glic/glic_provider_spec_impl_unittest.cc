@@ -285,11 +285,6 @@ TEST(GlicProviderSpecImplTest, GeminiDoesNotSupportFirstRunShowcase) {
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-TEST(GlicProviderSpecImplTest, GeminiPdfAutoOpenFollowsAutoOpenGlicForPdf) {
-  ExpectGeminiFeatureFollowsFlag(GlicFeature::kPdfAutoOpen,
-                                 features::kAutoOpenGlicForPdf);
-}
-
 #if BUILDFLAG(ENABLE_PDF)
 TEST(GlicProviderSpecImplTest, GeminiPdfSummarizeFollowsPdfGlicSummarize) {
   ExpectGeminiFeatureFollowsFlag(GlicFeature::kPdfSummarize,
@@ -449,7 +444,6 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
       features::kGlicExperimentalTriggeringScreenshot,
       features::kGlicGuestUrlPresets,
       features::kGlicDynamicChromeTools,
-      features::kAutoOpenGlicForPdf,
       features::kGlicSelectionPrompt,
       features::kSmartSelectionInlineCue,
       features::kGlicSelectionSmallChip,
@@ -477,26 +471,6 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
   for (int i = 0; i <= static_cast<int>(GlicFeature::kMaxValue); ++i) {
     EXPECT_FALSE(spec->SupportsFeature(static_cast<GlicFeature>(i))) << i;
   }
-}
-
-TEST(GlicProviderSpecImplTest, PdfAutoOpenFeatureParams) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kAutoOpenGlicForPdf,
-      {{features::kAutoOpenGlicForPdfWithOnboardingParam, "false"},
-       {features::kAutoOpenGlicCooldownParam, "30m"}});
-
-  GlicPdfAutoOpenFeatureParams gemini_params =
-      CreateGlicProviderSpec(GlicProvider::kGemini, {})
-          ->GetPdfAutoOpenFeatureParams();
-  EXPECT_FALSE(gemini_params.with_onboarding);
-  EXPECT_EQ(gemini_params.cooldown, base::Minutes(30));
-
-  GlicPdfAutoOpenFeatureParams geic_params =
-      CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
-          ->GetPdfAutoOpenFeatureParams();
-  EXPECT_TRUE(geic_params.with_onboarding);
-  EXPECT_EQ(geic_params.cooldown, base::Hours(1));
 }
 
 #if BUILDFLAG(ENABLE_PDF)
