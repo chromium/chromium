@@ -34,6 +34,7 @@
 #include "ui/events/test/scoped_event_test_tick_clock.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/native_theme/native_theme.h"
 
 namespace ui {
@@ -839,6 +840,21 @@ TEST(ViewAndroidTest, GetLocationQueriesContainerCoordinates) {
   delegate.ClearContainerView();
   EXPECT_EQ(gfx::Point(0, 0), view.GetLocationOfContainerViewInWindow());
   EXPECT_EQ(gfx::PointF(1.5f, 2.5f), view.GetLocationOnScreen(1.5f, 2.5f));
+}
+
+TEST(ViewAndroidTest, FrameInfoDefaultsToZero) {
+  constexpr FrameInfo info;
+  static_assert(info.viewport_size == gfx::SizeF());
+  static_assert(info.content_offset == 0.f);
+
+  ViewAndroid view;
+  EXPECT_EQ(gfx::SizeF(), view.viewport_size());
+  EXPECT_EQ(0.f, view.content_offset());
+  EXPECT_EQ(0.f, view.content_offset_x());
+
+  view.UpdateFrameInfo({gfx::SizeF(100.f, 200.f), 50.f});
+  EXPECT_EQ(gfx::SizeF(100.f, 200.f), view.viewport_size());
+  EXPECT_EQ(50.f, view.content_offset());
 }
 
 }  // namespace ui

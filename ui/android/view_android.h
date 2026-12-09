@@ -53,7 +53,7 @@ struct FrameInfo {
 
   // Content offset from the top. Used to translate snapshots to
   // the correct part of the view. In dip.
-  float content_offset;
+  float content_offset = 0.f;
 };
 
 // A simple container for a UI layer.
