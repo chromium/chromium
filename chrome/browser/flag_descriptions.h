@@ -1725,6 +1725,13 @@ inline constexpr char kContextualCueingV2Name[] = "Contextual cueing V2";
 inline constexpr char kContextualCueingV2Description[] =
     "Enables the contextual cueing system version 2.";
 
+inline constexpr char kContextualCueingV2UcbControlArmName[] =
+    "Contextual cueing V2 UCB control arm";
+inline constexpr char kContextualCueingV2UcbControlArmDescription[] =
+    "Enables a UCB control arm for contextual cueing V2 that suppresses cues "
+    "below the baseline UCB score threshold, with probabilistic "
+    "re-exploration. Requires #contextual-cueing-v2.";
+
 inline constexpr char kGaiaAndAvatarCustomizationName[] =
     "Gaia and avatar customization";
 inline constexpr char kGaiaAndAvatarCustomizationDescription[] =

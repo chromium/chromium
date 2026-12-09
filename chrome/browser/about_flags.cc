@@ -13808,6 +13808,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kBlockWebGLDescription, kOsAll,
      FEATURE_VALUE_TYPE(features::kBlockWebGL)},
 
+    {"contextual-cueing-v2-ucb-control-arm",
+     flag_descriptions::kContextualCueingV2UcbControlArmName,
+     flag_descriptions::kContextualCueingV2UcbControlArmDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(contextual_cueing::kContextualCueingV2UcbControlArm)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

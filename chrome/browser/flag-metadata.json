@@ -2363,6 +2363,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "contextual-cueing-v2-ucb-control-arm",
+    "owners": [ "sophiechang@chromium.org", "poojita@google.com", "//chrome/browser/contextual_cueing/OWNERS" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "contextual-panel-close-button",
     "owners": ["clhager@google.com", "skavuluru@google.com", "twellington@chromium.org"],
     "expiry_milestone": 165
