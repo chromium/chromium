@@ -5,7 +5,6 @@
 import("//build/config/ui.gni")
 import("//testing/test.gni")
 import("//tools/grit/grit_rule.gni")
-import("//ui/base/ui_features.gni")
 import("//ui/gl/features.gni")
 
 if (is_mac) {
@@ -97,8 +96,6 @@ component("views_examples_lib") {
     "radio_button_example.h",
     "render_text_example.cc",
     "render_text_example.h",
-    "render_text_showcase_example.cc",
-    "render_text_showcase_example.h",
     "scroll_view_example.cc",
     "scroll_view_example.h",
     "slider_example.cc",
@@ -139,7 +136,6 @@ component("views_examples_lib") {
     ":views_examples_resources_grd",
     ":views_examples_resources_pak",
     "//base",
-    "//base/i18n:test_support",
     "//cc/paint",
     "//skia",
     "//third_party/icu",
@@ -194,7 +190,6 @@ source_set("views_examples_proc") {
     "//skia",
     "//ui/accessibility:test_support",
     "//ui/base",
-    "//ui/base:buildflags",
     "//ui/color:mixers",
     "//ui/compositor",
     "//ui/compositor:test_support",
@@ -203,7 +198,7 @@ source_set("views_examples_proc") {
     "//ui/views:test_support",
   ]
 
-  if (enable_pixel_diff_test_support) {
+  if (is_win || is_mac || is_linux) {
     sources += [
       "examples_skia_gold_pixel_diff.cc",
       "examples_skia_gold_pixel_diff.h",

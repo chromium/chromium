@@ -39,7 +39,3 @@ declare_args() {
 # API.
 has_platform_accessibility_support =
     has_native_accessibility || is_android || is_fuchsia
-
-# Whether //ui/base:pixel_diff_test_support (Skia Gold pixel diff helpers) is
-# built on this platform.
-enable_pixel_diff_test_support = is_win || is_mac || is_linux || is_chromeos

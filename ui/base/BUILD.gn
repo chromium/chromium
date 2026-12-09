@@ -79,7 +79,6 @@ buildflag_header("buildflags") {
     "USE_GTK=$use_gtk",
     "USE_QT=$use_qt",
     "ENABLE_PSEUDOLOCALES=$enable_pseudolocales",
-    "ENABLE_PIXEL_DIFF_TEST_SUPPORT=$enable_pixel_diff_test_support",
   ]
 }
 
@@ -708,7 +707,7 @@ component("features") {
   ]
 }
 
-if (enable_pixel_diff_test_support) {
+if (is_win || is_mac || is_linux || is_chromeos) {
   static_library("pixel_diff_test_support") {
     testonly = true
     sources = [
