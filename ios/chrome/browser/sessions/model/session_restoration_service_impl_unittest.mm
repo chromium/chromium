@@ -49,7 +49,6 @@
 #import "ios/web/public/web_state_observer.h"
 #import "testing/platform_test.h"
 #import "ui/base/page_transition_types.h"
-#import "ui/base/window_open_disposition.h"
 #import "url/gurl.h"
 
 namespace {

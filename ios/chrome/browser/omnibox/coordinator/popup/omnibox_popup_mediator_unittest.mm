@@ -52,7 +52,6 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
-#import "ui/base/window_open_disposition.h"
 #import "url/gurl.h"
 
 namespace {

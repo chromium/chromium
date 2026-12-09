@@ -17,7 +17,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace autofill {
 namespace {
@@ -125,7 +125,8 @@ IN_PROC_BROWSER_TEST_P(OfferNotificationIconViewBrowserTest,
   ASSERT_TRUE(accessor.GetVisible());
 
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL("about:blank"), WindowOpenDisposition::kNewBackgroundTab,
+      browser(), GURL("about:blank"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   content::WebContents* const background_contents =
       browser()->GetTabStripModel()->GetWebContentsAt(1);

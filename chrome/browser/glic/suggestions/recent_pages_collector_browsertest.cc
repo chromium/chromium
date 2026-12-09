@@ -42,8 +42,8 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
 namespace glic {
@@ -290,7 +290,7 @@ class RecentPagesCollectorOpenTabsBrowserTest
                          const GURL& url,
                          bool known_to_sync) {
     ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        window, url, WindowOpenDisposition::kNewForegroundTab,
+        window, url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
     if (known_to_sync) {
       MarkUrlVisitsAsKnownToSync(url);

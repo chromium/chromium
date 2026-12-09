@@ -81,7 +81,7 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -3222,11 +3222,13 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
   // and non-HTTP(S) URL.
   const url::Origin guest_origin = guest_rfh->GetLastCommittedOrigin();
   EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
-      nullptr, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
-      default_features, /*user_gesture=*/true, guest_origin));
+      nullptr, cross_site_tab_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
+      /*user_gesture=*/true, guest_origin));
   EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
-      guest_rfh, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
-      default_features, /*user_gesture=*/false, guest_origin));
+      guest_rfh, cross_site_tab_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
+      /*user_gesture=*/false, guest_origin));
   content::RenderFrameHost* non_glic_rfh = GetTabListInterface()
                                                ->GetActiveTab()
                                                ->GetContents()
@@ -3234,14 +3236,14 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
   ASSERT_NE(non_glic_rfh, nullptr);
   EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
       non_glic_rfh, cross_site_tab_url,
-      WindowOpenDisposition::kNewForegroundTab, default_features,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
       /*user_gesture=*/true, non_glic_rfh->GetLastCommittedOrigin()));
   EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
-      guest_rfh, GURL(), WindowOpenDisposition::kNewForegroundTab,
+      guest_rfh, GURL(), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       default_features, /*user_gesture=*/true, guest_origin));
   EXPECT_FALSE(glic::MaybeHandleGlicWindowCreation(
       guest_rfh, GURL("chrome://settings"),
-      WindowOpenDisposition::kNewForegroundTab, default_features,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
       /*user_gesture=*/true, guest_origin));
 
   // Cross-site new tab from guest: Sec-Fetch-Site=cross-site, no
@@ -3253,8 +3255,9 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
     observer.StartWatchingNewWebContents();
 
     EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
-        guest_rfh, cross_site_tab_url, WindowOpenDisposition::kNewForegroundTab,
-        default_features, /*user_gesture=*/true, guest_origin));
+        guest_rfh, cross_site_tab_url,
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
+        /*user_gesture=*/true, guest_origin));
     observer.Wait();
 
     EXPECT_TRUE(observer.last_navigation_succeeded());
@@ -3293,7 +3296,8 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
     popup_features.has_height = true;
     popup_features.bounds = gfx::Rect(0, 0, 400, 400);
     EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
-        guest_rfh, popup_url, WindowOpenDisposition::kNewPopup, popup_features,
+        guest_rfh, popup_url, ui::mojom::WindowOpenDisposition::kNewPopup,
+        popup_features,
         /*user_gesture=*/true, guest_origin));
     BrowserWindowInterface* popup = popup_waiter.Wait();
     ASSERT_TRUE(popup);
@@ -3327,8 +3331,9 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
     observer.StartWatchingNewWebContents();
 
     EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
-        guest_rfh, same_origin_url, WindowOpenDisposition::kNewForegroundTab,
-        default_features, /*user_gesture=*/true, guest_origin));
+        guest_rfh, same_origin_url,
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
+        /*user_gesture=*/true, guest_origin));
     observer.Wait();
 
     EXPECT_TRUE(observer.last_navigation_succeeded());
@@ -3349,8 +3354,9 @@ IN_PROC_BROWSER_TEST_F(GlicWindowCreationBrowserTest,
     observer.StartWatchingNewWebContents();
 
     EXPECT_TRUE(glic::MaybeHandleGlicWindowCreation(
-        guest_rfh, guest_origin_url, WindowOpenDisposition::kNewForegroundTab,
-        default_features, /*user_gesture=*/true, url::Origin()));
+        guest_rfh, guest_origin_url,
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab, default_features,
+        /*user_gesture=*/true, url::Origin()));
     observer.Wait();
 
     EXPECT_TRUE(observer.last_navigation_succeeded());

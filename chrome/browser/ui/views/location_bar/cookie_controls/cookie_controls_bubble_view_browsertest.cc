@@ -30,7 +30,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/views/test/widget_test.h"
 
 class CookieControlsBubbleViewBrowserTest : public InProcessBrowserTest {
@@ -302,7 +302,7 @@ IN_PROC_BROWSER_TEST_F(CookieControlsBubbleViewBrowserTest,
                        PageReloadSkippedWhenTabClosedBeforeReloadTask) {
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), third_party_cookie_page_url(),
-      WindowOpenDisposition::kNewForegroundTab,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
 

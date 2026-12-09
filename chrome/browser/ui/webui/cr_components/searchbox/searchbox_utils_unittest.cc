@@ -31,9 +31,9 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
-#include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
 namespace {
@@ -89,7 +89,7 @@ class OpenUrlAsyncTest : public ChromeRenderViewHostTestHarness {
 
   content::OpenURLParams MakeParams(const char* url) {
     return content::OpenURLParams::CreateBrowserInitiated(
-        GURL(url), WindowOpenDisposition::kCurrentTab,
+        GURL(url), ui::mojom::WindowOpenDisposition::kCurrentTab,
         ui::PAGE_TRANSITION_LINK);
   }
 

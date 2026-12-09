@@ -20,8 +20,8 @@
 #import "components/security_state/core/security_state.h"
 #import "services/metrics/public/cpp/ukm_source_id.h"
 #import "third_party/skia/include/core/SkColor.h"
+#import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "ui/base/page_transition_types.h"
-#import "ui/base/window_open_disposition.h"
 
 class AutocompleteResult;
 class GURL;

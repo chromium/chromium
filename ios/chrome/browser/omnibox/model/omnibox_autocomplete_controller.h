@@ -13,7 +13,7 @@
 #import "components/omnibox/browser/omnibox_popup_selection.h"
 #import "ios/chrome/browser/omnibox/model/suggestions/autocomplete_result_wrapper_delegate.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
-#import "ui/base/window_open_disposition.h"
+#import "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 @protocol AutocompleteSuggestion;
 struct AutocompleteMatch;

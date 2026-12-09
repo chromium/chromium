@@ -10,8 +10,8 @@
 #import "components/search_engines/template_url.h"
 #import "components/sessions/core/session_id.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #import "ui/base/page_transition_types.h"
-#import "ui/base/window_open_disposition.h"
 
 class Browser;
 class GURL;

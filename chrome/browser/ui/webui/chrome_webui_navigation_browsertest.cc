@@ -19,7 +19,7 @@
 #include "content/public/test/web_ui_browsertest_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/webui/untrusted_web_ui_browsertest_util.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -122,19 +122,20 @@ IN_PROC_BROWSER_TEST_F(ChromeWebUINavigationBrowserTest,
   ASSERT_TRUE(top_chrome_rfh1);
   content::RenderFrameHost* top_chrome_rfh2 =
       ui_test_utils::NavigateToURLWithDisposition(
-          browser(), top_chrome_url2, WindowOpenDisposition::kNewForegroundTab,
+          browser(), top_chrome_url2,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_TRUE(top_chrome_rfh2);
   content::RenderFrameHost* non_top_chrome_rfh1 =
       ui_test_utils::NavigateToURLWithDisposition(
           browser(), non_top_chrome_url,
-          WindowOpenDisposition::kNewForegroundTab,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_TRUE(non_top_chrome_rfh1);
   content::RenderFrameHost* non_top_chrome_rfh2 =
       ui_test_utils::NavigateToURLWithDisposition(
           browser(), non_top_chrome_url,
-          WindowOpenDisposition::kNewForegroundTab,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_TRUE(non_top_chrome_rfh2);
 

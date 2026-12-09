@@ -16,7 +16,6 @@
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "net/base/apple/url_conversions.h"
-#import "ui/base/window_open_disposition.h"
 
 using security_interstitials::omnibox_https_upgrades::Event;
 using security_interstitials::omnibox_https_upgrades::kEventHistogram;

@@ -10,7 +10,7 @@
 #import <string>
 
 #import "base/time/time.h"
-#import "ui/base/window_open_disposition.h"
+#import "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 class AutocompleteController;
 struct AutocompleteMatch;

@@ -41,7 +41,7 @@
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
 using ::testing::NiceMock;
@@ -912,7 +912,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingAbaSearchJourneysTest,
                             GURL("https://example.com/simple.html")));
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL("https://www.google.com/search?q=how+do+tides+work"),
-      WindowOpenDisposition::kNewForegroundTab,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   contextual_tasks::SearchJourneyTracker* tracker =
       contextual_tasks::SearchJourneyTrackerFactory::GetForProfile(profile());
