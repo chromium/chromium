@@ -81,7 +81,6 @@ import java.util.Set;
 public class TabItemPickerCoordinatorNavigationUnitTest {
     private static final int WINDOW_ID = 5;
 
-    // cancel_load_on_deselection defaults to false, so tests that exercise cancellation opt in.
     private static final String OPTIMIZATION_CANCEL_ON_DESELECTION =
             ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION
                     + ":cancel_load_on_deselection/true";
@@ -109,6 +108,7 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
     @Before
     public void setUp() {
         TabLoadingService.getInstance().clearForTesting();
+        OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
         OneshotSupplierImpl<Profile> profileSupplierImpl = new OneshotSupplierImpl<>();
         // The activity is only used for finishing with a result, so it is not created.
         mActivity = Robolectric.buildActivity(ChromeItemPickerActivity.class).get();
@@ -951,8 +951,6 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
     /** Mocks a frozen, eligible tab and selects it so that a load is started. */
     private Tab selectLoadableTab(int tabId) {
-        OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
-
         Tab tab = mockTabActiveState(tabId, false);
         when(tab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
         when(tab.loadIfNeeded(anyBoolean())).thenReturn(true);

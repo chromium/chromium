@@ -500,7 +500,7 @@ inline constexpr base::FeatureParam<bool>
     kOnDemandBackgroundTabContextCaptureEnableFirstPaint(
         &kOnDemandBackgroundTabContextCaptureOptimization,
         "enable_first_paint",
-        /*default_value=*/false);
+        /*default_value=*/true);
 
 // Whether TabContextCaptureRequest skips load completion and post-load paint
 // delays for the active/foreground tab, triggering capture immediately.
@@ -508,7 +508,7 @@ inline constexpr base::FeatureParam<bool>
     kOnDemandBackgroundTabContextCaptureSkipDelayForActiveTab(
         &kOnDemandBackgroundTabContextCaptureOptimization,
         "skip_delay_for_active_tab",
-        /*default_value=*/false);
+        /*default_value=*/true);
 
 // The overall flush timeout in seconds for TabContextualizationController to
 // flush pending page context callbacks for the active/foreground tab,
@@ -526,7 +526,7 @@ inline constexpr base::FeatureParam<bool>
     kOnDemandBackgroundTabContextCaptureBackgroundTabUseDomContentLoaded(
         &kOnDemandBackgroundTabContextCaptureOptimization,
         "background_tab_use_dom_content_loaded",
-        /*default_value=*/false);
+        /*default_value=*/true);
 
 inline constexpr base::FeatureParam<int> kProtectRecentlyVisibleTabDuration(
     &kProtectRecentlyVisibleTab,

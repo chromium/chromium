@@ -68,7 +68,6 @@ public class TabLoadingServiceTest {
     private static final int TAB_ID_3 = 125;
     private static final int TAB_ID_4 = 126;
 
-    // The optimization params all default to false, so each test opts into the one it exercises.
     private static final String OPTIMIZATION_LIMIT_LOADS =
             ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION
                     + ":limit_concurrent_load_if_needed/true";
@@ -652,7 +651,7 @@ public class TabLoadingServiceTest {
     }
 
     @Test
-    @EnableFeatures(OPTIMIZATION_LIMIT_LOADS)
+    @EnableFeatures(OPTIMIZATION_LIMIT_LOADS + "/release_slot_on_dom_content_loaded/false")
     public void testReleaseSlotOnDcl_ParamDisabledKeepsSlot() {
         TabObserver observer = queueFourTabsAndGetFirstObserver();
 

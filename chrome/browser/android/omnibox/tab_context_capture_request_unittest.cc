@@ -413,7 +413,8 @@ TEST_F(TabContextCaptureRequestTest, BackgroundTabCapturesOnDomContentLoaded) {
 
 TEST_F(TabContextCaptureRequestTest,
        BackgroundTabIgnoresDomContentLoadedWhenParamDisabled) {
-  EnableOptimizationWithParams({});
+  EnableOptimizationWithParams(
+      {{"background_tab_use_dom_content_loaded", "false"}});
   base::RunLoop run_loop;
   CreateTabContextCaptureRequest(base::BindLambdaForTesting(
       [&](std::unique_ptr<lens::ContextualInputData> data) {
@@ -430,7 +431,8 @@ TEST_F(TabContextCaptureRequestTest,
 
 TEST_F(TabContextCaptureRequestTest, ActiveTabIgnoresDomContentLoaded) {
   EnableOptimizationWithParams(
-      {{"background_tab_use_dom_content_loaded", "true"}});
+      {{"background_tab_use_dom_content_loaded", "true"},
+       {"skip_delay_for_active_tab", "false"}});
   base::RunLoop run_loop;
   CreateTabContextCaptureRequest(base::BindLambdaForTesting(
       [&](std::unique_ptr<lens::ContextualInputData> data) {
