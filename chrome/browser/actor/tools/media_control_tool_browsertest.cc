@@ -183,7 +183,8 @@ IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest,
   std::unique_ptr<ToolRequest> play_request =
       MakePlayMediaRequest(*active_tab());
   actor_task().Act(ToRequestList(play_request), play_result.GetCallback());
-  ExpectErrorResult(play_result, mojom::ActionResultCode::kMediaControlNoMedia);
+  ExpectErrorResult(play_result,
+                    mojom::ActionResultCode::kMediaControlCannotResume);
   EXPECT_EQ(true, content::EvalJs(web_contents(), "video.paused"));
 }
 

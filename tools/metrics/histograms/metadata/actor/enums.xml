@@ -131,6 +131,7 @@ chromium-metrics-reviews@google.com.
   <int value="919" label="LoginFederatedTimeout"/>
   <int value="920" label="LoginPasswordFillingPageChanged"/>
   <int value="1000" label="MediaControlNoMedia"/>
+  <int value="1001" label="MediaControlCannotResume"/>
   <int value="1100" label="FormFillingAutofillUnavailable"/>
   <int value="1101" label="FormFillingNoSuggestionsAvailable"/>
   <int value="1102" label="FormFillingDialogError"/>

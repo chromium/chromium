@@ -412,6 +412,10 @@ enum ActionResultCode {
   // The media control action failed because there is no media on the page.
   kMediaControlNoMedia = 1000,
 
+  // The media control play action failed because a system resume cannot resume
+  // media that was paused by the page or user.
+  kMediaControlCannotResume = 1001,
+
   // Please see the comment above about adding new values.
 
   ///////////////////////////////////////////////////////////////////////

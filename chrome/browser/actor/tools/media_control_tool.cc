@@ -134,10 +134,8 @@ void MediaControlTool::Invoke(ToolResultCallback callback) {
                 state == SessionState::kSuspended &&
                 media_session->GetMediaSessionInfoSync()->state ==
                     SessionState::kSuspended) {
-              // TODO(crbug.com/584837905): Use a dedicated ActionResultCode for
-              // media that cannot be resumed by a system request.
               return ToolError(
-                  mojom::ActionResultCode::kMediaControlNoMedia,
+                  mojom::ActionResultCode::kMediaControlCannotResume,
                   "Cannot resume media that was paused by the page or user.");
             }
             return std::nullopt;
