@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -120,6 +121,20 @@ AffiliationFetcherInterface::FetchResult GetSuccessfulFetchResult(
   return fetch_result;
 }
 
+AffiliationFetcherInterface::ParsedFetchResponse CreatePatternFetchResponse(
+    const FacetURI& facet_uri,
+    std::string url_pattern_re2,
+    GURL change_password_url) {
+  GroupedFacets group;
+  group.facets = {Facet(facet_uri)};
+  group.facets.back().change_password_patterns.push_back(
+      {.url_pattern_re2 = std::move(url_pattern_re2),
+       .change_password_url = std::move(change_password_url)});
+  AffiliationFetcherInterface::ParsedFetchResponse response;
+  response.groupings.push_back(std::move(group));
+  return response;
+}
+
 }  // namespace
 
 class AffiliationServiceImplTest : public testing::Test {
@@ -161,6 +176,23 @@ class AffiliationServiceImplTest : public testing::Test {
   }
 
   FakeAffiliationAPI* fake_affiliation_api() { return &fake_affiliation_api_; }
+
+  void SeedAndLoadPSLExtensions(std::vector<std::string> entries) {
+    background_task_runner()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](AffiliationBackend* backend,
+               const std::vector<std::string>& entries) {
+              backend->GetAffiliationDatabaseForTesting().UpdatePslExtensions(
+                  entries);
+            },
+            service()->GetBackendForTesting(), entries));
+    base::test::TestFuture<std::vector<std::string>> epsl_callback;
+    service()->GetPSLExtensions(epsl_callback.GetCallback());
+    background_task_runner()->RunPendingTasks();
+    EXPECT_THAT(epsl_callback.Take(),
+                testing::UnorderedElementsAreArray(entries));
+  }
 
  protected:
   std::unique_ptr<AffiliationServiceImpl> service_;
@@ -717,19 +749,7 @@ TEST_F(AffiliationServiceImplTest, FetchChangePasswordURLForDomainInEPSL) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kFetchChangePasswordPatterns);
 
-  background_task_runner()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](AffiliationBackend* backend) {
-            backend->GetAffiliationDatabaseForTesting().UpdatePslExtensions(
-                {"example.com"});
-          },
-          service()->GetBackendForTesting()));
-
-  base::test::TestFuture<std::vector<std::string>> epsl_callback;
-  service()->GetPSLExtensions(epsl_callback.GetCallback());
-  background_task_runner()->RunUntilIdle();
-  EXPECT_THAT(epsl_callback.Take(), ElementsAre("example.com"));
+  SeedAndLoadPSLExtensions({"example.com"});
 
   const GURL origin(kOneExampleURL);
   FacetURI facet = FacetURI::FromPotentiallyInvalidSpec(kOneExampleURL);
@@ -1087,6 +1107,174 @@ TEST_F(
 
   std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(test_result));
   base::test::RunUntil([&]() { return completion_callback.IsReady(); });
+
+  EXPECT_EQ(std::nullopt, completion_callback.Get());
+}
+
+TEST_F(AffiliationServiceImplTest,
+       FetchChangePasswordURLRequestsAndReturnsPSLExtensions) {
+  const GURL origin("https://example.com");
+  auto mock_fetcher = std::make_unique<MockAffiliationFetcher>();
+  base::OnceCallback<void(AffiliationFetcherInterface::FetchResult)>
+      fetch_result_callback;
+  base::test::TestFuture<
+      std::optional<AffiliationService::ChangePasswordUrlMatch>>
+      completion_callback;
+
+  EXPECT_CALL(
+      *mock_fetcher,
+      StartRequest(
+          _,
+          testing::Field(
+              &AffiliationFetcherInterface::RequestInfo::psl_extension_list,
+              true),
+          _))
+      .WillOnce(testing::SaveArgByMove<2>(&fetch_result_callback));
+  EXPECT_CALL(mock_fetcher_factory(), CreateInstance)
+      .WillOnce(Return(ByMove(std::move(mock_fetcher))));
+
+  service()->FetchChangePasswordURL(origin, completion_callback.GetCallback());
+
+  AffiliationFetcherInterface::ParsedFetchResponse response =
+      CreatePatternFetchResponse(
+          FacetURI::FromCanonicalSpec("https://example.com"), ".*",
+          GURL("https://example.com/change-password"));
+  response.psl_extensions = {"foo.com", "bar.com"};
+  std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(response));
+
+  ASSERT_TRUE(completion_callback.Get().has_value());
+  EXPECT_THAT(completion_callback.Get()->psl_extension_list,
+              testing::UnorderedElementsAre("foo.com", "bar.com"));
+}
+
+TEST_F(AffiliationServiceImplTest,
+       FetchChangePasswordURLReturnsEmptyPSLExtensionsWhenUnpopulated) {
+  const GURL origin("https://example.com");
+  auto mock_fetcher = std::make_unique<MockAffiliationFetcher>();
+  base::OnceCallback<void(AffiliationFetcherInterface::FetchResult)>
+      fetch_result_callback;
+  base::test::TestFuture<
+      std::optional<AffiliationService::ChangePasswordUrlMatch>>
+      completion_callback;
+
+  EXPECT_CALL(*mock_fetcher, StartRequest)
+      .WillOnce(testing::SaveArgByMove<2>(&fetch_result_callback));
+  EXPECT_CALL(mock_fetcher_factory(), CreateInstance)
+      .WillOnce(Return(ByMove(std::move(mock_fetcher))));
+
+  service()->FetchChangePasswordURL(origin, completion_callback.GetCallback());
+
+  std::move(fetch_result_callback)
+      .Run(GetSuccessfulFetchResult(CreatePatternFetchResponse(
+          FacetURI::FromCanonicalSpec("https://example.com"), ".*",
+          GURL("https://example.com/change-password"))));
+
+  ASSERT_TRUE(completion_callback.Get().has_value());
+  EXPECT_THAT(completion_callback.Get()->psl_extension_list,
+              testing::IsEmpty());
+}
+
+TEST_F(AffiliationServiceImplTest,
+       FetchChangePasswordURLUpdatesCachedPSLExtensionsFromResponse) {
+  auto first_fetcher = std::make_unique<MockAffiliationFetcher>();
+  base::OnceCallback<void(AffiliationFetcherInterface::FetchResult)>
+      fetch_result_callback;
+  EXPECT_CALL(
+      *first_fetcher,
+      StartRequest(
+          ElementsAre(FacetURI::FromCanonicalSpec("https://sub.foo.com"),
+                      FacetURI::FromCanonicalSpec("https://foo.com")),
+          _, _))
+      .WillOnce(testing::SaveArgByMove<2>(&fetch_result_callback));
+  AffiliationFetcherInterface::ParsedFetchResponse response;
+  response.psl_extensions = {"foo.com"};
+
+  auto second_fetcher = std::make_unique<MockAffiliationFetcher>();
+  EXPECT_CALL(
+      *second_fetcher,
+      StartRequest(
+          // The second request sees the newly cached ePSL and only requests
+          // `sub.foo.com`, not `foo.com`. This is the actual test.
+          ElementsAre(FacetURI::FromCanonicalSpec("https://sub.foo.com")), _,
+          _));
+  EXPECT_CALL(mock_fetcher_factory(), CreateInstance)
+      .WillOnce(Return(ByMove(std::move(first_fetcher))))
+      .WillOnce(Return(ByMove(std::move(second_fetcher))));
+
+  base::test::TestFuture<
+      std::optional<AffiliationService::ChangePasswordUrlMatch>>
+      first_completion_callback;
+  service()->FetchChangePasswordURL(GURL("https://sub.foo.com"),
+                                    first_completion_callback.GetCallback());
+  std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(response));
+  EXPECT_TRUE(first_completion_callback.Wait());
+
+  service()->FetchChangePasswordURL(GURL("https://sub.foo.com"),
+                                    base::DoNothing());
+}
+
+TEST_F(AffiliationServiceImplTest,
+       FetchChangePasswordURLPreservesRequestedFacetMatchWhenEPSLUpdates) {
+  const GURL origin("https://sub.example.com");
+  const FacetURI requested_facet =
+      FacetURI::FromCanonicalSpec("https://sub.example.com");
+  auto mock_fetcher = std::make_unique<MockAffiliationFetcher>();
+  base::OnceCallback<void(AffiliationFetcherInterface::FetchResult)>
+      fetch_result_callback;
+  base::test::TestFuture<
+      std::optional<AffiliationService::ChangePasswordUrlMatch>>
+      completion_callback;
+
+  EXPECT_CALL(
+      *mock_fetcher,
+      StartRequest(ElementsAre(requested_facet, FacetURI::FromCanonicalSpec(
+                                                    "https://example.com")),
+                   _, _))
+      .WillOnce(testing::SaveArgByMove<2>(&fetch_result_callback));
+  EXPECT_CALL(mock_fetcher_factory(), CreateInstance)
+      .WillOnce(Return(ByMove(std::move(mock_fetcher))));
+
+  service()->FetchChangePasswordURL(origin, completion_callback.GetCallback());
+
+  AffiliationFetcherInterface::ParsedFetchResponse response =
+      CreatePatternFetchResponse(
+          requested_facet, ".*",
+          GURL("https://sub.example.com/change-password"));
+  response.psl_extensions = {"example.com"};
+  std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(response));
+
+  ASSERT_TRUE(completion_callback.Get().has_value());
+  EXPECT_EQ(GURL("https://sub.example.com/change-password"),
+            completion_callback.Get()->change_password_url);
+  EXPECT_THAT(completion_callback.Get()->psl_extension_list,
+              ElementsAre("example.com"));
+}
+
+TEST_F(AffiliationServiceImplTest,
+       FetchChangePasswordURLSuppressesFallbackWhenEPSLUpdates) {
+  const GURL origin("https://sub.example.com");
+  auto mock_fetcher = std::make_unique<MockAffiliationFetcher>();
+  base::OnceCallback<void(AffiliationFetcherInterface::FetchResult)>
+      fetch_result_callback;
+  base::test::TestFuture<
+      std::optional<AffiliationService::ChangePasswordUrlMatch>>
+      completion_callback;
+
+  EXPECT_CALL(*mock_fetcher, StartRequest)
+      .WillOnce(testing::SaveArgByMove<2>(&fetch_result_callback));
+  EXPECT_CALL(mock_fetcher_factory(), CreateInstance)
+      .WillOnce(Return(ByMove(std::move(mock_fetcher))));
+
+  service()->FetchChangePasswordURL(origin, completion_callback.GetCallback());
+
+  // Response attaches the pattern only to `example.com`, which is now listed in
+  // the returned ePSL and must not be used as a main-domain fallback.
+  AffiliationFetcherInterface::ParsedFetchResponse response =
+      CreatePatternFetchResponse(
+          FacetURI::FromCanonicalSpec("https://example.com"), ".*",
+          GURL("https://example.com/change-password"));
+  response.psl_extensions = {"example.com"};
+  std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(response));
 
   EXPECT_EQ(std::nullopt, completion_callback.Get());
 }

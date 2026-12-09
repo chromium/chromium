@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -41,10 +42,12 @@ BASE_DECLARE_FEATURE(kCachePSLExtensions);
 // Enables fetching patterns for change password URLs.
 BASE_DECLARE_FEATURE(kFetchChangePasswordPatterns);
 
-// Change password info request requires branding_info enabled.
+// Change password info request requires `branding_info` enabled, and requests
+// `psl_extension_list` so there's always an up-to-date ePSL.
 constexpr AffiliationFetcherInterface::RequestInfo
     kChangePasswordUrlRequestInfo{.branding_info = true,
-                                  .change_password_info = true};
+                                  .change_password_info = true,
+                                  .psl_extension_list = true};
 
 class AffiliationServiceImpl : public AffiliationService {
  public:
@@ -82,9 +85,8 @@ class AffiliationServiceImpl : public AffiliationService {
   }
 #endif
 
-  void GetAffiliationsAndBranding(
-      const FacetURI& facet_uri,
-      ResultCallback result_callback) override;
+  void GetAffiliationsAndBranding(const FacetURI& facet_uri,
+                                  ResultCallback result_callback) override;
 
   void Prefetch(const FacetURI& facet_uri,
                 const base::Time& keep_fresh_until) override;
@@ -130,6 +132,9 @@ class AffiliationServiceImpl : public AffiliationService {
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   std::unique_ptr<AffiliationFetcherManager> fetcher_manager_;
   AffiliationPrefetcher prefetcher_{this};
+  // Cached ePSL, lazily initialized on the first non-empty `GetPSLExtensions()`
+  // result and/or updated whenever `FetchChangePasswordURL()` receives a fresh
+  // non-empty list from the server.
   base::flat_set<std::string> psl_extension_list_;
 
   // The backend, owned by this AffiliationService instance, but

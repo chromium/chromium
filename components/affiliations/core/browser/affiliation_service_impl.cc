@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -81,14 +83,13 @@ FacetURI GetFacetForTopLevelDomain(
 BASE_FEATURE(kCachePSLExtensions, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kFetchChangePasswordPatterns, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// FetchInfo keeps state for each request of `FetchChangePasswordURL()`.
 struct AffiliationServiceImpl::FetchInfo {
   FetchInfo(const GURL& url,
-            const base::flat_set<std::string>& psl_extension_list,
+            FacetURI facet,
             ChangePasswordUrlCallback result_callback)
       : requested_url(url),
-        requested_facet(ConvertGURLToFacet(url)),
-        top_level_domain(
-            GetFacetForTopLevelDomain(requested_facet, psl_extension_list)),
+        requested_facet(std::move(facet)),
         callback(std::move(result_callback)) {}
 
   FetchInfo(FetchInfo&& other) = default;
@@ -110,13 +111,14 @@ struct AffiliationServiceImpl::FetchInfo {
   }
 
   std::optional<ChangePasswordUrlMatch> GetResult(
-      const AffiliationFetcherInterface::ParsedFetchResponse& result) const {
-    GURL change_password_url = GetChangePasswordURL(result);
+      const AffiliationFetcherInterface::ParsedFetchResponse& result,
+      const base::flat_set<std::string>& psl_extension_list) const {
+    GURL change_password_url = GetChangePasswordURL(result, psl_extension_list);
     if (change_password_url.is_empty()) {
       return std::nullopt;
     }
     return ChangePasswordUrlMatch(std::move(change_password_url),
-                                  GetAffiliations(result));
+                                  GetAffiliations(result), psl_extension_list);
   }
 
   std::vector<FacetURI> GetAffiliations(
@@ -136,14 +138,19 @@ struct AffiliationServiceImpl::FetchInfo {
   }
 
   GURL GetChangePasswordURL(
-      const AffiliationFetcherInterface::ParsedFetchResponse& result) const {
+      const AffiliationFetcherInterface::ParsedFetchResponse& result,
+      const base::flat_set<std::string>& psl_extension_list) const {
+    // Recompute candidate facets with the latest ePSL so a newly received ePSL
+    // entry prevents falling back to an incorrectly computed parent domain.
+    // It could still match based on the specific requested domain.
+    const std::vector<FacetURI> candidate_facets =
+        GetCandidateFacets(psl_extension_list);
+
     // If pattern matching is enabled, match the requested URL against patterns
-    // on the requested facet (covering ePSL domains when `psl_extension_list_`
-    // is empty or stale), or against the top level domain (where the server
-    // normally attaches patterns) only when the requested facet has no
-    // patterns.
+    // on the requested facet. If this doesn't have patterns, it falls back to
+    // the main domain (where the server normally attaches patterns).
     if (base::FeatureList::IsEnabled(kFetchChangePasswordPatterns)) {
-      for (const FacetURI& facet_uri : FacetsToRequest()) {
+      for (const FacetURI& facet_uri : candidate_facets) {
         const Facet* facet =
             FindNonSynthesizedFacet(result.groupings, facet_uri);
         if (facet && !facet->change_password_patterns.empty()) {
@@ -158,30 +165,33 @@ struct AffiliationServiceImpl::FetchInfo {
       return GURL();
     }
 
-    if (const Facet* facet =
-            FindNonSynthesizedFacet(result.groupings, requested_facet)) {
-      return facet->change_password_url;
-    }
-
-    // Check if change password URL available for the main domain.
-    if (const Facet* facet =
-            FindNonSynthesizedFacet(result.groupings, top_level_domain)) {
-      return facet->change_password_url;
+    for (const FacetURI& facet_uri : candidate_facets) {
+      if (const Facet* facet =
+              FindNonSynthesizedFacet(result.groupings, facet_uri)) {
+        return facet->change_password_url;
+      }
     }
 
     return GURL();
   }
 
-  std::vector<FacetURI> FacetsToRequest() const {
-    if (top_level_domain.is_valid() && top_level_domain != requested_facet) {
-      return {requested_facet, top_level_domain};
+  // The change password urls for the domain and its main domain (according to
+  // ePSL) are requested from the affiliation service because the server cannot
+  // do the main domain computation if given only the hash prefix. The password
+  // change URL might be stored for the parent domain only.
+  // This returns first the precise domain and then, maybe, the main domain.
+  std::vector<FacetURI> GetCandidateFacets(
+      const base::flat_set<std::string>& psl_extension_list) const {
+    FacetURI main_domain =
+        GetFacetForTopLevelDomain(requested_facet, psl_extension_list);
+    if (main_domain.is_valid() && main_domain != requested_facet) {
+      return {requested_facet, std::move(main_domain)};
     }
     return {requested_facet};
   }
 
   GURL requested_url;
   FacetURI requested_facet;
-  FacetURI top_level_domain;
   // Callback is passed in FetchChangePasswordURL and is run to indicate the
   // fetch has finished or got canceled.
   ChangePasswordUrlCallback callback;
@@ -228,8 +238,8 @@ void AffiliationServiceImpl::FetchChangePasswordURL(
     return;
   }
 
-  FetchInfo fetch_info(url, psl_extension_list_, std::move(callback));
-  auto facets_to_request = fetch_info.FacetsToRequest();
+  FetchInfo fetch_info(url, std::move(facet_uri), std::move(callback));
+  auto facets_to_request = fetch_info.GetCandidateFacets(psl_extension_list_);
 
   AffiliationFetcherInterface::RequestInfo request_info =
       kChangePasswordUrlRequestInfo;
@@ -247,7 +257,14 @@ void AffiliationServiceImpl::OnFetchFinished(
     AffiliationFetcherInterface::FetchResult fetch_result) {
   std::optional<ChangePasswordUrlMatch> result;
   if (fetch_result.IsSuccessful()) {
-    result = fetch_info.GetResult(fetch_result.data.value());
+    AffiliationFetcherInterface::ParsedFetchResponse& response =
+        fetch_result.data.value();
+    if (!response.psl_extensions.empty()) {
+      // Always update with the latest ePSL from the server.
+      psl_extension_list_ =
+          base::flat_set<std::string>(std::move(response.psl_extensions));
+    }
+    result = fetch_info.GetResult(response, psl_extension_list_);
   }
 
   if (fetch_info.callback) {
@@ -347,7 +364,15 @@ void AffiliationServiceImpl::RegisterSource(
 void AffiliationServiceImpl::OnPSLExtensionsLoaded(
     base::OnceCallback<void(std::vector<std::string>)> callback,
     std::vector<std::string> psl_extensions) {
-  psl_extension_list_ = base::flat_set<std::string>(psl_extensions);
+  // Guard against a race condition. This method is only called if the
+  // local copy was empty a few milliseconds ago. But the data from
+  // the local DB can be a bit stale (typically refreshed daily, usually that's
+  // good enough). If there's already data in here, it can be from fetching
+  // the Change Password URL and that requests a fresh ePSL from the server. So
+  // let's not overwrite it with stale data.
+  if (psl_extension_list_.empty()) {
+    psl_extension_list_ = base::flat_set<std::string>(psl_extensions);
+  }
   std::move(callback).Run(std::move(psl_extensions));
 }
 

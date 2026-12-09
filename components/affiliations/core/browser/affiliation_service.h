@@ -6,8 +6,10 @@
 #define COMPONENTS_AFFILIATIONS_CORE_BROWSER_AFFILIATION_SERVICE_H_
 
 #include <optional>
+#include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "components/affiliations/core/browser/affiliation_source.h"
@@ -23,10 +25,14 @@ namespace affiliations {
 class AffiliationService : public KeyedService {
  public:
   // Encapsulates the change password URL and the facets affiliated with the
-  // requested URL's facet, returned by `FetchChangePasswordURL()`.
+  // requested URL's facet, as returned by
+  // `FetchChangePasswordURL()`. It also contains the ePSL to compute the
+  // eTLD+1 of the domains synchronously.
   struct ChangePasswordUrlMatch {
-    explicit ChangePasswordUrlMatch(GURL change_password_url,
-                                    std::vector<FacetURI> affiliations = {});
+    explicit ChangePasswordUrlMatch(
+        GURL change_password_url,
+        std::vector<FacetURI> affiliations = {},
+        base::flat_set<std::string> psl_extension_list = {});
     ChangePasswordUrlMatch(const ChangePasswordUrlMatch&);
     ChangePasswordUrlMatch(ChangePasswordUrlMatch&&);
     ChangePasswordUrlMatch& operator=(const ChangePasswordUrlMatch&);
@@ -38,6 +44,8 @@ class AffiliationService : public KeyedService {
 
     GURL change_password_url;
     std::vector<FacetURI> affiliations;
+    // PSL extension list for converting `GURL`s into eTLD+1.
+    base::flat_set<std::string> psl_extension_list;
   };
 
   using ChangePasswordUrlCallback =
@@ -61,9 +69,8 @@ class AffiliationService : public KeyedService {
   // |result_callback| with the results, it is guaranteed that the results will
   // contain one facet with URI equal to |facet_uri| when |result_callback| is
   // invoked with success set to true.
-  virtual void GetAffiliationsAndBranding(
-      const FacetURI& facet_uri,
-      ResultCallback result_callback) = 0;
+  virtual void GetAffiliationsAndBranding(const FacetURI& facet_uri,
+                                          ResultCallback result_callback) = 0;
 
   // Prefetches affiliation information for the facet identified by
   // |facet_uri|, and keeps the information fresh by periodic re-fetches (as
