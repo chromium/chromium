@@ -17,7 +17,6 @@
 #include "base/memory/discardable_memory.h"
 #include "base/memory/page_size.h"
 #include "base/memory/shared_memory_tracker.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/tracing_buildflags.h"
 #include "build/build_config.h"
@@ -183,14 +182,6 @@ bool DiscardableSharedMemory::CreateAndMap(ByteSize size) {
   return true;
 }
 
-bool DiscardableSharedMemory::CreateAndMap(size_t size) {
-  // Sizes that don't fit in a ByteSize are too large to map anyway.
-  if (!IsValueInRangeForNumericType<int64_t>(size)) {
-    return false;
-  }
-  return CreateAndMap(ByteSize(size));
-}
-
 bool DiscardableSharedMemory::Map(ByteSize size) {
   DCHECK(!shared_memory_mapping_.IsValid());
   if (shared_memory_mapping_.IsValid()) {
@@ -218,14 +209,6 @@ bool DiscardableSharedMemory::Map(ByteSize size) {
 #endif
 
   return true;
-}
-
-bool DiscardableSharedMemory::Map(size_t size) {
-  // Sizes that don't fit in a ByteSize are too large to map anyway.
-  if (!IsValueInRangeForNumericType<int64_t>(size)) {
-    return false;
-  }
-  return Map(ByteSize(size));
 }
 
 bool DiscardableSharedMemory::Unmap() {
