@@ -19,11 +19,39 @@ namespace content {
 
 // Responsible for starting PrePrefetches based on an associated
 // `BrowserContext` given via ctor.
-
-// `PrePrefetchService` should be instantiated on the UI thread.
-// Other functions are expected to be called from a non-UI thread, and are
+//
+// `PrePrefetchService` should be instantiated and destroyed on the UI thread.
+// `StartPrePrefetchRequest()` must be called on a `NonUITriggerThread`, and is
 // thread-safe. Please see the implementation for more details about how the
 // thread model is constructed.
+//
+// Non-UI prefetch trigger thread (`NonUITriggerThread`):
+// PrePrefetch-starting methods must be called on a `NonUITriggerThread`
+// (non-UI prefetch trigger thread), which must satisfy:
+// - Not `BrowserThread::UI`.
+// - Not the internal `PrePrefetchServiceCore` sequence (including from
+//   `embedder_non_ui_thread_update_headers_callbacks`).
+// - Does not block (and is not `Join()`ed after)
+//   `base::ThreadPoolInstance::Shutdown()`.
+// - Waiting on `//base` sync primitives (see
+//   `base/threading/thread_restrictions.h`) is allowed and synchronous blocking
+//   is tolerated.
+// - Need not be a Chromium-managed thread, i.e. need not have
+//   `base::SequencedTaskRunner::GetCurrentDefault()`.
+//
+// In practice:
+// - Disallowed:
+//   - `BrowserThread::UI`
+//   - The `PrePrefetchServiceCore` sequence
+//   - `BrowserThread::IO`
+//   - Default `base::ThreadPool` tasks (base sync primitives are disallowed and
+//     `SKIP_ON_SHUTDOWN` blocks `base::ThreadPoolInstance::Shutdown()`)
+// - Allowed:
+//   - Unjoined external/embedder worker threads (e.g. Android WebView app
+//     worker threads)
+//   - `base::ThreadPool` tasks with
+//     `base::ScopedAllowBaseSyncPrimitivesForTesting` that complete before
+//     `base::ThreadPoolInstance::Shutdown()`
 class CONTENT_EXPORT PrePrefetchService {
  public:
   virtual ~PrePrefetchService() = default;
@@ -57,8 +85,8 @@ class CONTENT_EXPORT PrePrefetchService {
           std::nullopt);
 
   // Starts PrePrefetch for the given `url`, for embedder triggers.
-  // Expected to be called from a non-UI thread. On UI thread, we can simply
-  // start Prefetch instead.
+  // Must be called on a `NonUITriggerThread` (see class comment). On UI thread,
+  // we can simply start Prefetch instead.
   // Returns `PrePrefetchHandle` synchronously.
   [[nodiscard]] virtual std::unique_ptr<PrePrefetchHandle>
   StartPrePrefetchRequest(

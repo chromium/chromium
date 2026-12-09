@@ -30,10 +30,10 @@ class PrePrefetchServiceCore;
 // Thread model:
 //
 // `PrePrefetchServiceImpl` should be instantiated and destructed on the UI
-// thread. Other functions are expected to be called from non UI thread, and are
-// thread-safe. It delegates actual operations to **`PrePrefetchServiceCore`
-// bound sequence** running on a dedicated `SequencedTaskRunner` to ensure
-// sequential accesses.
+// thread. Other functions must be called on a `NonUITriggerThread` (see
+// `content/public/browser/pre_prefetch_service.h`), and are thread-safe. It
+// delegates actual operations to **`PrePrefetchServiceCore` bound sequence**
+// running on a dedicated `SequencedTaskRunner` to ensure sequential accesses.
 // WARNING: Currently it is `PrePrefetchServiceImpl` owner's responsibility to
 // ensure that the dtor on UI thread and non-main thread calls cannot happen
 // simultaneously, otherwise this will lead a data race for `core_`.
@@ -49,8 +49,9 @@ class CONTENT_EXPORT PrePrefetchServiceImpl : public PrePrefetchService {
   ~PrePrefetchServiceImpl() override;
 
   // Starts PrePrefetch for the given `url`, for embedder triggers.
-  // Expected to be called from a non-UI thread (On UI thread, we can simply
-  // start Prefetch instead).
+  // Must be called on a `NonUITriggerThread` (see
+  // `content/public/browser/pre_prefetch_service.h`; on UI thread, we can
+  // simply start Prefetch instead).
   // Returns `PrePrefetchHandle` synchronously by blocking on the sequenced task
   // runner's execution.
   [[nodiscard]] std::unique_ptr<PrePrefetchHandle> StartPrePrefetchRequest(

@@ -5,9 +5,10 @@
 - `UIThread`: The browser UI thread (`BrowserThread::UI`).
 - `PPSCoreSequence`: The non-UI `base::SequencedTaskRunner` on which
   `PrePrefetchServiceCore` runs.
-- `NonUITriggerThread`: A non-UI thread (other than `PPSCoreSequence`) on which
+- `NonUITriggerThread`: A non-UI prefetch trigger thread on which
   off-the-main-thread preloading operations (typically preprefetches) are
-  triggered.
+  triggered; see `content/public/browser/pre_prefetch_service.h` for its
+  definition and preconditions.
   Names like `StartPrePrefetch` that imply off-the-main-thread triggering
   don't need to additionally specify `NonUITriggerThread`.
 - `NonUIThread`: Any thread or sequence other than the UI thread, not
