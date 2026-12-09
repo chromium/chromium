@@ -27,7 +27,7 @@
 @protocol ActorTaskDataSource <NSObject>
 
 // Current worklog, `nil` until the task is registered.
-// TODO(crbug.com/579385900): Make it non-nil once tasks are only handed to the
+// TODO(crbug.com/595251968): Make it non-nil once tasks are only handed to the
 // UI after their registration.
 @property(nonatomic, readonly) ActuationWorklogState* state;
 
