@@ -37,9 +37,10 @@ function findSelectionIndex(
             selectionsEqual({...target, state: SelectionLineState.kNormal}, s));
   }
   if (index < 0 && target.state === SelectionLineState.kNormal) {
-    index = selections.findIndex(
-        s => selectionsEqual(
-            {...target, state: SelectionLineState.kKeywordMode}, s));
+    index = selections.findIndex(s => {
+      return selectionsEqual(
+          {...target, state: SelectionLineState.kKeywordMode}, s);
+    });
   }
   return index;
 }
@@ -261,12 +262,13 @@ export const SearchboxSelectionMixin = <
       if (available.length === 0) {
         return from;
       }
-      const isNormal = (selection: OmniboxPopupSelection) =>
-          (selection.state === SelectionLineState.kNormal ||
-           (selection.state === SelectionLineState.kKeywordMode &&
-            result?.matches[selection.line]?.keywordModel?.type ===
-                KeywordType.kInstant)) &&
-          selection.line !== -1;
+      const isNormal = (selection: OmniboxPopupSelection) => {
+        return (selection.state === SelectionLineState.kNormal ||
+                (selection.state === SelectionLineState.kKeywordMode &&
+                 result?.matches[selection.line]?.keywordModel?.type ===
+                     KeywordType.kInstant)) &&
+            selection.line !== -1;
+      };
       let fromIndex = findSelectionIndex(available, from);
 
       const selectionsList = [...available];

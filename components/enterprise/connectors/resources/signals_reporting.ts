@@ -121,8 +121,10 @@ export class SignalsReportingElement extends CustomElement {
     this.pageHandler.getSignalsReportingState().then(
         (response: {state: SignalsReportingState}) =>
             this.updateState(response?.state),
-        err => console.error(
-            `fetchSignalsReportingState failed: ${JSON.stringify(err)}`));
+        err => {
+          console.error(
+              `fetchSignalsReportingState failed: ${JSON.stringify(err)}`);
+        });
   }
 
   private copySignals(copyButton: HTMLButtonElement) {

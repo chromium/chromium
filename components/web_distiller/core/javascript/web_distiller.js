@@ -145,11 +145,14 @@ try {
       bases.forEach(b => b.remove());
     }
 
-    const shouldStripUrl = value => hasPotentiallyDanglingMarkup(value) ||
-        (taintedBase && !isAbsoluteUrl(value));
-    const shouldStripValue = (value, isSrcset) => isSrcset ?
-        shouldStripSrcset(value, shouldStripUrl) :
-        shouldStripUrl(value);
+    const shouldStripUrl = value => {
+      return hasPotentiallyDanglingMarkup(value) ||
+          (taintedBase && !isAbsoluteUrl(value));
+    };
+    const shouldStripValue = (value, isSrcset) => {
+      return isSrcset ? shouldStripSrcset(value, shouldStripUrl) :
+                        shouldStripUrl(value);
+    };
 
     const selector = [
       ...URL_ATTRIBUTES.map(attr => `[${attr}]`),

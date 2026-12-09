@@ -90,11 +90,12 @@ export class MetricsReporterImpl implements MetricsReporter {
 
   constructor() {
     const callbackRouter = this.browserProxy_.getCallbackRouter();
-    callbackRouter.onGetMark.addListener(
-        name => ({
-          markedTime:
-              this.marks_.has(name) ? timeToMojo(this.marks_.get(name)!) : null,
-        }));
+    callbackRouter.onGetMark.addListener(name => {
+      return {
+        markedTime: this.marks_.has(name) ? timeToMojo(this.marks_.get(name)!) :
+                                            null,
+      };
+    });
 
     callbackRouter.onClearMark.addListener(name => this.marks_.delete(name));
   }

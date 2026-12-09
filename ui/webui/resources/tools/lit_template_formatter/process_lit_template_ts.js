@@ -162,9 +162,10 @@ export function processTemplate(filePath) {
   assert.ok(sourceFile, `Could not read source file: ${filePath}`);
 
   code = sourceFile.text;
-  const getHtmlFn = sourceFile.statements.find(
-      node => ts.isFunctionDeclaration(node) && node.name &&
-          node.name.text === 'getHtml');
+  const getHtmlFn = sourceFile.statements.find(node => {
+    return ts.isFunctionDeclaration(node) && node.name &&
+        node.name.text === 'getHtml';
+  });
 
   // Graceful early return for cases missing getHtml().
   if (!getHtmlFn) {

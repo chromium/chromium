@@ -118,15 +118,16 @@ export class PolicyTestTableElement extends CrLitElement {
     const policyRowArray = this.shadowRoot ?
         Array.from(this.shadowRoot.querySelectorAll('policy-test-row')) :
         [];
-    const policyInfoArray: PolicyInfo[] =
-        policyRowArray.map(row => ({
-                             namespace: row.getPolicyNamespace(),
-                             name: row.getPolicyName(),
-                             source: Number(row.getPolicyAttribute('source')),
-                             scope: Number(row.getPolicyAttribute('scope')),
-                             level: Number(row.getPolicyAttribute('level')),
-                             value: row.getPolicyValue(),
-                           }));
+    const policyInfoArray: PolicyInfo[] = policyRowArray.map(row => {
+      return {
+        namespace: row.getPolicyNamespace(),
+        name: row.getPolicyName(),
+        source: Number(row.getPolicyAttribute('source')),
+        scope: Number(row.getPolicyAttribute('scope')),
+        level: Number(row.getPolicyAttribute('level')),
+        value: row.getPolicyValue(),
+      };
+    });
     // If there is an error anywhere in the table, no policies should be
     // applied.
     const rowHasError = (row: PolicyTestRowElement) => row.getErrorState();
@@ -142,14 +143,16 @@ export class PolicyTestTableElement extends CrLitElement {
     const rowEls =
         Array.from(this.shadowRoot.querySelectorAll('policy-test-row'));
     // Read properties directly to avoid validation side effects.
-    this.rows = rowEls.map(row => ({
-                             namespace: row.policyNamespace,
-                             name: row.policyName,
-                             source: row.policySource,
-                             scope: row.policyScope,
-                             level: row.policyLevel,
-                             value: row.getPolicyValue(),
-                           }));
+    this.rows = rowEls.map(row => {
+      return {
+        namespace: row.policyNamespace,
+        name: row.policyName,
+        source: row.policySource,
+        scope: row.policyScope,
+        level: row.policyLevel,
+        value: row.getPolicyValue(),
+      };
+    });
     this.rows.splice(index, 1);
     this.requestUpdate();
   }

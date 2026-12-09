@@ -205,17 +205,20 @@ export class PolicyRowElement extends CrLitElement {
 
   protected get conflictItems(): ConflictItem[] {
     return [
-      ...(this.policy?.conflicts || []).map(c => ({
-                                              conflict: c,
-                                              label: 'conflictValue',
-                                              className: 'policy-conflict-data',
-                                            })),
-      ...(this.policy?.superseded || []).map(c => ({
-                                               conflict: c,
-                                               label: 'supersededValue',
-                                               className:
-                                                   'policy-superseded-data',
-                                             })),
+      ...(this.policy?.conflicts || []).map(c => {
+        return {
+          conflict: c,
+          label: 'conflictValue',
+          className: 'policy-conflict-data',
+        };
+      }),
+      ...(this.policy?.superseded || []).map(c => {
+        return {
+          conflict: c,
+          label: 'supersededValue',
+          className: 'policy-superseded-data',
+        };
+      }),
     ];
   }
 

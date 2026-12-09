@@ -713,10 +713,11 @@ function setUpScopeCheckboxes() {
   const style = document.createElement('style');
   style.textContent =
       SCOPES
-          .map(
-              scope => `.hide-${scope.id} .log-entry[scope='${
-                  scope.id}'], .hide-${scope.id} hr:has(+ .log-entry[scope='${
-                  scope.id}']) { display: none; }`)
+          .map(scope => {
+            return `.hide-${scope.id} .log-entry[scope='${scope.id}'], .hide-${
+                scope.id} hr:has(+ .log-entry[scope='${
+                scope.id}']) { display: none; }`;
+          })
           .join('\n');
   document.head.appendChild(style);
 

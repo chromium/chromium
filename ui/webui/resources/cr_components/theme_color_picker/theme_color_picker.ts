@@ -167,10 +167,10 @@ export class ThemeColorPickerElement extends ThemeColorPickerElementBase {
             this.theme_.seedColor.value) {
       return {type: ColorType.CUSTOM};
     }
-    if (this.colors_.find(
-            (color: ChromeColor) =>
-                color.seed.value === this.theme_!.seedColor.value &&
-                color.variant === this.theme_!.browserColorVariant)) {
+    if (this.colors_.find((color: ChromeColor) => {
+          return color.seed.value === this.theme_!.seedColor.value &&
+              color.variant === this.theme_!.browserColorVariant;
+        })) {
       return {
         type: ColorType.CHROME,
         chromeColor: this.theme_.seedColor,

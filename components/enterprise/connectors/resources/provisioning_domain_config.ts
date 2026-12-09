@@ -48,9 +48,12 @@ export class ProvisioningDomainConfigElement extends CustomElement {
 
   private fetchProvisioningDomainState() {
     this.pageHandler.getProvisioningDomainState().then(
-        (response: {state: ProvisioningDomainState}) => this.updateState(response.state),
-        err => console.error(
-            `Failed to fetch Provisioning Domain state: ${JSON.stringify(err)}`));
+        (response: {state: ProvisioningDomainState}) =>
+            this.updateState(response.state),
+        err => {
+          console.error(`Failed to fetch Provisioning Domain state: ${
+              JSON.stringify(err)}`);
+        });
   }
 
   private async onRefreshClicked() {

@@ -233,10 +233,11 @@ export const litMemberVisibility = ESLintUtils.RuleCreator.withoutDocs<
             !isType(node.value, Node.ObjectExpression)) {
           return;
         }
-        const hasReflect = node.value.properties.some(
-            p => isType(p, Node.Property) && isIdentifier(p.key) &&
-                p.key.name === 'reflect' && isLiteral(p.value) &&
-                p.value.value === true);
+        const hasReflect = node.value.properties.some(p => {
+          return isType(p, Node.Property) && isIdentifier(p.key) &&
+              p.key.name === 'reflect' && isLiteral(p.value) &&
+              p.value.value === true;
+        });
         if (hasReflect) {
           currentClassInfo.reflectedProperties.add(node.key.name);
         }

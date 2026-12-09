@@ -596,11 +596,13 @@ function publicKeyCredentialDescriptorAsSerializedDescriptors(
   }
 
   // Map the array and convert BufferSource to base64.
-  return descriptors.map((desc) => ({
-                           type: desc.type,
-                           id: bufferSourceToBase64URL(desc.id),
-                           transports: transportsAsStrings(desc.transports),
-                         }));
+  return descriptors.map((desc) => {
+    return {
+      type: desc.type,
+      id: bufferSourceToBase64URL(desc.id),
+      transports: transportsAsStrings(desc.transports),
+    };
+  });
 }
 
 // Converts PRF values to strings (Base64URL).

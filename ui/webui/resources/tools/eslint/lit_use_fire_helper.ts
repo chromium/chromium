@@ -54,9 +54,10 @@ export const litUseFireHelper = ESLintUtils.RuleCreator.withoutDocs<
         }
 
         let propertiesLength = 2;
-        if (node.properties.find(
-                prop => isType(prop, Node.Property) && isIdentifier(prop.key) &&
-                    prop.key.name === 'detail')) {
+        if (node.properties.find(prop => {
+              return isType(prop, Node.Property) && isIdentifier(prop.key) &&
+                  prop.key.name === 'detail';
+            })) {
           propertiesLength++;
         }
 

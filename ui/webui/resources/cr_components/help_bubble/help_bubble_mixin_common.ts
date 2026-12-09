@@ -160,8 +160,10 @@ export class HelpBubbleMixinCommon {
 
   private filterControllersForTesting_(target: string|HTMLElement):
       (ctrl: HelpBubbleController) => boolean {
-    return ctrl => ctrl.isBubbleShowing() &&
-        HelpBubbleMixinCommon.matchesAnchor_(ctrl, target);
+    return ctrl => {
+      return ctrl.isBubbleShowing() &&
+          HelpBubbleMixinCommon.matchesAnchor_(ctrl, target);
+    };
   }
 
   getSortedAnchorStatusesForTesting(): Array<[string, boolean]> {

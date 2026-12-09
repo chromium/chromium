@@ -333,22 +333,23 @@ export class TrackedElementManager {
     this.debouncedUpdateAllBoundsCallback_ =
         debounceEnd(this.updateAllBounds_.bind(this), 50);
 
-    this.resizeObserver_ =
-        new ResizeObserver(entries => entries.forEach(({target}) => {
-          // A resize of any element can potentially cause layout shifts in any
-          // other elements. Send an update to the resized element immediately
-          // and use debounced updates for all other elements.
-          if (target !== document.body) {
-            this.onElementVisibilityChanged_(
-                target as HTMLElement, computeIsVisible(target));
-          }
-          this.debouncedUpdateAllBoundsCallback_();
-        }));
-    this.fixedElementObserver_ = new IntersectionObserver(
-        entries => entries.forEach(
-            ({target, isIntersecting}) => this.onElementVisibilityChanged_(
-                target as HTMLElement, isIntersecting)),
-        {root: null});
+    this.resizeObserver_ = new ResizeObserver(entries => {
+      entries.forEach(({target}) => {
+        // A resize of any element can potentially cause layout shifts in any
+        // other elements. Send an update to the resized element immediately
+        // and use debounced updates for all other elements.
+        if (target !== document.body) {
+          this.onElementVisibilityChanged_(
+              target as HTMLElement, computeIsVisible(target));
+        }
+        this.debouncedUpdateAllBoundsCallback_();
+      });
+    });
+    this.fixedElementObserver_ = new IntersectionObserver(entries => {
+      entries.forEach(({target, isIntersecting}) => {
+        this.onElementVisibilityChanged_(target as HTMLElement, isIntersecting);
+      });
+    }, {root: null});
 
     // Observer for attribute changes on tracked elements.
     this.attributeMutationObserver_ = new MutationObserver(mutations => {

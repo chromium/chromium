@@ -193,9 +193,10 @@ function format(node, depth, placeholderMap, rawHtml = '') {
     }
   }
 
-  const nonEmptyChildren = node.childNodes.filter(
-      child => child.nodeName !== '#text' || child.value.trim() !== '' ||
-          (child.value.match(/\n/g) || []).length > 1);
+  const nonEmptyChildren = node.childNodes.filter(child => {
+    return child.nodeName !== '#text' || child.value.trim() !== '' ||
+        (child.value.match(/\n/g) || []).length > 1;
+  });
 
   // Track if this is the first element child of the parent, to ensure it
   // always gets a newline and indentation.

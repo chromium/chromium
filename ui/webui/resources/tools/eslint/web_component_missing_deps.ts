@@ -36,9 +36,10 @@ export const webComponentMissingDeps = ESLintUtils.RuleCreator.withoutDocs<
       return ast.body
           .filter(
               (node: TSESTree.ProgramStatement):
-                  node is TSESTree.ImportDeclaration =>
-                  isType(node, Node.ImportDeclaration) &&
-                  node.importKind === 'value' && node.specifiers.length === 0)
+                  node is TSESTree.ImportDeclaration => {
+                return isType(node, Node.ImportDeclaration) &&
+                    node.importKind === 'value' && node.specifiers.length === 0;
+              })
           .map(node => node.source.value);
     }
 
@@ -48,10 +49,9 @@ export const webComponentMissingDeps = ESLintUtils.RuleCreator.withoutDocs<
     const sourceFiles = getSourceFiles(context);
 
     // The file where imports are expected to exist.
-    let classDefinitionFile =
-        sourceFiles.find(
-            f => f.fileName ===
-                templateFilename.replace(/\.html\.ts$/, '.ts')) ||
+    let classDefinitionFile = sourceFiles.find(f => {
+      return f.fileName === templateFilename.replace(/\.html\.ts$/, '.ts');
+    }) ||
         null;
 
     // The file where any intentionally omitted dependencies from the previous

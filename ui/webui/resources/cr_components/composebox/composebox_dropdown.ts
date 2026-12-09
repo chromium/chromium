@@ -391,10 +391,11 @@ export class ComposeboxDropdownElement extends CrLitElement {
       return;
     }
 
-    const imageMatches = this.result.matches.filter(
-        (m, index) => !this.isMatchHidden_(index) &&
-            m.suggestTemplate.style === SuggestStyle.kRichImage &&
-            Boolean(m.suggestTemplate.image?.url));
+    const imageMatches = this.result.matches.filter((m, index) => {
+      return !this.isMatchHidden_(index) &&
+          m.suggestTemplate.style === SuggestStyle.kRichImage &&
+          Boolean(m.suggestTemplate.image?.url);
+    });
     if (imageMatches.length === 0) {
       this.isImageBatchLoading_ = false;
       return;

@@ -44,9 +44,10 @@ export const noMixedTypeAndValueImports =
 
             // It has at least one 'type' specifier.
             // It is mixed if it also has at least one 'value' specifier.
-            const hasValueSpecifier = specifiers.some(
-                s => !isType(s, Node.ImportSpecifier) ||
-                    s.importKind !== 'type');
+            const hasValueSpecifier = specifiers.some(s => {
+              return !isType(s, Node.ImportSpecifier) ||
+                  s.importKind !== 'type';
+            });
 
             if (hasValueSpecifier) {
               context.report({

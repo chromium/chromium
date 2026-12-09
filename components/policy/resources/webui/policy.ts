@@ -20,10 +20,11 @@ function getPolicyFieldsets() {
   }
   const statusBoxes = app.shadowRoot.querySelectorAll('status-box');
   return Array.from(statusBoxes)
-      .map(
-          box => box.shadowRoot ?
-              box.shadowRoot.querySelector('.status-box-fields') :
-              null)
+      .map(box => {
+        return box.shadowRoot ?
+            box.shadowRoot.querySelector('.status-box-fields') :
+            null;
+      })
       .filter((el): el is Element => !!el);
 }
 

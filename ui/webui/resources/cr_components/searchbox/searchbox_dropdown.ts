@@ -172,9 +172,10 @@ export class SearchboxDropdownElement extends CrLitElement {
 
   /** Filters out secondary matches, if any, unless they can be shown. */
   get selectableMatchElements() {
-    return this.selectableMatchElements_.filter(
-        matchEl => matchEl.sideType === SideType.kDefaultPrimary ||
-            this.showSecondarySide_);
+    return this.selectableMatchElements_.filter(matchEl => {
+      return matchEl.sideType === SideType.kDefaultPrimary ||
+          this.showSecondarySide_;
+    });
   }
 
   /** Unselects the currently selected match, if any. */

@@ -624,12 +624,13 @@ function updateUkmData() {
  */
 function filterSourcesUsingFormOptions(sources: UkmSource[]): UkmSource[] {
   // Filter sources based on if they have been cleared.
-  const newSources = sources.filter(
-      source => (
-          // Keep a Source if it is newly created since clearing earlier.
-          !clearedSources.has(as64Bit(source.id)) ||
-          // Keep a Source if it contains more events since clearing earlier.
-          (source.events.length > clearedSources.get(as64Bit(source.id))!)));
+  const newSources = sources.filter(source => {
+    return (
+        // Keep a Source if it is newly created since clearing earlier.
+        !clearedSources.has(as64Bit(source.id)) ||
+        // Keep a Source if it contains more events since clearing earlier.
+        (source.events.length > clearedSources.get(as64Bit(source.id))!));
+  });
 
   // Apply the event name filtering.
   const newSourcesWithEventsCleared = newSources.map(source => {

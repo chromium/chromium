@@ -759,44 +759,50 @@ export class InfoViewElement extends CustomElement {
       // add affectedGpuSettings
       ...addIf(
           problem.affectedGpuSettings.length > 0,
-          () =>
-              [createElem('br'),
-               createHidden('    '),
-               createElem(
-                   'i', {},
-                   [
-                     createElem(
-                         'span',
-                         problem.tag === 'disabledFeatures' ?
-                             'Disabled Features: ' :
-                             'Applied Workarounds: '),
-                     ...separateByCommas(
-                         problem.affectedGpuSettings.map(
-                             (textContent) => createElem('span', {
-                               textContent,
-                               className: problem.tag === 'disabledFeatures' ?
-                                   'feature-red' :
-                                   'feature-yellow',
-                             }),
-                             ),
-                         ',\n        '),
-                   ]),
-    ]),
+          () => {
+            return [
+              createElem('br'),
+              createHidden('    '),
+              createElem(
+                  'i', {},
+                  [
+                    createElem(
+                        'span',
+                        problem.tag === 'disabledFeatures' ?
+                            'Disabled Features: ' :
+                            'Applied Workarounds: '),
+                    ...separateByCommas(
+                        problem.affectedGpuSettings.map(
+                            (textContent) => {
+                              return createElem('span', {
+                                textContent,
+                                className: problem.tag === 'disabledFeatures' ?
+                                    'feature-red' :
+                                    'feature-yellow',
+                              });
+                            },
+                            ),
+                        ',\n        '),
+                  ]),
+            ];
+          }),
 
       // add driver update link
       ...addIf(
           !!url,
-          () =>
-              [createElem('br'),
-               createHidden('    '),
-               createElem(
-                   'b', {className: 'bg-yellow'},
-                   [
-                     createElem(
-                         'span', 'Please update your graphics drive via '),
-                     createElem('a', {textContent: 'this link', href: url}),
-                   ]),
-    ]),
+          () => {
+            return [
+              createElem('br'),
+              createHidden('    '),
+              createElem(
+                  'b', {className: 'bg-yellow'},
+                  [
+                    createElem(
+                        'span', 'Please update your graphics drive via '),
+                    createElem('a', {textContent: 'this link', href: url}),
+                  ]),
+            ];
+          }),
 
       // for copy spacing
       createElem('span', '\n\n'),
@@ -812,9 +818,11 @@ export class InfoViewElement extends CustomElement {
       // If there's a category, it follows the name in parentheses
       ...addIf(
           !!angleFeature.category,
-          () =>
-              [createElem('span', ` (${angleFeature.category})`),
-    ]),
+          () => {
+            return [
+              createElem('span', ` (${angleFeature.category})`),
+            ];
+          }),
 
       // Follow with a colon, and the status (colored)
       createElem('span', ': '),

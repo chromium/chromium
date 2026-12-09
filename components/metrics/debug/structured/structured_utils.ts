@@ -180,11 +180,10 @@ function checkSearch(
     return false;
   }
 
-  if (metricSearch &&
-      event.metrics.find(
-          (metric: KeyValue) =>
-              metric.key.toLowerCase().indexOf(metricSearch.toLowerCase()) !==
-              -1) === undefined) {
+  if (metricSearch && event.metrics.find((metric: KeyValue) => {
+        return metric.key.toLowerCase().indexOf(metricSearch.toLowerCase()) !==
+            -1;
+      }) === undefined) {
     return false;
   }
   return true;

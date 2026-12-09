@@ -118,11 +118,12 @@ export class PolicyLogsAppElement extends CrLitElement {
       const messageLower = log.message.toLowerCase();
       const fileAndLineLower = log.fileAndLine.toLowerCase();
       const logSeverityLower = log.logSeverity.toLowerCase();
-      const matchesFilter = filterWords.length === 0 ||
-          filterWords.every(
-              word => messageLower.includes(word) ||
-                  fileAndLineLower.includes(word) ||
-                  logSeverityLower.includes(word));
+      const matchesFilter =
+          filterWords.length === 0 || filterWords.every(word => {
+            return messageLower.includes(word) ||
+                fileAndLineLower.includes(word) ||
+                logSeverityLower.includes(word);
+          });
       const matchesSeverity = this.checkedSeverities[log.logSeverity] ?? true;
       return matchesFilter && matchesSeverity;
     });

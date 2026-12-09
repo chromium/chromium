@@ -78,11 +78,10 @@ const HEAP_SAMPLING_INTERVAL_TICKS: number[] = [
 ];
 
 function findClosestTickIndex(ticks: number[], value: number): number {
-  return ticks.reduce(
-      (bestIdx, tick, i) =>
-          Math.abs(tick - value) < Math.abs(ticks[bestIdx]! - value) ? i :
-                                                                       bestIdx,
-      0);
+  return ticks.reduce((bestIdx, tick, i) => {
+    return Math.abs(tick - value) < Math.abs(ticks[bestIdx]! - value) ? i :
+                                                                        bestIdx;
+  }, 0);
 }
 
 export class TraceRecorderElement extends CrLitElement {
@@ -655,9 +654,10 @@ export class TraceRecorderElement extends CrLitElement {
 
     // Sort the unique categories and assign them.
     const disabledPrefix = 'disabled-by-default-';
-    this.trackEventCategories = categories.sort(
-        (a, b) => a.name.replace(disabledPrefix, '')
-                      .localeCompare(b.name.replace(disabledPrefix, '')));
+    this.trackEventCategories = categories.sort((a, b) => {
+      return a.name.replace(disabledPrefix, '')
+          .localeCompare(b.name.replace(disabledPrefix, ''));
+    });
 
     // Extract unique tags using flatMap and a Set.
     this.trackEventTags =
@@ -899,9 +899,10 @@ export class TraceRecorderElement extends CrLitElement {
     if (!this.traceConfig?.dataSources) {
       return;
     }
-    this.traceConfig.dataSources = this.traceConfig.dataSources.filter(
-        ds => ds.config?.name !== name &&
-            (!fieldKey || ds.config?.[fieldKey] === undefined));
+    this.traceConfig.dataSources = this.traceConfig.dataSources.filter(ds => {
+      return ds.config?.name !== name &&
+          (!fieldKey || ds.config?.[fieldKey] === undefined);
+    });
   }
 
   private getOrInitDataSourceConfig_<K extends keyof DataSourceConfig>(

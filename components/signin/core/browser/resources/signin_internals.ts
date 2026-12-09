@@ -386,8 +386,9 @@ function getAccountCapabilitiesHtml(infos: AccountCapabilitiesInfo[]) {
               <td>${cap.value}</td>
               <td ?hidden="${!canOverrideAny}">
                 <select ?disabled="${!cap.can_override}"
-                        @change="${(ev: Event) => onOverrideValueChange(
-                            index, cap.name, ev)}">
+                        @change="${(ev: Event) => {
+                          onOverrideValueChange(index, cap.name, ev);
+                        }}">
                   <option value=""
                           ?selected="${cap.override === ''}">
                   </option>
@@ -461,30 +462,36 @@ function getDisplaySigninInfo(signinInfo: SigninInfo): SigninInfo {
   }
   return {
     ...signinInfo,
-    signin_info: signinInfo.signin_info.map(
-        section => ({
-          ...section,
-          data: section.data.map(sanitizeBasicInfoData),
-        })),
-    token_info: signinInfo.token_info.map(item => ({
-                                            ...item,
-                                            title: hashIdentifier(item.title),
-                                          })),
-    accountInfo:
-        signinInfo.accountInfo.map(item => ({
-                                     ...item,
-                                     accountId: hashIdentifier(item.accountId),
-                                   })),
-    refreshTokenEvents: signinInfo.refreshTokenEvents.map(
-        event => ({
-          ...event,
-          accountId: hashIdentifier(event.accountId),
-        })),
-    accountCapabilities: signinInfo.accountCapabilities.map(
-        item => ({
-          ...item,
-          accountId: hashIdentifier(item.accountId),
-        })),
+    signin_info: signinInfo.signin_info.map(section => {
+      return {
+        ...section,
+        data: section.data.map(sanitizeBasicInfoData),
+      };
+    }),
+    token_info: signinInfo.token_info.map(item => {
+      return {
+        ...item,
+        title: hashIdentifier(item.title),
+      };
+    }),
+    accountInfo: signinInfo.accountInfo.map(item => {
+      return {
+        ...item,
+        accountId: hashIdentifier(item.accountId),
+      };
+    }),
+    refreshTokenEvents: signinInfo.refreshTokenEvents.map(event => {
+      return {
+        ...event,
+        accountId: hashIdentifier(event.accountId),
+      };
+    }),
+    accountCapabilities: signinInfo.accountCapabilities.map(item => {
+      return {
+        ...item,
+        accountId: hashIdentifier(item.accountId),
+      };
+    }),
   };
 }
 
@@ -494,11 +501,13 @@ function getDisplayCookieAccountsInfo(info: CookieAccountsInfo):
     return info;
   }
   return {
-    cookie_info: info.cookie_info.map(item => ({
-                                        ...item,
-                                        email: hashIdentifier(item.email),
-                                        gaia_id: hashIdentifier(item.gaia_id),
-                                      })),
+    cookie_info: info.cookie_info.map(item => {
+      return {
+        ...item,
+        email: hashIdentifier(item.email),
+        gaia_id: hashIdentifier(item.gaia_id),
+      };
+    }),
   };
 }
 

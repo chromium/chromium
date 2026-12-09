@@ -456,11 +456,12 @@ function findAllFormElementsInNodes(nodeList: NodeList): Element[] {
     return [...nodeList]
                .filter(n => n.nodeType === Node.ELEMENT_NODE)
                .map(n => [n, ...(n as Element).getElementsByTagName('*')])
-               .map(
-                   elems => elems.filter(
-                       e => (e as Element)
-                                .tagName.match(
-                                    /^(FORM|INPUT|SELECT|OPTION|TEXTAREA)$/)))
+               .map(elems => {
+                 return elems.filter(e => {
+                   return (e as Element)
+                       .tagName.match(/^(FORM|INPUT|SELECT|OPTION|TEXTAREA)$/);
+                 });
+               })
                .flat() as Element[];
   }
 }

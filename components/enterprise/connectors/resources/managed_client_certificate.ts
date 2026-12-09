@@ -44,8 +44,10 @@ export class ManagedClientCertificateElement extends CustomElement {
     this.pageHandler.getClientCertificateState().then(
         (response: {state: ClientCertificateState}) =>
             this.updateState(response?.state),
-        err => console.error(
-            `Failed to fetch client cert state: ${JSON.stringify(err)}`));
+        err => {
+          console.error(
+              `Failed to fetch client cert state: ${JSON.stringify(err)}`);
+        });
   }
 
   private updateState(state: ClientCertificateState|undefined) {

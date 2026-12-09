@@ -42,9 +42,10 @@ export class CrInfiniteListElement<T> extends CrLitElement {
           .scrollOffset="${this.scrollOffset}"
           .listItemHost="${(this.getRootNode() as ShadowRoot).host}"
           .items="${this.items}" .itemSize="${this.itemSize}"
-          .template="${
-            (item: T, index: number) => this.template(
-                item, index, index === this.focusedIndex ? 0 : -1)}"
+          .template="${(item: T, index: number) => {
+          return this.template(
+              item, index, index === this.focusedIndex ? 0 : -1);
+        }}"
           @keydown="${this.onKeyDown_}"
           @focusin="${this.onFocusIn_}"
           @viewport-filled="${this.onViewportFilled_}">

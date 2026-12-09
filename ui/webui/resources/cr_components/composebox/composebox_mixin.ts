@@ -1918,12 +1918,14 @@ export const ComposeboxEmbedderMixin =
 
           const selected =
               suggestions.filter(tab => selectedTabIds.has(tab.tabId));
-          const restored = suggestions.filter(
-              tab => restoredTabIds.has(tab.tabId) &&
-                  !selectedTabIds.has(tab.tabId));
-          const other = suggestions.filter(
-              tab => !selectedTabIds.has(tab.tabId) &&
-                  !restoredTabIds.has(tab.tabId));
+          const restored = suggestions.filter(tab => {
+            return restoredTabIds.has(tab.tabId) &&
+                !selectedTabIds.has(tab.tabId);
+          });
+          const other = suggestions.filter(tab => {
+            return !selectedTabIds.has(tab.tabId) &&
+                !restoredTabIds.has(tab.tabId);
+          });
 
           return [...selected, ...restored, ...other];
         }
@@ -3406,12 +3408,13 @@ export const ComposeboxEmbedderMixin =
           // suggestions.
           const suggestions =
               new Map(this.tabSuggestions.map(tab => [tab.tabId, tab]));
-          return this.inputModel.getSharedTabs().map(
-              tab => ({
-                ...tab,
-                isLoading: tab.isLoading ||
-                    (suggestions.get(tab.tabId)?.isLoading ?? false),
-              }));
+          return this.inputModel.getSharedTabs().map(tab => {
+            return {
+              ...tab,
+              isLoading: tab.isLoading ||
+                  (suggestions.get(tab.tabId)?.isLoading ?? false),
+            };
+          });
         }
 
         hasTabs(): boolean {

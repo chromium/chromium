@@ -102,9 +102,10 @@ export const litReactiveProperties = ESLintUtils.RuleCreator.withoutDocs<
       }
 
       // Skip readonly properties, which should not be reactive properties.
-      const isReadonly = declarations.some(
-          d => (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Readonly) !==
-              0);
+      const isReadonly = declarations.some(d => {
+        return (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Readonly) !==
+            0;
+      });
       if (isReadonly) {
         return;
       }

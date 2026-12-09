@@ -395,10 +395,11 @@ function fillUsernameAndPassword(
  * @param form Object with the parsed form data.
  */
 function isRecognizedCredentialForm(form: fillUtil.AutofillFormData) {
-  return form.fields.some(
-      field => field['autocomplete_attribute']?.includes('username') ||
-          field['autocomplete_attribute']?.includes('webauthn') ||
-          field['form_control_type'] === 'password');
+  return form.fields.some(field => {
+    return field['autocomplete_attribute']?.includes('username') ||
+        field['autocomplete_attribute']?.includes('webauthn') ||
+        field['form_control_type'] === 'password';
+  });
 }
 
 /**

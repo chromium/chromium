@@ -870,10 +870,9 @@ export class ContextualActionMenuElement extends
   // Checks if a tab item in the context menu should be disabled.
   protected isTabDisabled_(tab: TabInfo): boolean {
     const isRestored = this.contextManagementInComposeboxEnabled &&
-        (this.aimThreadRestoredTabs || [])
-            .some(
-                restoredTab => restoredTab.tabId === tab.tabId &&
-                    restoredTab.url === tab.url);
+        (this.aimThreadRestoredTabs || []).some(restoredTab => {
+          return restoredTab.tabId === tab.tabId && restoredTab.url === tab.url;
+        });
     if (isRestored) {
       if (this.enableTabDeselection_ && this.isTabSelected_(tab)) {
         return false;

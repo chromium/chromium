@@ -282,10 +282,10 @@ export class CrDialogElement extends CrLitElement {
     // cr-input is nested inside another element. Also exclude inputs of type
     // 'search', since hitting 'Enter' on a search field most likely intends to
     // trigger searching.
-    const accept = e.target === this ||
-        e.composedPath().some(
-            el => (el as HTMLElement).tagName === 'CR-INPUT' &&
-                (el as CrInputElement).type !== 'search');
+    const accept = e.target === this || e.composedPath().some(el => {
+      return (el as HTMLElement).tagName === 'CR-INPUT' &&
+          (el as CrInputElement).type !== 'search';
+    });
     if (!accept) {
       return;
     }

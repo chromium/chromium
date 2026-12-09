@@ -359,8 +359,10 @@ class FormSubmissionReportManager {
     if (scheduleReport) {
       // If no quota is available, schedule a report if there isn't already
       // one pending.
-      const reportFn = () => this.sendFormSubmissionCountReports(
-          FormSubmissionReportSource.SCHEDULED_TASK);
+      const reportFn = () => {
+        this.sendFormSubmissionCountReports(
+            FormSubmissionReportSource.SCHEDULED_TASK);
+      };
       setTimeout(reportFn, FormSubmissionReportManager.REPORT_PERIOD_MS);
     }
   }
