@@ -2560,12 +2560,12 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/webdriver/tests/bidi/browsing_context/capture_screenshot/child_navigable_tentative.py [ Failure ]
-external/wpt/webdriver/tests/bidi/browsing_context/capture_screenshot/format.py [ Failure ]
-external/wpt/webdriver/tests/bidi/browsing_context/load/document_open.py [ Failure ]
-[ Android ] external/wpt/webdriver/tests/bidi/script/realm_created/realm_created.py [ Failure ]
-external/wpt/webdriver/tests/classic/back/iframe.py [ Failure ]
-external/wpt/webdriver/tests/classic/forward/iframe.py [ Failure ]
+crbug.com/594926384 external/wpt/webdriver/tests/bidi/browsing_context/capture_screenshot/child_navigable_tentative.py [ Failure ]
+crbug.com/594926384 external/wpt/webdriver/tests/bidi/browsing_context/capture_screenshot/format.py [ Failure ]
+crbug.com/594926384 external/wpt/webdriver/tests/bidi/browsing_context/load/document_open.py [ Failure ]
+crbug.com/594926384 [ Android ] external/wpt/webdriver/tests/bidi/script/realm_created/realm_created.py [ Failure ]
+crbug.com/594926384 external/wpt/webdriver/tests/classic/back/iframe.py [ Failure ]
+crbug.com/594926384 external/wpt/webdriver/tests/classic/forward/iframe.py [ Failure ]
 crbug.com/594634356 external/wpt/content-security-policy/url-hashes/tentative/worklets.https.window.html?header [ Failure ]
 crbug.com/594634356 external/wpt/content-security-policy/url-hashes/tentative/worklets.https.window.html?metatag [ Failure ]
 crbug.com/594661451 external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-013.html [ Failure ]
