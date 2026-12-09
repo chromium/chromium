@@ -6,6 +6,8 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -13,7 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/strings/string_number_conversions.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "components/one_time_tokens/core/browser/fetch_user_data_processing_consent_response.pb.h"
 #include "components/one_time_tokens/core/browser/one_time_token_log_sink.h"
@@ -24,6 +26,7 @@
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_access_token_fetcher.h"
+#include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
@@ -67,6 +70,16 @@ std::optional<UserDataProcessingConsentStates> ParseResponse(
   };
 }
 
+constexpr std::string_view kSuccessHistogram =
+    "OneTimeTokens.Backend.FetchUserDataProcessingConsent.Success";
+
+void RecordHttpResponseOrErrorCode(int response_or_error_code) {
+  base::UmaHistogramSparse(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent."
+      "HttpResponseOrErrorCode",
+      response_or_error_code);
+}
+
 }  // namespace
 
 UserDataProcessingConsentFetcher::UserDataProcessingConsentFetcher(
@@ -82,6 +95,7 @@ UserDataProcessingConsentFetcher::~UserDataProcessingConsentFetcher() = default;
 void UserDataProcessingConsentFetcher::Start(Callback callback) {
   DCHECK(!callback_);
   LOG_OTT(log_sink_) << "Starting UserDataProcessingConsentFetcher";
+  fetch_start_time_ = base::TimeTicks::Now();
   callback_ = std::move(callback);
   StartAccessTokenFetch();
 }
@@ -92,14 +106,18 @@ void UserDataProcessingConsentFetcher::StartAccessTokenFetch() {
           signin::OAuthConsumerId::kOneTimeTokenService, &*identity_manager_,
           base::BindOnce(
               &UserDataProcessingConsentFetcher::OnAccessTokenFetched,
-              weakptr_factory_.GetWeakPtr()),
+              weakptr_factory_.GetWeakPtr(), base::TimeTicks::Now()),
           signin::PrimaryAccountAccessTokenFetcher::Mode::kWaitUntilAvailable,
           signin::ConsentLevel::kSignin);
 }
 
 void UserDataProcessingConsentFetcher::OnAccessTokenFetched(
+    base::TimeTicks auth_start_time,
     GoogleServiceAuthError error,
     signin::AccessTokenInfo info) {
+  base::UmaHistogramTimes(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent.AuthLatency",
+      base::TimeTicks::Now() - auth_start_time);
   access_token_fetcher_.reset();
   if (error.state() == GoogleServiceAuthError::NONE) {
     LOG_OTT(log_sink_) << "Access token fetched successfully.";
@@ -107,7 +125,7 @@ void UserDataProcessingConsentFetcher::OnAccessTokenFetched(
     return;
   }
   LOG_OTT(log_sink_) << "Failed to fetch access token: " << error.ToString();
-  std::move(callback_).Run(std::nullopt);
+  CompleteWithError(UserDataProcessingConsentFetcherErrorCode::kAuthError);
 }
 
 void UserDataProcessingConsentFetcher::StartNetworkRequest(
@@ -181,17 +199,22 @@ void UserDataProcessingConsentFetcher::StartNetworkRequest(
   simple_url_loader_->SetRetryOptions(
       2, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE |
              network::SimpleURLLoader::RETRY_ON_5XX);
-  simple_url_loader_->SetAllowHttpErrorResults(true);
 
   simple_url_loader_->DownloadToString(
       url_loader_factory_.get(),
       base::BindOnce(&UserDataProcessingConsentFetcher::OnResponseBytesReceived,
-                     weakptr_factory_.GetWeakPtr()),
+                     weakptr_factory_.GetWeakPtr(), base::TimeTicks::Now()),
       network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
 }
 
 void UserDataProcessingConsentFetcher::OnResponseBytesReceived(
+    base::TimeTicks network_request_start_time,
     std::optional<std::string> response_body) {
+  base::UmaHistogramTimes(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent.NetworkLatency",
+      base::TimeTicks::Now() - network_request_start_time);
+
+  const int net_error = simple_url_loader_->NetError();
   std::optional<int> response_code;
   if (simple_url_loader_->ResponseInfo() &&
       simple_url_loader_->ResponseInfo()->headers) {
@@ -200,22 +223,82 @@ void UserDataProcessingConsentFetcher::OnResponseBytesReceived(
   }
   simple_url_loader_.reset();
 
-  if (response_code == net::HTTP_OK && response_body.has_value()) {
-    std::optional<UserDataProcessingConsentStates> states =
-        ParseResponse(*response_body);
-    if (states.has_value()) {
+  // Happy path: network succeeded with HTTP 200 and a response body.
+  if (net_error == net::OK && response_code == net::HTTP_OK &&
+      response_body.has_value()) {
+    RecordHttpResponseOrErrorCode(net::HTTP_OK);
+    if (std::optional<UserDataProcessingConsentStates> states =
+            ParseResponse(*response_body)) {
       LOG_OTT(log_sink_) << "Consent request succeeded.";
-      std::move(callback_).Run(std::move(states));
-      return;
+      CompleteWithSuccess(std::move(*states));
+    } else {
+      LOG_OTT(log_sink_) << "Consent request failed: Invalid response body.";
+      CompleteWithError(
+          UserDataProcessingConsentFetcherErrorCode::kResponseParseError);
     }
-    LOG_OTT(log_sink_) << "Consent request failed: Invalid response body.";
-    std::move(callback_).Run(std::nullopt);
     return;
   }
 
-  LOG_OTT(log_sink_) << "Consent request failed. Response code: "
-                     << (response_code ? base::NumberToString(*response_code)
-                                       : "N/A");
+  HandleFailedResponse(net_error, response_code);
+}
+
+void UserDataProcessingConsentFetcher::HandleFailedResponse(
+    int net_error,
+    std::optional<int> response_code) {
+  // Non-2xx HTTP responses fail with `ERR_HTTP_RESPONSE_CODE_FAILURE`, with the
+  // status code available in `response_code`.
+  if (net_error == net::ERR_HTTP_RESPONSE_CODE_FAILURE &&
+      response_code.has_value()) {
+    RecordHttpResponseOrErrorCode(*response_code);
+    LOG_OTT(log_sink_) << "Consent request failed. Response code: "
+                       << *response_code;
+    CompleteWithError(UserDataProcessingConsentFetcherErrorCode::kHttpError);
+    return;
+  }
+
+  if (net_error != net::OK) {
+    RecordHttpResponseOrErrorCode(net_error);
+    LOG_OTT(log_sink_) << "Consent request failed with net error: "
+                       << net::ErrorToShortString(net_error);
+    CompleteWithError(UserDataProcessingConsentFetcherErrorCode::kNetworkError);
+    return;
+  }
+
+  // Unexpected non-200 2xx status (e.g. 204 No Content).
+  if (response_code.has_value() && *response_code != net::HTTP_OK) {
+    RecordHttpResponseOrErrorCode(*response_code);
+    LOG_OTT(log_sink_) << "Consent request failed. Response code: "
+                       << *response_code;
+    CompleteWithError(UserDataProcessingConsentFetcherErrorCode::kHttpError);
+    return;
+  }
+
+  RecordHttpResponseOrErrorCode(response_code.value_or(net::ERR_FAILED));
+  LOG_OTT(log_sink_) << "Consent request failed: Missing response headers or "
+                        "body.";
+  CompleteWithError(UserDataProcessingConsentFetcherErrorCode::kNetworkError);
+}
+
+void UserDataProcessingConsentFetcher::CompleteWithSuccess(
+    UserDataProcessingConsentStates states) {
+  CHECK(!fetch_start_time_.is_null());
+  base::UmaHistogramBoolean(kSuccessHistogram, true);
+  base::UmaHistogramTimes(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent.SuccessLatency",
+      base::TimeTicks::Now() - fetch_start_time_);
+  std::move(callback_).Run(std::move(states));
+}
+
+void UserDataProcessingConsentFetcher::CompleteWithError(
+    UserDataProcessingConsentFetcherErrorCode error_code) {
+  CHECK(!fetch_start_time_.is_null());
+  base::UmaHistogramBoolean(kSuccessHistogram, false);
+  base::UmaHistogramTimes(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent.ErrorLatency",
+      base::TimeTicks::Now() - fetch_start_time_);
+  base::UmaHistogramEnumeration(
+      "OneTimeTokens.Backend.FetchUserDataProcessingConsent.ErrorCode",
+      error_code);
   std::move(callback_).Run(std::nullopt);
 }
 

@@ -315,6 +315,83 @@ found in the LICENSE file.
   </summary>
 </histogram>
 
+<histogram
+    name="OneTimeTokens.Backend.FetchUserDataProcessingConsent.ErrorCode"
+    enum="UserDataProcessingConsentFetcherErrorCode" expires_after="2027-08-01">
+  <owner>lottermann@google.com</owner>
+  <owner>src/components/one_time_tokens/OWNERS</owner>
+  <summary>
+    Records the high-level failure stage encountered during the
+    FetchUserDataProcessingConsent RPC (user data processing / Gmail and Google
+    Smart Features consent check) to the OneTimeTokenService backend. Recorded
+    once per failed fetch attempt. See
+    OneTimeTokens.Backend.FetchUserDataProcessingConsent.HttpResponseOrErrorCode
+    for the specific HTTP status or net::Error code. Not recorded if the fetcher
+    is destroyed before completion.
+  </summary>
+</histogram>
+
+<histogram
+    name="OneTimeTokens.Backend.FetchUserDataProcessingConsent.HttpResponseOrErrorCode"
+    enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-08-01">
+  <owner>lottermann@google.com</owner>
+  <owner>src/components/one_time_tokens/OWNERS</owner>
+  <summary>
+    Records the HTTP response code (e.g. 200, 403, 500) or net::Error code
+    (negative values, e.g. ERR_TIMED_OUT) for the FetchUserDataProcessingConsent
+    RPC to the OneTimeTokenService backend. Recorded once per completed network
+    request (after any automatic retries), for both successful and failed
+    responses. Not recorded if OAuth token acquisition fails or the fetcher is
+    destroyed before the network request finishes.
+  </summary>
+</histogram>
+
+<histogram name="OneTimeTokens.Backend.FetchUserDataProcessingConsent.Success"
+    enum="Boolean" expires_after="2027-08-01">
+  <owner>lottermann@google.com</owner>
+  <owner>src/components/one_time_tokens/OWNERS</owner>
+  <summary>
+    Records whether a FetchUserDataProcessingConsent RPC to the
+    OneTimeTokenService backend succeeded. Recorded once per completed fetch
+    attempt. Not recorded if the fetcher is destroyed before completion.
+  </summary>
+</histogram>
+
+<histogram
+    name="OneTimeTokens.Backend.FetchUserDataProcessingConsent.{Type}Latency"
+    units="ms" expires_after="2027-08-01">
+  <owner>lottermann@google.com</owner>
+  <owner>src/components/one_time_tokens/OWNERS</owner>
+  <summary>
+    Records the latency of the FetchUserDataProcessingConsent RPC (user data
+    processing / Gmail and Google Smart Features consent check): {Type}
+  </summary>
+  <token key="Type">
+    <variant name="Auth"
+        summary="duration of the OAuth access token fetch. Recorded when the
+                 access token fetch completes (whether it succeeded or
+                 failed). Not recorded if the fetcher is destroyed before the
+                 token fetch finishes."/>
+    <variant name="Error"
+        summary="total duration from starting the fetch (including OAuth
+                 token acquisition and any network retries) until it fails.
+                 Recorded once per failed fetch attempt. Not recorded if the
+                 fetcher is destroyed before completion."/>
+    <variant name="Network"
+        summary="duration of the HTTP request (including any automatic
+                 retries) to the OneTimeTokenService. Recorded when the
+                 network loader completes with a response or error. Not
+                 recorded if OAuth token acquisition fails or the fetcher is
+                 destroyed before the network request finishes."/>
+    <variant name="Success"
+        summary="total duration from starting the fetch (including OAuth
+                 token acquisition and any network retries) until consent
+                 states are successfully parsed. Recorded once per successful
+                 fetch attempt. Not recorded if the fetcher is destroyed
+                 before completion."/>
+  </token>
+</histogram>
+
 <histogram name="OneTimeTokens.Backend.Gmail.AuthLatency" units="ms"
     expires_after="2027-05-01">
   <owner>koerber@google.com</owner>

@@ -287,6 +287,17 @@ found in the LICENSE file.
 
 <!-- LINT.ThenChange(//components/autofill/core/browser/integrators/one_time_tokens/otp_types.h:OtpProactiveTriggerSuppressionReason) -->
 
+<!-- LINT.IfChange(UserDataProcessingConsentFetcherErrorCode) -->
+
+<enum name="UserDataProcessingConsentFetcherErrorCode">
+  <int value="0" label="Auth error"/>
+  <int value="1" label="Network error"/>
+  <int value="2" label="HTTP error"/>
+  <int value="3" label="Response parse error"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/one_time_tokens/core/browser/user_data_processing_consent_fetcher.h:UserDataProcessingConsentFetcherErrorCode) -->
+
 </enums>
 
 </histogram-configuration>
