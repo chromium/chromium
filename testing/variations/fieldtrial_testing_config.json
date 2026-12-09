@@ -20993,8 +20993,9 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_PresentationOffset0",
+                    "name": "Enabled_PresentationOffset0_NavLowLatency",
                     "params": {
+                        "enable_navigation_low_latency": "true",
                         "presentation_offset": "0"
                     },
                     "enable_features": [
