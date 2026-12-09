@@ -35,8 +35,8 @@ class WebContents;
 
 namespace bidi_mapper {
 
-// Runs the BiDi mapper in a hidden WebContents that it owns, and drives it
-// over the DevTools protocol the way ChromeDriver does:
+// Runs the BiDi mapper in a never-composited `WebContents` that it owns, and
+// drives it over the DevTools protocol the way ChromeDriver does:
 //  - the mapper is loaded in an empty document;
 //  - `window.cdp` in that document is a browser-wide DevTools protocol
 //    connection relayed directly by the host to a browser DevTools agent host;

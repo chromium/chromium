@@ -164,8 +164,13 @@ void BidiMapperHostImpl::Start(int32_t privileged_feature_id) {
   state_ = State::kStarting;
 
   content::WebContents::CreateParams create_params(browser_context_);
-  // The mapper has nothing to show.
-  create_params.initially_hidden = true;
+  // The mapper has nothing to show, so set `is_never_composited` to `true` to
+  // avoid allocating GPU and compositor resources. Leave `initially_hidden`
+  // `false` (matching extension background pages and offscreen documents) so
+  // Blink does not apply background timer throttling (1 Hz `setTimeout`
+  // clamping on `input.performActions` pauses/durations), CPU throttling, or
+  // background freezing, and the renderer stays at foreground priority.
+  create_params.is_never_composited = true;
   // The mapper document has a DevTools protocol connection to the whole
   // browser, so the WebContents is a privileged one. Its renderer process is
   // never shared with an ordinary WebContents, the mappers of other hosts
@@ -184,8 +189,6 @@ void BidiMapperHostImpl::Start(int32_t privileged_feature_id) {
 
   web_contents_->GetController().LoadURLWithParams(
       content::NavigationController::LoadURLParams(GURL(kBidiMapperUIURL)));
-  // The renderer of a hidden WebContents runs at a low priority otherwise.
-  web_contents_->BoostBackgroundExecution();
 }
 
 void BidiMapperHostImpl::SendBidiMessage(std::string_view message) {

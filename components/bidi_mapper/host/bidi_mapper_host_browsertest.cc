@@ -21,6 +21,7 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/process/process.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_expected_support.h"
@@ -29,6 +30,8 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -317,7 +320,10 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, StartAndStop) {
   ASSERT_THAT(mappers, SizeIs(1));
   EXPECT_EQ(mappers[0]->GetLastCommittedURL(), GURL(kBidiMapperUIURL));
   EXPECT_EQ(mappers[0]->GetBrowserContext(), browser_context());
-  EXPECT_EQ(mappers[0]->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_TRUE(mappers[0]->IsNeverComposited());
+  EXPECT_EQ(mappers[0]->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_EQ(mappers[0]->GetPrimaryMainFrame()->GetProcess()->GetPriority(),
+            base::Process::Priority::kUserBlocking);
   // The message filter took the bindings of the host away from the document,
   // so the mapper has no way to the client around the filter.
   EXPECT_EQ("undefined",
@@ -445,6 +451,56 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Navigation) {
   base::ListValue updated_contexts = GetContexts(client);
   ASSERT_EQ(updated_contexts.size(), 1u);
   EXPECT_EQ(updated_contexts[0].GetDict().FindStr("url"), url.spec());
+}
+
+// `input.performActions` waits on `setTimeout` inside the mapper document for
+// non-zero pause/action durations. The mapper `WebContents` must not be subject
+// to Blink's 1 Hz background timer throttling, which would turn each short
+// pause into ~1 second.
+IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest,
+                       InputPerformActionsNotThrottled) {
+  ASSERT_FALSE(base::CommandLine::ForCurrentProcess()->HasSwitch(
+      switches::kDisableBackgroundTimerThrottling));
+
+  ASSERT_TRUE(content::NavigateToURL(
+      shell(), GURL("data:text/html,<title>page</title>")));
+
+  TestClient client(browser_context());
+  ASSERT_TRUE(client.WaitUntilStarted());
+  ASSERT_TRUE(client.CreateSession());
+
+  base::ListValue contexts = GetContexts(client);
+  ASSERT_EQ(contexts.size(), 1u);
+  ASSERT_OK_AND_ASSIGN(std::string_view context,
+                       contexts[0].GetDict().FindStr("context"));
+
+  // Six sequential 10 ms pauses take ~60 ms unthrottled, whereas 1 Hz
+  // background timer clamping delays ticks 2..6 to separate 1 s wake-up
+  // boundaries (>= 5 s total).
+  base::ListValue pause_actions;
+  for (int i = 0; i < 6; ++i) {
+    base::DictValue pause;
+    pause.Set("type", "pause");
+    pause.Set("duration", 10);
+    pause_actions.Append(std::move(pause));
+  }
+  base::DictValue source;
+  source.Set("type", "none");
+  source.Set("id", "pause");
+  source.Set("actions", std::move(pause_actions));
+
+  base::ListValue actions;
+  actions.Append(std::move(source));
+
+  base::DictValue params;
+  params.Set("context", context);
+  params.Set("actions", std::move(actions));
+
+  base::ElapsedTimer timer;
+  EXPECT_EQ(GetError(client.SendCommand("input.performActions",
+                                        *base::WriteJson(params))),
+            "");
+  EXPECT_LT(timer.Elapsed(), base::Seconds(4));
 }
 
 // Hosts serve sessions independently, and do not show up in the sessions of

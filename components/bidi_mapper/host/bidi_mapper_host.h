@@ -21,9 +21,9 @@ namespace bidi_mapper {
 // Runs an instance of the BiDi mapper, the WebDriver BiDi implementation
 // bundled with the browser, and exchanges WebDriver BiDi messages with it.
 //
-// Each host runs its own mapper in a hidden WebContents and serves at most one
-// BiDi session. A session is not limited to the BrowserContext of the host: it
-// automates the whole browser.
+// Each host runs its own mapper in a never-composited `WebContents` and serves
+// at most one BiDi session. A session is not limited to the `BrowserContext` of
+// the host: it automates the whole browser.
 //
 // The WebContents is a privileged one, see
 // content::WebContents::PrivilegedParams.

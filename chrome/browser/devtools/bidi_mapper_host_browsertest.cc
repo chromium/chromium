@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "base/json/json_writer.h"
+#include "base/process/process.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -28,9 +29,12 @@
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
 #include "components/policy/core/browser/developer_tools_availability.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -180,6 +184,29 @@ IN_PROC_BROWSER_TEST_F(ChromeBidiMapperHostBrowserTest, DrivesBrowser) {
   EXPECT_TRUE(client.WaitUntilClosed());
   EXPECT_EQ(client.close_reason(), std::nullopt);
   EXPECT_EQ(tab_strip_model->count(), 2);
+}
+
+// The mapper runs in a never-composited `WebContents` with
+// `Visibility::VISIBLE` so `PerformanceManager` keeps its renderer process at
+// `base::Process::Priority::kUserBlocking` without background throttling.
+IN_PROC_BROWSER_TEST_F(ChromeBidiMapperHostBrowserTest,
+                       MapperRunsAtForegroundPriority) {
+  TestClient client(browser()->GetProfile());
+  ASSERT_TRUE(client.host());
+  ASSERT_TRUE(client.WaitUntilStarted());
+
+  content::WebContents* mapper = nullptr;
+  for (content::WebContents* web_contents : content::GetAllWebContents()) {
+    if (web_contents->IsPrivileged()) {
+      ASSERT_EQ(mapper, nullptr);
+      mapper = web_contents;
+    }
+  }
+  ASSERT_NE(mapper, nullptr);
+  EXPECT_TRUE(mapper->IsNeverComposited());
+  EXPECT_EQ(mapper->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_EQ(mapper->GetPrimaryMainFrame()->GetProcess()->GetPriority(),
+            base::Process::Priority::kUserBlocking);
 }
 
 // The browser does not let DevTools clients attach when developer tools are
