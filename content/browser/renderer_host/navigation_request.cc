@@ -6245,8 +6245,13 @@ void NavigationRequest::OnRequestFailedInternal(
   processing_navigation_throttle_ = false;
 
   // Ensure the pending entry also gets discarded if it has no other active
-  // requests.
+  // requests. This notifies the embedder synchronously, which can destroy
+  // `this` (https://crbug.com/590071830).
+  base::WeakPtr<NavigationRequest> weak_self = weak_factory_.GetWeakPtr();
   pending_entry_ref_.reset();
+  if (!weak_self) {
+    return;
+  }
 
   // An error page is never a secure-context root, even when the answer was
   // already computed for the document that failed to commit.

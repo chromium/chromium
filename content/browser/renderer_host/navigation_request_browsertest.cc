@@ -48,6 +48,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/bindings_policy.h"
 #include "content/public/common/child_process_id.h"
@@ -6559,6 +6560,79 @@ IN_PROC_BROWSER_TEST_F(
       TakeEarlyFailureReportsForTesting(default_store, origin);
 
   EXPECT_EQ(1u, default_reports.size());
+}
+
+namespace {
+
+// Runs a custom action in `NavigationStateChanged()` when a pending
+// NavigationEntry is discarded.
+class ActionOnPendingEntryDiscardDelegate : public WebContentsDelegate {
+ public:
+  explicit ActionOnPendingEntryDiscardDelegate(
+      base::OnceCallback<void(WebContents*)> action)
+      : action_(std::move(action)) {}
+
+  bool invoked() const { return invoked_; }
+
+  // WebContentsDelegate:
+  void NavigationStateChanged(WebContents* source,
+                              InvalidateTypes changed_flags) override {
+    if (source->GetController().GetPendingEntry()) {
+      saw_pending_entry_ = true;
+      return;
+    }
+    if (invoked_ || !saw_pending_entry_ ||
+        !(changed_flags & INVALIDATE_TYPE_URL)) {
+      return;
+    }
+    invoked_ = true;
+    std::move(action_).Run(source);
+  }
+
+ private:
+  base::OnceCallback<void(WebContents*)> action_;
+  bool saw_pending_entry_ = false;
+  bool invoked_ = false;
+};
+
+}  // namespace
+
+// Tests that if discarding the pending NavigationEntry of a failing navigation
+// resets the navigation, OnRequestFailedInternal() doesn't use the destroyed
+// NavigationRequest. See https://crbug.com/590071830.
+IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
+                       ResetWhenDiscardingPendingEntryOfFailedNavigation) {
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+
+  auto installer = TestNavigationThrottleInstaller::CreateForMethod(
+      shell()->web_contents(),
+      TestNavigationThrottleInstaller::WILL_START_REQUEST,
+      NavigationThrottle::ThrottleCheckResult(NavigationThrottle::BLOCK_REQUEST,
+                                              net::ERR_BLOCKED_BY_CLIENT));
+
+  // Reset the failing navigation during `pending_entry_ref_.reset()`.
+  ActionOnPendingEntryDiscardDelegate delegate(
+      base::BindOnce([](WebContents* source) {
+        FrameTreeNode* root =
+            static_cast<WebContentsImpl*>(source)->GetPrimaryFrameTree().root();
+        ASSERT_TRUE(root->navigation_request());
+        ASSERT_EQ(NavigationRequest::WILL_FAIL_REQUEST,
+                  root->navigation_request()->state());
+        root->ResetNavigationRequest(
+            NavigationDiscardReason::kInternalCancellation);
+      }));
+  contents()->SetDelegate(&delegate);
+  NavigationHandleObserver handle_observer(shell()->web_contents(), url_b);
+  TestNavigationManager manager(shell()->web_contents(), url_b);
+  shell()->LoadURL(url_b);
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  contents()->SetDelegate(shell());
+
+  EXPECT_TRUE(delegate.invoked());
+  EXPECT_FALSE(handle_observer.has_committed());
+  EXPECT_EQ(url_a, contents()->GetLastCommittedURL());
 }
 
 }  // namespace content
