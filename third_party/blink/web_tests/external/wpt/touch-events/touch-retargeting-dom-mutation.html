@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>TouchEvent.touches should not leak shadow DOM nodes</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  .box {
+    display: block;
+    width: 120px;
+    height: 60px;
+    margin: 10px;
+    touch-action: none;
+  }
+</style>
+<div id="container"></div>
+<script>
+"use strict";
+
+const container = document.getElementById("container");
+
+function setupContainer(t) {
+  container.replaceChildren();
+  t.add_cleanup(() => container.replaceChildren());
+}
+
+promise_test(async t => {
+  setupContainer(t);
+  const host = document.createElement("div");
+  host.className = "box";
+  container.appendChild(host);
+
+  const shadow = host.attachShadow({ mode: "closed" });
+  const inner = document.createElement("div");
+  inner.id = "stop-prop-shadow-inner";
+  inner.style.cssText = "width: 100%; height: 100%;";
+  shadow.appendChild(inner);
+
+  let savedEvent = null;
+  host.addEventListener("touchstart", e => {
+    savedEvent = e;
+  }, { capture: true });
+  inner.addEventListener("touchstart", e => {
+    e.stopPropagation();
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .pointerMove(0, 0, { origin: host, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_not_equals(savedEvent, null, "Capturing listener should have seen touchstart");
+  assert_equals(savedEvent.touches[0].target, host, "savedEvent.touches[0].target should be retargeted to host");
+  assert_equals(savedEvent.targetTouches[0].target, host, "savedEvent.targetTouches[0].target should be retargeted to host");
+  assert_equals(savedEvent.changedTouches[0].target, host, "savedEvent.changedTouches[0].target should be retargeted to host");
+}, "Saved TouchEvent touch lists do not retain shadow DOM node after stopPropagation");
+</script>
