@@ -10425,6 +10425,27 @@
             ]
         }
     ],
+    "GlicExperimentalTriggeringBrowserActuator": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261106",
+                    "enable_features": [
+                        "BrowserActuator",
+                        "EnableBrowserActuatorForGlicExperimentalTriggering"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicForceNonSkSLBorder": [
         {
             "platforms": [
