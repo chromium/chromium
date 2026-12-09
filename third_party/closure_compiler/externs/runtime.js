@@ -491,9 +491,10 @@ chrome.runtime.getPackageDirectoryEntry = function(callback) {};
 
 /**
  * Fetches information about active contexts associated with this extension
- * @param {!chrome.runtime.ContextFilter} filter A filter to find matching
- *     contexts. A context matches if it matches all specified fields in the
- *     filter. Any unspecified field in the filter matches all contexts.
+ * @param {!chrome.runtime.ContextFilter=} filter An optional filter to find
+ *     matching contexts. A context matches if no filter is specified or if a
+ *     context matches all specified fields in the filter. Any unspecified field
+ *     in the filter matches all contexts.
  * @param {function(!Array<!chrome.runtime.ExtensionContext>): void=} callback
  *     Promise that resolves with the matching contexts, if any.
  * @see https://developer.chrome.com/extensions/runtime#method-getContexts

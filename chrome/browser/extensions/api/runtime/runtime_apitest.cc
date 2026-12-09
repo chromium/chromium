@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "base/feature_list.h"
@@ -1092,9 +1093,9 @@ class RuntimeGetContextsApiTest : public ExtensionApiTest {
 #endif
 IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
                        MAYBE_GetServiceWorkerContext) {
-  // An empty dictionary filter should match all contexts (of which there is
-  // only one).
-  base::Value contexts = GetContexts("{}");
+  // An omitted filter should match all contexts (of which there is only
+  // one).
+  base::Value contexts = GetContexts("");
 
   ProcessManager* process_manager = ProcessManager::Get(profile());
   std::vector<WorkerId> workers =
@@ -1155,14 +1156,17 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest, FilterMatching) {
   int tab_id = ExtensionTabUtil::GetTabId(web_contents);
 
   {
-    // Pass a filter matching everything. Both the tab context and worker
-    // context should be returned.
-    std::vector<api::runtime::ExtensionContext> contexts =
-        GetContextStructs(R"({})");
-    EXPECT_THAT(contexts, testing::UnorderedElementsAre(
-                              GetBackgroundMatcher(),
-                              GetFrameMatcher(api::runtime::ContextType::kTab,
-                                              extension_page_url)));
+    // Pass no filter or a filter matching everything. Both the tab context and
+    // worker context should be returned.
+    for (const std::string& filter : {"", "undefined", "null", "{}"}) {
+      SCOPED_TRACE("Filter: " + filter);
+      std::vector<api::runtime::ExtensionContext> contexts =
+          GetContextStructs(filter);
+      EXPECT_THAT(contexts, testing::UnorderedElementsAre(
+                                GetBackgroundMatcher(),
+                                GetFrameMatcher(api::runtime::ContextType::kTab,
+                                                extension_page_url)));
+    }
   }
   {
     // Passing a filter to match background contexts should match the worker.
@@ -1533,7 +1537,7 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
         static constexpr char kScript[] =
             R"((async () => {
              chrome.test.sendScriptResult(
-                 await chrome.runtime.getContexts({}));
+                 await chrome.runtime.getContexts());
            })();)";
         return BackgroundScriptExecutor::ExecuteScript(
             browser_context, extension->id(), kScript,
@@ -1644,7 +1648,7 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
     static constexpr char kScript[] =
         R"((async () => {
              chrome.test.sendScriptResult(
-                 await chrome.runtime.getContexts({}));
+                 await chrome.runtime.getContexts());
            })();)";
     return BackgroundScriptExecutor::ExecuteScript(
         profile, extension->id(), kScript,

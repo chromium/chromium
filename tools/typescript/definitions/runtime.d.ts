@@ -118,7 +118,7 @@ declare global {
           },
           callback?: (response?: any) => void): void;
 
-      export function getContexts(filter: ContextFilter):
+      export function getContexts(filter?: ContextFilter):
           Promise<ExtensionContext[]>;
 
       export const onMessage: ChromeEvent<

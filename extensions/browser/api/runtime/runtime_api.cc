@@ -1235,14 +1235,14 @@ ExtensionFunction::ResponseAction RuntimeGetContextsFunction::Run() {
 
   auto params = api::runtime::GetContexts::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-  const api::runtime::ContextFilter& filter = params->filter;
+  const std::optional<api::runtime::ContextFilter>& filter = params->filter;
 
   std::vector<api::runtime::ExtensionContext> result;
 
   // Minor optimization: only construct the context if there's a chance it will
   // match the filter.
-  if (!filter.context_types ||
-      std::ranges::contains(*filter.context_types,
+  if (!filter || !filter->context_types ||
+      std::ranges::contains(*filter->context_types,
                             api::runtime::ContextType::kBackground)) {
     if (std::optional<api::runtime::ExtensionContext> worker =
             GetWorkerContext()) {
@@ -1256,10 +1256,12 @@ ExtensionFunction::ResponseAction RuntimeGetContextsFunction::Run() {
                 std::make_move_iterator(frame_contexts.end()));
 
   // Erase any contexts that don't match the specified filter.
-  std::erase_if(result,
-                [&filter](const api::runtime::ExtensionContext& context) {
-                  return !ExtensionContextMatchesFilter(context, filter);
-                });
+  if (filter) {
+    std::erase_if(result,
+                  [&filter](const api::runtime::ExtensionContext& context) {
+                    return !ExtensionContextMatchesFilter(context, *filter);
+                  });
+  }
 
   return RespondNow(
       ArgumentList(api::runtime::GetContexts::Results::Create(result)));

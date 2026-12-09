@@ -688,7 +688,8 @@
           {
             "$ref": "ContextFilter",
             "name": "filter",
-            "description": "A filter to find matching contexts. A context matches if it matches all specified fields in the filter. Any unspecified field in the filter matches all contexts."
+            "optional": true,
+            "description": "An optional filter to find matching contexts. A context matches if no filter is specified or if a context matches all specified fields in the filter. Any unspecified field in the filter matches all contexts."
           }
         ],
         "returns_async": {
