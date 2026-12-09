@@ -5,23 +5,20 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_SETTINGS_PRIVATE_DELEGATE_H_
 #define CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_SETTINGS_PRIVATE_DELEGATE_H_
 
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/settings_private/prefs_util.h"
-#include "chrome/common/extensions/api/settings_private.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "extensions/browser/extension_function.h"
 
 class Profile;
 
 namespace extensions {
-
-using TypedPrefMap = std::map<std::string, api::settings_private::PrefType>;
 
 // Manages all the pref service interactions.
 // Use SettingsPrivateDelegateFactory to create a SettingsPrivateDelegate
@@ -40,7 +37,7 @@ class SettingsPrivateDelegate : public KeyedService {
                                                   const base::Value* value);
 
   // Gets the value of the pref with the given |name|.
-  std::optional<base::DictValue> GetPref(const std::string& name);
+  std::optional<base::DictValue> GetPref(std::string_view name);
 
   // Gets the values of all allowlisted prefs.
   virtual base::ListValue GetAllPrefs();

@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
@@ -45,19 +46,19 @@ class GeneratedPrefs : public KeyedService {
   ~GeneratedPrefs() override;
 
   // Returns true if preference is supported.
-  bool HasPref(const std::string& pref_name);
+  bool HasPref(std::string_view pref_name);
 
   // Returns fully populated PrefObject or nullopt if not supported.
   std::optional<api::settings_private::PrefObject> GetPref(
-      const std::string& pref_name);
+      std::string_view pref_name);
 
   // Updates preference value.
-  SetPrefResult SetPref(const std::string& pref_name, const base::Value* value);
+  SetPrefResult SetPref(std::string_view pref_name, const base::Value* value);
 
   // Modify list of observers for the given preference.
-  void AddObserver(const std::string& pref_name,
+  void AddObserver(std::string_view pref_name,
                    GeneratedPref::Observer* observer);
-  void RemoveObserver(const std::string& pref_name,
+  void RemoveObserver(std::string_view pref_name,
                       GeneratedPref::Observer* observer);
 
   // KeyedService:
@@ -66,7 +67,7 @@ class GeneratedPrefs : public KeyedService {
  private:
   // Returns preference implementation or nullptr if not found. Will create
   // preferences if they haven't already been created.
-  GeneratedPref* FindPrefImpl(const std::string& pref_name);
+  GeneratedPref* FindPrefImpl(std::string_view pref_name);
 
   // Creates all generated preferences and populates the preference map.
   void CreatePrefs();

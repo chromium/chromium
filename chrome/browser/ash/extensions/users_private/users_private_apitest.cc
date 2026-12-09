@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/command_line.h"
@@ -44,12 +46,12 @@ class TestPrefsUtil : public PrefsUtil {
   explicit TestPrefsUtil(Profile* profile) : PrefsUtil(profile) {}
 
   std::optional<api::settings_private::PrefObject> GetPref(
-      const std::string& name) override {
+      std::string_view name) override {
     if (name != "cros.accounts.users")
       return PrefsUtil::GetPref(name);
 
     api::settings_private::PrefObject pref_object;
-    pref_object.key = name;
+    pref_object.key = std::string(name);
     pref_object.type = api::settings_private::PrefType::kList;
 
     base::ListValue value;

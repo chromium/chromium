@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/api/settings_private/settings_private_delegate.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/values.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/extensions/api/settings_private/prefs_util_enums.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/zoom/chrome_zoom_level_prefs.h"
+#include "chrome/common/extensions/api/settings_private.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "extensions/browser/extension_registry.h"
@@ -30,7 +32,7 @@ SettingsPrivateDelegate::SettingsPrivateDelegate(Profile* profile)
 SettingsPrivateDelegate::~SettingsPrivateDelegate() = default;
 
 std::optional<base::DictValue> SettingsPrivateDelegate::GetPref(
-    const std::string& name) {
+    std::string_view name) {
   std::optional<api::settings_private::PrefObject> pref =
       prefs_util_->GetPref(name);
   if (!pref) {
@@ -42,7 +44,7 @@ std::optional<base::DictValue> SettingsPrivateDelegate::GetPref(
 base::ListValue SettingsPrivateDelegate::GetAllPrefs() {
   base::ListValue prefs;
 
-  const TypedPrefMap& keys = prefs_util_->GetAllowlistedKeys();
+  const PrefsUtil::TypedPrefMap& keys = prefs_util_->GetAllowlistedKeys();
   for (const auto& it : keys) {
     if (std::optional<base::DictValue> pref = GetPref(it.first); pref) {
       prefs.Append(std::move(*pref));

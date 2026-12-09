@@ -4,6 +4,8 @@
 
 #include "chrome/browser/extensions/api/settings_private/settings_private_event_router.h"
 
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,10 @@
 #include "chrome/common/extensions/api/settings_private.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chromeos/ash/components/settings/cros_settings.h"
+#endif
 
 namespace extensions {
 
@@ -49,7 +55,7 @@ void SettingsPrivateEventRouter::Shutdown() {
 
   if (listening_) {
 #if BUILDFLAG(IS_CHROMEOS)
-    cros_settings_subscription_map_.clear();
+    cros_settings_subscriptions_.clear();
 #endif
     const PrefsUtil::TypedPrefMap& keys = prefs_util_->GetAllowlistedKeys();
     settings_private::GeneratedPrefs* generated_prefs =
@@ -79,7 +85,7 @@ void SettingsPrivateEventRouter::OnListenerRemoved(
 }
 
 PrefChangeRegistrar* SettingsPrivateEventRouter::FindRegistrarForPref(
-    const std::string& pref_name) {
+    std::string_view pref_name) {
   Profile* profile = Profile::FromBrowserContext(context_);
   if (prefs_util_->FindServiceForPref(pref_name) == profile->GetPrefs()) {
     return &user_prefs_registrar_;
@@ -98,35 +104,33 @@ void SettingsPrivateEventRouter::StartOrStopListeningForPrefsChanges() {
   if (should_listen && !listening_) {
     const PrefsUtil::TypedPrefMap& keys = prefs_util_->GetAllowlistedKeys();
     for (const auto& it : keys) {
-      std::string pref_name = it.first;
-      if (prefs_util_->IsCrosSetting(pref_name)) {
+      if (prefs_util_->IsCrosSetting(it.first)) {
 #if BUILDFLAG(IS_CHROMEOS)
-        base::CallbackListSubscription subscription =
+        cros_settings_subscriptions_.push_back(
             ash::CrosSettings::Get()->AddSettingsObserver(
-                pref_name.c_str(),
-                base::BindRepeating(
-                    &SettingsPrivateEventRouter::OnPreferenceChanged,
-                    base::Unretained(this), pref_name));
-        cros_settings_subscription_map_.insert(
-            make_pair(pref_name, std::move(subscription)));
+                it.first, base::BindRepeating(
+                              &SettingsPrivateEventRouter::OnPreferenceChanged,
+                              base::Unretained(this), std::string(it.first))));
 #endif
-      } else if (generated_prefs && generated_prefs->HasPref(pref_name)) {
-        generated_prefs->AddObserver(pref_name, this);
+      } else if (generated_prefs && generated_prefs->HasPref(it.first)) {
+        generated_prefs->AddObserver(it.first, this);
       } else {
         FindRegistrarForPref(it.first)->Add(
-            pref_name, base::BindRepeating(
-                           &SettingsPrivateEventRouter::OnPreferenceChanged,
-                           base::Unretained(this)));
+            it.first, base::BindRepeating(
+                          &SettingsPrivateEventRouter::OnPreferenceChanged,
+                          base::Unretained(this)));
       }
     }
   } else if (!should_listen && listening_) {
+#if BUILDFLAG(IS_CHROMEOS)
+    cros_settings_subscriptions_.clear();
+#endif
     const PrefsUtil::TypedPrefMap& keys = prefs_util_->GetAllowlistedKeys();
     for (const auto& it : keys) {
       if (prefs_util_->IsCrosSetting(it.first)) {
-#if BUILDFLAG(IS_CHROMEOS)
-        cros_settings_subscription_map_.erase(it.first);
-#endif
-      } else if (generated_prefs && generated_prefs->HasPref(it.first)) {
+        continue;
+      }
+      if (generated_prefs && generated_prefs->HasPref(it.first)) {
         generated_prefs->RemoveObserver(it.first, this);
       } else {
         FindRegistrarForPref(it.first)->Remove(it.first);

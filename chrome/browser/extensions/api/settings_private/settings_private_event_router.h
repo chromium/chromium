@@ -5,8 +5,9 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_SETTINGS_PRIVATE_EVENT_ROUTER_H_
 #define CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_SETTINGS_PRIVATE_EVENT_ROUTER_H_
 
-#include <map>
 #include <memory>
+#include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -18,7 +19,9 @@
 #include "extensions/browser/event_router.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ash/components/settings/cros_settings.h"
+#include <vector>
+
+#include "base/callback_list.h"
 #endif
 
 namespace content {
@@ -76,11 +79,10 @@ class SettingsPrivateEventRouter
   // Sends a pref change to any listeners (if they exist; no-ops otherwise).
   void SendPrefChange(const std::string& pref_name);
 
-  PrefChangeRegistrar* FindRegistrarForPref(const std::string& pref_name);
+  PrefChangeRegistrar* FindRegistrarForPref(std::string_view pref_name);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  using SubscriptionMap = std::map<std::string, base::CallbackListSubscription>;
-  SubscriptionMap cros_settings_subscription_map_;
+  std::vector<base::CallbackListSubscription> cros_settings_subscriptions_;
 #endif
 
   const raw_ptr<content::BrowserContext> context_;

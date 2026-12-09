@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_PREFS_UTIL_H_
 #define CHROME_BROWSER_EXTENSIONS_API_SETTINGS_PRIVATE_PREFS_UTIL_H_
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -25,7 +27,8 @@ class PrefsUtil {
 
  public:
   // TODO(dbeam): why is the key a std::string rather than const char*?
-  using TypedPrefMap = std::map<std::string, api::settings_private::PrefType>;
+  using TypedPrefMap =
+      std::map<std::string, api::settings_private::PrefType, std::less<>>;
 
   explicit PrefsUtil(Profile* profile);
   virtual ~PrefsUtil();
@@ -38,12 +41,12 @@ class PrefsUtil {
   // Returns the pref type for |pref_name| or PREF_TYPE_NONE if not in the
   // allowlist.
   api::settings_private::PrefType GetAllowlistedPrefType(
-      const std::string& pref_name);
+      std::string_view pref_name);
 
   // Gets the value of the pref with the given |name|. Returns a nullopt if no
   // pref is found for |name|.
   virtual std::optional<api::settings_private::PrefObject> GetPref(
-      const std::string& name);
+      std::string_view name);
 
   // Sets the pref with the given name and value in the proper PrefService.
   virtual settings_private::SetPrefResult SetPref(const std::string& name,
@@ -61,27 +64,27 @@ class PrefsUtil {
 
   // Returns a pointer to the appropriate PrefService instance for the given
   // |pref_name|.
-  virtual PrefService* FindServiceForPref(const std::string& pref_name);
+  virtual PrefService* FindServiceForPref(std::string_view pref_name);
 
   // Returns whether or not the given pref is a CrOS-specific setting.
-  virtual bool IsCrosSetting(const std::string& pref_name);
+  virtual bool IsCrosSetting(std::string_view pref_name);
 
  protected:
   // Returns whether |pref_name| corresponds to a pref whose type is URL.
-  bool IsPrefTypeURL(const std::string& pref_name);
+  bool IsPrefTypeURL(std::string_view pref_name);
 
 #if BUILDFLAG(IS_CHROMEOS)
   // Returns whether |pref_name| corresponds to a pref that is enterprise
   // managed.
-  bool IsPrefEnterpriseManaged(const std::string& pref_name);
+  bool IsPrefEnterpriseManaged(std::string_view pref_name);
 
   // Returns whether |pref_name| corresponds to a pref that is controlled by
   // the owner, and |profile_| is not the owner profile.
-  bool IsPrefOwnerControlled(const std::string& pref_name);
+  bool IsPrefOwnerControlled(std::string_view pref_name);
 
   // Returns whether |pref_name| corresponds to a pref that is controlled by
   // the primary user, and |profile_| is not the primary profile.
-  bool IsPrefPrimaryUserControlled(const std::string& pref_name);
+  bool IsPrefPrimaryUserControlled(std::string_view pref_name);
 
   // Returns whether |pref_name| corresponds to the hotword enabled pref, if the
   // pref is disabled, and if |profile_| is a child user.
@@ -96,11 +99,11 @@ class PrefsUtil {
   // (i.e., not made restricted by a user or device policy).
   bool IsPrefUserModifiable(const std::string& pref_name);
 
-  api::settings_private::PrefType GetType(const std::string& name,
+  api::settings_private::PrefType GetType(std::string_view name,
                                           base::Value::Type type);
 
   std::optional<api::settings_private::PrefObject> GetCrosSettingsPref(
-      const std::string& name);
+      std::string_view name);
 
   settings_private::SetPrefResult SetCrosSettingsPref(const std::string& name,
                                                       const base::Value* value);

@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/api/settings_private/prefs_util.h"
 
 #include <memory>
+#include <string_view>
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
@@ -128,14 +129,14 @@
 namespace {
 
 #if BUILDFLAG(IS_CHROMEOS)
-bool IsPrivilegedCrosSetting(const std::string& pref_name) {
+bool IsPrivilegedCrosSetting(std::string_view pref_name) {
   // Cros settings are considered privileged and are either policy
   // controlled or owner controlled.
   return ash::CrosSettings::IsCrosSettings(pref_name);
 }
 
 bool IsRestrictedCrosSettingForChildUser(Profile* profile,
-                                         const std::string& pref_name) {
+                                         std::string_view pref_name) {
   if (!profile->IsChild()) {
     return false;
   }
@@ -147,7 +148,7 @@ bool IsRestrictedCrosSettingForChildUser(Profile* profile,
 
 const base::Value* GetRestrictedCrosSettingValueForChildUser(
     Profile* profile,
-    const std::string& pref_name) {
+    std::string_view pref_name) {
   // Make sure that profile belongs to a child and the preference is
   // pre-set.
   CHECK(IsRestrictedCrosSettingForChildUser(profile, pref_name),
@@ -1451,13 +1452,13 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
 }
 
 settings_api::PrefType PrefsUtil::GetAllowlistedPrefType(
-    const std::string& pref_name) {
+    std::string_view pref_name) {
   const TypedPrefMap& keys = GetAllowlistedKeys();
   const auto& iter = keys.find(pref_name);
   return iter != keys.end() ? iter->second : settings_api::PrefType::kNone;
 }
 
-settings_api::PrefType PrefsUtil::GetType(const std::string& name,
+settings_api::PrefType PrefsUtil::GetType(std::string_view name,
                                           base::Value::Type type) {
   switch (type) {
     case base::Value::Type::BOOLEAN:
@@ -1478,7 +1479,7 @@ settings_api::PrefType PrefsUtil::GetType(const std::string& name,
 }
 
 std::optional<settings_api::PrefObject> PrefsUtil::GetCrosSettingsPref(
-    const std::string& name) {
+    std::string_view name) {
   std::optional<settings_api::PrefObject> pref_object(std::in_place);
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1487,7 +1488,7 @@ std::optional<settings_api::PrefObject> PrefsUtil::GetCrosSettingsPref(
     LOG(WARNING) << "Cros settings pref not found: " << name;
     return std::nullopt;
   }
-  pref_object->key = name;
+  pref_object->key = std::string(name);
   pref_object->type = GetType(name, value->type());
   pref_object->value = value->Clone();
 #endif
@@ -1496,7 +1497,7 @@ std::optional<settings_api::PrefObject> PrefsUtil::GetCrosSettingsPref(
 }
 
 std::optional<settings_api::PrefObject> PrefsUtil::GetPref(
-    const std::string& name) {
+    std::string_view name) {
   if (GetAllowlistedPrefType(name) == settings_api::PrefType::kNone) {
     return std::nullopt;
   }
@@ -1760,12 +1761,12 @@ bool PrefsUtil::RemoveFromListCrosSetting(const std::string& pref_name,
 #endif
 }
 
-bool PrefsUtil::IsPrefTypeURL(const std::string& pref_name) {
+bool PrefsUtil::IsPrefTypeURL(std::string_view pref_name) {
   return GetAllowlistedPrefType(pref_name) == settings_api::PrefType::kUrl;
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-bool PrefsUtil::IsPrefEnterpriseManaged(const std::string& pref_name) {
+bool PrefsUtil::IsPrefEnterpriseManaged(std::string_view pref_name) {
   policy::BrowserPolicyConnectorAsh* connector =
       g_browser_process->platform_part()->browser_policy_connector_ash();
   if (!connector->IsDeviceEnterpriseManaged()) {
@@ -1778,13 +1779,13 @@ bool PrefsUtil::IsPrefEnterpriseManaged(const std::string& pref_name) {
   if (pref_name == ash::kSystemTimezone ||
       pref_name == ash::prefs::kUserTimezone) {
     return ash::system::IsTimezonePrefsManaged(
-        CHECK_DEREF(g_browser_process->local_state()), pref_name);
+        CHECK_DEREF(g_browser_process->local_state()), std::string(pref_name));
   }
 
   return IsPrivilegedCrosSetting(pref_name);
 }
 
-bool PrefsUtil::IsPrefOwnerControlled(const std::string& pref_name) {
+bool PrefsUtil::IsPrefOwnerControlled(std::string_view pref_name) {
   // ash::kSystemTimezone is global display-only preference and
   // it should appear as disabled, but not owned.
   if (pref_name == ash::kSystemTimezone) {
@@ -1799,7 +1800,7 @@ bool PrefsUtil::IsPrefOwnerControlled(const std::string& pref_name) {
   return false;
 }
 
-bool PrefsUtil::IsPrefPrimaryUserControlled(const std::string& pref_name) {
+bool PrefsUtil::IsPrefPrimaryUserControlled(std::string_view pref_name) {
   // ash::kSystemTimezone is read-only, but for the non-primary users
   // it should have "primary user controlled" attribute.
   if (pref_name == ash::prefs::kUserTimezone ||
@@ -1874,7 +1875,7 @@ bool PrefsUtil::IsPrefUserModifiable(const std::string& pref_name) {
   return false;
 }
 
-PrefService* PrefsUtil::FindServiceForPref(const std::string& pref_name) {
+PrefService* PrefsUtil::FindServiceForPref(std::string_view pref_name) {
   PrefService* user_prefs = profile_->GetPrefs();
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1910,7 +1911,7 @@ PrefService* PrefsUtil::FindServiceForPref(const std::string& pref_name) {
   return user_prefs;
 }
 
-bool PrefsUtil::IsCrosSetting(const std::string& pref_name) {
+bool PrefsUtil::IsCrosSetting(std::string_view pref_name) {
 #if BUILDFLAG(IS_CHROMEOS)
   return ash::CrosSettings::Get()->IsCrosSettings(pref_name);
 #else

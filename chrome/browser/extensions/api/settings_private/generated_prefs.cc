@@ -4,6 +4,8 @@
 
 #include "chrome/browser/extensions/api/settings_private/generated_prefs.h"
 
+#include <string_view>
+
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "build/build_config.h"
@@ -36,12 +38,12 @@ GeneratedPrefs::GeneratedPrefs(Profile* profile) : profile_(profile) {}
 
 GeneratedPrefs::~GeneratedPrefs() = default;
 
-bool GeneratedPrefs::HasPref(const std::string& pref_name) {
+bool GeneratedPrefs::HasPref(std::string_view pref_name) {
   return FindPrefImpl(pref_name) != nullptr;
 }
 
 std::optional<api::settings_private::PrefObject> GeneratedPrefs::GetPref(
-    const std::string& pref_name) {
+    std::string_view pref_name) {
   GeneratedPref* impl = FindPrefImpl(pref_name);
   if (!impl) {
     return std::nullopt;
@@ -50,7 +52,7 @@ std::optional<api::settings_private::PrefObject> GeneratedPrefs::GetPref(
   return impl->GetPrefObject();
 }
 
-SetPrefResult GeneratedPrefs::SetPref(const std::string& pref_name,
+SetPrefResult GeneratedPrefs::SetPref(std::string_view pref_name,
                                       const base::Value* value) {
   GeneratedPref* impl = FindPrefImpl(pref_name);
   if (!impl) {
@@ -60,7 +62,7 @@ SetPrefResult GeneratedPrefs::SetPref(const std::string& pref_name,
   return impl->SetPref(value);
 }
 
-void GeneratedPrefs::AddObserver(const std::string& pref_name,
+void GeneratedPrefs::AddObserver(std::string_view pref_name,
                                  GeneratedPref::Observer* observer) {
   GeneratedPref* impl = FindPrefImpl(pref_name);
   CHECK(impl);
@@ -68,7 +70,7 @@ void GeneratedPrefs::AddObserver(const std::string& pref_name,
   impl->AddObserver(observer);
 }
 
-void GeneratedPrefs::RemoveObserver(const std::string& pref_name,
+void GeneratedPrefs::RemoveObserver(std::string_view pref_name,
                                     GeneratedPref::Observer* observer) {
   GeneratedPref* impl = FindPrefImpl(pref_name);
   if (!impl) {
@@ -84,7 +86,7 @@ void GeneratedPrefs::Shutdown() {
   prefs_.clear();
 }
 
-GeneratedPref* GeneratedPrefs::FindPrefImpl(const std::string& pref_name) {
+GeneratedPref* GeneratedPrefs::FindPrefImpl(std::string_view pref_name) {
   if (prefs_.empty()) {
     CreatePrefs();
   }
