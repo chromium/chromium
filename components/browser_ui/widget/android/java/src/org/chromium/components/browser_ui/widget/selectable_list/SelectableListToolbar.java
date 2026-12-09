@@ -22,7 +22,6 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.inputmethod.EditorInfo;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -48,6 +47,7 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.browser_ui.util.ToolbarUtils;
 import org.chromium.components.browser_ui.widget.NumberRollView;
 import org.chromium.components.browser_ui.widget.R;
 import org.chromium.components.browser_ui.widget.displaystyle.DisplayStyleObserver;
@@ -872,9 +872,15 @@ public class SelectableListToolbar<E> extends Toolbar
     public void setTitle(@Nullable CharSequence title) {
         super.setTitle(title);
 
-        // The super class adds an AppCompatTextView for the title which not focusable by default.
-        // Set TextView children to focusable so the title can gain focus in accessibility mode.
-        makeTextViewChildrenAccessible();
+        // The super class adds an AppCompatTextView for the title which is not screen-reader
+        // focusable by default. Mark the title TextView screen-reader focusable without making it
+        // a hardware keyboard focus stop.
+        if (!TextUtils.isEmpty(getTitle())) {
+            TextView titleView = ToolbarUtils.getTitleTextView(this);
+            if (titleView != null) {
+                ViewCompat.setScreenReaderFocusable(titleView, /* screenReaderFocusable= */ true);
+            }
+        }
     }
 
     @Override
@@ -921,19 +927,6 @@ public class SelectableListToolbar<E> extends Toolbar
     /** Ends any in-progress animations. */
     public void endAnimationsForTesting() {
         mNumberRollView.endAnimationsForTesting();
-    }
-
-    private void makeTextViewChildrenAccessible() {
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            if (!(child instanceof TextView)) continue;
-            child.setFocusable(true);
-
-            // setFocusableInTouchMode is problematic for buttons, see
-            // https://crbug.com/813422.
-            if ((child instanceof Button)) continue;
-            child.setFocusableInTouchMode(true);
-        }
     }
 
     @VisibleForTesting

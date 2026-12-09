@@ -18,6 +18,7 @@ import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Before;
@@ -186,6 +187,16 @@ public class SelectableListLayoutTest {
         assertFalse(mToolbar.getDefaultFocusHighlightEnabled());
         assertFalse(
                 mLayout.findViewById(R.id.empty_state_container).getDefaultFocusHighlightEnabled());
+    }
+
+    @Test
+    public void toolbarTitle_screenReaderFocusableWithoutKeyboardFocus() {
+        initializeLayout(/* itemCount= */ 1);
+        TextView title = findTitleView();
+
+        assertFalse(title.isFocusable());
+        assertFalse(title.isFocusableInTouchMode());
+        assertTrue(ViewCompat.isScreenReaderFocusable(title));
     }
 
     private void initializeLayout(int itemCount) {
