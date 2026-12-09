@@ -90,6 +90,7 @@ source_set("model") {
     "//components/collaboration/public:prefs",
     "//components/commerce/core:pref_names",
     "//components/component_updater",
+    "//components/content_settings/core/browser:auto_select_certificate_policy_handler",
     "//components/contextual_search:policy_handler",
     "//components/contextual_search:prefs",
     "//components/enterprise",

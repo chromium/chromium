@@ -287,10 +287,12 @@ TEST_F(PolicyProviderTest, AutoSelectCertificateList) {
 
   // Set the content settings pattern list for origins to auto select
   // certificates.
-  std::string pattern_str("\"pattern\":\"[*.]google.com\"");
-  std::string filter_str("\"filter\":{\"ISSUER\":{\"CN\":\"issuer name\"}}");
   base::ListValue list;
-  list.Append("{" + pattern_str + "," + filter_str + "}");
+  list.Append(base::DictValue()
+                  .Set("pattern", "[*.]google.com")
+                  .Set("filter", base::DictValue().Set(
+                                     "ISSUER", base::DictValue().Set(
+                                                   "CN", "issuer name"))));
   prefs->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
                         std::move(list));
   GURL youtube_url("https://www.youtube.com");
@@ -324,12 +326,14 @@ TEST_F(PolicyProviderTest, InvalidAutoSelectCertificateList) {
   PolicyProvider provider(prefs);
   GURL google_url("https://mail.google.com");
 
-  std::string pattern_str("\"pattern\":\"[*.]google.com\"");
-  std::string filter_str("\"filter\":{\"ISSUER\":{\"CN\":\"issuer name\"}}");
+  auto make_filter = []() {
+    return base::DictValue().Set("ISSUER",
+                                 base::DictValue().Set("CN", "issuer name"));
+  };
 
   // Missing pattern should be rejected.
   base::ListValue missing_pattern_value;
-  missing_pattern_value.Append("{" + filter_str + "}");
+  missing_pattern_value.Append(base::DictValue().Set("filter", make_filter()));
   prefs->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
                         std::move(missing_pattern_value));
   EXPECT_EQ(base::Value(),
@@ -339,7 +343,8 @@ TEST_F(PolicyProviderTest, InvalidAutoSelectCertificateList) {
 
   // Non-dict value should be rejected.
   base::ListValue no_dict_value;
-  no_dict_value.Append(pattern_str + "," + filter_str);
+  no_dict_value.Append(R"({"pattern":"[*.]google.com",)"
+                       R"("filter":{"ISSUER":{"CN":"issuer name"}}})");
   prefs->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
                         std::move(no_dict_value));
   EXPECT_EQ(base::Value(),
@@ -349,7 +354,8 @@ TEST_F(PolicyProviderTest, InvalidAutoSelectCertificateList) {
 
   // Missing filter should be rejected.
   base::ListValue missing_filter_value;
-  missing_filter_value.Append("{" + pattern_str + "}");
+  missing_filter_value.Append(
+      base::DictValue().Set("pattern", "[*.]google.com"));
   prefs->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
                         std::move(missing_filter_value));
   EXPECT_EQ(base::Value(),
@@ -359,7 +365,9 @@ TEST_F(PolicyProviderTest, InvalidAutoSelectCertificateList) {
 
   // Valid configuration should not be rejected.
   base::ListValue valid_value;
-  valid_value.Append("{" + pattern_str + "," + filter_str + "}");
+  valid_value.Append(base::DictValue()
+                         .Set("pattern", "[*.]google.com")
+                         .Set("filter", make_filter()));
   prefs->SetManagedPref(prefs::kManagedAutoSelectCertificateForUrls,
                         std::move(valid_value));
   EXPECT_NE(base::Value(),

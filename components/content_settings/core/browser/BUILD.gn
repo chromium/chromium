@@ -83,6 +83,23 @@ static_library("browser") {
   }
 }
 
+source_set("auto_select_certificate_policy_handler") {
+  sources = [
+    "auto_select_certificate_policy_handler.cc",
+    "auto_select_certificate_policy_handler.h",
+  ]
+
+  public_deps = [ "//components/policy/core/browser" ]
+
+  deps = [
+    "//base",
+    "//components/content_settings/core/common",
+    "//components/policy:generated",
+    "//components/policy/core/common",
+    "//components/prefs",
+  ]
+}
+
 source_set("cookie_settings") {
   sources = [
     "cookie_settings.cc",
@@ -115,6 +132,7 @@ source_set("cookie_settings") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "auto_select_certificate_policy_handler_unittest.cc",
     "content_settings_observable_provider_unittest.cc",
     "content_settings_policy_provider_unittest.cc",
     "content_settings_pref_provider_unittest.cc",
@@ -132,11 +150,15 @@ source_set("unit_tests") {
   }
 
   deps = [
+    ":auto_select_certificate_policy_handler",
     ":browser",
     "//base",
     "//base/test:test_support",
     "//components/content_settings/core/common",
     "//components/content_settings/core/test:test_support",
+    "//components/policy:generated",
+    "//components/policy/core/browser",
+    "//components/policy/core/common",
     "//components/pref_registry",
     "//components/prefs",
     "//components/prefs:test_support",
@@ -157,10 +179,7 @@ source_set("unit_tests") {
       sources += [ "cookie_settings_policy_handler_unittest.cc" ]
     }
 
-    deps += [
-      "//components/policy:generated",
-      "//components/policy/core/browser:test_support",
-    ]
+    deps += [ "//components/policy/core/browser:test_support" ]
   }
 }
 

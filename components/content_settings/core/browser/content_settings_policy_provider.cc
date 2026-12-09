@@ -7,14 +7,15 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/trace_event/trace_event.h"
@@ -355,49 +356,6 @@ void ReportCookiesAllowedForUrlsUsage(
           4 * static_cast<size_t>(has_pattern_with_no_wildcard)));
 }
 
-// Extracts `{ "pattern": <string>, "filter": <dict> }` from `pattern_filter`
-// and appends the filter dictionary to `filters_map`.
-void AddAutoSelectCertificateRule(
-    const base::DictValue& pattern_filter,
-    std::unordered_map<std::string, base::DictValue>& filters_map) {
-  std::optional<std::string_view> pattern = pattern_filter.FindStr("pattern");
-  const base::DictValue* filter = pattern_filter.FindDict("filter");
-  if (!pattern || !filter) {
-    VLOG(1) << "Ignoring invalid certificate auto select setting. Reason:"
-            << " Missing pattern or filter.";
-    return;
-  }
-
-  // This adds a `pattern` entry to `filters_map` if not already present,
-  // and gets a pointer to its `filters` list, inserting an entry into the
-  // dictionary if needed.
-  base::ListValue* filter_list =
-      filters_map[std::string(*pattern)].EnsureList("filters");
-  filter_list->Append(filter->Clone());
-}
-
-// TODO(crbug.com/578893048): Key `filters_map` by `ContentSettingsPattern` so
-// pattern validation happens directly in `AddAutoSelectCertificateRule()`.
-void ApplyAutoSelectCertificateFilters(
-    std::unordered_map<std::string, base::DictValue> filters_map,
-    content_settings::OriginValueMap& value_map)
-    EXCLUSIVE_LOCKS_REQUIRED(value_map.GetLock()) {
-  for (auto& [pattern_str, setting] : filters_map) {
-    ContentSettingsPattern pattern =
-        ContentSettingsPattern::FromString(pattern_str);
-    // Ignore invalid patterns.
-    if (!pattern.IsValid()) {
-      VLOG(1) << "Ignoring invalid certificate auto select setting:"
-              << " Invalid content settings pattern: " << pattern.ToString();
-      continue;
-    }
-
-    value_map.SetValue(pattern, ContentSettingsPattern::Wildcard(),
-                       ContentSettingsType::AUTO_SELECT_CERTIFICATE,
-                       base::Value(std::move(setting)), {});
-  }
-}
-
 }  // namespace
 
 namespace content_settings {
@@ -616,70 +574,58 @@ void PolicyProvider::GetContentSettingsFromPreferences() {
 
 // static
 void PolicyProvider::PopulateAutoSelectCertificateSettings(
-    const base::ListValue& pref_list,
-    OriginValueMap& value_map) {
-  // Parse the list of JSON-encoded pattern/filter strings (used by existing
-  // policies grandfathered in `LEGACY_EMBEDDED_JSON_ALLOWLIST`). Each string
-  // has the following JSON format:
-  //
-  // {
-  //   "pattern": <content settings pattern string>,
-  //   "filter" : <certificate filter dictionary>
-  // }
-  //
-  // e.g.
-  // {
-  //   "pattern": "[*.]example.com",
-  //   "filter": {
-  //      "ISSUER": {
-  //        "CN": "some name"
-  //      }
-  //   }
-  // }
-  std::unordered_map<std::string, base::DictValue> filters_map;
-  for (const auto& entry : pref_list) {
-    if (!entry.is_string()) {
-      continue;
-    }
-
-    std::optional<base::DictValue> pattern_filter = base::JSONReader::ReadDict(
-        entry.GetStr(), base::JSON_ALLOW_TRAILING_COMMAS);
-    if (!pattern_filter) {
-      VLOG(1) << "Ignoring invalid certificate auto select setting. Reason:"
-              << " Invalid JSON object: " << entry.GetStr();
-      continue;
-    }
-
-    AddAutoSelectCertificateRule(*pattern_filter, filters_map);
-  }
-
-  ApplyAutoSelectCertificateFilters(std::move(filters_map), value_map);
-}
-
-// static
-void PolicyProvider::PopulateAutoSelectCertificateSettingsFromDicts(
     const base::ListValue& rule_list,
     OriginValueMap& value_map) {
-  // Unlike `PopulateAutoSelectCertificateSettings()` above, each element in
-  // `rule_list` must already be a structured `{ "pattern": <string>, "filter":
-  // <dict> }` dictionary (no JSON parsing or string fallback).
-  std::unordered_map<std::string, base::DictValue> filters_map;
+  // Each element in `rule_list` must be a structured
+  // `{ "pattern": <string>, "filter": <dict> }` dictionary. Group by canonical
+  // pattern string (rather than `ContentSettingsPattern` directly, whose
+  // `operator<` does not satisfy strict weak ordering) so invalid patterns are
+  // rejected immediately and equivalent pattern strings (e.g.
+  // "https://example.com" and "https://EXAMPLE.com") merge their filter lists
+  // rather than overwriting each other.
+  std::map<std::string, std::pair<ContentSettingsPattern, base::DictValue>>
+      filters_map;
   for (const auto& entry : rule_list) {
     const base::DictValue* pattern_filter = entry.GetIfDict();
     if (!pattern_filter) {
       continue;
     }
-    AddAutoSelectCertificateRule(*pattern_filter, filters_map);
+
+    std::optional<std::string_view> pattern_str =
+        pattern_filter->FindStr("pattern");
+    const base::DictValue* filter = pattern_filter->FindDict("filter");
+    if (!pattern_str || !filter) {
+      VLOG(1) << "Ignoring invalid certificate auto select setting. Reason:"
+              << " Missing pattern or filter.";
+      continue;
+    }
+
+    ContentSettingsPattern pattern =
+        ContentSettingsPattern::FromString(*pattern_str);
+    if (!pattern.IsValid()) {
+      VLOG(1) << "Ignoring invalid certificate auto select setting:"
+              << " Invalid content settings pattern: " << *pattern_str;
+      continue;
+    }
+
+    std::string canonical_pattern = pattern.ToString();
+    auto it = filters_map
+                  .try_emplace(std::move(canonical_pattern), std::move(pattern),
+                               base::DictValue())
+                  .first;
+    base::ListValue* filter_list = it->second.second.EnsureList("filters");
+    filter_list->Append(filter->Clone());
   }
 
-  ApplyAutoSelectCertificateFilters(std::move(filters_map), value_map);
+  for (auto& [canonical_pattern, pattern_and_setting] : filters_map) {
+    auto& [pattern, setting] = pattern_and_setting;
+    value_map.SetValue(pattern, ContentSettingsPattern::Wildcard(),
+                       ContentSettingsType::AUTO_SELECT_CERTIFICATE,
+                       base::Value(std::move(setting)), {});
+  }
 }
 
 void PolicyProvider::GetAutoSelectCertificateSettingsFromPreferences() {
-  // TODO(crbug.com/578893048): Consider migrating
-  // `kManagedAutoSelectCertificateForUrls` pref storage from JSON strings to
-  // structured dicts in a dedicated policy handler so all callers can use
-  // `PopulateAutoSelectCertificateSettingsFromDicts()`.
   constexpr const char* pref_name = prefs::kManagedAutoSelectCertificateForUrls;
   if (!prefs_->HasPrefPath(pref_name)) {
     VLOG(2) << "Skipping unset preference: " << pref_name;

@@ -118,12 +118,10 @@ SystemClientCertNetworkObserver::SystemClientCertNetworkObserver(
                           base::Unretained(this)));
   {
     base::AutoLock auto_lock(policy_value_map_.GetLock());
-    content_settings::PolicyProvider::
-        PopulateAutoSelectCertificateSettingsFromDicts(
-            local_state_->GetList(
-                prefs::
-                    kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
-            policy_value_map_);
+    content_settings::PolicyProvider::PopulateAutoSelectCertificateSettings(
+        local_state_->GetList(
+            prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
+        policy_value_map_);
   }
 
   user_manager_observation_.Observe(&user_manager_.get());
@@ -358,12 +356,10 @@ void SystemClientCertNetworkObserver::OnAutoSelectCertificatePatternsChanged() {
     base::AutoLock auto_lock(policy_value_map_.GetLock());
     policy_value_map_.DeleteValues(
         ContentSettingsType::AUTO_SELECT_CERTIFICATE);
-    content_settings::PolicyProvider::
-        PopulateAutoSelectCertificateSettingsFromDicts(
-            local_state_->GetList(
-                prefs::
-                    kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
-            policy_value_map_);
+    content_settings::PolicyProvider::PopulateAutoSelectCertificateSettings(
+        local_state_->GetList(
+            prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls),
+        policy_value_map_);
   }
   InvalidateAndFlushClientCertCache();
 }

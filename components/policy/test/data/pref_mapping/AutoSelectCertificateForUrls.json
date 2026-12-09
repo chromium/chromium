@@ -8,14 +8,60 @@
       "fuchsia",
       "android"
     ],
-    "simple_policy_pref_mapping_test": {
-      "pref_name": "profile.managed_auto_select_certificate_for_urls",
-      "default_value": [],
-      "values_to_test": [
-        [
-          "{'pattern':'https://example.com','filter':{'ISSUER':{'CN': 'issuer-name'}}}"
-        ]
-      ]
-    }
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Default value (no policies set).",
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "default_value": []
+          }
+        }
+      },
+      {
+        "note": "Valid JSON string rules are parsed into structured dicts.",
+        "policies": {
+          "AutoSelectCertificateForUrls": [
+            "{\"pattern\":\"https://example.com\",\"filter\":{\"ISSUER\":{\"CN\":\"issuer-name\"}}}"
+          ]
+        },
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "issuer-name"
+                  }
+                },
+                "pattern": "https://example.com"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "Unparsable JSON entries are dropped while valid entries are kept.",
+        "policies": {
+          "AutoSelectCertificateForUrls": [
+            "{\"pattern\":\"https://example.com\",\"filter\":{\"ISSUER\":{\"CN\":\"issuer-name\"}}}",
+            "invalid-json"
+          ]
+        },
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "issuer-name"
+                  }
+                },
+                "pattern": "https://example.com"
+              }
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

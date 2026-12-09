@@ -203,7 +203,7 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT)
       GUARDED_BY_CONTEXT(sequence_checker_);
   // Accessed exclusively on `sequence_checker_`. Callers still acquire
   // `policy_value_map_.GetLock()` (uncontended) to satisfy `OriginValueMap` and
-  // `PolicyProvider::PopulateAutoSelectCertificateSettingsFromDicts()`
+  // `PolicyProvider::PopulateAutoSelectCertificateSettings()`
   // `EXCLUSIVE_LOCKS_REQUIRED` annotations.
   content_settings::OriginValueMap policy_value_map_
       GUARDED_BY_CONTEXT(sequence_checker_);

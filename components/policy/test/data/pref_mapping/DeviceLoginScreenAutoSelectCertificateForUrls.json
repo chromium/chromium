@@ -3,15 +3,63 @@
     "os": [
       "chromeos"
     ],
-    "simple_policy_pref_mapping_test": {
-      "pref_name": "profile.managed_auto_select_certificate_for_urls",
-      "pref_location": "signin_profile",
-      "default_value": [],
-      "values_to_test": [
-        [
-          "{'pattern':'https://example.com','filter':{'ISSUER':{'CN': 'issuer-name'}}}"
-        ]
-      ]
-    }
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Default value (no policies set).",
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "default_value": [],
+            "location": "signin_profile"
+          }
+        }
+      },
+      {
+        "note": "Valid JSON string rules are parsed into structured dicts on signin profile.",
+        "policies": {
+          "DeviceLoginScreenAutoSelectCertificateForUrls": [
+            "{\"pattern\":\"https://example.com\",\"filter\":{\"ISSUER\":{\"CN\":\"issuer-name\"}}}"
+          ]
+        },
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "location": "signin_profile",
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "issuer-name"
+                  }
+                },
+                "pattern": "https://example.com"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "Unparsable JSON entries are dropped while valid entries are kept on signin profile.",
+        "policies": {
+          "DeviceLoginScreenAutoSelectCertificateForUrls": [
+            "{\"pattern\":\"https://example.com\",\"filter\":{\"ISSUER\":{\"CN\":\"issuer-name\"}}}",
+            "invalid-json"
+          ]
+        },
+        "prefs": {
+          "profile.managed_auto_select_certificate_for_urls": {
+            "location": "signin_profile",
+            "value": [
+              {
+                "filter": {
+                  "ISSUER": {
+                    "CN": "issuer-name"
+                  }
+                },
+                "pattern": "https://example.com"
+              }
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

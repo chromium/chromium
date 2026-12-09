@@ -16,6 +16,7 @@
 #import "components/collaboration/public/pref_names.h"
 #import "components/commerce/core/pref_names.h"
 #import "components/component_updater/pref_names.h"
+#import "components/content_settings/core/browser/auto_select_certificate_policy_handler.h"
 #import "components/content_settings/core/common/pref_names.h"
 #import "components/contextual_search/pref_names.h"
 #import "components/contextual_search/search_content_sharing_policy_handler.h"
@@ -487,12 +488,8 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
           data_controls::kDataControlsRulesPref, chrome_schema));
 
   handlers->AddHandler(
-      std::make_unique<policy::SimpleJsonStringSchemaValidatingPolicyHandler>(
-          policy::key::kAutoSelectCertificateForUrls,
-          prefs::kManagedAutoSelectCertificateForUrls,
-          chrome_schema.GetValidationSchema(),
-          policy::SimpleSchemaValidatingPolicyHandler::RECOMMENDED_ALLOWED,
-          policy::SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED));
+      std::make_unique<content_settings::AutoSelectCertificatePolicyHandler>(
+          chrome_schema));
 
   handlers->AddHandler(std::make_unique<policy::IncognitoModePolicyHandler>());
 
