@@ -71,6 +71,16 @@ chromium-metrics-reviews@google.com.
   <int value="31" label="UNREACHABLE"/>
 </enum>
 
+<!-- LINT.IfChange(ComponentUpdaterPageLoadDeferralOutcome) -->
+
+<enum name="ComponentUpdaterPageLoadDeferralOutcome">
+  <int value="0" label="Resumed after page load finished"/>
+  <int value="1" label="Proceeded after max deferral cap reached"/>
+  <int value="2" label="Cancelled while deferred"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/component_updater/component_updater_service_internal.h:PageLoadDeferralOutcome) -->
+
 <!-- LINT.IfChange(CrxDownloaderType) -->
 
 <enum name="CrxDownloaderType">

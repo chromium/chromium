@@ -16,12 +16,18 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/feature.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
@@ -29,6 +35,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/trace_event/trace_event.h"
 #include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service_internal.h"
 #include "components/component_updater/component_updater_utils.h"
@@ -77,6 +84,19 @@ bool IsRefusedOnMeteredConnection(
 }  // namespace
 
 namespace component_updater {
+
+BASE_FEATURE(kDeferComponentUpdatesDuringPageLoad,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kDeferComponentUpdatesRetryInterval,
+                   &kDeferComponentUpdatesDuringPageLoad,
+                   base::Seconds(5));
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kDeferComponentUpdatesMaxDuration,
+                   &kDeferComponentUpdatesDuringPageLoad,
+                   base::Seconds(60));
 
 CrxUpdateService::CrxUpdateService(scoped_refptr<Configurator> config,
                                    std::unique_ptr<UpdateScheduler> scheduler,
@@ -156,6 +176,11 @@ void CrxUpdateService::Start() {
           << "Next update attempt will take place in "
           << config_->NextCheckDelay() << " seconds. ";
 
+  if (!is_stopped_ && !first_check_recorded_ &&
+      first_check_start_time_.is_null()) {
+    first_check_start_time_ = base::TimeTicks::Now();
+  }
+
   scheduler_->Schedule(config_->InitialDelay(), config_->NextCheckDelay(),
                        base::BindRepeating(&CrxUpdateService::CheckForUpdates,
                                            weak_ptr_factory_.GetWeakPtr()));
@@ -169,6 +194,8 @@ void CrxUpdateService::Stop() {
   net::NetworkChangeNotifier::RemoveNetworkChangeObserver(this);
   net::NetworkChangeNotifier::RemoveConnectionCostObserver(this);
   resume_deferred_updates_timer_.Stop();
+  first_check_start_time_ = base::TimeTicks();
+  FinishCheckDeferral(PageLoadDeferralOutcome::kCancelled);
   scheduler_->Stop();
   update_client_->Stop();
 }
@@ -251,6 +278,9 @@ bool CrxUpdateService::DoUnregisterComponent(const std::string& id) {
   const auto pos = std::ranges::find(components_order_, id);
   if (pos != components_order_.end()) {
     components_order_.erase(pos);
+  }
+  if (components_order_.empty()) {
+    FinishCheckDeferral(PageLoadDeferralOutcome::kCancelled);
   }
 
   components_.erase(id);
@@ -460,11 +490,24 @@ bool CrxUpdateService::Cancel(const std::string& id,
 void CrxUpdateService::CheckForUpdates() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  if (!components_order_.empty() && MaybeDeferCheckForUpdates()) {
+    return;
+  }
+
   UMA_HISTOGRAM_ENUMERATION("ComponentUpdater.Calls", UPDATE_TYPE_AUTOMATIC,
                             UPDATE_TYPE_COUNT);
 
   if (components_order_.empty()) {
     return;
+  }
+
+  if (!is_stopped_ && !first_check_recorded_ &&
+      !first_check_start_time_.is_null()) {
+    first_check_recorded_ = true;
+    base::UmaHistogramLongTimes100(
+        "ComponentUpdater.TimeToFirstCheck",
+        base::TimeTicks::Now() - first_check_start_time_);
+    first_check_start_time_ = base::TimeTicks();
   }
 
   config_->GetCrxCache()->RemoveIfNot(
@@ -476,6 +519,63 @@ void CrxUpdateService::CheckForUpdates() {
                      base::BindOnce(&CrxUpdateService::OnUpdateComplete,
                                     weak_ptr_factory_.GetWeakPtr(), Callback(),
                                     base::TimeTicks::Now())));
+}
+
+bool CrxUpdateService::MaybeDeferCheckForUpdates() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_stopped_) {
+    return false;
+  }
+  if (!config_->IsVisiblePageLoading()) {
+    FinishCheckDeferral(PageLoadDeferralOutcome::kResumed);
+    return false;
+  }
+  // Query the feature only when a visible or focused page is loading so
+  // control and treatment arms enroll identically on actual collisions.
+  if (!base::FeatureList::IsEnabled(kDeferComponentUpdatesDuringPageLoad)) {
+    return false;
+  }
+  const base::TimeDelta max_duration = kDeferComponentUpdatesMaxDuration.Get();
+  if (max_duration <= base::TimeDelta()) {
+    FinishCheckDeferral(PageLoadDeferralOutcome::kCapReached);
+    return false;
+  }
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (deferred_check_start_time_.is_null()) {
+    deferred_check_start_time_ = now;
+  } else if (now - deferred_check_start_time_ >= max_duration) {
+    FinishCheckDeferral(PageLoadDeferralOutcome::kCapReached);
+    return false;
+  }
+  if (!defer_update_check_timer_.IsRunning()) {
+    static constexpr base::TimeDelta kMinDeferralRetryInterval =
+        base::Milliseconds(100);
+    const base::TimeDelta retry_interval = std::max(
+        kDeferComponentUpdatesRetryInterval.Get(), kMinDeferralRetryInterval);
+    const base::TimeDelta remaining =
+        max_duration - (now - deferred_check_start_time_);
+    TRACE_EVENT_INSTANT("update_client",
+                        "CrxUpdateService::DeferCheckForUpdates");
+    defer_update_check_timer_.Start(FROM_HERE,
+                                    std::min(retry_interval, remaining), this,
+                                    &CrxUpdateService::CheckForUpdates);
+  }
+  return true;
+}
+
+void CrxUpdateService::FinishCheckDeferral(PageLoadDeferralOutcome outcome) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (deferred_check_start_time_.is_null()) {
+    return;
+  }
+  defer_update_check_timer_.Stop();
+  const base::TimeDelta duration =
+      base::TimeTicks::Now() - deferred_check_start_time_;
+  deferred_check_start_time_ = base::TimeTicks();
+  base::UmaHistogramEnumeration("ComponentUpdater.PageLoadDeferral.Outcome",
+                                outcome);
+  base::UmaHistogramMediumTimes("ComponentUpdater.PageLoadDeferral.Duration",
+                                duration);
 }
 
 bool CrxUpdateService::GetComponentDetails(const std::string& id,

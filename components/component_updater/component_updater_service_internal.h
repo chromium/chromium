@@ -14,8 +14,10 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/feature.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -30,6 +32,30 @@ enum class Error;
 }
 
 namespace component_updater {
+
+// Defers scheduled component update checks while a visible or focused page is
+// loading.
+BASE_DECLARE_FEATURE(kDeferComponentUpdatesDuringPageLoad);
+
+// Interval between checks for page-load completion while a scheduled update
+// check is deferred. Values below 100 ms are clamped up to 100 ms.
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
+                           kDeferComponentUpdatesRetryInterval);
+
+// Maximum duration each scheduled update check may be deferred while a visible
+// or focused page stays loading. A value <= 0 disables deferral.
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kDeferComponentUpdatesMaxDuration);
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(PageLoadDeferralOutcome)
+enum class PageLoadDeferralOutcome {
+  kResumed = 0,
+  kCapReached = 1,
+  kCancelled = 2,
+  kMaxValue = kCancelled,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/others/enums.xml:ComponentUpdaterPageLoadDeferralOutcome)
 
 class OnDemandUpdater;
 class RequiredComponentsController;
@@ -95,6 +121,16 @@ class CrxUpdateService
   void Start();
 
   void CheckForUpdates();
+
+  // Defers a scheduled `CheckForUpdates()` call while a visible or focused
+  // page is loading and `kDeferComponentUpdatesDuringPageLoad` is enabled.
+  // Starts the retry timer and returns true when deferred; finishes any active
+  // deferral (recording UMA) and returns false when the check should proceed.
+  bool MaybeDeferCheckForUpdates();
+
+  // Ends an active scheduled-check deferral, stops its retry timer, and records
+  // `outcome` and elapsed wait time. Does nothing when no deferral is active.
+  void FinishCheckDeferral(PageLoadDeferralOutcome outcome);
 
   void OnDemandUpdateInternal(const std::string& id,
                               Priority priority,
@@ -195,6 +231,19 @@ class CrxUpdateService
 
   // Runs `ResumeDeferredUpdates()` after the connection stops being metered.
   base::OneShotTimer resume_deferred_updates_timer_;
+
+  // Start time of the first `Start()` call, used to emit
+  // `ComponentUpdater.TimeToFirstCheck` once per session. Null before `Start()`
+  // or after the histogram has been recorded.
+  base::TimeTicks first_check_start_time_;
+  bool first_check_recorded_ = false;
+
+  // Start time of the active page-load deferral for a scheduled
+  // `CheckForUpdates()` call. Null when no deferral is active.
+  base::TimeTicks deferred_check_start_time_;
+
+  // Retries `CheckForUpdates()` while a visible or focused page is loading.
+  base::OneShotTimer defer_update_check_timer_;
 
   bool is_stopped_ = false;
 

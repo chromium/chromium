@@ -4,6 +4,8 @@
 
 #include "components/component_updater/component_updater_service.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -17,14 +19,17 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "components/component_updater/component_updater_service_internal.h"
 #include "components/component_updater/pref_names.h"
@@ -1463,5 +1468,388 @@ TEST_F(ComponentUpdaterMeteredTest,
 
   task_environment().FastForwardBy(base::Seconds(5));
 }
+
+namespace {
+
+class ComponentUpdaterPageLoadDeferralTest : public ComponentUpdaterTest {
+ protected:
+  static constexpr char kComponentId[] = "jebgalgnebhfojomionfpkfelancnnkf";
+  static constexpr char kSecondComponentId[] =
+      "abagagagagagagagagagagagagagagag";
+
+  // testing::Test:
+  void SetUp() override {
+    EXPECT_CALL(scheduler(), Schedule(_, _, _))
+        .WillOnce([this](base::TimeDelta, base::TimeDelta,
+                         const UpdateScheduler::UserTask& user_task) {
+          scheduled_task_ = user_task;
+        });
+    EXPECT_CALL(update_client(), Stop()).Times(AnyNumber());
+    EXPECT_CALL(scheduler(), Stop()).Times(AnyNumber());
+  }
+
+  void RegisterTestComponent() {
+    RegisterTestComponent(kComponentId,
+                          base::ToVector(update_client::jebg_hash));
+  }
+
+  void RegisterTestComponent(const std::string& id,
+                             std::vector<uint8_t> public_key_hash) {
+    auto installer = base::MakeRefCounted<MockInstaller>();
+    ON_CALL(*installer, Uninstall()).WillByDefault(Return(true));
+    ASSERT_TRUE(component_updater().RegisterComponent(
+        {.app_id = id,
+         .public_key_hash = std::move(public_key_hash),
+         .version = base::Version("0.9"),
+         .installer = std::move(installer),
+         .requires_network_encryption = false,
+         .supports_group_policy_enable_component_updates = true}));
+  }
+
+  UpdateScheduler::UserTask scheduled_task_;
+};
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest, DoesNothingWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&run_loop](const std::vector<std::string>&,
+                            UpdateClient::CrxDataCallback,
+                            UpdateClient::CrxStateChangeCallback, bool,
+                            update_client::Callback) { run_loop.Quit(); });
+
+  task_environment().FastForwardBy(base::Seconds(10));
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  run_loop.Run();
+
+  EXPECT_EQ(base::TimeTicks::Now(), start);
+  ht.ExpectUniqueSample("ComponentUpdater.Calls", 1, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 10000, 1);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Outcome", 0);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Duration", 0);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest, ResumesWhenPageLoadFinishes) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop first_update_loop;
+  base::RunLoop second_update_loop;
+  int update_calls = 0;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&update_calls, &first_update_loop](
+                    const std::vector<std::string>&,
+                    UpdateClient::CrxDataCallback,
+                    UpdateClient::CrxStateChangeCallback, bool,
+                    update_client::Callback) {
+        ++update_calls;
+        first_update_loop.Quit();
+      })
+      .WillOnce([&update_calls, &second_update_loop](
+                    const std::vector<std::string>&,
+                    UpdateClient::CrxDataCallback,
+                    UpdateClient::CrxStateChangeCallback, bool,
+                    update_client::Callback) {
+        ++update_calls;
+        second_update_loop.Quit();
+      });
+
+  task_environment().FastForwardBy(base::Seconds(10));
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  task_environment().FastForwardBy(base::Seconds(2));
+  // An overlapping scheduled tick must not reset the retry timer.
+  scheduled_task_.Run();
+  configurator()->SetIsVisiblePageLoading(false);
+  task_environment().FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(update_calls, 0);
+  task_environment().FastForwardBy(base::Seconds(1));
+  first_update_loop.Run();
+  const base::TimeTicks first_update_time = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  second_update_loop.Run();
+
+  EXPECT_EQ(first_update_time - start, base::Seconds(5));
+  EXPECT_EQ(base::TimeTicks::Now(), first_update_time);
+  EXPECT_EQ(update_calls, 2);
+  ht.ExpectUniqueSample("ComponentUpdater.Calls", 1, 2);
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 15000, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kResumed, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 5000, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest, EnforcesMaxDurationCap) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  bool update_called = false;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce(
+          [&update_called, &run_loop](const std::vector<std::string>&,
+                                      UpdateClient::CrxDataCallback,
+                                      UpdateClient::CrxStateChangeCallback,
+                                      bool, update_client::Callback) {
+            update_called = true;
+            run_loop.Quit();
+          });
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  task_environment().FastForwardBy(base::Seconds(59));
+  EXPECT_FALSE(update_called);
+  task_environment().FastForwardBy(base::Seconds(1));
+  run_loop.Run();
+
+  EXPECT_TRUE(update_called);
+  EXPECT_EQ(base::TimeTicks::Now() - start, base::Seconds(60));
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 60000, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kCapReached, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 60000, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest, ZeroMaxDurationDisablesDeferral) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDeferComponentUpdatesDuringPageLoad,
+      {{kDeferComponentUpdatesMaxDuration.name, "0s"}});
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&run_loop](const std::vector<std::string>&,
+                            UpdateClient::CrxDataCallback,
+                            UpdateClient::CrxStateChangeCallback, bool,
+                            update_client::Callback) { run_loop.Quit(); });
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  run_loop.Run();
+
+  EXPECT_EQ(base::TimeTicks::Now(), start);
+  ht.ExpectTotalCount("ComponentUpdater.TimeToFirstCheck", 1);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Outcome", 0);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Duration", 0);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest,
+       StopCancelsPendingAndAllowsForegroundOnDemand) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  EXPECT_CALL(update_client(), Update(_, _, _, /*is_foreground=*/false, _))
+      .Times(0);
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/true, _))
+      .WillOnce([](const std::vector<std::string>&,
+                   UpdateClient::CrxDataCallback,
+                   UpdateClient::CrxStateChangeCallback, bool,
+                   update_client::Callback callback) {
+        std::move(callback).Run(update_client::Error::NONE);
+      });
+
+  scheduled_task_.Run();
+  OnDemandTester foreground_tester;
+  foreground_tester.OnDemand(&component_updater(), kComponentId,
+                             OnDemandUpdater::Priority::FOREGROUND);
+  foreground_tester.Wait();
+  task_environment().FastForwardBy(base::Seconds(2));
+  component_updater().Stop();
+  configurator()->SetIsVisiblePageLoading(false);
+  task_environment().FastForwardBy(base::Seconds(10));
+
+  EXPECT_EQ(foreground_tester.error(), update_client::Error::NONE);
+  ht.ExpectTotalCount("ComponentUpdater.TimeToFirstCheck", 0);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kCancelled, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 2000, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest,
+       CheckAfterStopDoesNotDeferOrRecordTimeToFirstCheck) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&run_loop](const std::vector<std::string>&,
+                            UpdateClient::CrxDataCallback,
+                            UpdateClient::CrxStateChangeCallback, bool,
+                            update_client::Callback) { run_loop.Quit(); });
+
+  component_updater().Stop();
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  run_loop.Run();
+
+  EXPECT_EQ(base::TimeTicks::Now(), start);
+  ht.ExpectTotalCount("ComponentUpdater.TimeToFirstCheck", 0);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Outcome", 0);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Duration", 0);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest,
+       UnregisterLastComponentCancelsPending) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  EXPECT_CALL(update_client(), Update(_, _, _, /*is_foreground=*/false, _))
+      .Times(0);
+  EXPECT_CALL(update_client(), IsUpdating(kComponentId))
+      .WillOnce(Return(false));
+
+  scheduled_task_.Run();
+  task_environment().FastForwardBy(base::Seconds(3));
+  const bool unregistered =
+      component_updater().UnregisterComponent(kComponentId);
+  configurator()->SetIsVisiblePageLoading(false);
+  task_environment().FastForwardBy(base::Seconds(10));
+
+  EXPECT_TRUE(unregistered);
+  ht.ExpectTotalCount("ComponentUpdater.TimeToFirstCheck", 0);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kCancelled, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 3000, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest, ClampsRetryIntervalBelowMinimum) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDeferComponentUpdatesDuringPageLoad,
+      {{kDeferComponentUpdatesRetryInterval.name, "10ms"}});
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  bool update_called = false;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce(
+          [&update_called, &run_loop](const std::vector<std::string>&,
+                                      UpdateClient::CrxDataCallback,
+                                      UpdateClient::CrxStateChangeCallback,
+                                      bool, update_client::Callback) {
+            update_called = true;
+            run_loop.Quit();
+          });
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  configurator()->SetIsVisiblePageLoading(false);
+  task_environment().FastForwardBy(base::Milliseconds(99));
+  EXPECT_FALSE(update_called);
+  task_environment().FastForwardBy(base::Milliseconds(1));
+  run_loop.Run();
+
+  EXPECT_TRUE(update_called);
+  EXPECT_EQ(base::TimeTicks::Now() - start, base::Milliseconds(100));
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 100, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kResumed, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 100, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest,
+       CapFiresAtExactRemainingWhenNotMultipleOfRetryInterval) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDeferComponentUpdatesDuringPageLoad,
+      {{kDeferComponentUpdatesRetryInterval.name, "5s"},
+       {kDeferComponentUpdatesMaxDuration.name, "7s"}});
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent();
+  base::RunLoop run_loop;
+  bool update_called = false;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce(
+          [&update_called, &run_loop](const std::vector<std::string>&,
+                                      UpdateClient::CrxDataCallback,
+                                      UpdateClient::CrxStateChangeCallback,
+                                      bool, update_client::Callback) {
+            update_called = true;
+            run_loop.Quit();
+          });
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  task_environment().FastForwardBy(base::Seconds(5));
+  EXPECT_FALSE(update_called);
+  task_environment().FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(update_called);
+  task_environment().FastForwardBy(base::Seconds(1));
+  run_loop.Run();
+
+  EXPECT_TRUE(update_called);
+  EXPECT_EQ(base::TimeTicks::Now() - start, base::Seconds(7));
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 7000, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kCapReached, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 7000, 1);
+}
+
+TEST_F(ComponentUpdaterPageLoadDeferralTest,
+       UnregisterNonLastComponentKeepsDeferralAlive) {
+  base::test::ScopedFeatureList feature_list(
+      kDeferComponentUpdatesDuringPageLoad);
+  base::HistogramTester ht;
+  configurator()->SetIsVisiblePageLoading(true);
+  RegisterTestComponent(kComponentId, base::ToVector(update_client::jebg_hash));
+  RegisterTestComponent(kSecondComponentId,
+                        base::ToVector(update_client::abag_hash));
+  EXPECT_CALL(update_client(), IsUpdating(kComponentId))
+      .WillOnce(Return(false));
+  base::RunLoop run_loop;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kSecondComponentId), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&run_loop](const std::vector<std::string>&,
+                            UpdateClient::CrxDataCallback,
+                            UpdateClient::CrxStateChangeCallback, bool,
+                            update_client::Callback) { run_loop.Quit(); });
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  scheduled_task_.Run();
+  task_environment().FastForwardBy(base::Seconds(2));
+  const bool unregistered =
+      component_updater().UnregisterComponent(kComponentId);
+  EXPECT_TRUE(unregistered);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Outcome", 0);
+  ht.ExpectTotalCount("ComponentUpdater.PageLoadDeferral.Duration", 0);
+  configurator()->SetIsVisiblePageLoading(false);
+  task_environment().FastForwardBy(base::Seconds(3));
+  run_loop.Run();
+
+  EXPECT_EQ(base::TimeTicks::Now() - start, base::Seconds(5));
+  ht.ExpectUniqueSample("ComponentUpdater.TimeToFirstCheck", 5000, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Outcome",
+                        PageLoadDeferralOutcome::kResumed, 1);
+  ht.ExpectUniqueSample("ComponentUpdater.PageLoadDeferral.Duration", 5000, 1);
+}
+
+}  // namespace
 
 }  // namespace component_updater

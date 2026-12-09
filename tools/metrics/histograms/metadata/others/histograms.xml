@@ -742,6 +742,41 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ComponentUpdater.PageLoadDeferral.Duration" units="ms"
+    expires_after="2027-06-04">
+  <owner>tudorcretu@google.com</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/component_updater/OWNERS</owner>
+  <summary>
+    Total time a scheduled background component update check waited while a
+    visible or focused page was loading. Recorded once when the deferral ends
+    (page load finishes, the max deferral cap is reached, or the update service
+    stops or unregisters its last component). Not recorded for checks that are
+    not deferred. Note: OS process kills without Stop() (common on Android) drop
+    in-flight deferrals without recording a sample, so Android abandonment
+    should be monitored via Control-vs-Treatment volume of
+    ComponentUpdater.TimeToFirstCheck and ComponentUpdater.Calls.
+  </summary>
+</histogram>
+
+<histogram name="ComponentUpdater.PageLoadDeferral.Outcome"
+    enum="ComponentUpdaterPageLoadDeferralOutcome" expires_after="2027-06-04">
+  <owner>tudorcretu@google.com</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/component_updater/OWNERS</owner>
+  <summary>
+    How a page-load deferral of a scheduled background component update check
+    ended: resumed after the page finished loading, proceeded after reaching the
+    max deferral cap, or cancelled because the service stopped or unregistered
+    its last component. Recorded once per deferred check alongside
+    ComponentUpdater.PageLoadDeferral.Duration. Not recorded for checks that are
+    not deferred. Note: OS process kills without Stop() (common on Android) drop
+    in-flight deferrals without emitting kCancelled, so Android abandonment
+    should be monitored via Control-vs-Treatment volume of
+    ComponentUpdater.TimeToFirstCheck and ComponentUpdater.Calls.
+  </summary>
+</histogram>
+
 <histogram name="ComponentUpdater.PlatformRuntime.InstallTrigger"
     enum="PlatformRuntimeInstallTrigger" expires_after="2027-05-09">
   <owner>quarz@chromium.org</owner>
@@ -921,6 +956,20 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="Component" variants="ProductComponent"/>
   <token key="InstallLevel" variants="ProductComponentInstallLevel"/>
+</histogram>
+
+<histogram name="ComponentUpdater.TimeToFirstCheck" units="ms"
+    expires_after="2027-06-04">
+  <owner>tudorcretu@google.com</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/component_updater/OWNERS</owner>
+  <summary>
+    Elapsed time from when CrxUpdateService starts scheduling periodic update
+    checks until the first scheduled update check starts (after any page-load
+    deferral). Recorded once per browser session when the first non-empty
+    scheduled check begins. Not recorded if update checks are disabled or if the
+    service stops before the first check runs.
+  </summary>
 </histogram>
 
 <histogram name="ComponentUpdater.TranslateKit.LanguagePack.UpdateError"
