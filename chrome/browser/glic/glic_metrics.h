@@ -83,7 +83,7 @@ class GlicMetrics {
   // Called by GlicInstanceImpl::Show() on every initial show of an embedder
   // (side panel or floating window) of any glic instance: the first time it
   // is shown, and again each time it is shown after being closed. Records the
-  // Glic.WindowOpen UKM and Glic.PanelWebUi.ElapsedTimeBetweenSessions.
+  // Glic.WindowOpen UKM.
   void OnGlicWindowStartedOpening(bool attached,
                                   mojom::InvocationSource source);
 

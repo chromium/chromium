@@ -1674,16 +1674,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="PdfType" variants="PdfType"/>
 </histogram>
 
-<histogram name="Glic.PanelWebUi.ElapsedTimeBetweenSessions" units="seconds"
-    expires_after="2027-04-11">
-  <owner>fsenra@google.com</owner>
-  <owner>dewittj@google.com</owner>
-  <summary>
-    Records the elapsed time between the current and last session. Recorded when
-    the Glic panel is opened.
-  </summary>
-</histogram>
-
 <histogram name="Glic.PanelWebUiState" enum="WebUiState"
     expires_after="2027-04-11">
   <owner>erikchen@chromium.org</owner>

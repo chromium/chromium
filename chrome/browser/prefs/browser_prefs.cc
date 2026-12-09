@@ -1293,6 +1293,10 @@ constexpr char kPersonalContextAtMemoryNoticeShouldBeShown[] =
 constexpr char kPersonalContextAtMemoryNoticeImpressionCount[] =
     "autofill.personal_context.at_memory_notice_impression_count";
 
+// Deprecated 12/2026.
+constexpr char kGlicWindowLastDismissedTime[] =
+    "glic.window.last_dimissed_time";
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1895,6 +1899,9 @@ void RegisterProfilePrefsForMigration(
                                 true);
   registry->RegisterIntegerPref(kPersonalContextAtMemoryNoticeImpressionCount,
                                 0);
+
+  // Deprecated 12/2026.
+  registry->RegisterTimePref(kGlicWindowLastDismissedTime, base::Time());
 }
 
 }  // namespace
@@ -3478,6 +3485,9 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 12/2026.
   profile_prefs->ClearPref(kPersonalContextAtMemoryNoticeShouldBeShown);
   profile_prefs->ClearPref(kPersonalContextAtMemoryNoticeImpressionCount);
+
+  // Added 12/2026.
+  profile_prefs->ClearPref(kGlicWindowLastDismissedTime);
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

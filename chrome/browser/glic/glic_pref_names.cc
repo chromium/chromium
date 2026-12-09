@@ -82,7 +82,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
       ::glic::prefs::kGlicCompletedFre,
       std::to_underlying(::glic::prefs::FreStatus::kNotStarted));
   registry->RegisterIntegerPref(prefs::kGlicZoomLevel, 100);
-  registry->RegisterTimePref(kGlicWindowLastDismissedTime, base::Time());
   registry->RegisterTimePref(kGlicLastNetworkWarmupTime, base::Time());
   registry->RegisterIntegerPref(
       kGlicOnboardingStatus,

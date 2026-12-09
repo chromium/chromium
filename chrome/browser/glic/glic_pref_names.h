@@ -182,10 +182,6 @@ inline constexpr char kGlicUserStatus[] = "glic.user_status";
 // recording usage metrics.
 inline constexpr char kGlicZoomLevel[] = "glic.zoom_level";
 
-// Time pref that records the last time a user dismissed the Glic window.
-inline constexpr char kGlicWindowLastDismissedTime[] =
-    "glic.window.last_dimissed_time";
-
 // Time pref that records the last time GlicNetworkWarmer successfully warmed
 // the HTTP cache for this profile.
 inline constexpr char kGlicLastNetworkWarmupTime[] =

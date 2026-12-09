@@ -647,23 +647,6 @@ TEST_F(GlicMetricsFeaturesEnabledTest, ShutdownStopsEnablingSubscriptions) {
             0);
 }
 
-TEST_F(GlicMetricsTest, TimeElapsedBetweenSessions) {
-  base::TimeDelta elapsed_time = base::Hours(2);
-
-  metrics()->OnGlicWindowStartedOpening(/*attached=*/false,
-                                        mojom::InvocationSource::kOsButton);
-  task_environment().FastForwardBy(elapsed_time);
-
-  metrics()->OnGlicWindowStartedOpening(/*attached=*/true,
-                                        mojom::InvocationSource::kOsButton);
-  histogram_tester().ExpectTotalCount(
-      "Glic.PanelWebUi.ElapsedTimeBetweenSessions",
-      /*expected_count=*/1);
-  histogram_tester().ExpectBucketCount(
-      "Glic.PanelWebUi.ElapsedTimeBetweenSessions", elapsed_time.InSeconds(),
-      1);
-}
-
 TEST_F(GlicMetricsTest, FreToFirstQueryElapsedTimeReportedOnce) {
   metrics()->OnFreAccepted();
   task_environment().FastForwardBy(base::Milliseconds(100));
