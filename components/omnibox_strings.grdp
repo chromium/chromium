@@ -415,6 +415,9 @@
   <message name="IDS_ACC_REMOVE_ATTACHMENT" desc="Accessibility text for the remove button of tab or file attachment, announced when the user selects a tab or file as an attachment" formatter_data="android_java">
     Remove attachment
   </message>
+  <message name="IDS_ACC_REMOVE_ATTACHMENT_WITH_TITLE" desc="Accessibility text read by screen readers (not visually displayed; do not abbreviate) for the button that removes a specific attached file, image, or tab from an Omnibox query. ATTACHMENT_TITLE is the attachment's filename or tab title (Example: 'Remove report.pdf')." formatter_data="android_java" is_accessibility_with_no_ui="true">
+    Remove <ph name="ATTACHMENT_TITLE">%1$s<ex>report.pdf</ex></ph>
+  </message>
   <message name="IDS_ACC_FUSEBOX_POPUP_BUTTON_SELECTED" desc="Accessibility announcement when an option in the Omnibox `Add context` popup is selected." formatter_data="android_java">
     <ph name="BUTTON_TEXT">%s<ex>AI Mode</ex></ph>, selected
   </message>

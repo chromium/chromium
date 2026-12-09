@@ -9,6 +9,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -16,6 +17,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.StringRes;
+import androidx.core.text.BidiFormatter;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -82,14 +85,44 @@ class FuseboxAttachmentViewBinder {
         imageView.setImageDrawable(getThumbnailDrawable(model, view.getContext()));
     }
 
-    /** Applies the attachment title text to {@code view} when the layout includes a title view. */
-    private static void updateTitle(PropertyModel model, FuseboxAttachmentView view) {
+    /**
+     * Applies the attachment title text to {@code view} when the layout includes a title view, and
+     * updates the remove button's accessibility label.
+     */
+    private void updateTitle(PropertyModel model, FuseboxAttachmentView view) {
         TextView titleView = view.getTitle();
-        if (titleView == null) {
-            return;
+        if (titleView != null) {
+            titleView.setText(model.get(FuseboxAttachmentProperties.TITLE));
         }
+        updateRemoveButtonContentDescription(model, view);
+    }
 
-        titleView.setText(model.get(FuseboxAttachmentProperties.TITLE));
+    /**
+     * Updates the remove button's content description to include the attachment title when present,
+     * falling back to the image or generic label for untitled attachments.
+     */
+    private void updateRemoveButtonContentDescription(
+            PropertyModel model, FuseboxAttachmentView view) {
+        String title = model.get(FuseboxAttachmentProperties.TITLE);
+        String trimmedTitle = TextUtils.isEmpty(title) ? "" : title.trim();
+        String description;
+        if (!trimmedTitle.isEmpty()) {
+            description =
+                    mResourceProvider.getString(
+                            R.string.acc_remove_attachment_with_title,
+                            BidiFormatter.getInstance().unicodeWrap(trimmedTitle));
+        } else {
+            @StringRes
+            int fallbackRes =
+                    switch (model.get(FuseboxAttachmentProperties.TYPE)) {
+                        case FuseboxAttachmentType.ATTACHMENT_IMAGE,
+                                FuseboxAttachmentType.ATTACHMENT_IMAGE_NO_THUMBNAIL ->
+                                R.string.acc_remove_image_attachment;
+                        default -> R.string.acc_remove_attachment;
+                    };
+            description = mResourceProvider.getString(fallbackRes);
+        }
+        view.getRemoveButton().setContentDescription(description);
     }
 
     /** Returns the thumbnail drawable to display for {@code model}, or null if unavailable. */

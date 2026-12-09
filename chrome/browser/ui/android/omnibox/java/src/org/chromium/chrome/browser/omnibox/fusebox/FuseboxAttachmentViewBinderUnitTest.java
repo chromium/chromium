@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
@@ -60,6 +61,9 @@ public class FuseboxAttachmentViewBinderUnitTest {
     private Context mContext;
     private FuseboxAttachmentViewBinder mBinder;
     private Bitmap mTabFavicon;
+    private @Nullable
+            PropertyModelChangeProcessor<PropertyModel, FuseboxAttachmentView, PropertyKey>
+            mMcp;
 
     @Before
     public void setUp() {
@@ -79,6 +83,10 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @After
     public void tearDown() {
+        if (mMcp != null) {
+            mMcp.destroy();
+            mMcp = null;
+        }
         mActivityController.close();
     }
 
@@ -98,7 +106,24 @@ public class FuseboxAttachmentViewBinderUnitTest {
     }
 
     private void bindModel(PropertyModel model) {
-        PropertyModelChangeProcessor.create(model, mView, mBinder::bind);
+        bindModel(model, mView);
+    }
+
+    private void bindModel(PropertyModel model, FuseboxAttachmentView view) {
+        if (mMcp != null) {
+            mMcp.destroy();
+        }
+        mMcp = PropertyModelChangeProcessor.create(model, view, mBinder::bind);
+    }
+
+    private FuseboxAttachmentView inflateImageView() {
+        FuseboxAttachmentView imageView =
+                (FuseboxAttachmentView)
+                        LayoutInflater.from(mActivityController.get())
+                                .inflate(
+                                        R.layout.fusebox_image_attachment_layout, /* root= */ null);
+        imageView.setLayoutParams(new LayoutParams(100, 100));
+        return imageView;
     }
 
     @Test
@@ -417,5 +442,159 @@ public class FuseboxAttachmentViewBinderUnitTest {
         Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertEquals(mDrawable, thumbnail);
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_pdfWithTitle() {
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_PDF,
+                        /* thumbnail= */ null,
+                        "  report.pdf  ",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
+        bindModel(model);
+
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment_with_title, "report.pdf"),
+                mView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_tabWithTitle() {
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_TAB,
+                        /* thumbnail= */ null,
+                        "Wikipedia",
+                        mTab,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
+
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment_with_title, "Wikipedia"),
+                mView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_emptyOrBlankTitle_fallsBackToGeneric() {
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true));
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment),
+                mView.getRemoveButton().getContentDescription());
+
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "   ",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true));
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment),
+                mView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_imageWithTitle() {
+        FuseboxAttachmentView imageView = inflateImageView();
+        PropertyModel galleryModel =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
+                        mDrawable,
+                        "photo.jpg",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(galleryModel, imageView);
+
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment_with_title, "photo.jpg"),
+                imageView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_imageEmptyOrBlankTitle_fallsBackToImageLabel() {
+        FuseboxAttachmentView imageView = inflateImageView();
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
+                        mDrawable,
+                        "   ",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true),
+                imageView);
+        assertEquals(
+                mContext.getString(R.string.acc_remove_image_attachment),
+                imageView.getRemoveButton().getContentDescription());
+
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE_NO_THUMBNAIL,
+                        /* thumbnail= */ null,
+                        "   ",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true));
+        assertEquals(
+                mContext.getString(R.string.acc_remove_image_attachment),
+                mView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_recycledFileViewResetsToFallback() {
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "report.pdf",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true));
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment_with_title, "report.pdf"),
+                mView.getRemoveButton().getContentDescription());
+
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true));
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment),
+                mView.getRemoveButton().getContentDescription());
+    }
+
+    @Test
+    public void testRemoveButtonContentDescription_recycledImageViewResetsToFallback() {
+        FuseboxAttachmentView imageView = inflateImageView();
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
+                        mDrawable,
+                        "photo.jpg",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true),
+                imageView);
+        assertEquals(
+                mContext.getString(R.string.acc_remove_attachment_with_title, "photo.jpg"),
+                imageView.getRemoveButton().getContentDescription());
+
+        bindModel(
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
+                        mDrawable,
+                        "",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true),
+                imageView);
+        assertEquals(
+                mContext.getString(R.string.acc_remove_image_attachment),
+                imageView.getRemoveButton().getContentDescription());
     }
 }
