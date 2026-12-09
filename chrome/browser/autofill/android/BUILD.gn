@@ -367,6 +367,7 @@ robolectric_library("junit") {
   resources_package = "org.chromium.chrome.browser.autofill"
 
   sources = [
+    "junit/src/org/chromium/chrome/browser/autofill/AutofillClientProviderUtilsTest.java",
     "junit/src/org/chromium/chrome/browser/autofill/AutofillSheetUiControllerFactoryTest.java",
     "junit/src/org/chromium/chrome/browser/autofill/AutofillThirdPartyModeContentProviderTest.java",
     "junit/src/org/chromium/chrome/browser/autofill/SaveUpdateAddressProfilePromptTest.java",

@@ -489,6 +489,12 @@ BASE_FEATURE(kAutofillAndroidDisableSuggestionsOnJSFocus,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_ANDROID)
+// Skips synchronous `AutofillManager` Binder IPCs on cold start when local
+// prefs indicate platform autofill is unused, querying availability
+// asynchronously for UMA parity.
+BASE_FEATURE(kAutofillAndroidFastPathSkipPlatformCheck,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Kill switch for hiding Autofill suggestions and the keyboard accessory when a
 // mouse-triggered context menu opens on Android.
 BASE_FEATURE(kAutofillAndroidHideSuggestionsOnContextMenu,

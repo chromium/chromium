@@ -5,7 +5,12 @@
 #ifndef CHROME_BROWSER_UI_AUTOFILL_AUTOFILL_CLIENT_PROVIDER_H_
 #define CHROME_BROWSER_UI_AUTOFILL_AUTOFILL_CLIENT_PROVIDER_H_
 
+#include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include <memory>
+#endif
 
 class PrefService;
 
@@ -38,8 +43,20 @@ class AutofillClientProvider : public KeyedService {
   // built-in autofill.
   bool uses_platform_autofill() const { return uses_platform_autofill_; }
 
+#if BUILDFLAG(IS_ANDROID)
+  // Creates a provider that bypasses the cold-start fast path so tests that
+  // override Java availability while keeping local prefs at defaults can
+  // exercise the synchronous check path. `prefs` must be non-null and is not
+  // retained beyond construction.
+  static std::unique_ptr<AutofillClientProvider>
+  CreateWithoutFastPathForTesting(PrefService* prefs);
+#endif
+
  private:
-  const bool uses_platform_autofill_;
+#if BUILDFLAG(IS_ANDROID)
+  AutofillClientProvider(PrefService* prefs, bool skip_fast_path_for_testing);
+#endif
+  const bool uses_platform_autofill_ = false;
 };
 
 }  // namespace autofill

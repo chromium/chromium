@@ -22,8 +22,13 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <utility>
+
 #include "base/android/jni_string.h"
 #include "base/android/shared_preferences/shared_preferences_manager.h"
+#include "base/functional/bind.h"
+#include "base/task/execution_fence.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "chrome/browser/autofill/android/jni_test_headers/AutofillClientProviderTestUtils_jni.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -36,16 +41,6 @@ constexpr const char* kAutofillThirdPartyModeState =
 constexpr const char* kAvailabilityMetric =
     "Autofill.AndroidAutofillAvailabilityStatus";
 constexpr const char* kResetPrefMetric = "Autofill.ResetAutofillPrefToChrome";
-
-// This allows to set the availability. Use to prevent compatibility checks that
-// affect bots unpredictably.
-void SetAutofillAvailabilityForTesting(
-    AndroidAutofillAvailabilityStatus availability) {
-  test::Java_AutofillClientProviderTestUtils_setAutofillAvailability(
-      base::android::AttachCurrentThread(),
-      jni_zero::ToJniType<int32_t>(base::android::AttachCurrentThread(),
-                                   static_cast<int>(availability)));
-}
 
 void ResetAutofillAvailability() {
   test::Java_AutofillClientProviderTestUtils_resetAutofillAvailability(
@@ -72,6 +67,7 @@ class AutofillClientProviderBaseTest : public testing::Test {
   void TearDown() override {
     profile_.reset();  // Important since it also resets the prefs.
 #if BUILDFLAG(IS_ANDROID)
+    base::ThreadPoolInstance::Get()->FlushForTesting();
     ResetAutofillAvailability();
     ResetAutofillServicePackageName();
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -114,7 +110,24 @@ TEST_F(AutofillClientProviderBaseTest, UsesBuiltInAutofillForDisabledPref) {
 
 #if BUILDFLAG(IS_ANDROID)
 
-class AutofillClientProviderTest : public AutofillClientProviderBaseTest {};
+class AutofillClientProviderTest : public AutofillClientProviderBaseTest {
+ protected:
+  // This allows to set the availability. Use to prevent compatibility checks
+  // that affect bots unpredictably.
+  void SetAutofillAvailabilityForTesting(
+      AndroidAutofillAvailabilityStatus availability) {
+    AutofillClientProviderFactory::GetInstance()->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return AutofillClientProvider::CreateWithoutFastPathForTesting(
+              Profile::FromBrowserContext(context)->GetPrefs());
+        }));
+    test::Java_AutofillClientProviderTestUtils_setAutofillAvailability(
+        base::android::AttachCurrentThread(),
+        jni_zero::ToJniType<int32_t>(base::android::AttachCurrentThread(),
+                                     static_cast<int>(availability)));
+  }
+};
 
 TEST_F(AutofillClientProviderTest,
        CreateAndroidClientForEnabledPlatformAutofillSetting) {
@@ -216,6 +229,91 @@ TEST_F(AutofillClientProviderTest,
   EXPECT_EQ(prefs().GetString(
                 prefs::kAutofillThirdPartyPackageUsedForPlatformAutofill),
             "com.old.service");
+}
+
+TEST_F(AutofillClientProviderTest,
+       FastPathSkipsSyncCheckWhenLocalPrefsOffAndRecordsUmaAsync) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAndroidFastPathSkipPlatformCheck);
+  base::HistogramTester histogram_tester;
+  prefs().SetBoolean(prefs::kAutofillUsingPlatformAutofill, false);
+  prefs().SetString(prefs::kAutofillThirdPartyPackageUsedForPlatformAutofill,
+                    "");
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    EXPECT_FALSE(provider().uses_platform_autofill());
+    histogram_tester.ExpectUniqueSample(kResetPrefMetric, false, 1);
+    histogram_tester.ExpectTotalCount(kAvailabilityMetric, 0);
+  }
+
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  histogram_tester.ExpectTotalCount(kAvailabilityMetric, 1);
+  histogram_tester.ExpectBucketCount(
+      kAvailabilityMetric, AndroidAutofillAvailabilityStatus::kAvailable, 0);
+}
+
+TEST_F(AutofillClientProviderTest,
+       FastPathRespectsPolicyDisabledSynchronously) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAndroidFastPathSkipPlatformCheck);
+  base::HistogramTester histogram_tester;
+  prefs().SetBoolean(prefs::kAutofillThirdPartyPasswordManagersAllowed, false);
+  prefs().SetBoolean(prefs::kAutofillUsingPlatformAutofill, false);
+  prefs().SetString(prefs::kAutofillThirdPartyPackageUsedForPlatformAutofill,
+                    "");
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    EXPECT_FALSE(provider().uses_platform_autofill());
+    histogram_tester.ExpectUniqueSample(kResetPrefMetric, false, 1);
+    histogram_tester.ExpectUniqueSample(
+        kAvailabilityMetric,
+        AndroidAutofillAvailabilityStatus::kNotAllowedByPolicy, 1);
+  }
+}
+
+TEST_F(AutofillClientProviderTest,
+       FastPathRunsFullCheckWhenPlatformAutofillPrefEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAndroidFastPathSkipPlatformCheck);
+  base::HistogramTester histogram_tester;
+  prefs().SetBoolean(prefs::kAutofillUsingPlatformAutofill, true);
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    provider().uses_platform_autofill();
+    histogram_tester.ExpectTotalCount(kAvailabilityMetric, 1);
+  }
+}
+
+TEST_F(AutofillClientProviderTest,
+       FastPathRunsFullCheckWhenStoredPackagePresent) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAndroidFastPathSkipPlatformCheck);
+  base::HistogramTester histogram_tester;
+  prefs().SetBoolean(prefs::kAutofillUsingPlatformAutofill, false);
+  prefs().SetString(prefs::kAutofillThirdPartyPackageUsedForPlatformAutofill,
+                    "com.thirdparty.autofill");
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    provider().uses_platform_autofill();
+    histogram_tester.ExpectTotalCount(kAvailabilityMetric, 1);
+  }
+}
+
+TEST_F(AutofillClientProviderTest,
+       FastPathRespectsAvailabilityOverrideForTesting) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAndroidFastPathSkipPlatformCheck);
+  prefs().SetBoolean(prefs::kAutofillUsingPlatformAutofill, false);
+  prefs().SetString(prefs::kAutofillThirdPartyPackageUsedForPlatformAutofill,
+                    "");
+  SetAutofillAvailabilityForTesting(
+      AndroidAutofillAvailabilityStatus::kAvailable);
+
+  EXPECT_TRUE(provider().uses_platform_autofill());
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)
