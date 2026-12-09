@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.customtabs;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,6 +61,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.ui.controller.Verifier;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactoryJni;
+import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -94,6 +96,8 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 /** Unit tests for {@link CustomTabAppMenuPropertiesDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -158,6 +162,13 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
         packageManager.addIntentFilterForActivity(component, filter);
     }
 
+    private static int findMenuItemIndex(MVCListAdapter.ModelList modelList, @IdRes int itemId) {
+        for (int i = 0; i < modelList.size(); i++) {
+            if (modelList.get(i).model.get(AppMenuItemProperties.MENU_ITEM_ID) == itemId) return i;
+        }
+        return -1;
+    }
+
     private boolean isMenuItemPresent(MVCListAdapter.ModelList modelList, @IdRes int itemId) {
         return findMenuItem(modelList, itemId) != null;
     }
@@ -211,7 +222,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         MVCListAdapter.ModelList modelList = delegate.getMenuItems();
         assertTrue(isMenuItemPresent(modelList, R.id.enable_price_tracking_menu_id));
         assertFalse(isMenuItemPresent(modelList, R.id.disable_price_tracking_menu_id));
@@ -249,7 +261,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         MVCListAdapter.ModelList modelList = delegate.getMenuItems();
         assertTrue(isMenuItemPresent(modelList, R.id.price_insights_menu_id));
     }
@@ -327,7 +340,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         MVCListAdapter.ModelList modelList = delegate.getMenuItems();
 
         assertTrue(isMenuItemPresent(modelList, R.id.find_in_page_id));
@@ -369,7 +383,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         MVCListAdapter.ModelList modelList = delegate.getMenuItems();
 
         assertTrue(isMenuItemPresent(modelList, R.id.find_in_page_id));
@@ -428,7 +443,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         assertFalse(
                 isMenuItemPresent(delegateNoHeader.getMenuItems(), R.id.extensions_parent_menu_id));
 
@@ -459,7 +475,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> headerCoordinator);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> headerCoordinator,
+                        /* showTabSwitcherSupplier= */ () -> false);
         assertFalse(
                 isMenuItemPresent(
                         delegateNoExtensionsToolbar.getMenuItems(),
@@ -492,7 +509,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> headerCoordinator);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> headerCoordinator,
+                        /* showTabSwitcherSupplier= */ () -> false);
         assertTrue(
                 isMenuItemPresent(
                         delegateWithExtensions.getMenuItems(), R.id.extensions_parent_menu_id));
@@ -538,7 +556,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                         /* hasClientPackage= */ false,
                         /* pageZoomManager= */ null,
                         /* openInAppMenuItemProvider= */ null,
-                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                        /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                        /* showTabSwitcherSupplier= */ () -> false);
         assertFalse(
                 "Extensions menu item should not be shown on SDK < VANILLA_ICE_CREAM",
                 isMenuItemPresent(delegate.getMenuItems(), R.id.extensions_parent_menu_id));
@@ -546,6 +565,11 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
 
     private CustomTabAppMenuPropertiesDelegate createPropertiesDelegate(
             @CustomTabsUiType int uiType) {
+        return createPropertiesDelegate(uiType, /* showTabSwitcherSupplier= */ () -> false);
+    }
+
+    private CustomTabAppMenuPropertiesDelegate createPropertiesDelegate(
+            @CustomTabsUiType int uiType, BooleanSupplier showTabSwitcherSupplier) {
         Context context =
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
@@ -562,8 +586,8 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                 /* menuEntries= */ new ArrayList<>(),
                 /* isOpenedByChrome= */ true,
                 /* showShare= */ true,
-                /* showStar= */ true,
-                /* showDownload= */ true,
+                /* showStar= */ false,
+                /* showDownload= */ false,
                 /* isIncognitoBranded= */ false,
                 /* isOffTheRecord= */ false,
                 /* isStartIconMenu= */ true,
@@ -572,7 +596,51 @@ public class CustomTabAppMenuPropertiesDelegateUnitTest {
                 /* hasClientPackage= */ false,
                 /* pageZoomManager= */ null,
                 /* openInAppMenuItemProvider= */ null,
-                /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null);
+                /* webAppHeaderLayoutCoordinatorSupplier= */ () -> null,
+                showTabSwitcherSupplier);
+    }
+
+    @Test
+    public void testTabSwitcherFallbackMenuItem_shownBelowOpenInBrowserWithIcon() {
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        try {
+            var delegate = createPropertiesDelegate(CustomTabsUiType.DEFAULT, () -> true);
+            MVCListAdapter.ModelList modelList = delegate.getMenuItems();
+
+            PropertyModel tabSwitcherItem =
+                    findMenuItem(modelList, R.id.custom_tabs_tab_switcher_menu_id);
+            assertNotNull(tabSwitcherItem);
+            assertEquals(
+                    ContextUtils.getApplicationContext()
+                            .getString(R.string.custom_tabs_tab_switcher_button),
+                    tabSwitcherItem.get(AppMenuItemProperties.TITLE));
+            assertNotNull(tabSwitcherItem.get(AppMenuItemProperties.ICON));
+
+            int openInBrowserIndex = findMenuItemIndex(modelList, R.id.open_in_browser_id);
+            assertNotEquals(-1, openInBrowserIndex);
+            int tabSwitcherIndex =
+                    findMenuItemIndex(modelList, R.id.custom_tabs_tab_switcher_menu_id);
+            assertEquals(openInBrowserIndex + 1, tabSwitcherIndex);
+        } finally {
+            FirstRunStatus.setFirstRunFlowComplete(false);
+        }
+    }
+
+    @Test
+    public void testTabSwitcherFallbackMenuItem_updatesDynamicallyWithSupplier() {
+        AtomicBoolean showFallback = new AtomicBoolean(false);
+        var delegate = createPropertiesDelegate(CustomTabsUiType.DEFAULT, showFallback::get);
+
+        assertFalse(
+                isMenuItemPresent(delegate.getMenuItems(), R.id.custom_tabs_tab_switcher_menu_id));
+
+        showFallback.set(true);
+        assertTrue(
+                isMenuItemPresent(delegate.getMenuItems(), R.id.custom_tabs_tab_switcher_menu_id));
+
+        showFallback.set(false);
+        assertFalse(
+                isMenuItemPresent(delegate.getMenuItems(), R.id.custom_tabs_tab_switcher_menu_id));
     }
 
     @Test

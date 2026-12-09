@@ -7,9 +7,11 @@ package org.chromium.chrome.browser.customtabs.features.toolbar;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarButtonsProperties.TITLE_VISIBLE;
@@ -63,6 +65,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
 
     private Activity mActivity;
     private CustomTabToolbar mToolbar;
+    private CustomTabToolbarButtonsViewBinder mViewBinder;
     private PropertyModel mModel;
     private PropertyListModel<PropertyModel, PropertyKey> mCustomActionButtons;
     private int mToolbarHorizontalPadding;
@@ -101,9 +104,9 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         // The view binder uses this tag to get the model.
         mToolbar.setTag(R.id.view_model, mModel);
 
-        CustomTabToolbarButtonsViewBinder viewBinder = new CustomTabToolbarButtonsViewBinder();
-        PropertyModelChangeProcessor.create(mModel, mToolbar, viewBinder);
-        var listMcp = new ListModelChangeProcessor<>(mCustomActionButtons, mToolbar, viewBinder);
+        mViewBinder = new CustomTabToolbarButtonsViewBinder();
+        PropertyModelChangeProcessor.create(mModel, mToolbar, mViewBinder);
+        var listMcp = new ListModelChangeProcessor<>(mCustomActionButtons, mToolbar, mViewBinder);
         mCustomActionButtons.addObserver(listMcp);
     }
 
@@ -383,6 +386,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         assertNotNull(mToolbar.getMinimizeButton());
         assertEquals(View.VISIBLE, mToolbar.getMinimizeButton().getVisibility());
         assertEquals(0, mToolbar.getCustomActionButtonsParent().getChildCount());
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -413,6 +417,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         View custom = mToolbar.getCustomActionButtonsParent().getChildAt(0);
         assertEquals(View.VISIBLE, custom.getVisibility());
         assertEquals("descriptionTabSwitcher", custom.getContentDescription());
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -443,6 +448,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         View custom = mToolbar.getCustomActionButtonsParent().getChildAt(0);
         assertEquals(View.VISIBLE, custom.getVisibility());
         assertEquals("descriptionTabSwitcher", custom.getContentDescription());
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -470,6 +476,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         assertEquals(View.VISIBLE, mToolbar.getMinimizeButton().getVisibility());
         // Minimize takes the only remaining slot; neither Tab Switcher nor Share is shown.
         assertEquals(0, mToolbar.getCustomActionButtonsParent().getChildCount());
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -500,6 +507,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         View custom = mToolbar.getCustomActionButtonsParent().getChildAt(0);
         assertEquals(View.VISIBLE, custom.getVisibility());
         assertEquals("descriptionCustom", custom.getContentDescription());
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -552,6 +560,7 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         View tabSwitcher = mToolbar.getCustomActionButtonsParent().getChildAt(0);
         assertEquals(View.VISIBLE, tabSwitcher.getVisibility());
         assertEquals("descriptionTabSwitcher", tabSwitcher.getContentDescription());
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     @Test
@@ -584,6 +593,60 @@ public class CustomTabToolbarButtonsViewBinderUnitTest {
         View custom = mToolbar.getCustomActionButtonsParent().getChildAt(1);
         assertEquals(View.VISIBLE, custom.getVisibility());
         assertEquals("descriptionCustom", custom.getContentDescription());
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+    }
+
+    @Test
+    public void testTabSwitcherButtonVisibility_updatesOnToolbarResize() {
+        addCustomActionButton(ButtonType.OTHER, 0xFF0000, "descriptionCustom");
+        addCustomActionButton(
+                ButtonType.CCT_TAB_SWITCHER_BUTTON, 0x00FF00, "descriptionTabSwitcher");
+        mModel.set(
+                CustomTabToolbarButtonsProperties.CLOSE_BUTTON,
+                new CloseButtonData(
+                        true,
+                        new ColorDrawable(),
+                        CustomTabsIntent.CLOSE_BUTTON_POSITION_START,
+                        mOnClickListener));
+        mModel.set(
+                CustomTabToolbarButtonsProperties.MINIMIZE_BUTTON,
+                new MinimizeButtonData(true, mOnClickListener));
+
+        // 5 slots: close, menu, custom, tab switcher, minimize all fit.
+        setToolbarWidthForMaxButtons(5);
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+
+        // 4 slots: minimize flips out tab switcher.
+        setToolbarWidthForMaxButtons(4);
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+
+        // 3 slots: only custom fits (no flip needed), tab switcher stays hidden.
+        setToolbarWidthForMaxButtons(3);
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+
+        // Expand back to 5 slots: tab switcher becomes visible again.
+        setToolbarWidthForMaxButtons(5);
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+    }
+
+    @Test
+    public void testTabSwitcherButtonVisibility_hiddenWhenCustomActionButtonsInvisible() {
+        addCustomActionButton(
+                ButtonType.CCT_TAB_SWITCHER_BUTTON, 0x00FF00, "descriptionTabSwitcher");
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+
+        mModel.set(CustomTabToolbarButtonsProperties.CUSTOM_ACTION_BUTTONS_VISIBLE, false);
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+
+        mModel.set(CustomTabToolbarButtonsProperties.CUSTOM_ACTION_BUTTONS_VISIBLE, true);
+        assertTrue(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
+    }
+
+    @Test
+    public void testTabSwitcherButtonVisibility_falseWhenNotInActionButtons() {
+        addCustomActionButton(ButtonType.OTHER, 0xFF0000, "descriptionCustom1");
+        addCustomActionButton(ButtonType.OTHER, 0x00FF00, "descriptionCustom2");
+        assertFalse(mViewBinder.isCustomActionButtonVisible(ButtonType.CCT_TAB_SWITCHER_BUTTON));
     }
 
     private void setToolbarWidthForMaxButtons(int maxButtons) {

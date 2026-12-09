@@ -102,7 +102,15 @@ public class CustomTabToolbarButtonsViewBinder
         }
 
         private void addVisibleButtonType(@ButtonType int buttonType) {
-            if (!mActive) mVisibleButtons.put(buttonType, true);
+            mVisibleButtons.put(buttonType, true);
+        }
+
+        private void clearVisibleButtons() {
+            mVisibleButtons.clear();
+        }
+
+        private boolean isButtonVisible(@ButtonType int buttonType) {
+            return mVisibleButtons.get(buttonType);
         }
 
         private boolean maybeFlipVisibility() {
@@ -135,6 +143,11 @@ public class CustomTabToolbarButtonsViewBinder
 
     private final ButtonVisibilityFlipper mVisFlipper = new ButtonVisibilityFlipper();
 
+    /** Returns whether a custom action button of {@code buttonType} is currently shown. */
+    boolean isCustomActionButtonVisible(@ButtonType int buttonType) {
+        return mVisFlipper.isButtonVisible(buttonType);
+    }
+
     @Override
     public void bind(PropertyModel model, CustomTabToolbar view, PropertyKey propertyKey) {
         // Changing the TINT won't require a relayout.
@@ -142,7 +155,7 @@ public class CustomTabToolbarButtonsViewBinder
             updateAllButtonsTint(view, model.get(TINT));
         } else {
             mVisFlipper.reset();
-            inflateAndPositionToolbarElements(view, model, mVisFlipper);
+            inflateAndPositionToolbarElements(view, model);
         }
     }
 
@@ -152,8 +165,8 @@ public class CustomTabToolbarButtonsViewBinder
             CustomTabToolbar view,
             int index,
             int count) {
-        inflateAndPositionToolbarElements(
-                view, (PropertyModel) view.getTag(R.id.view_model), mVisFlipper);
+        mVisFlipper.reset();
+        inflateAndPositionToolbarElements(view, (PropertyModel) view.getTag(R.id.view_model));
     }
 
     @Override
@@ -162,8 +175,8 @@ public class CustomTabToolbarButtonsViewBinder
             CustomTabToolbar view,
             int index,
             int count) {
-        inflateAndPositionToolbarElements(
-                view, (PropertyModel) view.getTag(R.id.view_model), mVisFlipper);
+        mVisFlipper.reset();
+        inflateAndPositionToolbarElements(view, (PropertyModel) view.getTag(R.id.view_model));
     }
 
     @Override
@@ -173,8 +186,8 @@ public class CustomTabToolbarButtonsViewBinder
             int index,
             int count,
             @Nullable PropertyKey payload) {
-        inflateAndPositionToolbarElements(
-                view, (PropertyModel) view.getTag(R.id.view_model), mVisFlipper);
+        mVisFlipper.reset();
+        inflateAndPositionToolbarElements(view, (PropertyModel) view.getTag(R.id.view_model));
     }
 
     /**
@@ -186,10 +199,8 @@ public class CustomTabToolbarButtonsViewBinder
      *
      * @param view The {@link CustomTabToolbar} that hosts the buttons.
      * @param model The {@link PropertyModel} containing the needed properties.
-     * @param visFlipper {@link ButtonVisibilityFlipper} used to adjust button priority.
      */
-    private static void inflateAndPositionToolbarElements(
-            CustomTabToolbar view, PropertyModel model, ButtonVisibilityFlipper visFlipper) {
+    private void inflateAndPositionToolbarElements(CustomTabToolbar view, PropertyModel model) {
         var resources = view.getResources();
         int defaultButtonWidth = resources.getDimensionPixelSize(R.dimen.toolbar_button_width);
         int defaultButtonHorizontalPadding =
@@ -249,23 +260,25 @@ public class CustomTabToolbarButtonsViewBinder
         // TODO(crbug.com/402213312): Think of how we can optimize this so we don't reinflate all
         // buttons any time if we add/remove one.
         customActionButtons.removeAllViews();
+        mVisFlipper.clearVisibleButtons();
 
         if (model.get(CUSTOM_ACTION_BUTTONS_VISIBLE)) {
             var models = model.get(CUSTOM_ACTION_BUTTONS);
             for (var actionButtonModel : models) {
-                if (visFlipper.isCustomButtonToHide(actionButtonModel.get(TYPE))) continue;
+                @ButtonType int type = actionButtonModel.get(TYPE);
+                if (mVisFlipper.isCustomButtonToHide(type)) continue;
                 if (!maybeInflateAndPositionCustomButton(
                         view, actionButtonModel, posParams, defaultButtonWidth)) {
                     break;
                 }
-                visFlipper.addVisibleButtonType(actionButtonModel.get(TYPE));
+                mVisFlipper.addVisibleButtonType(type);
             }
         }
 
         var minimizeButtonData = model.get(MINIMIZE_BUTTON);
         boolean minimizeButtonHidden = false;
         // Check if we have space for the minimize button and we should be showing it.
-        if ((posParams.availableWidth >= defaultButtonWidth || visFlipper.canShowMinimizeButton())
+        if ((posParams.availableWidth >= defaultButtonWidth || mVisFlipper.canShowMinimizeButton())
                 && minimizeButtonData.visible) {
             var minimizeButton = view.ensureMinimizeButtonInflated();
 
@@ -336,9 +349,9 @@ public class CustomTabToolbarButtonsViewBinder
         // the order of priority above but their positions don't match, therefore should be swapped.
         maybeSwapCustomActionAndOptionalButtonPosition(view);
 
-        if (minimizeButtonHidden && visFlipper.maybeFlipVisibility()) {
+        if (minimizeButtonHidden && mVisFlipper.maybeFlipVisibility()) {
             // If button visibility got flipped, run this method again to reflect the change.
-            inflateAndPositionToolbarElements(view, model, visFlipper);
+            inflateAndPositionToolbarElements(view, model);
         } else {
             updateAllButtonsTint(view, model.get(TINT));
         }

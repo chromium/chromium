@@ -1318,6 +1318,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         assumeNonNull(mBaseCustomTabRootUiCoordinator);
         boolean isMenuIconAtStart =
                 mIntentDataProvider.getCloseButtonPosition() == CLOSE_BUTTON_POSITION_END;
+        boolean isTabbedCctEnabled = mIntentDataProvider.isTabbedCctEnabled();
+        var rootUiCoordinator = mBaseCustomTabRootUiCoordinator;
         var toolbarManager = assertNonNull(getToolbarManager());
         return new CustomTabAppMenuPropertiesDelegate(
                 this,
@@ -1342,7 +1344,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                 mIntentDataProvider.getClientPackageNameIdentitySharing() != null,
                 mBaseCustomTabRootUiCoordinator.getPageZoomManager(),
                 mBaseCustomTabRootUiCoordinator.getOpenInAppMenuItemProvider(),
-                mBaseCustomTabRootUiCoordinator::getWebAppHeaderLayoutCoordinator);
+                mBaseCustomTabRootUiCoordinator::getWebAppHeaderLayoutCoordinator,
+                () -> isTabbedCctEnabled && !rootUiCoordinator.isTabSwitcherToolbarButtonVisible());
     }
 
     /** Opens the app tab switcher when Tabbed Custom Tabs is enabled. */

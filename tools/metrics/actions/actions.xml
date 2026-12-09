@@ -11377,6 +11377,14 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="CustomTabsMenuTabSwitcher">
+  <owner>jinsukkim@google.com</owner>
+  <description>
+    User tapped the fallback Tab Switcher item in the overflow menu in custom
+    tabs.
+  </description>
+</action>
+
 <action name="CustomTabsRemoteViewsShown" not_user_triggered="true">
   <owner>ianwen@chromium.org</owner>
   <description>

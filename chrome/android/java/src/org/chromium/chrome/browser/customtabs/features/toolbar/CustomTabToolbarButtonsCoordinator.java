@@ -60,6 +60,7 @@ public class CustomTabToolbarButtonsCoordinator
                     PropertyListModel<PropertyModel, PropertyKey>, CustomTabToolbar, PropertyKey>
             mCustomActionButtonsMcp;
     private final PropertyModel mModel;
+    private final CustomTabToolbarButtonsViewBinder mViewBinder;
     private final CustomTabToolbarButtonsMediator mMediator;
     private final boolean mIsOptionalButtonSupported;
 
@@ -110,13 +111,13 @@ public class CustomTabToolbarButtonsCoordinator
                         isIncognito,
                         tint);
         view.setTag(R.id.view_model, mModel);
-        CustomTabToolbarButtonsViewBinder viewBinder = new CustomTabToolbarButtonsViewBinder();
-        PropertyModelChangeProcessor.create(mModel, view, viewBinder);
+        mViewBinder = new CustomTabToolbarButtonsViewBinder();
+        PropertyModelChangeProcessor.create(mModel, view, mViewBinder);
         mCustomActionButtonsMcp =
                 new ListModelChangeProcessor<>(
                         mModel.get(CustomTabToolbarButtonsProperties.CUSTOM_ACTION_BUTTONS),
                         view,
-                        viewBinder);
+                        mViewBinder);
         mModel.get(CustomTabToolbarButtonsProperties.CUSTOM_ACTION_BUTTONS)
                 .addObserver(mCustomActionButtonsMcp);
         mMediator =
@@ -195,6 +196,12 @@ public class CustomTabToolbarButtonsCoordinator
 
     public void setCustomActionButtonsVisible(boolean visible) {
         mModel.set(CUSTOM_ACTION_BUTTONS_VISIBLE, visible);
+    }
+
+    /** Returns whether the Tab Switcher button is currently visible on the toolbar. */
+    public boolean isTabSwitcherButtonVisible() {
+        return mViewBinder.isCustomActionButtonVisible(
+                CustomButtonParams.ButtonType.CCT_TAB_SWITCHER_BUTTON);
     }
 
     /**

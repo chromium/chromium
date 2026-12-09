@@ -8512,7 +8512,7 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       </message>
 
       <!-- Custom Tabs Tab Switcher button -->
-      <message name="IDS_CUSTOM_TABS_TAB_SWITCHER_BUTTON" desc="Tooltip and accessibility content description for the Custom Tabs toolbar action button that opens the app tab switcher.">
+      <message name="IDS_CUSTOM_TABS_TAB_SWITCHER_BUTTON" desc="Tooltip, accessibility content description, and fallback overflow menu label for the Custom Tabs action that opens the app tab switcher. [CHAR_LIMIT=27]">
         Show tabs
       </message>
     </messages>

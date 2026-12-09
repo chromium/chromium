@@ -575,6 +575,13 @@ public class CustomTabActivity extends BaseCustomTabActivity {
                 historyIph.notifyUserEngaged();
             }
             return true;
+        } else if (id == R.id.custom_tabs_tab_switcher_menu_id) {
+            Tab tab = getCustomTabActivityTabProvider().getTab();
+            if (tab != null) {
+                RecordUserAction.record("CustomTabsMenuTabSwitcher");
+                openTabSwitcher();
+            }
+            return true;
         }
         return super.onMenuOrKeyboardAction(id, fromMenu, menuItemData, triggeringMotion);
     }

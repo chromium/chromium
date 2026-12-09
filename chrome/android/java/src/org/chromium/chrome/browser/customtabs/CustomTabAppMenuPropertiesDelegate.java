@@ -58,6 +58,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /** App menu properties delegate for {@link CustomTabActivity}. */
@@ -82,6 +83,7 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
 
     private final Supplier<@Nullable WebAppHeaderLayoutCoordinator>
             mWebAppHeaderLayoutCoordinatorSupplier;
+    private final BooleanSupplier mShowTabSwitcherSupplier;
 
     private boolean mHasClientPackage;
 
@@ -109,8 +111,8 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
             boolean hasClientPackage,
             @Nullable PageZoomManager pageZoomManager,
             @Nullable OpenInAppMenuItemProvider openInAppMenuItemProvider,
-            Supplier<@Nullable WebAppHeaderLayoutCoordinator>
-                    webAppHeaderLayoutCoordinatorSupplier) {
+            Supplier<@Nullable WebAppHeaderLayoutCoordinator> webAppHeaderLayoutCoordinatorSupplier,
+            BooleanSupplier showTabSwitcherSupplier) {
         super(
                 context,
                 activityTabProvider,
@@ -136,6 +138,7 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
         mContextualPageActionControllerSupplier = contextualPageActionControllerSupplier;
         mHasClientPackage = hasClientPackage;
         mWebAppHeaderLayoutCoordinatorSupplier = webAppHeaderLayoutCoordinatorSupplier;
+        mShowTabSwitcherSupplier = showTabSwitcherSupplier;
     }
 
     @Override
@@ -313,6 +316,20 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
         // --- Open in browser ---
         if (openInChromeItemVisible) {
             addOpenInChrome(modelList);
+        }
+
+        // --- Show tabs (fallback when Tab Switcher toolbar button is hidden) ---
+        if (mShowTabSwitcherSupplier.getAsBoolean()) {
+            modelList.add(
+                    new MVCListAdapter.ListItem(
+                            AppMenuHandler.AppMenuItemType.STANDARD,
+                            AppMenuItemUtils.buildModelForStandardMenuItem(
+                                    mContext,
+                                    getAppMenuItemTheme(),
+                                    R.id.custom_tabs_tab_switcher_menu_id,
+                                    R.string.custom_tabs_tab_switcher_button,
+                                    R.drawable.custom_tabs_tab_switcher,
+                                    isMenuIconAtStart())));
         }
 
         // --- Read Aloud ---

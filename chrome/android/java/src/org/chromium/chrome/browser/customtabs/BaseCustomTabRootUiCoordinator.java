@@ -1131,6 +1131,12 @@ public class BaseCustomTabRootUiCoordinator extends RootUiCoordinator {
         return mWebAppHeaderLayoutCoordinator;
     }
 
+    /** Returns whether the Tab Switcher button is currently visible on the toolbar. */
+    public boolean isTabSwitcherToolbarButtonVisible() {
+        return mToolbarButtonsCoordinator != null
+                && mToolbarButtonsCoordinator.isTabSwitcherButtonVisible();
+    }
+
     @Override
     protected @Nullable VisibilityDelegate getMenuButtonVisibilityDelegate() {
         return mToolbarButtonsCoordinator;
