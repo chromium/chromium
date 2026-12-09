@@ -40,11 +40,13 @@
 #include "third_party/blink/renderer/core/loader/resource/image_resource_observer.h"
 #include "third_party/blink/renderer/core/scroll/scroll_alignment.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
 class CompositeEditCommand;
 class DataTransfer;
+class Document;
 class DragData;
 class EditingBehavior;
 class EditorCommand;
@@ -69,6 +71,31 @@ enum class EditorCommandSource { kMenuOrKeyBinding, kDom };
 
 class CORE_EXPORT Editor final : public GarbageCollected<Editor> {
  public:
+  // Tracks the originating Document for the currently executing EditorCommand
+  // so that downstream editing and clipboard operations can verify the frame
+  // has not navigated to a different Document mid-command.
+  class ScopedExecutingCommandDocument {
+    STACK_ALLOCATED();
+
+   public:
+    ScopedExecutingCommandDocument(Editor& editor, const Document* document)
+        : editor_(&editor),
+          previous_document_(editor.executing_command_document_.Get()) {
+      editor_->executing_command_document_ = document;
+    }
+    ScopedExecutingCommandDocument(const ScopedExecutingCommandDocument&) =
+        delete;
+    ScopedExecutingCommandDocument& operator=(
+        const ScopedExecutingCommandDocument&) = delete;
+    ~ScopedExecutingCommandDocument() {
+      editor_->executing_command_document_ = previous_document_;
+    }
+
+   private:
+    Editor* editor_;
+    const Document* previous_document_;
+  };
+
   explicit Editor(LocalFrame&);
   Editor(const Editor&) = delete;
   Editor& operator=(const Editor&) = delete;
@@ -249,8 +276,14 @@ class CORE_EXPORT Editor final : public GarbageCollected<Editor> {
   void AddImageResourceObserver(ImageResourceObserver*);
   void RemoveImageResourceObserver(ImageResourceObserver*);
 
+  bool IsExecutingCommandDocumentCurrent() const;
+  bool IsExecutingCommandDocumentCurrent(const Document& document) const;
+  void VerifyExecutingCommandDocument() const;
+  void VerifyExecutingCommandDocument(const Document& document) const;
+
  private:
   Member<LocalFrame> frame_;
+  Member<const Document> executing_command_document_;
   Member<CompositeEditCommand> last_edit_command_;
   const Member<UndoStack> undo_stack_;
   int prevent_reveal_selection_ = 0;

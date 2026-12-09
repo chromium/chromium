@@ -2861,6 +2861,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/589891966
+      name: "EditingCommandAbortOnDocumentChange",
+      status: "stable",
+    },
+    {
       name: "EditingUseDomPositionApi",
       status: "test",
     },

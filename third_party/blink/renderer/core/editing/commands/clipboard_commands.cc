@@ -284,7 +284,8 @@ bool ClipboardCommands::DispatchClipboardEvent(LocalFrame& frame,
     target->DispatchEvent(*evt);
     no_default_processing = evt->defaultPrevented();
   }
-  if (no_default_processing && policy == DataTransferAccessPolicy::kWritable) {
+  if (no_default_processing && policy == DataTransferAccessPolicy::kWritable &&
+      frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
     frame.GetSystemClipboard()->WriteDataObject(data_transfer->GetDataObject());
     frame.GetSystemClipboard()->CommitWrite();
   }
@@ -300,6 +301,9 @@ bool ClipboardCommands::DispatchCopyOrCutEvent(LocalFrame& frame,
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited.  See http://crbug.com/590369 for more details.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
   if (IsInPasswordField(
           frame.Selection().ComputeVisibleSelectionInDomTree().Start())) {
     return true;
@@ -366,6 +370,9 @@ static SystemClipboard::SmartReplaceOption GetSmartReplaceOption(
 }
 
 void ClipboardCommands::WriteSelectionToClipboard(LocalFrame& frame) {
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return;
+  }
   const KURL& url = frame.GetDocument()->Url();
   const String html = frame.Selection().SelectedHtmlForClipboard();
   String plain_text = frame.SelectedTextForClipboard();
@@ -391,8 +398,14 @@ bool ClipboardCommands::ExecuteCopy(LocalFrame& frame,
                                     Event*,
                                     EditorCommandSource source,
                                     const String&) {
-  if (!DispatchCopyOrCutEvent(frame, source, event_type_names::kCopy))
+  const bool should_continue =
+      DispatchCopyOrCutEvent(frame, source, event_type_names::kCopy);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return source == EditorCommandSource::kMenuOrKeyBinding;
+  }
+  if (!should_continue) {
     return true;
+  }
   if (!frame.GetEditor().CanCopy())
     return true;
 
@@ -403,6 +416,9 @@ bool ClipboardCommands::ExecuteCopy(LocalFrame& frame,
   // A 'copy' event handler might have dirtied the layout so we need to update
   // before we obtain the selection.
   document->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return source == EditorCommandSource::kMenuOrKeyBinding;
+  }
 
   if (HTMLImageElement* image_element =
           ImageElementFromImageDocument(document)) {
@@ -474,8 +490,14 @@ bool ClipboardCommands::ExecuteCut(LocalFrame& frame,
     return true;
   }
 
-  if (!DispatchCopyOrCutEvent(frame, source, event_type_names::kCut))
+  const bool should_continue =
+      DispatchCopyOrCutEvent(frame, source, event_type_names::kCut);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return source == EditorCommandSource::kMenuOrKeyBinding;
+  }
+  if (!should_continue) {
     return true;
+  }
   if (!frame.GetEditor().CanCut())
     return true;
 
@@ -484,6 +506,9 @@ bool ClipboardCommands::ExecuteCut(LocalFrame& frame,
   // A 'cut' event handler might have dirtied the layout so we need to update
   // before we obtain the selection.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return source == EditorCommandSource::kMenuOrKeyBinding;
+  }
 
   if (source == EditorCommandSource::kMenuOrKeyBinding &&
       !frame.Selection().SelectionHasFocus())
@@ -508,8 +533,12 @@ bool ClipboardCommands::ExecuteCut(LocalFrame& frame,
             nullptr) != DispatchEventResult::kNotCanceled)
       return true;
     // 'beforeinput' event handler may destroy target frame.
-    if (frame.GetDocument()->GetFrame() != frame)
+    if (frame.GetDocument()->GetFrame() != frame) {
       return true;
+    }
+    if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+      return true;
+    }
 
     // No DOM mutation if EditContext is active.
     if (frame.GetInputMethodController().GetActiveEditContext())
@@ -529,6 +558,9 @@ void ClipboardCommands::PasteAsFragment(LocalFrame& frame,
                                         bool match_style,
                                         EditorCommandSource source,
                                         DataTransfer* data_transfer) {
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return;
+  }
   Element* const target = FindEventTargetForClipboardEvent(frame, source);
   if (!target) {
     return;
@@ -542,6 +574,9 @@ void ClipboardCommands::PasteAsPlainTextFromClipboard(
     LocalFrame& frame,
     EditorCommandSource source,
     absl::uint128 paste_sequence_number) {
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return;
+  }
   Element* const target = FindEventTargetForClipboardEvent(frame, source);
   if (!target)
     return;
@@ -566,6 +601,9 @@ ClipboardCommands::GetFragmentFromClipboard(LocalFrame& frame) {
         frame.GetSystemClipboard()->ReadHTML(url, fragment_start, fragment_end);
     fragment = CreateStrictlyProcessedFragmentFromMarkupWithContext(
         *frame.GetDocument(), markup, fragment_start, fragment_end, url);
+    if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+      return std::make_pair(nullptr, false);
+    }
   }
   if (fragment)
     return std::make_pair(fragment, false);
@@ -581,6 +619,9 @@ ClipboardCommands::GetFragmentFromClipboard(LocalFrame& frame) {
     fragment = CreateFragmentFromMarkup(*frame.GetDocument(), markup,
                                         /* base_url */ "",
                                         kDisallowScriptingAndPluginContent);
+    if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+      return std::make_pair(nullptr, false);
+    }
     DCHECK(fragment);
     return std::make_pair(fragment, false);
   }
@@ -594,6 +635,9 @@ ClipboardCommands::GetFragmentFromClipboard(LocalFrame& frame) {
   // |SelectedRange| requires clean layout for visible selection
   // normalization.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return std::make_pair(nullptr, false);
+  }
   fragment = CreateFragmentFromText(frame.GetEditor().SelectedRange(), text);
   return std::make_pair(fragment, true);
 }
@@ -636,8 +680,9 @@ void ClipboardCommands::Paste(LocalFrame& frame, EditorCommandSource source) {
 
   if (!DispatchPasteEvent(frame, PasteMode::kAllMimeTypes, source))
     return;
-  // A 'paste' event handler may destroy target frame.
-  if (frame.GetDocument()->GetFrame() != frame) {
+  // A 'paste' event handler may destroy or navigate target frame.
+  if (frame.GetDocument()->GetFrame() != frame ||
+      !frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
     return;
   }
   if (!frame.GetEditor().CanPaste())
@@ -648,6 +693,9 @@ void ClipboardCommands::Paste(LocalFrame& frame, EditorCommandSource source) {
   // A 'paste' event handler might have dirtied the layout so we need to update
   // before we obtain the selection.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return;
+  }
 
   if (source == EditorCommandSource::kMenuOrKeyBinding &&
       !frame.Selection().SelectionHasFocus())
@@ -672,9 +720,11 @@ void ClipboardCommands::Paste(LocalFrame& frame, EditorCommandSource source) {
         DispatchEventResult::kNotCanceled) {
       return;
     }
-    // 'beforeinput' event handler may destroy target frame.
-    if (frame.GetDocument()->GetFrame() != frame)
+    // 'beforeinput' event handler may destroy or navigate target frame.
+    if (frame.GetDocument()->GetFrame() != frame ||
+        !frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
       return;
+    }
 
     // No DOM mutation if EditContext is active.
     if (frame.GetInputMethodController().GetActiveEditContext())
@@ -875,7 +925,8 @@ bool ClipboardCommands::ExecutePaste(LocalFrame& frame,
                                      EditorCommandSource source,
                                      const String&) {
   Paste(frame, source);
-  return true;
+  return source == EditorCommandSource::kMenuOrKeyBinding ||
+         frame.GetEditor().IsExecutingCommandDocumentCurrent();
 }
 
 bool ClipboardCommands::ExecutePasteGlobalSelection(LocalFrame& frame,
@@ -908,8 +959,9 @@ bool ClipboardCommands::ExecutePasteAndMatchStyle(LocalFrame& frame,
 
   if (!DispatchPasteEvent(frame, PasteMode::kPlainTextOnly, source))
     return false;
-  // A 'paste' event handler may destroy target frame.
-  if (frame.GetDocument()->GetFrame() != frame) {
+  // A 'paste' event handler may destroy or navigate target frame.
+  if (frame.GetDocument()->GetFrame() != frame ||
+      !frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
     return false;
   }
   if (!frame.GetEditor().CanPaste())
@@ -920,6 +972,9 @@ bool ClipboardCommands::ExecutePasteAndMatchStyle(LocalFrame& frame,
   // A 'paste' event handler might have dirtied the layout so we need to update
   // before we obtain the selection.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
 
   if (source == EditorCommandSource::kMenuOrKeyBinding) {
     if (!frame.Selection().SelectionHasFocus())
@@ -935,8 +990,12 @@ bool ClipboardCommands::ExecutePasteAndMatchStyle(LocalFrame& frame,
       return true;
     }
     // 'beforeinput' event handler may destroy target frame.
-    if (frame.GetDocument()->GetFrame() != frame)
+    if (frame.GetDocument()->GetFrame() != frame) {
       return true;
+    }
+    if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+      return true;
+    }
 
     // No DOM mutation if EditContext is active.
     if (frame.GetInputMethodController().GetActiveEditContext())

@@ -181,6 +181,10 @@ ReplacementFragment::ReplacementFragment(Document* document,
     : document_(document), fragment_(fragment) {
   if (!document_)
     return;
+  if (RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled() &&
+      fragment_) {
+    CHECK_EQ(&fragment_->GetDocument(), document_);
+  }
   if (!fragment_ || !fragment_->HasChildren())
     return;
 
@@ -537,7 +541,12 @@ ReplaceSelectionCommand::ReplaceSelectionCommand(
       moving_paragraph_(options & kMovingParagraph),
       password_echo_behavior_(password_echo_behavior),
       input_type_(input_type),
-      sanitize_fragment_(options & kSanitizeFragment) {}
+      sanitize_fragment_(options & kSanitizeFragment) {
+  if (RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled() &&
+      fragment) {
+    CHECK_EQ(&fragment->GetDocument(), &document);
+  }
+}
 
 String ReplaceSelectionCommand::TextDataForInputEvent() const {
   // As per spec https://www.w3.org/TR/input-events-1/#overview
