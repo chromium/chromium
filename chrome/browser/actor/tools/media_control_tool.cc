@@ -154,16 +154,20 @@ void MediaControlTool::Invoke(ToolResultCallback callback) {
           [media_session, is_inactive, &has_page_action, &make_no_media_error](
               const SeekMedia& arg) -> std::optional<ToolError> {
             auto media_position = media_session->GetMediaSessionPosition();
-            if (is_inactive &&
-                (!media_position ||
-                 !has_page_action(
-                     media_session::mojom::MediaSessionAction::kSeekTo))) {
+            bool no_seek_available_on_session =
+                is_inactive &&
+                !has_page_action(
+                    media_session::mojom::MediaSessionAction::kSeekTo);
+            if (!media_position || no_seek_available_on_session) {
               return make_no_media_error();
             }
-            if (arg.seek_time >= base::Seconds(0) && media_position &&
-                arg.seek_time <= media_position->duration()) {
-              media_session->SeekTo(arg.seek_time);
+            if (arg.seek_time < base::Seconds(0) ||
+                arg.seek_time > media_position->duration()) {
+              return ToolError(
+                  mojom::ActionResultCode::kMediaSeekToTimeOutOfBounds,
+                  "Invalid time sought on media.");
             }
+            media_session->SeekTo(arg.seek_time);
             return std::nullopt;
           }),
       media_control_);

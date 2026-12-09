@@ -416,6 +416,10 @@ enum ActionResultCode {
   // media that was paused by the page or user.
   kMediaControlCannotResume = 1001,
 
+  // The media control seek action failed because the time given was out of
+  // bounds.
+  kMediaSeekToTimeOutOfBounds = 1002,
+
   // Please see the comment above about adding new values.
 
   ///////////////////////////////////////////////////////////////////////

@@ -50,6 +50,22 @@ class ActorMediaControlToolBrowserTest : public ActorToolsTest {
                   "'loadedmetadata', () => resolve(true), {once: true}))"));
   }
 
+  void NavigateToMediaPagePlayAndPause() {
+    const GURL url =
+        embedded_https_test_server().GetURL("example.com", "/actor/media.html");
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+    ASSERT_TRUE(WaitForLoadStop(web_contents()));
+
+    // Start playback to initialize media session.
+    ASSERT_TRUE(content::ExecJs(web_contents(), "play()"));
+    ASSERT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('play')"));
+
+    // Pause it so the currentTime doesn't drift during seek.
+    ASSERT_TRUE(content::ExecJs(web_contents(), "video.pause()"));
+    ASSERT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('pause')"));
+    WaitForMediaSessionPosition();
+  }
+
   void WaitForInactiveMediaSession() {
     ASSERT_TRUE(base::test::RunUntil([&] {
       return content::MediaSession::GetIfExists(web_contents()) != nullptr;
@@ -253,31 +269,14 @@ IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest,
   EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('play')"));
 }
 
-IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest, SeekMedia) {
-  const GURL url =
-      embedded_https_test_server().GetURL("example.com", "/actor/media.html");
-  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
-  ASSERT_TRUE(WaitForLoadStop(web_contents()));
-
-  // Start playback to initialize media session.
-  ASSERT_TRUE(content::ExecJs(web_contents(), "play()"));
-  EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('play')"));
-
-  // Pause it so the currentTime doesn't drift during seek.
-  ASSERT_TRUE(content::ExecJs(web_contents(), "video.pause()"));
-  EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForEvent('pause')"));
+IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest, SeekMediaSuccess) {
+  NavigateToMediaPagePlayAndPause();
 
   // Seek the media.
   ActResultFuture result;
   std::unique_ptr<ToolRequest> request =
       MakeSeekMediaRequest(*active_tab(), base::Milliseconds(1000));
-  std::unique_ptr<ToolRequest> request_negative_time =
-      MakeSeekMediaRequest(*active_tab(), base::Milliseconds(-1000));
-  std::unique_ptr<ToolRequest> request_unreachable_time =
-      MakeSeekMediaRequest(*active_tab(), base::Milliseconds(10000));
-  actor_task().Act(
-      ToRequestList(request, request_negative_time, request_unreachable_time),
-      result.GetCallback());
+  actor_task().Act(ToRequestList(request), result.GetCallback());
   ExpectOkResult(result);
   EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForSeek(1.0)"));
   EXPECT_EQ(
@@ -434,6 +433,46 @@ IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest,
   EXPECT_EQ(true, content::EvalJs(web_contents(), "waitForSeek(1.0)"));
   EXPECT_EQ(
       1.0,
+      content::EvalJs(web_contents(), "video.currentTime").ExtractDouble());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest,
+                       SeekToNegativeTimeFails) {
+  NavigateToMediaPagePlayAndPause();
+
+  // Start at a non-zero position so a clamped negative seek would be visible.
+  ASSERT_TRUE(content::ExecJs(web_contents(), "video.currentTime = 1.0;"));
+  ASSERT_EQ(true, content::EvalJs(web_contents(), "waitForSeek(1.0)"));
+
+  // Seek the media.
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> request_negative_time =
+      MakeSeekMediaRequest(*active_tab(), base::Milliseconds(-1000));
+  actor_task().Act(ToRequestList(request_negative_time), result.GetCallback());
+  // Times out of bounds should fail.
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kMediaSeekToTimeOutOfBounds);
+  EXPECT_EQ(
+      1.0,
+      content::EvalJs(web_contents(), "video.currentTime").ExtractDouble());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorMediaControlToolBrowserTest,
+                       SeekToUnreachableTimeFails) {
+  NavigateToMediaPagePlayAndPause();
+  const double initial_time =
+      content::EvalJs(web_contents(), "video.currentTime").ExtractDouble();
+
+  // Seek the media.
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> request_unreachable =
+      MakeSeekMediaRequest(*active_tab(), base::Milliseconds(10000));
+  actor_task().Act(ToRequestList(request_unreachable), result.GetCallback());
+  // Times out of bounds should fail.
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kMediaSeekToTimeOutOfBounds);
+  EXPECT_EQ(
+      initial_time,
       content::EvalJs(web_contents(), "video.currentTime").ExtractDouble());
 }
 
