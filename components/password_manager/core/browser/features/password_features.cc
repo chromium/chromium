@@ -140,6 +140,9 @@ const base::FeatureParam<int> kPassDeletionOriginMinGmsVersion = {
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+BASE_FEATURE(kManagePasswordsBubbleScrollableList,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kPasswordBubbleSuppressInFullscreen,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

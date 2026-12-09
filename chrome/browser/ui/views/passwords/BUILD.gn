@@ -198,8 +198,10 @@ source_set("unit_tests") {
     "//chrome/browser/ui/views/passwords/password_change:successful_password_change_view",
     "//chrome/test:test_support",
     "//components/password_manager/core/browser:test_support",
+    "//components/password_manager/core/browser/features:password_features",
     "//components/signin/public/identity_manager:test_support",
     "//ui/events:test_support",
+    "//ui/views:test_support",
   ]
 }
 

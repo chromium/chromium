@@ -150,6 +150,11 @@ extern const base::FeatureParam<int> kPassDeletionOriginMinGmsVersion;
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)  // Desktop
+// Kill switch for making the credential list in the manage passwords bubble
+// scrollable when it exceeds the maximum visible height.
+// TODO(crbug.com/591922371): Clean up after M165.
+BASE_DECLARE_FEATURE(kManagePasswordsBubbleScrollableList);
+
 // Kill switch for suppressing password bubbles while in HTML content
 // fullscreen.
 // TODO(crbug.com/577125224): Clean up after M165.

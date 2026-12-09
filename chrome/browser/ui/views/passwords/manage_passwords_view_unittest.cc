@@ -4,18 +4,33 @@
 
 #include "chrome/browser/ui/views/passwords/manage_passwords_view.h"
 
+#include <cstddef>
+#include <memory>
+
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/views/passwords/manage_passwords_details_view.h"
+#include "chrome/browser/ui/views/passwords/manage_passwords_list_view.h"
 #include "chrome/browser/ui/views/passwords/manage_passwords_view_ids.h"
 #include "chrome/browser/ui/views/passwords/password_bubble_view_test_base.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/common/password_manager_constants.h"
 #include "components/password_manager/core/common/password_manager_ui.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/vector2d.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 using ::testing::Mock;
@@ -55,6 +70,34 @@ class ManagePasswordsViewTest : public PasswordBubbleViewTestBase {
   ManagePasswordsView* view() { return view_; }
 
   void ClearView() { view_ = nullptr; }
+
+  void SetCurrentForms(size_t count) {
+    current_forms_.clear();
+    for (size_t i = 0; i < count; ++i) {
+      current_forms_.push_back(std::make_unique<password_manager::PasswordForm>(
+          CreateTestPasswordForm(static_cast<int>(i))));
+    }
+  }
+
+  views::View* GetListView() {
+    const ui::ElementContext context =
+        views::ElementTrackerViews::GetContextForWidget(view_widget_.get());
+    return views::ElementTrackerViews::GetInstance()->GetUniqueView(
+        ManagePasswordsListView::kTopView, context);
+  }
+
+  views::ScrollView* FindScrollViewInList() {
+    views::View* list_view = GetListView();
+    if (!list_view) {
+      return nullptr;
+    }
+    for (views::View* child : list_view->children()) {
+      if (auto* scroll_view = views::AsViewClass<views::ScrollView>(child)) {
+        return scroll_view;
+      }
+    }
+    return nullptr;
+  }
 
   bool PasswordDetailsHasBackButton() {
     const ui::ElementContext context =
@@ -187,4 +230,57 @@ TEST_F(ManagePasswordsViewTest, DetailsOnlyBubbleDoesntAllowEmptyUsernameEdit) {
   CreateViewAndShow();
 
   EXPECT_FALSE(PasswordDetailsHasEditUsernameButton());
+}
+
+TEST_F(ManagePasswordsViewTest, LongCredentialListIsScrollable) {
+  SetCurrentForms(20);
+  CreateViewAndShow();
+  views::test::RunScheduledLayout(view()->GetWidget());
+
+  views::ScrollView* scroll_view = FindScrollViewInList();
+  ASSERT_NE(scroll_view, nullptr);
+  EXPECT_TRUE(scroll_view->IsVerticalContentOverflowing());
+  EXPECT_LT(scroll_view->height(), scroll_view->contents()->height());
+
+  // The "Manage passwords" button stays outside the scroll view and visible.
+  views::View* manage_button = view()->GetViewByID(static_cast<int>(
+      password_manager::ManagePasswordsViewIDs::kManagePasswordsButton));
+  ASSERT_NE(manage_button, nullptr);
+  EXPECT_FALSE(scroll_view->Contains(manage_button));
+  EXPECT_GE(manage_button->y(), scroll_view->bounds().bottom());
+
+  // Scrolling down with the mouse wheel advances the scroll offset.
+  EXPECT_EQ(scroll_view->CurrentOffset().y(), 0.0f);
+  ui::MouseWheelEvent wheel_down(
+      gfx::Vector2d(0, -ui::MouseWheelEvent::kWheelDelta), gfx::PointF(),
+      gfx::PointF(), base::TimeTicks::Now(), ui::EF_NONE, ui::EF_NONE);
+  EXPECT_TRUE(scroll_view->OnMouseWheel(wheel_down));
+  EXPECT_GT(scroll_view->CurrentOffset().y(), 0.0f);
+}
+
+TEST_F(ManagePasswordsViewTest, ShortCredentialListDoesNotOverflow) {
+  SetCurrentForms(2);
+  CreateViewAndShow();
+  views::test::RunScheduledLayout(view()->GetWidget());
+
+  views::ScrollView* scroll_view = FindScrollViewInList();
+  ASSERT_NE(scroll_view, nullptr);
+  EXPECT_FALSE(scroll_view->IsVerticalContentOverflowing());
+  EXPECT_EQ(scroll_view->height(), scroll_view->contents()->height());
+}
+
+TEST_F(ManagePasswordsViewTest, KillSwitchDisablesScrollableList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      password_manager::features::kManagePasswordsBubbleScrollableList);
+
+  SetCurrentForms(20);
+  CreateViewAndShow();
+  views::test::RunScheduledLayout(view()->GetWidget());
+
+  EXPECT_EQ(FindScrollViewInList(), nullptr);
+  views::View* list_view = GetListView();
+  ASSERT_NE(list_view, nullptr);
+  // 20 credential rows + separator + "Manage passwords" button.
+  EXPECT_EQ(list_view->children().size(), 22u);
 }
