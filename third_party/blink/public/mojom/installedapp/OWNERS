@@ -1,4 +1,4 @@
-peter@chromium.org
+file://content/browser/installedapp/OWNERS
 
 per-file *.mojom=set noparent
 per-file *.mojom=file://ipc/SECURITY_OWNERS
